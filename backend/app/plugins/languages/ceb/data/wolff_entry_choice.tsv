@@ -1,0 +1,15 @@
+# Card words whose English ties two Wolff entries spelled alike: the entry named here is the card's.
+# Hand-curated (tunatale-g1jh, 2026-11-28). Without a row such a tie is a Miss('ambiguous'): the card gets
+# no Wolff fields and the word is listed, never Wolff's dictionary order. An entry tied with its own
+# addendum shares its id and needs no row. app/plugins/languages/ceb/wolff_cards.py raises on a row
+# naming an entry the word does not reach.
+#
+# Measured 2026-11-28 over base625 and both live Cebuano decks: these six are every such tie.
+#
+# Columns: the card's word; the Wolff entry id.
+korte	kurti_3
+bar	bár_3
+bus	bus_1
+banda	banda_2
+tren	trín_1
+to	kadtu
