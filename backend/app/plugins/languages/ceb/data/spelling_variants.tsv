@@ -6,6 +6,10 @@
 # pwede 1535 vs puwede 594; lamesa 172 vs mesa 26. Tagalog's KWF orthography prefers the u-spelling
 # (puwede, kuwarto); Cebuano has no standard of that weight and its writers mostly use the short one.
 #
+# NOT pairs (tunatale-tofg.8, the owner 2026-11-26): nay/nanay and tay/tatay, because nay is also na'y
+# ("wala nay") and tay ta'y, and a row reads every one as the full form; langga and dri. Wolff's other short
+# forms that are another common word (sa, pa, mo, ta, no, o, mayo, kayo) are left out for the same reason.
+#
 # NOT a pair: sayal / saya ("skirt"). Listed here for a few hours on 2026-10-01 and taken back out the same
 # day (the user). Wiktionary heads the entry at saya, Binisaya heads it at sayal, and the corpus count
 # (saya 152 vs sayal 14) cannot settle it because saya is also the adjective "merry". The card is sayal.
@@ -25,3 +29,15 @@ pod	pud	spelling	o/u spelling of the same word; pud 1811 vs pod 1401, and pud is
 nong	manong	short	short form, term of address; Wolff manung "Short form: nung" (the owner 2026-10-22: one card, full form first)
 nang	manang	short	short form, term of address; Wolff manang "short form: nang"
 day	inday	short	short form, term of address; Wolff inday "short form: day"; the owner had a day card and an inday card (2026-10-22)
+duna	aduna	short	short form; Wolff lists dúna as adúna's short form; aduna 4970 vs duna 4141 (the owner 2026-11-26, tunatale-tofg.8)
+ron	karon	short	short form; Wolff lists it under karón; karon 17957 vs ron 234
+nuon	hinuon	short	short form; Wolff lists it under hinûon; hinuon 4162 vs nuon 69
+noy	manoy	short	short form, term of address; Wolff lists it under manóy; noy 1187 vs manoy 59, full form first as nong/manong
+dong	dodong	short	short form, term of address; Wolff lists it under dódong; dodong 151 vs dong 102
+gaw	agaw	short	short form, term of address for a cousin; Wolff lists it under agáw
+nyor	senyor	short	short form, term of address; Wolff lists it under siniyór; writers spell the full form senyor (192 vs siniyor 0)
+pare	kumpare	short	short form, term of address; Wolff lists pari under kumpári, which writers spell pare (pari is also 'priest')
+mare	kumare	short	short form, term of address; Wolff lists mari under kumári, which writers spell mare
+sis	misis	short	short form, term of address for a married woman; Wolff misís; the owner accepted the English 'sis' risk (2026-11-26)
+abay	bay	long	long form of bay 'pal' (Wolff abáy 3a, short form bay); main is the one writers use (bay 1191 vs abay 18)
+anindot	nindot	long	long form of nindot; Wolff lists níndot as aníndot's short form; nindot 969 vs anindot 11

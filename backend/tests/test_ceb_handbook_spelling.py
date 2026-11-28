@@ -426,6 +426,11 @@ def test_the_committed_course_spellings():
     table = load_course_spellings()
     assert table["sígi"] == "sigé"
     assert table["dúdung"] == "dódong"
+    # Wolff's unaccented pari/mari is the address term (compadre, comadre), which writers
+    # spell pare/mare; pári is the priest and keeps its i (tunatale-tofg.8).
+    assert table["pari"] == "paré"
+    assert table["mari"] == "maré"
+    assert "pári" not in table
     # every row is a real override: the converter alone would spell it otherwise
     lex = build_lexicon(freq={}, entries={}, es_words=[], en_sounds=[], english_common=set())
     for wolff, course in table.items():

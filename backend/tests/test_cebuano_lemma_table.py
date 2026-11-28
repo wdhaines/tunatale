@@ -419,6 +419,7 @@ NOT_CONTRACTED_REVIEWED = [
     "ninoy", "buboy", "sanoy", "biboy", "dodoy", "andog", "binoy", "sergey", "pandag", "litoy",
     "duray", "saloy", "lilay", "davey", "tayag", "dulay", "ibag", "panggay", "dulag", "basay",
     "anoy", "anog", "tanay", "duyag", "atoy", "mayag", "datoy", "kalamansig",
+    "roy",  # Roy in 752 of 777 uses, not ron + y (tunatale-tofg.8 made ron a short form of karon)
     # English, Tagalog, acronyms
     "delay", "alley", "deg", "diy", "sag", "alay", "daloy", "sipag",
     # words of their own

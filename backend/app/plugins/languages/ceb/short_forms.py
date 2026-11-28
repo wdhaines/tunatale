@@ -2,7 +2,8 @@
 
 Every word in a short/long pair says so on one line, the card's ``Short form``
 field. One rule decides how many cards a pair has: interchangeable forms share a
-card (``dili`` and ``di``), and that card names its short form; a short form with
+card (``dili`` and ``di``), and that card names its short form (or, where writers use
+the short form so it is the card, its long form: ``bay`` names ``abáy``); a short form with
 its own grammar has its own card (the pronoun clitics, Wolff, Beginning Cebuano
 3 B 4), and that card names the word it shortens, while the long word names it
 back.
@@ -28,10 +29,21 @@ _VARIANTS = Path(__file__).parent / "data" / "spelling_variants.tsv"
 
 
 @lru_cache(maxsize=1)
+def _variant_rows() -> tuple[dict[str, str], ...]:
+    with open(_VARIANTS, encoding="utf-8") as fh:
+        return tuple(csv.DictReader((line for line in fh if not line.startswith("#")), delimiter="\t"))
+
+
+@lru_cache(maxsize=1)
+def _short_cards() -> frozenset[str]:
+    """The kind=long rows' main spellings: a short form that is its shared card (bay, not abay)."""
+    return frozenset(row["main"] for row in _variant_rows() if row["kind"] == "long")
+
+
+@lru_cache(maxsize=1)
 def short_form_pairs() -> tuple[ShortFormPair, ...]:
     """Every pair: the shared cards' from the spelling table, then the pronouns' own."""
-    with open(_VARIANTS, encoding="utf-8") as fh:
-        rows = list(csv.DictReader((line for line in fh if not line.startswith("#")), delimiter="\t"))
+    rows = _variant_rows()
     shared = [
         ShortFormPair(short=row["variant"], long=row["main"], shares_card=True)
         if row["kind"] == "short"
@@ -70,7 +82,7 @@ def short_form_line(word: str, english: str, disambig: str = "") -> str | None:
         if (pair.long, pair.long_key) == (text, key):
             return f"short form: {_marked(pair, english)[1]}"
     for pair in short_form_pairs():
-        if not pair.shares_card and (pair.short, pair.short_key) == (text, key):
+        if (not pair.shares_card or pair.short in _short_cards()) and (pair.short, pair.short_key) == (text, key):
             return f"short for {_marked(pair, english)[0]}"
     if any(text in (pair.short, pair.long) for pair in short_form_pairs()):
         return None  # the tables settle this word: a shared card's short form says nothing

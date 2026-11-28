@@ -38,9 +38,24 @@ def _line(word: str, english: str, disambig: str = "") -> str | None:
         ("manong", "title for an elder brother; older man", "short form: nong"),
         ("inday", "Inday", "short form: day"),
         ("usab", "also", "short form: sad"),
+        ("karon", "now", "short form: ron"),  # the owner's pair, tunatale-tofg.8
     ],
 )
 def test_a_card_shared_by_two_interchangeable_forms_names_its_short_form(word, english, line):
+    assert _line(word, english) == line
+
+
+@pytest.mark.parametrize(
+    ("word", "english", "line"),
+    [
+        ("bay", "friend; buddy", "short for abáy"),
+        ("nindot", "beautiful", "short for aníndot"),
+    ],
+)
+def test_a_shared_card_that_is_the_short_form_names_its_long_form(word, english, line):
+    """A kind=long row (the owner, tunatale-tofg.8): writers use the short form, so it is
+    the card, and the card names the long form it shares. The long side is the control:
+    abay and anindot read as the card, so no card of theirs names anything back."""
     assert _line(word, english) == line
 
 
@@ -97,7 +112,6 @@ def test_a_word_in_no_short_pair_has_no_line(word, disambig, english):
     ("word", "english", "line"),
     [
         ("to", "that one", "short for kádto"),  # card 919: the model said 'kato'
-        ("bay", "friend; buddy", "short for abáy"),
         ("naa", "there is; is at (a place)", "short for anâa"),
         ("nia", "is here (near you and me)", "short for anîa"),
         ("sakto", "correct, right", "short for eksákto"),  # 'saktu short for iksaktu'
@@ -115,7 +129,10 @@ def test_a_short_form_in_no_table_takes_wolffs_pointer(word, english, line):
     [
         ("maayo", "good"),  # 'maáyu see áyu' lands on a sub-entry spelled the same
         ("palihug", "please"),  # 'see *líhug' points at a root, not a fuller word
-        ("karon", "now"),  # the long word: Wolff's 'short form: ron' is not named back
+        (
+            "palangga",
+            "dear",
+        ),  # the long word: Wolff's short form langga is not named back (the owner left it out, tofg.8)
         # (kadto left this list: the table pairs it with 'to', design R6, tunatale-tofg.19)
         ("kawhaan", "twenty"),  # 'see duha' points at the root, not a fuller word
         ("gilayon", "immediately"),  # 'see dáyun', the same
@@ -177,7 +194,26 @@ class TestThePairs:
             ("nang", "manang"),
             ("day", "inday"),
             ("gyud", "gayud"),  # gayud's row is kind=long: gyud is its short form
+            # Wolff's short forms the owner accepted (tunatale-tofg.8, 2026-11-26).
+            ("duna", "aduna"),
+            ("ron", "karon"),
+            ("nuon", "hinuon"),
+            ("noy", "manoy"),
+            ("dong", "dodong"),
+            ("gaw", "agaw"),
+            ("nyor", "senyor"),
+            ("pare", "kumpare"),
+            ("mare", "kumare"),
+            ("sis", "misis"),
+            # kind=long: writers use the short form, so it is the card (bay 1191 vs abay 18).
+            ("bay", "abay"),
+            ("nindot", "anindot"),
         }
+
+    def test_a_short_form_that_is_also_another_word_is_not_a_pair(self):
+        """nay is also na'y ('wala nay') and tay ta'y: a row would read every one as nanay/tatay."""
+        words = {w for p in short_form_pairs() for w in (p.short, p.long)}
+        assert not words & {"nay", "tay", "sa", "pa", "langga", "dri"}
 
     def test_a_plain_spelling_is_not_a_short_form(self):
         words = {w for p in short_form_pairs() for w in (p.short, p.long)}
