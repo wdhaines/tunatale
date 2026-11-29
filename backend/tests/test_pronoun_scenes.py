@@ -59,7 +59,7 @@ from app.cards.spatial_scenes import _ACCENT
 _SVG = "{http://www.w3.org/2000/svg}"
 
 # A person's head radius and body half-width, transcribed from the drawing so the
-# gift-clearance checks can measure a figure's extent without importing it.
+# handover checks can measure a figure's extent without importing it.
 _HEAD_R = 12
 _BODY_HALF = 12
 
@@ -594,6 +594,10 @@ def _parse(svg: bytes) -> Picture:
     # centring check that ignored it would be checking the wrong extent.
     for bag in bags:
         edges += [bag.left, bag.right]
+    # A dative's giver is drawn outside the group, and the cast is centred together
+    # with them.
+    for giver in (el for el in root.iter() if el.get("class") == "handover"):
+        edges += [_num(el, "cx") + side for el in giver if el.tag == f"{_SVG}circle" for side in (-_HEAD_R, _HEAD_R)]
     return Picture(
         width=width,
         height=height,
@@ -667,9 +671,9 @@ def _row(p: Picture) -> dict[str, object]:
         "cats_lit": sum(1 for c in p.cats if c.lit),
         "pale_outlined": all(f.pale_outlined for f in inside + outside),
         "bags": len(p.bags),
-        # A gift is a bag and arrow outside the group, so it is not in ``bags``;
-        # counted from the markup, it is what separates a dative from its
-        # nominative, whose figures it leaves exactly as they are.
+        # A gift is a giver, a bag and an arrow outside the group, so it is in
+        # neither ``outside`` nor ``bags``; counted from the markup, it is what
+        # separates a dative from its nominative, whose figures it leaves alone.
         "gifts": sum(1 for el in p.root.iter() if el.get("class") == "gift"),
     }
 
@@ -1084,16 +1088,75 @@ def _strip_gift(svg: bytes) -> bytes:
     return _GIFT_ELEMENT.sub("", text).encode()
 
 
-def _gift_bag_rect(svg: bytes) -> tuple[float, float, float, float]:
-    """The gift's bag as (x, y, width, height), read off the markup.
+#: The handle arc's vertical radius, transcribed from the drawing.
+_HANDLE_RY = 7
 
-    Read through the parser rather than a regex: ``_bag_parts`` writes the rect's
-    attributes as x, y, width, height, rx, and a regex that asked for ``rx``
-    first matched nothing in any render, whatever the bag's position.
-    """
-    gift = next(el for el in _root(svg).iter() if el.get("class") == "gift")
-    rect = next(el for el in gift if el.tag == f"{_SVG}rect" and el.get("rx") == "4")
-    return (float(rect.get("x")), float(rect.get("y")), float(rect.get("width")), float(rect.get("height")))
+
+class Handover(NamedTuple):
+    """One giver handing one bag over, as numbers read off the markup."""
+
+    head: tuple[float, float]
+    fill: str
+    stroke: str
+    body: tuple[float, float, float, float]
+    bag: tuple[float, float, float, float]
+    handle_top: float
+    #: The arms as (stroke colours, shoulder, hand), in document order.
+    arms: list[tuple[list[str], tuple[float, float], tuple[float, float]]]
+    arrow: list[tuple[float, float]]
+    arrow_fill: str
+    #: The tag order of the group's own children, which is the paint order.
+    order: list[str]
+
+    @property
+    def side(self) -> int:
+        """1 when the giver stands to the right of the bag, -1 to its left."""
+        return 1 if self.head[0] > (self.bag[0] + self.bag[2]) / 2 else -1
+
+    @property
+    def tip(self) -> tuple[float, float]:
+        """The arrow's point: its polygon's end away from the giver."""
+        return min(self.arrow, key=lambda point: self.side * point[0])
+
+
+def _handovers(svg: bytes) -> list[Handover]:
+    found = []
+    for group in (el for el in _root(svg).iter() if el.get("class") == "handover"):
+        paths = [el for el in group if el.tag == f"{_SVG}path"]
+        head = next(el for el in group if el.tag == f"{_SVG}circle")
+        body = next(el for el in paths if _arc_bodied(el.get("d")) and el.get("fill") != "none")
+        rect = next(el for el in group if el.tag == f"{_SVG}rect" and el.get("rx") == "4")
+        handle = next(el for el in paths if el.get("stroke-width") == "2.4")
+        arms: list[tuple[list[str], tuple[float, float], tuple[float, float]]] = []
+        for el in paths:
+            if el.get("stroke-linecap") != "round":
+                continue
+            shoulder, hand = _paths(el.get("d"))[0][0]
+            if arms and arms[-1][1:] == (shoulder, hand):
+                arms[-1][0].append(el.get("stroke"))
+            else:
+                arms.append(([el.get("stroke")], shoulder, hand))
+        arrow = next(el for el in group if el.tag == f"{_SVG}polygon")
+        x, y = _num(rect, "x"), _num(rect, "y")
+        found.append(
+            Handover(
+                head=(_num(head, "cx"), _num(head, "cy")),
+                fill=head.get("fill"),
+                stroke=head.get("stroke"),
+                body=_paths(body.get("d"))[1],
+                bag=(x, y, x + _num(rect, "width"), y + _num(rect, "height")),
+                # The arc's ends, less its vertical radius: ``_paths`` does not
+                # look inside an arc.
+                handle_top=_paths(handle.get("d"))[1][1] - _HANDLE_RY,
+                arms=arms,
+                arrow=[tuple(float(v) for v in point.split(",")) for point in arrow.get("points").split()],
+                arrow_fill=arrow.get("fill"),
+                order=[el.tag.removeprefix(_SVG) for el in group],
+            )
+        )
+    # Every check below loops over these, and a loop over nothing passes.
+    assert found, "this render hands nothing over"
+    return found
 
 
 def _translate(svg: bytes) -> str:
@@ -1200,189 +1263,148 @@ def test_the_cats_bag_stands_on_the_ground_clear_of_the_cat() -> None:
 # ── Dative tests ─────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("concept", _DATIVES)
-def test_a_dative_is_its_nominative_scene_with_a_gift_and_nothing_else(concept: str) -> None:
-    """Strip the gift group and the two renders are the same bytes.
+#: Where the approved picture puts everything, in viewBox units: the group's
+#: translate, then each handover as (giver's centre, bag's left edge, arrow's tip).
+#: Read off the page the owner picked from on 2026-11-29 (option 2, tunatale-tm4y),
+#: not off the renderer.
+_GIFT_LAYOUT: dict[str, tuple[float, list[tuple[float, float, float]]]] = {
+    "i_dat": (113, [(75, 91, 122)]),
+    "you_one_dat": (61, [(185, 141, 138)]),
+    "he_dat": (36, [(210, 166, 163)]),
+    "she_dat": (36, [(210, 166, 163)]),
+    "third_one_dat": (36, [(210, 166, 163)]),
+    "we_two_dat": (61, [(185, 141, 138)]),
+    "we_many_dat": (36, [(210, 166, 163)]),
+    "we_incl_dat": (61, [(185, 141, 138)]),
+    "we_excl_dat": (62, [(24, 40, 71), (236, 192, 189)]),
+    "you_two_dat": (46, [(200, 156, 153)]),
+    "you_many_dat": (31, [(215, 171, 168)]),
+    "they_two_dat": (21, [(225, 181, 178)]),
+    "they_many_dat": (6, [(240, 196, 193)]),
+}
 
-    Derived by stripping, not by trusting the code path: a renderer that
-    quietly re-laid-out the dative scene would pass a test that only compared
-    the two calls, and would show up here as a difference.
+
+def _receiver(picture: Picture, handover: Handover) -> Figure:
+    """The figure the arrow's tip is nearest to, whoever that turns out to be."""
+    return min(picture.figures, key=lambda figure: abs(figure.cx - handover.tip[0]))
+
+
+def _overlaps(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> bool:
+    return a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]
+
+
+def _extent(figure: Figure) -> tuple[float, float, float, float]:
+    """A person's head and body together, outline included."""
+    reach = _BODY_HALF + 1
+    return (figure.cx - reach, figure.cy - _HEAD_R - 1, figure.cx + reach, figure.body_bottom)
+
+
+def test_the_layout_table_covers_every_dative() -> None:
+    assert tuple(_GIFT_LAYOUT) == _DATIVES
+
+
+@pytest.mark.parametrize("concept", _DATIVES)
+def test_a_dative_is_its_nominative_scene_moved_sideways_plus_a_gift(concept: str) -> None:
+    """Strip the gift, put the group back where it was, and the bytes are the same.
+
+    Derived by stripping, not by trusting the code path: a renderer that quietly
+    re-laid-out the dative scene would pass a test that only compared the two
+    calls. The group moves because the cast is centred together with the giver.
     """
     nominative = render_pronoun_svg(concept[: -len("_dat")])
-    assert _strip_gift(render_pronoun_svg(concept)) == nominative
-    assert _translate(render_pronoun_svg(concept)) == _translate(nominative)
+    assert _retarget(_strip_gift(render_pronoun_svg(concept)), nominative) == nominative
 
 
 @pytest.mark.parametrize("concept", _DATIVES)
-def test_adding_the_datives_did_not_move_a_single_existing_picture(concept: str) -> None:
-    """Every dative must not have renamed an existing picture.
+def test_a_dative_is_laid_out_as_the_owner_approved_it(concept: str) -> None:
+    svg = render_pronoun_svg(concept)
+    layout = [(h.head[0], h.bag[0], h.tip[0]) for h in _handovers(svg)]
+    assert (_dx(svg), layout) == _GIFT_LAYOUT[concept]
 
-    The check is the same as the possessive check: compare the nominative
-    render before datives exist to the render after they are added, with the
-    dative's gift stripped. Any difference means the dative's scene was
-    changed, not extended.
+
+@pytest.mark.parametrize("concept", _DATIVES)
+def test_the_giver_is_a_pale_person_outside_the_conversation_and_clear_of_everybody(concept: str) -> None:
+    """Pale, because a filled figure is the word's referent and the giver is not."""
+    svg = render_pronoun_svg(concept)
+    picture = _parse(svg)
+    pale = next(f for f in _parse(render_pronoun_svg("i")).figures if not f.lit)
+    for handover in _handovers(svg):
+        assert (handover.fill, handover.stroke) == (pale.fill, pale.stroke)
+        assert handover.head[1] == pale.cy, "the giver is as tall as everybody else"
+        assert handover.body[3] == picture.ground, "the giver stands on the ground"
+        left, right = handover.head[0] - _BODY_HALF, handover.head[0] + _BODY_HALF
+        assert right < picture.panel[0] or left > picture.panel[1], "the giver is not in the conversation"
+        assert (handover.body[0], handover.body[2]) == (left, right), "the head stands over its own body"
+        assert left >= 1 and right <= picture.width - 1, "the giver is inside the frame"
+        giver = (left - 1, handover.head[1] - _HEAD_R - 1, right + 1, picture.ground)
+        assert not any(_overlaps(giver, _extent(figure)) for figure in picture.figures)
+
+
+@pytest.mark.parametrize("concept", _DATIVES)
+def test_the_arrow_points_from_the_giver_at_a_lit_referent(concept: str) -> None:
+    """Between the two bodies, under the bag, touching neither and stopping short of a LIT one."""
+    svg = render_pronoun_svg(concept)
+    picture = _parse(svg)
+    for handover in _handovers(svg):
+        receiver = _receiver(picture, handover)
+        assert receiver.lit, f"the arrow at {handover.tip} points at somebody the word does not mean"
+        assert handover.side * (handover.tip[0] - receiver.cx) > 0, "the tip is on the giver's side of them"
+        gap = abs(handover.tip[0] - receiver.cx) - _BODY_HALF
+        assert 2 <= gap <= 5, f"the tip stops {gap} short of the body"
+        xs, ys = [x for x, _ in handover.arrow], [y for _, y in handover.arrow]
+        box = (min(xs), min(ys), max(xs), max(ys))
+        head_len = min(abs(x - handover.tip[0]) for x in xs if x != handover.tip[0])
+        assert 10 <= head_len < (box[2] - box[0]) / 2 + 1, "a head AND a shaft, the head at the tip"
+        assert handover.arrow_fill == _ACCENT
+        assert box[1] > handover.bag[3], "the arrow is under the bag"
+        assert box[3] < picture.ground, "and above the ground"
+        assert not any(_overlaps(box, _extent(figure)) for figure in picture.figures)
+        assert not _overlaps(box, handover.body), "the arrow runs across the giver"
+
+
+@pytest.mark.parametrize("concept", _DATIVES)
+def test_the_bag_hangs_between_the_giver_and_the_referent(concept: str) -> None:
+    """In the gap and in nobody's lap: a bag in front of a body is the possessive."""
+    svg = render_pronoun_svg(concept)
+    picture = _parse(svg)
+    for handover in _handovers(svg):
+        assert not any(_overlaps(handover.bag, _extent(figure)) for figure in picture.figures)
+        assert not _overlaps(handover.bag, handover.body)
+        low, high = sorted((_receiver(picture, handover).cx, handover.head[0]))
+        assert low < handover.bag[0] and handover.bag[2] < high
+
+
+@pytest.mark.parametrize("concept", _DATIVES)
+def test_two_hands_meet_on_the_bags_handle(concept: str) -> None:
+    """One pale arm from the giver and one lit arm from the referent, painted over the bag."""
+    svg = render_pronoun_svg(concept)
+    picture = _parse(svg)
+    for handover in _handovers(svg):
+        receiver = _receiver(picture, handover)
+        assert len(handover.arms) == 2
+        (given, giver_shoulder, giver_hand), (taken, taker_shoulder, taker_hand) = handover.arms
+        assert given == [handover.stroke, handover.fill], "the giver's arm is the giver's colours"
+        assert taken == [receiver.stroke, receiver.fill], "the other is the referent's"
+        assert abs(giver_shoulder[0] - handover.head[0]) < _BODY_HALF, "from the giver's own body"
+        assert abs(taker_shoulder[0] - receiver.cx) < _BODY_HALF, "from the referent's own body"
+        for x, y in (giver_hand, taker_hand):
+            assert handover.bag[0] < x < handover.bag[2], "the hand is over the bag"
+            assert handover.handle_top <= y < handover.bag[1], "and at its handle's height"
+        assert handover.side * (giver_hand[0] - taker_hand[0]) > 0, "each hand comes from its own side"
+        assert handover.order == ["path", "circle", "path", "rect", "path", "path", "path", "path", "polygon"]
+
+
+@pytest.mark.parametrize("concept", _DATIVES)
+def test_only_we_without_you_takes_two_givers(concept: str) -> None:
+    """Its two referents stand on either side of the listener who is left out.
+
+    One giver beside the outsider would say "to them", so each referent is
+    reached on their own open side.
     """
-    nominative = render_pronoun_svg(concept[: -len("_dat")])
-    dative = render_pronoun_svg(concept)
-    assert _strip_gift(dative) == nominative
-
-
-@pytest.mark.parametrize("concept", _DATIVES)
-def test_the_arrows_tip_is_within_10_units_of_a_lit_referent(concept: str) -> None:
-    """The arrow points at a lit referent: its tip is within 10 units of extent."""
-    svg = render_pronoun_svg(concept)
-    text = svg.decode()
-    # Find the arrow path - it's inside the gift group
-    gift_match = _GIFT_ELEMENT.search(text)
-    assert gift_match is not None
-    gift_text = gift_match.group(0)
-    # Find the arrow path (M and L commands)
-    arrow_match = re.search(
-        r'<g class="arrow">.*?d="M([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+L([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)',
-        gift_text,
-        re.DOTALL,
-    )
-    assert arrow_match is not None
-    tip_x = float(arrow_match.group(3))
-    tip_y = float(arrow_match.group(4))
-    picture = _parse(svg)
-    # Check distance to every lit figure's head or body
-    lit_figures = [f for f in picture.figures if f.lit]
-    lit_cats = [c for c in picture.cats if c.lit]
-    found = False
-    for fig in lit_figures:
-        head_dist = ((tip_x - fig.cx) ** 2 + (tip_y - fig.cy) ** 2) ** 0.5
-        body_dist = ((tip_x - fig.cx) ** 2 + (tip_y - fig.body_top) ** 2) ** 0.5
-        if head_dist <= 10 or body_dist <= 10:
-            found = True
-            break
-    for cat in lit_cats:
-        cat_dist = ((tip_x - cat.cx) ** 2 + (tip_y - (picture.ground - 50)) ** 2) ** 0.5
-        if cat_dist <= 10:
-            found = True
-            break
-    assert found, f"arrow tip at ({tip_x}, {tip_y}) is not within 10 units of any lit referent"
-
-
-@pytest.mark.parametrize("concept", _DATIVES)
-def test_the_arrows_tip_is_nearer_to_lit_than_to_unlit_referents(concept: str) -> None:
-    """The arrow points at a lit referent: its tip is strictly nearer to lit than unlit."""
-    svg = render_pronoun_svg(concept)
-    text = svg.decode()
-    gift_match = _GIFT_ELEMENT.search(text)
-    assert gift_match is not None
-    gift_text = gift_match.group(0)
-    # The tip is the arrow path's second point. Read by the same regex as the
-    # within-10 test: the earlier token split never found two points, so this
-    # assertion was skipped for every dative and the test passed without checking.
-    arrow_match = re.search(
-        r'<g class="arrow">.*?d="M([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+L([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)',
-        gift_text,
-        re.DOTALL,
-    )
-    assert arrow_match is not None
-    tip_x, tip_y = float(arrow_match.group(3)), float(arrow_match.group(4))
-    picture = _parse(svg)
-    lit_figures = [f for f in picture.figures if f.lit]
-    unlit_figures = [f for f in picture.figures if not f.lit]
-    assert lit_figures, "a dative always has a lit referent"
-    min_lit_dist = min(((tip_x - f.cx) ** 2 + (tip_y - f.cy) ** 2) ** 0.5 for f in lit_figures)
-    # A scene where every figure is lit (we_two, we_incl) has no unlit one to be
-    # nearer than, so the property holds there by having nothing to compare.
-    if unlit_figures:
-        min_unlit_dist = min(((tip_x - f.cx) ** 2 + (tip_y - f.cy) ** 2) ** 0.5 for f in unlit_figures)
-        assert min_lit_dist < min_unlit_dist, "arrow tip is not nearer to lit than unlit"
-
-
-@pytest.mark.parametrize("concept", _DATIVES)
-def test_the_arrows_tail_is_at_the_bag_within_6_units(concept: str) -> None:
-    """The arrow starts at the bag: its tail is within 6 units of the bag's rect."""
-    svg = render_pronoun_svg(concept)
-    text = svg.decode()
-    gift_match = _GIFT_ELEMENT.search(text)
-    assert gift_match is not None
-    gift_text = gift_match.group(0)
-    # Find the bag rect (rx="4" is the bag marker)
-    bag_x, bag_y, _, _ = _gift_bag_rect(svg)
-    # Find arrow start (M command in the arrow path)
-    arrow_match = re.search(r'<g class="arrow">.*?d="M([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)', gift_text, re.DOTALL)
-    assert arrow_match is not None
-    tail_x = float(arrow_match.group(1))
-    tail_y = float(arrow_match.group(2))
-    # Check if tail is within 6 units of bag rect
-    dist = ((tail_x - bag_x) ** 2 + (tail_y - bag_y) ** 2) ** 0.5
-    assert dist <= 6, f"arrow tail at ({tail_x}, {tail_y}) is not within 6 units of bag at ({bag_x}, {bag_y})"
-
-
-@pytest.mark.parametrize("concept", _DATIVES)
-def test_the_bag_and_arrow_overlap_no_figure_head_bubble_or_frame(concept: str) -> None:
-    """The gift group overlaps no figure, no head, no speech bubble, and no frame band."""
-    svg = render_pronoun_svg(concept)
-    picture = _parse(svg)
-    text = svg.decode()
-    gift_match = _GIFT_ELEMENT.search(text)
-    assert gift_match is not None
-    # Find the bag rect in the gift
-    bag_x, bag_y, bag_w, bag_h = _gift_bag_rect(svg)
-    bag_left, bag_right = bag_x, bag_x + bag_w
-    bag_top, bag_bottom = bag_y, bag_y + bag_h
-    # Check overlap with figures
-    for fig in picture.figures:
-        fig_left = fig.cx - _HEAD_R
-        fig_right = fig.cx + _HEAD_R
-        fig_top = fig.cy - _HEAD_R
-        fig_bottom = fig.body_bottom
-        # Check if bag rect overlaps figure
-        assert not (bag_left < fig_right and bag_right > fig_left and bag_top < fig_bottom and bag_bottom > fig_top), (
-            f"bag overlaps figure at ({fig.cx}, {fig.cy})"
-        )
-    # Check overlap with heads
-    for fig in picture.figures:
-        head_left = fig.cx - _HEAD_R
-        head_right = fig.cx + _HEAD_R
-        head_top = fig.cy - _HEAD_R
-        head_bottom = fig.cy + _HEAD_R
-        assert not (
-            bag_left < head_right and bag_right > head_left and bag_top < head_bottom and bag_bottom > head_top
-        ), f"bag overlaps head at ({fig.cx}, {fig.cy})"
-    # Check overlap with speech bubble
-    bubble_x = picture.tail_tip[0] - 18
-    bubble_y = 34
-    bubble_w = 66
-    bubble_h = 38
-    assert not (
-        bag_left < bubble_x + bubble_w
-        and bag_right > bubble_x
-        and bag_top < bubble_y + bubble_h
-        and bag_bottom > bubble_y
-    ), "bag overlaps speech bubble"
-    # Check if inside viewBox
-    assert bag_left >= 0 and bag_right <= picture.width and bag_top >= 0 and bag_bottom <= picture.height, (
-        "bag is outside viewBox"
-    )
-
-
-@pytest.mark.parametrize("concept", _DATIVES)
-def test_the_bag_stands_clear_of_every_lit_referents_hands(concept: str) -> None:
-    """The bag is not carried: its rect is disjoint from every lit figure's extent."""
-    svg = render_pronoun_svg(concept)
-    picture = _parse(svg)
-    text = svg.decode()
-    gift_match = _GIFT_ELEMENT.search(text)
-    assert gift_match is not None
-    bag_x, bag_y, bag_w, bag_h = _gift_bag_rect(svg)
-    bag_left, bag_right = bag_x, bag_x + bag_w
-    bag_top, bag_bottom = bag_y, bag_y + bag_h
-    for fig in picture.figures:
-        if fig.lit:
-            fig_left = fig.cx - _BODY_HALF
-            fig_right = fig.cx + _BODY_HALF
-            fig_top = fig.body_top
-            fig_bottom = fig.body_bottom
-            # Check disjoint: no overlap
-            assert not (
-                bag_left < fig_right and bag_right > fig_left and bag_top < fig_bottom and bag_bottom > fig_top
-            ), f"bag at ({bag_left}, {bag_top}) overlaps lit figure at ({fig.cx}, {fig.cy})"
+    picture = _parse(render_pronoun_svg(concept))
+    receivers = [_receiver(picture, h).cx for h in _handovers(render_pronoun_svg(concept))]
+    lit = [f.cx for f in picture.figures if f.lit]
+    assert receivers == (lit if concept == "we_excl_dat" else [lit[0] if concept == "i_dat" else lit[-1]])
 
 
 @pytest.mark.parametrize("concept", _DATIVES)

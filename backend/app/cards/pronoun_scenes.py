@@ -71,6 +71,15 @@ pair that shapes the design: same ring, same vertical stem, one crossbar between
 them. A plural is not a gender, so it is a **second bag** behind the first, and
 it carries no mark at all.
 
+**A dative is the same scene with the referent being handed a bag**
+(tunatale-tofg.13, redrawn in tunatale-tm4y as the owner picked it on
+2026-11-29): a pale giver stands on the open side of the referent and holds the
+bag out, the referent's arm reaches for it, and an arrow under the bag says which
+way it goes. The giver is the one person these pictures draw outside the
+conversation who is *not* a referent, which is why they are pale. The cast is
+untouched; it moves sideways so that it and the giver are centred together. See
+:func:`_handover`.
+
 Nothing here is per-language. The concept ids are the *picture's* key, and a
 language's own words are mapped onto them by the caller — which is where the
 language lives, and what keeps this module clear of one.
@@ -78,7 +87,6 @@ language lives, and what keeps this module clear of one.
 
 from __future__ import annotations
 
-import math
 from typing import NamedTuple
 
 from app.cards.number_image import _BG, _DOT_FILL, _ROD_FILL
@@ -421,85 +429,82 @@ def _owned_mark(x: float, y: float, owned: str) -> str:
     return f'<circle cx="{_n(cx)}" cy="{_n(cy)}" r="{_OWNED_R}"{stroke}/><path d="{d}"{stroke}/>'
 
 
-def _arrow(x1: float, y1: float, x2: float, y2: float) -> str:
-    """A shaft from tail ``(x1, y1)`` to a head whose TIP is at ``(x2, y2)``.
+# ── The dative's gift (tunatale-tm4y) ───────────────────────────────────────
+# A dative is the nominative scene plus a GIVER: a pale person outside the
+# conversation who holds a bag out, the lit referent's arm reaching for it, and an
+# arrow on the ground under the bag that says which way it goes. The owner's pick
+# of 2026-11-29 ("handed over by a giver"); the first drawing, a bag in the air
+# with an arrow into the head, read as a stick hitting a head.
+#
+# The giver stands on the open side of the person they give to, so nothing is
+# drawn across anybody: on the speaker's left when only the speaker is lit, else
+# on the right of the last lit figure. "We, not you" is the one scene with two
+# givers, because the pale listener between the two lit people is the one left out.
 
-    Local copy of spatial_scenes._arrow using paths instead of lines,
-    to avoid conflict with the ground line detection in tests.
+#: From the referent's centre to the bag's and to the giver's.
+_GIFT_BAG_DX = 32
+_GIFT_GIVER_DX = 62
+#: How far past the referent's centre the gift reaches, for centring the group.
+_GIFT_REACH = 76
+_GIFT_BAG_TOP = 146
+#: An arm: from the shoulder, this far inside the body's centre line, to a hand
+#: this far short of the bag's centre, on its handle.
+_GIFT_SHOULDER_DX = 6
+_GIFT_SHOULDER_Y = 144
+_GIFT_HAND_DX = 5
+_GIFT_HAND_Y = 136
+_GIFT_ARM_W = 7
+#: The arrow under the bag: its tail and tip, measured from the two bodies'
+#: centres, its height, and the half-widths of shaft and head.
+_GIFT_ARROW_Y = 185
+_GIFT_ARROW_TAIL_DX = 16
+_GIFT_ARROW_TIP_DX = 15
+_GIFT_ARROW_SHAFT = 4.5
+_GIFT_ARROW_HEAD = 10
+_GIFT_ARROW_HEAD_LEN = 13
+
+
+def _givers(scene: _Scene, lit_x: list[float]) -> list[tuple[int, float]]:
+    """Who is handed the bag, and from which side: ``(side, referent x)`` pairs.
+
+    ``side`` is -1 for a giver on the referent's left and 1 for one on the right.
+    The speaker stands leftmost, so they are reached from the left whenever the
+    listener beside them is not a referent too.
     """
-    import math
+    if "S" in scene.lit and "L0" not in scene.lit:
+        others = [(1, x) for x in lit_x[1:][-1:]]
+        return [(-1, lit_x[0]), *others]
+    return [(1, lit_x[-1])]
 
-    dx, dy = x2 - x1, y2 - y1
-    length = math.hypot(dx, dy)
-    ux, uy = dx / length, dy / length
-    _ARROW_HEAD_LEN = 10
-    _ARROW_HEAD_HALF = 4
-    base_x, base_y = x2 - _ARROW_HEAD_LEN * ux, y2 - _ARROW_HEAD_LEN * uy
-    left_x, left_y = base_x - uy * _ARROW_HEAD_HALF, base_y + ux * _ARROW_HEAD_HALF
-    right_x, right_y = base_x + uy * _ARROW_HEAD_HALF, base_y - ux * _ARROW_HEAD_HALF
-    return (
-        '<g class="arrow">'
-        f'<path d="M{_n(x1)} {_n(y1)} L{_n(x2)} {_n(y2)}" '
-        f'stroke="{_ACCENT}" stroke-width="6" stroke-linecap="round" fill="none"/>'
-        f'<polygon class="head" points="{_n(left_x)},{_n(left_y)} {_n(x2)},{_n(y2)} {_n(right_x)},{_n(right_y)}" '
-        f'fill="{_ACCENT}"/>'
-        "</g>"
+
+def _arm(x1: float, y1: float, x2: float, y2: float, lit: bool) -> str:
+    """One arm, shoulder to hand: an outline stroke with the figure's fill over it."""
+    fill, stroke = (_DOT_FILL, _REF_STROKE) if lit else (_ROD_FILL, _BOX_STROKE)
+    d = f"M{_n(x1)} {_n(y1)} L{_n(x2)} {_n(y2)}"
+    return "".join(
+        f'<path d="{d}" fill="none" stroke="{colour}" stroke-width="{width}" stroke-linecap="round"/>'
+        for colour, width in ((stroke, _GIFT_ARM_W + 4), (fill, _GIFT_ARM_W))
     )
 
 
-# ── The dative's gift (tunatale-tofg.13) ────────────────────────────────────
-# A dative is the nominative scene plus ONE gift: a bag with no ownership mark,
-# and an arrow from it to the referent. The gift lies OUTSIDE the translated
-# group, in viewBox coordinates, so every number a test reads off it is the
-# number a learner sees. Its layout is per family, and the families are read off
-# the lit referent:
-#   - the speaker is lit: the arrow leaves at 30 degrees up and to the right.
-#     The speaker's own bubble is above it, so a steeper arrow would cross the
-#     bubble's corner. The bag sits well to the right of the bubble.
-#   - a listener or an outsider is lit: the arrow leaves at 45 degrees, reaching
-#     _GIFT_FAR. At 30 degrees the arrow from the first listener passed within
-#     15 units of the second listener's head centre (head 12 plus half the shaft
-#     3), which is touching; at 45 it clears by about 6.
-#   In both, the bag's bottom sits just above the heads, so it reads as held in
-#   the air over the group rather than resting on anybody.
-# The tail is the bag's top-left corner, and the tip is _GIFT_TIP units from the
-# referent's head centre, inside the head: the arrow points AT the referent.
-
-#: How far the arrow's tip is from the referent's head centre.
-_GIFT_TIP = 9
-
-#: How far the arrow's tail, which is the bag's corner, is from the referent's
-#: head, for a referent inside the conversation and for one outside it.
-_GIFT_NEAR = 80
-_GIFT_FAR = 57
-
-#: The unit vectors (pointing up and to the right) the arrow leaves a head along.
-_SPEAKER_UP = (math.cos(math.radians(30)), -math.sin(math.radians(30)))
-_LISTENER_UP = (math.cos(math.radians(45)), -math.sin(math.radians(45)))
-
-
-def _gift(scene: _Scene, inside_x: list[float], outside_x: list[float], dx: float) -> str:
-    """The bag a dative hands over and the arrow from it to the referent.
-
-    The referent is the speaker if lit, else the leftmost lit listener, else the
-    leftmost lit outsider — the one nearest the bag's side of the cast, so the
-    arrow crosses as few other heads as the layout allows. Every coordinate is
-    in viewBox units: ``dx`` is the group's own translate, added here because
-    the gift is not inside that group.
-    """
-    lit_inside = [x for i, x in enumerate(inside_x) if f"L{i}" in scene.lit]
-    lit_outside = [x for i, x in enumerate(outside_x) if f"O{i}" in scene.lit]
-    if "S" in scene.lit:
-        target, (ux, uy), reach = _SPEAKER_X, _SPEAKER_UP, _GIFT_NEAR
-    elif lit_inside:
-        target, (ux, uy), reach = lit_inside[0], _LISTENER_UP, _GIFT_FAR
-    else:
-        target, (ux, uy), reach = lit_outside[0], _LISTENER_UP, _GIFT_FAR
-    head_x, head_y = dx + target, _HEAD_CY
-    tail_x, tail_y = head_x + reach * ux, head_y + reach * uy
-    tip_x, tip_y = head_x + _GIFT_TIP * ux, head_y + _GIFT_TIP * uy
-    # _bag_parts takes the bag's centre x, and the tail is its left edge.
-    return f'<g class="gift">{_bag_parts(tail_x + _BAG_W / 2, tail_y)}{_arrow(tail_x, tail_y, tip_x, tip_y)}</g>'
+def _handover(x: float, side: int) -> str:
+    """One giver handing a bag to the figure at *x* (viewBox units)."""
+    bag, giver = x + side * _GIFT_BAG_DX, x + side * _GIFT_GIVER_DX
+    tail, tip = giver - side * _GIFT_ARROW_TAIL_DX, x + side * _GIFT_ARROW_TIP_DX
+    neck, y = tip + side * _GIFT_ARROW_HEAD_LEN, _GIFT_ARROW_Y
+    arrow = (
+        f"{_n(tail)},{_n(y - _GIFT_ARROW_SHAFT)} {_n(neck)},{_n(y - _GIFT_ARROW_SHAFT)} "
+        f"{_n(neck)},{y - _GIFT_ARROW_HEAD} {_n(tip)},{y} {_n(neck)},{y + _GIFT_ARROW_HEAD} "
+        f"{_n(neck)},{_n(y + _GIFT_ARROW_SHAFT)} {_n(tail)},{_n(y + _GIFT_ARROW_SHAFT)}"
+    )
+    return (
+        '<g class="handover">'
+        + _person(giver, False)
+        + _bag_parts(bag, _GIFT_BAG_TOP)
+        + _arm(giver - side * _GIFT_SHOULDER_DX, _GIFT_SHOULDER_Y, bag + side * _GIFT_HAND_DX, _GIFT_HAND_Y, False)
+        + _arm(x + side * _GIFT_SHOULDER_DX, _GIFT_SHOULDER_Y, bag - side * _GIFT_HAND_DX, _GIFT_HAND_Y, True)
+        + f'<polygon points="{arrow}" fill="{_ACCENT}"/></g>'
+    )
 
 
 def _bag(x: float, y: float, owned: str | None = None) -> str:
@@ -632,7 +637,10 @@ def render_pronoun_svg(
         # know about it or the one scene that could not be a bare addition would
         # become the one scene that sits off to one side.
         right = outside_x[-1] + _CAT_BAG_DX + _BAG_W / 2 + (_OWNED_PL_DX if owned == "pl" else 0) + 2
-    dx = (_W - right) / 2
+    givers = _givers(scene, lit_x) if dative else []
+    left = min([0.0] + [x - _GIFT_REACH for side, x in givers if side < 0])
+    right = max([right] + [x + _GIFT_REACH for side, x in givers if side > 0])
+    dx = (_W - right - left) / 2
 
     parts = [
         # The conversation: a dashed outline, so it reads as a boundary rather
@@ -654,10 +662,9 @@ def render_pronoun_svg(
             parts.append(_bag(outside_x[-1] + _CAT_BAG_DX, _G - _BAG_H, owned))
         else:
             parts += [_bag(x, _G - _BAG_CARRY_DY, owned) for x in lit_x]
-    # The dative's gift is the nominative scene plus one bag and an arrow, painted
-    # last and outside the translated group (see _gift). No dative of the cat
-    # exists, so the gift never has to stand on the ground.
-    gift = _gift(scene, inside_x, outside_x, dx) if dative else ""
+    # The gift is painted last and outside the translated group, in viewBox units.
+    gift = "".join(_handover(dx + x, side) for side, x in givers)
+    gift = f'<g class="gift">{gift}</g>' if gift else ""
     sentence = ""
     height = _H
     if frame is not None:
