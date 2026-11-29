@@ -23,7 +23,6 @@ number	first	una	dictionary
 time	year	tuig	dictionary
 direction	inside	sulod	dictionary
 people	person; human	tawo	dictionary
-beverage	juice	duga	dictionary
 adjective	good	maayo	dictionary
 location	city	siyudad	dictionary
 direction	outside	gawas	dictionary
@@ -153,18 +152,18 @@ location	hotel	hotel	accepted
 month	August	Agosto	dictionary
 job	soldier	sundalo	dictionary
 number	third	ikatulo	dictionary
-society	election	eleksyon	dictionary
 verb	eat	kaon	dictionary
+society	election	eleksyon	dictionary
 number	eight	walo	dictionary
 verb	walk	lakaw	dictionary
 location	office	opisina	dictionary
+verb	think	hunahuna	reviewed
 job	doctor	doktor	dictionary
 adjective	expensive	mahal	dictionary
 number	million	milyon	accepted
 month	September	Septiyembre	dictionary
 animal	pig	baboy	dictionary
 nature	rain	ulan	dictionary
-verb	think	hunahuna	reviewed
 adjective	wet	basa	dictionary
 body	eye	mata	dictionary
 verb	love	gugma	dictionary
@@ -385,12 +384,12 @@ home	tool	himan	dictionary
 art	music	musika	accepted
 beverage	wine	bino	accepted
 misc	yes	oo	dictionary
-animal	wing	pako	dictionary
-material	dust	abog	dictionary
-home	bathroom	banyo	dictionary
 animal	horse	kabayo	dictionary
-home	ceiling	kisame	variant
+material	dust	abog	dictionary
+animal	wing	pako	dictionary
+home	bathroom	banyo	dictionary
 body	tongue	dila	dictionary
+home	ceiling	kisame	variant
 misc	hole	lungag	dictionary
 home	key	yawe	variant
 verb	dig	kalot	dictionary
@@ -449,6 +448,7 @@ verb	melt	tunaw	dictionary
 adjective	sad	masulub-on	accepted
 transportation	plane	ayroplano	reviewed
 clothing	pants	karsones	dictionary
+beverage	juice	duga	dictionary
 home	ring	singsing	dictionary
 misc	piece	piraso	accepted
 verb	push	tulod	dictionary

@@ -171,7 +171,7 @@ the sabotage-drill criterion for when a test comes down — see
 1. **`./test.sh`** (pre-commit, mandatory) — three parallel groups: backend (lint
    + format + checkers + full pytest incl. `--run-oracle`, with coverage),
    frontend (fmt + lint + svelte-check + vitest + Playwright e2e), and peer-sync.
-2. **CI** (every push to `main` and every PR) — six parallel jobs: `backend`
+2. **CI** (every push to `main` and every PR) — seven parallel jobs: `backend`
    (unit + coverage + boundary check), `backend-hostile-tz`,
    `backend-hostile-hour`, `frontend`, `e2e`, and `anki-gates` (oracle parity +
    peer-sync). An oracle or peer-sync failure is a parity/round-trip regression,
