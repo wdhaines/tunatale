@@ -84,6 +84,15 @@ VOWEL_OVERRIDES = {
     # túru 'bull' is Spanish toro; turo 'point, teach' shares its letters (6 vs 6).
     "turu": "toro",
     "muturu": "motoro",
+    # Settled as sulo while sulong 'attack' counted as sulo + the linker (63 uses to solo's
+    # 15); with its own row only 13 are left (tunatale-ysn9). sulù 'torch' and súlù 'sizzle'
+    # are native, and 'solo' shares their letters.
+    "sulu": "sulo",
+    "ikasulu": "ikasulo",
+    "magsulu": "magsulo",
+    "musulu": "mosulo",
+    "nagsulu": "nagsulo",
+    "suluhun": "sulohon",
 }
 
 # When whole-word counts settle a spelling (tunatale-h0q3.38): the winner is
