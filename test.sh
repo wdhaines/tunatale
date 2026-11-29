@@ -184,6 +184,11 @@ log_step() {
 
   log_step backend "Response fields read check" uv run python scripts/check_response_fields_read.py
 
+  # About 100 s when its inputs changed, instant when they did not (the stamp). CI
+  # runs it unconditionally, in its own job.
+  log_step backend "Cebuano lemma roots check" uv run python scripts/check_cebuano_lemma_roots.py \
+    --stamp "$(git rev-parse --absolute-git-dir)/tt-ceb-lemma-roots.stamp"
+
   # pytest-cov combines per-worker coverage, so the 100% gate still applies to
   # the full run at any -n.
   #

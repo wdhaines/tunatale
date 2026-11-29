@@ -39,9 +39,10 @@ CI is authoritative and `./test.sh` is a strict subset of it, so green locally i
 necessary but not sufficient. Adding a check to `test.sh` obliges you to add it to
 `ci.yml` in the same commit; the reverse is not required.
 
-`.github/workflows/ci.yml` runs six parallel jobs: `backend` (ruff → checkers →
-pytest with the CPU budget), `backend-hostile-tz`, `backend-hostile-hour`, `frontend`, `e2e`, and
-`anki-gates` (oracle parity and peer-sync, then the walkthrough's Showboat blocks).
+`.github/workflows/ci.yml` runs seven parallel jobs: `backend` (ruff → checkers →
+pytest with the CPU budget), `backend-hostile-tz`, `backend-hostile-hour`, `frontend`, `e2e`,
+`anki-gates` (oracle parity and peer-sync, then the walkthrough's Showboat blocks), and
+`ceb-lemma-roots` (the Cebuano lemma table check, minutes of CPU: as a step it would double any job it joined; local runs stamp-skip it).
 Job count, not job speed, drives CI's tail latency — which is why the two Anki
 gates share a job, why none of these is a matrix, and why the walkthrough check
 moved into `anki-gates` rather than a job of its own: `backend` is the longest job,

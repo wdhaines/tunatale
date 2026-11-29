@@ -465,3 +465,92 @@ def test_a_name_that_spells_a_contraction_of_nato_keeps_its_reading_and_gains_na
     """Wiktionary has Natoy, a name; nato + y joins it as a reading for the context resolver."""
     assert real.lemmatize("natoy", "ceb") == "natoy"
     assert "nato" in {r.lemma for r in real.readings("natoy")}
+
+
+# ── what rule 6b and rule 8 read (tunatale-ysn9) ──────────────────────────────
+#
+# Measured in .beads-tasks/briefs/design-ysn9-lemma-corpus-input-2026-11.md § 4.
+# Both rules read whole-word corpus counts; reading lemma-keyed counts made the
+# table its own input, and one rebuild un-rooted 4,135 words.
+
+CORPUS_INPUT_LEMMAS = {
+    # stale in the hand-patched table this replaced
+    **dict.fromkeys(("nakadawat", "makadawat"), "dawat"),
+    "ginahimo": "himo",
+    "ginabuhat": "buhat",
+    "ginagamit": "gamit",
+    **dict.fromkeys(("abaya", "abayan", "giabayan", "nag-abay"), "bay"),
+    # hand rows: words of their own the linker or affix rules misread
+    **dict.fromkeys(("gidugang", "midugang", "madugangan", "dugang"), "dugang"),
+    "kulang": "kulang",
+    "sayang": "sayang",
+    **dict.fromkeys(("gitiwasan", "tiwason", "makatiwas"), "tiwas"),
+    # Wiktionary's own verb headwords, under the corpus cut
+    "imnan": "inom",
+    "labhan": "labi",
+    "saktan": "sakit",
+    "sumhan": "sumo",
+    "sug-an": "sugo",
+    "inomon": "inom",
+    "kabuhat": "buhat",
+    "maawayan": "away",
+    "ig-on": "igo",
+    # rule 8's counts: no contraction outnumbers its host
+    "karoy": "karon",
+    "gayoy": "gayod",
+    # a linker RULE (rather than hand rows) would break these
+    "silang": "sila",
+    "imong": "imo",
+    "karong": "karon",
+    "kung": "kun",
+}
+#: No row at all: the bare word that would spell their root reads as another word.
+CORPUS_INPUT_UNROOTED = ("nasab", "masabi", "saban", "nanga", "mamamayan")
+#: Derived adjectives with 0 to 4 uses, accepted as their own words.
+CORPUS_INPUT_OWN = (
+    *("hadlokan", "gision", "bulingon", "lamia", "lihokan"),
+    *("gradohan", "kubalan", "sugoan", "kayoan"),
+)
+
+
+@pytest.mark.parametrize("surface,lemma", CORPUS_INPUT_LEMMAS.items())
+def test_the_corpus_input_roots_the_word(real, surface, lemma):
+    assert real.lemmatize(surface, "ceb") == lemma
+
+
+@pytest.mark.parametrize("word", (*CORPUS_INPUT_UNROOTED, *CORPUS_INPUT_OWN))
+def test_the_corpus_input_leaves_the_word_itself(real, word):
+    assert real.lemmatize(word, "ceb") == word
+
+
+@pytest.mark.parametrize("word", CORPUS_INPUT_UNROOTED)
+def test_a_word_no_bare_spelling_roots_has_no_row(real, word):
+    assert real.readings(word) == []
+
+
+@pytest.mark.parametrize(
+    ("surface", "upos"),
+    [
+        *[
+            (w, "VERB")
+            for w in [
+                "tiwas",
+                "dugang",
+                "atang",
+                "sulong",
+                "sanong",
+                "lilong",
+                "lunang",
+                "sayang",
+                "panagana",
+                "kawas",
+                "putong",
+            ]
+        ],
+        *[(w, "ADJ") for w in ("kulang", "pikon")],
+        *[(w, "NOUN") for w in ("mina", "kalibre", "ginang")],
+    ],
+)
+def test_the_hand_rows_read_as_themselves(real, surface, upos):
+    reading = _default(real.readings(surface))
+    assert (reading.upos, reading.lemma) == (upos, surface)

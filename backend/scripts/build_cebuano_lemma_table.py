@@ -60,7 +60,8 @@ Rules, in order (see the brief for rationale):
      ADJ-only one, then the shorter root, then alphabetical.
    - Linker rows last.
 6b. Wolff roots (tunatale-tofg.3), after the hand list (rule 6): each word of the news corpus that has no
-   row, or whose default reads it as its own VERB or ADJ, is decoded by
+   row, or whose default reads it as its own VERB or ADJ, and each word outside the corpus
+   whose default reads it as its own VERB (tunatale-ysn9), is decoded by
    ``ceb.affixes.analyse`` against Wolff's dictionary. Its best analysis becomes
    the default, with the word's own reading kept as a non-default, only when:
    the word has 5+ letters; the affix is one of §6.1's inflections (or ma-un),
@@ -73,7 +74,12 @@ Rules, in order (see the brief for rationale):
    particle pud), with an e only if the word has one
    (Wolff's i is also the table's e: gibilin is not belen), in 3+ letters; a
    root the table lacks takes the corpus's commonest spelling of the bare word
-   (moapil: apil), and with no bare word in the corpus, no row. A word
+   that the table does not read as another word (moapil: apil, but nasab is no
+   form of sab, which is usab), and with no bare word in the corpus, no row.
+   The corpus's words here and its counts in rule 8 are WHOLE words
+   (``cebuano_surface_frequency.tsv.gz``). The lemma-keyed list folds a form into
+   the root this table gave it, so it would make the build read its own output:
+   a rebuild un-rooted 4,135 words that way (tunatale-ysn9). A word
    + the linker (nakitang) is not decoded. Nouns are never moved: the corpus diff
    showed that is where decoding goes wrong (barangay as bárang + -ay). The words
    these gates still get wrong are hand rows in closed_class.tsv (rule 6).
@@ -138,7 +144,9 @@ DEFAULT_SOURCE = _BACKEND / "scripts/local/kaikki/Cebuano.jsonl"
 OUTPUT = _BACKEND / "app/plugins/languages/ceb/data/cebuano_lemmas.tsv.gz"
 BASE_LIST = _BACKEND / "app/plugins/languages/ceb/data/base625.tsv"
 CLOSED_CLASS = _BACKEND / "app/plugins/languages/ceb/data/closed_class.tsv"
-FREQUENCY = _BACKEND / "app/plugins/languages/ceb/data/cebuano_frequency.tsv.gz"
+#: What rules 6b and 8 read: the news corpus's whole words. Never ``cebuano_frequency.tsv.gz``, which counts
+#: tokens by the lemma THIS table gives them, so the build would read its own output (tunatale-ysn9).
+CORPUS_WORDS = _BACKEND / "app/plugins/languages/ceb/data/cebuano_surface_frequency.tsv.gz"
 SPELLING_VARIANTS = _BACKEND / "app/plugins/languages/ceb/data/spelling_variants.tsv"
 
 # base625.tsv's category column → the UPOS a base-list word keeps. Everything
@@ -510,6 +518,11 @@ def apply_wolff_roots(rows: Rows, surfaces: Iterable[str], lex: Lexicon, keep: I
     affixes = _wolff_root_affixes()
     default = {r[0]: r for r in rows if r[3] == 1}
     surfaces = list(surfaces)
+    # The corpus cut (5 uses) keeps out typos among words with no row. A word the table already
+    # lists as its own VERB is no typo, so it needs no count (imnan: inom). Not ADJ: that moved
+    # some wrongly (ikapulo 'tenth' to polo).
+    corpus = set(surfaces)
+    surfaces += sorted(r[0] for r in default.values() if r[1] == "VERB" and r[2] == r[0] and r[0] not in corpus)
     known = set(default) | set(surfaces)
     # Wolff letters -> the table's words spelled so, when some reading of the word is a
     # content word (napud is na + pud, only ever a particle) and it is not by default a
@@ -528,7 +541,9 @@ def apply_wolff_roots(rows: Rows, surfaces: Iterable[str], lex: Lexicon, keep: I
     table = {wolff_letters(r[0]) for r in default.values() if r[2] == r[0]}
     spelled: dict[str, list[str]] = defaultdict(list)
     for surface in surfaces:
-        spelled[wolff_letters(surface)].append(surface)
+        # nor one the table reads as another word (nasab is not a form of sab, which is usab)
+        if surface not in default or default[surface][2] == surface:
+            spelled[wolff_letters(surface)].append(surface)
     out: Rows = set(rows)
     keep = set(keep)
     for surface in surfaces:
@@ -717,7 +732,7 @@ def build_from_path(
     for surface, upos, lemma, is_default in rows:
         by_surface[surface].append((upos, lemma, is_default))
     for surface in sorted(by_surface):
-        for upos, lemma, is_default in sorted(by_surface[surface], key=lambda r: (UPOS_ORDER.index(r[0]), r[1])):
+        for upos, lemma, is_default in sorted(by_surface[surface], key=lambda r: (UPOS_ORDER.index(r[0]), r[1], -r[2])):
             out.write(f"{surface}\t{upos}\t{lemma}\t{is_default}\n")
     buf = io.BytesIO()
     with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as gz:
@@ -856,7 +871,7 @@ def wolff_words(lex: Lexicon) -> frozenset[str]:
 
 
 def corpus_counts(path: Path) -> dict[str, int]:
-    """The frequency list as word -> count."""
+    """The corpus's word list (``CORPUS_WORDS``) as word -> count."""
     counts: dict[str, int] = {}
     with gzip.open(path, "rt", encoding="utf-8") as fh:
         for line in fh:
@@ -867,9 +882,29 @@ def corpus_counts(path: Path) -> dict[str, int]:
 
 
 def corpus_words(path: Path) -> list[str]:
-    """The words of the frequency list (``cebuano_frequency.tsv.gz``), commonest first."""
+    """The corpus's word list (``CORPUS_WORDS``), commonest first."""
     with gzip.open(path, "rt", encoding="utf-8") as fh:
         return [line.split("\t", 1)[0] for line in fh if not line.startswith("#")]
+
+
+def committed_rows(path: Path = OUTPUT) -> Rows:
+    """A built table's rows."""
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
+        fields = [line.rstrip("\n").split("\t") for line in fh if not line.startswith("#")]
+    return {(surface, upos, lemma, int(is_default)) for surface, upos, lemma, is_default in fields}
+
+
+def wolff_lexicon() -> Lexicon:
+    """The committed Wolff lexicon, as rules 6b and 8 read it."""
+    from app.plugins.languages.ceb.affixes import default_hosts, lexicon
+    from app.plugins.languages.ceb.wolff_cards import load_lexicon
+
+    return lexicon(load_lexicon().entries, hosts=default_hosts())
+
+
+def build_committed(source: Path, output: Path) -> dict:
+    """The committed table's build: *source* with every committed input."""
+    return build_from_path(source, output, BASE_LIST, CLOSED_CLASS, SPELLING_VARIANTS, CORPUS_WORDS, wolff_lexicon())
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -878,11 +913,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if not args.source.exists():
         parser.error(f"source extract not found: {args.source}")
-    from app.plugins.languages.ceb.affixes import default_hosts, lexicon
-    from app.plugins.languages.ceb.wolff_cards import load_lexicon
-
-    wolff = lexicon(load_lexicon().entries, hosts=default_hosts())
-    build_from_path(args.source, OUTPUT, BASE_LIST, CLOSED_CLASS, SPELLING_VARIANTS, FREQUENCY, wolff)
+    build_committed(args.source, OUTPUT)
     return 0
 
 

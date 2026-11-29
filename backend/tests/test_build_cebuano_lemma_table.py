@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from scripts.build_cebuano_lemma_table import (
+    CORPUS_WORDS,
     _assimilate_mang,
     _is_vowel_initial,
     apply_contractions,
@@ -871,6 +872,56 @@ def test_a_root_the_table_lacks_is_spelled_as_the_corpus_spells_it():
 def test_a_root_neither_the_table_nor_the_corpus_spells_moves_nothing():
     lex = wolff(wolff_entry("apil", ("v", "A; a", "join")))
     assert apply_wolff_roots(set(), ["moapil"], lex) == set()
+
+
+def test_a_bare_word_the_table_reads_as_another_word_spells_no_root():
+    """The table reads sab as usab, so the corpus's bare sab spells no root and nasab has
+    none (tunatale-ysn9)."""
+    lex = wolff(wolff_entry("apil", ("v", "A; a", "join")))
+    read_as_another = {("apil", "PART", "usab", 1)}
+    assert apply_wolff_roots(read_as_another, ["moapil", "apil"], lex) == read_as_another
+    # control: with no such row, the corpus spells it
+    assert ("moapil", "VERB", "apil", 1) in apply_wolff_roots(set(), ["moapil", "apil"], lex)
+
+
+def test_the_next_spelling_of_a_root_is_used_when_the_first_reads_as_another_word():
+    lex = wolff(wolff_entry("kúyug", ("v", "A; a", "go along")))
+    rows = {("kuyog", "NOUN", "lain", 1)}
+    assert ("mokuyog", "VERB", "kuyug", 1) in apply_wolff_roots(rows, ["mokuyog", "kuyog", "kuyug"], lex)
+
+
+def test_a_word_listed_as_its_own_verb_needs_no_corpus_count():
+    """imnan (inom) is under the corpus cut of 5 uses, but Wiktionary heads it, so it is no
+    typo (tunatale-ysn9). VERB only: an adjective headword outside the corpus stays itself."""
+    rows = {("mobilar", "VERB", "mobilar", 1), ("bilar", "NOUN", "bilar", 1)}
+    assert ("mobilar", "VERB", "bilar", 1) in apply_wolff_roots(rows, [], wolff(BILAR))
+    adjective = {("mobilar", "ADJ", "mobilar", 1), ("bilar", "NOUN", "bilar", 1)}
+    assert apply_wolff_roots(adjective, [], wolff(BILAR)) == adjective
+    assert apply_wolff_roots(rows, [], wolff(BILAR), keep={"mobilar"}) == rows
+
+
+def test_the_build_reads_whole_words_never_lemma_counts():
+    """cebuano_frequency.tsv.gz counts tokens by the lemma THIS table gives them, so reading it
+    made the build its own input: 4,248 rooted words fell to 87 on one rebuild (tunatale-ysn9)."""
+    assert CORPUS_WORDS.name == "cebuano_surface_frequency.tsv.gz"
+
+
+def test_a_reading_listed_under_both_flags_is_written_default_first(tmp_path):
+    """mobilar is generated from bilar (not its default: Wiktionary heads it) and rule 6b makes the
+    same reading the default. The sort left that tie to set order, so two builds of one input
+    wrote different files (tunatale-ysn9)."""
+    out = tmp_path / "out.tsv.gz"
+    frequency = tmp_path / "freq.tsv.gz"
+    with gzip.open(frequency, "wt", encoding="utf-8") as fh:
+        fh.write("mobilar\t5\n")
+    source = write_fixture(tmp_path, [entry("bilar", "verb"), entry("mobilar", "verb")])
+    build_from_path(source, out, frequency=frequency, wolff=wolff(BILAR))
+    with gzip.open(out, "rt", encoding="utf-8") as fh:
+        lines = fh.read().splitlines()
+    assert [line for line in lines if line.startswith("mobilar\tVERB\tbilar")] == [
+        "mobilar\tVERB\tbilar\t1",
+        "mobilar\tVERB\tbilar\t0",
+    ]
 
 
 # ── rule 8: contractions (Wolff, Beginning Cebuano 3 F; tunatale-u8nz.36) ──────

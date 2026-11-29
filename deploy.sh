@@ -83,8 +83,11 @@ TAG="$1"
 if [ "$(git -C "$REPO_ROOT" rev-parse HEAD)" = "$TAG" ]; then
   (cd "$REPO_ROOT/backend" && uv run python scripts/check_wolff_lexicon_fresh.py) \
     || die "the Wolff lexicon is stale; rebuild it (command above), commit, and deploy that commit"
+  # The same for the Cebuano lemma table, whose kaikki extract is off-repo (tunatale-ysn9).
+  (cd "$REPO_ROOT/backend" && uv run python scripts/check_cebuano_lemma_table_fresh.py) \
+    || die "the Cebuano lemma table is stale; rebuild it (commands above), commit, and deploy that commit"
 else
-  echo "deploy: lexicon freshness NOT checked: HEAD is $(git -C "$REPO_ROOT" rev-parse --short HEAD), deploying $(git -C "$REPO_ROOT" rev-parse --short "$TAG")" >&2
+  echo "deploy: lexicon and lemma table freshness NOT checked: HEAD is $(git -C "$REPO_ROOT" rev-parse --short HEAD), deploying $(git -C "$REPO_ROOT" rev-parse --short "$TAG")" >&2
 fi
 
 # Warn, don't refuse: an older SHA is a rollback, and the commit may legitimately

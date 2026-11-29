@@ -4752,6 +4752,7 @@ backend-hostile-hour
 frontend
 e2e
 anki-gates
+ceb-lemma-roots
 ```
 
 The workflow runs on pushes to `main` and on every pull request. What each job is for:
@@ -4764,6 +4765,7 @@ The workflow runs on pushes to `main` and on every pull request. What each job i
 | `frontend` | format, lint, `check:api`, svelte-check, vitest and the coverage gate |
 | `e2e` | Playwright against per-worker backends |
 | `anki-gates` | oracle parity and peer-sync, at the 04:00 rollover, via `.github/actions/hostile-hour-tz` |
+| `ceb-lemma-roots` | rule 6b run on the committed Cebuano lemma table adds nothing; CPU-bound, so `./test.sh` skips it when its inputs have not changed |
 
 ```bash
 sed -n '/^on:/,/^$/p' .github/workflows/ci.yml; ls .github/actions .github/workflows
@@ -4788,7 +4790,7 @@ Two details change how a red run is read. `anki-gates` runs at the rollover, so 
 
 ### 14.2 Lean CI installs and the `dev` group
 
-Every backend job runs `uv sync --no-default-groups --group dev` with `UV_NO_SYNC: "1"` at job level (four jobs; `e2e` uses a similar variant that drops the language groups), so classla, stanza, torch and transformers are absent. The job-level variable matters: a bare `uv run` inside the suite would otherwise re-sync to `[tool.uv] default-groups` mid-run, and an install-step flag alone proves nothing about the environment a test ran in. The consequence for test authors is that a test may import only what the `dev` group declares. A package that arrives transitively through a language group (`yaml` via transformers is the usual one) passes locally and fails all four backend jobs at collection with `ModuleNotFoundError`. Declare it in `dev`; never widen CI's groups.
+Every backend job runs `uv sync --no-default-groups --group dev` with `UV_NO_SYNC: "1"` at job level (five jobs; `e2e` uses a similar variant that drops the language groups), so classla, stanza, torch and transformers are absent. The job-level variable matters: a bare `uv run` inside the suite would otherwise re-sync to `[tool.uv] default-groups` mid-run, and an install-step flag alone proves nothing about the environment a test ran in. The consequence for test authors is that a test may import only what the `dev` group declares. A package that arrives transitively through a language group (`yaml` via transformers is the usual one) passes locally and fails all four backend jobs at collection with `ModuleNotFoundError`. Declare it in `dev`; never widen CI's groups.
 
 The same constraint is why this document's own probes avoid importing modules that need torch at import time.
 
@@ -4797,8 +4799,8 @@ grep -c "UV_NO_SYNC: \"1\"" .github/workflows/ci.yml; grep "run: uv sync" .githu
 ```
 
 ```output
-6
-4         run: uv sync --no-default-groups --group dev
+7
+5         run: uv sync --no-default-groups --group dev
 1         run: uv sync --no-group slovene --no-group norwegian --no-group alignment
 ```
 
@@ -4827,6 +4829,7 @@ grep -o 'log_step backend "[^"]*" uv run python scripts/[a-z_]*\.py' test.sh | s
 "Media filename case check" -> scripts/check_media_filename_case.py
 "Content surface parity check" -> scripts/check_content_surface_parity.py
 "Response fields read check" -> scripts/check_response_fields_read.py
+"Cebuano lemma roots check" -> scripts/check_cebuano_lemma_roots.py
 ```
 
 What each guards:
