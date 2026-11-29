@@ -106,6 +106,8 @@ def validate_story(story: object, language: Language | None = None) -> None:
             raise ValueError(f"drills[{i}].kind must be one of {', '.join(sorted(STORY_DRILL_KINDS))}")
         if kind == "substitution":
             _require(drill, f"drills[{i}]", ("model",))
+        if "model_written" in drill:
+            _require(drill, f"drills[{i}]", ("model_written",))
         if kind == "transformation" or "instruction" in drill:
             _require(drill, f"drills[{i}]", ("instruction",))
         for field in ("speaker", "answer_speaker"):
@@ -117,7 +119,9 @@ def validate_story(story: object, language: Language | None = None) -> None:
         if not isinstance(steps, list) or not steps:
             raise ValueError(f"drills[{i}].steps must be a non-empty list")
         for j, step in enumerate(steps):
-            _require(step, f"drills[{i}].steps[{j}]", ("cue", "answer"))
+            path = f"drills[{i}].steps[{j}]"
+            _require(step, path, ("cue", "answer"))
+            _require(step, path, tuple(f for f in ("cue_written", "answer_written", "english") if f in step))
     if "cards" in story:
         scene_texts = [line["text"] for scene in scenes for line in scene.get("lines", [])]
         validate_cards(story["cards"], scene_texts=scene_texts, language=language, drill_count=len(drills))

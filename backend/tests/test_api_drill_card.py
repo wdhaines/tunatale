@@ -217,6 +217,35 @@ class TestImportMintsDrills(mint_tests.TestImportMints):
             await c.post("/api/story/import", json=self._file())
         assert _keys(db) == EXPECTED_KEYS
 
+    async def test_a_re_import_gives_a_minted_card_its_english_and_spelling_and_keeps_its_clips(self):
+        db = self._setup()
+        db.record_listen("old-1")
+        later = self._file()
+        drill = later["story"]["drills"][0]
+        drill["model_written"] = "Hán er her."
+        drill["steps"][0] |= {"english": "She is here.", "cue_written": "hún", "answer_written": "Hún er her."}
+        async with _client() as c:
+            assert (await c.post("/api/story/import", json=self._file())).status_code == 201
+            [cid] = db.get_collocation_ids_by_disambig_key("sent:test-01:drill-1")
+            for kind in ("drill_model", "drill_cue_0", "drill_answer_0"):
+                db.add_media(
+                    collocation_id=cid,
+                    kind=kind,
+                    filename=f"{kind}.mp3",
+                    path="p",
+                    anki_filename=kind,
+                    sha256="0",
+                    size_bytes=1,
+                )
+            guid = db.get_collocation_by_id(cid)[1].guid
+            assert (await c.post("/api/story/import", json=later)).status_code == 201
+            shown = await _listed_drill(c, cid)
+        assert (shown["before"], shown["cue"], shown["answer"]) == ("Hán er her.", "hún", "Hún er her.")
+        assert shown["english"] == "She is here."
+        assert shown["before_audio_url"] and shown["cue_audio_url"] and shown["answer_audio_url"]
+        assert db.get_collocation_by_id(cid)[1].guid == guid
+        assert _keys(db) == EXPECTED_KEYS
+
 
 # --------------------------------------------------------------------------
 # U8: no blank is mined on a drill row

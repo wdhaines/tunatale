@@ -269,6 +269,58 @@ class TestJson:
 
 
 # --------------------------------------------------------------------------
+# Written spelling (tunatale-h0q3.63): the card shows it, the audio never says it
+# --------------------------------------------------------------------------
+
+
+def _written(drill: dict) -> dict:
+    """*drill* with every text also written, in capitals so a reader of the wrong one shows."""
+    out = {
+        **drill,
+        "steps": [{**s, **{f"{f}_written": s[f].upper() for f in ("cue", "answer")}} for s in drill["steps"]],
+    }
+    if "model" in drill:
+        out["model_written"] = drill["model"].upper()
+    return out
+
+
+class TestWritten:
+    @pytest.mark.parametrize("drill", DRILLS)
+    def test_every_part_a_view_shows_is_the_written_one(self, drill):
+        for plain, card in zip(
+            drill_cards("test-01", 1, drill), drill_cards("test-01", 1, _written(drill)), strict=True
+        ):
+            for reps in range(len(drill["steps"])):
+                was, now = plain.view(reps), card.view(reps)
+                for part in ("cue", "answer", "before", "before_cue"):
+                    text = getattr(was, part)
+                    assert getattr(now, part) == (text and text.upper())
+
+    @pytest.mark.parametrize("drill", DRILLS)
+    def test_the_audio_key_and_row_text_stay_the_spoken_one(self, drill):
+        for plain, card in zip(
+            drill_cards("test-01", 1, drill), drill_cards("test-01", 1, _written(drill)), strict=True
+        ):
+            assert card.media_kinds() == plain.media_kinds()
+            assert (card.key, card.text) == (plain.key, plain.text)
+
+    @pytest.mark.parametrize("drill", DRILLS)
+    def test_round_trip(self, drill):
+        for card in drill_cards("test-01", 1, _written(drill)):
+            assert DrillCard.from_json(card.to_json()) == card
+
+    @pytest.mark.parametrize("drill", DRILLS)
+    def test_a_drill_with_none_stores_what_it_always_did(self, drill):
+        for card in drill_cards("test-01", 1, drill):
+            assert "written" not in card.to_json()
+
+    def test_the_note_shows_the_written_one(self):
+        fields = _note(_written(SUBSTITUTION), 0)
+        assert fields[0] == "{{c1::HUN ER HER.}}"
+        assert fields[3] == 'HAN ER HER.<div class="tt-sub">+ HUN</div>'
+
+
+# --------------------------------------------------------------------------
 # U5: a plain sentence card's stored JSON did not move by a byte
 # --------------------------------------------------------------------------
 

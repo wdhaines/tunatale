@@ -555,11 +555,13 @@ def build_lesson_from_story(data: dict, language: Language, *, review_words: Seq
         # A story's authored drills are target-language text too. ``model`` is
         # optional (only a substitution drill has one); every step has both.
         for drill in data.get("drills", []):
-            if "model" in drill:
-                drill["model"] = normalizer(drill["model"])
+            for field in ("model", "model_written"):
+                if field in drill:
+                    drill[field] = normalizer(drill[field])
             for step in drill.get("steps", []):
-                for field in ("cue", "answer"):
-                    step[field] = normalizer(step[field])
+                for field in ("cue", "answer", "cue_written", "answer_written"):
+                    if field in step:
+                        step[field] = normalizer(step[field])
 
     key_phrases = data.get("key_phrases", [])
     scenes = data.get("scenes", [])

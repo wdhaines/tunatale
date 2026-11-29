@@ -15,9 +15,10 @@ import { BACKEND, backendAvailable, resetSRSItems } from './helpers';
 const SUBSTITUTION = {
 	kind: 'substitution',
 	model: 'Han er her.',
+	model_written: 'Hán er her.',
 	speaker: 'male-1',
 	steps: [
-		{ cue: 'hun', answer: 'Hun er her.' },
+		{ cue: 'hun', answer: 'Hun er her.', cue_written: 'hún', answer_written: 'Hún er her.', english: 'She is here.' },
 		{ cue: 'de', answer: 'De er her.' },
 		{ cue: 'der', answer: 'De er der.' },
 		{ cue: 'vi', answer: 'Vi er der.', english: 'We are there.' },
@@ -72,12 +73,15 @@ test('review: a drill card shows its step and cue, then its answer', async ({ pa
 
 	// Front: the step, the sentence before it and the cue; never the answer, never a bare blank.
 	await expect(card.getByText('step 1 of 4')).toBeVisible({ timeout: 10000 });
-	await expect(card.getByText('Han er her.')).toBeVisible();
-	await expect(card.getByText('+ hun')).toBeVisible();
-	await expect(card).not.toContainText('Hun er her.');
+	await expect(card.getByText('Hán er her.')).toBeVisible();
+	await expect(card.getByText('+ hún')).toBeVisible();
+	await expect(card).not.toContainText('Hún er her.');
+	// Nor its English, which is on the back only (h0q3.63).
+	await expect(card).not.toContainText('She is here.');
 	await expect(card).not.toContainText('[...]');
 
 	// Back: the answer.
 	await page.getByRole('button', { name: 'Show' }).click();
-	await expect(card.locator('.drill-answer')).toHaveText('Hun er her.');
+	await expect(card.locator('.drill-answer')).toHaveText('Hún er her.');
+	await expect(card.locator('.answer-text.english')).toHaveText('She is here.');
 });

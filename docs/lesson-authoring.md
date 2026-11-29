@@ -176,6 +176,10 @@ run play them unchanged — after the dialogue sections:
   own because what changes differs from step to step (`"Make it passive."`).
 - **`steps`** — non-empty, each with a `cue` (what the learner hears, then
   answers into the pause) and its `answer` (always given, then repeated).
+- **A step's card** (optional, tunatale-h0q3.63) — **`english`**, shown on the back
+  of the drill card and never on its front or in the audio; **`cue_written`** and
+  **`answer_written`** (and the drill's **`model_written`**), the accented spelling
+  the card shows instead of the plain text. The audio says the plain text.
 - **`speaker`** — the role that says the cue and the model; optional. Without it
   the drill goes to the dialogue's first character. **`answer_speaker`** — the
   role that says the answer, on a question-and-answer drill only; without it the
