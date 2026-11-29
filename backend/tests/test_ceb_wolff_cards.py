@@ -33,6 +33,7 @@ from app.plugins.languages.ceb.wolff_cards import (
     entry_record,
     letters_key,
     load_decoded,
+    load_entry_choice,
     load_lexicon,
     load_sense_lead,
     onto_card,
@@ -290,6 +291,72 @@ def test_a_tie_no_whole_gloss_settles_stays_ambiguous():
 
     lex = WolffLexicon([rec("báta", "báta", "small child here"), rec("batá", "batá", "child over there")])
     assert lex.match("bata", "child") == Miss("ambiguous", ("báta", "batá"))
+
+
+# tunatale-g1jh: Wolff entries spelled alike (kurti_2, kurti_3: both kórte) tied on the card's English
+# and every tie-break above needs two spellings, so the first entry won silently. The owner's korte
+# card (location: court) read 'court a girl'. wolff_entry_choice.tsv names the entry for each such word.
+@pytest.mark.parametrize(
+    ("word", "english", "entry", "meaning"),
+    [
+        ("korte", "court", "kurti_3", "court for ball games"),  # was kurti_2 'court a girl'
+        ("bar", "bar", "bár_3", "cocktail lounge"),  # was bár_1 'bar examination'
+        # right before only because the right entry came first; the table now says so
+        ("bus", "bus", "bus_1", "bus"),
+        ("banda", "band", "banda_2", "band of musicians"),
+        ("tren", "train", "trín_1", "railway train"),
+        ("to", "that (far from both of us)", "kadtu", "that (far from speaker and hearer)"),
+    ],
+)
+def test_a_tie_between_entries_spelled_alike_takes_the_tables_entry(committed, word, english, entry, meaning):
+    hit = committed.match(word, english)
+    assert committed.entries[hit.entry]["id"] == entry
+    assert committed.card_fields(word, english).meaning.startswith(meaning)
+
+
+@pytest.mark.parametrize(("word", "english"), [("asawa", "wife"), ("gabii", "evening; night"), ("bag-o", "new")])
+def test_an_entry_tied_with_its_own_addendum_is_no_tie(committed, word, english):
+    """Wolff's addenda repeat an entry's id (asáwa at 1247 and 21068): the same word, not a homograph."""
+    hit = committed.match(word, english)
+    assert not isinstance(hit, Miss)
+    assert (
+        committed.entries[hit.entry]["id"]
+        == committed.entries[
+            min(
+                h.entry
+                for h in committed._hits(word)
+                if committed.entries[h.entry]["id"] == committed.entries[hit.entry]["id"]
+            )
+        ]["id"]
+    )
+
+
+def _court(eid, gloss):
+    sense = {"pos": "n", "n": None, "cls": None, "gloss": gloss, "phrase": None, "ex": None}
+    form = {"label": "kurti", "wolff": "kurti", "hb": "kórte", "short": [], "xref": None, "senses": [sense]}
+    return {"id": eid, "heads": ["kurti"], "text": f"{eid} n {gloss}.", "forms": [form]}
+
+
+def test_a_tie_between_entries_spelled_alike_that_no_row_settles_is_ambiguous():
+    """Loud, not dictionary order: the card gets nothing and the word is listed for the owner."""
+    lex = WolffLexicon([_court("kurti_2", "court a girl"), _court("kurti_3", "law court")])
+    assert lex.match("korte", "court") == Miss("ambiguous", ("kórte",))
+
+
+def test_an_entry_choice_row_settles_a_tie_between_entries_spelled_alike():
+    lex = WolffLexicon(
+        [_court("kurti_2", "court a girl"), _court("kurti_3", "law court")], entry_choice={"korte": "kurti_3"}
+    )
+    assert lex.entries[lex.match("korte", "court").entry]["id"] == "kurti_3"
+
+
+def test_an_entry_choice_row_naming_an_entry_the_word_does_not_reach_raises():
+    with pytest.raises(ValueError, match="wolff_entry_choice: korte names kurti_9"):
+        WolffLexicon([_court("kurti_2", "court a girl")], entry_choice={"korte": "kurti_9"})
+
+
+def test_the_committed_entry_choice_table_loads():
+    assert load_entry_choice()["korte"] == "kurti_3"
 
 
 @pytest.mark.parametrize(("word", "english", "spelling"), [("tubig", "water", "túbig"), ("duol", "near", "dûol")])

@@ -70,6 +70,7 @@ LEXICON_PATH = Path(__file__).parent / "data" / "wolff_lexicon.json.gz"
 RELATIONS_PATH = Path(__file__).parent / "data" / "english_relations.json.gz"
 DECODED_PATH = Path(__file__).parent / "data" / "wolff_decoded.tsv"
 SENSE_LEAD_PATH = Path(__file__).parent / "data" / "wolff_sense_lead.tsv"
+ENTRY_CHOICE_PATH = Path(__file__).parent / "data" / "wolff_entry_choice.tsv"
 LABELS_PATH = Path(__file__).parent / "data" / "affix_labels.tsv"
 CITATION = "Wolff, <i>A Dictionary of Cebuano Visayan</i> (1972), in its own spelling"
 FIELD_NAMES = DICTIONARY_FIELDS
@@ -630,6 +631,14 @@ def load_sense_lead(path: Path = SENSE_LEAD_PATH) -> dict[str, tuple[tuple[str |
     return lead
 
 
+def load_entry_choice(path: Path = ENTRY_CHOICE_PATH) -> dict[str, str]:
+    """Card word -> the Wolff entry id that settles a tie between entries spelled alike (``wolff_entry_choice.tsv``)."""
+    rows = (
+        line.split("\t") for line in path.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")
+    )
+    return {word: entry for word, entry in rows}
+
+
 def load_decoded(path: Path = DECODED_PATH) -> list[Decoded]:
     lines = path.read_text(encoding="utf-8").splitlines()
     return [Decoded(*line.split("\t")) for line in lines if line and not line.startswith("#")]
@@ -806,6 +815,7 @@ class WolffLexicon:
         relations: EnglishRelations | None = None,
         decoded: Sequence[Decoded] = (),
         sense_lead: Mapping[str, Sequence[tuple[str, str]]] | None = None,
+        entry_choice: Mapping[str, str] | None = None,
     ):
         self.entries = list(entries)
         self.relations = relations if relations is not None else EnglishRelations.empty()
@@ -829,6 +839,14 @@ class WolffLexicon:
                 for wolff, hb in f["short"]:
                     self._index.setdefault(letters_key(wolff), []).append((ei, fi, hb))
         self._sense_lead = self._index_sense_lead(sense_lead or {})
+        self._entry_choice = self._index_entry_choice(entry_choice or {})
+
+    def _index_entry_choice(self, choice: Mapping[str, str]) -> dict[str, str]:
+        """The choice table by the card word's letters; a row naming an entry the word does not reach raises."""
+        for word, entry in choice.items():
+            if entry not in {self.entries[h.entry]["id"] for h in self._hits(word)}:
+                raise ValueError(f"wolff_entry_choice: {word} names {entry}, which the word does not reach")
+        return {letters_key(word): entry for word, entry in choice.items()}
 
     def _index_sense_lead(
         self, lead: Mapping[str, Sequence[tuple[str, str]]]
@@ -883,6 +901,7 @@ class WolffLexicon:
         new._decoded = self._decoded if decoded is None else new._index_decoded(new._decoded_rows)
         new.__dict__["_decoder"] = self._decoder  # the cached_property's slot: built once, shared
         new._sense_lead = self._sense_lead if sense_lead is None else new._index_sense_lead(sense_lead)
+        new._entry_choice = self._entry_choice
         return new
 
     def _resolve(self, ei: int, fi: int, word_key: str, depth: int = 0) -> tuple[int, int] | None:
@@ -1059,7 +1078,13 @@ class WolffLexicon:
             hyphen = [h for h in top if ("-" in h.surface) == ("-" in word)]
             if len({h.surface for h in hyphen}) == 1:
                 top = hyphen
-        if len({h.surface for h in top}) > 1:
+        if len({self.entries[h.entry]["id"] for h in top}) > 1:
+            # Entries spelled alike (kurti_2 'court a girl', kurti_3 'law court': both kórte) that
+            # nothing above could tell apart: the owner's table names one (tunatale-g1jh). An entry
+            # tied with its own addendum shares its id (asáwa), so it is no tie.
+            chosen = self._entry_choice.get(letters_key(word))
+            top = [h for h in top if self.entries[h.entry]["id"] == chosen] or top
+        if len({h.surface for h in top}) > 1 or len({self.entries[h.entry]["id"] for h in top}) > 1:
             return Miss("ambiguous", tuple(dict.fromkeys(h.surface for h in top)))
         return top[0]
 
@@ -1773,4 +1798,6 @@ class WolffLexicon:
 def load_lexicon() -> WolffLexicon:
     """The committed lexicon."""
     with gzip.open(LEXICON_PATH, "rt", encoding="utf-8") as fh:
-        return WolffLexicon(json.load(fh)["entries"], EnglishRelations.load(), load_decoded(), load_sense_lead())
+        return WolffLexicon(
+            json.load(fh)["entries"], EnglishRelations.load(), load_decoded(), load_sense_lead(), load_entry_choice()
+        )
