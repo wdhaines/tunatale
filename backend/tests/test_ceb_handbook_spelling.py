@@ -437,6 +437,21 @@ def test_the_committed_course_spellings():
         assert handbook_spelling(wolff, lex).text != course, wolff
 
 
+@pytest.mark.parametrize(
+    ("wolff", "kept"),
+    [("sulù", "sulô"), ("súlù", "súlò"), ("ikasulù", "ikasulô"), ("nagsulù", "nagsulô")]
+    + [("súlu", "súlo"), ("musúlu", "mosúlo"), ("magsúlu", "magsúlo"), ("sulúhun", "sulóhon")],
+)
+def test_sulo_keeps_its_spelling_when_sulong_is_a_word_of_its_own(wolff, kept):
+    """sulong 'attack' gave sulo 50 of its 63 uses; the 13 left lose to solo's 15 (tunatale-ysn9)."""
+    counts = {"solo": 15, "sulo": 13}
+    entries = {"súlu": ["v"], "sulù": ["n"], "súlù": ["v"]}
+    lex = build_lexicon(
+        freq=counts, words=counts, entries=entries, es_words=["solo"], en_sounds=[], english_common=set()
+    )
+    assert handbook_spelling(wolff, lex).text == kept
+
+
 # --- example sentences ------------------------------------------------------------------------
 
 
