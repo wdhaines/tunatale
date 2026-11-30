@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, NamedTuple
 
 from app.models.srs_item import Direction, DirectionState, SRSItem
-from app.srs.db_base import _DIR_COLUMNS, FLAG_CARD_DATA_SQL, direction_state_from_row
+from app.srs.db_base import _DIR_COLUMNS, FLAG_CARD_DATA_SQL, delete_collocation_rows, direction_state_from_row
 
 
 def pushed_view(ds: DirectionState) -> tuple:
@@ -321,8 +321,7 @@ class DbSyncMixin:
             texts = [r["text"] for r in rows]
             text_ph = ",".join("?" * len(texts))
             conn.execute(f"DELETE FROM violations WHERE collocation_text IN ({text_ph})", texts)
-            id_ph = ",".join("?" * len(row_ids))
-            conn.execute(f"DELETE FROM collocations WHERE id IN ({id_ph})", row_ids)
+            delete_collocation_rows(conn, row_ids)
             self._commit(conn)
             return [r["guid"] for r in rows]
 
