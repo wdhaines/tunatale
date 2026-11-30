@@ -16,7 +16,7 @@ from app.languages import card_surface_variants
 from app.models.srs_item import Direction, DirectionState, SRSItem, SRSState
 from app.models.syntactic_unit import BackField, SyntacticUnit, deserialize_extras, serialize_extras
 from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
-from app.srs.db_base import FLAG_CARD_DATA_SQL
+from app.srs.db_base import FLAG_CARD_DATA_SQL, delete_collocation_rows
 from app.srs.sentence_card import sibling_group
 
 
@@ -485,7 +485,7 @@ class DbCollocationsMixin:
             if row is not None:
                 _flag_line_of_deleted(conn, [row_id])
                 conn.execute("DELETE FROM violations WHERE collocation_text = ?", (row["text"],))
-                conn.execute("DELETE FROM collocations WHERE id = ?", (row_id,))
+                delete_collocation_rows(conn, [row_id])
                 self._commit(conn)
 
     def delete_collocations(self, row_ids: list[int]) -> int:
@@ -499,7 +499,7 @@ class DbCollocationsMixin:
                 text_ph = ",".join("?" * len(texts))
                 conn.execute(f"DELETE FROM violations WHERE collocation_text IN ({text_ph})", texts)
             _flag_line_of_deleted(conn, row_ids)
-            conn.execute(f"DELETE FROM collocations WHERE id IN ({placeholders})", row_ids)
+            delete_collocation_rows(conn, row_ids)
             self._commit(conn)
         return len(texts)
 
@@ -521,7 +521,7 @@ class DbCollocationsMixin:
                     "DELETE FROM violations WHERE collocation_text = (SELECT text FROM collocations WHERE id = ?)",
                     (row_id,),
                 )
-                conn.execute("DELETE FROM collocations WHERE id = ?", (row_id,))
+                delete_collocation_rows(conn, [row_id])
                 self._commit(conn)
                 return {"action": "deleted"}
             conn.execute(

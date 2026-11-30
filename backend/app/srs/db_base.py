@@ -172,6 +172,21 @@ FLAG_CARD_DATA_SQL = """CASE
     WHEN (',' || dirty_fields || ',') LIKE '%,card_data,%' THEN dirty_fields
     ELSE dirty_fields || ',card_data' END"""
 
+
+def delete_collocation_rows(conn: sqlite3.Connection, row_ids: list[int]) -> None:
+    """Delete collocations, the one way every delete does it (tunatale-fwzc).
+
+    A cloze whose word is going away keeps its row, its note and its history and
+    loses only ``base_collocation_id``, which has no ON DELETE action and so
+    would refuse the delete. Nothing is flagged dirty: the link is TT-local.
+    """
+    placeholders = ",".join("?" * len(row_ids))
+    conn.execute(
+        f"UPDATE collocations SET base_collocation_id = NULL WHERE base_collocation_id IN ({placeholders})", row_ids
+    )
+    conn.execute(f"DELETE FROM collocations WHERE id IN ({placeholders})", row_ids)
+
+
 # States that should never surface in the due queue regardless of due_date.
 _NON_REVIEWABLE_STATES = ("new", "suspended", "known", "buried")
 
