@@ -32,6 +32,11 @@ module's ``from_json`` reads a sentence card as ``None``, so neither widens
 what the other's rows serialise to. Every reader asks for :meth:`view` and
 goes no further into the drill.
 
+Each text may be written as well (``cue_written``, ``answer_written``,
+``model_written``, tunatale-h0q3.63): the course's accented spelling, which is
+what a view shows. The plain text stays what the audio says, the clip is looked
+up by and the row's text and key come from.
+
 The step view names the media row each clip lives in (``drill_model``,
 ``drill_cue_<k>``, ``drill_answer_<k>``, k = the 0-based step), so the review
 payload and the note's fields (``sentence_note.drill_note_fields``) find a step's sound the same way.
@@ -91,6 +96,23 @@ class DrillStep:
     cue: str
     answer: str
     english: str = ""
+    cue_written: str = ""  # the spelling the card shows; "" = as spoken
+    answer_written: str = ""
+
+    @property
+    def cue_shown(self) -> str:
+        return self.cue_written or self.cue
+
+    @property
+    def answer_shown(self) -> str:
+        return self.answer_written or self.answer
+
+
+_STEP_FIELDS = tuple(DrillStep.__dataclass_fields__)
+
+
+def _without_unwritten(pairs: list[tuple[str, object]]) -> dict:
+    return {k: v for k, v in pairs if v or not k.endswith("_written")}
 
 
 @dataclass(frozen=True)
@@ -119,6 +141,7 @@ class DrillCard:
     model: str  # a substitution drill's model sentence; "" for the other kinds
     steps: tuple[DrillStep, ...]
     step: int | None = None  # a question-and-answer card's own step (0-based); None = rotating
+    model_written: str = ""
 
     @property
     def key(self) -> str:
@@ -149,19 +172,19 @@ class DrillCard:
         before = before_cue = before_media = before_cue_media = None
         if self.step is None and self.kind == "substitution":
             if s == 0:
-                before, before_media = self.model, MODEL_MEDIA
+                before, before_media = self.model_written or self.model, MODEL_MEDIA
             else:
-                before, before_media = self.steps[s - 1].answer, answer_media(s - 1)
+                before, before_media = self.steps[s - 1].answer_shown, answer_media(s - 1)
         elif self.step is None and self.kind == "transformation":
             p = (s - 1) % len(self.steps)
-            before_cue, before_cue_media = self.steps[p].cue, cue_media(p)
-            before, before_media = self.steps[p].answer, answer_media(p)
+            before_cue, before_cue_media = self.steps[p].cue_shown, cue_media(p)
+            before, before_media = self.steps[p].answer_shown, answer_media(p)
         return DrillView(
             step=s,
             of=len(self.steps),
             kind=self.kind,
-            cue=this.cue,
-            answer=this.answer,
+            cue=this.cue_shown,
+            answer=this.answer_shown,
             english=this.english,
             before=before,
             before_cue=before_cue,
@@ -183,7 +206,8 @@ class DrillCard:
         return wanted
 
     def to_json(self) -> str:
-        return json.dumps({"drill": asdict(self)}, ensure_ascii=False)
+        """A drill with no written spelling serialises as it did before there was one, so its stored rows hold."""
+        return json.dumps({"drill": asdict(self, dict_factory=_without_unwritten)}, ensure_ascii=False)
 
     @classmethod
     def from_json(cls, raw: str | None) -> DrillCard | None:
@@ -197,6 +221,7 @@ class DrillCard:
                 model=d["model"],
                 steps=tuple(DrillStep(**s) for s in d["steps"]),
                 step=d["step"],
+                model_written=d.get("model_written", ""),
             )
         except ValueError, TypeError, KeyError:
             return None
@@ -219,9 +244,16 @@ class DrillCard:
 
 def drill_cards(card_set: str, n: int, drill: dict) -> list[DrillCard]:
     """The cards a story's drill *n* (1-based) makes: one rotating card, or one per step for question-and-answer."""
-    steps = tuple(DrillStep(s["cue"], s["answer"], s.get("english", "")) for s in drill["steps"])
+    steps = tuple(DrillStep(**{f: s[f] for f in _STEP_FIELDS if f in s}) for s in drill["steps"])
     kind = drill["kind"]
-    base = DrillCard(card_set=card_set, drill=n, kind=kind, model=drill.get("model", ""), steps=steps)
+    base = DrillCard(
+        card_set=card_set,
+        drill=n,
+        kind=kind,
+        model=drill.get("model", ""),
+        steps=steps,
+        model_written=drill.get("model_written", ""),
+    )
     if kind in PER_STEP_KINDS:
         return [DrillCard(**{**base.__dict__, "step": k}) for k in range(len(steps))]
     return [base]

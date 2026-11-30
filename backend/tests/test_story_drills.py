@@ -241,7 +241,8 @@ def test_the_drills_target_language_text_goes_through_the_story_normaliser():
             {
                 "kind": "substitution",
                 "model": "Mag‑kape tayo.",
-                "steps": [{"cue": "mag‑kape", "answer": "Mag‑kape kami."}],
+                "model_written": "Mag‑kapé tayo.",
+                "steps": [{"cue": "mag‑kape", "answer": "Mag‑kape kami.", "answer_written": "Mag‑kapé kami."}],
             }
         ],
     }
@@ -250,6 +251,22 @@ def test_the_drills_target_language_text_goes_through_the_story_normaliser():
 
     assert [p.text for p in section.phrases if p.language_code == "tl"] == ["Magkape tayo.", "magkape", "Magkape kami."]
     assert lesson.generation_metadata["story"]["drills"][0]["model"] == "Magkape tayo."
+    (drill,) = lesson.generation_metadata["story"]["drills"]
+    assert (drill["model_written"], drill["steps"][0]["answer_written"]) == ("Magkapé tayo.", "Magkapé kami.")
+
+
+def test_a_drills_english_and_written_text_are_never_spoken():
+    """The narrator says the instruction; a step's English and accented spelling are for the card only (h0q3.63)."""
+    drills = _drills()
+    for drill in drills:
+        for step in drill["steps"]:
+            step |= {"english": "ENGLISH", "cue_written": "CUE", "answer_written": "ANSWER"}
+        if "model" in drill:
+            drill["model_written"] = "MODEL"
+    validate_story(_story(drills), _NO)
+    _, plain = _drill_section(_story(_drills()))
+    _, section = _drill_section(_story(drills))
+    assert [p.text for p in section.phrases] == [p.text for p in plain.phrases]
 
 
 def test_the_drills_survive_the_stored_form():
@@ -360,6 +377,22 @@ def test_a_story_with_valid_drills_validates():
         (
             [{"kind": "true_false", "speaker": "", "steps": [{"cue": "a", "answer": "b"}]}],
             "drills[0].speaker must be a non-empty string",
+        ),
+        (
+            [{"kind": "true_false", "steps": [{"cue": "a", "answer": "b", "answer_written": ""}]}],
+            "drills[0].steps[0].answer_written must be a non-empty string",
+        ),
+        (
+            [{"kind": "true_false", "steps": [{"cue": "a", "answer": "b", "cue_written": 3}]}],
+            "drills[0].steps[0].cue_written must be a non-empty string",
+        ),
+        (
+            [{"kind": "true_false", "steps": [{"cue": "a", "answer": "b", "english": " "}]}],
+            "drills[0].steps[0].english must be a non-empty string",
+        ),
+        (
+            [{"kind": "substitution", "model": "a", "model_written": "", "steps": [{"cue": "a", "answer": "b"}]}],
+            "drills[0].model_written must be a non-empty string",
         ),
     ],
 )
