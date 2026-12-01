@@ -94,11 +94,11 @@ def _reps(db: SRSDatabase, cid: int) -> int:
 
 
 def _expected(db: SRSDatabase, cid: int, step: int | None = None, media: dict[str, str] | None = None) -> str:
-    """The note's fields at *step* (default: the step the row's answers into review call for, 5i1p.10)."""
+    """The note's fields at *step* (default: the step the row's passed steps call for, h0q3.73)."""
     from app.srs.sentence_note import drill_note_fields, drill_source_label
 
     card = drill_card(_row(db, cid).syntactic_unit)
-    view = card.view(db.count_answers_into_review(cid) if step is None else step)
+    view = card.view(db.count_steps_passed(cid) if step is None else step)
     return "\x1f".join(drill_note_fields(view, media=media or {}, source=drill_source_label(card)))
 
 
@@ -147,11 +147,14 @@ def _review_in_anki(anki, card_id: int, reps: int) -> None:
 
 
 #: Anki revlog shapes (type, ivl, ease): a learning answer is negative seconds, one that
-#: leaves the card in review positive days (tunatale-5i1p.10).
+#: leaves the card in review positive days (tunatale-5i1p.10); an early review is type 3.
 LEARN_GOOD = (0, -600, 3)
 GRADUATE_GOOD = (0, 2, 3)
 GRADUATE_EASY = (0, 4, 4)
 REVIEW_GOOD = (1, 10, 3)
+REVIEW_AGAIN = (1, -600, 1)
+RELEARN_GOOD = (2, 1, 3)
+AHEAD_GOOD = (3, 10, 3)
 
 
 def _answer_in_anki(anki, card_id: int, answers: list[tuple[int, int, int]]) -> None:
@@ -366,7 +369,7 @@ class TestRotation:
         await _grade_in_tt(cid, 1)  # Good again: it graduates
         await _sync(db, anki)
 
-        assert (_reps(db, cid), db.count_answers_into_review(cid)) == (2, 1)
+        assert (_reps(db, cid), db.count_steps_passed(cid)) == (2, 1)
         note = _note(anki, db, cid)
         assert note["flds"] == _expected(db, cid, step=1) != _expected(db, cid, step=0)
         assert note["usn"] == -1 and note["sfld"] == note["flds"].split("\x1f")[0]
@@ -384,7 +387,7 @@ class TestRotation:
 
         await _sync(db, anki)
 
-        assert db.count_answers_into_review(cid) == 1  # Good, Good: graduated once
+        assert db.count_steps_passed(cid) == 1  # Good, Good: graduated once
         assert _note(anki, db, cid)["flds"] == _expected(db, cid, step=1)
         card = _card(anki, db, cid)
         assert card["reps"] == 2 and card["type"] != 0
@@ -405,7 +408,26 @@ class TestRotation:
 
         assert await _sync(db, anki) == 1
 
-        assert (_reps(db, cid), db.count_answers_into_review(cid)) == (3, 2)
+        assert (_reps(db, cid), db.count_steps_passed(cid)) == (3, 2)
+        assert _note(anki, db, cid)["flds"] == _expected(db, cid, step=2)
+
+    async def test_h0q373_a_step_missed_in_anki_stays_on_the_note_until_it_is_passed(self, no_tts):
+        db = SRSDatabase(":memory:")
+        cid = _minted(db)[SUB]
+        anki = _conn()
+        await _sync(db, anki)
+        card_id = _card(anki, db, cid)["id"]
+        _answer_in_anki(anki, card_id, [GRADUATE_EASY, REVIEW_AGAIN, RELEARN_GOOD])
+
+        assert await _sync(db, anki) == 1
+
+        assert (_reps(db, cid), db.count_steps_passed(cid)) == (3, 1)
+        assert _note(anki, db, cid)["flds"] == _expected(db, cid, step=1)
+
+        _answer_in_anki(anki, card_id, [AHEAD_GOOD])  # passed, before it was due
+
+        assert await _sync(db, anki) == 1
+        assert db.count_steps_passed(cid) == 2
         assert _note(anki, db, cid)["flds"] == _expected(db, cid, step=2)
 
     async def test_s4_an_old_step_put_back_on_the_phone_is_repaired_in_one_sync(self, no_tts):

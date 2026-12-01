@@ -1,14 +1,20 @@
-"""A drill card moves to its next step when it lands in review, not on every answer (tunatale-5i1p.10).
+"""A drill card moves to its next step when a step is passed (tunatale-5i1p.10, tunatale-h0q3.73).
+
+A missed step comes back at its next review (owner, 2026-12-01, option B of
+``design-h0q3.73-drill-grading-2026-12.md``): an Again never moves the drill, and neither does
+the answer that ends the relearning it starts. An early review (kind 3, what the Grade page
+logs for a card that is not due) passes a step like any other review.
 
 Brief: ``.beads-tasks/briefs/brief-5i1p10-drill-step-advances-on-review-2026-11.md`` (oracle S1-S11).
 Owner, 2026-11-14: "My expectation would have been that it stays the same until it graduates
 from learning to review, then rotates."
 
-The step is the number of the card's answers that left it in REVIEW, mod its steps, read from
-``tt_revlog``: an answer that left the card in review has a positive ``interval`` (days), a
-learning or relearning one a negative ``interval`` (seconds), in TT's own rows
-(``fsrs._compute_revlog_interval``) and in the ones pulled from Anki. Rows that are not answers
-(manual, Forget, reschedule: button 0) never move it; a budget-neutral lesson re-grade is an answer.
+The step is the number of steps passed, mod the drill's steps, read from ``tt_revlog``: an
+answer passes a step when it is Hard, Good or Easy, it left the card in review (a positive
+``interval``, days; a learning or relearning answer is negative, seconds) and the card was not
+relearning (kind 2), in TT's own rows (``fsrs._compute_revlog_interval``) and in the ones pulled
+from Anki. Rows that are not answers (manual, Forget, reschedule: button 0) never move it; a
+budget-neutral lesson re-grade is an answer.
 
 "Shows" means every reader agrees: the review payload (``_queue_item_to_dict``), the item payload
 (``_item_to_dict``) and the note's fields (``_drill_line_plan``). The Grade page's reader is
@@ -47,9 +53,15 @@ REVIEW_HARD = (1, 8, 2)
 REVIEW_GOOD = (1, 10, 3)
 REVIEW_EASY = (1, 20, 4)
 REVIEW_AGAIN = (1, -600, 1)  # a lapse into relearning
+RELEARN_HARD = (2, -900, 2)
 RELEARN_GOOD = (2, 3, 3)  # graduates again
+RELEARN_EASY = (2, 5, 4)
 RELEARN_AGAIN = (2, -600, 1)
 LAPSE_NO_RELEARN_STEPS = (1, 1, 1)  # Again with no relearning steps: Anki keeps it in review
+AHEAD_AGAIN = (3, -600, 1)  # graded before it was due (the Grade page, Anki's filtered deck)
+AHEAD_HARD = (3, 8, 2)
+AHEAD_GOOD = (3, 10, 3)
+AHEAD_EASY = (3, 20, 4)
 
 
 def _rows() -> tuple[SRSDatabase, dict[str, int]]:
@@ -142,7 +154,7 @@ class TestTheRule:
         _history(db, cid, [REVIEW_EASY])
         _shows(db, cid, 0)  # 4 steps: wraps
 
-    def test_s6_a_lapse_relearns_the_same_step_and_moves_on_when_it_graduates_again(self):
+    def test_s6_a_missed_step_is_relearned_and_comes_back_at_the_next_review(self):
         db, rows = _rows()
         cid = rows[SUB]
         _history(db, cid, [GRADUATE_GOOD, REVIEW_GOOD])
@@ -152,15 +164,68 @@ class TestTheRule:
         _history(db, cid, [RELEARN_AGAIN])
         _shows(db, cid, 2)
         _history(db, cid, [RELEARN_GOOD])
+        _shows(db, cid, 2)
+        _history(db, cid, [REVIEW_GOOD])
         _shows(db, cid, 3)
 
-    def test_s6_a_lapse_with_no_relearning_steps_moves_it_on(self):
-        """Anki keeps the card in review (positive interval): it landed in review, so it advances."""
+    @pytest.mark.parametrize("ends", [RELEARN_GOOD, RELEARN_EASY], ids=["good", "easy"])
+    def test_s6_no_answer_that_ends_a_relearning_moves_it(self, ends):
+        db, rows = _rows()
+        _history(db, rows[SUB], [GRADUATE_GOOD, REVIEW_AGAIN, RELEARN_HARD, ends])
+        _shows(db, rows[SUB], 1)
+
+    def test_s6_a_step_missed_twice_running_comes_back_until_it_is_passed(self):
+        db, rows = _rows()
+        cid = rows[SUB]
+        _history(db, cid, [GRADUATE_GOOD, REVIEW_AGAIN, RELEARN_GOOD, REVIEW_AGAIN, RELEARN_GOOD])
+        _shows(db, cid, 1)
+        _history(db, cid, [REVIEW_HARD])
+        _shows(db, cid, 2)
+
+    def test_s6_a_lapse_with_no_relearning_steps_does_not_move_it(self):
+        """Anki keeps the card in review (positive interval), but the step was missed."""
         db, rows = _rows()
         _history(db, rows[SUB], [GRADUATE_GOOD, LAPSE_NO_RELEARN_STEPS])
+        _shows(db, rows[SUB], 1)
+
+    @pytest.mark.parametrize("answer", [AHEAD_HARD, AHEAD_GOOD, AHEAD_EASY], ids=["hard", "good", "easy"])
+    def test_s12_a_step_passed_on_the_grade_page_before_it_is_due_moves_it_on(self, answer):
+        """Kind 3: a drill graded ahead every evening would otherwise never leave its step."""
+        db, rows = _rows()
+        _history(db, rows[SUB], [GRADUATE_GOOD, answer])
         _shows(db, rows[SUB], 2)
 
-    def test_s7_as_many_review_landings_as_steps_wraps_to_step_0(self):
+    def test_s12_a_step_missed_on_the_grade_page_comes_back_too(self):
+        db, rows = _rows()
+        cid = rows[SUB]
+        _history(db, cid, [GRADUATE_GOOD, AHEAD_AGAIN, RELEARN_GOOD])
+        _shows(db, cid, 1)
+        _history(db, cid, [AHEAD_GOOD])
+        _shows(db, cid, 2)
+
+    def test_s13_the_owners_mo_mi_log_has_passed_five_steps(self):
+        """The live log of sent:affix-mo-mi:drill-1 on 2026-12-01, 26 answers (the old rule said ten)."""
+        miss_and_relearn = [REVIEW_AGAIN, RELEARN_GOOD]
+        log = [
+            *[LEARN_AGAIN] * 8,
+            LEARN_GOOD,
+            GRADUATE_GOOD,  # 1
+            *[REVIEW_AGAIN, RELEARN_HARD, RELEARN_GOOD],
+            REVIEW_GOOD,  # 2
+            *miss_and_relearn * 3,
+            REVIEW_GOOD,  # 3
+            *miss_and_relearn,
+            REVIEW_GOOD,  # 4
+            *[REVIEW_AGAIN, REVIEW_GOOD],  # 5: graded on two devices the same day, so no relearning row
+        ]
+        db, rows = _rows()
+        cid = rows[SUB]
+        _history(db, cid, log)
+        assert len(log) == 26
+        assert db.count_steps_passed(cid) == 5
+        _shows(db, cid, 1)  # this fixture's drill has 4 steps; the live one has 6, so step 6 of 6
+
+    def test_s7_as_many_passes_as_steps_wraps_to_step_0(self):
         db, rows = _rows()
         _history(db, rows[SUB], [GRADUATE_GOOD, REVIEW_GOOD, REVIEW_GOOD, REVIEW_GOOD])
         _shows(db, rows[SUB], 0)

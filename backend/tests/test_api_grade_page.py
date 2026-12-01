@@ -420,7 +420,7 @@ class TestPlanSentenceCards:
 class TestPlanDrillCards:
     """A drill card in the lesson's card list is a row showing its step view (tunatale-5i1p.4, audit I3).
 
-    The plan reads the drill at the step its answers into review call for (5i1p.10), like every other reader:
+    The plan reads the drill at the step its passed steps call for (h0q3.73), like every other reader:
     ``text`` is the step's answer, ``gloss`` its English, ``drill`` the whole
     view. ``line_key`` stays None, so the page offers no blank to mine on it.
     """
@@ -436,18 +436,19 @@ class TestPlanDrillCards:
         await _grade({})  # the first Save mints the list
         cid = self._drill_id(db)
         _review_by_id(db, cid, PROD, due_in=0)  # reps = 5: the old rule's step 1, which must not show
-        for n in range(3):  # three answers that left it in review: step 3 (5i1p.10)
+        # three steps passed, then one missed and relearned, which keeps it at step 3 (5i1p.10, h0q3.73)
+        for n, (kind, button, interval) in enumerate([(1, 3, 10)] * 3 + [(1, 1, -600), (2, 3, 1)]):
             db.append_revlog(
                 RevlogRow(
                     id=1_700_000_000_000 + n,
                     collocation_id=cid,
                     direction=PROD,
-                    button_chosen=3,
-                    interval=10,
+                    button_chosen=button,
+                    interval=interval,
                     last_interval=5,
                     factor=5000,
                     taken_millis=1000,
-                    review_kind=1,
+                    review_kind=kind,
                     anki_card_id=None,
                 )
             )

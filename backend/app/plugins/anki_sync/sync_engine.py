@@ -2161,7 +2161,7 @@ class AnkiSync:
     def _drill_line_plan(
         self, row: tuple[str, SRSItem, int], drill: DrillCard
     ) -> tuple[list[str], list[str], list[int]]:
-        """A drill note's plan: the step its answers into review call for (5i1p.10), on its one card (ord 0).
+        """A drill note's plan: the step its passed steps call for (h0q3.73), on its one card (ord 0).
 
         A drill note has one card, always cloze 1, so a row that lost its card link
         is matched to it without reading ``Text``: that holds whatever step the note
@@ -2173,7 +2173,7 @@ class AnkiSync:
         import app.plugins.anki_sync.sync as sync_mod
 
         _guid, item, coll_id = row
-        view = drill.view(self._db.count_answers_into_review(coll_id))
+        view = drill.view(self._db.count_steps_passed(coll_id))
         media: dict[str, str] = {}
         for kind in (view.before_cue_media, view.before_media, view.cue_media, view.answer_media):
             if kind is None:
@@ -2252,9 +2252,9 @@ class AnkiSync:
         return created, linked, 0
 
     def rotate_drill_notes(self, dry_run: bool = False) -> int:
-        """Write each drill note the step its answers into review call for; return how many notes needed it (5i1p.5).
+        """Write each drill note the step its passed steps call for; return how many notes needed it (5i1p.5).
 
-        The step counts the row's answers that left it in review (5i1p.10), read
+        The step counts the steps the row's answers have passed (``count_steps_passed``), read
         from ``tt_revlog``. A phase of its own in ``run_full_sync``, AFTER the pull:
         a review made in Anki reaches ``tt_revlog`` only there, so a note written in
         the push would lag one sync behind every Anki-side review.
@@ -2299,7 +2299,7 @@ class AnkiSync:
             _log.info(
                 "DRILL_ROTATED key=%s step=%d",
                 line,
-                drill_card(item.syntactic_unit).step_at(self._db.count_answers_into_review(rows[0][2])),
+                drill_card(item.syntactic_unit).step_at(self._db.count_steps_passed(rows[0][2])),
             )
         _log.info("DRILL_ROTATION notes=%d dry_run=%s", rotated, dry_run)
         return rotated

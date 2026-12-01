@@ -76,28 +76,35 @@ class DbRevlogMixin:
                 )
             }
 
-    def count_answers_into_review(self, collocation_id: int, direction: Direction = Direction.PRODUCTION) -> int:
-        """How many of the card's answers left it in REVIEW: a drill card's step count (tunatale-5i1p.10).
+    def count_steps_passed(self, collocation_id: int, direction: Direction = Direction.PRODUCTION) -> int:
+        """How many steps the card's answers have passed: a drill card's step count (tunatale-5i1p.10, h0q3.73).
 
-        An answer is a row with a button (1-4); it left the card in review when its
-        ``interval`` is positive (days), as Anki writes it and as
-        ``fsrs._compute_revlog_interval`` does for TT's own grades. A (re)learning
-        answer is negative (seconds). Not answers, all button 0: TT's manual rows
-        (``append_manual_revlog``), Anki's Forget and set-due-date (kind 4) and
-        reschedule (kind 5). A budget-neutral lesson re-grade IS an answer: it
-        changes the card's state and only skips the daily-budget charge, so a
+        An answer passes a step when it is Hard, Good or Easy, it left the card in REVIEW,
+        and the card was not RELEARNING (kind 2). So a missed step comes back at the next
+        review (owner, 2026-12-01): neither the Again nor the answer that ends the
+        relearning it starts moves the drill. "Left it in REVIEW" is a positive
+        ``interval`` (days), as Anki writes it and as ``fsrs._compute_revlog_interval``
+        does for TT's own grades; a (re)learning answer is negative (seconds).
+
+        Kind 3 counts: it is a review graded before it was due, what the Grade page logs
+        (``api/srs.py::_review_ahead_kind``) and Anki's rescheduling filtered deck does. A drill
+        graded ahead every evening would otherwise never leave its step. Not answers, all
+        button 0: TT's manual rows (``append_manual_revlog``), Anki's Forget and
+        set-due-date (kind 4) and reschedule (kind 5). A budget-neutral lesson re-grade IS
+        an answer: it changes the card's state and only skips the daily-budget charge, so a
         card graded in the queue and again on the Grade page moves on twice.
 
         Read from the log, never stored, so TT and a sync agree with nothing to keep
-        in step. Two known edges, accepted: a learning step of a day or more is
+        in step. Three known edges, accepted: a learning step of a day or more is
         written by Anki as positive days and would count (no deck here has one:
         Cebuano's steps are 1m 10m / 10m); a revlog row duplicated by a restore
-        would skip one step.
+        would skip one step; and a step missed on one device and passed on another
+        before they sync counts as passed.
         """
         with self._get_conn() as conn:
             return conn.execute(
                 "SELECT COUNT(*) FROM tt_revlog WHERE collocation_id = ? AND direction = ? "
-                "AND interval > 0 AND button_chosen BETWEEN 1 AND 4",
+                "AND interval > 0 AND button_chosen BETWEEN 2 AND 4 AND review_kind != 2",
                 (collocation_id, direction.value),
             ).fetchone()[0]
 
