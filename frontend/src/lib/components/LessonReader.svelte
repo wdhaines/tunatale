@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import type { LessonAudio, ReadableLesson, TranscriptData } from '#lib/api.js';
 	import type { PlaybackController } from '#lib/playback/playbackController.svelte.js';
 	import type { createReadingActions } from '#lib/reading/readingActions.svelte.js';
@@ -104,23 +104,20 @@
 	// The first open of a lesson is Read on the Outline tab; afterwards the side
 	// and tab last used on it (R1). A hands-free hand-off always lands on
 	// Listen: Read suspends hands-free, so an Outline there would end a drive.
-	// The baton is looked at once per lesson, before the player consumes it,
-	// and that answer stands until the learner picks a side themselves.
-	// A plain record, not reactive state: it is an answer remembered, never a
-	// value the page re-renders on.
-	const handedOff: Record<string, boolean> = {};
-	function arrivedHandsFree(key: string): boolean {
-		handedOff[key] ??= handsFreePref.handoffArmed();
-		return handedOff[key];
-	}
+	// So an arrival with the baton armed makes Listen that lesson's side, before
+	// the player consumes the baton. Once per ARRIVAL: this component outlives
+	// the pager, and a lesson it has already shown can be handed to later. Stored,
+	// so a restart mid-drive reopens on Listen and keeps its place (tunatale-dstl).
+	$effect.pre(() => {
+		const key = sideKey;
+		if (!key || !handsFreePref.handoffArmed()) return;
+		untrack(() => lessonSidePref.set(key, { ...lessonSidePref.get(key), mode: 'listen' }));
+	});
 	const side = $derived(sideKey ? lessonSidePref.get(sideKey) : null);
-	const lessonMode = $derived<LessonMode | null>(
-		sideKey && side ? (arrivedHandsFree(sideKey) ? 'listen' : side.mode) : null
-	);
+	const lessonMode = $derived<LessonMode | null>(side ? side.mode : null);
 	// Both choosers are reachable only from controls drawn when there is a
 	// lesson key, and so a side.
 	function chooseMode(next: LessonMode) {
-		handedOff[sideKey!] = false;
 		lessonSidePref.set(sideKey!, { ...side!, mode: next });
 	}
 

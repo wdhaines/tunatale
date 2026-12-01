@@ -229,3 +229,41 @@ export async function readDialogue(page: Page): Promise<void> {
 	await page.getByRole("button", { name: "Read", exact: true }).click();
 	await page.getByRole("tab", { name: "Dialogue" }).click();
 }
+
+/** A silent mono 8 kHz 8-bit WAV, long enough to seek around in. */
+function silentWav(seconds: number): Buffer {
+	const rate = 8000;
+	const n = rate * seconds;
+	const b = Buffer.alloc(44 + n, 0x80);
+	b.write("RIFF", 0);
+	b.writeUInt32LE(36 + n, 4);
+	b.write("WAVE", 8);
+	b.write("fmt ", 12);
+	b.writeUInt32LE(16, 16);
+	b.writeUInt16LE(1, 20); // PCM
+	b.writeUInt16LE(1, 22); // mono
+	b.writeUInt32LE(rate, 24);
+	b.writeUInt32LE(rate, 28); // byte rate
+	b.writeUInt16LE(1, 32); // block align
+	b.writeUInt16LE(8, 34); // bits
+	b.write("data", 36);
+	b.writeUInt32LE(n, 40);
+	return b;
+}
+
+/** Serve a silent recording at *url*, with Range support: Chromium cannot seek in media served whole. */
+export async function serveWav(page: Page, url: string, seconds: number): Promise<void> {
+	const wav = silentWav(seconds);
+	await page.route(url, (route) => {
+		const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers()["range"] ?? "");
+		if (!range) return route.fulfill({ status: 200, contentType: "audio/wav", body: wav, headers: { "Accept-Ranges": "bytes" } });
+		const start = Number(range[1]);
+		const end = range[2] ? Math.min(Number(range[2]), wav.length - 1) : wav.length - 1;
+		return route.fulfill({
+			status: 206,
+			contentType: "audio/wav",
+			body: wav.subarray(start, end + 1),
+			headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes ${start}-${end}/${wav.length}` },
+		});
+	});
+}
