@@ -20,6 +20,11 @@
 import type { Cue } from "#lib/api.js";
 import { t } from "#lib/i18n/i18n.svelte.js";
 
+/** The words a screen prints for a cue: its written spelling where it has one, else what is said. */
+export function shownText(cue: Cue | null): string {
+  return cue?.written ?? cue?.text ?? "";
+}
+
 /** One step of a story drill: the cue you hear, and the sentence you say. */
 export interface StoryDrillStep {
   prompt: Cue;
@@ -63,7 +68,7 @@ export function storyDrills(section: Cue[]): StoryDrill[] | null {
       opener: section[at],
       instruction: section[at].text,
       model,
-      label: model?.text ?? section[at].text,
+      label: model ? shownText(model) : section[at].text,
       steps,
     };
   });

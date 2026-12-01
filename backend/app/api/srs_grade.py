@@ -193,18 +193,23 @@ def _grade_class(rec: DirectionState, window: _Window) -> tuple[str | None, str 
     return None, rec.state.value
 
 
+def _lesson_plan(db, store, lesson, content_id: str, indexes: _DeckIndexes | None = None):
+    """The read behind the Grade page and the lesson list's badge: one, so the two cannot disagree (tunatale-mmcl)."""
+    # Anki releases yesterday's sibling-buries at rollover; TT does it here and on
+    # the card-review path. Without it a card buried yesterday is missing from the
+    # plan, and refused by a Save, until card reviews are next opened.
+    db.unbury_if_needed(anki_today())
+    words = _analyze_lesson_words(lesson, db, indexes)
+    return words, _build_listen_plan(db, store, lesson, content_id, words, indexes)
+
+
 async def _read_plan(request: Request, content_id: str):
     store = request.state.content_store
     lesson = store.get_readable_content(content_id)
     if lesson is None:
         raise HTTPException(status_code=404, detail="Lesson not found")
     db = request.state.srs_db
-    # Anki releases yesterday's sibling-buries at rollover; TT does it here and on
-    # the card-review path. Without it a card buried yesterday is missing from the
-    # plan, and refused by a Save, until card reviews are next opened.
-    db.unbury_if_needed(anki_today())
-    words = await anyio.to_thread.run_sync(_analyze_lesson_words, lesson, db)
-    plan = _build_listen_plan(db, store, lesson, content_id, words)
+    words, plan = await anyio.to_thread.run_sync(_lesson_plan, db, store, lesson, content_id)
     return db, lesson, words, plan
 
 
@@ -296,9 +301,7 @@ async def get_due_counts(
             lesson = store.get_readable_content(cid)
             if lesson is None:
                 continue
-            db.unbury_if_needed(anki_today())  # as _read_plan does
-            words = _analyze_lesson_words(lesson, db, indexes)
-            plan = _build_listen_plan(db, store, lesson, cid, words, indexes)
+            _words, plan = _lesson_plan(db, store, lesson, cid, indexes)
             counts[cid] = len(_plan_rows(db, lesson, plan, window, range_days, cid)[0])
         return counts
 

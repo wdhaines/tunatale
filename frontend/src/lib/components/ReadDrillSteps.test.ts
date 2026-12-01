@@ -122,4 +122,27 @@ describe("ReadDrillSteps", () => {
     });
     expect(queryByText("Model")).toBeNull();
   });
+
+  it("shows the written spelling where the lesson has one, and plays the same cue", async () => {
+    const ctrl = controller();
+    const written: StoryDrill = {
+      ...drill,
+      model: { ...model, written: "Nîa siyá dínhi." },
+      steps: [
+        { prompt: { ...p1, written: "si Juan" }, answer: { ...a1, written: "Nîa si Juan dínhi." } },
+        drill.steps[1],
+      ],
+    };
+    captionBlurPref.set(false);
+    const { container } = render(ReadDrillSteps, { props: { drill: written, controller: ctrl } });
+    const texts = [...container.querySelectorAll(".model .ceb, .cue, .answer")].map(
+      (e) => e.textContent,
+    );
+    expect(texts).toEqual(["Nîa siyá dínhi.", "si Juan", "Nîa si Juan dínhi.", "sila"]);
+    captionBlurPref.set(true);
+    const blurred = render(ReadDrillSteps, { props: { drill: written, controller: ctrl } });
+    expect(blurred.container.querySelector(".answer.blurred")!.textContent).toBe(
+      "Nîa si Juan dínhi.",
+    );
+  });
 });

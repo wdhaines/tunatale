@@ -15,7 +15,7 @@
 	import type { PlaybackController } from '#lib/playback/playbackController.svelte.js';
 	import { captionBlurPref } from '#lib/stores/captionBlurPref.svelte.js';
 	import { splitCaption, activeChunkIndex } from '#lib/captionChunks.js';
-	import { sectionLine } from '#lib/playback/sectionLine.js';
+	import { sectionLine, shownText } from '#lib/playback/sectionLine.js';
 	import type { SectionType } from '#lib/sectionTypes.js';
 	import { createWakeLock } from '#lib/voice/wakeLock.js';
 	import { t } from '#lib/i18n/i18n.svelte.js';
@@ -206,7 +206,7 @@
 	});
 
 	// --- Chunked caption state ---
-	const captionChunks = $derived(ctrl.currentCue ? splitCaption(ctrl.currentCue.text) : []);
+	const captionChunks = $derived(ctrl.currentCue ? splitCaption(shownText(ctrl.currentCue)) : []);
 	const sectionLineText = $derived(sectionLine(ctrl.activeCues, ctrl.currentCue, ctrl.currentSectionTitle));
 	const captionIdx = $derived(
 		ctrl.currentCue
@@ -775,14 +775,14 @@
 			<button
 				class="current-line blurred"
 				class:revealed={captionRevealed}
-				title={ctrl.currentCue?.text ?? ''}
+				title={shownText(ctrl.currentCue)}
 				onclick={revealCaption}
 				onkeydown={onCaptionKeydown}
 			>
 				{captionChunks[captionIdx] ?? ''}
 			</button>
 		{:else}
-			<div class="current-line" title={ctrl.currentCue?.text ?? ''}>
+			<div class="current-line" title={shownText(ctrl.currentCue)}>
 				{captionChunks[captionIdx] ?? ''}
 			</div>
 		{/if}

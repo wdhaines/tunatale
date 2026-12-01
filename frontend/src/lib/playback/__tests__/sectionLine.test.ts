@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Cue } from "#lib/api.js";
-import { sectionLine, storyDrills } from "../sectionLine.js";
+import { sectionLine, shownText, storyDrills } from "../sectionLine.js";
 
 // Cue shapes copied from the live manifests (2026-11-23): a story drill section
 // opens on the narrator's English title, then each drill on one narrator
@@ -147,5 +147,20 @@ describe("storyDrills", () => {
   it("is null for a section that is not a drill, and for no cues", () => {
     expect(storyDrills([cue(1, 0, "line", "ceb", "Maayong buntag.", "natural_speed")])).toBeNull();
     expect(storyDrills([])).toBeNull();
+  });
+});
+
+describe("the written spelling (tunatale-h0q3.82)", () => {
+  it("names the drill by its model's written spelling", () => {
+    const cues = storyDrill();
+    cues[2].written = "Nîa siyá dínhi.";
+    expect(sectionLine(cues, cues[3], "Drill")).toBe("Drill 1 of 2 · Nîa siyá dínhi.");
+  });
+
+  it("is the cue's text where the lesson writes none", () => {
+    const [c] = storyDrill();
+    expect(shownText(c)).toBe("Drill");
+    expect(shownText({ ...c, written: "Drîll" })).toBe("Drîll");
+    expect(shownText(null)).toBe("");
   });
 });

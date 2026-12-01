@@ -506,6 +506,8 @@ export interface Cue {
   role: string;
   language_code: string;
   text: string;
+  // A drill cue's written spelling, where the lesson has one: what is shown. `text` is what is said.
+  written?: string;
   ref: CueRef | null;
 }
 

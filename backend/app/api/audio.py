@@ -23,7 +23,7 @@ from app.audio.paths import resolve_audio_path
 from app.audio.render_service import render_lesson_audio
 from app.audio.transcode import EXT_MEDIA_TYPE
 from app.generation.section_builder import SECTION_TITLES
-from app.models.lesson import SectionType
+from app.models.lesson import SectionType, lesson_story, story_drill_spellings
 
 router = APIRouter(prefix="/api/audio", tags=["audio"])
 
@@ -135,6 +135,16 @@ async def rerender_lesson(body: LessonSectionSelection, request: Request):
     )
 
 
+def _with_spellings(cues: list[dict], spellings: dict[str, str]) -> list[dict]:
+    """*cues* with each drill cue's ``written`` beside its ``text``: the text stays the spoken one (tunatale-h0q3.82)."""
+    return [
+        {**c, "written": spellings[c["text"]]}
+        if c.get("section_type") == "affix_drill" and c["text"] in spellings
+        else c
+        for c in cues
+    ]
+
+
 @router.get("/lesson/{lesson_id}", status_code=200, response_model=GetLessonAudioResponse)
 async def get_lesson_audio(lesson_id: str, request: Request):
     """Return the audio file list for a lesson (full + sections) without re-rendering."""
@@ -149,11 +159,14 @@ async def get_lesson_audio(lesson_id: str, request: Request):
 
     section_rows = [r for r in rows if r["section_index"] is not None]
 
+    lesson = store.get_readable_content(lesson_id)
+    spellings = story_drill_spellings(lesson_story(lesson)) if lesson is not None else {}
+
     sections = []
     for r in section_rows:
         section_type_str = r["section_type"] or ""
         title = _section_title(section_type_str)
-        section_cues = json.loads(r["cues_json"]) if r["cues_json"] else None
+        section_cues = _with_spellings(json.loads(r["cues_json"]), spellings) if r["cues_json"] else None
         sections.append(
             {
                 "audio_id": r["id"],
@@ -167,7 +180,7 @@ async def get_lesson_audio(lesson_id: str, request: Request):
     cues: list | None = None
     raw = full_row.get("cues_json")
     if raw is not None:
-        cues = json.loads(raw)
+        cues = _with_spellings(json.loads(raw), spellings)
 
     return {
         "audio_id": full_row["id"],
