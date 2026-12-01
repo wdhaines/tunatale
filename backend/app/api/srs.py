@@ -64,6 +64,7 @@ from app.audio.cloze_tts import synthesize_cloze_audios
 from app.cards.field_map import upos_for_disambig
 from app.cards.media.langeek import base_forms
 from app.cards.pronoun_picture import pronoun_gloss
+from app.cards.spatial_picture import spatial_gloss
 from app.common.guid import compute_guid
 from app.config import settings
 from app.generation.grammar_lesson import contrast_cards
@@ -82,7 +83,7 @@ from app.languages import (
 from app.llm.call_sites import CallSite
 from app.llm.cloze_quality import ClozeVerdict, generate_cloze_sentence, judge_cloze
 from app.llm.translate import generate_word_gloss, translate_term
-from app.models.lesson import KeyPhraseInfo, lesson_story, project_key_phrases, story_hosts
+from app.models.lesson import KeyPhraseInfo, lesson_story, project_key_phrases, story_lemmas, story_people
 from app.models.srs_item import Direction, DirectionState, SRSItem, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.affix_drill_card import mint_affix_drill_card
@@ -824,6 +825,8 @@ def _resolve_gloss_translation(
     upos = _headword_upos(lemma, first_surface, surfaces, surface_upos) if surface_upos is not None else None
     if upos in (None, "", "PRON") and (table := pronoun_gloss(lemma, language_code)):
         return table
+    if table := spatial_gloss(lemma, language_code):
+        return table
     for key in [lemma, first_surface.lower(), *sorted(s.lower() for s in surfaces)]:
         gloss = token_glosses.get(key)
         if gloss:
@@ -1215,6 +1218,12 @@ class _DeckIndexes:
         return self._get("inflection", code, lambda: _build_inflection_index(self._db, code))
 
 
+def card_free_lemmas(db, lesson) -> set[str]:
+    """The lemmas a listen or Grade never makes a card for: the ignore list, and the people the lesson names."""
+    ignored = {lem.lower() for lem in db.get_ignored_lemmas(lesson.language_code)}
+    return ignored | story_people(lesson_story(lesson))
+
+
 def _analyze_lesson_words(lesson, db, indexes: _DeckIndexes | None = None) -> _LessonWords:
     """Run the lemmatizer over the lesson's L2 NATURAL_SPEED phrases.
 
@@ -1242,7 +1251,7 @@ def _analyze_lesson_words(lesson, db, indexes: _DeckIndexes | None = None) -> _L
     # yield the OUTERMOST card only.
     phrase_index, exact_form = (indexes or _DeckIndexes(db)).phrases(lemmatizer, lesson.language_code)
     # A course word's host, from the book's build-up rows: the reader reads it the same way.
-    hosts = story_hosts(lesson_story(lesson))
+    hosts = story_lemmas(lesson_story(lesson))
     for phrase in natural_speed.phrases:
         if phrase.language_code != lesson.language_code:
             continue
@@ -1250,10 +1259,11 @@ def _analyze_lesson_words(lesson, db, indexes: _DeckIndexes | None = None) -> _L
         phrase_lemmas = lemmatize_surfaces_in_context(
             surfaces, phrase.text, lemmatizer, lesson.language_code, db, model_version
         )
-        phrase_lemmas = [hosts.get(s.casefold(), lem) for s, lem in zip(surfaces, phrase_lemmas, strict=True)]
         for ta in analyze_sentence_cached(db, lemmatizer, phrase.text, lesson.language_code, model_version):
             words.surface_upos.setdefault(ta.surface.casefold(), ta.upos)
+        # Spans first: a phrase card's key is the lemmatizer's, not the lesson's own reading (tunatale-h08n).
         spans = match_spans(phrase_span_keys(surfaces, phrase_lemmas, exact_form), phrase_index)
+        phrase_lemmas = [hosts.get(s.casefold(), lem) for s, lem in zip(surfaces, phrase_lemmas, strict=True)]
         previous_surface = ""
         for (surface, lemma), (span_id, _) in zip(zip(surfaces, phrase_lemmas, strict=True), spans, strict=True):
             # Inside a phrase card the word is part of the phrase, not a use of
@@ -1778,7 +1788,7 @@ async def mark_lesson_listened(body: ListenRequest, request: Request, background
     # Card-less ignore list: lemmas the user explicitly opted out of.
     # Fetched once per request; both-sides casefolded so a capitalized stored
     # entry (ex. "Hansen") still matches the lowercase lemma the lemmatizer emits.
-    ignored = {lem.lower() for lem in db.get_ignored_lemmas(lesson.language_code)}
+    ignored = card_free_lemmas(db, lesson)
 
     # Today window (Anki-day rollover, not local midnight) — see _listen_day_window.
     today = anki_today()
@@ -2570,7 +2580,7 @@ def _build_listen_plan(
     zipf = zipf_for(lesson.language_code)
 
     # Card-less ignore list — mirrored from mark_lesson_listened.
-    ignored = {lem.lower() for lem in db.get_ignored_lemmas(lesson.language_code)}
+    ignored = card_free_lemmas(db, lesson)
 
     today = anki_today()
     today_start, today_end, end_of_day_utc = _listen_day_window()
@@ -3716,6 +3726,7 @@ async def create_base_card(body: CreateBaseCardRequest, request: Request) -> dic
         # a listed word the tagger read as something else is not that pronoun.
         if upos in (None, "", "PRON"):
             translation = pronoun_gloss(lemma, lang) or translation
+        translation = spatial_gloss(lemma, lang) or translation
 
     # A cloze shows its sentence, so it carries the sentence's English (Anki's
     # Back Extra). Before tunatale-0ycs this endpoint dropped it, and every
