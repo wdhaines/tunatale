@@ -1,7 +1,7 @@
 """Drill cards through the routes (tunatale-5i1p.4): mint, review payload (A1), Grade plan, mining.
 
 The review payload carries the step view of a drill card, built per request
-from the card's answers that left it in review (tunatale-5i1p.10): a learning
+from the steps the card's answers have passed (tunatale-5i1p.10, h0q3.73): a learning
 answer keeps the step, the graduating one moves it on, and Undo takes it back
 (oracle A1 / S9, through the real routes).
 A plain sentence card is the control: its payload does not move.
@@ -81,7 +81,7 @@ async def _listed_drill(c: AsyncClient, cid: int) -> dict:
 
 
 # --------------------------------------------------------------------------
-# A1: the payload is built per request from the card's answers into review
+# A1: the payload is built per request from the steps the card has passed
 # --------------------------------------------------------------------------
 
 
@@ -103,7 +103,7 @@ class TestReviewPayload:
             second = await _queue_item(c, drill_id)
             control_second = await _queue_item(c, sentence_id)
             await grade(drill_id, "easy")  # graduates: the next step
-            assert db.count_answers_into_review(drill_id) == 1
+            assert db.count_steps_passed(drill_id) == 1
             graduated = await _listed_drill(c, drill_id)  # not due now: read from the item list
             r = await c.post(f"/api/srs/items/{drill_id}/direction/production/undo")
             assert r.status_code == 200
@@ -117,6 +117,25 @@ class TestReviewPayload:
         assert control_first["drill"] is None
         assert control_second["sentence"] == control_first["sentence"]
         assert control_second["sentence"] is not None
+
+    async def test_a_missed_step_comes_back_after_relearning_and_undo_takes_a_pass_back(self):
+        """h0q3.73 through the real routes: Again and the relearning it starts keep the step, the next pass moves it."""
+        db = _install(_mixed_story())
+        drill_id, _ = _mint_mixed(db)
+        seen = []
+        async with _client() as c:
+            for rating in ("easy", "again", "good", "good"):  # graduates, missed, relearned, reviewed (ahead: kind 3)
+                r = await c.post(f"/api/srs/items/{drill_id}/direction/production/feedback", json={"rating": rating})
+                assert r.status_code == 200
+                seen.append((await _listed_drill(c, drill_id))["step"])
+            r = await c.post(f"/api/srs/items/{drill_id}/direction/production/undo")
+            assert r.status_code == 200
+            undone = (await _listed_drill(c, drill_id))["step"]
+
+        with db._get_conn() as conn:
+            kinds = [r[0] for r in conn.execute("SELECT review_kind FROM tt_revlog ORDER BY id")]
+        assert kinds == [0, 3, 2]  # graduated, missed (ahead), relearned; the fourth, a pass, is undone
+        assert (seen, undone) == ([2, 2, 2, 3], 2)
 
     async def test_the_payload_carries_step_of_and_kind(self):
         db = _install(_mixed_story())

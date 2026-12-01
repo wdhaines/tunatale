@@ -93,14 +93,14 @@ class _LessonCard:
     sentence: SentenceCard | None = None
     drill: DrillCard | None = None
 
-    def text(self, in_review: int) -> str:
+    def text(self, passed: int) -> str:
         if self.drill is not None:
-            return self.drill.view(in_review).answer
+            return self.drill.view(passed).answer
         return self.sentence.text if self.sentence is not None else self.item.syntactic_unit.text
 
-    def gloss(self, in_review: int) -> str:
+    def gloss(self, passed: int) -> str:
         if self.drill is not None:
-            return self.drill.view(in_review).english
+            return self.drill.view(passed).english
         return self.sentence.english if self.sentence is not None else self.item.syntactic_unit.translation or ""
 
 
@@ -117,7 +117,7 @@ def _lesson_cards(db, lesson, plan: _ListenPlan, content_id: str) -> dict[int, _
     (``sent:<set>:``, or ``sent:<content id>:`` with no list): the lines its card
     list names, blanks mined since (they join the line's sibling group), and lines
     mined that the list does not name (tunatale-h0q3.66). A drill
-    card (5i1p.4) is its own sibling group, read at the step its answers into review ask for (5i1p.10).
+    card (5i1p.4) is its own sibling group, read at the step its passed steps ask for (h0q3.73).
     A function-word cloze is not a row: the popup never graded one.
     """
     cards: dict[int, _LessonCard] = {cid: _LessonCard(cid, "word", item) for cid, (_, item) in plan.word_cards.items()}
@@ -334,14 +334,14 @@ def _plan_rows(db, lesson, plan: _ListenPlan, window: _Window, range_days: int |
                 later[direction.value] += 1
                 continue
             blank = card.sentence.blank if card.sentence is not None else None
-            in_review = db.count_answers_into_review(card.item_id) if card.drill is not None else 0
+            passed = db.count_steps_passed(card.item_id) if card.drill is not None else 0
             rows.append(
                 {
                     "item_id": card.item_id,
                     "direction": direction.value,
                     "kind": card.kind,
-                    "text": card.text(in_review),
-                    "gloss": card.gloss(in_review),
+                    "text": card.text(passed),
+                    "gloss": card.gloss(passed),
                     "due_at": rec.due_at.isoformat(),
                     "grade_class": grade_class,
                     "line_key": card.sentence.line_key if card.sentence is not None else None,

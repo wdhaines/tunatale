@@ -25,7 +25,7 @@ import sqlite3
 
 import pytest
 
-from app.models.srs_item import Direction
+from app.models.srs_item import Direction, RevlogRow
 from app.plugins.anki_sync.add_sentence_notetype import add_sentence_notetype
 from app.plugins.anki_sync.sync import AnkiSync, OfflineReader, OfflineWriter
 from app.srs.database import SRSDatabase
@@ -99,7 +99,7 @@ async def test_p1_a_reviewed_drill_note_rotated_by_tt_is_one_anki_keeps(
         )
         sync.sync_pull()
         assert db.get_collocation_by_id(cid)[1].directions[Direction.PRODUCTION].reps == 2
-        assert db.count_answers_into_review(cid) == 1
+        assert db.count_steps_passed(cid) == 1
         assert sync.rotate_drill_notes() == 1
         [nid] = [r[0] for r in conn.execute("SELECT id FROM notes")]
 
@@ -124,3 +124,58 @@ async def test_p1_a_reviewed_drill_note_rotated_by_tt_is_one_anki_keeps(
     assert "Hun er her." in front and "+ de" in front  # step 1: step 0's answer, then the cue
     assert "De er her." not in front
     assert "De er her." in card["answer"]
+
+
+@pytest.mark.oracle
+def test_p2_the_step_count_reads_ankis_own_rows_for_a_missed_step(synthetic_collection: SyntheticCollection) -> None:
+    """h0q3.73: what Anki's engine writes for a miss, its relearning and the passes around it.
+
+    The rule rests on Anki's log telling a relearning's last answer (type 2) from a
+    review's (type 1): both leave positive days. Anki's rows are counted as they are, so a
+    change in either fails here. (Type 3, an early review, comes from a filtered deck or
+    from TT's own Grade page, never from the home deck this answers in: ``test_drill_card_step``
+    has those.)
+    """
+    synthetic_collection.learn_steps = (1.0, 10.0)
+    synthetic_collection.relearn_steps = (10.0,)
+    synthetic_collection.add_note(id=1001, guid="missed-step", fields=["front", "back"])
+    card_id = 2001
+    synthetic_collection.add_card(id=card_id, note_id=1001, ord=0, type=0, queue=0, due=1)
+    synthetic_collection.save()
+    db = SRSDatabase(":memory:")
+    [(cid, _card)] = mint_lesson_cards(db, LANG, CARDS, drills=[SUBSTITUTION])
+
+    ratings = (4, 1, 3, 3)  # Easy graduates; Again; Good ends the relearning; Good, the next review
+    raw = run_oracle(
+        synthetic_collection.path,
+        [
+            *({"op": "answer_card", "card_id": card_id, "rating": r} for r in ratings),
+            {"op": "get_revlog", "card_id": card_id},
+        ],
+    ).raw()
+    log = sorted(raw["get_revlog_4"], key=lambda r: r["id"])
+
+    assert [(r["type"], r["ease"], r["ivl"] > 0) for r in log] == [
+        (0, 4, True),
+        (1, 1, False),
+        (2, 3, True),
+        (1, 3, True),
+    ], log
+    passed = []
+    for r in log:
+        db.append_revlog(
+            RevlogRow(
+                id=r["id"],
+                collocation_id=cid,
+                direction=Direction.PRODUCTION,
+                button_chosen=r["ease"],
+                interval=r["ivl"],
+                last_interval=r["lastIvl"],
+                factor=r["factor"],
+                taken_millis=r["time"],
+                review_kind=r["type"],
+                anki_card_id=card_id,
+            )
+        )
+        passed.append(db.count_steps_passed(cid))
+    assert passed == [1, 1, 1, 2]

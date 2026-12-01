@@ -729,7 +729,7 @@ class TestThroughSync:
         cid = _by_key(db)[SUB]["id"]
         _answer_in_anki(anki, _card_id(db, cid), [GRADUATE_GOOD, REVIEW_GOOD, REVIEW_GOOD])
         await _sync(db, anki)
-        assert db.count_answers_into_review(cid) == 3  # step 3 of 4
+        assert db.count_steps_passed(cid) == 3  # step 3 of 4
 
         mint_lesson_cards(db, LANG, _drill_cards(), drills=_drills(steps=copy.deepcopy(DRILLS[0]["steps"][:3])))
         assert await _sync(db, anki) == 1

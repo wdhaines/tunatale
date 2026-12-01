@@ -1,12 +1,13 @@
-"""The drill card: one card per lesson drill, moving to the drill's next step each time it lands in review (tunatale-5i1p.4).
+"""The drill card: one card per lesson drill, moving to the drill's next step each time one is passed (tunatale-5i1p.4).
 
 Design: ``.beads-tasks/briefs/design-rotating-drill-card-2026-11.md``. The
 scheduler spaces the PATTERN, not one sentence:
 
-* **Which step:** ``step = in_review mod steps``, where ``in_review`` is the number
-  of the card's answers that left it in REVIEW (``count_answers_into_review``,
-  tunatale-5i1p.10; it was ``reps`` until the owner asked that a card stay on its
-  step while it learns). Read from ``tt_revlog``, which holds TT's answers and
+* **Which step:** ``step = passed mod steps``, where ``passed`` is the number of steps
+  the card's answers have passed (``count_steps_passed``): a Hard, Good or Easy that left
+  the card in REVIEW, unless it ended a relearning. So a card stays on its step while
+  it learns (tunatale-5i1p.10) and a missed step comes back at the next review
+  (tunatale-h0q3.73). Read from ``tt_revlog``, which holds TT's answers and
   the ones pulled from Anki, so TT and a sync agree on the step without storing
   it, and nothing here is ever written back to the row.
 * **Front:** the sentence before, then the cue. For a substitution drill the
@@ -156,18 +157,17 @@ class DrillCard:
             return self.steps[self.step].cue
         return self.model if self.kind == "substitution" else self.steps[0].cue
 
-    def step_at(self, in_review: int) -> int:
-        """The step shown after *in_review* answers that left the card in review (tunatale-5i1p.10).
+    def step_at(self, passed: int) -> int:
+        """The step shown after *passed* steps passed (tunatale-5i1p.10, h0q3.73).
 
-        Learning answers do not move it: it stays on a step until it graduates, a
-        lapse relearns the same step, and each answer that lands in review moves it
-        on. *in_review* is ``SRSDatabase.count_answers_into_review``, never ``reps``.
+        Learning answers do not move it, and a missed step stays until a review of it is
+        not Again. *passed* is ``SRSDatabase.count_steps_passed``, never ``reps``.
         """
-        return self.step if self.step is not None else in_review % len(self.steps)
+        return self.step if self.step is not None else passed % len(self.steps)
 
-    def view(self, in_review: int) -> DrillView:
-        """The step a card shows after *in_review* answers that left it in review."""
-        s = self.step_at(in_review)
+    def view(self, passed: int) -> DrillView:
+        """The step a card shows after *passed* steps passed."""
+        s = self.step_at(passed)
         this = self.steps[s]
         before = before_cue = before_media = before_cue_media = None
         if self.step is None and self.kind == "substitution":

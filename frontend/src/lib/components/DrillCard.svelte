@@ -260,7 +260,7 @@
 			{/if}
 		{:else if direction === 'production'}
 			{#if item.drill}
-				<!-- The step its answers into review ask for, as the Anki note shows it:
+				<!-- The step its passed steps ask for, as the Anki note shows it:
 				     the sentence before, then the cue on its own line. -->
 				<p class="drill-step">{t('drillCard.step', { step: item.drill.step, of: item.drill.of })}</p>
 				{@const front = drillFrontText(item.drill)}

@@ -251,14 +251,15 @@ def _sentence_dict(unit: SyntacticUnit, cue_audio_url: str | None = None) -> dic
 def _drill_dict(unit: SyntacticUnit, db, row_id: int) -> dict | None:
     """A drill card's step view for the review screen (tunatale-5i1p.4), or ``None`` for every other card.
 
-    Built on every request from the card's answers that left it in review
-    (tunatale-5i1p.10), never stored: a learning answer leaves the step where it
-    is, the graduating one moves it on. Each part carries its clip's URL.
+    Built on every request from the steps the card's answers have passed
+    (``count_steps_passed``), never stored: a learning answer leaves the step where it
+    is, the graduating one moves it on, and a missed step stays until a review of it
+    is not Again (tunatale-h0q3.73). Each part carries its clip's URL.
     """
     card = drill_card(unit)
     if card is None:
         return None
-    view = card.view(db.count_answers_into_review(row_id))
+    view = card.view(db.count_steps_passed(row_id))
 
     def url(kind: str | None) -> str | None:
         name = db.get_media_filename(row_id, kind) if kind is not None else None
