@@ -14,32 +14,11 @@
  * builder emits them), and its recording is a silent WAV so seeks are real.
  */
 import { test, expect } from "./fixtures";
-import { backendAvailable, seedWithCannedStory } from "./helpers";
+import { backendAvailable, seedWithCannedStory, serveWav } from "./helpers";
 
 test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true });
 
 const SECONDS = 30;
-
-/** A silent mono 8 kHz 8-bit WAV, long enough to seek around in. */
-function silentWav(seconds: number): Buffer {
-	const rate = 8000;
-	const n = rate * seconds;
-	const b = Buffer.alloc(44 + n, 0x80);
-	b.write("RIFF", 0);
-	b.writeUInt32LE(36 + n, 4);
-	b.write("WAVE", 8);
-	b.write("fmt ", 12);
-	b.writeUInt32LE(16, 16);
-	b.writeUInt16LE(1, 20); // PCM
-	b.writeUInt16LE(1, 22); // mono
-	b.writeUInt32LE(rate, 24);
-	b.writeUInt32LE(rate, 28); // byte rate
-	b.writeUInt16LE(1, 32); // block align
-	b.writeUInt16LE(8, 34); // bits
-	b.write("data", 36);
-	b.writeUInt32LE(n, 40);
-	return b;
-}
 
 // l01p1's shape: title, then per drill one narrator instruction (its ref is the
 // drill's first item), a model, and prompt/answer pairs sharing a ref.
@@ -104,24 +83,7 @@ async function stubPractice(page: import("@playwright/test").Page) {
 			}),
 		}),
 	);
-	// With Range support: Chromium cannot seek in media served whole, and a seek
-	// to 0:14 would silently land on 0:00.
-	const wav = silentWav(SECONDS);
-	await page.route("**/api/audio/stub-drill", (route) => {
-		const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers()["range"] ?? "");
-		if (!range) return route.fulfill({ status: 200, contentType: "audio/wav", body: wav, headers: { "Accept-Ranges": "bytes" } });
-		const start = Number(range[1]);
-		const end = range[2] ? Math.min(Number(range[2]), wav.length - 1) : wav.length - 1;
-		return route.fulfill({
-			status: 206,
-			contentType: "audio/wav",
-			body: wav.subarray(start, end + 1),
-			headers: {
-				"Accept-Ranges": "bytes",
-				"Content-Range": `bytes ${start}-${end}/${wav.length}`,
-			},
-		});
-	});
+	await serveWav(page, "**/api/audio/stub-drill", SECONDS);
 }
 
 let seeded: { curriculumId: string; lessonId: string } | null = null;

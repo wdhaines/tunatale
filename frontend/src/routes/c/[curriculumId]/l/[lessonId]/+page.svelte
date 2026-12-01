@@ -168,6 +168,9 @@
 	// lesson — otherwise audio/transcript show stale content after navigation.
 	$effect(() => {
 		audio = data.audio;
+		// A hand-off to a lesson with no audio mounts no player to use the baton
+		// up: left armed, it would start the next lesson opened by hand (tunatale-dstl).
+		if (!data.audio) handsFreePref.consumeHandoff();
 		// A render started on the previous lesson must not leave the new lesson's
 		// Render button stuck on "Rendering…".
 		audioLoading = false;
