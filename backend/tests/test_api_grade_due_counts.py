@@ -137,3 +137,24 @@ class TestDueCountsReadsTheDeckOnce:
         assert (await _get(PLAN_URL, {})).status_code == 200
 
         assert {n: len(c) for n, c in calls.items()} == dict.fromkeys(self._BUILDERS, 1)
+
+
+class TestSharedRead:
+    """The badge and the page read through one helper (tunatale-mmcl)."""
+
+    async def test_a_card_buried_yesterday_is_counted(self, srs_db):
+        db = _install(srs_db)
+        _card(db, "hus")
+        _review(db, "hus", due_in=0)
+        with db._get_conn() as conn:
+            conn.execute("UPDATE collocation_directions SET state='buried', bury_kind='sched'")
+            conn.execute("DELETE FROM anki_state_cache WHERE key='last_unbury_day'")
+            db._commit(conn)
+        assert await _counts({"content_id": "lesson-1", "range_days": 0}) == {"lesson-1": 1}
+
+    async def test_a_phrase_card_deleted_mid_request_is_skipped(self, srs_db):
+        db = _install(srs_db)
+        lesson = _lesson()
+        words = srs_mod._analyze_lesson_words(lesson, db)
+        words.phrase_cards[999_999] = None  # in the index, gone from the deck
+        assert srs_mod._listen_key_phrases(lesson, words, db) == list(lesson.key_phrases)

@@ -169,4 +169,23 @@ describe("the section line on Listen", () => {
 
     expect(container.querySelector(".section-line")).toBeNull();
   });
+
+  it("captions a drill cue in its written spelling (tunatale-h0q3.82)", async () => {
+    const cues = drillCues.map((c) => (c.index === 4 ? { ...c, written: "Nîa ko dínhi." } : c));
+    const written = {
+      ...practiceLesson,
+      cues,
+      sections: [{ ...practiceLesson.sections[0], cues }],
+    };
+    const { ctrl, container } = await mount(written);
+
+    await playAt(ctrl, 4.1);
+    const line = container.querySelector(".current-line")!;
+    expect([line.textContent!.trim(), line.getAttribute("title")]).toEqual([
+      "Nîa ko dínhi.",
+      "Nîa ko dínhi.",
+    ]);
+    await playAt(ctrl, 3.1); // the control: a cue with no written spelling
+    expect(line.textContent!.trim()).toBe("ako");
+  });
 });

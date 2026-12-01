@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { LessonDrill } from '#lib/api.js';
+	import { shownText } from '#lib/playback/sectionLine.js';
 	import type { ReadTab } from '#lib/reading/readTabs.js';
 	import { t } from '#lib/i18n/i18n.svelte.js';
 
@@ -37,7 +38,7 @@
 					{@const drill = tab.drill!}
 					<span class="head">{t('readOutline.drillHead', { n: tab.id.slice('drill-'.length), count: drill.steps.length })}</span>
 					{#if drill.model}
-						<span class="ceb">{drill.model.text}</span>
+						<span class="ceb">{shownText(drill.model)}</span>
 					{/if}
 					<span class="note">{drill.instruction}</span>
 				{:else}

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Cue } from '#lib/api.js';
 	import type { PlaybackController } from '#lib/playback/playbackController.svelte.js';
-	import type { StoryDrill } from '#lib/playback/sectionLine.js';
+	import { shownText, type StoryDrill } from '#lib/playback/sectionLine.js';
 	import { captionBlurPref } from '#lib/stores/captionBlurPref.svelte.js';
 	import { t } from '#lib/i18n/i18n.svelte.js';
 
@@ -36,7 +36,7 @@
 {#if drill.model}
 	<div class="model">
 		<span class="label">{t('readDrill.model')}</span>
-		<span class="ceb">{drill.model.text}</span>
+		<span class="ceb">{shownText(drill.model)}</span>
 		{#if controller}
 			<button type="button" class="play" aria-label={t('readDrill.playModel')} onclick={() => play(drill.model!)}>▶</button>
 		{/if}
@@ -46,7 +46,7 @@
 	{#each drill.steps as step (step.prompt.index)}
 		{@const hidden = captionBlurPref.enabled && !revealed.has(step.prompt.index)}
 		<li class:current={playing !== null && step.prompt.ref?.target_index === playing}>
-			<span class="cue">{step.prompt.text}</span>
+			<span class="cue">{shownText(step.prompt)}</span>
 			{#if controller}
 				<button type="button" class="play" aria-label={t('readDrill.play')} onclick={() => play(step.prompt)}>▶</button>
 			{/if}
@@ -57,9 +57,9 @@
 						class="answer blurred"
 						aria-label={t('readDrill.reveal')}
 						onclick={() => (revealed = new Set([...revealed, step.prompt.index]))}
-					>{step.answer.text}</button>
+					>{shownText(step.answer)}</button>
 				{:else}
-					<span class="answer ceb">{step.answer.text}</span>
+					<span class="answer ceb">{shownText(step.answer)}</span>
 				{/if}
 			{/if}
 		</li>

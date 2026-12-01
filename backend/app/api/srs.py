@@ -1327,7 +1327,10 @@ def _listen_key_phrases(lesson, words: _LessonWords, db) -> list[KeyPhraseInfo]:
     for coll_id in words.phrase_cards:
         if coll_id in named:
             continue
-        item = db.get_collocation_by_id(coll_id)[1]
+        found = db.get_collocation_by_id(coll_id)
+        if found is None:
+            continue  # deleted since this request built its index (tunatale-mmcl)
+        item = found[1]
         rec = item.directions.get(Direction.RECOGNITION)
         if rec is not None and rec.state == SRSState.NEW:
             continue

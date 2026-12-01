@@ -166,6 +166,22 @@ def story_parts(story: dict) -> dict[str, str]:
     return _story_reading(story, "parts")
 
 
+def story_drill_spellings(story: dict) -> dict[str, str]:
+    """The written spelling of each text the lesson's own drills speak (tunatale-h0q3.63), by the spoken text.
+
+    A text written two ways in one lesson is left out: it is shown as spoken.
+    """
+    written: dict[str, str] = {}
+    clashing: set[str] = set()
+    for drill in story.get("drills") or []:
+        parts = [(drill, "model"), *((step, k) for step in drill["steps"] for k in ("cue", "answer"))]
+        for part, key in parts:
+            spoken, spelled = part.get(key), part.get(f"{key}_written")
+            if spoken and spelled and written.setdefault(spoken, spelled) != spelled:
+                clashing.add(spoken)
+    return {spoken: spelled for spoken, spelled in written.items() if spoken not in clashing}
+
+
 def lesson_story(lesson: Lesson) -> dict:
     """The Story JSON a lesson was built from, or ``{}``."""
     return (lesson.generation_metadata or {}).get("story") or {}
