@@ -17,12 +17,13 @@ from app.languages import (
     parts_line,
 )
 from app.models.lesson import (
+    NAME_KINDS,
     KeyPhraseInfo,
     Lesson,
     SectionType,
     lesson_story,
     story_gloss_words,
-    story_hosts,
+    story_lemmas,
     story_parts,
 )
 from app.models.srs_item import Direction, DirectionState, SRSItem, SRSState
@@ -614,9 +615,9 @@ def extract_transcript(
     # A word the lesson marks as a name (Gamelo, Abaya) is no affixed word: the
     # dictionary is not asked for its parts (tunatale-tofg.18).
     story = lesson_story(lesson)
-    names = story_gloss_words(story, {"name"})
+    names = story_gloss_words(story, NAME_KINDS)
     # A course word's host and parts, from the book's own build-up rows (tunatale-h0q3.65).
-    hosts, course_parts = story_hosts(story), story_parts(story)
+    hosts, course_parts = story_lemmas(story), story_parts(story)
     # A name marker that is also a short form (Cebuano ni, kini's) — its gloss below.
     short_forms = name_marker_short_forms(lesson.language_code)
 
@@ -659,6 +660,8 @@ def extract_transcript(
             lemmas = lemmatize_surfaces_in_context(
                 surfaces, phrase.text, lemmatizer, lesson.language_code, db, model_version
             )
+            # A phrase card's key is the lemmatizer's, not the lesson's own reading (tunatale-h08n).
+            span_lemmas = lemmas
             lemmas = [hosts.get(s.casefold(), lem) for s, lem in zip(surfaces, lemmas, strict=True)]
 
             # Extract punctuation around each surface for display (aligned to
@@ -940,7 +943,9 @@ def extract_transcript(
                 )
 
             # Annotate collocation spans
-            span_annotations = match_spans(phrase_span_keys(surfaces, lemmas, exact_form_phrases), collocation_index)
+            span_annotations = match_spans(
+                phrase_span_keys(surfaces, span_lemmas, exact_form_phrases), collocation_index
+            )
             span_cache: dict[int, tuple[str, str, str | None, float | None, bool, str, str]] = {}
             for word, (span_id, is_start) in zip(words, span_annotations, strict=True):
                 word.collocation_span_id = span_id

@@ -137,6 +137,30 @@ def story_hosts(story: dict) -> dict[str, str]:
     return _story_reading(story, "host")
 
 
+#: The dialogue gloss kinds a name carries: a person, and any other name (a place, a title, a brand).
+NAME_KINDS = frozenset({"name", "person"})
+
+
+def _marked_words(story: dict, kinds: Iterable[str]) -> frozenset[str]:
+    """The tokens, casefolded, whose gloss says one of *kinds*."""
+    return frozenset(
+        str(g["word"]).casefold()
+        for g in story.get("dialogue_glosses", [])
+        if isinstance(g, dict) and g.get("word") and g.get("kind") in kinds
+    )
+
+
+def story_lemmas(story: dict) -> dict[str, str]:
+    """The lemma a lesson fixes for a word, by the casefolded word: its host, or the word itself
+    when the lesson marks it a name or a loan (the table read Kapitol as ka- + pitol; tunatale-iiwm.13)."""
+    return {w: w for w in _marked_words(story, NAME_KINDS | {"loan"})} | story_hosts(story)
+
+
+def story_people(story: dict) -> frozenset[str]:
+    """The people's names in a lesson, which are never offered as cards (owner, 2026-11-29)."""
+    return _marked_words(story, {"person"})
+
+
 def story_parts(story: dict) -> dict[str, str]:
     """A course word's parts line, by the casefolded word ('nà that + -ng linker (nga)')."""
     return _story_reading(story, "parts")

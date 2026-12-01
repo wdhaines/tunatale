@@ -60,6 +60,16 @@
     "ni": {"demonstrative": "this_both"},
     "na": {"demonstrative": "that_yours"}
   },
+  "glosses": {
+    "kini": "this (near you and me)",
+    "kani": "this (near you and me)",
+    "kiri": "this (near me, not you)",
+    "kari": "this (near me, not you)",
+    "ri": "this (near me, not you)",
+    "kana": "that (near you, not me)",
+    "kadto": "that (far from both of us)",
+    "to": "that (far from both of us)"
+  },
   "pair_frame": "Mao ___ ang bola.",
   "short_forms": [
     {"short": "ri", "long": "kiri"},

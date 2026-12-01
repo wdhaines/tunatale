@@ -156,6 +156,14 @@ def pair_cue(text: str, language_code: str, disambig: str = "") -> tuple[str, st
     return None
 
 
+def spatial_gloss(text: str, language_code: str) -> str | None:
+    """The card gloss the table (``glosses``) gives a demonstrative, or ``None``.
+
+    A lesson says "that" for Cebuano kana; its card says which that (tunatale-iiwm.13).
+    """
+    return _load_data(language_code).get("glosses", {}).get(text.strip().casefold())
+
+
 @cache
 def load_spatial_second_senses(language_code: str) -> dict[tuple[str, str], str]:
     """Each word's second senses, ``(word, disambig_key)`` to its concept (tunatale-tofg.19).
