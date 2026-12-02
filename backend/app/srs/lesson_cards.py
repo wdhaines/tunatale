@@ -25,11 +25,12 @@ Nothing here writes anything.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 
 from app.models.language import Language
 from app.models.syntactic_unit import SyntacticUnit
-from app.srs.drill_card import CHOICE, EXERCISE_KINDS, SET_SLUG, drill_cards
+from app.srs.drill_card import CHOICE, EXERCISE_KINDS, SET_SLUG, answer_parts, drill_cards
 from app.srs.sentence_card import Cue, Gloss, SentenceCard, blank_span
 
 COURSE_SOURCE = "course"
@@ -301,21 +302,33 @@ def _no_cloze_marks(value: str, path: str) -> None:
 
 
 def _blanks(answer: str, path: str) -> int:
-    """How many ``[blanks]`` *answer* has; refused unless there is one and every bracket closes, never nested."""
-    depth = count = 0
+    """How many ``[blanks]`` *answer* has; refused unless there is one and every bracket closes, never nested,
+    and no blank is empty or only spaces (review R2: an empty pair was forgiven when another bracket followed)."""
+    depth = count = start = 0
     empty = False
     for i, ch in enumerate(answer):
         if ch == "[":
             depth += 1
-            empty = answer[i + 1 : i + 2] == "]"
+            start = i + 1
         elif ch == "]":
             depth -= 1
             count += 1
+            empty = empty or not answer[start:i].strip()
         if depth not in (0, 1):
             break
     if depth != 0 or count == 0 or empty:
         raise ValueError(f"{path} must mark each blank as one [bracketed] span, at least one, got {answer!r}")
     return count
+
+
+def _hidden_pattern(answer: str) -> list[bool]:
+    return [part.hidden for part in answer_parts(answer)]
+
+
+#: A picture is a file in the media dir, named in a URL as it is (review nit, tunatale-h0q3.86).
+_PLAIN_FILE_NAME = re.compile(r"[^/\\#?\s]+")
+#: An exercise's own texts beside its steps': each reaches the note or the card back.
+_EXERCISE_TEXTS = ("title", "grammar", "instruction", "model", "model_written")
 
 
 def validate_exercises(exercises: object, validate_drill) -> None:
@@ -340,8 +353,16 @@ def validate_exercises(exercises: object, validate_drill) -> None:
         for field in ("grammar", "picture"):
             if field in exercise and not _non_empty_str(exercise[field]):
                 raise ValueError(f"{path}.{field} must be a non-empty string")
+        if "picture" in exercise and not _PLAIN_FILE_NAME.fullmatch(exercise["picture"]):
+            raise ValueError(f"{path}.picture must be a plain file name (no '/', '#', '?' or space)")
+        for field in _EXERCISE_TEXTS:
+            if isinstance(exercise.get(field), str):
+                _no_cloze_marks(exercise[field], f"{path}.{field}")
         if kind != CHOICE:
+            # A drill-kind exercise (Wolff 2-VI) is a drill, and an exercise's step fields besides (review R3).
             validate_drill(exercise, path)
+            for j, step in enumerate(exercise["steps"]):
+                _validate_step_texts(step, f"{path}.steps[{j}]")
             continue
         choices = exercise.get("choices")
         if not isinstance(choices, list) or not choices or not all(_non_empty_str(c) for c in choices):
@@ -359,6 +380,18 @@ def _validate_choice_step(step: object, path: str) -> None:
     if not isinstance(step, dict):
         raise ValueError(f"{path} must be an object")
     _validate_strings(step, ("answer",), path)
+    _validate_step_texts(step, path)
+    blanks = _blanks(step["answer"], f"{path}.answer")
+    if "answer_written" in step:
+        if _blanks(step["answer_written"], f"{path}.answer_written") != blanks:
+            raise ValueError(f"{path}.answer_written must have as many [blanks] as answer ({blanks})")
+        # The card's gaps come from answer_written, the note's cloze from answer: the same parts (review nit).
+        if _hidden_pattern(step["answer_written"]) != _hidden_pattern(step["answer"]):
+            raise ValueError(f"{path}.answer_written must hide the same parts as answer")
+
+
+def _validate_step_texts(step: dict, path: str) -> None:
+    """A step's texts are non-empty strings free of cloze syntax, and its ``item`` a positive integer."""
     for field in _STEP_TEXTS:
         if field in step and not _non_empty_str(step[field]):
             raise ValueError(f"{path}.{field} must be a non-empty string")
@@ -366,6 +399,3 @@ def _validate_choice_step(step: object, path: str) -> None:
             _no_cloze_marks(step[field], f"{path}.{field}")
     if "item" in step and not _positive_int(step["item"]):
         raise ValueError(f"{path}.item must be a positive integer")
-    blanks = _blanks(step["answer"], f"{path}.answer")
-    if "answer_written" in step and _blanks(step["answer_written"], f"{path}.answer_written") != blanks:
-        raise ValueError(f"{path}.answer_written must have as many [blanks] as answer ({blanks})")

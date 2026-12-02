@@ -290,7 +290,9 @@ class DrillCard:
         for k in indices:
             if self.steps[k].cue:
                 wanted.append((cue_media(k), self.steps[k].cue))
-            wanted.append((answer_media(k), unbracketed(self.steps[k].answer)))
+            answer = self.steps[k].answer
+            # Only a choice step marks its blanks with brackets; a drill's answer is voiced as written (R5).
+            wanted.append((answer_media(k), unbracketed(answer) if self.kind == CHOICE else answer))
         return wanted
 
     def to_json(self) -> str:

@@ -84,6 +84,9 @@ def validate_story(story: object, language: Language | None = None) -> None:
         raise ValueError("scenes must be a list")
     if not key_phrases and not scenes and not story.get("drills") and not story.get("exercises"):
         raise ValueError("story needs at least one of 'key_phrases', 'scenes', 'drills' or 'exercises'")
+    if not key_phrases and not scenes and not story.get("drills"):
+        # Review R4 (tunatale-h0q3.86): no section to build; build_lesson_from_story refuses it too.
+        raise ValueError("a story of exercises alone builds no lesson: add a key phrase, a scene or a drill")
     for i, kp in enumerate(key_phrases):
         _require(kp, f"key_phrases[{i}]", ("phrase", "translation"))
     known = set(language.tts_voice_map) if language is not None else None
