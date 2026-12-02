@@ -384,9 +384,34 @@
 							{#if card.drill}
 								<span class="step">{t('gradePage.step', { step: card.drill.step, of: card.drill.of })}</span>
 							{/if}
+							{#if line.choice?.picture_url}
+								<img src={line.choice.picture_url} alt="" class="lineart" />
+							{/if}
+							{#if line.choice?.who}
+								<span class="who">{line.choice.who}</span>
+							{/if}
 							{#each line.prompt as p, i (i)}
 								<span class="prompt">{p}</span>
 							{/each}
+							{#if line.choice}
+								<!-- An exercise step (h0q3.83, mocked as tt-grade): Wolff's list, then
+								     the sentence with a gap element per blank; any gap opens them all. -->
+								<span class="choices">
+									{#each line.choice.choices as c, i (i)}<span class="choice">{c}</span>{/each}
+								</span>
+								<span class="say"
+									>{#each line.choice.parts as p, i (i)}{#if !p.hidden}{p.text}{:else if opened[key]}<mark
+												class="cloze-answer">{p.text}</mark
+											>{:else}<button
+												class="gap"
+												aria-label={t('gradePage.showHidden')}
+												onclick={() => open(key)}
+											></button>{/if}{/each}</span
+								>
+								{#if opened[key] && line.choice.also}
+									<span class="also">{t('drillCard.also', { word: line.choice.also })}</span>
+								{/if}
+							{:else}
 							<span class="say"
 								>{line.before}<button
 									class="hidden-word"
@@ -395,6 +420,7 @@
 									onclick={() => open(key)}>{opened[key] ? line.hidden : VEIL}</button
 								>{line.after}</span
 							>
+							{/if}
 							{#if line.english}
 								<button
 									class="english"
@@ -598,6 +624,62 @@
 	.say {
 		font-size: 1.05rem;
 		line-height: 2.1;
+	}
+	/* An exercise step (h0q3.83): the picture held to 160px so the row stays a row. */
+	.lineart {
+		max-width: 100%;
+		max-height: 160px;
+		width: auto;
+		align-self: flex-start;
+		object-fit: contain;
+		border-radius: 6px;
+		margin-bottom: 0.3rem;
+	}
+	/* Wolff's line art is black on white; on the dark theme it inverts to light on dark. */
+	:global(:root[data-theme='dark']) .lineart {
+		filter: invert(1);
+	}
+	.who {
+		font-size: 0.8rem;
+		font-weight: 600;
+		color: var(--color-muted);
+	}
+	.choices {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem;
+		margin: 0.2rem 0;
+	}
+	.choice {
+		padding: 0.05rem 0.6rem;
+		border-radius: 999px;
+		background: var(--color-surface-2);
+		border: 1px solid var(--color-border);
+		font-size: 0.9rem;
+	}
+	/* A blank: an element the width of a short word, tapped to open the answer. */
+	.gap {
+		display: inline-block;
+		width: 3.5em;
+		height: 1.1em;
+		margin: 0 0.15em;
+		padding: 0;
+		vertical-align: baseline;
+		border: 0;
+		border-bottom: 3px solid var(--color-accent);
+		background: none;
+		cursor: pointer;
+	}
+	.say mark {
+		background: var(--color-highlight);
+		color: var(--color-text);
+		font-weight: 650;
+		border-radius: 4px;
+		padding: 0 0.15rem;
+	}
+	.also {
+		font-size: 0.85rem;
+		color: var(--color-muted);
 	}
 	/* The hidden word: the reader's production blur, over the fixed stand-in until tapped. */
 	.hidden-word {

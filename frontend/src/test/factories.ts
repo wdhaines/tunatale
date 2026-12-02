@@ -228,3 +228,54 @@ export const NO_EXERCISE = {
   where: "",
   picture_url: null as string | null,
 };
+
+type ItemDrill = NonNullable<GradePlanCard["drill"]>;
+
+/** A choice step (tunatale-h0q3.83): a fill-in with two blanks, a picture and who speaks.
+ * Invented Norwegian; the strings are opaque to the screens. */
+export function makeChoiceDrill(overrides: Partial<ItemDrill> = {}): ItemDrill {
+  return {
+    kind: "choice",
+    step: 1,
+    of: 3,
+    cue: "",
+    answer: "Hun er her i dag.",
+    english: "She is here today.",
+    before: null,
+    before_cue: null,
+    cue_audio_url: null,
+    answer_audio_url: "/api/srs/media/ex-answer.mp3",
+    before_audio_url: null,
+    before_cue_audio_url: null,
+    parts: [
+      { text: "Hun", hidden: true },
+      { text: " er ", hidden: false },
+      { text: "her", hidden: true },
+      { text: " i dag.", hidden: false },
+    ],
+    choices: ["han", "hun", "her", "der"],
+    also: "der",
+    who: "C → A",
+    where: "Bok 1 · exercise IV, item 1 · grammar 1 A 2",
+    picture_url: "/api/srs/media/ex-picture.png",
+    ...overrides,
+  };
+}
+
+/** A question step: the question is the cue, and its whole answer is hidden. */
+export function makeQuestionDrill(overrides: Partial<ItemDrill> = {}): ItemDrill {
+  return makeChoiceDrill({
+    step: 2,
+    cue: "Er han her?",
+    cue_audio_url: "/api/srs/media/ex-cue.mp3",
+    answer: "Nei.",
+    english: "Is he here? No.",
+    parts: [{ text: "Nei.", hidden: true }],
+    choices: ["nei", "ikke", "ingen"],
+    also: "",
+    who: "",
+    where: "",
+    picture_url: null,
+    ...overrides,
+  });
+}

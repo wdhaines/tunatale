@@ -5,7 +5,14 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, waitFor, within } from "@testing-library/svelte";
-import { NO_EXERCISE, makeGradePlan, makeGradePlanCard, makeWordToken } from "../../test/factories";
+import {
+  NO_EXERCISE,
+  makeChoiceDrill,
+  makeGradePlan,
+  makeGradePlanCard,
+  makeQuestionDrill,
+  makeWordToken,
+} from "../../test/factories";
 
 vi.mock("#lib/api.js", () => ({
   api: {
@@ -296,6 +303,71 @@ describe("GradePage — Say it", () => {
     expect(row.querySelector(".english")?.textContent).toBe("xxxxx xxxx");
     await fireEvent.click(within(row).getByRole("button", { name: "Show the English" }));
     expect(row.querySelector(".english")?.textContent).toBe("They are here.");
+  });
+
+  it("a choice step: picture, who, choices, the sentence with gaps; the answer marked once shown", async () => {
+    // tunatale-h0q3.83, as mocked (tt-grade): the gaps are elements, the hidden words stay hidden.
+    getPlan.mockResolvedValue(
+      plan({
+        cards: [
+          word,
+          makeGradePlanCard({
+            item_id: 30,
+            kind: "drill",
+            direction: "production",
+            text: "Hun er her i dag.",
+            drill: makeChoiceDrill(),
+          }),
+          makeGradePlanCard({
+            item_id: 31,
+            kind: "drill",
+            direction: "production",
+            text: "Nei.",
+            drill: makeQuestionDrill(),
+          }),
+        ],
+      }),
+    );
+    const view = await ready();
+    await fireEvent.click(view.getByRole("tab", { name: /Say it/ }));
+    const row = rowOf("Hun er her i dag.");
+    expect(row.querySelector(".step")?.textContent).toBe("step 1 of 3");
+    expect(row.querySelector("img.lineart")?.getAttribute("src")).toBe(
+      "/api/srs/media/ex-picture.png",
+    );
+    expect(row.querySelector(".who")?.textContent).toBe("C → A");
+    expect([...row.querySelectorAll(".choice")].map((c) => c.textContent)).toEqual([
+      "han",
+      "hun",
+      "her",
+      "der",
+    ]);
+    const say = row.querySelector(".say")!;
+    expect(say.querySelectorAll(".gap")).toHaveLength(2);
+    expect(say.textContent!.replace(/\s+/g, " ").trim()).toBe("er i dag.");
+    expect(row.querySelector("mark")).toBeNull();
+    expect(row.querySelector(".also")).toBeNull();
+    expect(row.querySelector(".row-grades")).toBeNull();
+
+    // Any gap opens the answer: each hidden word marked in place, then "also".
+    await fireEvent.click(within(row).getAllByRole("button", { name: "Show the hidden word" })[1]);
+    expect(say.querySelector(".gap")).toBeNull();
+    expect([...say.querySelectorAll("mark.cloze-answer")].map((m) => m.textContent)).toEqual([
+      "Hun",
+      "her",
+    ]);
+    expect(say.textContent!.replace(/\s+/g, " ").trim()).toBe("Hun er her i dag.");
+    expect(row.querySelector(".also")?.textContent).toBe("also der");
+    expect(row.querySelector(".english")?.textContent).toBe("She is here today.");
+    expect(row.querySelector(".row-grades")).not.toBeNull();
+
+    // A question: prompted above the choices, its whole answer one gap; no picture, no who.
+    const q = rowOf("Nei.");
+    expect(q.querySelector(".prompt")?.textContent).toBe("Er han her?");
+    expect(q.querySelectorAll(".say .gap")).toHaveLength(1);
+    expect(q.querySelector("img")).toBeNull();
+    expect(q.querySelector(".who")).toBeNull();
+    expect(q.textContent).not.toContain("Nei.");
   });
 
   it("a whole line hidden shows its cue above it, and with no cue its English openly", async () => {

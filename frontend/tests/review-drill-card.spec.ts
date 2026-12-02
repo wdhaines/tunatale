@@ -93,3 +93,219 @@ test('review: a drill card shows its step and cue, then its answer', async ({ pa
 		for (const r of ratios) expect(r, theme).toBeGreaterThanOrEqual(4.5);
 	}
 });
+
+// Exercise cards (tunatale-h0q3.83, oracle W1-W3 of design-h0q3.45-exercise-cards-2026-12.md):
+// three choice cards from one lesson, minted and served by the real backend, drawn on the
+// real Review page at a phone's width, then the same rows on the Grade page.
+// Invented Norwegian; the picture is served by the test, black line art on white.
+const PICTURE = 'e2e-lineart.svg';
+const PICTURE_SVG =
+	'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">' +
+	'<rect width="600" height="400" fill="#fff"/><path d="M40 360 L300 40 L560 360 Z" fill="none" stroke="#000" stroke-width="6"/></svg>';
+const EXERCISES = [
+	{
+		kind: 'choice',
+		title: 'Bok 1 · exercise IV',
+		grammar: '1 A 2',
+		choices: ['han', 'hun', 'her', 'der'],
+		picture: PICTURE,
+		steps: [
+			{
+				item: 1,
+				answer: '[Hun] er [her] i dag.',
+				also: 'der',
+				who: 'C → A',
+				english: 'She is here today.',
+			},
+		],
+	},
+	{
+		kind: 'choice',
+		title: 'Bok 1 · exercise V',
+		grammar: '1 B',
+		choices: ['hjemme', 'ute'],
+		steps: [{ item: 2, answer: 'Han er [hjemme] nå.', english: 'He is at home now.' }],
+	},
+	{
+		kind: 'choice',
+		title: 'Bok 1 · exercise VI',
+		grammar: '1 C',
+		choices: ['nei', 'ikke', 'ingen'],
+		steps: [{ item: 3, cue: 'Er han ute?', answer: '[Nei.]', english: 'Is he out? No.' }],
+	},
+];
+/** What each card's front must say, and must not, in the order of EXERCISES (told apart by the first choice). */
+const FRONTS = [
+	{ english: 'She is here today.', where: 'Bok 1 · exercise IV, item 1 · grammar 1 A 2', hidden: ['Hun', 'her'], gaps: 2 },
+	{ english: 'He is at home now.', where: 'Bok 1 · exercise V, item 2 · grammar 1 B', hidden: ['hjemme'], gaps: 1 },
+	{ english: 'Is he out? No.', where: 'Bok 1 · exercise VI, item 3 · grammar 1 C', hidden: ['Nei.'], gaps: 1 },
+];
+
+/** The three exercise cards' lesson, imported and listened to, so its rows are minted NEW. */
+async function importExercises(request: import('@playwright/test').APIRequestContext): Promise<string> {
+	const topic = 'e2e exercise cards';
+	const curr = await request.post(`${BACKEND}/api/curriculum/import`, {
+		data: {
+			topic,
+			language_code: 'sl',
+			cefr_level: 'A1',
+			days: [
+				{
+					day: 1,
+					title: 'Exercises',
+					focus: topic,
+					collocations: ['Hun er her.'],
+					learning_objective: 'exercise',
+					story_guidance: 'exercise',
+				},
+			],
+		},
+	});
+	expect(curr.ok(), await curr.text()).toBe(true);
+	// A lesson of exercises alone is refused (it has no drills, phrases or scenes); Wolff's go into
+	// practice lessons that have drills. The drill has no card-list item, so it mints no card.
+	const story = {
+		title: 'Exercises',
+		drills: [SUBSTITUTION],
+		exercises: EXERCISES,
+		cards: {
+			set: 'e2e-ex',
+			items: EXERCISES.map((_, i) => ({ kind: 'exercise', exercise: i + 1, role: 'female-1' })),
+		},
+	};
+	const imp = await request.post(`${BACKEND}/api/story/import`, {
+		data: { curriculum_id: (await curr.json()).id, day: 1, story },
+	});
+	expect(imp.ok(), await imp.text()).toBe(true);
+	const { id: lessonId } = await imp.json();
+	const listen = await request.post(`${BACKEND}/api/srs/listen`, { data: { content_id: lessonId } });
+	expect(listen.ok(), await listen.text()).toBe(true);
+
+	return lessonId;
+}
+
+function servePicture(page: import('@playwright/test').Page) {
+	return page.route(`**/api/srs/media/${PICTURE}`, (route) =>
+		route.fulfill({ status: 200, contentType: 'image/svg+xml', body: PICTURE_SVG })
+	);
+}
+
+const pageOverflow = (page: import('@playwright/test').Page) =>
+	page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test('review: exercise cards show choices and gaps, then the marked answer', async ({ page, request }) => {
+	test.skip(!(await backendAvailable(request)), 'Backend not available');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await servePicture(page);
+	await importExercises(request);
+
+	await page.goto('/review');
+	const card = page.locator('.drill-card');
+	const seen = new Set<number>();
+	for (let n = 0; n < FRONTS.length; n++) {
+		// The next card is up once its Show is (the graded card leaves first).
+		await expect(page.getByRole('button', { name: 'Show' })).toBeVisible({ timeout: 10000 });
+		await expect(card.locator('.choices')).toBeVisible();
+		const which = await card.locator('.choices .choice').first().textContent();
+		const k = ['han', 'hjemme', 'nei'].indexOf(which ?? '');
+		expect(k, `an unexpected card: ${which}`).toBeGreaterThanOrEqual(0);
+		seen.add(k);
+		const f = FRONTS[k];
+
+		// W1: the blanks are elements, and no hidden word is on the front outside the choices.
+		await expect(card.locator('.choice-sentence .gap')).toHaveCount(f.gaps);
+		const outside = await card.locator('.prompt').evaluate((el) =>
+			[...el.childNodes]
+				.filter((c) => !(c instanceof Element && c.classList.contains('choices')))
+				.map((c) => c.textContent)
+				.join(' ')
+		);
+		for (const h of f.hidden) expect(outside, h).not.toContain(h);
+		// W3: no text node on the front is English; "step k of n" is the one exception.
+		const texts = await card.locator('.prompt').evaluate((el) => {
+			const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+			const out: string[] = [];
+			while (w.nextNode()) if (w.currentNode.textContent!.trim()) out.push(w.currentNode.textContent!.trim());
+			return out;
+		});
+		for (const t of texts) {
+			if (/^step \d+ of \d+$/.test(t)) continue;
+			// Containment one way only: a one-word chip ("her") is a substring of English ("here").
+			expect(t, 'English on the front').not.toContain(f.english);
+			expect(t, 'the source line on the front').not.toContain(f.where);
+		}
+		// 390px: nothing pushes the page sideways.
+		expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+
+		if (k === 0) {
+			// The picture and who speaks; line art inverts on the dark theme only.
+			const img = card.locator('img.lineart');
+			await expect(img).toBeVisible();
+			await expect(card.locator('.choice-who')).toHaveText('C → A');
+			const filters = await page.evaluate(() => {
+				const el = document.querySelector('.drill-card img.lineart')!;
+				const read = (theme: string) => {
+					document.documentElement.setAttribute('data-theme', theme);
+					return getComputedStyle(el).filter;
+				};
+				const was = document.documentElement.getAttribute('data-theme');
+				const out = { light: read('light'), dark: read('dark') };
+				if (was) document.documentElement.setAttribute('data-theme', was);
+				else document.documentElement.removeAttribute('data-theme');
+				return out;
+			});
+			expect(filters).toEqual({ light: 'none', dark: 'invert(1)' });
+		}
+		if (k === 2) await expect(card.locator('.drill-cue')).toHaveText('Er han ute?');
+
+		// After Show the hidden words are marked in the sentence, and the back says where it is from.
+		await page.getByRole('button', { name: 'Show' }).click();
+		await expect(card.locator('.drill-answer mark.cloze-answer')).toHaveText(f.hidden);
+		await expect(card.locator('.answer-text.english')).toHaveText(f.english);
+		await expect(card.locator('.choice-where')).toHaveText(f.where);
+		if (k === 0) await expect(card.locator('.choice-also')).toHaveText('also der');
+		await page.getByRole('button', { name: 'Good' }).click();
+	}
+	expect([...seen].sort()).toEqual([0, 1, 2]);
+});
+
+test('grade: exercise rows show choices and gaps, the answers hidden until a gap is tapped', async ({
+	page,
+	request,
+}) => {
+	test.skip(!(await backendAvailable(request)), 'Backend not available');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await servePicture(page);
+	const lessonId = await importExercises(request);
+	// A NEW card is never a Grade row, and one graded in Review waits out its learning step. A
+	// card put into learning is due today, so the page grades it now (as review-pressure does).
+	const queue = await (await request.get(`${BACKEND}/api/srs/review-queue?session_start=1`)).json();
+	const ids = queue.queue
+		.filter((i: { drill: { kind: string } | null }) => i.drill?.kind === 'choice')
+		.map((i: { id: number }) => i.id);
+	expect(ids).toHaveLength(3);
+	for (const id of ids) {
+		const r = await request.post(`${BACKEND}/api/srs/items/${id}/state`, { data: { state: 'learning' } });
+		expect(r.ok(), await r.text()).toBe(true);
+	}
+
+	await page.goto(`/grade/${lessonId}`);
+	await page.getByRole('tab', { name: /Say it/ }).click();
+	const row = page.locator('[data-row-text="Hun er her i dag."]');
+	await expect(row.locator('.choice')).toHaveText(['han', 'hun', 'her', 'der'], { timeout: 10000 });
+	await expect(row.locator('.say .gap')).toHaveCount(2);
+	await expect(row.locator('.say')).not.toContainText('Hun');
+	// The picture is held to 160px: loaded at its own 400 first, or a broken image passes for free.
+	const img = row.locator('img.lineart');
+	await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalHeight)).toBe(400);
+	expect((await img.boundingBox())!.height).toBeLessThanOrEqual(160);
+	await expect(row.locator('.who')).toHaveText('C → A');
+	await row.locator('.say .gap').first().click();
+	await expect(row.locator('.say mark')).toHaveText(['Hun', 'her']);
+	await expect(row.locator('.also')).toHaveText('also der');
+	const question = page.locator('[data-row-text="Nei."]');
+	await expect(question.locator('.prompt')).toHaveText('Er han ute?');
+	await expect(question.locator('.say .gap')).toHaveCount(1);
+	await expect(question).not.toContainText('Nei.');
+	expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+});

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { TranscriptData } from "#lib/api.js";
-import { NO_EXERCISE, makeGradePlanCard, makeWordToken } from "../../test/factories";
+import {
+  NO_EXERCISE,
+  makeChoiceDrill,
+  makeGradePlanCard,
+  makeQuestionDrill,
+  makeWordToken,
+} from "../../test/factories";
 import {
   daysUntil,
   DEFAULT_RANGE,
@@ -151,6 +157,7 @@ describe("sayLine", () => {
       after: " mi dinhi. ¡Oo",
       english: "is here",
       prompt: [],
+      choice: null,
     });
   });
 
@@ -190,6 +197,7 @@ describe("sayLine", () => {
         after: "",
         english: "beer",
         prompt: [],
+        choice: null,
       });
     }
   });
@@ -303,6 +311,58 @@ describe("sayLine", () => {
       null,
     );
     expect(qa.prompt).toEqual(["Asa ka?"]);
+  });
+
+  it("a choice step carries its choices, its parts and its picture; the answer stays the hidden part", () => {
+    // tunatale-h0q3.83: a fill-in has no cue, so nothing is prompted above its sentence.
+    const line = sayLine(
+      makeGradePlanCard({ kind: "drill", direction: "production", drill: makeChoiceDrill() }),
+      null,
+    );
+    expect(line.prompt).toEqual([]);
+    expect(line.hidden).toBe("Hun er her i dag.");
+    expect(line.english).toBe("She is here today.");
+    expect(line.choice).toEqual({
+      choices: ["han", "hun", "her", "der"],
+      parts: makeChoiceDrill().parts,
+      also: "der",
+      who: "C → A",
+      picture_url: "/api/srs/media/ex-picture.png",
+    });
+    // The sentence around the blanks is shown, so the English is not the cue.
+    expect(englishIsTheCue(line)).toBe(false);
+
+    // A question is prompted above its blank, bare: it is not a cue to put into a sentence.
+    const q = sayLine(makeGradePlanCard({ kind: "drill", drill: makeQuestionDrill() }), null);
+    expect(q.prompt).toEqual(["Er han her?"]);
+    expect(englishIsTheCue(q)).toBe(false);
+  });
+
+  it("a choice step whose every part is hidden, with no question, has its English as the cue", () => {
+    const line = sayLine(
+      makeGradePlanCard({
+        kind: "drill",
+        drill: makeChoiceDrill({ parts: [{ text: "Hun er her.", hidden: true }] }),
+      }),
+      null,
+    );
+    expect(englishIsTheCue(line)).toBe(true);
+  });
+
+  it("every row that is not a choice step has no choice", () => {
+    expect(sayLine(makeGradePlanCard({ text: "dínhi" }), null).choice).toBeNull();
+    const sentence = makeGradePlanCard({
+      kind: "sentence",
+      text: "Maáyo.",
+      blank_start: 0,
+      blank_end: 3,
+    });
+    expect(sayLine(sentence, null).choice).toBeNull();
+    const drill = makeGradePlanCard({
+      kind: "drill",
+      drill: makeChoiceDrill({ kind: "substitution", cue: "hun", before: "Han er her." }),
+    });
+    expect(sayLine(drill, null).choice).toBeNull();
   });
 
   it("frames a drill's front the same way the Review card does", () => {
