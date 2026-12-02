@@ -14,11 +14,16 @@ from __future__ import annotations
 import html
 import re
 
-from app.srs.drill_card import DrillCard, DrillView
+from app.srs.drill_card import CHOICE, DrillCard, DrillView
 from app.srs.sentence_card import Gloss, SentenceCard, rich
 
 #: The whole line's cloze number.
 WHOLE_ORD = 1
+
+#: The key ``drill_note_fields``' *media* gives an exercise's picture under (h0q3.84).
+PICTURE_MEDIA = "picture"
+
+_CLOZE_MARKS = ("{{", "}}", "::")
 
 
 def _esc(s: str) -> str:
@@ -194,6 +199,8 @@ def drill_source_label(card: DrillCard) -> str:
     affix = affix_set_title(card.card_set)
     if affix is not None:
         return affix
+    if card.exercise:
+        return card.title
     title = card.card_set.replace("-", " ")
     return f"{title[:1].upper()}{title[1:]} · drill {card.drill}"
 
@@ -207,8 +214,11 @@ def drill_note_fields(view: DrillView, *, media: dict[str, str], source: str) ->
     reads right before any CSS); ``CueAudio`` plays those parts in order and
     ``AnswerAudio`` the answer. *media* maps a part's media kind (``view.*_media``)
     to its file; a part missing from it has no ``[sound:]``. English only where the
-    lesson gives the step one. No speaker: the bubbles show none.
+    lesson gives the step one, then where an exercise's item is from. No speaker: the
+    bubbles show none. A ``choice`` step (an exercise's) is ``_choice_note_fields``.
     """
+    if view.kind == CHOICE:
+        return _choice_note_fields(view, media=media, source=source)
     if any(mark in view.answer for mark in ("{{", "}}", "::")):
         raise ValueError(f"cloze syntax in a drill step's answer: {view.answer!r}")
     if view.before is None:
@@ -228,7 +238,54 @@ def drill_note_fields(view: DrillView, *, media: dict[str, str], source: str) ->
         cue_audio,
         _sound(media.get(view.answer_media)),
         "",
-        _esc(view.english),
+        _esc(view.english) + _where_line(view),
+        "",
+        "",
+        "",
+        _esc(source),
+    ]
+
+
+def _where_line(view: DrillView) -> str:
+    """Where an exercise's item is from, under its English; a lesson drill has none (review R1)."""
+    return f'<div class="tt-where">{_esc(view.where)}</div>' if view.where else ""
+
+
+def _choice_note_fields(view: DrillView, *, media: dict[str, str], source: str) -> list[str]:
+    """An exercise step's note fields (tunatale-h0q3.84): the same 12 fields, no new template.
+
+    ``Text`` is the answer with EVERY blank as cloze 1, inside ``span.tt-fill``:
+    two numbers would make two cards of a card that rotates as one. ``Cue`` is the
+    question, if the step has one, then the choices; ``CueAudio`` plays only a
+    question (a fill-in's sentence would say its answer). ``Speaker`` is who speaks
+    to whom, ``Picture`` the line art when *media* has it (``PICTURE_MEDIA``: on
+    disk, so it travels with the note), ``English`` the Key's second answer, the
+    English and where the item is from. Cloze syntax in any text is refused.
+    """
+    texts = (
+        [p.text for p in view.parts] + list(view.choices) + [view.cue, view.also, view.who, view.english, view.where]
+    )
+    for text in texts:
+        if any(mark in text for mark in _CLOZE_MARKS):
+            raise ValueError(f"cloze syntax in an exercise step: {text!r}")
+    fill = "".join(f"{{{{c{WHOLE_ORD}::{_esc(p.text)}}}}}" if p.hidden else _esc(p.text) for p in view.parts)
+    question = f"<span>{_esc(view.cue)}</span>" if view.cue else ""
+    choices = '<div class="tt-choices">' + "".join(f"<span>{_esc(c)}</span>" for c in view.choices) + "</div>"
+    picture = media.get(PICTURE_MEDIA)
+    english = (
+        (f'<div class="tt-also">also {_esc(view.also)}</div>' if view.also else "")
+        + _esc(view.english)
+        + _where_line(view)
+    )
+    return [
+        f'<span class="tt-fill">{fill}</span>',
+        _esc(view.who),
+        "",
+        question + choices,
+        _sound(media.get(view.cue_media)) if view.cue_media else "",
+        _sound(media.get(view.answer_media)),
+        f'<img class="tt-lineart" src="{html.escape(picture)}">' if picture else "",
+        english,
         "",
         "",
         "",
