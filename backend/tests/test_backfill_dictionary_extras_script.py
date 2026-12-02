@@ -114,4 +114,4 @@ def test_a_keyed_card_gets_the_short_form_of_its_own_sense(tmp_path, capsys):
     db.set_extras(row.id, ())
     assert main(["--db", str(db_path), "--language", "ceb", "--apply"]) == 0
     extras = db.list_vocab_for_extras("ceb")[0].extras
-    assert BackField("Short form", "short for nímo", "headword") in extras
+    assert BackField("Also", "short for nímo", "headword") in extras

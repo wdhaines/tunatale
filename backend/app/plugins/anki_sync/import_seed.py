@@ -316,7 +316,8 @@ def import_seed(
             extras: tuple[BackField, ...] = ()
             profile_result = extract_via_profile(note, l2_css_class, language_code)
             if profile_result is not None:
-                l2_text, translation, disambig, article, extras = profile_result
+                l2_text, translation, disambig, profile_article, extras = profile_result
+                article = profile_article or ""  # a create: "no opinion" lands as the default
             else:
                 l2_text = extract_l2_from_fields(note.fields, l2_css_class, get_l2_scorer(language_code))
                 disambig = extract_disambig_from_fields(note.fields)

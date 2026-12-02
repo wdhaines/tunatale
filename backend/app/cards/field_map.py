@@ -108,6 +108,9 @@ _PROFILES: dict[str, NotetypeProfile] = {
         # audio/frequency-index fields are intentionally omitted — audio is
         # handled by the media pipeline, not the text back.
         back_fields=(
+            # The line under the word (tunatale-fau0.1): a second spelling or a same-meaning
+            # word. The name must match vocab_notetype.ALSO_FIELD, which pins it.
+            BackFieldSpec("Also", "Also", "headword"),
             BackFieldSpec("IPA", "IPA", "summary"),
             BackFieldSpec("General meaning", "Meaning", "summary"),
             BackFieldSpec("Context/nuance", "Nuance", "details"),
@@ -152,6 +155,17 @@ def _all_profiles() -> list[NotetypeProfile]:
     from app.languages import all_notetype_profiles
 
     return [*_PROFILES.values(), *all_notetype_profiles()]
+
+
+def profiles_carrying(field_name: str) -> dict[str, NotetypeProfile]:
+    """Every profile that reads *field_name*, by notetype name: the global ones, then each language's own."""
+    from app.languages import notetype_profiles_by_name
+
+    return {
+        name: profile
+        for name, profile in [*_PROFILES.items(), *notetype_profiles_by_name()]
+        if any(spec.field_name == field_name for spec in profile.back_fields)
+    }
 
 
 def get_profile(notetype_name: str, language_code: str | None) -> NotetypeProfile | None:

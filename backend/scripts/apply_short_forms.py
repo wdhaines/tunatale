@@ -8,7 +8,7 @@ gloss to the pronoun table's, and gives back the recognition of each second sens
 its Short form line tells apart. A dry run until --apply. Then sync: the push
 carries the changes to Anki.
 
-Live order, so the backfill reads the new words and glosses: add_short_form_field
+Live order, so the backfill reads the new words and glosses: add_also_field
 (and its full upload), this script, sync, then
 ``backfill_dictionary_fields --refresh``, sync. A learner with no Anki runs this
 script and then ``backfill_dictionary_extras --refresh`` on their own DB.

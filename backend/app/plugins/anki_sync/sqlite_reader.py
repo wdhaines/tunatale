@@ -755,7 +755,7 @@ def extract_back_fields(note: AnkiNote, language_code: str | None) -> tuple[Back
 
 def extract_via_profile(
     note: AnkiNote, l2_css_class: str, language_code: str | None
-) -> tuple[str, str, str, str, tuple[BackField, ...]] | None:
+) -> tuple[str, str, str, str | None, tuple[BackField, ...]] | None:
     """Return ``(l2, translation, disambig, article, extras)`` via *note*'s profile,
     as read for *language_code* (a language may own a profile; see ``get_profile``).
 
@@ -764,7 +764,7 @@ def extract_via_profile(
     name* (robust to the field's position), then applies the same single-field
     cleaners the heuristics use (``extract_l2`` / ``extract_translation``).
     ``article`` is the gender/indefinite article (en/ei/et) for noun headwords;
-    ``""`` when the profile has no article field or the field is blank. ``extras``
+    ``""`` when the field is blank, ``None`` when the profile has no article field. ``extras``
     are the rich back-of-card fields (IPA, inflections, dictionary entry…); ``()``
     when the profile declares none.
     """
@@ -774,7 +774,10 @@ def extract_via_profile(
     by_name = dict(zip(note.field_names, note.fields, strict=False))
     l2 = extract_l2(by_name.get(profile.l2, ""), l2_css_class)
     translation = extract_translation(by_name.get(profile.translation, ""))
-    # profile.disambig/article may be None (no such field) — dict.get(None, "") is "".
+    # profile.disambig may be None (no such field) — dict.get(None, "") is "".
     disambig = by_name.get(profile.disambig, "").strip()
-    article = by_name.get(profile.article, "").strip()
+    # No Article field is no opinion (None), as on the heuristic path: "" would tell the
+    # pull "Anki says blank" and wipe the article TT set at mint (tunatale-fau0.1, when
+    # TT's own Norwegian notetype gained a profile).
+    article = by_name.get(profile.article, "").strip() if profile.article else None
     return l2, translation, disambig, article, extract_back_fields(note, language_code)

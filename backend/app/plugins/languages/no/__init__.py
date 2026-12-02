@@ -2,7 +2,8 @@
 
 from pathlib import Path
 
-from app.cards.vocab_notetype import NORWEGIAN_VOCAB
+from app.cards.field_map import BackFieldSpec, NotetypeProfile
+from app.cards.vocab_notetype import ALSO_FIELD, NORWEGIAN_VOCAB
 from app.languages import AlignmentConfig, BuiltData, LanguageConfig, PlannerExample, register
 from app.models.language import NARRATOR_VOICE, Language
 from app.plugins.languages.no.a1_morphology import NORWEGIAN_A1_MORPHOLOGY
@@ -130,6 +131,16 @@ register(
         preprocessor_factory=NorwegianPreprocessor,
         deck_id=1726348699710,  # "0. 6000 Most Frequent Norwegian Words [Part 1]"
         vocab_notetype=NORWEGIAN_VOCAB,
+        # TT's own notes, read by name (tunatale-fau0.1) so the Also line reaches the
+        # card: without a profile the reader guesses the word and carries no extras.
+        notetype_profiles={
+            NORWEGIAN_VOCAB.name: NotetypeProfile(
+                l2=NORWEGIAN_VOCAB.l2_field,
+                translation="English",
+                disambig="DisambigKey",
+                back_fields=(BackFieldSpec(ALSO_FIELD, ALSO_FIELD, "headword"),),
+            ),
+        },
         l2_scorer=score_norwegian_l2,
         lemmatizer_type="stanza",
         definite_form_fn=is_definite_form,

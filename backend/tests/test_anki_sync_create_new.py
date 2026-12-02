@@ -2501,7 +2501,7 @@ def _make_cebuano_collection_conn(*, dictionary: bool = True):
 
     from app.cards.vocab_notetype import CEBUANO_VOCAB
 
-    vocab = CEBUANO_VOCAB if dictionary else dataclasses.replace(CEBUANO_VOCAB, dictionary=False, short_form=False)
+    vocab = CEBUANO_VOCAB if dictionary else dataclasses.replace(CEBUANO_VOCAB, dictionary=False, also=False)
     conn = _make_dual_collection_conn()
     conn.execute("INSERT INTO decks VALUES (?, ?, 0, 0, x'')", (_CEB_DECK_ID, _CEB_DECK))
     conn.execute("INSERT INTO notetypes VALUES (?, ?, 0, 0, x'')", (_CEB_VOCAB_MID, vocab.name))
@@ -2558,7 +2558,7 @@ class TestSyncCreateNewCebuanoDictionary:
         await AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="ceb").sync_create_new(
             deck_name=_CEB_DECK, model_name="Cebuano Vocabulary"
         )
-        assert _ceb_note_fields(conn)["Short form"] == line
+        assert _ceb_note_fields(conn)["Also"] == line
 
     async def test_a_note_with_no_short_form_leaves_the_field_empty(self):
         db = _make_db()
@@ -2567,7 +2567,7 @@ class TestSyncCreateNewCebuanoDictionary:
         await AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="ceb").sync_create_new(
             deck_name=_CEB_DECK, model_name="Cebuano Vocabulary"
         )
-        assert _ceb_note_fields(conn)["Short form"] == ""
+        assert _ceb_note_fields(conn)["Also"] == ""
 
     async def test_a_word_wolff_does_not_settle_is_minted_without_layers(self):
         db = _make_db()

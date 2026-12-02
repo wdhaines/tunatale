@@ -1016,8 +1016,19 @@ def get_notetype_profiles(code: str) -> Mapping[str, NotetypeProfile]:
 
 def all_notetype_profiles() -> list[NotetypeProfile]:
     """Every registered language's own notetype profiles, in registration order."""
+    return [p for _, p in notetype_profiles_by_name()]
+
+
+def notetype_profiles_by_name() -> list[tuple[str, NotetypeProfile]]:
+    """Every registered language's own notetype profiles with their notetype names, in registration order."""
     discover()
-    return [p for c in _CONFIGS.values() for p in c.notetype_profiles.values()]
+    return [item for c in _CONFIGS.values() for item in c.notetype_profiles.items()]
+
+
+def all_vocab_notetypes() -> list[VocabNotetype]:
+    """Every registered language's TT-managed vocab notetype, in registration order."""
+    discover()
+    return [c.vocab_notetype for c in _CONFIGS.values() if c.vocab_notetype is not None]
 
 
 def get_infinitive_marker(code: str) -> str | None:

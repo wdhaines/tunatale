@@ -123,7 +123,7 @@ def test_a_sub_entry_word_shows_its_root(lexicon):
     assert "From the root <b>áyo</b>" in f.details
     # 'maáyu see áyu' points at a sub-entry, not at a fuller spelling: the card
     # must not call màáyo a short form of itself.
-    assert "Short form" not in f.details
+    assert "Also" not in f.details
 
 
 def test_the_card_front_may_carry_its_short_form(lexicon):
@@ -791,7 +791,7 @@ def test_a_pointer_to_a_starred_root_is_followed(committed):
 
 def test_a_see_pointer_to_a_root_names_the_root_not_a_short_form(committed):
     details = committed.card_fields("palihug", "please").details
-    assert "Short form" not in details
+    assert "Also" not in details
     assert "From the root <b>lihóg</b> please" in details
     assert "<li>pa-</li>" not in details and "= -in-" not in details
 
@@ -800,7 +800,7 @@ def test_a_starred_pointer_to_a_sub_entry_reads_as_before(committed):
     """amahan see *ama: the sub-entry amahán was found directly all along."""
     f = committed.card_fields("amahan", "father")
     assert f.meaning.startswith("father")
-    assert "Short form" not in f.details
+    assert "Also" not in f.details
     assert "From the root <b>amá</b>" in f.details
 
 

@@ -38,7 +38,7 @@ LIVE_DICTIONARY_CSS = (
 )
 
 # The CSS block order this tool keeps: its verb block last, before the later Short form rule.
-LAYERED = dataclasses.replace(CEBUANO_VOCAB, short_form=False)
+LAYERED = dataclasses.replace(CEBUANO_VOCAB, also=False)
 
 _SCHEMA = """
     CREATE TABLE col (id INTEGER, crt INTEGER, mod INTEGER, scm INTEGER, ver INTEGER, dty INTEGER,
