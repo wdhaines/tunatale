@@ -71,6 +71,7 @@ from app.srs.lemmatizer import headword_lemma
 from app.srs.lesson_cards import COURSE_SOURCE
 from app.srs.sentence_card import is_sentence_key, sentence_card
 from app.srs.sentence_note import (
+    PICTURE_MEDIA,
     cloze_numbers_in,
     cloze_ords,
     drill_note_fields,
@@ -2186,6 +2187,16 @@ class AnkiSync:
                     "DRILL_CARD_NO_AUDIO key=%s part=%s — no take on disk; written with no [sound:] for it",
                     drill.key,
                     kind,
+                )
+        if view.picture:
+            # An exercise's line art (h0q3.84): in the media list, or the note names a file the phone never gets.
+            if (sync_mod._MEDIA_DIR / view.picture).exists():
+                media[PICTURE_MEDIA] = view.picture
+            else:
+                _log.warning(
+                    "DRILL_CARD_NO_PICTURE key=%s picture=%s — not on disk; written with no picture",
+                    drill.key,
+                    view.picture,
                 )
         fields = drill_note_fields(view, media=media, source=drill_source_label(drill))
         return fields, list(media.values()), [0]

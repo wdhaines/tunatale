@@ -153,6 +153,25 @@ CSS = (
 """
 )
 
+#: An exercise step's note (tunatale-h0q3.84), as the owner approved it in the mockup (2026-12-01).
+#: Every rule selects a class only an exercise note carries, so every other note renders as before.
+EXERCISE_CSS = """.tt-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.tt-choices span { border: 1px solid var(--rule); border-radius: 999px; padding: 3px 14px; font-size: 18px; color: var(--ink); }
+.tt-text:has(> .tt-choices) { display: flex; flex-direction: column; gap: 10px; }
+.tt-them .tt-bubble:has(.tt-choices:only-child) { background: transparent; padding: 0; max-width: 100%; }
+.tt-front .tt-line:has(.tt-fill) .tt-text { flex: 1; }
+.tt-front .tt-fill .cloze[data-ordinal="1"] { font-size: 0; min-width: 64px; border-bottom: 3px solid var(--warm); }
+.tt-front .tt-fill .cloze[data-ordinal="1"]::after { content: "\\00a0"; font-size: 22px; }
+.tt-back .tt-fill .cloze[data-ordinal="1"] { font-weight: 700; color: var(--warm); border-bottom: 3px solid var(--warm); }
+.tt-back .tt-choices span { font-size: 14px; padding: 1px 10px; color: var(--muted); }
+.tt-also { color: var(--warm); font-size: 17px; }
+.tt-where { font-size: 14px; color: var(--muted); padding-top: 4px; }
+.nightMode .tt-lineart, .night_mode .tt-lineart { filter: invert(.88); }
+.tt-pic img.tt-lineart { width: 100%; max-height: none; }
+"""
+
+CSS += EXERCISE_CSS
+
 #: Notetype.Config field 1 (kind) = 1: a cloze notetype.
 _CLOZE_KIND = encode_varint_field(1, 1)
 
