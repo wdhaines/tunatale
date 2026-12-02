@@ -27,7 +27,11 @@ vi.mock("#lib/api.js", () => ({
 }));
 
 vi.mock("#lib/stores/listened.svelte.js", () => ({
-  listenedStore: { has: vi.fn().mockReturnValue(false) },
+  listenedStore: {
+    has: vi.fn().mockReturnValue(false),
+    loaded: vi.fn().mockReturnValue(true),
+    failed: vi.fn().mockReturnValue(false),
+  },
 }));
 
 vi.mock("#lib/stores/pipeline.svelte.js", () => ({
@@ -60,6 +64,7 @@ vi.mock("#lib/components/RateLimitWidget.svelte", () => ({ default: vi.fn() }));
 
 import { api } from "#lib/api.js";
 import RateLimitWidget from "#lib/components/RateLimitWidget.svelte";
+import { listenedStore } from "#lib/stores/listened.svelte.js";
 import { pipelineStore } from "#lib/stores/pipeline.svelte.js";
 import Page from "./+page.svelte";
 
@@ -67,6 +72,9 @@ const mockGetLessonByDay = vi.mocked(api.getLessonByDay);
 const mockRetryPipelineDay = vi.mocked(api.retryPipelineDay);
 const mockPipelineStoreStart = vi.mocked(pipelineStore.start);
 const mockPipelineStoreStop = vi.mocked(pipelineStore.stop);
+const mockListenedHas = vi.mocked(listenedStore.has);
+const mockListenedLoaded = vi.mocked(listenedStore.loaded);
+const mockListenedFailed = vi.mocked(listenedStore.failed);
 
 const day = (n: number, position = n) => ({
   day: n,
@@ -98,6 +106,9 @@ const manualCurriculum = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockListenedHas.mockReturnValue(false);
+  mockListenedLoaded.mockReturnValue(true);
+  mockListenedFailed.mockReturnValue(false);
   Object.defineProperty(pipelineStore, "status", {
     value: null,
     configurable: true,
@@ -404,12 +415,15 @@ describe("/c/[curriculumId] page", () => {
     expect(queryByTestId("due-badge")).toBeNull();
   });
 
-  it("silently ignores getCurriculumProgress failure", async () => {
+  it("shows the progress failure alert when getCurriculumProgress fails", async () => {
     const { api: mockApi } = await import("#lib/api.js");
     vi.mocked(mockApi.getCurriculumProgress).mockRejectedValueOnce(new Error("Network error"));
 
-    const { getByText } = render(Page, { props: { data: { curriculum } } });
-    await waitFor(() => expect(getByText("Coffee")).toBeTruthy());
+    const { findByRole, queryByRole } = render(Page, { props: { data: { curriculum } } });
+    expect((await findByRole("alert")).textContent).toContain(
+      "Couldn't load your listening progress, so Next up is hidden.",
+    );
+    expect(queryByRole("button", { name: /Next up/ })).toBeNull();
   });
 
   it("renders the LLM activity current line when events exist", async () => {
@@ -552,6 +566,54 @@ describe("/c/[curriculumId] page", () => {
   });
 });
 
+describe("Next up waits for both loads", () => {
+  it("C1 hides Next up while progress is pending", async () => {
+    vi.mocked(api.getCurriculumProgress).mockReturnValueOnce(new Promise(() => {}));
+    const { queryByRole } = render(Page, { props: { data: { curriculum } } });
+    await waitFor(() => expect(api.getCurriculumProgress).toHaveBeenCalled());
+    expect(queryByRole("button", { name: /Next up/ })).toBeNull();
+  });
+
+  it("C2 hides Next up while listens are not loaded", async () => {
+    mockListenedLoaded.mockReturnValue(false);
+    const { queryByRole } = render(Page, { props: { data: { curriculum } } });
+    await waitFor(() => expect(api.getCurriculumProgress).toHaveBeenCalled());
+    await tick();
+    expect(queryByRole("button", { name: /Next up/ })).toBeNull();
+  });
+
+  it("C3 names the first unlistened day once both loads succeeded", async () => {
+    mockListenedHas.mockImplementation((id) => id === "l1");
+    vi.mocked(api.getCurriculumProgress).mockResolvedValueOnce([
+      { day: 1, position: 1, lesson_id: "l1" },
+      { day: 2, position: 2, lesson_id: "l2" },
+    ]);
+    const { findByRole } = render(Page, { props: { data: { curriculum } } });
+    const next = await findByRole("button", { name: /Next up/ });
+    expect(next.textContent).toContain("Title 2");
+    expect(next.textContent).not.toContain("Title 1");
+  });
+
+  it("C4 shows the progress alert when progress rejects", async () => {
+    vi.mocked(api.getCurriculumProgress).mockRejectedValueOnce(new Error("Network error"));
+    const { findByRole, queryByRole } = render(Page, { props: { data: { curriculum } } });
+    expect((await findByRole("alert")).textContent).toContain(
+      "Couldn't load your listening progress, so Next up is hidden.",
+    );
+    expect(queryByRole("button", { name: /Next up/ })).toBeNull();
+  });
+
+  it("C5 shows the progress alert when listens failed", async () => {
+    mockListenedLoaded.mockReturnValue(false);
+    mockListenedFailed.mockReturnValue(true);
+    const { findByRole, queryByRole } = render(Page, { props: { data: { curriculum } } });
+    expect((await findByRole("alert")).textContent).toContain(
+      "Couldn't load your listening progress, so Next up is hidden.",
+    );
+    expect(queryByRole("button", { name: /Next up/ })).toBeNull();
+  });
+});
+
 // Moved here from home (bd tunatale-e6fq): home lists lessons now, so the
 // curriculum's own page is where a curriculum is deleted, as a session's own
 // page is where a session is. Same two-click arming as it had on home.
@@ -680,8 +742,8 @@ describe("load function for /c/[curriculumId]", () => {
 
     it("puts Next up on top, and it opens that day like its row does", async () => {
       mockGetLessonByDay.mockResolvedValueOnce({ id: "lesson-1" } as never);
-      const { getByRole } = render(Page, { props: { data: { curriculum } } });
-      const next = getByRole("button", { name: /Next up/ });
+      const { findByRole } = render(Page, { props: { data: { curriculum } } });
+      const next = await findByRole("button", { name: /Next up/ });
       expect(next.textContent).toContain("Title 1");
       await fireEvent.click(next);
       await waitFor(() => expect(mockGoto).toHaveBeenCalledWith("/c/cid-1/l/lesson-1"));

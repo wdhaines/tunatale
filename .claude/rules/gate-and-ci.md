@@ -112,5 +112,13 @@ and the check's ~31 s at its end set CI's wall-clock (tunatale-1l26.14).
   unread messages from `./.beads-tasks/mail.sh unread`, then every bead in
   progress with its claimant (see the `beads` skill § "Claiming work"). Prints
   nothing when bd is not installed.
+- **Gave-up words** (SessionStart). `.claude/hooks/take_gave_up_bead.py` reads the live
+  `warnings.log` (and its rotated files) for `TAKE_CHECK_GAVE_UP`, `WORD_TAKE_GAVE_UP` and
+  `TAKE_UNRESOLVED`, and keeps ONE rolling bead (label `take-gave-up`) grouped by word.
+  Closing that bead is the "handled" mark: only lines after its `closed_at` count, and a
+  later line opens a new bead. It prints one line while a bead is open, nothing when
+  there is nothing, and one line for a missing log or a failing `bd`; it always exits 0.
+  It runs under the machine's `python3`, not the backend's 3.14, so never `ruff format`
+  it (ruff rewrites `except (A, B):` into 3.14-only syntax).
 - **Coverage-artifact cleanup** (SessionEnd). Deletes `backend/**/*.py,cover`
   and `backend/coverage.json` (pytest `--cov` leftovers, also gitignored).

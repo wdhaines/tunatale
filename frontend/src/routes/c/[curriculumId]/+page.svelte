@@ -7,6 +7,7 @@
 	import NextUp from '#lib/components/NextUp.svelte';
 	import LlmActivityLog from '#lib/components/LlmActivityLog.svelte';
 	import ManualStoryPanel from '#lib/components/ManualStoryPanel.svelte';
+	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import { pipelineStore } from '#lib/stores/pipeline.svelte.js';
 	import { llmActivityStore } from '#lib/stores/llmActivity.svelte.js';
 	import { rateLimitStore } from '#lib/stores/rateLimit.svelte.js';
@@ -18,6 +19,7 @@
 
 	let error = $state('');
 	let progress: Map<number, string> = $state(new Map());
+	let progressState = $state<'loading' | 'loaded' | 'failed'>('loading');
 	let dueCounts: Map<string, number> = $state(new Map());
 	let outlines: Map<number, DayOutline> = $state(new Map());
 	let manualStoryDay: number | null = $state(null);
@@ -64,7 +66,10 @@
 		try {
 			const days = await api.getCurriculumProgress(data.curriculum.id);
 			progress = new Map(days.map(d => [d.day, d.lesson_id]));
-		} catch { /* non-critical */ }
+			progressState = 'loaded';
+		} catch {
+			progressState = 'failed';
+		}
 		void refreshDueCounts();
 		void refreshOutlines();
 	}
@@ -145,7 +150,15 @@
 		<p class="meta">
 			{t('curriculum.dayCount', { count: data.curriculum.days.length })} · {data.curriculum.language_code.toUpperCase()}
 		</p>
-		<NextUp curriculum={data.curriculum} {progress} onSelectDay={handleSelectDay} />
+		<NextUp
+			curriculum={data.curriculum}
+			{progress}
+			ready={progressState === 'loaded' && listenedStore.loaded()}
+			onSelectDay={handleSelectDay}
+		/>
+		{#if progressState === 'failed' || listenedStore.failed()}
+			<p class="error" role="alert">{t('curriculum.progressFailed')}</p>
+		{/if}
 		<DayPicker curriculum={data.curriculum} onSelectDay={handleSelectDay} {progress} {dueCounts} {outlines} pipelineStates={pipelineStates} />
 		{#if manualStoryDay != null}
 			<ManualStoryPanel

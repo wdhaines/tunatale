@@ -9,10 +9,11 @@
 	interface Props {
 		curriculum: CurriculumSummary;
 		progress: Map<number, string>;
+		ready: boolean;
 		onSelectDay: (day: number) => void | Promise<void>;
 	}
 
-	let { curriculum, progress, onSelectDay }: Props = $props();
+	let { curriculum, progress, ready, onSelectDay }: Props = $props();
 
 	const next = $derived(
 		curriculum.days.find(d => {
@@ -23,7 +24,7 @@
 	const lessonName = $derived(next ? next.group_title || next.group : '');
 </script>
 
-{#if next}
+{#if ready && next}
 	<button type="button" class="next-up" onclick={() => onSelectDay(next.day)}>
 		<span class="text">
 			<small>{lessonName ? t('curriculum.nextUpIn', { lesson: lessonName }) : t('curriculum.nextUp')}</small>
