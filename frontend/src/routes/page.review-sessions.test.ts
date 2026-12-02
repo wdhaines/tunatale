@@ -36,6 +36,8 @@ vi.mock("#lib/stores/listened.svelte.js", () => ({
   listenedStore: {
     has: vi.fn().mockReturnValue(false),
     lastListenedAt: vi.fn().mockReturnValue(null),
+    loaded: vi.fn().mockReturnValue(true),
+    failed: vi.fn().mockReturnValue(false),
   },
 }));
 

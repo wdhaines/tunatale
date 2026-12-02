@@ -117,7 +117,7 @@ Most `.claude/rules/*.md` carry `paths:` frontmatter, so Claude Code loads a rul
 - **Commit gate** (PreToolUse): `git commit` asks for confirmation unless `./test.sh` passed on the exact current tree; a failing run deletes the recorded fingerprint. Do not click past that prompt.
 - **Pipe guard** (PreToolUse): denies piping `./test.sh`. Every run is teed to `.git/tt-test-last.log`, and each step appends a line to `.git/tt-test-history.log` (TSV; its tree-id column separates a flake from a fix).
 - **Submodule-pointer auto-stage** (PreToolUse): stages the `.beads-tasks` pointer onto any commit that already carries other content. Nothing to remember; it never blocks and does not change the gate fingerprint.
-- **Agent mail and claims** (SessionStart): lists the newest unread mail and the beads in progress with their claimants. **Coverage-artifact cleanup** (SessionEnd).
+- **Agent mail and claims** (SessionStart): lists the newest unread mail and the beads in progress with their claimants. **Gave-up words** (SessionStart): `take_gave_up_bead.py` keeps one rolling bead (label `take-gave-up`) of the words the Cebuano voice gave up on, read from the live warnings log; close it when handled. **Coverage-artifact cleanup** (SessionEnd).
 
 Mechanics and history: `.claude/rules/gate-and-ci.md`.
 

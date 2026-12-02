@@ -5575,9 +5575,10 @@ close_bead_reminder.py
 commit_gate.py
 gate_pipe_guard.py
 stage_submodule_pointer.py
+take_gave_up_bead.py
 ```
 
-The commit gate asks for confirmation on `git commit` unless `test.sh` passed on the exact current tree; the pipe guard refuses a piped gate; the submodule-pointer hook stages the task-tracker pointer onto commits that already carry content; a SessionStart hook lists unread agent mail and which beads are in progress; and a PostToolUse hook (`close_bead_reminder.py`) reminds you of a still-open bead after the commit that shipped it, because a closure must cite the commit hash and so cannot be part of that commit. Mechanics and history are in `.claude/rules/gate-and-ci.md` § Hooks.
+The commit gate asks for confirmation on `git commit` unless `test.sh` passed on the exact current tree; the pipe guard refuses a piped gate; the submodule-pointer hook stages the task-tracker pointer onto commits that already carry content; a SessionStart hook lists unread agent mail and which beads are in progress; a second one (`take_gave_up_bead.py`) keeps one rolling bead of the words the Cebuano voice gave up on, read from the live warnings log; and a PostToolUse hook (`close_bead_reminder.py`) reminds you of a still-open bead after the commit that shipped it, because a closure must cite the commit hash and so cannot be part of that commit. Mechanics and history are in `.claude/rules/gate-and-ci.md` § Hooks.
 
 Commit policy is in `AGENTS.md` § "Committing, Pushing, and Merging". The summary: committing and pushing are standing-authorized, and merging into `main` is the checkpoint. Small self-contained changes go straight to `main`. Anything touching Anki, SRS or sync, or spanning modules, goes on a branch with a PR that the user approves. Never stack one PR on another's branch (merging the parent deletes the base and closes the child). Never commit with the gate red, and never amend an audited commit.
 

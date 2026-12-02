@@ -56,7 +56,7 @@ describe("NextUp", () => {
   it("is the first unlistened day in display order, named with its lesson", () => {
     vi.mocked(listenedStore.has).mockImplementation((id: string) => id === "l1" || id === "l2");
     const { getByRole } = render(NextUp, {
-      props: { curriculum: wolff, progress, onSelectDay: vi.fn() },
+      props: { curriculum: wolff, progress, ready: true, onSelectDay: vi.fn() },
     });
     const card = getByRole("button");
     expect(card.textContent?.replace(/\s+/g, " ").trim()).toBe("Next up · Lesson 1 Title 5 ▶");
@@ -66,7 +66,7 @@ describe("NextUp", () => {
     // Day 3 is unlistened and has the smaller key, but day 5 comes first in the book.
     vi.mocked(listenedStore.has).mockImplementation((id: string) => id !== "l5" && id !== "l3");
     const { getByRole } = render(NextUp, {
-      props: { curriculum: wolff, progress, onSelectDay: vi.fn() },
+      props: { curriculum: wolff, progress, ready: true, onSelectDay: vi.fn() },
     });
     expect(getByRole("button").textContent).toContain("Title 5");
   });
@@ -74,7 +74,12 @@ describe("NextUp", () => {
   it("counts a day with no lesson yet as not listened", () => {
     vi.mocked(listenedStore.has).mockReturnValue(true);
     const { getByRole } = render(NextUp, {
-      props: { curriculum: wolff, progress: new Map([[1, "l1"]]), onSelectDay: vi.fn() },
+      props: {
+        curriculum: wolff,
+        progress: new Map([[1, "l1"]]),
+        ready: true,
+        onSelectDay: vi.fn(),
+      },
     });
     expect(getByRole("button").textContent).toContain("Title 2");
   });
@@ -84,7 +89,9 @@ describe("NextUp", () => {
       (id: string) => id === "l1" || id === "l2" || id === "l5",
     );
     const onSelectDay = vi.fn();
-    const { getByRole } = render(NextUp, { props: { curriculum: wolff, progress, onSelectDay } });
+    const { getByRole } = render(NextUp, {
+      props: { curriculum: wolff, progress, ready: true, onSelectDay },
+    });
     await fireEvent.click(getByRole("button"));
     expect(onSelectDay).toHaveBeenCalledWith(3);
   });
@@ -93,7 +100,7 @@ describe("NextUp", () => {
     vi.mocked(listenedStore.has).mockReturnValue(false);
     const plain = { ...wolff, days: [day(1)] };
     const { getByRole } = render(NextUp, {
-      props: { curriculum: plain, progress, onSelectDay: vi.fn() },
+      props: { curriculum: plain, progress, ready: true, onSelectDay: vi.fn() },
     });
     expect(getByRole("button").textContent?.replace(/\s+/g, " ").trim()).toBe("Next up Title 1 ▶");
   });
@@ -101,7 +108,15 @@ describe("NextUp", () => {
   it("is absent once every day is listened", () => {
     vi.mocked(listenedStore.has).mockReturnValue(true);
     const { queryByRole } = render(NextUp, {
-      props: { curriculum: wolff, progress, onSelectDay: vi.fn() },
+      props: { curriculum: wolff, progress, ready: true, onSelectDay: vi.fn() },
+    });
+    expect(queryByRole("button")).toBeNull();
+  });
+
+  it("N1 renders nothing when not ready, even with an unlistened day", () => {
+    vi.mocked(listenedStore.has).mockReturnValue(false);
+    const { queryByRole } = render(NextUp, {
+      props: { curriculum: wolff, progress, ready: false, onSelectDay: vi.fn() },
     });
     expect(queryByRole("button")).toBeNull();
   });

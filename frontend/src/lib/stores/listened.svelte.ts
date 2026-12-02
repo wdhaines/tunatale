@@ -6,6 +6,8 @@
  * API surface:
  *  - has(lessonId)   — boolean, backward-compatible read
  *  - count(lessonId) — listen count (0 = never listened)
+ *  - loaded()        — boolean, true after the latest hydrate resolved
+ *  - failed()        — boolean, true after the latest hydrate failed
  *  - lastListenedAt(lessonId) — string | null, the listen's own timestamp
  *    (server-written or browser-written; null = never listened)
  *  - markListened(lessonId, wordRatings?) — async: calls API + returns response
@@ -25,13 +27,19 @@ interface LessonEntry {
 
 function createListenedStore() {
   let entries = $state<Record<string, LessonEntry>>({});
+  let loadStatus = $state<"loading" | "loaded" | "failed">("loading");
   let hydrated = false;
 
   async function hydrate(): Promise<void> {
     if (hydrated) return;
     hydrated = true;
 
-    await migrateFromLocalStorage();
+    try {
+      await migrateFromLocalStorage();
+    } catch (err) {
+      loadStatus = "failed";
+      throw err;
+    }
 
     try {
       const { lessons } = await api.getListens();
@@ -43,8 +51,10 @@ function createListenedStore() {
         };
       }
       entries = next;
+      loadStatus = "loaded";
     } catch {
       // Server unavailable — keep whatever local state we have.
+      loadStatus = "failed";
     }
   }
 
@@ -55,6 +65,16 @@ function createListenedStore() {
 
     count(lessonId: string): number {
       return entries[lessonId]?.listenCount ?? 0;
+    },
+
+    /** True after the latest hydrate resolved. */
+    loaded(): boolean {
+      return loadStatus === "loaded";
+    },
+
+    /** True after the latest hydrate failed. */
+    failed(): boolean {
+      return loadStatus === "failed";
     },
 
     /** The listen's own timestamp, or null for a lesson never listened to. */
@@ -81,6 +101,7 @@ function createListenedStore() {
     /** Reset hydration latch and re-hydrate — call when language switches. */
     async refresh(): Promise<void> {
       hydrated = false;
+      loadStatus = "loading";
       await hydrate();
     },
 
@@ -88,6 +109,7 @@ function createListenedStore() {
     reset(): void {
       entries = {};
       hydrated = false;
+      loadStatus = "loading";
     },
   };
 }

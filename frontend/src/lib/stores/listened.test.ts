@@ -404,4 +404,65 @@ describe("listenedStore", () => {
       expect(mockApi.getListens).toHaveBeenCalledTimes(2);
     });
   });
+
+  describe("load status", () => {
+    it("S1 is neither loaded nor failed while getListens is pending", async () => {
+      mockApi.getListens.mockReturnValue(new Promise(() => {}));
+      void listenedStore.hydrate();
+      expect(listenedStore.loaded()).toBe(false);
+      expect(listenedStore.failed()).toBe(false);
+    });
+
+    it("S2 is loaded after getListens resolves", async () => {
+      mockApi.getListens.mockResolvedValueOnce({ lessons: [] });
+      await listenedStore.hydrate();
+      expect(listenedStore.loaded()).toBe(true);
+      expect(listenedStore.failed()).toBe(false);
+    });
+
+    it("S3 is failed after getListens rejects and keeps existing entries", async () => {
+      mockApi.markAsListened.mockResolvedValueOnce({
+        status: "ok",
+        created: 1,
+        staged: 0,
+        applied: 0,
+        remaining_candidates: 0,
+        listen_count: 2,
+      });
+      await listenedStore.markListened("l1");
+      mockApi.getListens.mockRejectedValueOnce(new Error("Network error"));
+      await listenedStore.hydrate();
+      expect(listenedStore.loaded()).toBe(false);
+      expect(listenedStore.failed()).toBe(true);
+      expect(listenedStore.count("l1")).toBe(2);
+    });
+
+    it("S4 refresh() returns to loading until the refetch resolves", async () => {
+      mockApi.getListens
+        .mockResolvedValueOnce({ lessons: [] })
+        .mockReturnValue(new Promise(() => {}));
+      await listenedStore.hydrate();
+      expect(listenedStore.loaded()).toBe(true);
+      void listenedStore.refresh();
+      expect(listenedStore.loaded()).toBe(false);
+      expect(listenedStore.failed()).toBe(false);
+    });
+
+    it("S5 reset() returns to loading", async () => {
+      mockApi.getListens.mockResolvedValueOnce({ lessons: [] });
+      await listenedStore.hydrate();
+      expect(listenedStore.loaded()).toBe(true);
+      listenedStore.reset();
+      expect(listenedStore.loaded()).toBe(false);
+      expect(listenedStore.failed()).toBe(false);
+    });
+
+    it("S6 a failed migration marks the store failed and still rejects", async () => {
+      localStorage.setItem(LEGACY_LISTENED_KEY, JSON.stringify(["old-l1"]));
+      mockApi.getLanguages.mockRejectedValueOnce(new Error("Languages down"));
+      await expect(listenedStore.hydrate()).rejects.toThrow("Languages down");
+      expect(listenedStore.loaded()).toBe(false);
+      expect(listenedStore.failed()).toBe(true);
+    });
+  });
 });

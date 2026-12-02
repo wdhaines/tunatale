@@ -234,7 +234,7 @@
 	function computeProgress(
 		days: Array<{ day: number; position: number; lesson_id: string }>
 	): CardProgress | null {
-		if (days.length === 0) return null;
+		if (!listenedStore.loaded() || days.length === 0) return null;
 
 		const totalDays = days.length;
 		const listenedCount = days.filter((d) => listenedStore.has(d.lesson_id)).length;
@@ -258,7 +258,12 @@
 		).map((lesson): CardRow => {
 			const label = t('home.dayN', { position: lesson.position });
 			const title = (titlesById[c.id] ?? {})[lesson.day];
-			const note = lesson.next ? t('home.upNext') : t('home.listened');
+			const note = !listenedStore.loaded()
+				? ''
+				: lesson.next
+					? t('home.upNext')
+					: t('home.listened');
+			const emphasis = listenedStore.loaded() && lesson.next;
 			return title === undefined
 				? {
 						id: lesson.lesson_id,
@@ -266,7 +271,7 @@
 						title: label,
 						meta: '',
 						note,
-						emphasis: lesson.next
+						emphasis
 					}
 				: {
 						id: lesson.lesson_id,
@@ -274,7 +279,7 @@
 						title,
 						meta: label,
 						note,
-						emphasis: lesson.next
+						emphasis
 					};
 		});
 	}
@@ -345,6 +350,9 @@
 			<div class="progress-bar lead-bar">
 				<div class="progress-fill" style="width: {p.percent}%"></div>
 			</div>
+		{/if}
+		{#if listenedStore.failed()}
+			<p class="error" role="alert">{t('home.listensFailed')}</p>
 		{/if}
 		<CardList rows={lessonRowsFor(lead)} testid="recent-lesson-row" />
 		<a class="all-link" href="/c/{lead.id}">{t('home.allLessons')} →</a>

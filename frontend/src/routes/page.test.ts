@@ -27,6 +27,8 @@ vi.mock("#lib/stores/listened.svelte.js", () => ({
   listenedStore: {
     has: vi.fn().mockReturnValue(false),
     lastListenedAt: vi.fn().mockReturnValue(null),
+    loaded: vi.fn().mockReturnValue(true),
+    failed: vi.fn().mockReturnValue(false),
   },
 }));
 
@@ -38,6 +40,8 @@ const mockGetCurriculum = vi.mocked(api.getCurriculum);
 const mockGetCurriculumProgress = vi.mocked(api.getCurriculumProgress);
 const mockListenedHas = vi.mocked(listenedStore.has);
 const mockLastListenedAt = vi.mocked(listenedStore.lastListenedAt);
+const mockListenedLoaded = vi.mocked(listenedStore.loaded);
+const mockListenedFailed = vi.mocked(listenedStore.failed);
 
 /** GET /api/curriculum/{id}: the only place a lesson's title comes from. */
 const plan = (id: string, titles: Record<number, string>) => ({
@@ -79,6 +83,8 @@ beforeEach(() => {
   vi.mocked(api.listReviewSessions).mockResolvedValue([]);
   mockListenedHas.mockReturnValue(false);
   mockLastListenedAt.mockReturnValue(null);
+  mockListenedLoaded.mockReturnValue(true);
+  mockListenedFailed.mockReturnValue(false);
 });
 
 describe("Lessons library (home)", () => {
@@ -364,6 +370,58 @@ describe("Recent lessons", () => {
         "/c/slug-abc123/l/lesson-1",
       ]);
     });
+  });
+});
+
+describe("home waits for listens", () => {
+  const one = [{ id: "slug-abc123", topic: "Ordering Coffee", created_at: "2026-04-10 12:00:00" }];
+  const lessons = (n: number, prefix = "lesson-") =>
+    Array.from({ length: n }, (_, i) => ({
+      day: i + 1,
+      position: i + 1,
+      lesson_id: `${prefix}${i + 1}`,
+    }));
+
+  it("H1 hides progress and Up next while listens are not loaded", async () => {
+    mockListCurricula.mockResolvedValue(one);
+    mockGetCurriculumProgress.mockResolvedValue(lessons(12));
+    mockGetCurriculum.mockImplementation(async (id: string) => plan(id, { 1: "One" }));
+    mockListenedLoaded.mockReturnValue(false);
+    mockListenedHas.mockImplementation((id: string) =>
+      ["lesson-1", "lesson-2", "lesson-3", "lesson-4", "lesson-5"].includes(id),
+    );
+
+    const { queryByText, findByTestId } = render(Page);
+    await findByTestId("lead-curriculum");
+    await waitFor(() => expect(mockGetCurriculumProgress).toHaveBeenCalled());
+    expect(queryByText(/of 12 days listened/)).toBeNull();
+    expect(queryByText("Up next")).toBeNull();
+    expect(queryByText("Listened ✓")).toBeNull();
+  });
+
+  it("H2 shows the listened count once listens are loaded", async () => {
+    mockListCurricula.mockResolvedValue(one);
+    mockGetCurriculumProgress.mockResolvedValue(lessons(12));
+    mockListenedHas.mockImplementation((id: string) =>
+      ["lesson-1", "lesson-2", "lesson-3", "lesson-4", "lesson-5"].includes(id),
+    );
+
+    const { findByText } = render(Page);
+    expect(await findByText("5 of 12 days listened")).toBeTruthy();
+  });
+
+  it("H3 shows the listens-failed alert and hides the zero-count readout", async () => {
+    mockListCurricula.mockResolvedValue(one);
+    mockGetCurriculumProgress.mockResolvedValue(lessons(12));
+    mockListenedLoaded.mockReturnValue(false);
+    mockListenedFailed.mockReturnValue(true);
+
+    const { findByRole, queryByText } = render(Page);
+    expect((await findByRole("alert")).textContent).toContain(
+      "Couldn't load your listening progress.",
+    );
+    await waitFor(() => expect(mockGetCurriculumProgress).toHaveBeenCalled());
+    expect(queryByText("0 of 12 days listened")).toBeNull();
   });
 });
 
