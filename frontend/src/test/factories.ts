@@ -218,3 +218,13 @@ export function makeGradePlan(overrides: Partial<GradePlan> = {}): GradePlan {
     ...overrides,
   };
 }
+
+/** A drill's exercise fields, empty: what every non-exercise drill payload carries (tunatale-h0q3.45). */
+export const NO_EXERCISE = {
+  parts: [] as { text: string; hidden: boolean }[],
+  choices: [] as string[],
+  also: "",
+  who: "",
+  where: "",
+  picture_url: null as string | null,
+};

@@ -81,7 +81,9 @@ def _notes_by_notetype(anki) -> dict[str, int]:
 
 def _minted(db: SRSDatabase) -> dict[str, int]:
     """Row id by key, for the lesson's drill rows."""
-    return {card.unit.disambig_key: cid for cid, card in mint_lesson_cards(db, LANG, _cards(), drills=DRILLS)}
+    return {
+        card.unit.disambig_key: cid for cid, card in mint_lesson_cards(db, LANG, {"cards": _cards(), "drills": DRILLS})
+    }
 
 
 def _row(db: SRSDatabase, cid: int):

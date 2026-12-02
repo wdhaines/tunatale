@@ -166,7 +166,7 @@ class TestUnlistedLineOfAListLesson:
 
     def test_the_study_pass_mints_nothing_on_it(self):
         db, story = SRSDatabase(":memory:"), _list_story_with_an_unlisted_line()
-        mint_lesson_cards(db, LANG, story["cards"])
+        mint_lesson_cards(db, LANG, {"cards": story["cards"]})
         assert _keys(db, "sent:test-01:4") == []
 
 

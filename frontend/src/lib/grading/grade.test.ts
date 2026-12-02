@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TranscriptData } from "#lib/api.js";
-import { makeGradePlanCard, makeWordToken } from "../../test/factories";
+import { NO_EXERCISE, makeGradePlanCard, makeWordToken } from "../../test/factories";
 import {
   daysUntil,
   DEFAULT_RANGE,
@@ -266,6 +266,7 @@ describe("sayLine", () => {
       answer_audio_url: null,
       before_audio_url: null,
       before_cue_audio_url: null,
+      ...NO_EXERCISE,
       cue_audio_url: null,
     };
     const line = sayLine(
@@ -313,6 +314,7 @@ describe("sayLine", () => {
       answer_audio_url: null,
       before_audio_url: null,
       before_cue_audio_url: null,
+      ...NO_EXERCISE,
       cue_audio_url: null,
     };
     expect(

@@ -513,7 +513,7 @@ class TestPeerSyncSelfHost:
         db = SRSDatabase(db_path)
         try:
             cards = {"set": "test-01", "items": [{"kind": "drill", "drill": 1, "role": "male-1"}]}
-            [(cid, _)] = mint_lesson_cards(db, "no", cards, drills=[SUBSTITUTION])
+            [(cid, _)] = mint_lesson_cards(db, "no", {"cards": cards, "drills": [SUBSTITUTION]})
         finally:
             db.close()
 

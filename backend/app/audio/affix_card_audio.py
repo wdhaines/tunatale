@@ -36,12 +36,12 @@ from app.srs.drill_card import DrillCard
 _log = logging.getLogger(__name__)
 
 
-def affix_drill_card_section(card: DrillCard, language_code: str) -> Section:
+def affix_drill_card_section(card: DrillCard, language_code: str, voice: str | None = None) -> Section:
     """*card*'s clips as an AFFIX_DRILL section, one phrase per clip in ``media_kinds`` order.
 
     The model and each cue are said as ``model`` steps, each answer as an
-    ``answer`` step, all in the key-phrases voice. The narrator's title the
-    section builder opens on is dropped: the card never plays it.
+    ``answer`` step, all in one voice: *voice*, or the key-phrases voice. The
+    narrator's title the section builder opens on is dropped: the card never plays it.
     """
     answers = {kind for kind, _ in card.media_kinds() if kind.startswith("drill_answer_")}
     drill = AffixDrill(
@@ -52,10 +52,39 @@ def affix_drill_card_section(card: DrillCard, language_code: str) -> Section:
     )
     voices = get_language(language_code).tts_voice_map
     section = build_affix_drill_section(
-        drill, narrator_voice=voices["narrator"], l2_voice=voices.get("key-phrases") or voices["female-1"]
+        drill, narrator_voice=voices["narrator"], l2_voice=voice or voices.get("key-phrases") or voices["female-1"]
     )
     section.phrases = [phrase for phrase in section.phrases if phrase.language_code == language_code]
     return section
+
+
+def section_requests(section: Section, language_code: str) -> list:
+    """The requests the renderer would send for *section*: ``plan_section`` with the app's resolvers."""
+    return plan_section(
+        section,
+        language_code,
+        preprocessor=get_preprocessor(language_code),
+        planner=get_phoneme_planner(language_code),
+        locale_for=get_tts_locale,
+        slow_word=get_slow_word(language_code),
+    )
+
+
+async def synthesize_requests(requests: list, tts) -> None:
+    """Send each planned request through *tts*, which keeps the clip in its cache; the output files are dropped."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, request in enumerate(requests):
+            await tts.synthesize(
+                request.text,
+                request.voice_id,
+                Path(tmp) / f"{i}.mp3",
+                rate=request.rate,
+                phonemes=request.phonemes,
+                speak_locale=request.speak_locale,
+                enunciation=request.enunciation,
+                line=request.line,
+                stressed=request.stressed,
+            )
 
 
 async def synthesize_drill_card_audio(
@@ -70,27 +99,7 @@ async def synthesize_drill_card_audio(
     try:
         if tts is None:
             raise RuntimeError("no TTS service")
-        requests = plan_section(
-            section,
-            language_code,
-            preprocessor=get_preprocessor(language_code),
-            planner=get_phoneme_planner(language_code),
-            locale_for=get_tts_locale,
-            slow_word=get_slow_word(language_code),
-        )
-        with tempfile.TemporaryDirectory() as tmp:
-            for i, request in enumerate(requests):
-                await tts.synthesize(
-                    request.text,
-                    request.voice_id,
-                    Path(tmp) / f"{i}.mp3",
-                    rate=request.rate,
-                    phonemes=request.phonemes,
-                    speak_locale=request.speak_locale,
-                    enunciation=request.enunciation,
-                    line=request.line,
-                    stressed=request.stressed,
-                )
+        await synthesize_requests(section_requests(section, language_code), tts)
     except Exception as exc:
         _log.warning("DRILL_CARD_SYNTH_FAILED key=%s error=%r — the card is left without sound", card.key, exc)
         return

@@ -348,7 +348,7 @@ def _plain_fixture_bytes() -> list[str]:
         CARD.with_blank(blank_span(CARD.text, "bor"), "live(s)").to_json(),
         replace(CARD, cue=None, picture="pic.png").to_json(),
     ]
-    out += [c.unit.card_data for c in lesson_cards(_cards()) if c.unit.card_data]
+    out += [c.unit.card_data for c in lesson_cards({"cards": _cards()}) if c.unit.card_data]
     return out
 
 

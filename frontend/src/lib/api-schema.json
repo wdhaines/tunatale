@@ -1025,6 +1025,25 @@
         "title": "DrillOutline",
         "type": "object"
       },
+      "DrillPart": {
+        "description": "A piece of an exercise step's answer (tunatale-h0q3.45): a blank (``hidden``) or the text around it.",
+        "properties": {
+          "hidden": {
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "hidden"
+        ],
+        "title": "DrillPart",
+        "type": "object"
+      },
       "DrillRequest": {
         "properties": {
           "lesson_review": {
@@ -2240,8 +2259,12 @@
         "type": "object"
       },
       "ItemDrill": {
-        "description": "A drill card's step view (tunatale-5i1p.4): the step its review count asks for.\n\nBuilt per request from the card's ``reps`` (``step = reps mod of``), so a\ncard graded Again comes back on its next step. The front is ``before_cue``\nand ``before`` (the worked pair, or the sentence before; either may be\nabsent), then ``cue``; the back is ``answer``, and ``english`` where the\nlesson gives one (\"\" otherwise). ``step`` counts from 1, as the page says\nit: \"step 2 of 16\". Each part's audio is the lesson's own take, or None.",
+        "description": "A drill card's step view (tunatale-5i1p.4): the step its review count asks for.\n\nBuilt per request from the card's ``reps`` (``step = reps mod of``), so a\ncard graded Again comes back on its next step. The front is ``before_cue``\nand ``before`` (the worked pair, or the sentence before; either may be\nabsent), then ``cue``; the back is ``answer``, and ``english`` where the\nlesson gives one (\"\" otherwise). ``step`` counts from 1, as the page says\nit: \"step 2 of 16\". Each part's audio is the lesson's own take, or None.\n\nAn exercise card (tunatale-h0q3.45) adds what its front and back draw: a ``choice``\nstep's ``choices`` and its answer split into ``parts`` (the blanks ``hidden``);\n``cue`` is \"\" for a fill-in, whose sentence would say the answer. ``also`` is a\nsecond answer the book accepts, ``who`` who speaks to whom, ``where`` the book's\nplace for the step, ``picture_url`` the exercise's picture. A drill carries them\nempty.",
         "properties": {
+          "also": {
+            "title": "Also",
+            "type": "string"
+          },
           "answer": {
             "title": "Answer",
             "type": "string"
@@ -2301,6 +2324,13 @@
             ],
             "title": "Before Cue Audio Url"
           },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
           "cue": {
             "title": "Cue",
             "type": "string"
@@ -2325,7 +2355,8 @@
               "substitution",
               "transformation",
               "true_false",
-              "question_answer"
+              "question_answer",
+              "choice"
             ],
             "title": "Kind",
             "type": "string"
@@ -2334,9 +2365,35 @@
             "title": "Of",
             "type": "integer"
           },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/DrillPart"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "picture_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture Url"
+          },
           "step": {
             "title": "Step",
             "type": "integer"
+          },
+          "where": {
+            "title": "Where",
+            "type": "string"
+          },
+          "who": {
+            "title": "Who",
+            "type": "string"
           }
         },
         "required": [
@@ -2351,7 +2408,13 @@
           "cue_audio_url",
           "answer_audio_url",
           "before_audio_url",
-          "before_cue_audio_url"
+          "before_cue_audio_url",
+          "parts",
+          "choices",
+          "also",
+          "who",
+          "where",
+          "picture_url"
         ],
         "title": "ItemDrill",
         "type": "object"

@@ -186,7 +186,9 @@ def test_a_story_of_drills_alone_is_one_drill_section_and_nothing_else():
 
 
 def test_a_story_with_no_key_phrases_no_scenes_and_no_drills_is_still_refused():
-    with pytest.raises(ValueError, match="story needs at least one of 'key_phrases', 'scenes' or 'drills'"):
+    with pytest.raises(
+        ValueError, match="story needs at least one of 'key_phrases', 'scenes', 'drills' or 'exercises'"
+    ):
         validate_story({"title": "Empty", "drills": []}, _NO)
     with pytest.raises(StoryGenerationError):
         build_lesson_from_story({"title": "Empty"}, _NO)

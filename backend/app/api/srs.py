@@ -278,6 +278,12 @@ def _drill_dict(unit: SyntacticUnit, db, row_id: int) -> dict | None:
         "answer_audio_url": url(view.answer_media),
         "before_audio_url": url(view.before_media),
         "before_cue_audio_url": url(view.before_cue_media),
+        "parts": [{"text": part.text, "hidden": part.hidden} for part in view.parts],
+        "choices": list(view.choices),
+        "also": view.also,
+        "who": view.who,
+        "where": view.where,
+        "picture_url": f"/api/srs/media/{view.picture}" if view.picture else None,
     }
 
 
@@ -1693,10 +1699,8 @@ def _record_study_pass(db, store, lesson, content_id: str) -> tuple[list, list, 
     the new queue like every drill card. The listen row is TT-only and never syncs.
     """
     story = lesson.generation_metadata.get("story") or {}
-    course_list = story.get("cards")
-    drills = story.get("drills", [])
-    course = mint_lesson_cards(db, lesson.language_code, course_list, drills) if course_list else []
-    voiced = lesson_card_rows(db, course_list, drills) if course_list else []
+    course = mint_lesson_cards(db, lesson.language_code, story)
+    voiced = lesson_card_rows(db, story)
     affix = mint_affix_drill_card(db, store, lesson)
     db.record_listen(content_id)
     return course, voiced, affix

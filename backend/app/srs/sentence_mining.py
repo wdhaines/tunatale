@@ -330,6 +330,6 @@ def apply_rows(
         result.voice.append((row_id, LessonCard(unit=unit, role=listed.role, cue_role=listed.cue_role)))
     if plan.list_on and studied:
         story = lesson.generation_metadata["story"]
-        minted = mint_lesson_cards(db, language_code, story["cards"], story.get("drills", []), only=set(plan.list_on))
+        minted = mint_lesson_cards(db, language_code, story, only=set(plan.list_on))
         result.made += [cid for cid, _ in minted]
     return result

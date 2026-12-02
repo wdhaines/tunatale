@@ -116,7 +116,9 @@ class TestValidate:
     def test_the_kind_message_names_drill(self):
         story = _story()
         story["cards"]["items"][0]["kind"] = "pattern"
-        with pytest.raises(ValueError, match=r"^cards\.items\[0\]\.kind must be 'word', 'sentence' or 'drill'"):
+        with pytest.raises(
+            ValueError, match=r"^cards\.items\[0\]\.kind must be 'word', 'sentence', 'drill' or 'exercise'"
+        ):
             validate_story(story)
 
 
@@ -127,7 +129,7 @@ class TestValidate:
 
 class TestBuild:
     def test_drill_items_build_drill_cards_in_list_order(self):
-        built = lesson_cards(_cards(), drills=DRILLS)
+        built = lesson_cards({"cards": _cards(), "drills": DRILLS})
         assert [c.unit.disambig_key for c in built] == EXPECTED_KEYS
         assert {c.unit.source for c in built} == {COURSE_SOURCE}
         assert [c.role for c in built] == ["male-1", "female-1", "male-1", "male-1", "male-1"]
@@ -135,13 +137,13 @@ class TestBuild:
 
     def test_without_the_storys_drills_a_drill_item_is_an_error(self):
         with pytest.raises(IndexError):
-            lesson_cards(_cards())
+            lesson_cards({"cards": _cards()})
 
 
 class TestMint:
     def test_mints_every_drill_card_new_with_no_anki_ids(self):
         db = SRSDatabase(":memory:")
-        minted = mint_lesson_cards(db, "no", _cards(), drills=DRILLS)
+        minted = mint_lesson_cards(db, "no", {"cards": _cards(), "drills": DRILLS})
         assert _keys(db) == EXPECTED_KEYS
         for cid, card in minted:
             _, item, _ = db.get_collocation_by_id(cid)
@@ -152,14 +154,16 @@ class TestMint:
 
     def test_each_row_is_its_own_sibling_group(self):
         db = SRSDatabase(":memory:")
-        minted = mint_lesson_cards(db, "no", _cards(), drills=DRILLS)
+        minted = mint_lesson_cards(db, "no", {"cards": _cards(), "drills": DRILLS})
         groups = db.sibling_groups()
         assert [groups[cid] for cid, _ in minted] == EXPECTED_KEYS
 
     def test_u7_the_same_block_minted_twice_adds_nothing(self):
         db = SRSDatabase(":memory:")
-        assert len(mint_lesson_cards(db, "no", _cards(), drills=DRILLS)) == 5  # control: the first mint adds
-        assert mint_lesson_cards(db, "no", _cards(), drills=copy.deepcopy(DRILLS)) == []
+        assert (
+            len(mint_lesson_cards(db, "no", {"cards": _cards(), "drills": DRILLS})) == 5
+        )  # control: the first mint adds
+        assert mint_lesson_cards(db, "no", {"cards": _cards(), "drills": copy.deepcopy(DRILLS)}) == []
         assert _keys(db) == EXPECTED_KEYS
 
 
@@ -206,7 +210,7 @@ class TestAudio:
         lesson = _drill_lesson(cache)
         story_cards = {"set": "test-01", "items": [{"kind": "drill", "drill": 1, "role": "male-1"}]}
         db = SRSDatabase(":memory:")
-        minted = mint_lesson_cards(db, "no", story_cards, drills=DRILLS)
+        minted = mint_lesson_cards(db, "no", {"cards": story_cards, "drills": DRILLS})
 
         attach_lesson_card_audio(db, minted, lesson, language_no.tts_voice_map, cache_dir=cache, media_dir=media)
 
@@ -223,7 +227,7 @@ class TestAudio:
         cache, media = dirs
         lesson = _drill_lesson(cache)
         db = SRSDatabase(":memory:")
-        minted = mint_lesson_cards(db, "no", _cards(), drills=DRILLS)
+        minted = mint_lesson_cards(db, "no", {"cards": _cards(), "drills": DRILLS})
         attach_lesson_card_audio(db, minted, lesson, language_no.tts_voice_map, cache_dir=cache, media_dir=media)
         with db._get_conn() as conn:
             before = conn.execute("SELECT COUNT(*) FROM media").fetchone()[0]
@@ -238,7 +242,7 @@ class TestAudio:
         db = SRSDatabase(":memory:")
         # drill 4 (question and answer) is not in the rendered lesson, and its step 3 says
         # nothing the rendered drills say: no take for either of its clips
-        minted = mint_lesson_cards(db, "no", _cards(), drills=DRILLS)
+        minted = mint_lesson_cards(db, "no", {"cards": _cards(), "drills": DRILLS})
         attach_lesson_card_audio(db, minted, lesson, language_no.tts_voice_map, cache_dir=cache, media_dir=media)
         qa = [cid for cid, card in minted if card.unit.disambig_key == "sent:test-01:drill-4:3"][0]
         assert db.get_media_filename(qa, "drill_cue_2") is None

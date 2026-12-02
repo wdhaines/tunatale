@@ -1153,6 +1153,13 @@ class ItemSentence(BaseModel):
     cue: SentenceCueModel | None
 
 
+class DrillPart(BaseModel):
+    """A piece of an exercise step's answer (tunatale-h0q3.45): a blank (``hidden``) or the text around it."""
+
+    text: str
+    hidden: bool
+
+
 class ItemDrill(BaseModel):
     """A drill card's step view (tunatale-5i1p.4): the step its review count asks for.
 
@@ -1162,9 +1169,16 @@ class ItemDrill(BaseModel):
     absent), then ``cue``; the back is ``answer``, and ``english`` where the
     lesson gives one ("" otherwise). ``step`` counts from 1, as the page says
     it: "step 2 of 16". Each part's audio is the lesson's own take, or None.
+
+    An exercise card (tunatale-h0q3.45) adds what its front and back draw: a ``choice``
+    step's ``choices`` and its answer split into ``parts`` (the blanks ``hidden``);
+    ``cue`` is "" for a fill-in, whose sentence would say the answer. ``also`` is a
+    second answer the book accepts, ``who`` who speaks to whom, ``where`` the book's
+    place for the step, ``picture_url`` the exercise's picture. A drill carries them
+    empty.
     """
 
-    kind: Literal["substitution", "transformation", "true_false", "question_answer"]
+    kind: Literal["substitution", "transformation", "true_false", "question_answer", "choice"]
     step: int
     of: int
     cue: str
@@ -1176,6 +1190,12 @@ class ItemDrill(BaseModel):
     answer_audio_url: str | None
     before_audio_url: str | None
     before_cue_audio_url: str | None
+    parts: list[DrillPart]
+    choices: list[str]
+    also: str
+    who: str
+    where: str
+    picture_url: str | None
 
 
 class SrsItemResponse(BaseModel):

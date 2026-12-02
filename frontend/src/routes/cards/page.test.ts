@@ -48,7 +48,7 @@ const mockRemoveItemImage = vi.mocked(api.removeItemImage);
 const mockProposeCloze = vi.mocked(api.proposeClozeSentence);
 const mockSetCloze = vi.mocked(api.setClozeSentence);
 import { syncStore } from "#lib/stores/sync.svelte.js";
-import { makeSRSItemDetail } from "../../test/factories";
+import { NO_EXERCISE, makeSRSItemDetail } from "../../test/factories";
 import type { SRSItemDetail } from "#lib/api.js";
 
 /** Yield to let pending microtasks (Svelte DOM updates) drain. */
@@ -1113,6 +1113,7 @@ describe("cards/+page.svelte", () => {
           answer_audio_url: null,
           before_audio_url: null,
           before_cue_audio_url: null,
+          ...NO_EXERCISE,
         },
       },
     ],

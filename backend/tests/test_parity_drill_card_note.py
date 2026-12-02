@@ -54,7 +54,7 @@ async def test_p1_a_reviewed_drill_note_rotated_by_tt_is_one_anki_keeps(
     synthetic_collection.save()
     deck = synthetic_collection.deck_name
     db = SRSDatabase(":memory:")
-    [(cid, _card)] = mint_lesson_cards(db, LANG, CARDS, drills=[SUBSTITUTION])
+    [(cid, _card)] = mint_lesson_cards(db, LANG, {"cards": CARDS, "drills": [SUBSTITUTION]})
     with _connect(synthetic_collection.path) as conn:
         assert add_sentence_notetype(conn, now_ms=NOW_MS) == "created"
         await AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code=LANG).sync_create_new(
@@ -143,7 +143,7 @@ def test_p2_the_step_count_reads_ankis_own_rows_for_a_missed_step(synthetic_coll
     synthetic_collection.add_card(id=card_id, note_id=1001, ord=0, type=0, queue=0, due=1)
     synthetic_collection.save()
     db = SRSDatabase(":memory:")
-    [(cid, _card)] = mint_lesson_cards(db, LANG, CARDS, drills=[SUBSTITUTION])
+    [(cid, _card)] = mint_lesson_cards(db, LANG, {"cards": CARDS, "drills": [SUBSTITUTION]})
 
     ratings = (4, 1, 3, 3)  # Easy graduates; Again; Good ends the relearning; Good, the next review
     raw = run_oracle(

@@ -116,9 +116,8 @@ def list_lines(lesson: Lesson, content_id: str) -> dict[int, ListLine]:
     """Every line of the lesson, by position, in story order: the list's card where the list names
     the line, else the scene line's own (tunatale-h0q3.68)."""
     story = lesson.generation_metadata.get("story") or {}
-    cards = story.get("cards")
     lines: dict[int, tuple[SentenceCard, set, list, str, str]] = {}
-    for card in lesson_cards(cards, story.get("drills", [])) if cards else []:
+    for card in lesson_cards(story):
         sentence = sentence_card(card.unit)
         if sentence is None:
             continue

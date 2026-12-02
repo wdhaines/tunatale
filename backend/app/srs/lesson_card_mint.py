@@ -32,6 +32,7 @@ import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from app.audio.exercise_card_audio import exercise_lesson
 from app.audio.sentence_card_audio import attach_drill_card_audio, attach_sentence_card_audio
 from app.common.guid import compute_guid
 from app.languages import short_form_pairs
@@ -65,17 +66,16 @@ def _in_deck(db, card: LessonCard, language_code: str) -> bool:
 
 
 def mint_lesson_cards(
-    db, language_code: str, cards: dict, drills: list[dict] | tuple = (), *, only: set[str] | None = None
+    db, language_code: str, story: dict, *, only: set[str] | None = None
 ) -> list[tuple[int, LessonCard]]:
-    """Add the cards *cards* makes that the deck lacks, NEW and in list order; return ``(id, card)`` per row added.
+    """Add the cards *story*'s list makes that the deck lacks, NEW and in list order; return ``(id, card)`` per row added.
 
     Cards already in the deck that the lesson has corrected are updated first
     (:func:`_update_lesson_rows`); a line it holds mints nothing new either.
-    *drills* are the story's own, which a ``drill`` item names (tunatale-5i1p.4).
     A card the learner turned off (a not-wanted mark, tunatale-h0q3.66) is never minted.
     *only*: mint just these card keys (a list card turned back on in Grade), not the rest of the list.
     """
-    built = lesson_cards(cards, drills)
+    built = lesson_cards(story)
     held = _update_lesson_rows(db, built)
     marks = db.sentence_card_marks()
     minted: list[tuple[int, LessonCard]] = []
@@ -88,11 +88,11 @@ def mint_lesson_cards(
         cid = db.get_collocation_id_by_guid(compute_guid(card.unit.text, language_code, card.unit.disambig_key))
         minted.append((cid, card))
     if minted:
-        _log.info("LESSON_CARDS_MINTED set=%s count=%d", cards["set"], len(minted))
+        _log.info("LESSON_CARDS_MINTED set=%s count=%d", story["cards"]["set"], len(minted))
     return minted
 
 
-def lesson_card_rows(db, cards: dict, drills: list[dict] | tuple = ()) -> list[tuple[int, LessonCard]]:
+def lesson_card_rows(db, story: dict) -> list[tuple[int, LessonCard]]:
     """``(id, card)`` for every card of the list the deck holds under its key: the rows the lesson's takes go to.
 
     Not only the rows a mint added: a card minted before its lesson was
@@ -100,7 +100,7 @@ def lesson_card_rows(db, cards: dict, drills: list[dict] | tuple = ()) -> list[t
     attach (``attach_lesson_card_audio`` skips a kind a row already has).
     """
     rows: list[tuple[int, LessonCard]] = []
-    for card in lesson_cards(cards, drills):
+    for card in lesson_cards(story):
         key = card.unit.disambig_key
         ids = db.get_collocation_ids_by_disambig_key(key) if is_sentence_key(key) else []
         if len(ids) == 1:
@@ -149,13 +149,13 @@ def _update_lesson_rows(db, built: list[LessonCard]) -> set[str]:
     return held
 
 
-def update_listed_lines(db, cards: dict, drills: list[dict] | tuple = ()) -> set[str]:
+def update_listed_lines(db, story: dict) -> set[str]:
     """Update the deck's rows of the list's own cards to the corrected list, minting nothing; return the lines held.
 
     The mint runs this too; an edit of a day not yet studied runs it alone, so a corrected
     line's mined blanks move at the import, not at the study pass (PR #449 review H1).
     """
-    return _update_lesson_rows(db, lesson_cards(cards, drills))
+    return _update_lesson_rows(db, lesson_cards(story))
 
 
 def update_unlisted_lines(db, lesson: Lesson, content_id: str) -> set[str]:
@@ -344,7 +344,8 @@ def attach_lesson_card_audio(
     media_dir: Path,
 ) -> None:
     """Give each lesson sentence card the lesson's own takes of its line and its cue, and each
-    drill card the takes of every clip its steps play. *minted* is every row to
+    drill card the takes of every clip its steps play; an exercise card's are in no lesson, and come
+    from the TTS cache ``scripts/voice_exercises.py`` filled (``exercise_card_audio``). *minted* is every row to
     voice (:func:`lesson_card_rows`); a kind a row already has is left as it is.
 
     The blanks the learner mined on a line are in no card list: each gets a copy
@@ -355,8 +356,11 @@ def attach_lesson_card_audio(
     for cid, card in minted:
         drill = drill_card(card.unit)
         if drill is not None:
+            voice = voice_map.get(card.role)
+            # An exercise is in no lesson audio: its clips are its own section's (tunatale-h0q3.45).
+            source = exercise_lesson(drill, lesson.language_code, voice) if drill.exercise else lesson
             attach_drill_card_audio(
-                db, cid, drill, lesson, cache_dir=cache_dir, media_dir=media_dir, answer_voice=voice_map.get(card.role)
+                db, cid, drill, source, cache_dir=cache_dir, media_dir=media_dir, answer_voice=voice
             )
             continue
         sentence = sentence_card(card.unit)

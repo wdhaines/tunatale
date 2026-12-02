@@ -42,13 +42,13 @@ def _keys(db: SRSDatabase) -> list[str]:
 
 
 def _expected_keys() -> list[str]:
-    return [c.unit.disambig_key or c.unit.text for c in lesson_cards(_cards())]
+    return [c.unit.disambig_key or c.unit.text for c in lesson_cards({"cards": _cards()})]
 
 
 class TestMint:
     def test_mints_every_card_new_in_list_order(self):
         db = SRSDatabase(":memory:")
-        minted = mint_lesson_cards(db, "no", _cards())
+        minted = mint_lesson_cards(db, "no", {"cards": _cards()})
         assert _keys(db) == _expected_keys()
         assert [card.unit.disambig_key or card.unit.text for _, card in minted] == _expected_keys()
         for cid, _card in minted:
@@ -61,8 +61,8 @@ class TestMint:
 
     def test_a_second_mint_adds_nothing(self):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, "no", _cards())
-        assert mint_lesson_cards(db, "no", copy.deepcopy(_cards())) == []
+        mint_lesson_cards(db, "no", {"cards": _cards()})
+        assert mint_lesson_cards(db, "no", {"cards": copy.deepcopy(_cards())}) == []
         assert _keys(db) == _expected_keys()
 
     def test_a_word_the_deck_has_is_not_minted_again(self):
@@ -71,7 +71,7 @@ class TestMint:
             SyntacticUnit(text="takk", translation="thanks", word_count=1, difficulty=1, source="llm", lemma="takk"),
             language_code="no",
         )
-        minted = mint_lesson_cards(db, "no", _cards())
+        minted = mint_lesson_cards(db, "no", {"cards": _cards()})
         assert "takk" not in [card.unit.text for _, card in minted if card.unit.card_type == "vocab"]
         assert _keys(db) == _expected_keys()  # the old takk row, then the sentences
 
@@ -81,7 +81,7 @@ class TestMint:
             SyntacticUnit(text="takk", translation="thanks", word_count=1, difficulty=1, source="llm", lemma="takke"),
             language_code="no",
         )
-        minted = mint_lesson_cards(db, "no", _cards())
+        minted = mint_lesson_cards(db, "no", {"cards": _cards()})
         assert [c.unit.card_type for _, c in minted] == ["cloze"] * 5
 
     def test_a_word_whose_shared_card_partner_is_in_the_deck_is_not_minted(self):
@@ -94,8 +94,10 @@ class TestMint:
             SyntacticUnit(text="inday", translation="Inday", word_count=1, difficulty=1, source="user", lemma="inday"),
             language_code="ceb",
         )
-        assert mint_lesson_cards(db, "ceb", cards) == []
-        assert mint_lesson_cards(SRSDatabase(":memory:"), "ceb", copy.deepcopy(cards))  # the control: no inday
+        assert mint_lesson_cards(db, "ceb", {"cards": cards}) == []
+        assert mint_lesson_cards(
+            SRSDatabase(":memory:"), "ceb", {"cards": copy.deepcopy(cards)}
+        )  # the control: no inday
 
     def test_a_pronoun_with_its_own_card_is_still_minted_beside_its_partner(self):
         """ko and ako are a 3 B 4 pair, two cards: ako in the deck does not stand in for ko."""
@@ -105,11 +107,11 @@ class TestMint:
             SyntacticUnit(text="ako", translation="I", word_count=1, difficulty=1, source="user", lemma="ako"),
             language_code="ceb",
         )
-        assert [c.unit.text for _, c in mint_lesson_cards(db, "ceb", cards)] == ["ko"]
+        assert [c.unit.text for _, c in mint_lesson_cards(db, "ceb", {"cards": cards})] == ["ko"]
 
     def test_a_sentence_card_carries_its_course_and_set(self):
         db = SRSDatabase(":memory:")
-        minted = mint_lesson_cards(db, "no", _cards())
+        minted = mint_lesson_cards(db, "no", {"cards": _cards()})
         cid, card = minted[3]  # line 2, whole
         guid = compute_guid(card.unit.text, "no", card.unit.disambig_key)
         assert db.get_collocation_id_by_guid(guid) == cid
@@ -146,7 +148,7 @@ class TestAudio:
         cache.mkdir()
         media.mkdir()
         lesson = _lesson_with_takes(cache)
-        minted = mint_lesson_cards(db, "no", _cards())
+        minted = mint_lesson_cards(db, "no", {"cards": _cards()})
 
         attach_lesson_card_audio(db, minted, lesson, language_no.tts_voice_map, cache_dir=cache, media_dir=media)
 
@@ -167,7 +169,7 @@ class TestAudio:
         cache.mkdir()
         media.mkdir()
         lesson = _lesson_with_takes(cache)
-        minted = mint_lesson_cards(db, "no", _cards())
+        minted = mint_lesson_cards(db, "no", {"cards": _cards()})
         attach_lesson_card_audio(db, minted, lesson, language_no.tts_voice_map, cache_dir=cache, media_dir=media)
         word_cid = minted[0][0]
         assert db.get_sentence_audio_filename(word_cid) is None

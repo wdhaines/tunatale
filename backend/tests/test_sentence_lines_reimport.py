@@ -180,7 +180,7 @@ class TestCarryTheKey:
         a, _ = await _imported(store, _with_list("test-01"))
         from app.srs.lesson_card_mint import mint_lesson_cards
 
-        mint_lesson_cards(db, "no", _with_list("test-01")["cards"])
+        mint_lesson_cards(db, "no", {"cards": _with_list("test-01")["cards"]})
         assert (await _import(_with_list("test-02"), replaces=a)).status_code == 201
 
 
@@ -324,7 +324,7 @@ class TestCourseRowsAreNotRewrittenFromTheScene:
 
         db, store = _setup()
         a, _ = await _imported(store, _with_list("test-01"))
-        mint_lesson_cards(db, "no", _with_list("test-01")["cards"])
+        mint_lesson_cards(db, "no", {"cards": _with_list("test-01")["cards"]})
         dropped = _with_list("test-01")
         dropped["cards"]["items"] = [i for i in dropped["cards"]["items"] if i.get("line") != 1]
         with caplog.at_level("WARNING"):
@@ -339,7 +339,7 @@ class TestCourseRowsAreNotRewrittenFromTheScene:
 
         db, store = _setup()
         a, _ = await _imported(store, _with_list("test-01"))
-        mint_lesson_cards(db, "no", _with_list("test-01")["cards"])
+        mint_lesson_cards(db, "no", {"cards": _with_list("test-01")["cards"]})
         with caplog.at_level("WARNING"):
             await _imported(store, _with_list("test-01"), replaces=a)
         assert "LESSON_LINE_UPDATE_HELD" not in caplog.text
