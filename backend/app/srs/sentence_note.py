@@ -214,8 +214,8 @@ def drill_note_fields(view: DrillView, *, media: dict[str, str], source: str) ->
     reads right before any CSS); ``CueAudio`` plays those parts in order and
     ``AnswerAudio`` the answer. *media* maps a part's media kind (``view.*_media``)
     to its file; a part missing from it has no ``[sound:]``. English only where the
-    lesson gives the step one. No speaker: the bubbles show none.
-    A ``choice`` step (an exercise's) is ``_choice_note_fields``.
+    lesson gives the step one, then where an exercise's item is from. No speaker: the
+    bubbles show none. A ``choice`` step (an exercise's) is ``_choice_note_fields``.
     """
     if view.kind == CHOICE:
         return _choice_note_fields(view, media=media, source=source)
@@ -238,12 +238,17 @@ def drill_note_fields(view: DrillView, *, media: dict[str, str], source: str) ->
         cue_audio,
         _sound(media.get(view.answer_media)),
         "",
-        _esc(view.english),
+        _esc(view.english) + _where_line(view),
         "",
         "",
         "",
         _esc(source),
     ]
+
+
+def _where_line(view: DrillView) -> str:
+    """Where an exercise's item is from, under its English; a lesson drill has none (review R1)."""
+    return f'<div class="tt-where">{_esc(view.where)}</div>' if view.where else ""
 
 
 def _choice_note_fields(view: DrillView, *, media: dict[str, str], source: str) -> list[str]:
@@ -270,7 +275,7 @@ def _choice_note_fields(view: DrillView, *, media: dict[str, str], source: str) 
     english = (
         (f'<div class="tt-also">also {_esc(view.also)}</div>' if view.also else "")
         + _esc(view.english)
-        + (f'<div class="tt-where">{_esc(view.where)}</div>' if view.where else "")
+        + _where_line(view)
     )
     return [
         f'<span class="tt-fill">{fill}</span>',

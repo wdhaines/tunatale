@@ -162,6 +162,17 @@ class TestFields:
         exercise = {**copy.deepcopy(CHOICE), "steps": [{"answer": "[a] b", "cue": "q?", "also": "c", "who": "A"}]}
         assert _fields(0, exercise=exercise)[0] == '<span class="tt-fill">{{c1::a}} b</span>'
 
+    def test_a_drill_kind_exercise_says_where_it_is_from_and_a_drill_does_not(self):
+        """Review R1: 2-VI, a transformation exercise, goes through the drill fields; its back names its place."""
+        from tests.test_exercise_card import TRANSFORM
+
+        (card,) = drill_cards("test-01", 2, TRANSFORM, exercise=True)
+        fields = drill_note_fields(card.view(0), media={}, source=drill_source_label(card))
+        assert fields[7] == '<div class="tt-where">Test 1 · exercise VI</div>'
+        assert fields[11] == "Test 1 · exercise VI"
+        (drill,) = drill_cards("test-01", 1, DRILLS[1])  # the control: a lesson drill has no place line
+        assert "tt-where" not in "".join(drill_note_fields(drill.view(0), media={}, source="x"))
+
     def test_a_drill_keeps_its_source_label_and_an_exercise_names_its_title(self):
         (drill,) = drill_cards("test-01", 1, DRILLS[0])
         assert drill_source_label(drill) == "Test 01 · drill 1"

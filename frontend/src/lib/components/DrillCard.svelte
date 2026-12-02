@@ -399,6 +399,9 @@
 				{#if item.drill.english}
 					<p class="answer-text english">{item.drill.english}</p>
 				{/if}
+				{#if item.drill.where}
+					<p class="choice-where">{item.drill.where}</p>
+				{/if}
 			{:else if direction === 'production' && sentenceParts && item.sentence}
 				{#if item.audio_url}
 					<audio bind:this={audioEl} src={item.audio_url} autoplay preload="auto"></audio>

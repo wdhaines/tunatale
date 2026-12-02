@@ -1749,6 +1749,19 @@ describe("drill card", () => {
     const answer = container.querySelector(".answer")!;
     expect(answer.querySelector("audio")).toBeNull();
     expect(answer.querySelector(".english")).toBeNull();
+    expect(answer.querySelector(".choice-where")).toBeNull();
+  });
+
+  it("a drill-kind exercise's back says where it is from (review R1, tunatale-h0q3.84)", async () => {
+    const { container, getByRole } = render(DrillCard, {
+      item: make({ kind: "transformation", where: "Bok 2 · exercise VI, item 3" }),
+      direction: "production",
+      onRate: vi.fn(),
+    });
+    await fireEvent.click(getByRole("button", { name: "Show" }));
+    const answer = container.querySelector(".answer")!;
+    expect(norm(answer.querySelector(".choice-where"))).toBe("Bok 2 · exercise VI, item 3");
+    expect(container.querySelector(".prompt")!.textContent).not.toContain("exercise VI");
   });
 });
 
