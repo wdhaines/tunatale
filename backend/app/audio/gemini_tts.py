@@ -30,6 +30,7 @@ import re
 import shutil
 import time
 from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -41,7 +42,7 @@ import httpx
 from app.audio.ports import Enunciation, TTSExhausted
 from app.audio.speech_length import longest_pause as measure_longest_pause
 from app.audio.speech_length import speech_seconds as measure_speech_seconds
-from app.audio.take_check import TAKE_CHECK_REROLLS, TakeChecker
+from app.audio.take_check import TAKE_CHECK_REROLLS, Check, TakeChecker
 from app.audio.word_gaps import rewrite_word_gaps
 from app.generation.section_builder import _SENTENCE_PUNCTUATION
 from app.languages import language_name_for_tts_locale
@@ -553,6 +554,35 @@ def resolve_ipa(
     return ipa, ipa is not None
 
 
+@dataclass(frozen=True)
+class _Verdict:
+    """What the take check made of one take."""
+
+    take: bytes
+    margin: float | None
+    consonant_ok: bool
+    heard: list[Check]
+
+    @property
+    def failed(self) -> list[Check]:
+        return [c for c in self.heard if not c.passed]
+
+    @property
+    def passed(self) -> bool:
+        return self.consonant_ok and not self.failed
+
+    @property
+    def failures(self) -> str:
+        parts = [] if self.consonant_ok else [f"consonant (scored {self.margin:.1f})"]
+        return "; ".join(parts + [f"{c.name} ({c.reason}, {c.margin:.1f})" for c in self.failed])
+
+    @property
+    def rank(self) -> tuple[bool, int, float, float]:
+        """Lower is better: a passed consonant first, then fewer failures, then the stress, then the consonant margin."""
+        stress = next((c.margin for c in self.heard if c.name == "stress"), 0.0)
+        return (not self.consonant_ok, len(self.failed), -stress, -(self.margin or 0.0))
+
+
 class GeminiTTSService:
     """Google Cloud TTS adapter for ``<locale>-<Name>Gemini`` voices.
 
@@ -721,7 +751,10 @@ class GeminiTTSService:
                     text, language_code, name, speaking_rate, ipa, phrase, enunciated
                 )
 
-        audio = await self._checked(await draw(), text, language_code, draw)
+        # One word said on its own is also heard for its stress and its sounds:
+        # both were measured on single words, never on a line.
+        one_word = text if not (enunciated or line) and len(text.split()) == 1 else None
+        audio = await self._checked(await draw(), text, language_code, draw, word=one_word, stress=stress)
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_bytes(audio)
@@ -731,38 +764,56 @@ class GeminiTTSService:
             cached.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(output_path, cached)
 
-    async def _checked(self, audio: bytes, text: str, locale: str, draw: Callable[[], Awaitable[bytes]]) -> bytes:
-        """*audio*, or a fresh take of it when the language's take check fails it (tunatale-ve4p.29).
+    async def _checked(
+        self,
+        audio: bytes,
+        text: str,
+        locale: str,
+        draw: Callable[[], Awaitable[bytes]],
+        *,
+        word: str | None = None,
+        stress: str | None = None,
+    ) -> bytes:
+        """*audio*, or a fresh take of it when the language's take check fails it (tunatale-ve4p.29, h0q3.40).
 
         Gemini is nondeterministic, so a take that says a ``t`` as ``p`` is
-        fixed by drawing again, up to ``TAKE_CHECK_REROLLS`` times. Every
-        re-draw is logged, and so is giving up: the best-scoring take is kept
-        and cached, and ``scripts/reroll_tts_clip.py`` is the way to evict it.
-        The model runs off the event loop; it is CPU work.
+        fixed by drawing again, up to ``TAKE_CHECK_REROLLS`` times. A take of
+        one *word* is also heard for its sounds, and for its stress when the
+        voice was told it (*stress*, "la-ME-sa"). Every re-draw is logged with
+        the checks the take failed, and so is giving up: the take that failed
+        least is kept and cached (a failed consonant counts before any number of
+        other failures, then the fewest failures, then the stress margin), and
+        ``scripts/reroll_tts_clip.py`` is the way to evict it. The models run
+        off the event loop; it is CPU work.
         """
         checker = self._take_checker(locale) if self._take_checker is not None else None
         if checker is None:
             return audio
-        margin = await asyncio.to_thread(checker.margin, audio, text)
-        best, best_margin = audio, margin
+
+        async def judge(take: bytes) -> _Verdict:
+            margin = await asyncio.to_thread(checker.margin, take, text)
+            heard = await asyncio.to_thread(checker.listen, take, word, stress) if word is not None else []
+            return _Verdict(take, margin, checker.passes(margin), heard)
+
+        verdict = best = await judge(audio)
         for attempt in range(1, TAKE_CHECK_REROLLS + 1):
-            if checker.passes(margin):
-                return audio
-            logger.warning("TAKE_CHECK_REROLL %r scored %.1f; drawing take %d", text, margin, attempt + 1)
-            audio = await draw()
-            margin = await asyncio.to_thread(checker.margin, audio, text)
-            if margin is None or margin > best_margin:
-                best, best_margin = audio, margin
-        if checker.passes(margin):
-            return audio
+            if verdict.passed:
+                return verdict.take
+            logger.warning("TAKE_CHECK_REROLL %r failed %s; drawing take %d", text, verdict.failures, attempt + 1)
+            verdict = await judge(await draw())
+            if verdict.rank < best.rank:
+                best = verdict
+        if verdict.passed:
+            return verdict.take
         logger.warning(
-            "TAKE_CHECK_GAVE_UP %r: %d takes, best scored %.1f — cached as it is; "
-            "evict it with scripts/reroll_tts_clip.py",
+            "TAKE_CHECK_GAVE_UP %r%s: %d takes, every one failed; kept the take that failed least: %s"
+            " — cached as it is; evict it with scripts/reroll_tts_clip.py",
             text,
+            " (naming prompt)" if stress is not None else "",
             TAKE_CHECK_REROLLS + 1,
-            best_margin,
+            best.failures,
         )
-        return best
+        return best.take
 
     async def list_voices(self, language_code: str | None = None) -> list[dict]:
         """Return no voices.

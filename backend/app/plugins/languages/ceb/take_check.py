@@ -48,8 +48,21 @@ def needs_closure_screen(text: str) -> bool:
     return len(words) == 1 and _LIKE_VOWELS.search(words[0]) is not None
 
 
+# The listener for a take of one word (``TakeChecker.listen``: stress and
+# sound). MMS-1b-all with its TAGALOG adapter, not Cebuano's own: measured
+# 2026-12-01 on the owner's 22 takes heard with a wrong sound and 250 heard
+# right (cut on other words only), Tagalog caught 13 with 7 false alarms,
+# Cebuano's adapter 5 with 7 (it writes Spanish-era spelling, "victima",
+# "cape", and marks down right takes for it; scoring both spellings did not
+# help), the Norwegian model above 3 with 7. Its letter timings also gave the
+# best stress check of the four tried (table in ``app.audio.take_check``).
+# Weights: CC-BY-NC 4.0, about 3.9 GB, downloaded on the first one-word take.
+LISTENER_ID = "facebook/mms-1b-all"
+LISTENER_ADAPTER = "tgl"
+
+
 def take_check_config() -> TakeCheckConfig:
-    from app.plugins.languages.ceb.take_check_model import create_emission_model
+    from app.plugins.languages.ceb.take_check_model import create_emission_model, create_listener
 
     return TakeCheckConfig(
         model_id=MODEL_ID,
@@ -57,4 +70,6 @@ def take_check_config() -> TakeCheckConfig:
         swaps=SWAPS,
         normalize=spell_for_model,
         closure_screen=needs_closure_screen,
+        listener_id=LISTENER_ID,
+        listener_factory=create_listener,
     )

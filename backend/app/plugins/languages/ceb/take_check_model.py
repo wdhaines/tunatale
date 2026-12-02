@@ -1,4 +1,4 @@
-"""The take check's emission model — the only place this plugin imports transformers.
+"""The take check's emission models — the only place this plugin imports transformers.
 
 Thin on purpose, and excluded from coverage for the reason
 ``app/plugins/languages/no/alignment.py`` is: running it means downloading the
@@ -40,3 +40,32 @@ class Wav2Vec2Emissions:
 
 def create_emission_model(model_id: str) -> Wav2Vec2Emissions:
     return Wav2Vec2Emissions(model_id)
+
+
+class MmsListener:
+    """MMS-1b-all with one language adapter: per-frame log-probabilities over that adapter's letters."""
+
+    def __init__(self, model_id: str, adapter: str) -> None:
+        import torch
+        from transformers import AutoProcessor, Wav2Vec2ForCTC
+
+        self._torch = torch
+        self._processor = AutoProcessor.from_pretrained(model_id, target_lang=adapter)
+        # The checkpoint's own head is another language's; the adapter replaces it.
+        self._model = Wav2Vec2ForCTC.from_pretrained(model_id, target_lang=adapter, ignore_mismatched_sizes=True).eval()
+        self.vocab = self._processor.tokenizer.get_vocab()
+        self.blank = self._processor.tokenizer.pad_token_id
+
+    def log_probs(self, samples: np.ndarray) -> np.ndarray:
+        from app.audio.alignment import MODEL_SAMPLE_RATE
+
+        inputs = self._processor(samples, sampling_rate=MODEL_SAMPLE_RATE, return_tensors="pt")
+        with self._torch.no_grad():
+            logits = self._model(inputs.input_values).logits[0]
+        return self._torch.log_softmax(logits, dim=-1).numpy().astype(np.float64)
+
+
+def create_listener(model_id: str) -> MmsListener:
+    from app.plugins.languages.ceb.take_check import LISTENER_ADAPTER
+
+    return MmsListener(model_id, LISTENER_ADAPTER)

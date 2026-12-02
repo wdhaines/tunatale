@@ -27,6 +27,7 @@ import respx
 from app.audio import gemini_tts
 from app.audio.azure_tts import AzureTTSService
 from app.audio.gemini_tts import GeminiTTSService
+from app.audio.take_check import Check
 from app.audio.tts_router import RoutingTTSService
 from app.cards.media.pipeline import fetch_card_media
 
@@ -276,3 +277,105 @@ async def test_a_word_s_reading_becomes_its_stress_spelling(word, spelling):
 )
 async def test_no_stress_spelling_without_one_known_stress_on_one_word(word, language_code, why):
     assert await _spelling_sent(word, language_code) == [None], why
+
+
+# ── a one-word take is also heard for its stress and its sounds (tunatale-h0q3.40, gma0 S3) ──
+
+
+class _Heard:
+    """A take checker that judges each take by its label: (consonant margin, what the listener heard)."""
+
+    passes = staticmethod(gemini_tts.TakeChecker.passes)
+
+    def __init__(self, verdicts: dict[str, tuple[float | None, list[Check]]]) -> None:
+        self.verdicts = verdicts
+        self.listened: list[tuple[str, str, str | None]] = []
+
+    def margin(self, audio: bytes, text: str) -> float | None:
+        return self.verdicts[audio.decode()][0]
+
+    def listen(self, audio: bytes, word: str, stress_spelling: str | None = None) -> list[Check]:
+        self.listened.append((audio.decode(), word, stress_spelling))
+        return self.verdicts[audio.decode()][1]
+
+
+_STRESS_OK = Check("stress", True, 2.0, "heard ME stressed")
+_SOUND_OK = Check("sound", True, 4.0, "sounds like 'lamesa'")
+
+
+def _stress_wrong(margin: float) -> Check:
+    return Check("stress", False, margin, "heard LA stressed, not ME")
+
+
+_SOUNDS_LIKE_LEMESA = Check("sound", False, -1.3, "sounds like 'lemesa'")
+
+
+@respx.mock
+async def test_a_card_word_take_that_sounds_wrong_is_drawn_again(tmp_path, caplog):
+    _recording_route()
+    checker = _Heard({"take-1": (None, [_STRESS_OK, _SOUNDS_LIKE_LEMESA]), "take-2": (None, [_STRESS_OK, _SOUND_OK])})
+    out = tmp_path / "w.mp3"
+
+    with caplog.at_level(logging.WARNING):
+        await _gemini(take_checker=lambda locale: checker).synthesize("lamesa", VOICE, out, stress_spelling="la-ME-sa")
+
+    assert out.read_bytes() == b"take-2"
+    assert "TAKE_CHECK_REROLL 'lamesa' failed sound (sounds like 'lemesa', -1.3); drawing take 2" in caplog.text
+
+
+@respx.mock
+async def test_the_listener_hears_the_word_and_the_spelling_the_voice_was_asked_for(tmp_path):
+    _recording_route()
+    checker = _Heard({"take-1": (None, [_STRESS_OK, _SOUND_OK])})
+
+    await _gemini(take_checker=lambda locale: checker).synthesize(
+        "lamesa", VOICE, tmp_path / "w.mp3", stress_spelling="la-ME-sa"
+    )
+
+    assert checker.listened == [("take-1", "lamesa", "la-ME-sa")]
+
+
+@respx.mock
+async def test_a_one_word_take_with_no_stress_spelling_is_heard_for_its_sounds(tmp_path):
+    """bus and dyis are sent with no spelling; dyis was heard 'dis' (owner, 12-01)."""
+    _recording_route()
+    checker = _Heard({"take-1": (None, [_SOUND_OK])})
+
+    await _gemini(take_checker=lambda locale: checker).synthesize("dyis", VOICE, tmp_path / "w.mp3")
+
+    assert checker.listened == [("take-1", "dyis", None)]
+
+
+@respx.mock
+async def test_a_line_of_several_words_is_not_listened_to(tmp_path):
+    """Measured on single words only: a line keeps the consonant check alone."""
+    _recording_route()
+    checker = _Heard({"take-1": (9.0, [_SOUNDS_LIKE_LEMESA])})
+
+    await _gemini(take_checker=lambda locale: checker).synthesize("Kaon na ta!", VOICE, tmp_path / "w.mp3")
+
+    assert checker.listened == []
+
+
+@respx.mock
+async def test_a_take_that_fails_the_consonant_check_never_beats_one_that_passes_it(tmp_path, caplog):
+    """At the cap, the fewest failed checks win, a failed consonant counting first; then the best stress margin."""
+    _recording_route()
+    checker = _Heard(
+        {
+            "take-1": (-6.0, [_STRESS_OK, _SOUND_OK]),  # t said as p
+            "take-2": (None, [_stress_wrong(-0.5), _SOUNDS_LIKE_LEMESA]),  # two failures
+            "take-3": (None, [_stress_wrong(-0.2), _SOUND_OK]),  # one failure, the closest stress
+            "take-4": (None, [_stress_wrong(-3.0), _SOUND_OK]),
+        }
+    )
+    out = tmp_path / "w.mp3"
+
+    with caplog.at_level(logging.WARNING):
+        await _gemini(take_checker=lambda locale: checker).synthesize("lamesa", VOICE, out, stress_spelling="la-ME-sa")
+
+    assert out.read_bytes() == b"take-3"
+    assert (
+        "TAKE_CHECK_GAVE_UP 'lamesa' (naming prompt): 4 takes, every one failed; kept the take that failed least: "
+        "stress (heard LA stressed, not ME, -0.2)"
+    ) in caplog.text

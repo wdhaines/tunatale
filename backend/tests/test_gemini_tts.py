@@ -1908,6 +1908,9 @@ class _Checker:
         self.asked.append((audio, text))
         return self.scores[audio]
 
+    def listen(self, audio: bytes, word: str, stress_spelling: str | None = None) -> list:
+        return []
+
 
 @respx.mock
 async def test_a_take_that_passes_is_kept_and_nothing_more_is_drawn(tmp_path):
@@ -1934,7 +1937,7 @@ async def test_a_take_that_fails_is_drawn_again_and_the_good_one_is_cached(tmp_p
     assert route.call_count == 2
     assert (tmp_path / "o.mp3").read_bytes() == b"ta"
     assert [f.read_bytes() for f in (tmp_path / "c").glob("*.mp3")] == [b"ta"]
-    assert "TAKE_CHECK_REROLL 'Kaon na ta!' scored -6.2" in caplog.text
+    assert "TAKE_CHECK_REROLL 'Kaon na ta!' failed consonant (scored -6.2); drawing take 2" in caplog.text
     assert "GAVE_UP" not in caplog.text
 
 
@@ -1948,7 +1951,10 @@ async def test_after_every_reroll_fails_the_best_take_is_kept_and_it_says_so(tmp
 
     assert route.call_count == 1 + gemini_tts.TAKE_CHECK_REROLLS
     assert (tmp_path / "o.mp3").read_bytes() == b"pa2"
-    assert "TAKE_CHECK_GAVE_UP 'Kaon na ta!': 4 takes, best scored -1.0" in caplog.text
+    assert (
+        "TAKE_CHECK_GAVE_UP 'Kaon na ta!': 4 takes, every one failed; kept the take that failed least: "
+        "consonant (scored -1.0)"
+    ) in caplog.text
 
 
 @respx.mock
