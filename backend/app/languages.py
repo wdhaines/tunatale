@@ -76,6 +76,12 @@ class TakeCheckConfig:
     # Which texts must show a glottal closure (``take_check.glottal_closure_ms``),
     # or ``None`` for a language that screens none. Needs no model.
     closure_screen: Callable[[str], bool] | None = None
+    # A second model, one that knows the language's family, for a take of one
+    # word said on its own: which syllable it stresses and whether it sounds
+    # like a near-miss spelling (``TakeChecker.listen``). An id plus a factory,
+    # loaded on the first such take; ``None`` asks neither question.
+    listener_id: str | None = None
+    listener_factory: Callable[[str], object] | None = None
 
 
 class LexiconOutcome(enum.StrEnum):

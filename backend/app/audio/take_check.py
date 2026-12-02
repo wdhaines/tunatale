@@ -29,8 +29,11 @@ question directly.
 from __future__ import annotations
 
 import logging
+import re
 import subprocess
+import unicodedata
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -132,6 +135,240 @@ def glottal_closure_ms(samples: np.ndarray) -> int:
     return longest * 10
 
 
+# ── A one-word take, heard by a model that knows the language's family ──────────
+#
+# (tunatale-h0q3.40 stress, tunatale-gma0 S3 sound; measured 2026-12-01 on the
+# owner's labelled takes, probes in ~/TunaTaleLive/research/ceb-sound-labels-2026-12/s3/.)
+#
+# A card's word is said on its own, so two more questions can be put to its
+# take: which syllable it stresses, and whether it sounds more like a near-miss
+# spelling than like the word. The consonant model above (a Norwegian
+# wav2vec2) answers neither: against the owner's 22 takes with a wrong sound it
+# caught 3 at about 3 false alarms in 100 right takes. Four other models were
+# measured on the same takes and cut; MMS-1b-all with its Tagalog adapter caught
+# 13 (Cebuano's own adapter 5: it writes Spanish-era spelling, "victima",
+# "cape", so it marks down right takes too). A language plugin names its
+# listener (``TakeCheckConfig.listener_id``).
+#
+# Stress: the stressed syllable is the one whose vowel's pitch RISES most
+# (``syllable_rises``), with the letters placed by the listener's own Viterbi
+# path. Part A's bars and its rows on the same takes (labelled: wrong caught,
+# right discarded; deck: the same):
+#
+#     bar                      >= 23/27   <= 22/83   >= 11/17   <= 22/97
+#     MMS aligner timings         25/27      20/83      13/17      18/97
+#     Norwegian timings           24/27      19/83      15/17      25/97
+#     MMS-1b Tagalog (this)       25/27      14/83      13/17      16/97
+#
+# Sound: the word's CTC likelihood against its best near-miss rival
+# (``class_rivals``: the kinds of error found in the owner's labels, a vowel
+# shifted, a consonant swapped, a sound dropped or added, two sounds swapped, a
+# syllable said again). A take fails below SOUND_CUT, the 2nd percentile of
+# 117 right takes in the voice's own MP3 (24 kHz): 2 of them fall below it and
+# 10 of 16 wrong ones. Cut on other words only (leave one word out), 13 of 22
+# wrong takes and 7 of 250 right ones fell below.
+SOUND_CUT = -7.8
+
+_VOWELS = "aeiou"
+_CONSONANTS = "bdghklmnprstwy"
+# The neighbours a consonant is swapped for: same place or manner (t said p, r said l, m said n).
+_NEAR = {"p": "bm", "b": "pmw", "m": "nbp", "t": "dnp", "d": "trln", "n": "mtdg", "k": "gt", "g": "kn"}
+_NEAR |= {"l": "rdn", "r": "ld", "s": "h", "h": "s", "w": "b", "y": "l"}
+# A vowel's pitch window reaches this far past the letter's own frames (run.py's 20 ms).
+_VOWEL_PAD_SECONDS = 0.02
+
+
+@dataclass(frozen=True)
+class Check:
+    """One question asked of a take: did it pass, by how much (0 is the line), and what was heard."""
+
+    name: str
+    passed: bool
+    margin: float
+    reason: str
+
+
+def letters(text: str) -> str:
+    """*text* as plain lower-case letters: accents, marks, hyphens and spaces gone."""
+    return re.sub(r"[^a-z]", "", unicodedata.normalize("NFD", text.lower()))
+
+
+def letter_frames(log_probs: np.ndarray, tokens: list[int], blank: int) -> list[np.ndarray] | None:
+    """The frames the best CTC path gives each token, or ``None`` when the text cannot fit the frames."""
+    ext = [blank]
+    for token in tokens:
+        ext += [token, blank]
+    n_states, n_frames = len(ext), len(log_probs)
+    if n_frames < len(tokens):
+        return None
+    can_skip = np.array([s > 1 and ext[s] != blank and ext[s] != ext[s - 2] for s in range(n_states)])
+    best = np.full(n_states, -np.inf)
+    best[:2] = log_probs[0, ext[:2]]
+    back = np.zeros((n_frames, n_states), dtype=int)
+    for t in range(1, n_frames):
+        moves = np.stack(
+            [
+                best,
+                np.concatenate(([-np.inf], best[:-1])),
+                np.where(can_skip, np.concatenate(([-np.inf, -np.inf], best[:-2])), -np.inf),
+            ]
+        )
+        back[t] = moves.argmax(axis=0)
+        best = moves.max(axis=0) + log_probs[t, ext]
+    state = n_states - 1 if best[-1] >= best[-2] else n_states - 2
+    if not np.isfinite(best[state]):
+        return None
+    path = []
+    for t in range(n_frames - 1, -1, -1):
+        path.append(state)
+        state -= back[t, state]
+    states = np.array(path[::-1])
+    return [np.flatnonzero(states == 2 * i + 1) for i in range(len(tokens))]
+
+
+# Boersma (1993) autocorrelation pitch, his published defaults; nothing here was
+# fitted to the takes. Checked against Praat on 287 takes: median error 0.002
+# semitones, 0.1% of frames off by more than one.
+_PITCH_STEP, _PITCH_FLOOR, _PITCH_CEILING = 0.005, 75.0, 500.0
+_VOICING, _SILENCE, _OCTAVE, _JUMP, _VOICED_UNVOICED, _CANDIDATES = 0.45, 0.03, 0.01, 0.35, 0.14, 15
+
+
+def pitch_track(samples: np.ndarray, rate: int = MODEL_SAMPLE_RATE) -> tuple[np.ndarray, np.ndarray]:
+    """Frame times (s) and f0 (Hz, NaN where unvoiced), one frame every 5 ms."""
+    x = np.asarray(samples, dtype=np.float64)
+    width = int(round(3 / _PITCH_FLOOR * rate))
+    hop = int(round(_PITCH_STEP * rate))
+    n = (len(x) - width) // hop + 1
+    if n <= 0:
+        return np.zeros(0), np.zeros(0)
+    times = (len(x) / rate - (n - 1) * _PITCH_STEP) / 2 + np.arange(n) * _PITCH_STEP
+    window = np.hanning(width)
+    size = 1 << int(np.ceil(np.log2(2 * width)))
+
+    def autocorrelation(s: np.ndarray) -> np.ndarray:
+        return np.fft.irfft(np.abs(np.fft.rfft(s, size)) ** 2)[:width]
+
+    window_ac = autocorrelation(window)
+    window_ac /= window_ac[0]
+    peak = np.abs(x - x.mean()).max()
+    lo, hi = int(rate / _PITCH_CEILING), int(np.ceil(rate / _PITCH_FLOOR))
+    freqs = np.zeros((n, _CANDIDATES))
+    strengths = np.full((n, _CANDIDATES), -np.inf)
+    for i in range(n):
+        start = min(max(int(round(times[i] * rate - width / 2)), 0), len(x) - width)
+        s = x[start : start + width]
+        s = s - s.mean()
+        local = np.abs(s[width // 2 - width // 6 : width // 2 + width // 6]).max()
+        strengths[i, 0] = _VOICING + max(0.0, 2 - (local / peak if peak else 0.0) / (_SILENCE / (1 + _VOICING)))
+        r = autocorrelation(s * window)
+        if r[0] <= 0:
+            continue
+        r = r / r[0] / window_ac
+        lags = np.arange(lo, min(hi, width // 2 + width // 6))
+        lags = lags[(r[lags] > r[lags - 1]) & (r[lags] >= r[lags + 1]) & (r[lags] > 0.5 * _VOICING)]
+        found = []
+        for j in lags:
+            p, q, u = r[j - 1], r[j], r[j + 1]
+            curve = p - 2 * q + u
+            d = 0.5 * (p - u) / curve if curve else 0.0
+            f = rate / (j + d)
+            v = q - 0.25 * (p - u) * d
+            v = 1 / v if v > 1 else v
+            if _PITCH_FLOOR <= f <= _PITCH_CEILING:
+                found.append((v - _OCTAVE * np.log2(_PITCH_FLOOR / f), f))
+        for m, (v, f) in enumerate(sorted(found, reverse=True)[: _CANDIDATES - 1]):
+            freqs[i, m + 1], strengths[i, m + 1] = f, v
+    scale = 0.01 / _PITCH_STEP
+    score = strengths[0].copy()
+    back = np.zeros((n, _CANDIDATES), dtype=int)
+    for i in range(1, n):
+        a, b = freqs[i - 1][:, None], freqs[i][None]
+        both = (a > 0) & (b > 0)
+        ratio = np.where(a > 0, a, 1) / np.where(b > 0, b, 1)
+        cost = np.where(both, _JUMP * np.abs(np.log2(ratio)), np.where((a > 0) != (b > 0), _VOICED_UNVOICED, 0)) * scale
+        moves = score[:, None] - cost
+        back[i] = moves.argmax(axis=0)
+        score = moves.max(axis=0) + strengths[i]
+    best = int(score.argmax())
+    f0 = np.zeros(n)
+    for i in range(n - 1, -1, -1):
+        f0[i] = freqs[i, best]
+        best = back[i, best]
+    return times, np.where(f0 > 0, f0, np.nan)
+
+
+def syllable_rises(
+    samples: np.ndarray, log_probs: np.ndarray, syllables: list[str], vocab: Mapping[str, int], blank: int
+) -> list[float] | None:
+    """How far each syllable's pitch rises over its vowel, in semitones; ``None`` if nothing could be measured.
+
+    The vowel's frames come from the listener's best path, and the window
+    reaches 20 ms either side (run.py's two fallbacks, the whole syllable and
+    30 ms around its middle, are left out: a window at least 60 ms wide always
+    holds one of the tracker's 5 ms frames). A window with fewer than two voiced
+    frames rises by nothing.
+    """
+    word = "".join(syllables)
+    frames = letter_frames(log_probs, [vocab[ch] for ch in word], blank)
+    if frames is None:
+        return None
+    seconds = len(samples) / len(log_probs) / MODEL_SAMPLE_RATE
+    times, f0 = pitch_track(samples)
+    tones = 12 * np.log2(f0 / 100)
+    rises, at, measured = [], 0, False
+    for syllable in syllables:
+        own = frames[at : at + len(syllable)]
+        vowel = [f for f, ch in zip(own, syllable, strict=True) if ch in _VOWELS] or own
+        at += len(syllable)
+        v0, v1 = vowel[0][0] * seconds, (vowel[-1][-1] + 1) * seconds
+        voiced = tones[(times >= v0 - _VOWEL_PAD_SECONDS) & (times <= v1 + _VOWEL_PAD_SECONDS)]
+        voiced = voiced[~np.isnan(voiced)]
+        measured |= len(voiced) > 1
+        rises.append(float(voiced[-1] - voiced[0]) if len(voiced) > 1 else 0.0)
+    return rises if measured else None
+
+
+def _syllables_of(word: str) -> list[str]:
+    """Onset + vowels + a coda the next syllable does not need: enough to place a repeated syllable."""
+    return re.findall(r"[^aeiou]*[aeiou]+(?:[^aeiou]+$|[^aeiou](?=[^aeiou]))?", word) or [word]
+
+
+def class_rivals(word: str) -> dict[str, set[str]]:
+    """Near-miss spellings of *word*, by the kind of error: V vowel, C consonant, N neighbour consonant,
+    D dropped, I added, T two sounds swapped, P a syllable or letter said again."""
+    out: dict[str, set[str]] = {k: set() for k in "VCNDITP"}
+    for i, ch in enumerate(word):
+        head, tail = word[:i], word[i + 1 :]
+        if ch in _VOWELS:
+            out["V"] |= {head + r + tail for r in _VOWELS if r != ch}
+        if ch in _CONSONANTS:
+            out["C"] |= {head + r + tail for r in _CONSONANTS if r != ch}
+        out["N"] |= {head + r + tail for r in _NEAR.get(ch, "")}
+        out["D"].add(head + tail)
+        if tail and tail[0] != ch:
+            out["T"].add(head + tail[0] + ch + tail[1:])
+        out["P"].add(head + ch + ch + tail)
+    for i in range(len(word) + 1):
+        out["I"] |= {word[:i] + r + word[i:] for r in _VOWELS + _CONSONANTS}
+    parts = _syllables_of(word)
+    for j, part in enumerate(parts):
+        out["P"] |= {"".join(parts[:j]) + part + part + "".join(parts[j + 1 :]), part + word, word + part}
+    return {k: v - {word} for k, v in out.items()}
+
+
+def sound_margin(
+    log_probs: np.ndarray, word: str, vocab: Mapping[str, int], blank: int
+) -> tuple[float, str] | tuple[None, None]:
+    """*word*'s log-likelihood minus its most likely near-miss rival's, and that rival."""
+    rivals = [r for group in class_rivals(word).values() for r in group if r and all(ch in vocab for ch in r)]
+    if not rivals:
+        return None, None
+    base = ctc_log_likelihood(log_probs, [vocab[ch] for ch in word], blank)
+    margins = {r: base - ctc_log_likelihood(log_probs, [vocab[ch] for ch in r], blank) for r in sorted(set(rivals))}
+    rival = min(margins, key=margins.__getitem__)
+    return margins[rival], rival
+
+
 class TakeChecker:
     """Scores takes for one language. The model loads on the first take that needs it."""
 
@@ -140,6 +377,8 @@ class TakeChecker:
         self._decode = decode
         self._model = None
         self._unavailable = False
+        self._listener = None
+        self._listener_unavailable = config.listener_id is None or config.listener_factory is None
 
     def _loaded(self):
         if self._model is None and not self._unavailable:
@@ -187,6 +426,51 @@ class TakeChecker:
             return None
         log_probs = model.log_probs(decoded())
         return swap_margin(log_probs, spelled, model.vocab, model.blank, self._config.swaps)
+
+    def _listener_loaded(self):
+        if self._listener is None and not self._listener_unavailable:
+            try:
+                self._listener = self._config.listener_factory(self._config.listener_id)  # type: ignore[misc]
+            except Exception as e:  # noqa: BLE001 — an unloadable model must not fail a render
+                self._listener_unavailable = True
+                logger.warning(
+                    "TAKE_CHECK_UNAVAILABLE model=%s: %s — one-word takes are rendered UNCHECKED for stress and sound",
+                    self._config.listener_id,
+                    e,
+                )
+        return self._listener
+
+    def listen(self, audio: bytes, word: str, stress_spelling: str | None = None) -> list[Check]:
+        """The stress and sound checks for a take of one word said on its own; ``[]`` when none can be asked.
+
+        *stress_spelling* is the word in syllables with the stressed one in
+        capitals ("sim-ba-HAN"), as the voice was asked for it; without one (a
+        one-syllable word, or no known stress) only the sound is checked.
+        """
+        target = letters(word)
+        listener = self._listener_loaded() if target else None
+        if listener is None or any(ch not in listener.vocab for ch in target):
+            return []
+        samples = self._decode(audio)
+        log_probs = listener.log_probs(samples)
+        checks = []
+        syllables = [letters(s) for s in stress_spelling.split("-")] if stress_spelling else []
+        stressed = [i for i, s in enumerate(stress_spelling.split("-")) if s.isupper()] if stress_spelling else []
+        if len(syllables) > 1 and all(syllables) and len(stressed) == 1 and "".join(syllables) == target:
+            rises = syllable_rises(samples, log_probs, syllables, listener.vocab, listener.blank)
+            if rises is not None:
+                want, heard = stressed[0], int(np.argmax(rises))
+                margin = rises[want] - max(r for i, r in enumerate(rises) if i != want)
+                said = f"heard {syllables[heard].upper()} stressed"
+                passed = heard == want
+                checks.append(
+                    Check("stress", passed, margin, said if passed else f"{said}, not {syllables[want].upper()}")
+                )
+        # Never None here: the word's own letters are in the vocabulary, so a
+        # letter said twice is always a rival the listener can spell.
+        margin, rival = sound_margin(log_probs, target, listener.vocab, listener.blank)
+        checks.append(Check("sound", margin >= SOUND_CUT, margin - SOUND_CUT, f"sounds like {rival!r}"))  # type: ignore[operator]
+        return checks
 
     @staticmethod
     def passes(margin: float | None) -> bool:
