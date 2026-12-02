@@ -26,7 +26,13 @@ from app.cards.media.vocab_media import store_tt_media as _store_tt_media
 from app.cards.sentence_notetype import NAME as SENTENCE_NOTETYPE
 from app.common.guid import compute_guid
 from app.config import settings
-from app.languages import card_surface_variants, cloze_answer_spelling, dictionary_note_fields, get_tts_voice
+from app.languages import (
+    card_surface_variants,
+    cloze_answer_spelling,
+    dictionary_note_fields,
+    get_tts_voice,
+    get_vocab_notetype,
+)
 from app.llm.cloze_quality import UNJUDGED, carries_a_blank
 from app.models.srs_item import Direction, DirectionState, Rating, RevlogRow, SRSItem, SRSState
 from app.models.syntactic_unit import SyntacticUnit, serialize_extras
@@ -450,6 +456,10 @@ def _split_sentence_notes(records: list[NoteRecord]) -> list[NoteRecord]:
     return out
 
 
+class VocabRosterError(RuntimeError):
+    """The collection's vocab notetype lacks a field TT declares; see ``AnkiSync.check_vocab_notetype_roster``."""
+
+
 class AnkiSync:
     """Orchestrate bidirectional sync between TunaTale and Anki."""
 
@@ -530,6 +540,31 @@ class AnkiSync:
                     len(note_ids),
                 )
         return collisions
+
+    def check_vocab_notetype_roster(self) -> None:
+        """Refuse a collection whose vocab notetype lacks a field TT declares for it (tunatale-fau0.1).
+
+        ``create_note`` builds a note from the COLLECTION's field names, so a field TT
+        writes and the notetype lacks is dropped without a word, and the pull reads the
+        missing field as blank and heals it off TT's rows. That is the window between
+        deploying a field and running its schema migration (review A1: 25 Cebuano cards
+        lose their short-form line). The sync stops instead, before any phase, naming
+        what to run. A collection without the notetype passes: its own migration makes it.
+        """
+        vocab = get_vocab_notetype(self._language_code)
+        if vocab is None:
+            return
+        names = self._reader.get_notetype_field_names(vocab.name)
+        if names is None:
+            return
+        missing = [f for f in vocab.field_names if f not in names]
+        if missing:
+            raise VocabRosterError(
+                f"VOCAB_ROSTER {vocab.name!r} lacks {missing!r}, which TT writes and reads: a sync now would"
+                " drop them silently. Run the schema migration that adds them with Anki closed"
+                " (uv run python -m app.plugins.anki_sync.add_also_field), then Upload to AnkiWeb,"
+                " normalize_usns and sync_orchestrator --bootstrap (.claude/rules/anki-sync.md)."
+            )
 
     def warn_if_recognition_only_deck(self) -> float:
         """WARN when most of the deck's notes can only ever yield a recognition card.

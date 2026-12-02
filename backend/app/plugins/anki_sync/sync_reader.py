@@ -101,6 +101,17 @@ class OfflineReader:
 
         return recognition_only_share(self._conn, self._deck_name)
 
+    def get_notetype_field_names(self, name: str) -> tuple[str, ...] | None:
+        """The field names of notetype *name* in ord order, or ``None`` when the collection has no such
+        notetype (or no notetypes table: minimal/synthetic collections)."""
+        try:
+            row = self._conn.execute("SELECT id FROM notetypes WHERE name = ?", (name,)).fetchone()
+        except sqlite3.OperationalError:
+            return None
+        if row is None:
+            return None
+        return tuple(r[0] for r in self._conn.execute("SELECT name FROM fields WHERE ntid = ? ORDER BY ord", (row[0],)))
+
     def get_grave_note_ids(self) -> set[int]:
         """Return the note ids in Anki's ``graves`` table (``type=1``).
 

@@ -124,7 +124,8 @@ def _plan_rename(target: AlsoTarget, mid: int, names: tuple[str, ...], nt_config
         for side in (q, a):
             if side.count(LEGACY_SHORT_FORM_BLOCK) > 1:
                 raise ValueError(f"{target.name!r} template ord {ord_} writes the Short form block more than once")
-            if "{{" + LEGACY_SHORT_FORM_FIELD in side.replace(LEGACY_SHORT_FORM_BLOCK, ""):
+            # Any other mention ({{Short form}}, {{^Short form}}...) would be left naming a field that is gone.
+            if LEGACY_SHORT_FORM_FIELD in side.replace(LEGACY_SHORT_FORM_BLOCK, ""):
                 raise ValueError(f"{target.name!r} template ord {ord_} names Short form outside its block: {side!r}")
             found += side.count(LEGACY_SHORT_FORM_BLOCK)
         new_q, new_a = (s.replace(LEGACY_SHORT_FORM_BLOCK, ALSO_BLOCK) for s in (q, a))

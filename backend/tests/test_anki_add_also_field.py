@@ -352,11 +352,12 @@ class TestRefusals:
             add_also_field(conn, now_ms=NOW_MS)
         self._assert_untouched(conn)
 
-    def test_cebuano_whose_short_form_block_is_not_where_it_was_put(self):
+    @pytest.mark.parametrize("stray", ["{{Short form}}", "{{^Short form}}none{{/Short form}}", "{{text:Short form}}"])
+    def test_cebuano_naming_short_form_outside_its_block(self, stray):
         conn = _make_conn()
         conn.execute(
             "UPDATE templates SET config=? WHERE ntid=? AND ord=0",
-            (build_template_config("{{Cebuano}}{{Short form}}", "{{FrontSide}}"), CEB_MID),
+            (build_template_config("{{Cebuano}}" + LEGACY_SHORT_FORM_BLOCK + stray, "{{FrontSide}}"), CEB_MID),
         )
         with pytest.raises(ValueError, match="Short form"):
             add_also_field(conn, now_ms=NOW_MS)

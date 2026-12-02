@@ -73,6 +73,9 @@ from app.plugins.anki_sync.sync_engine import (
     AnkiSync as AnkiSync,
 )
 from app.plugins.anki_sync.sync_engine import (
+    VocabRosterError as VocabRosterError,
+)
+from app.plugins.anki_sync.sync_engine import (
     _derive_revlog_shape as _derive_revlog_shape,
 )
 from app.plugins.anki_sync.sync_engine import (
@@ -350,6 +353,11 @@ async def run_full_sync(
     # Tripwire: Anki notes that collapse to one TT guid (same text + POS) leave a
     # collocation with two candidate cards, free to alternate between them. Reports
     # only, never blocks, and runs on dry-runs too — it is a read of the collection.
+    # The one tripwire that BLOCKS: a vocab notetype missing a field TT declares
+    # (a schema migration not yet run) would have its field dropped by every mint and
+    # healed off TT by the pull. Before anything reads or writes, dry-runs included.
+    with _phase(timings, "vocab_roster"):
+        sync.check_vocab_notetype_roster()
     with _phase(timings, "guid_collisions"):
         sync.warn_if_guid_collisions()
     # Second read-only tripwire: a deck whose notes sit on single-template

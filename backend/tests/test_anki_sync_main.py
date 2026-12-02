@@ -59,6 +59,7 @@ class TestRunFullSync:
         from unittest.mock import MagicMock
 
         sync = MagicMock()
+        sync.check_vocab_notetype_roster = MagicMock(side_effect=lambda: calls.append("vocab_roster"))
         sync.warn_if_guid_collisions = MagicMock(side_effect=lambda: (calls.append("guid_collisions"), 0)[1])
         sync.warn_if_recognition_only_deck = MagicMock(side_effect=lambda: (calls.append("recognition_only"), 0.0)[1])
         sync.detect_and_reset_orphans = MagicMock(side_effect=lambda: calls.append("orphans"))
@@ -146,6 +147,7 @@ class TestRunFullSync:
 
         # Core phases run in the create→push→pull order, soak last.
         assert calls == [
+            "vocab_roster",
             "guid_collisions",
             "recognition_only",
             "orphans",
@@ -210,6 +212,7 @@ class TestRunFullSync:
         )
 
         assert calls == [
+            "vocab_roster",
             "guid_collisions",
             "recognition_only",
             "orphans",
@@ -336,6 +339,7 @@ class TestRunFullSync:
         )
 
         assert calls == [
+            "vocab_roster",
             "guid_collisions",
             "recognition_only",
             "orphans",
@@ -382,6 +386,7 @@ class TestRunFullSync:
         )
 
         assert calls == [
+            "vocab_roster",
             "guid_collisions",
             "recognition_only",
             "orphans",
@@ -429,6 +434,7 @@ class TestRunFullSync:
         )
 
         assert calls == [
+            "vocab_roster",
             "guid_collisions",
             "recognition_only",
             "orphans",
@@ -1357,6 +1363,7 @@ class TestReconcileTiming:
         )
 
         for phase in (
+            "vocab_roster",
             "guid_collisions",
             "recognition_only",
             "orphans",

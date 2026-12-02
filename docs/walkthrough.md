@@ -3519,35 +3519,37 @@ sed -n '/^async def run_full_sync/,/^class NoMintNotetypeError/p' backend/app/pl
 ```
 
 ```output
-     1	guid_collisions
-     2	recognition_only
-     3	orphans
-     4	create_new
-     5	push
-     6	pull
-     7	rotate_drills
-     8	promote
-     9	refresh_col_crt
-    10	refresh_daily_new_cap
-    11	refresh_daily_review_cap
-    12	refresh_desired_retention
-    13	refresh_fsrs_params
-    14	watch_fsrs_preset
-    15	refresh_fsrs_short_term_flag
-    16	refresh_maximum_review_interval
-    17	refresh_review_settings
-    18	refresh_learning_steps
-    19	refresh_load_balancer_enabled
-    20	refresh_new_cards_ignore_review_limit
-    21	refresh_easy_days
-    22	warn_if_multi_deck_preset
-    23	media_refresh
-    24	soak_log
+     1	vocab_roster
+     2	guid_collisions
+     3	recognition_only
+     4	orphans
+     5	create_new
+     6	push
+     7	pull
+     8	rotate_drills
+     9	promote
+    10	refresh_col_crt
+    11	refresh_daily_new_cap
+    12	refresh_daily_review_cap
+    13	refresh_desired_retention
+    14	refresh_fsrs_params
+    15	watch_fsrs_preset
+    16	refresh_fsrs_short_term_flag
+    17	refresh_maximum_review_interval
+    18	refresh_review_settings
+    19	refresh_learning_steps
+    20	refresh_load_balancer_enabled
+    21	refresh_new_cards_ignore_review_limit
+    22	refresh_easy_days
+    23	warn_if_multi_deck_preset
+    24	media_refresh
+    25	soak_log
 ```
 
 Reading it as a story:
 
-- **Tripwires first** (`guid_collisions`, `recognition_only`). Both are read-only and both run on dry-runs. `warn_if_guid_collisions` logs `GUID_COLLISION` when two Anki notes share one `(text, disambig)` and therefore one TT guid; it keys on the disambig as well as the text because POS homonyms (Norwegian `løfte` noun and verb) are legitimately separate. `warn_if_recognition_only_deck` fires when over half a deck's notes sit on single-template notetypes, since every production-capable code path then degrades silently (the 2,990-word Norwegian gap that motivated §11.6).
+- **`vocab_roster` before anything** is the one check that blocks: a vocab notetype in the collection missing a field TT declares (a schema migration not yet run, such as `add_also_field`) raises `VocabRosterError` naming it, because `create_note` would drop the field silently and the pull would heal its line off TT's rows (tunatale-fau0.1).
+- **Tripwires next** (`guid_collisions`, `recognition_only`). Both are read-only and both run on dry-runs. `warn_if_guid_collisions` logs `GUID_COLLISION` when two Anki notes share one `(text, disambig)` and therefore one TT guid; it keys on the disambig as well as the text because POS homonyms (Norwegian `løfte` noun and verb) are legitimately separate. `warn_if_recognition_only_deck` fires when over half a deck's notes sit on single-template notetypes, since every production-capable code path then degrades silently (the 2,990-word Norwegian gap that motivated §11.6).
 - **`orphans`** runs unconditionally, then **`create_new`** (TT-added collocations become Anki notes, minted into the language's mint deck), **`push`** (dirty FSRS state, field edits, one Anki revlog row per TT grade) and **`pull`** (Anki's state wins, see §10.5).
 - **`rotate_drills`** also runs after the pull on purpose. A drill card (one card per lesson drill, tunatale-5i1p.5) asks the step its answers have not passed yet (`passed mod steps`, `SRSDatabase.count_steps_passed`: a missed step comes back at its next review, tunatale-h0q3.73), and its "TT Sentence" note holds that step's fields. A review made in Anki reaches TT's log only in the pull, so this is the first moment the note can be written right. It compares each drill note's stored fields with what that step calls for and writes only a note that differs (`DRILL_ROTATED` per note), so a sync with nothing changed writes nothing, and a phone edit that put an old step back is repaired without any flag. It honours `dry_run`.
 - **`promote`** runs after the pull on purpose: the pull is what brings in graduations made in Anki since the last sync, so the trigger sees fresh state. It is covered in 11.6.
