@@ -1,0 +1,59 @@
+# The same-answer apply for Norwegian (tunatale-fau0.3; design same-answer-words-2026-12 § What changes, § Appendix).
+# kind word: one word carded twice; every card of each other is suspended, kept names them on its Also line.
+# kind meaning: one meaning, two words; the other's production card is suspended, both name each other.
+# kind rename: a comma front 'kept, others' becomes 'kept', the others on its Also line (owner: "without a comma").
+# Owner-approved 2026-12-02 (the 86 groups: "The Norwegian looked good to me"). class is the card's word class.
+kind	kept	others	class	note
+word	sen	sein
+word	sju	syv
+word	trøtt	trett
+meaning	forskjellig	annerledes	adjective
+meaning	mene	synes	verb
+meaning	produkt	vare	noun
+meaning	skriv	brev	noun
+meaning	trykke	presse	verb
+meaning	deretter	etterpå	adverb	afterwards
+meaning	cirka	omtrent	adverb	approximately
+meaning	sjekke	kontrollere	verb	check
+meaning	barn	unge	noun	child
+meaning	stenge	lukke	verb	close
+meaning	selskap	firma, bedrift	noun	company
+meaning	stand	tilstand	noun	condition
+meaning	betydelig	vesentlig	adjective	considerable
+meaning	gjøre	foreta	verb	do
+meaning	hund	bikkje	noun	dog
+meaning	opprette	etablere	verb	establish
+meaning	gøy	moro	adjective	fun
+meaning	skje	hende	verb	happen
+meaning	imidlertid	dog	adverb	however
+meaning	inkludere	omfatte	verb	include
+meaning	informasjon	opplysning	noun	information
+meaning	klare	greie	verb	manage
+meaning	møte	treffe	verb	meet
+meaning	melding	beskjed	noun	message
+meaning	stille	plassere	verb	place
+meaning	rask	snar	adjective	quick
+meaning	melde	rapportere	verb	report
+meaning	rett	riktig	adjective	right
+meaning	fast	solid	adjective	solid
+meaning	ennå	fremdeles	adverb	still
+meaning	stoppe	stanse	verb	stop
+meaning	rar	merkelig	adjective	strange
+meaning	lag	team	noun	team
+meaning	ting	greie	noun	thing
+meaning	snu	vende	verb	turn (mixed: svinge, dreie are different use)
+meaning	forstå	skjønne	verb	understand (mixed: oppfatte is different use)
+meaning	varsle	advare	verb	warn
+meaning	måte	vis	noun	way (mixed: vei is different use)
+meaning	vid	bred	adjective	wide
+meaning	jobbe	arbeide	verb	work
+rename	derfra	derifra	adverb
+rename	herfra	herifra	adverb
+rename	mellom	imellom	preposition
+rename	mot	imot	preposition
+rename	gjennom	igjennom	preposition
+rename	fram	frem	adverb
+rename	fra	ifra	preposition
+rename	selv	sjøl	determinative
+rename	hvis	viss	conjunction
+rename	alene	aleine	adverb

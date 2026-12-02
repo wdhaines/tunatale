@@ -1,0 +1,20 @@
+# The same-answer apply for Cebuano (tunatale-fau0.3; design same-answer-words-2026-12 § What changes).
+# kind word: one word carded twice; every card of each other is suspended, kept names them on its Also line.
+# kind meaning: one meaning, two words; the other's production card is suspended, both name each other.
+# Owner-approved 2026-12-02. class narrows a text that is several cards (empty: the one unkeyed card).
+kind	kept	others	class	note
+word	ospital	hospital		kept has the reviews
+word	igsuon	igsoon		igsoon already suspended
+meaning	bir	serbesa
+meaning	kotse	awto
+meaning	asa	diin
+meaning	nanay	inahan
+meaning	higala	amigo
+meaning	dayon	gilayon		dayon 'immediately'; the 'come in' sense is keyed and stays apart
+meaning	gahapon	kagahapon
+meaning	siyudad	dakbayan
+meaning	buhatan	opisina
+meaning	probinsiya	lalawigan
+meaning	tunghaan	eskwelahan
+meaning	estudyante	tinun-an
+meaning	suspek	suspetsado

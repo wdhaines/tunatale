@@ -38,10 +38,17 @@ def _strip_tags(html: str) -> str:
     return re.sub(r"<[^>]+>", "", html).strip()
 
 
-def _spelled(text: str, extras: tuple[BackField, ...]) -> str:
+def spelled_form(text: str, extras: tuple[BackField, ...]) -> str:
     """*text* as its card writes it: the dictionary's marked Spelling when it has one (serbésa)."""
     spelling = next((_strip_tags(f.html) for f in extras if f.label == "Spelling" and _strip_tags(f.html)), "")
     return spelling or text
+
+
+#: ``dirty_fields`` with ``also`` added once: the next push writes the note's Also field.
+_FLAG_ALSO_SQL = """CASE
+    WHEN dirty_fields IS NULL OR dirty_fields = '' THEN 'also'
+    WHEN (',' || dirty_fields || ',') LIKE '%,also,%' THEN dirty_fields
+    ELSE dirty_fields || ',also' END"""
 
 
 def _with_also_line(extras: tuple[BackField, ...], line: str) -> tuple[BackField, ...]:
@@ -164,16 +171,14 @@ class DbCollocationsMixin:
                 partner = _live_same_meaning_partner(conn, language_code, unit) if unit.card_type == "vocab" else None
                 if partner is not None:
                     partner_extras = deserialize_extras(partner["extras"])
-                    extras = _with_also_line(extras, f"also: {_spelled(partner['text'], partner_extras)}")
-                    partner_extras = _with_also_line(partner_extras, f"also: {_spelled(unit.text, extras)}")
+                    extras = _with_also_line(extras, f"also: {spelled_form(partner['text'], partner_extras)}")
+                    partner_extras = _with_also_line(partner_extras, f"also: {spelled_form(unit.text, extras)}")
                     # Flagged even before its note exists (review F4): the run's create_new
                     # may mint it from an older snapshot, and the push after it clears the flag
                     # once linked. A row that never gets a note keeps it, and nothing reads it.
                     conn.execute(
-                        "UPDATE collocations SET extras = ?, updated_at = datetime('now'), dirty_fields = CASE "
-                        "WHEN dirty_fields IS NULL OR dirty_fields = '' THEN 'also' "
-                        "WHEN (',' || dirty_fields || ',') LIKE '%,also,%' THEN dirty_fields "
-                        "ELSE dirty_fields || ',also' END WHERE id = ?",
+                        "UPDATE collocations SET extras = ?, updated_at = datetime('now'), "
+                        f"dirty_fields = {_FLAG_ALSO_SQL} WHERE id = ?",
                         (serialize_extras(partner_extras), partner["id"]),
                     )
                 conn.execute(
@@ -251,6 +256,35 @@ class DbCollocationsMixin:
                 )
             self._commit(conn)
         return is_new
+
+    def get_vocab_ids_by_text(self, language_code: str, text: str) -> list[tuple[int, str]]:
+        """``(id, disambig_key)`` of every *language_code* vocab card whose front is *text*, case ignored."""
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                "SELECT id, disambig_key FROM collocations "
+                "WHERE language_code = ? AND card_type = 'vocab' AND lower(text) = lower(?) ORDER BY id",
+                (language_code, text),
+            ).fetchall()
+        return [(r["id"], r["disambig_key"] or "") for r in rows]
+
+    def add_also_line(self, row_id: int, line: str) -> bool:
+        """Put *line* on the card's Also line (after any line there) and flag it for the push.
+
+        Returns False, writing nothing, when the line is already there.
+        """
+        with self._get_conn() as conn:
+            row = conn.execute("SELECT extras FROM collocations WHERE id = ?", (row_id,)).fetchone()
+            extras = deserialize_extras(row["extras"])
+            updated = _with_also_line(extras, line)
+            if updated == extras:
+                return False
+            conn.execute(
+                f"UPDATE collocations SET extras = ?, updated_at = datetime('now'), dirty_fields = {_FLAG_ALSO_SQL} "
+                "WHERE id = ?",
+                (serialize_extras(updated), row_id),
+            )
+            self._commit(conn)
+        return True
 
     def get_untranslated_collocations(self) -> list[tuple[str, str]]:
         """Return (text, language_code) for all rows with an empty translation."""

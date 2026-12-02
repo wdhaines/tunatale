@@ -51,6 +51,7 @@ backend/app/media
 backend/app/models
 backend/app/plugins
 backend/app/plugins/anki_sync
+backend/app/plugins/anki_sync/same_answer_plan
 backend/app/plugins/languages
 backend/app/plugins/languages/ceb
 backend/app/plugins/languages/no
@@ -3684,6 +3685,7 @@ add_image_field.py
 add_production_template.py
 add_sentence_notetype.py
 add_vocab_notetype.py
+apply_same_answer.py
 backfill_dictionary_fields.py
 convert_pronoun_clozes.py
 import_seed.py
