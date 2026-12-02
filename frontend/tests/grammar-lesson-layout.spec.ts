@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures";
-import { backendAvailable, BACKEND } from "./helpers";
+import { backendAvailable, BACKEND, textContrast } from "./helpers";
 
 /**
  * Geometry of the drill-only lesson UI on a phone (bd tunatale-ve4p.5), in a
@@ -423,3 +423,23 @@ for (const [name, width, height] of [
     expect(await overflowX(page)).toBe(0);
   });
 }
+
+// A cloze card's answers read in both themes (qcj3). The front's blanked form in
+// the pair and the back's sentence answer are both <mark class="cloze-answer">;
+// with a background and no colour the browser painted them black on the dark
+// theme's brown (contrast 1.84). 4.5 is WCAG's floor for text.
+test("a cloze card's answers read in the light and the dark theme", async ({ page }) => {
+  await page.route("**/api/srs/queue-stats", (route) =>
+    route.fulfill({ json: { new: 1, learning: 0, review: 0, daily_new_cap: 20, cap_source: "test" } }),
+  );
+  await page.route("**/api/srs/review-queue*", (route) => route.fulfill({ json: { queue: [CONTRAST_ITEM] } }));
+  await page.goto("/review");
+  await page.getByRole("button", { name: "Show" }).click();
+  await expect(page.locator(".drill-card .cloze-answer").first()).toBeVisible();
+
+  for (const theme of ["light", "dark"] as const) {
+    const ratios = await textContrast(page, ".drill-card .cloze-answer", theme);
+    expect(ratios.length, theme).toBeGreaterThan(0);
+    for (const r of ratios) expect(r, theme).toBeGreaterThanOrEqual(4.5);
+  }
+});

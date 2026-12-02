@@ -799,6 +799,9 @@
 	}
 	:global(.cloze-answer) {
 		background: var(--color-highlight, #fff3cd);
+		/* A <mark> paints the browser's own text colour (black) unless told otherwise:
+		   unreadable on the dark theme's highlight (qcj3). */
+		color: var(--color-text, inherit);
 		padding: 0.1em 0.3em;
 		border-radius: 3px;
 		font-weight: bold;

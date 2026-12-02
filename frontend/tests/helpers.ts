@@ -267,3 +267,42 @@ export async function serveWav(page: Page, url: string, seconds: number): Promis
 		});
 	});
 }
+
+/**
+ * WCAG contrast of every element matching `selector`, in the theme given: the
+ * text colour against the element's own background (or its nearest painted
+ * ancestor's). The browser resolves the colours, including the UA default a
+ * <mark> falls back to when the app sets a background and no colour (qcj3:
+ * black on the dark theme's brown, 1.84).
+ */
+export async function textContrast(page: Page, selector: string, theme: 'light' | 'dark'): Promise<number[]> {
+	await page.evaluate((t) => {
+		document.documentElement.dataset.theme = t;
+		document.documentElement.style.colorScheme = t;
+	}, theme);
+	return page.locator(selector).evaluateAll((els) => {
+		const rgb = (s: string) => {
+			const m = s.match(/rgba?\(([^)]+)\)/);
+			if (!m) throw new Error(`unparsed colour ${s}`);
+			const [r, g, b, a = '1'] = m[1].split(/[ ,/]+/).filter(Boolean);
+			return { c: [r, g, b].map(Number), a: Number(a) };
+		};
+		const lum = ([r, g, b]: number[]) => {
+			const lin = (v: number) => {
+				const x = v / 255;
+				return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+			};
+			return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+		};
+		return els.map((el) => {
+			let bgEl: Element | null = el;
+			let bg = rgb(getComputedStyle(el).backgroundColor);
+			while (bg.a === 0 && bgEl.parentElement) {
+				bgEl = bgEl.parentElement;
+				bg = rgb(getComputedStyle(bgEl).backgroundColor);
+			}
+			const [l1, l2] = [lum(rgb(getComputedStyle(el).color).c), lum(bg.c)].sort((x, y) => y - x);
+			return (l1 + 0.05) / (l2 + 0.05);
+		});
+	});
+}

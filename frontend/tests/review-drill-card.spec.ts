@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { BACKEND, backendAvailable, resetSRSItems } from './helpers';
+import { BACKEND, backendAvailable, resetSRSItems, textContrast } from './helpers';
 
 // Core journey (test-tiers.md door 1): a lesson's drill card, minted by the
 // real listen route and served by the real review queue, reviewed on the real
@@ -84,4 +84,12 @@ test('review: a drill card shows its step and cue, then its answer', async ({ pa
 	await page.getByRole('button', { name: 'Show' }).click();
 	await expect(card.locator('.drill-answer')).toHaveText('Hún er her.');
 	await expect(card.locator('.answer-text.english')).toHaveText('She is here.');
+
+	// The answer reads in both themes (qcj3): the browser's own <mark> colour was
+	// black on the dark theme's brown, contrast 1.84. 4.5 is WCAG's floor for text.
+	for (const theme of ['light', 'dark'] as const) {
+		const ratios = await textContrast(page, '.drill-card .cloze-answer', theme);
+		expect(ratios.length, theme).toBeGreaterThan(0);
+		for (const r of ratios) expect(r, theme).toBeGreaterThanOrEqual(4.5);
+	}
 });
