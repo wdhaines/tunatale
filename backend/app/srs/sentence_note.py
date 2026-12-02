@@ -133,6 +133,17 @@ def _sound(filename: str | None) -> str:
     return f"[sound:{filename}]" if filename else ""
 
 
+def _cue_speaker(cue_speaker: str, speaker: str) -> str:
+    """The cue's name, marked ``.tt-same`` when the answer's speaker said it too (h0q3.80).
+
+    One person's two lines sit on one side (owner, option A). The template cannot
+    compare two fields, so the note carries the fact and the CSS reads it.
+    """
+    if cue_speaker and cue_speaker == speaker:
+        return f'<span class="tt-same">{_esc(cue_speaker)}</span>'
+    return _esc(cue_speaker)
+
+
 def sentence_note_fields(
     cards: list[SentenceCard],
     *,
@@ -163,7 +174,7 @@ def sentence_note_fields(
     return [
         _text(cards, ords),
         _esc(line.speaker),
-        "" if cue is None else _esc(cue.speaker),
+        _cue_speaker(cue.speaker, line.speaker) if cue is not None else "",
         "" if cue is None else _esc(cue.text),
         _sound(cue_audio) if cue is not None else "",
         _sound(answer_audio),

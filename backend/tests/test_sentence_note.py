@@ -12,6 +12,8 @@ The fixture is Wolff 1, line 4, as it is live in the owner's deck.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from app.cards.sentence_notetype import FIELD_NAMES
@@ -198,6 +200,19 @@ class TestFields:
         assert f["AnswerAudio"] == "[sound:take_answer.mp3]"
         assert f["English"] == "Is Mr. Abaya there?"
         assert f["Source"] == "Wolff 1 · line 4"
+
+    def test_a_cue_by_the_answers_own_speaker_is_marked_for_the_css(self):
+        """h0q3.80, owner option A: one speaker's two lines sit on one side. The template
+        cannot compare two fields, so the note says it: ``.tt-same`` around the cue's name."""
+        line = replace(_BASE, cue=replace(_BASE.cue, speaker="Ínting"))
+        assert _fields([line])["CueSpeaker"] == '<span class="tt-same">Ínting</span>'
+
+    def test_the_marked_name_is_escaped(self):
+        line = replace(_BASE, speaker="A&B", cue=replace(_BASE.cue, speaker="A&B"))
+        assert _fields([line])["CueSpeaker"] == '<span class="tt-same">A&amp;B</span>'
+
+    def test_a_cue_by_someone_else_is_not_marked(self):
+        assert _fields()["CueSpeaker"] == "Inday"
 
     def test_each_blank_gloss_is_tagged_with_its_cloze_number(self):
         assert _fields()["BlankGlosses"] == (
