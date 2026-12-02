@@ -26,7 +26,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.audio.exercise_card_audio import exercise_lesson, price_exercises, synthesize_exercises
 from app.generation.pattern_gate import _sentence_cards_saying
-from app.generation.story import build_lesson_from_story
+from app.generation.story import StoryGenerationError, build_lesson_from_story
 from app.languages import get_language
 from app.models.lesson import Lesson, SectionType, lesson_outline, lesson_story
 from app.models.srs_item import Direction
@@ -201,6 +201,13 @@ class TestStepView:
         assert (question.cue, question.cue_media) == ("Er han hjemme?", "drill_cue_2")
         assert (fill_in.cue, fill_in.cue_media) == ("", None)
 
+    def test_r5_only_a_choice_card_strips_brackets_from_its_clip_text(self):
+        """Review R5 (tunatale-h0q3.86): a drill's answer is voiced as written, brackets and all, so the
+        clip looked up is the one the lesson voiced and the text the view shows."""
+        (card,) = drill_cards("test-01", 1, {**TRANSFORM, "steps": [{"cue": "Han er der.", "answer": "[a] b"}]})
+        assert dict(card.media_kinds())["drill_answer_0"] == "[a] b" == card.view(0).answer
+        assert dict(_choice([{"answer": "[a] b"}]).media_kinds())["drill_answer_0"] == "a b"  # the control
+
     def test_a_question_hides_its_whole_answer(self):
         view = _choice().view(2)
         assert _parts(view) == [("Nei.", True)]
@@ -293,12 +300,30 @@ def _answer(story: dict, answer: str) -> dict:
 _BLANKS = "exercises[0].steps[0].answer must mark each blank"
 
 
+def _drill_step(story: dict, **fields) -> dict:
+    """Step 1 of the drill-kind exercise (Wolff's 2-VI is a transformation)."""
+    story["exercises"][1]["steps"][0].update(fields)
+    return story
+
+
 class TestValidate:
     def test_the_story_is_accepted(self, language_no):
         validate_story(_story(), language_no)
 
-    def test_a_practice_lesson_of_exercises_alone_is_accepted(self):
-        validate_story(_story(drills=False))
+    def test_r4_a_story_of_exercises_alone_is_refused_as_the_builder_refuses_it(self, language_no):
+        """Review R4 (tunatale-h0q3.86): it would build a lesson with no section, so it is not a lesson.
+        The validator and ``build_lesson_from_story`` agree: neither takes it."""
+        story = _story(drills=False)
+        assert "exercises alone" in _refused(story)
+        with pytest.raises(StoryGenerationError):
+            build_lesson_from_story(story, language_no)
+
+    def test_r4_the_control_exercises_beside_one_drill_are_accepted_and_build(self, language_no):
+        story = _story()
+        story["drills"] = story["drills"][:1]
+        story["cards"]["items"] = [i for i in story["cards"]["items"] if i.get("drill") != 2]
+        validate_story(story)
+        assert build_lesson_from_story(story, language_no).sections
 
     @pytest.mark.parametrize(
         ("change", "message"),
@@ -308,6 +333,31 @@ class TestValidate:
             (lambda s: _answer(s, "Han] er [her nå."), _BLANKS),
             (lambda s: _answer(s, "[Han [er]] her."), _BLANKS),
             (lambda s: _answer(s, "[] er her."), _BLANKS),
+            # Review R2 (tunatale-h0q3.86): an empty pair forgiven by a later bracket, a blank of spaces.
+            (lambda s: _answer(s, "[] er [her]."), _BLANKS),
+            (lambda s: _answer(s, "[ ] er her."), _BLANKS),
+            (lambda s: _answer(s, "Han er [  ]."), _BLANKS),
+            # Nits: the written spelling hides the same parts; the picture is a plain file name.
+            (
+                lambda s: _step(s, answer_written="Hán [er] hér [nå]."),
+                "exercises[0].steps[0].answer_written must hide the same parts as answer",
+            ),
+            (lambda s: s["exercises"][0].update(picture="a/b.png"), "exercises[0].picture must be a plain file name"),
+            (lambda s: s["exercises"][0].update(picture="a b.png"), "exercises[0].picture must be a plain file name"),
+            (lambda s: s["exercises"][0].update(picture="a#b.png"), "exercises[0].picture must be a plain file name"),
+            (lambda s: s["exercises"][0].update(picture="a?b.png"), "exercises[0].picture must be a plain file name"),
+            # Review R3: a drill-kind exercise gets the same text checks as a choice exercise.
+            (lambda s: _drill_step(s, answer="Hvor :: er han?"), "exercises[1].steps[0].answer must not hold"),
+            (lambda s: _drill_step(s, cue="Han {{er}} der."), "exercises[1].steps[0].cue must not hold"),
+            (lambda s: _drill_step(s, english="x }} y"), "exercises[1].steps[0].english must not hold"),
+            (lambda s: _drill_step(s, also=5), "exercises[1].steps[0].also must be a non-empty string"),
+            (lambda s: _drill_step(s, who=["A"]), "exercises[1].steps[0].who must be a non-empty string"),
+            (lambda s: _drill_step(s, item=0), "exercises[1].steps[0].item must be a positive integer"),
+            (lambda s: _drill_step(s, item="1"), "exercises[1].steps[0].item must be a positive integer"),
+            (lambda s: _drill_step(s, item=True), "exercises[1].steps[0].item must be a positive integer"),
+            (lambda s: s["exercises"][1].update(instruction="Ask :: where."), "exercises[1].instruction must not hold"),
+            (lambda s: s["exercises"][1].update(title="VI {{x}}"), "exercises[1].title must not hold"),
+            (lambda s: s["exercises"][0].update(grammar="1 :: A"), "exercises[0].grammar must not hold"),
             (
                 lambda s: _step(s, answer_written="[Hán] er hér nå."),
                 "answer_written must have as many [blanks] as answer (2)",
@@ -353,6 +403,8 @@ class TestValidate:
         story = _story()
         _step(story, cue="Hvor er han?", cue_written="Hvór er han?", item=4, also="der", who="A → B", english="x")
         story["exercises"][0]["steps"][1]["answer"] = "[Kádto]ng balay."
+        story["exercises"][0]["picture"] = "wolff_p21-a.png"
+        _drill_step(story, also="der", who="A → B", item=6, english="Where is he?")
         validate_story(story)
 
     def test_an_unknown_role_is_refused_when_the_language_is_given(self, language_no):
