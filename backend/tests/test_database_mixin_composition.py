@@ -143,4 +143,6 @@ def test_public_method_count_pinned() -> None:
     #  reads every line of a lesson, mined ones too — h0q3.66)
     # +relabel_collocation (a merged pair's survivor takes the text and key its note was
     #  already renamed to, with no dirty flag — h0q3.71)
-    assert count == 162
+    # +get_vocab_ids_by_text, +add_also_line (the same-answer apply finds a plan's cards by
+    #  front and names a pair on the Also line, flagged for the push — fau0.3)
+    assert count == 164
