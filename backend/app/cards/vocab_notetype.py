@@ -33,18 +33,26 @@ _TAIL_FIELDS: tuple[str, ...] = ("English", "Audio", "Image", "Grammar", "Note",
 # and inside it the verbatim entry, open on demand, as on the Norwegian cards.
 DICTIONARY_FIELDS: tuple[str, ...] = ("Spelling", "Meaning", "Verb", "Details", "Dictionary entry")
 
-#: A word's short/long partner (tunatale-0rlg), appended after the dictionary's
-#: layers by ``anki_sync.add_short_form_field``. Its own flag, because a notetype
-#: can have the layers without it: that is the live one until the migration runs.
-SHORT_FORM_FIELD = "Short form"
+#: The line under the word (tunatale-fau0.1), one field in every vocab notetype that has
+#: it, appended LAST so a notetype made before it gains it without moving a field. It
+#: holds Cebuano's short/long partner (``short form: dì``, tunatale-0rlg) and a word's
+#: other form or same-meaning partner (``also: sein``, the same-answer-words design).
+#: ``anki_sync.add_also_field`` brings a live notetype to this layout.
+ALSO_FIELD = "Also"
+
+#: Under the word (and its spelling), only when the note has the line.
+ALSO_BLOCK = '{{#Also}}<div class="also">{{Also}}</div>{{/Also}}'
+
+ALSO_CSS = ".also { font-size: 16px; color: #555; margin-top: 2px; }\n"
+
+#: Cebuano's name for the field before tunatale-fau0.1, with the block and CSS rule
+#: the retired ``add_short_form_field`` gave it (tunatale-0rlg). Only ``add_also_field`` reads these.
+LEGACY_SHORT_FORM_FIELD = "Short form"
+LEGACY_SHORT_FORM_BLOCK = '{{#Short form}}<div class="short-form">{{Short form}}</div>{{/Short form}}'
+LEGACY_SHORT_FORM_CSS = ".short-form { font-size: 16px; color: #555; margin-top: 2px; }\n"
 
 #: Under the word, only when the note has a spelling.
 SPELLING_BLOCK = '{{#Spelling}}<div class="spelling">{{Spelling}}</div>{{/Spelling}}'
-
-#: Under the spelling, only on a word in a short/long pair.
-SHORT_FORM_BLOCK = '{{#Short form}}<div class="short-form">{{Short form}}</div>{{/Short form}}'
-
-SHORT_FORM_CSS = ".short-form { font-size: 16px; color: #555; margin-top: 2px; }\n"
 
 #: The end of each back. The entry is always present on a matched note, so it
 #: gates the disclosure; Details is then never empty in practice.
@@ -102,7 +110,7 @@ class VocabNotetype:
     l2_field: str  # field ord 0 — the L2 word + the note's sort field
     l2_css_class: str  # CSS class wrapping the L2 word in the card templates
     dictionary: bool = False  # carries DICTIONARY_FIELDS and their template blocks
-    short_form: bool = False  # carries SHORT_FORM_FIELD and its block, under the spelling
+    also: bool = False  # carries ALSO_FIELD and its block, under the word (and spelling)
 
     @property
     def field_names(self) -> tuple[str, ...]:
@@ -111,7 +119,7 @@ class VocabNotetype:
             self.l2_field,
             *_TAIL_FIELDS,
             *(DICTIONARY_FIELDS if self.dictionary else ()),
-            *((SHORT_FORM_FIELD,) if self.short_form else ()),
+            *((ALSO_FIELD,) if self.also else ()),
         )
 
     @property
@@ -121,11 +129,11 @@ class VocabNotetype:
 
 
 SLOVENE_VOCAB = VocabNotetype(name="Slovene Vocabulary", l2_field="Slovene", l2_css_class="slovene")
-NORWEGIAN_VOCAB = VocabNotetype(name="Norwegian Vocabulary", l2_field="Norwegian", l2_css_class="norwegian")
+NORWEGIAN_VOCAB = VocabNotetype(name="Norwegian Vocabulary", l2_field="Norwegian", l2_css_class="norwegian", also=True)
 TAGALOG_VOCAB = VocabNotetype(name="Tagalog Vocabulary", l2_field="Tagalog", l2_css_class="tagalog")
 # Wolff's dictionary in Handbook spelling (tunatale-h0q3.2).
 CEBUANO_VOCAB = VocabNotetype(
-    name="Cebuano Vocabulary", l2_field="Cebuano", l2_css_class="cebuano", dictionary=True, short_form=True
+    name="Cebuano Vocabulary", l2_field="Cebuano", l2_css_class="cebuano", dictionary=True, also=True
 )
 
 
@@ -191,10 +199,21 @@ def with_dictionary(vocab: VocabNotetype, qfmt: str, afmt: str, *, recognition: 
     side = qfmt if recognition else afmt
     if side.count(word) != 1:
         raise ValueError(f"template does not write the word as {word!r} exactly once — refusing to guess its layout")
-    side = side.replace(word, word + SPELLING_BLOCK + (SHORT_FORM_BLOCK if vocab.short_form else ""))
+    side = side.replace(word, word + SPELLING_BLOCK + (ALSO_BLOCK if vocab.also else ""))
     if recognition:
         return side, afmt + DICTIONARY_BLOCK
     return qfmt, side + DICTIONARY_BLOCK
+
+
+def with_also(vocab: VocabNotetype, side: str) -> str:
+    """*side* with the Also line right after the word, for a notetype with no dictionary layers.
+
+    Raises ``ValueError`` unless the side writes the word exactly once, as ``with_dictionary`` does.
+    """
+    word = vocab.word_div
+    if side.count(word) != 1:
+        raise ValueError(f"template does not write the word as {word!r} exactly once — refusing to guess its layout")
+    return side.replace(word, word + ALSO_BLOCK)
 
 
 # ── Protobuf config builders (minimal, integrity-check-safe) ──────────────
@@ -241,11 +260,7 @@ def create_vocab_notetype(conn, vocab: VocabNotetype, mid: int, now_ts: int) -> 
     ``col.mod`` bump (a notetype insert is a schema change — see
     ``.claude/rules/anki-sync.md``). Rows carry ``usn = -1``.
     """
-    css = (
-        _css(vocab.l2_css_class)
-        + (DICTIONARY_CSS if vocab.dictionary else "")
-        + (SHORT_FORM_CSS if vocab.short_form else "")
-    )
+    css = _css(vocab.l2_css_class) + (DICTIONARY_CSS if vocab.dictionary else "") + (ALSO_CSS if vocab.also else "")
     conn.execute(
         "INSERT INTO notetypes (id, name, mtime_secs, usn, config) VALUES (?, ?, ?, -1, ?)",
         (mid, vocab.name, now_ts, build_notetype_config(css)),
@@ -262,6 +277,13 @@ def create_vocab_notetype(conn, vocab: VocabNotetype, mid: int, now_ts: int) -> 
     for ord_, (tname, qfmt, afmt) in enumerate(templates):
         if vocab.dictionary:
             qfmt, afmt = with_dictionary(vocab, qfmt, afmt, recognition=ord_ == 0)
+        elif vocab.also:
+            # The word is on the recognition front (its back repeats it through
+            # {{FrontSide}}) and the production back; the production front is the picture.
+            if ord_ == 0:
+                qfmt = with_also(vocab, qfmt)
+            else:
+                afmt = with_also(vocab, afmt)
         conn.execute(
             "INSERT INTO templates (ntid, ord, name, mtime_secs, usn, config) VALUES (?, ?, ?, ?, -1, ?)",
             (mid, ord_, tname, now_ts, build_template_config(qfmt, afmt)),

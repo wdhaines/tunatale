@@ -186,7 +186,7 @@ class TestApplyAnki:
         assert (row["sfld"], row["guid"], row["usn"]) == ("nako", compute_guid("nako", LANG, ""), -1)
         # The dictionary fields now describe nákò, and the back names the short form.
         assert flds["Spelling"] == "nákò"
-        assert flds["Short form"] == "short form: ko"
+        assert flds["Also"] == "short form: ko"
 
     def test_keeps_the_survivors_cards_and_scheduling(self, deck) -> None:
         db, anki, ids = deck

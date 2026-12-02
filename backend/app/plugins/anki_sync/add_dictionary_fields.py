@@ -56,8 +56,8 @@ def _dictionary_vocab(language_code: str) -> VocabNotetype:
     vocab = get_vocab_notetype(language_code)
     if vocab is None or not vocab.dictionary:
         raise ValueError(f"Language {language_code!r} mints into a notetype with no dictionary layers")
-    # The Short form field is add_short_form_field's, after this migration.
-    return dataclasses.replace(vocab, short_form=False)
+    # The Also field is add_also_field's, after this migration.
+    return dataclasses.replace(vocab, also=False)
 
 
 def add_dictionary_fields(conn: sqlite3.Connection, vocab: VocabNotetype, *, now_ms: int | None = None) -> str:

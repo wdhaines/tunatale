@@ -684,6 +684,30 @@ class TestSociableSync:
                 f"No notes row with anki_note_id={item.anki_note_id} in tt_collection"
             )
 
+    def test_an_unmigrated_vocab_notetype_stops_the_sync_saying_what_to_run(self, monkeypatch, tmp_path, fake_driver):
+        """Review nit on #484: the refusal must reach the Sync button, not only the server log.
+
+        A Norwegian Vocabulary notetype without the Also field (add_also_field not yet
+        run) stops the reconcile. The PeerSyncError the button shows names the
+        migration; it used to say only "exit=1".
+        """
+        import dataclasses
+
+        from app.cards.vocab_notetype import NORWEGIAN_VOCAB
+        from app.languages import get_deck_id
+        from tests.anki_oracle.synthetic_collection import SyntheticCollection
+
+        monkeypatch.setattr(settings, "database_urls", {"no": f"sqlite:///{tmp_path / 'tt_no.db'}"})
+        coll = SyntheticCollection(settings.tt_collection_path)
+        coll.set_deck("Norsk", get_deck_id("no"))
+        before = dataclasses.replace(NORWEGIAN_VOCAB, also=False)
+        coll.add_notetype(1782678240500, NORWEGIAN_VOCAB.name, before.field_names, template_count=2)
+        coll.save()
+
+        with pytest.raises(PeerSyncError, match="add_also_field") as e:
+            peer_sync(language_code="no")
+        assert "'Also'" in str(e.value)
+
     @pytest.mark.usefixtures("sociable_tt_collection")
     def test_full_bracket_with_pending_change(self, fake_driver):
         """Happy path via synthetic collection: login → pull → reconcile →

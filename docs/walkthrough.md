@@ -546,11 +546,12 @@ ceb Cebuano    locale=ceb-PH  lemmatizer=table  style=True
 en  English    locale=en-US  lemmatizer=lowercase  style=False
       (none: gloss language only)
 no  Norwegian  locale=nb-NO  lemmatizer=stanza  style=True
-      preprocessor_factory, deck_id, vocab_notetype, l2_scorer, syllabifier_fn, slow_word_fn,
-      definite_form_fn, lemma_plausible_fn, multiword_traps_fn, variant_separator, infinitive_marker,
-      gender_articles, noun_gender_fn, function_words_path, numbers_path, spatial_path, pronouns_path,
-      calendar_path, breakdown_spans_fn, alignment, planner_example, wordfreq_lang, a1_morphology,
-      lexicon_factory, phoneme_planner_factory, lemma_table_path, built_data
+      preprocessor_factory, deck_id, notetype_profiles, vocab_notetype, l2_scorer, syllabifier_fn,
+      slow_word_fn, definite_form_fn, lemma_plausible_fn, multiword_traps_fn, variant_separator,
+      infinitive_marker, gender_articles, noun_gender_fn, function_words_path, numbers_path,
+      spatial_path, pronouns_path, calendar_path, breakdown_spans_fn, alignment, planner_example,
+      wordfreq_lang, a1_morphology, lexicon_factory, phoneme_planner_factory, lemma_table_path,
+      built_data
 sl  Slovene    locale=sl-SI  lemmatizer=classla  style=True
       preprocessor_factory, deck_id, vocab_notetype, l2_scorer, syllabifier_fn, morphology_profile,
       function_words_path, numbers_path, spatial_path, pronouns_path, calendar_path, planner_example,
@@ -791,7 +792,7 @@ Through October Cebuano went from Tagalog's younger sibling to the plugin with t
 - **The affix decoder** (`ceb/affixes.py`, design in `.beads-tasks/briefs/design-ceb-affix-decoder.md`). Wolff's Introduction §5 to §7 as code, in two directions: `generate(root, affix)` gives every form the sound changes allow, each tagged with the rules it used, and `decode(surface, roots)` runs the same rules as a search over the headwords a caller passes. §5 calls most of its alternations tendencies, so `generate` returns candidates, and callers rank them by attestation; `analyse` ranks a word's roots by the dictionary entries that license them and by the English it came with. It has several consumers: the lemma table build roots the corpus words Wiktionary leaves unrooted with it (rule 6b of `scripts/build_cebuano_lemma_table.py`; it cut that build from over ten minutes to about 98 s once it cached per word, `b85cbce`), `a1_morphology.py` falls back to it for a form subtraction cannot explain (`putlon` is `putol` + `-on`, the vowel dropped), `WolffLexicon.by_rule` uses its analysis to stress a suffixed word Wolff never lists (§5.11: `kapehan` becomes `kapéhan`), and `letter_map` tells the respeller which letters of an affixed form spell the root.
 - **One card, one entry** (`ceb/wolff_cards.py::WolffLexicon`). A card finds its entry by its word's letters and picks among candidates by its English, in tiers: the same words, then a WordNet relation (synonym, plural, one a kind of the other, from `data/english_relations.json.gz`), and so on down. No shared meaning, or a tie between different spellings, is a `Miss`: the card gets nothing and the word goes on the owner's list, because "a wrong spelling under a word is worse than none". A word Wolff never writes out can share its letters with one he does (`kabalo` 'can' is `ka-` + `baló` 'know', but his only `kabálo` is 'shame'), so a hand row in `data/wolff_decoded.tsv` names the sub-entry and is read before the letters. What a card shows is §11.10.
 - **Glossed by its parts.** `WolffLexicon.parts_line` reads an affixed verb as its affix and its root, each labelled: the affix with the owner's approved short wording (`data/affix_labels.tsv`), the root with its stress and gloss. The line leads a verb card's Meaning (§11.10) and, through the `parts_fn` facet, the reader's popover (§8.6). It stays silent where a lesson shows the reading is wrong (`bc34374`). Measured on Wolff's own Lessons 1 to 4, about 12 of 59 lines were, and two rules now return nothing instead: `-a` or `-i` alone on a noun is Wolff's "that particular" (`baláya` 'the house'), not a command; and when the word comes with the lesson's English, the sense that takes the affix must agree with it (`kítà`'s `maka-` is 'earn', but the lesson says 'see').
-- **Short forms are first class** (`ceb/short_forms.py`, `e0dd20b`). One rule decides how many cards a short/long pair has. Interchangeable forms share a card, and the card names its short form: `dili, di` is one front (§3.6), as are the terms of address `manong, nong`, `manang, nang`, `inday, day` (`e0a8a5e`, after the owner found both `day` and `inday` on the deck). A short form with its own grammar has its own card, and each names the other: the pronoun clitics `ko`/`ako`, `ka`/`ikaw`, `mi`/`kami` (Wolff, *Beginning Cebuano* 3 B 4: the short form stands anywhere but the predicate). The line is written into the card's own `Short form` field. A word in neither table takes Wolff's own pointer (`to` is short for `kádto`, `bay` for `abáy`), counted only when he says "short for", lists the word among the full word's short forms, or a `see` points at a word it is a shortening of; his spellings (`pwídi = puydi`) and roots (`kawhaan see duha`) are not short forms (tunatale-iiwm.11). The gloss pass is told never to say what a word shortens, and the reply parser drops a "(short for X)" it adds anyway. The lemma table reads Wolff's written contractions (3 F) as their host (`say` is `sab` + `y`, which reaches `usab`): rule 8 of the table build, with 53 hand rows in `closed_class.tsv` that it skips (names, loans and words of their own), each checked against the news corpus.
+- **Short forms are first class** (`ceb/short_forms.py`, `e0dd20b`). One rule decides how many cards a short/long pair has. Interchangeable forms share a card, and the card names its short form: `dili, di` is one front (§3.6), as are the terms of address `manong, nong`, `manang, nang`, `inday, day` (`e0a8a5e`, after the owner found both `day` and `inday` on the deck). A short form with its own grammar has its own card, and each names the other: the pronoun clitics `ko`/`ako`, `ka`/`ikaw`, `mi`/`kami` (Wolff, *Beginning Cebuano* 3 B 4: the short form stands anywhere but the predicate). The line is written into the card's own `Also` field (named `Short form` until tunatale-fau0.1 gave every vocab notetype one field for the line under the word). A word in neither table takes Wolff's own pointer (`to` is short for `kádto`, `bay` for `abáy`), counted only when he says "short for", lists the word among the full word's short forms, or a `see` points at a word it is a shortening of; his spellings (`pwídi = puydi`) and roots (`kawhaan see duha`) are not short forms (tunatale-iiwm.11). The gloss pass is told never to say what a word shortens, and the reply parser drops a "(short for X)" it adds anyway. The lemma table reads Wolff's written contractions (3 F) as their host (`say` is `sab` + `y`, which reaches `usab`): rule 8 of the table build, with 53 hand rows in `closed_class.tsv` that it skips (names, loans and words of their own), each checked against the news corpus.
 
 ```bash
 cd backend && uv run python - <<'E' 2>/dev/null
@@ -3518,35 +3519,37 @@ sed -n '/^async def run_full_sync/,/^class NoMintNotetypeError/p' backend/app/pl
 ```
 
 ```output
-     1	guid_collisions
-     2	recognition_only
-     3	orphans
-     4	create_new
-     5	push
-     6	pull
-     7	rotate_drills
-     8	promote
-     9	refresh_col_crt
-    10	refresh_daily_new_cap
-    11	refresh_daily_review_cap
-    12	refresh_desired_retention
-    13	refresh_fsrs_params
-    14	watch_fsrs_preset
-    15	refresh_fsrs_short_term_flag
-    16	refresh_maximum_review_interval
-    17	refresh_review_settings
-    18	refresh_learning_steps
-    19	refresh_load_balancer_enabled
-    20	refresh_new_cards_ignore_review_limit
-    21	refresh_easy_days
-    22	warn_if_multi_deck_preset
-    23	media_refresh
-    24	soak_log
+     1	vocab_roster
+     2	guid_collisions
+     3	recognition_only
+     4	orphans
+     5	create_new
+     6	push
+     7	pull
+     8	rotate_drills
+     9	promote
+    10	refresh_col_crt
+    11	refresh_daily_new_cap
+    12	refresh_daily_review_cap
+    13	refresh_desired_retention
+    14	refresh_fsrs_params
+    15	watch_fsrs_preset
+    16	refresh_fsrs_short_term_flag
+    17	refresh_maximum_review_interval
+    18	refresh_review_settings
+    19	refresh_learning_steps
+    20	refresh_load_balancer_enabled
+    21	refresh_new_cards_ignore_review_limit
+    22	refresh_easy_days
+    23	warn_if_multi_deck_preset
+    24	media_refresh
+    25	soak_log
 ```
 
 Reading it as a story:
 
-- **Tripwires first** (`guid_collisions`, `recognition_only`). Both are read-only and both run on dry-runs. `warn_if_guid_collisions` logs `GUID_COLLISION` when two Anki notes share one `(text, disambig)` and therefore one TT guid; it keys on the disambig as well as the text because POS homonyms (Norwegian `løfte` noun and verb) are legitimately separate. `warn_if_recognition_only_deck` fires when over half a deck's notes sit on single-template notetypes, since every production-capable code path then degrades silently (the 2,990-word Norwegian gap that motivated §11.6).
+- **`vocab_roster` before anything** is the one check that blocks: a vocab notetype in the collection missing a field TT declares (a schema migration not yet run, such as `add_also_field`) raises `VocabRosterError` naming it, because `create_note` would drop the field silently and the pull would heal its line off TT's rows (tunatale-fau0.1).
+- **Tripwires next** (`guid_collisions`, `recognition_only`). Both are read-only and both run on dry-runs. `warn_if_guid_collisions` logs `GUID_COLLISION` when two Anki notes share one `(text, disambig)` and therefore one TT guid; it keys on the disambig as well as the text because POS homonyms (Norwegian `løfte` noun and verb) are legitimately separate. `warn_if_recognition_only_deck` fires when over half a deck's notes sit on single-template notetypes, since every production-capable code path then degrades silently (the 2,990-word Norwegian gap that motivated §11.6).
 - **`orphans`** runs unconditionally, then **`create_new`** (TT-added collocations become Anki notes, minted into the language's mint deck), **`push`** (dirty FSRS state, field edits, one Anki revlog row per TT grade) and **`pull`** (Anki's state wins, see §10.5).
 - **`rotate_drills`** also runs after the pull on purpose. A drill card (one card per lesson drill, tunatale-5i1p.5) asks the step its answers have not passed yet (`passed mod steps`, `SRSDatabase.count_steps_passed`: a missed step comes back at its next review, tunatale-h0q3.73), and its "TT Sentence" note holds that step's fields. A review made in Anki reaches TT's log only in the pull, so this is the first moment the note can be written right. It compares each drill note's stored fields with what that step calls for and writes only a note that differs (`DRILL_ROTATED` per note), so a sync with nothing changed writes nothing, and a phone edit that put an old step back is repaired without any flag. It honours `dry_run`.
 - **`promote`** runs after the pull on purpose: the pull is what brings in graduations made in Anki since the last sync, so the trigger sees fresh state. It is covered in 11.6.
@@ -3674,11 +3677,11 @@ cd backend && ls app/plugins/anki_sync/*.py | xargs -n1 basename | grep -v "^__i
 ```
 
 ```output
+add_also_field.py
 add_dictionary_fields.py
 add_image_field.py
 add_production_template.py
 add_sentence_notetype.py
-add_short_form_field.py
 add_vocab_notetype.py
 backfill_dictionary_fields.py
 convert_pronoun_clozes.py
@@ -3697,7 +3700,7 @@ short_form_cards.py
 sqlite_reader.py
 ```
 
-Six of those arrived with the Cebuano dictionary and short-form work, and they show the shape a change to an existing notetype takes. `add_dictionary_fields` and `add_short_form_field` are schema changes to the TT vocab notetype (new fields and their template blocks), so they follow the full-upload protocol of §10.3; `refresh_dictionary_css` updates its stylesheet; `backfill_dictionary_fields` fills the new fields on notes that already exist; `short_form_cards` is read-only and reports what a live deck needs for first-class short forms; and `convert_pronoun_clozes` turns a language's pronoun clozes into picture cards while keeping their review history, in three steps (retire, add, inherit), each a dry run until `--apply` and each followed by a sync, because the new card has the cloze's guid and so cannot be minted until the cloze's grave has reached AnkiWeb. A learner with no Anki gets the same dictionary layers from `backend/scripts/backfill_dictionary_extras.py` (§11.10).
+Six of those arrived with the Cebuano dictionary and short-form work, and they show the shape a change to an existing notetype takes. `add_dictionary_fields` and `add_also_field` are schema changes to the TT vocab notetype (new fields and their template blocks; `add_also_field` also gives both Norwegian notetypes the field and renames Cebuano's `Short form`, one full upload for all three), so they follow the full-upload protocol of §10.3; `refresh_dictionary_css` updates its stylesheet; `backfill_dictionary_fields` fills the new fields on notes that already exist; `short_form_cards` is read-only and reports what a live deck needs for first-class short forms; and `convert_pronoun_clozes` turns a language's pronoun clozes into picture cards while keeping their review history, in three steps (retire, add, inherit), each a dry run until `--apply` and each followed by a sync, because the new card has the cloze's guid and so cannot be minted until the cloze's grave has reached AnkiWeb. A learner with no Anki gets the same dictionary layers from `backend/scripts/backfill_dictionary_extras.py` (§11.10).
 
 `add_sentence_notetype` creates the "TT Sentence" notetype (`app/cards/sentence_notetype.py`), a cloze notetype TT owns: one note per lesson line, whose whole line is cloze 1 wrapping the blanks, so Anki buries a line's cards as siblings. Its CSS shows each card only its own blank's gloss by the active cloze's `data-ordinal`, with no template script. It is a schema change (§10.3); `app/srs/sentence_note.py` builds a note's fields from the line's cards. A later change to its look needs no full upload: `refresh_sentence_notetype` replaces the live notetype's CSS and template with the current ones, a data-only write that reaches the other devices at their next sync.
 
@@ -3731,10 +3734,13 @@ for code in ('sl', 'no', 'tl', 'ceb'):
 
 ```output
 global     6000 Most Frequent Norwegian Words       L2=Norwegian word  recognition_ord=0
+no         Norwegian Vocabulary                     L2=Norwegian       recognition_ord=0
 tl         Basic (and reversed card) (genanki)      L2=Back            recognition_ord=1
 tl         Tagalog Vocabulary                       L2=Tagalog         recognition_ord=0
 ceb        Cebuano Vocabulary                       L2=Cebuano         recognition_ord=0
 ```
+
+TT's own Norwegian notetype gained its profile with the `Also` field (tunatale-fau0.1): read by heuristics it carried no extras, so the line under the word never reached the card. A profile with no `Article` field reports no opinion about the article, so the pull keeps the one TT set when it minted the card.
 
 `recognition_ord` is the template that reviews L2 to English. Pimsleur's second template is the recognition one, so `field_map.direction_for_ord` replaces the inline `ord == 0` test that used to swap every card of that deck. The Slovene deck deliberately has no profile: it mixes four notetypes (Vocabulary, Basic phonics, Pronunciation, Q&A) and its heuristic extraction is battle-tested, so adding a profile would risk a behaviour change for no benefit. A profile also carries `disambig_upos`, a map from the deck's own part-of-speech vocabulary to UPOS tags, which is how the closed-class test in §11.6 stays inside the language registry instead of matching deck labels in sync code.
 
@@ -3980,15 +3986,15 @@ Every table and column is classified in that module, and one the seed does not k
 
 ### 11.10 Dictionary layers on Cebuano cards
 
-A Cebuano vocab card carries Wolff's dictionary under its word, tiered the way the Norwegian deck's cards are (bd `tunatale-h0q3.2`; layout chosen by the owner from mockups on 2026-10-17). The `Cebuano` field stays the plain word, because it carries card identity and lesson matching; everything else is in six fields the TT notetype gained after `DisambigKey` (`vocab_notetype.DICTIONARY_FIELDS` and `SHORT_FORM_FIELD`), added to the live notetype by the schema-changing migrations of §10.9:
+A Cebuano vocab card carries Wolff's dictionary under its word, tiered the way the Norwegian deck's cards are (bd `tunatale-h0q3.2`; layout chosen by the owner from mockups on 2026-10-17). The `Cebuano` field stays the plain word, because it carries card identity and lesson matching; everything else is in six fields the TT notetype gained after `DisambigKey` (`vocab_notetype.DICTIONARY_FIELDS` and `ALSO_FIELD`), added to the live notetype by the schema-changing migrations of §10.9:
 
 ```bash
 cd backend && uv run python - <<'E' 2>/dev/null
 import re
 from app.languages import discover; discover()
-from app.cards.vocab_notetype import DICTIONARY_FIELDS, SHORT_FORM_FIELD
+from app.cards.vocab_notetype import ALSO_FIELD, DICTIONARY_FIELDS
 from app.plugins.languages.ceb.wolff_cards import load_lexicon
-print("fields:", DICTIONARY_FIELDS, "+", SHORT_FORM_FIELD)
+print("fields:", DICTIONARY_FIELDS, "+", ALSO_FIELD)
 lex = load_lexicon()
 for word, english in (("lakaw", "walk"), ("hibalo", "know")):
     fields = lex.card_fields(word, english).as_note_fields()
@@ -4000,7 +4006,7 @@ E
 ```
 
 ```output
-fields: ('Spelling', 'Meaning', 'Verb', 'Details', 'Dictionary entry') + Short form
+fields: ('Spelling', 'Meaning', 'Verb', 'Details', 'Dictionary entry') + Also
 lakaw   Spelling          lakáw
 lakaw   Meaning           walk; for s.t. to be going on; approaching an age, length of time; go away, de
 lakaw   Verb              Action verb: someone does it. Verb of state: it happens to someone; nobody doe
@@ -4014,7 +4020,7 @@ hibalo  Dictionary entry  Wolff, A Dictionary of Cebuano Visayan (1972), in its 
 short gloss: {'hibalo': 'know', 'pasaylo': 'forgive', 'tulo': ''}
 ```
 
-(The block strips the fields' HTML to show their text.) **Spelling** is the Handbook spelling (§3.9), shown under the word on the recognition front and the production back; a two-form front such as `manong, nong` spells both and voices the full one. **Short form** sits under it (§3.9). **Meaning** is the senses' glosses on one line, led for a verb by the word glossed by its parts. **Verb** names the kind of verb ("Action verb: someone does it", "Verb of state: it happens to someone; nobody does it") and then gives one row per affix, with its examples folded under it, as a forms table (`508614d`: as one paragraph the field was "very long and hard to read"). **Details** holds the numbered senses with an example each, who the subject is per affix, the root, related words, homographs and a short form's full form. **Dictionary entry** is the paragraph verbatim, in Wolff's own spelling, with its citation. The back shows Meaning and Verb; Details sits behind a `<details>` disclosure, and the entry behind a second one nested in it.
+(The block strips the fields' HTML to show their text.) **Spelling** is the Handbook spelling (§3.9), shown under the word on the recognition front and the production back; a two-form front such as `manong, nong` spells both and voices the full one. **Also** sits under it, holding the short-form line (§3.9). **Meaning** is the senses' glosses on one line, led for a verb by the word glossed by its parts. **Verb** names the kind of verb ("Action verb: someone does it", "Verb of state: it happens to someone; nobody does it") and then gives one row per affix, with its examples folded under it, as a forms table (`508614d`: as one paragraph the field was "very long and hard to read"). **Details** holds the numbered senses with an example each, who the subject is per affix, the root, related words, homographs and a short form's full form. **Dictionary entry** is the paragraph verbatim, in Wolff's own spelling, with its citation. The back shows Meaning and Verb; Details sits behind a `<details>` disclosure, and the entry behind a second one nested in it.
 
 Where the layers come from, by path:
 

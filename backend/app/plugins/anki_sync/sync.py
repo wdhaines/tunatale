@@ -73,6 +73,9 @@ from app.plugins.anki_sync.sync_engine import (
     AnkiSync as AnkiSync,
 )
 from app.plugins.anki_sync.sync_engine import (
+    VocabRosterError as VocabRosterError,
+)
+from app.plugins.anki_sync.sync_engine import (
     _derive_revlog_shape as _derive_revlog_shape,
 )
 from app.plugins.anki_sync.sync_engine import (
@@ -350,6 +353,11 @@ async def run_full_sync(
     # Tripwire: Anki notes that collapse to one TT guid (same text + POS) leave a
     # collocation with two candidate cards, free to alternate between them. Reports
     # only, never blocks, and runs on dry-runs too — it is a read of the collection.
+    # The one tripwire that BLOCKS: a vocab notetype missing a field TT declares
+    # (a schema migration not yet run) would have its field dropped by every mint and
+    # healed off TT by the pull. Before anything reads or writes, dry-runs included.
+    with _phase(timings, "vocab_roster"):
+        sync.check_vocab_notetype_roster()
     with _phase(timings, "guid_collisions"):
         sync.warn_if_guid_collisions()
     # Second read-only tripwire: a deck whose notes sit on single-template
@@ -527,7 +535,6 @@ def main(
     _report: dict | None = None,
 ) -> int:
     import argparse
-    import sys
 
     from app.config import settings as _default_settings
     from app.plugins.anki_sync.safety import safe_open
@@ -562,8 +569,7 @@ def main(
     try:
         model_name = _resolve_model_name(_s, _s.target_language)
     except NoMintNotetypeError as e:
-        print(f"Error: {e}", file=sys.stderr)
-        return 1
+        return _refuse(e, _report)
 
     timings: dict[str, float] = {}
     _t_total = time.perf_counter()
@@ -640,18 +646,33 @@ def main(
     except DeckNotFoundError as e:
         # A deck deleted in Anki, or a collection that is not the user's: refuse
         # rather than read an empty deck, which looks like every card was deleted.
-        print(f"Error: {e}", file=sys.stderr)
-        return 1
+        return _refuse(e, _report)
     except OrphanThresholdExceededError as e:
         # run_full_sync runs detect_and_reset_orphans on this path; its threshold
         # guard raises a plain Exception (not RuntimeError). Return non-zero so the
         # caller (peer_sync) aborts cleanly with a PeerSyncError instead of letting
         # an uncaught exception surface as a 500.
-        print(f"Error: {e}", file=sys.stderr)
-        return 1
+        return _refuse(e, _report)
+    except VocabRosterError as e:
+        # A RuntimeError, so it must be caught before the clause below, which would
+        # call it a failure to open the collection.
+        return _refuse(e, _report)
     except RuntimeError as e:
-        print(f"Error opening collection: {e}", file=sys.stderr)
-        return 1
+        return _refuse(e, _report, prefix="Error opening collection")
+
+
+def _refuse(error: Exception, report: dict | None, *, prefix: str = "Error") -> int:
+    """Print why the reconcile stopped and hand the reason to the caller's report.
+
+    peer_sync raises it in its PeerSyncError, so the Sync button says what is wrong
+    and not only "exit=1" (review of #484: the reason reached the server log alone).
+    """
+    import sys
+
+    print(f"{prefix}: {error}", file=sys.stderr)
+    if report is not None:
+        report["error"] = f"{prefix}: {error}"
+    return 1
 
 
 def _print_sync_report(create, push, pull, media, promotion, *, dry_run: bool, media_dir) -> None:

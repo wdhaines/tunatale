@@ -27,7 +27,7 @@ from app.plugins.languages.ceb import short_form_pairs
 
 
 def _line(word: str, english: str, disambig: str = "") -> str | None:
-    return dictionary_note_fields("ceb", word, english, disambig).get("Short form")
+    return dictionary_note_fields("ceb", word, english, disambig).get("Also")
 
 
 @pytest.mark.parametrize(
@@ -150,7 +150,7 @@ def test_another_spelling_is_not_called_a_short_form_anywhere_on_the_card():
     call puwede a short form of púydi. The control is naa, whose '=' pointer anáa
     confirms by listing náa as its short form."""
     puwede = dictionary_note_fields("ceb", "puwede", "can")
-    assert "Short form" not in puwede
+    assert "Also" not in puwede
     assert "Short form of" not in puwede["Details"]
     assert "Short form of <b>anâa</b>" in dictionary_note_fields("ceb", "naa", "there is")["Details"]
 

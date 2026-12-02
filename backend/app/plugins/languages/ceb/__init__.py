@@ -4,7 +4,7 @@ from functools import cache, lru_cache
 from pathlib import Path
 
 from app.cards.field_map import BackFieldSpec, NotetypeProfile
-from app.cards.vocab_notetype import CEBUANO_VOCAB, SHORT_FORM_FIELD
+from app.cards.vocab_notetype import ALSO_FIELD, CEBUANO_VOCAB
 from app.languages import LanguageConfig, register
 from app.models.language import NARRATOR_VOICE, Language
 from app.plugins.languages.ceb.a1_morphology import CEBUANO_A1_MORPHOLOGY
@@ -37,7 +37,7 @@ def _wolff_note_fields(word: str, english: str, disambig: str = "") -> dict[str,
     fields = load_lexicon().card_fields(word, english)
     layers = {} if isinstance(fields, Miss) else fields.as_note_fields()
     line = short_form_line(word, english, disambig)
-    return {**layers, SHORT_FORM_FIELD: line} if line else layers
+    return {**layers, ALSO_FIELD: line} if line else layers
 
 
 @lru_cache(maxsize=20_000)
@@ -183,7 +183,7 @@ register(
                 # on the back, the rest behind Details, the entry innermost.
                 back_fields=(
                     BackFieldSpec("Spelling", "Spelling", "headword"),
-                    BackFieldSpec(SHORT_FORM_FIELD, SHORT_FORM_FIELD, "headword"),
+                    BackFieldSpec(ALSO_FIELD, ALSO_FIELD, "headword"),
                     BackFieldSpec("Meaning", "Meaning", "summary"),
                     BackFieldSpec("Verb", "Verb", "summary"),
                     BackFieldSpec("Details", "Details", "details"),

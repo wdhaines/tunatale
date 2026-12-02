@@ -255,19 +255,19 @@ class TestShortForm:
         _note(conn, 10, Cebuano="mo", English="you (plural)")
         _note(conn, 11, Cebuano="mo", English="your; by you (one person)", DisambigKey="genitive")
         by_id = {u.note_id: u for u in plan_backfill(conn, CEBUANO_VOCAB, "ceb").updates}
-        assert by_id[10].fields["Short form"] == "short for kamó"
-        assert by_id[11].fields["Short form"] == "short for nímo"
+        assert by_id[10].fields["Also"] == "short for kamó"
+        assert by_id[11].fields["Also"] == "short for nímo"
 
     def test_a_word_wolff_cannot_settle_still_gets_its_line(self):
         """The line never waits on him: this note would otherwise be a Miss."""
         conn = _make_conn()
         _note(conn, 10, Cebuano="inday", English="zzz no such sense")
         update = next(u for u in plan_backfill(conn, CEBUANO_VOCAB, "ceb").updates if u.note_id == 10)
-        assert update.fields["Short form"] == "short form: day"
+        assert update.fields["Also"] == "short form: day"
 
     def test_a_notetype_before_the_field_is_filled_without_it(self):
         """Backfill can run between the two migrations: a field the notetype lacks is not written."""
-        before = dataclasses.replace(CEBUANO_VOCAB, short_form=False)
+        before = dataclasses.replace(CEBUANO_VOCAB, also=False)
         conn = sqlite3.connect(":memory:")
         conn.row_factory = sqlite3.Row
         conn.executescript(_SCHEMA)
@@ -276,6 +276,6 @@ class TestShortForm:
         flds = "\x1f".join(("dili", "no; not", *[""] * 10))
         conn.execute("INSERT INTO notes VALUES (1, 'g1', ?, 100, 7, '', ?, 'dili', 0, 0, '')", (MID, flds))
         plan = plan_backfill(conn, before, "ceb")
-        assert "Short form" not in plan.updates[0].fields
+        assert "Also" not in plan.updates[0].fields
         assert plan.updates[0].fields["Spelling"]
         apply_backfill(conn, plan, now_ms=NOW_MS)

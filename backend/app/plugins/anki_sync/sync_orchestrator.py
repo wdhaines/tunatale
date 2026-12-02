@@ -640,9 +640,10 @@ def peer_sync(dry_run: bool = False, *, media_fn=None, language_code: str | None
     report.held_sentence_lines = reconciled.get("held_sentence_lines", [])
     report.timings["reconcile"] = time.perf_counter() - t0
     if report.tt_push_pull_exit != 0:
+        reason = reconciled.get("error")
         raise PeerSyncError(
             f"TT sync against tt_collection failed (exit={report.tt_push_pull_exit}) — "
-            "aborting before push to avoid pushing a partially-synced collection."
+            "aborting before push to avoid pushing a partially-synced collection." + (f" {reason}" if reason else "")
         )
 
     if not dry_run:

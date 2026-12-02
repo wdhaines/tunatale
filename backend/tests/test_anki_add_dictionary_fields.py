@@ -26,9 +26,9 @@ from app.srs.anki_mirror.protobuf_wire import find_len_field
 MID = 1790361065576
 OTHER_MID = 1790000000001
 NOW_MS = 1_800_000_000_000
-# The notetype as this migration leaves it: the Short form field is the later
-# migration's (add_short_form_field, tunatale-0rlg).
-LAYERED = dataclasses.replace(CEBUANO_VOCAB, short_form=False)
+# The notetype as this migration leaves it: the Also field is the later
+# migration's (add_also_field, tunatale-fau0.1).
+LAYERED = dataclasses.replace(CEBUANO_VOCAB, also=False)
 BASE = dataclasses.replace(LAYERED, dictionary=False)
 
 # As read from the live notetype (2026-10-18).

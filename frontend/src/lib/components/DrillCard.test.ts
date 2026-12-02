@@ -1205,6 +1205,63 @@ describe("DrillCard", () => {
       });
     });
 
+    describe("the Also line (tunatale-fau0.1)", () => {
+      // The extras exactly as the review route serves them after a pull
+      // (backend/tests/test_also_field_reaches_the_card.py).
+      const sen = makeSRSItemDetail({
+        text: "sen",
+        translation: "late",
+        card_type: "vocab",
+        image_url: null,
+        extras: [{ label: "Also", html: "also: sein", tier: "headword" }],
+      });
+
+      it("sits under a Norwegian word on the recognition front", () => {
+        const { container } = render(DrillCard, {
+          item: sen,
+          direction: "recognition",
+          onRate: vi.fn(),
+        });
+        const word = container.querySelector(".prompt .main-text");
+        expect(word?.textContent).toBe("sen");
+        expect(word?.nextElementSibling?.textContent).toBe("also: sein");
+      });
+
+      it("is hidden on the production front, which must not give the word away, and under the word on its back", async () => {
+        const { findByRole, container } = render(DrillCard, {
+          item: sen,
+          direction: "production",
+          onRate: vi.fn().mockResolvedValue(undefined),
+        });
+        expect(container.textContent).not.toContain("also: sein");
+        await fireEvent.click(await findByRole("button", { name: "Show" }));
+        const word = container.querySelector(".answer .answer-text.slovene");
+        expect(word?.nextElementSibling?.textContent).toBe("also: sein");
+      });
+
+      it("keeps Cebuano's short-form line under the spelling, as before the rename", () => {
+        const item = makeSRSItemDetail({
+          text: "di",
+          translation: "not",
+          card_type: "vocab",
+          image_url: null,
+          extras: [
+            { label: "Spelling", html: "dì", tier: "headword" },
+            { label: "Also", html: "short form: dilì", tier: "headword" },
+          ],
+        });
+        const { container } = render(DrillCard, {
+          item,
+          direction: "recognition",
+          onRate: vi.fn(),
+        });
+        const lines = [...container.querySelectorAll(".prompt .headword-extra")].map(
+          (e) => e.textContent,
+        );
+        expect(lines).toEqual(["dì", "short form: dilì"]);
+      });
+    });
+
     it("renders nothing extra when the item has no extras (undefined)", async () => {
       const onRate = vi.fn().mockResolvedValue(undefined);
       const item = makeSRSItemDetail({ text: "være" });
