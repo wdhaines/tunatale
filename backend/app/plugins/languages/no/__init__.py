@@ -1,10 +1,19 @@
 """Norwegian language plugin."""
 
+from functools import lru_cache
 from pathlib import Path
 
 from app.cards.field_map import BackFieldSpec, NotetypeProfile
 from app.cards.vocab_notetype import ALSO_FIELD, NORWEGIAN_VOCAB
-from app.languages import AlignmentConfig, BuiltData, LanguageConfig, PlannerExample, register
+from app.languages import (
+    AlignmentConfig,
+    BuiltData,
+    LanguageConfig,
+    PlannerExample,
+    read_same_meaning,
+    read_spelling_pairs,
+    register,
+)
 from app.models.language import NARRATOR_VOICE, Language
 from app.plugins.languages.no.a1_morphology import NORWEGIAN_A1_MORPHOLOGY
 from app.plugins.languages.no.alignment import MODEL_ID, NORWEGIAN_VOWELS, create_aligner
@@ -23,6 +32,19 @@ from app.plugins.languages.no.noun_gender import noun_gender
 from app.plugins.languages.no.phoneme_plan import create_phoneme_planner
 from app.plugins.languages.no.preprocessor import NorwegianPreprocessor
 from app.plugins.languages.no.syllabify import syllabify_norwegian_word
+
+
+@lru_cache(maxsize=1)
+def _same_meaning() -> dict[str, tuple[str, ...]]:
+    """``same_meaning.tsv`` as word -> partners (tunatale-fau0.2)."""
+    return read_same_meaning(Path(__file__).parent / "data" / "same_meaning.tsv")
+
+
+@lru_cache(maxsize=1)
+def _spelling_variants() -> dict[str, str]:
+    """``spelling_variants.tsv`` (generated from the deck's dictionary headings) as variant -> main."""
+    return read_spelling_pairs(Path(__file__).parent / "data" / "spelling_variants.tsv")
+
 
 _style_notes = (Path(__file__).parent / "data" / "style.md").read_text(encoding="utf-8").strip()
 
@@ -148,6 +170,10 @@ register(
         multiword_traps_fn=trapped_pairs,
         slow_word_fn=slow_norwegian_word,
         variant_separator=",",
+        # Matching only (tunatale-fau0.2): no variant_pairs_fn, so the comma fronts
+        # keep the bare one-token rule ('hvis, viss' stays one word).
+        spelling_pairs_fn=_spelling_variants,
+        same_meaning_fn=_same_meaning,
         infinitive_marker="å",
         gender_articles={"Masc": "en", "Fem": "ei/en", "Neut": "et"},
         noun_gender_fn=noun_gender,

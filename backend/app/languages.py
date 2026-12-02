@@ -300,6 +300,19 @@ class LanguageConfig:
     # spellings. ``None`` (the default) keeps the bare rule, every part a single
     # token, which Norwegian relies on (its deck's pairs are not listed anywhere).
     variant_pairs_fn: Callable[[], Mapping[str, str]] | None = None
+    # Function returning the language's listed spellings, each mapped to its main
+    # spelling, for MATCHING a lesson word to a card (tunatale-fau0.2): a lesson's
+    # ``frem`` finds the ``fram`` card, Cebuano's ``hospital`` finds ``ospital``.
+    # Kept apart from ``variant_pairs_fn`` because that one also decides which
+    # comma fronts are one word, and Norwegian's ``hvis, viss`` must stay one word
+    # though ``viss`` ("certain") is another card. ``None``: no listed spellings.
+    spelling_pairs_fn: Callable[[], Mapping[str, str]] | None = None
+    # Function returning the language's same-meaning words, each mapped to its
+    # listed partners (tunatale-fau0.2): two dictionary entries with one meaning,
+    # so one picture-only production front would have two right answers. The mint
+    # suspends a new word's production card when a partner already has a live one.
+    # ``None`` (the default): the language lists none.
+    same_meaning_fn: Callable[[], Mapping[str, tuple[str, ...]]] | None = None
     # Function giving a minted vocab card's dictionary fields from its word and
     # English, keyed by Anki note field name (``vocab_notetype.DICTIONARY_FIELDS``:
     # Cebuano fills them from Wolff's dictionary, tunatale-h0q3.2). An empty
@@ -1169,6 +1182,52 @@ def card_surface_variants(code: str, text: str) -> list[str]:
     if len(parts) > 1 and all(len(p.split()) == 1 for p in parts) and _one_listed_word(code, parts):
         return parts
     return [text]
+
+
+def read_spelling_pairs(path: Path) -> dict[str, str]:
+    """A ``variant<TAB>main<TAB>...`` table as variant -> main, casefolded.
+
+    Comment lines (``#``) and the ``variant`` header row are skipped.
+    """
+    pairs = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#") or line.startswith("variant\t"):
+            continue
+        variant, main = line.split("\t")[:2]
+        pairs[variant.strip().casefold()] = main.strip().casefold()
+    return pairs
+
+
+def spelling_main(code: str, word: str) -> str:
+    """*word*'s main spelling when *code* lists it as a variant, else *word* casefolded.
+
+    A lesson's word looks for its card under this spelling first, so a listed
+    variant (``frem``, ``sein``) finds the main card (``fram``, ``sen``) even when
+    the variant has a card of its own, suspended at the merge (tunatale-fau0.2).
+    """
+    key = word.casefold()
+    pairs_fn = _facet(code, "spelling_pairs_fn", None)
+    if pairs_fn is None:
+        return key
+    return pairs_fn().get(key, key)
+
+
+def read_same_meaning(path: Path) -> dict[str, tuple[str, ...]]:
+    """A ``kept<TAB>other<TAB>note`` table as word -> partners, both ways, casefolded."""
+    partners: dict[str, list[str]] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#") or line.startswith("kept\t"):
+            continue
+        kept, other = (w.strip().casefold() for w in line.split("\t")[:2])
+        partners.setdefault(kept, []).append(other)
+        partners.setdefault(other, []).append(kept)
+    return {word: tuple(found) for word, found in partners.items()}
+
+
+def same_meaning_partners(code: str, word: str) -> tuple[str, ...]:
+    """The words *code* lists as meaning the same as *word*; ``()`` when none."""
+    fn = _facet(code, "same_meaning_fn", None)
+    return tuple(fn().get(word.casefold(), ())) if fn is not None else ()
 
 
 def _one_listed_word(code: str, parts: list[str]) -> bool:

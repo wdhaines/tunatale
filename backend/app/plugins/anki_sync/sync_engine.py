@@ -24,6 +24,7 @@ from app.cards.media.vocab_media import image_filename as _image_filename
 from app.cards.media.vocab_media import image_no_other_card_holds as _image_no_other_card_holds
 from app.cards.media.vocab_media import store_tt_media as _store_tt_media
 from app.cards.sentence_notetype import NAME as SENTENCE_NOTETYPE
+from app.cards.vocab_notetype import ALSO_FIELD
 from app.common.guid import compute_guid
 from app.config import settings
 from app.languages import (
@@ -110,6 +111,11 @@ PRODUCTION_SCAN_LIMIT = 200
 #: 7.2%, Norwegian 99.4% before its migration — so this is a wide gap, not a
 #: tuned knob. See ``AnkiSync.warn_if_recognition_only_deck``.
 RECOGNITION_ONLY_WARN_SHARE = 0.5
+
+
+def _also_line(extras) -> str | None:
+    """The card's Also line from its extras (the line under the word), or None when it has none."""
+    return next((f.html for f in extras if f.label == ALSO_FIELD), None)
 
 
 def _anki_moved(ds: DirectionState, anki_state: dict | None) -> bool:
@@ -1710,6 +1716,10 @@ class AnkiSync:
                 if "source_sentence" in dirty_set and "source_sentence" in by_role:
                     # Vocab example sentence lives in the Anki "Note" field.
                     fields[by_role["source_sentence"]] = item.syntactic_unit.source_sentence or ""
+                if "also" in dirty_set and "also" in by_role:
+                    # A same-meaning partner was minted after this note (tunatale-fau0.2):
+                    # the line under the word names it.
+                    fields[by_role["also"]] = _also_line(item.syntactic_unit.extras) or ""
                 if "image" in dirty_set and "image" in by_role:
                     # A TT-side image swap or removal. Write the Anki note's Image
                     # field so the media-refresh collapse (which runs LATER in
@@ -1732,7 +1742,9 @@ class AnkiSync:
                     fields[by_role["audio"]] = f"[sound:{audio}]" if audio else ""
                     if audio and not dry_run:
                         _copy_tt_media_to_anki(self._writer, audio)
-                unwritable = dirty_set & ({"text", "translation", "source_sentence", "image", "audio"} - by_role.keys())
+                unwritable = dirty_set & (
+                    {"text", "translation", "source_sentence", "image", "audio", "also"} - by_role.keys()
+                )
                 if unwritable:
                     _log.warning(
                         "PUSH_FIELD_DROPPED nid=%d roles=%s — the note's notetype has no field for them",
@@ -2700,8 +2712,12 @@ class AnkiSync:
             # A language with a dictionary adds its layers (Cebuano: Wolff,
             # tunatale-h0q3.2). Fields the notetype lacks are dropped by
             # create_note, so this is safe before the notetype is migrated.
+            # The card's own Also line wins over the dictionary's: it carries what TT
+            # added at creation, such as a same-meaning partner (tunatale-fau0.2).
+            also_line = _also_line(item.syntactic_unit.extras)
             fields = {
                 **dictionary_note_fields(self._language_code, word, english, item.syntactic_unit.disambig_key or ""),
+                **({ALSO_FIELD: also_line} if also_line is not None else {}),
                 mint_l2_field: word,
                 "English": english,
                 "Audio": audio_tag,
