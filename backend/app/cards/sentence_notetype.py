@@ -105,6 +105,14 @@ CSS = (
 .tt-who { font-size: 13px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .tt-you .tt-who { color: var(--accent); }
 .tt-you .tt-who::after { content: " · you"; }
+.tt-who:empty { display: none; }
+.tt-card:has(.tt-same) .tt-them { align-items: flex-end; }
+.tt-card:has(.tt-same) .tt-them .tt-bubble { background: var(--you); border-radius: 18px 18px 4px 18px; }
+.tt-card:has(.tt-same) .tt-them .tt-who { color: var(--accent); }
+.tt-card:has(.tt-same) .tt-them .tt-who::after { content: " · you"; }
+.tt-card:has(.tt-same) .tt-you .tt-who { display: none; }
+.tt-card:has(.tt-same) .tt-turn + .tt-turn { margin-top: -12px; }
+.tt-fold summary .tt-same { display: contents; }
 .tt-bubble { display: flex; align-items: center; gap: 12px; max-width: 88%; padding: 10px 16px; box-sizing: border-box; font-size: 20px; }
 .tt-them .tt-bubble { background: var(--them); border-radius: 18px 18px 18px 4px; }
 .tt-you .tt-bubble { background: var(--you); border-radius: 18px 18px 4px 18px; font-size: 22px; }

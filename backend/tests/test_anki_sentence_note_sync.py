@@ -524,6 +524,52 @@ class TestPush:
         assert _notes(anki_conn) == before
         assert db.get_dirty_fields(ba) == "card_data"
 
+    async def test_a_note_minted_before_the_same_speaker_mark_gets_it_once_flagged(self, no_tts):
+        """h0q3.80's live route: the 27 notes minted without ``.tt-same`` are rebuilt only when a row is
+        flagged (``scripts/flag_same_speaker_lines.py``). The script flags the same-speaker line and not
+        the other one (control), and the push writes the mark."""
+        from scripts.flag_same_speaker_lines import same_speaker_lines
+
+        own = SentenceCard(
+            lesson_id="x-1",
+            line_index=2,
+            speaker="Pedro",
+            text="Mouli na ko.",
+            spoken="Mouli na ko.",
+            english="I'm going home now.",
+            glosses=(),
+            cue=Cue(speaker="Pedro", text="Gikapoy na ko.", spoken="Gikapoy na ko.", english="I'm tired now."),
+        )
+        other = SentenceCard(
+            **{
+                **own.__dict__,
+                "line_index": 3,
+                "text": "Sige.",
+                "spoken": "Sige.",
+                "cue": Cue(speaker="Rosa", text="Uli na.", spoken="Uli na.", english="Go home."),
+            }
+        )
+        db = SRSDatabase(":memory:")
+        mine, theirs = _add(db, own), _add(db, other)
+        anki_conn = _conn()
+        await _mint(db, anki_conn)
+        mine_note = db.get_collocation_by_guid(mine).anki_note_id
+        # As minted before h0q3.80: the cue's name plain.
+        flds = anki_conn.execute("SELECT flds FROM notes WHERE id = ?", (mine_note,)).fetchone()[0].split("\x1f")
+        assert flds[2] == '<span class="tt-same">Pedro</span>'
+        flds[2] = "Pedro"
+        anki_conn.execute("UPDATE notes SET flds = ?, usn = 0 WHERE id = ?", ("\x1f".join(flds), mine_note))
+
+        flagged = same_speaker_lines(db)
+        assert list(flagged.values()) == [mine]
+        db.add_dirty_field(mine, "card_data")
+        report = _push(db, anki_conn)
+
+        assert report.notes_pushed == 1
+        after = anki_conn.execute("SELECT flds, usn FROM notes WHERE id = ?", (mine_note,)).fetchone()
+        assert after[0].split("\x1f")[2] == '<span class="tt-same">Pedro</span>' and after[1] == -1
+        assert db.get_dirty_fields(theirs) == ""
+
 
 class TestWriter:
     """The writer's refusals: each is a state the engine guards against, so it is reached only here."""

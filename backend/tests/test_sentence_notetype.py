@@ -87,6 +87,26 @@ class TestCss:
         """An opener has no glosses and no cue: its fold-out area renders empty (seen 2026-11-09)."""
         assert ".tt-folds:empty { display: none; }" in CSS
 
+    def test_an_empty_name_draws_no_label(self):
+        """A drill note has no speaker: the label must not print a bare " · you" (h0q3.80).
+        The template puts nothing between the tags, so ``:empty`` matches (pinned in
+        ``test_parity_sentence_notetype.py``)."""
+        assert ".tt-who:empty { display: none; }" in CSS
+
+    def test_one_speakers_two_lines_sit_on_one_side_named_once(self):
+        """Owner option A, 2026-12-01 (h0q3.80): the cue moves to the answer's side in its
+        colour, takes the " · you", and the answer's own label goes."""
+        assert ".tt-card:has(.tt-same) .tt-them { align-items: flex-end; }" in CSS
+        assert ".tt-card:has(.tt-same) .tt-them .tt-bubble { background: var(--you);" in CSS
+        assert '.tt-card:has(.tt-same) .tt-them .tt-who::after { content: " · you"; }' in CSS
+        assert ".tt-card:has(.tt-same) .tt-you .tt-who { display: none; }" in CSS
+
+    def test_the_marked_name_reads_as_one_phrase_in_the_fold_out_title(self):
+        """The fold-out's summary is a space-between flex row: a ``<span>`` in it is its own flex
+        item, which spread "What", the name and "said" across the row (seen on a live row's
+        render, h0q3.80). ``display: contents`` keeps the name in the text run."""
+        assert ".tt-fold summary .tt-same { display: contents; }" in CSS
+
     def test_night_mode_under_both_class_names(self):
         assert ".nightMode .tt-card" in CSS
         assert ".night_mode .tt-card" in CSS

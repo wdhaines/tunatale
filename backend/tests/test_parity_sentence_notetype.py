@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+from dataclasses import replace
 
 import pytest
 
@@ -94,3 +95,51 @@ def test_one_note_renders_a_sibling_card_per_cloze(synthetic_collection: Synthet
         blank_front
     )
     assert "Nâa" in blank_front and "Místir Abáya?" in blank_front
+
+
+@pytest.mark.oracle
+def test_labels_render_as_the_css_reads_them(synthetic_collection: SyntheticCollection) -> None:
+    """h0q3.80: what the label CSS keys on, as Anki renders it.
+
+    - A note with no speaker (every drill note) renders its label with nothing in it,
+      so ``.tt-who:empty`` hides it and no bare " · you" prints. One space from the
+      template, or from Anki, would defeat ``:empty`` and the stray dot would stay.
+    - A cue by the answer's own speaker carries ``.tt-same`` inside the cue's label on
+      both sides, which is what ``.tt-card:has(.tt-same)`` moves to the answer's side.
+    - Control: a cue by someone else carries no marker.
+
+    Invented lines. Not covered: the layout itself in AnkiDroid's WebView (the owner's phone).
+    """
+    own = SentenceCard(
+        lesson_id="x-1",
+        line_index=2,
+        speaker="Pedro",
+        text="Mouli na ko.",
+        spoken="Mouli na ko.",
+        english="I'm going home now.",
+        glosses=(),
+        cue=Cue(speaker="Pedro", text="Gikapoy na ko.", spoken="Gikapoy na ko.", english="I'm tired now."),
+    )
+    other = replace(own, line_index=3, text="Sige lang.", spoken="Sige lang.", cue=replace(own.cue, speaker="Rosa"))
+    nobody = replace(own, line_index=4, speaker="", text="Diri ko.", spoken="Diri ko.", cue=None)
+    notes = {}
+    for i, card in enumerate((own, other, nobody)):
+        fields = sentence_note_fields([card], cue_audio=None, answer_audio=None, source="x")
+        synthetic_collection.add_note(NOTE_ID + i, f"label-guid-{i}", fields, mid=NOW_MS)
+        notes[card.line_index] = fields[0]
+    synthetic_collection.save()
+    with sqlite3.connect(synthetic_collection.path) as conn:
+        assert add_sentence_notetype(conn, now_ms=NOW_MS) == "created"
+
+    raw = run_oracle(synthetic_collection.path, [{"op": "check_database"}, {"op": "render_cards"}]).raw()
+    assert raw["check_database_0"]["ok"], raw["check_database_0"]["report"]
+    cards = raw["render_cards_1"]
+
+    for side in ("question", "answer"):
+        mine = cards[f"{notes[2]}/0"][side]
+        assert '<div class="tt-who"><span class="tt-same">Pedro</span></div>' in mine, mine
+        assert '<div class="tt-who">Pedro</div>' in mine, mine  # the answer's own label, which the CSS hides
+        theirs = cards[f"{notes[3]}/0"][side]
+        assert "tt-same" not in theirs and '<div class="tt-who">Rosa</div>' in theirs, theirs
+        none = cards[f"{notes[4]}/0"][side]
+        assert '<div class="tt-who"></div>' in none, none
