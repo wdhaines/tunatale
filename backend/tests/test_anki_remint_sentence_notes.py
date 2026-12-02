@@ -656,7 +656,7 @@ class TestDrillRows:
         from tests.test_drill_card import DRILLS
         from tests.test_lesson_drill_cards import _cards
 
-        minted = mint_lesson_cards(world.db, LANG, _cards(), drills=DRILLS)
+        minted = mint_lesson_cards(world.db, LANG, {"cards": _cards(), "drills": DRILLS})
         return minted[0][0]
 
     def test_a_dry_run_beside_a_drill_row_plans_the_line_and_leaves_the_drill(self, world, capsys):

@@ -58,7 +58,9 @@ def _deck():
 
 
 def _mint_rows(db: SRSDatabase) -> dict[str, int]:
-    return {card.unit.disambig_key: cid for cid, card in mint_lesson_cards(db, LANG, _cards(), drills=DRILLS)}
+    return {
+        card.unit.disambig_key: cid for cid, card in mint_lesson_cards(db, LANG, {"cards": _cards(), "drills": DRILLS})
+    }
 
 
 async def _create(db: SRSDatabase, anki, *, descending: bool) -> None:

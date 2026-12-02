@@ -123,9 +123,8 @@ def _lesson_cards(db, lesson, plan: _ListenPlan, content_id: str) -> dict[int, _
     cards: dict[int, _LessonCard] = {cid: _LessonCard(cid, "word", item) for cid, (_, item) in plan.word_cards.items()}
     cards.update({cid: _LessonCard(cid, "phrase", item) for cid, (_, item) in plan.phrase_cards.items()})
     story = lesson.generation_metadata.get("story") or {}
-    course_list = story.get("cards")
     lines: dict[str, None] = {}
-    for card in lesson_cards(course_list, story.get("drills", [])) if course_list else []:
+    for card in lesson_cards(story):
         made = sentence_card(card.unit)
         if made is not None:
             lines.setdefault(made.line_key, None)
@@ -520,7 +519,7 @@ def _apply_sentence_rows(db, lesson, content_id: str, edits, glosses) -> tuple:
     if not mined.made:
         return mined, []
     story = lesson.generation_metadata["story"]
-    listed = lesson_card_rows(db, story["cards"], story.get("drills", [])) if story.get("cards") else []
+    listed = lesson_card_rows(db, story)
     return mined, listed + mined.voice
 
 

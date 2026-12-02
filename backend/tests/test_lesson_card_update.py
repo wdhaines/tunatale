@@ -75,18 +75,18 @@ def _sentence(row: dict):
 class TestUnchanged:
     def test_u7_the_same_list_again_writes_nothing(self, caplog):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         before = _rows(db)
         with caplog.at_level(logging.INFO):
-            assert mint_lesson_cards(db, LANG, _sentence_cards()) == []
+            assert mint_lesson_cards(db, LANG, {"cards": _sentence_cards()}) == []
         assert _rows(db) == before
         assert "LESSON_CARD_UPDATED" not in caplog.text
 
     def test_u7_the_same_drills_again_write_nothing(self):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _drill_cards(), drills=DRILLS)
+        mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": DRILLS})
         before = _rows(db)
-        assert mint_lesson_cards(db, LANG, _drill_cards(), drills=DRILLS) == []
+        assert mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": DRILLS}) == []
         assert _rows(db) == before
 
 
@@ -104,11 +104,13 @@ def _drills(**sub_changes) -> list[dict]:
 class TestDrillCorrected:
     def test_e1_a_corrected_model_updates_the_one_row_and_keeps_its_guid(self, caplog):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _drill_cards(), drills=DRILLS)
+        mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": DRILLS})
         before = _by_key(db)[SUB]
 
         with caplog.at_level(logging.INFO):
-            assert mint_lesson_cards(db, LANG, _drill_cards(), drills=_drills(model="Han er her nå.")) == []
+            assert (
+                mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": _drills(model="Han er her nå.")}) == []
+            )
 
         rows = [r for r in _rows(db) if r["disambig_key"] == SUB]
         assert len(rows) == 1
@@ -124,10 +126,10 @@ class TestDrillCorrected:
 
     def test_a_corrected_step_answer_reaches_the_row(self):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _drill_cards(), drills=DRILLS)
+        mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": DRILLS})
         steps = copy.deepcopy(DRILLS[0]["steps"])
         steps[0]["answer"] = "Hun er her nå."
-        mint_lesson_cards(db, LANG, _drill_cards(), drills=_drills(steps=steps))
+        mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": _drills(steps=steps)})
         from app.srs.drill_card import DrillCard
 
         assert DrillCard.from_json(_by_key(db)[SUB]["card_data"]).view(0).answer == "Hun er her nå."
@@ -135,18 +137,20 @@ class TestDrillCorrected:
     def test_an_unlinked_drill_row_is_not_flagged(self):
         """Unlinked: the next sync mints from the corrected card_data; nothing to flag (A4)."""
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _drill_cards(), drills=DRILLS)
-        mint_lesson_cards(db, LANG, _drill_cards(), drills=_drills(model="Han er her nå."))
+        mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": DRILLS})
+        mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": _drills(model="Han er her nå.")})
         assert (_by_key(db)[SUB]["dirty_fields"] or "") == ""
 
     def test_e13_a_drill_that_loses_its_last_step_drops_that_steps_clips(self):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _drill_cards(), drills=DRILLS)
+        mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": DRILLS})
         cid = _by_key(db)[SUB]["id"]
         for kind in ("drill_model", "drill_cue_0", "drill_answer_0", "drill_cue_3", "drill_answer_3"):
             db.add_media(cid, kind, f"{kind}.mp3", f"media/{kind}.mp3", f"{kind}.mp3", "x", 1)
 
-        mint_lesson_cards(db, LANG, _drill_cards(), drills=_drills(steps=copy.deepcopy(DRILLS[0]["steps"][:3])))
+        mint_lesson_cards(
+            db, LANG, {"cards": _drill_cards(), "drills": _drills(steps=copy.deepcopy(DRILLS[0]["steps"][:3]))}
+        )
 
         card = drill_card(db.get_collocation_by_id(cid)[1].syntactic_unit)
         assert len(card.steps) == 3
@@ -159,24 +163,24 @@ class TestDrillCorrected:
 
     def test_a_clip_whose_text_changed_is_dropped(self):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _drill_cards(), drills=DRILLS)
+        mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": DRILLS})
         cid = _by_key(db)[SUB]["id"]
         for kind in ("drill_model", "drill_cue_0"):
             db.add_media(cid, kind, f"{kind}.mp3", f"media/{kind}.mp3", f"{kind}.mp3", "x", 1)
-        mint_lesson_cards(db, LANG, _drill_cards(), drills=_drills(model="Han er her nå."))
+        mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": _drills(model="Han er her nå.")})
         assert not db.has_media_row(cid, "drill_model")
         assert db.has_media_row(cid, "drill_cue_0")
 
     def test_e14_a_question_and_answer_drill_that_loses_its_last_step_orphans_that_row(self, caplog):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _drill_cards(), drills=DRILLS)
+        mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": DRILLS})
         before = _by_key(db)
         qa = copy.deepcopy(DRILLS)
         qa[3]["steps"] = qa[3]["steps"][:2]
         qa[3]["steps"][0]["answer"] = "Han er her nå."
 
         with caplog.at_level(logging.INFO):
-            mint_lesson_cards(db, LANG, _drill_cards(), drills=qa)
+            mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": qa})
 
         after = _by_key(db)
         assert after["sent:test-01:drill-4:3"] == before["sent:test-01:drill-4:3"]
@@ -191,19 +195,19 @@ class TestDrillCorrected:
 
     def test_an_unreadable_drill_row_holds_its_key(self, caplog):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _drill_cards(), drills=DRILLS)
+        mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": DRILLS})
         with db._get_conn() as conn:
             conn.execute("UPDATE collocations SET card_data = '{}' WHERE disambig_key = ?", (SUB,))
             conn.commit()
         before = _rows(db)
         with caplog.at_level(logging.INFO):
-            mint_lesson_cards(db, LANG, _drill_cards(), drills=_drills(model="Han er her nå."))
+            mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": _drills(model="Han er her nå.")})
         assert _rows(db) == before
         assert f"LESSON_LINE_UPDATE_HELD line={SUB} reason=the row's card_data is not a drill card" in caplog.text
 
     def test_a_drill_key_already_duplicated_is_left_alone(self, caplog):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _drill_cards(), drills=DRILLS)
+        mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": DRILLS})
         with db._get_conn() as conn:
             conn.execute("CREATE TEMP TABLE dup AS SELECT * FROM collocations WHERE disambig_key = ?", (SUB,))
             conn.execute("UPDATE dup SET id = NULL, guid = 'dup', text = text || ' (old)'")
@@ -211,7 +215,7 @@ class TestDrillCorrected:
             conn.commit()
         before = _rows(db)
         with caplog.at_level(logging.INFO):
-            mint_lesson_cards(db, LANG, _drill_cards(), drills=_drills(model="Han er her nå."))
+            mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": _drills(model="Han er her nå.")})
         assert _rows(db) == before
         assert f"LESSON_LINE_UPDATE_HELD line={SUB}" in caplog.text
 
@@ -224,9 +228,9 @@ class TestDrillCorrected:
 class TestSentenceCorrected:
     def test_a2_an_english_correction_reaches_every_row_of_the_line(self):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         before = _by_key(db)
-        mint_lesson_cards(db, LANG, _line2(_sentence_cards(), english="Hi, how is it going?"))
+        mint_lesson_cards(db, LANG, {"cards": _line2(_sentence_cards(), english="Hi, how is it going?")})
         after = _by_key(db)
         for key in (LINE2, "sent:test-01:2:13-16"):
             assert after[key]["translation"] == "Hi, how is it going?"
@@ -237,11 +241,11 @@ class TestSentenceCorrected:
 
     def test_e6_a_word_before_a_blank_corrected_moves_the_blank_with_it(self):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         before = _by_key(db)
         old_blank = before["sent:test-01:2:13-16"]
 
-        mint_lesson_cards(db, LANG, _line2(_sentence_cards(), text="Hei du, hvordan går det?"))
+        mint_lesson_cards(db, LANG, {"cards": _line2(_sentence_cards(), text="Hei du, hvordan går det?")})
 
         after = _by_key(db)
         assert len(_rows(db)) == len(before)
@@ -256,10 +260,10 @@ class TestSentenceCorrected:
 
     def test_e7_a_mined_blank_is_re_anchored(self):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         mined = add_blank(db, LANG, LINE2, (17, 20), "it")  # "det"
 
-        mint_lesson_cards(db, LANG, _line2(_sentence_cards(), text="Hei du, hvordan går det?"))
+        mint_lesson_cards(db, LANG, {"cards": _line2(_sentence_cards(), text="Hei du, hvordan går det?")})
 
         row = next(r for r in _rows(db) if r["id"] == mined)
         card = _sentence(row)
@@ -270,13 +274,17 @@ class TestSentenceCorrected:
 
     def test_e8_the_blanked_word_itself_corrected_keeps_its_row(self):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         old = _by_key(db)["sent:test-01:2:13-16"]
 
         mint_lesson_cards(
             db,
             LANG,
-            _line2(_sentence_cards(), text="Hei, hvordan står det?", blanks=[{"form": "står", "gloss": "stands"}]),
+            {
+                "cards": _line2(
+                    _sentence_cards(), text="Hei, hvordan står det?", blanks=[{"form": "står", "gloss": "stands"}]
+                )
+            },
         )
 
         row = next(r for r in _rows(db) if r["id"] == old["id"])
@@ -288,7 +296,7 @@ class TestSentenceCorrected:
 
     def test_e9_a_mined_blank_whose_word_is_gone_holds_the_line(self, caplog):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         add_blank(db, LANG, LINE2, (17, 20), "it")  # "det"
         before = _rows(db)
         cards = _line2(_sentence_cards(), text="Hei, hvordan går du?")
@@ -296,7 +304,7 @@ class TestSentenceCorrected:
         line3["english"] = "Good, thanks, and you?"
 
         with caplog.at_level(logging.INFO):
-            assert mint_lesson_cards(db, LANG, cards) == []
+            assert mint_lesson_cards(db, LANG, {"cards": cards}) == []
 
         line2_before = [r for r in before if r["sibling_group"] == LINE2]
         line2_after = [r for r in _rows(db) if r["sibling_group"] == LINE2]
@@ -307,23 +315,23 @@ class TestSentenceCorrected:
 
     def test_a_list_blank_with_no_counterpart_holds_the_line(self, caplog):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         before = _rows(db)
         cards = _line2(_sentence_cards(), blanks=[])  # the blank dropped from the list
         with caplog.at_level(logging.INFO):
-            mint_lesson_cards(db, LANG, cards)
+            mint_lesson_cards(db, LANG, {"cards": cards})
         assert _rows(db) == before
         assert f"LESSON_LINE_UPDATE_HELD line={LINE2}" in caplog.text
 
     def test_a_new_blank_in_the_list_is_minted_after_the_update(self):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         cards = _line2(
             _sentence_cards(),
             english="Hi, how is it going?",
             blanks=[{"form": "går", "gloss": "_goes_ (å gå)"}, {"form": "det", "gloss": "it"}],
         )
-        minted = mint_lesson_cards(db, LANG, cards)
+        minted = mint_lesson_cards(db, LANG, {"cards": cards})
         assert [c.unit.disambig_key for _, c in minted] == ["sent:test-01:2:17-20"]
         new = _by_key(db)["sent:test-01:2:17-20"]
         assert new["translation"] == "Hi, how is it going?"
@@ -332,55 +340,57 @@ class TestSentenceCorrected:
     def test_a_legacy_row_holds_its_line(self, caplog):
         """A sent: row with no sibling group is on the old one-note-per-card shape: not a line the update can see."""
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         with db._get_conn() as conn:
             conn.execute("UPDATE collocations SET sibling_group = NULL WHERE disambig_key = ?", (LINE2,))
             conn.commit()
         before = _rows(db)
         with caplog.at_level(logging.INFO):
-            assert mint_lesson_cards(db, LANG, _line2(_sentence_cards(), english="Hi, how is it going?")) == []
+            assert (
+                mint_lesson_cards(db, LANG, {"cards": _line2(_sentence_cards(), english="Hi, how is it going?")}) == []
+            )
         assert _rows(db) == before
         assert f"LESSON_LINE_UPDATE_HELD line={LINE2}" in caplog.text
 
     def test_a_line_with_an_unreadable_row_is_held(self, caplog):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         with db._get_conn() as conn:
             conn.execute("UPDATE collocations SET card_data = '{}' WHERE disambig_key = ?", (LINE2,))
             conn.commit()
         before = _rows(db)
         with caplog.at_level(logging.INFO):
-            mint_lesson_cards(db, LANG, _line2(_sentence_cards(), english="Hi, how is it going?"))
+            mint_lesson_cards(db, LANG, {"cards": _line2(_sentence_cards(), english="Hi, how is it going?")})
         assert _rows(db) == before
         assert f"LESSON_LINE_UPDATE_HELD line={LINE2} reason=a row of the line is not a sentence card" in caplog.text
 
     def test_e10_a_line_partly_linked_is_held(self, caplog):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         whole = _by_key(db)[LINE2]
         with db._get_conn() as conn:
             conn.execute("UPDATE collocations SET anki_note_id = 77 WHERE id = ?", (whole["id"],))
             conn.commit()
         before = _rows(db)
         with caplog.at_level(logging.INFO):
-            mint_lesson_cards(db, LANG, _line2(_sentence_cards(), english="Hi, how is it going?"))
+            mint_lesson_cards(db, LANG, {"cards": _line2(_sentence_cards(), english="Hi, how is it going?")})
         assert _rows(db) == before
         assert f"LESSON_LINE_UPDATE_HELD line={LINE2}" in caplog.text
 
     def test_a_linked_line_is_flagged_for_the_push(self):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         with db._get_conn() as conn:
             conn.execute("UPDATE collocations SET anki_note_id = 77 WHERE sibling_group = ?", (LINE2,))
             conn.commit()
-        mint_lesson_cards(db, LANG, _line2(_sentence_cards(), english="Hi, how is it going?"))
+        mint_lesson_cards(db, LANG, {"cards": _line2(_sentence_cards(), english="Hi, how is it going?")})
         for r in _rows(db):
             if r["sibling_group"] == LINE2:
                 assert "card_data" in (r["dirty_fields"] or "").split(",")
 
     def test_a_spoken_correction_drops_the_lines_answer_take_on_every_row(self):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         mined = add_blank(db, LANG, LINE2, (17, 20), "it")
         ids = [r["id"] for r in _rows(db) if r["sibling_group"] == LINE2]
         for cid in ids:
@@ -388,7 +398,7 @@ class TestSentenceCorrected:
             db.add_media(cid, "audio_cue", "c.mp3", "media/c.mp3", "c.mp3", "x", 1)
         assert mined in ids
 
-        mint_lesson_cards(db, LANG, _line2(_sentence_cards(), spoken="Hei, hvordan gaar det?"))
+        mint_lesson_cards(db, LANG, {"cards": _line2(_sentence_cards(), spoken="Hei, hvordan gaar det?")})
 
         for cid in ids:
             assert not db.has_media_row(cid, "audio_tts_sentence")
@@ -396,22 +406,22 @@ class TestSentenceCorrected:
 
     def test_an_english_only_correction_keeps_the_takes(self):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         cid = _by_key(db)[LINE2]["id"]
         db.add_media(cid, "audio_tts_sentence", "a.mp3", "media/a.mp3", "a.mp3", "x", 1)
-        mint_lesson_cards(db, LANG, _line2(_sentence_cards(), english="Hi, how is it going?"))
+        mint_lesson_cards(db, LANG, {"cards": _line2(_sentence_cards(), english="Hi, how is it going?")})
         assert db.has_media_row(cid, "audio_tts_sentence")
 
     def test_a_cue_correction_drops_the_cue_take(self):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         cid = _by_key(db)[LINE2]["id"]
         db.add_media(cid, "audio_tts_sentence", "a.mp3", "media/a.mp3", "a.mp3", "x", 1)
         db.add_media(cid, "audio_cue", "c.mp3", "media/c.mp3", "c.mp3", "x", 1)
         cards = _sentence_cards()
         item = next(i for i in cards["items"] if i.get("line") == 2)
         item["cue"]["spoken"] = "Hei hei!"
-        mint_lesson_cards(db, LANG, cards)
+        mint_lesson_cards(db, LANG, {"cards": cards})
         assert not db.has_media_row(cid, "audio_cue")
         assert db.has_media_row(cid, "audio_tts_sentence")
 
@@ -419,7 +429,7 @@ class TestSentenceCorrected:
 def test_a_sentence_card_parses_from_its_row():
     """Guard for the helper above: the row's card_data is a sentence card."""
     db = SRSDatabase(":memory:")
-    mint_lesson_cards(db, LANG, _sentence_cards())
+    mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
     assert sentence_card(db.get_collocation_by_id(_by_key(db)[LINE2]["id"])[1].syntactic_unit) is not None
 
 
@@ -465,7 +475,9 @@ def _write_takes(lesson, cache) -> None:
 def _attach(db, cards, lesson, cache, media, voice_map) -> None:
     from app.srs.lesson_card_mint import attach_lesson_card_audio, lesson_card_rows
 
-    attach_lesson_card_audio(db, lesson_card_rows(db, cards), lesson, voice_map, cache_dir=cache, media_dir=media)
+    attach_lesson_card_audio(
+        db, lesson_card_rows(db, {"cards": cards}), lesson, voice_map, cache_dir=cache, media_dir=media
+    )
 
 
 NEW_SPOKEN = "Hei, hvordan gar det naa?"
@@ -476,7 +488,7 @@ class TestTakes:
         db = SRSDatabase(":memory:")
         cache, media = tmp_path / "cache", tmp_path / "media"
         media.mkdir()
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         mined = add_blank(db, LANG, LINE2, (17, 20), "it")
         _attach(db, _sentence_cards(), _lesson(cache), cache, media, language_no.tts_voice_map)
         return db, cache, media, mined
@@ -494,7 +506,7 @@ class TestTakes:
         cue = db.get_media_filename(ids[0], "audio_cue")
         cards = _line2(_sentence_cards(), spoken=NEW_SPOKEN)
 
-        mint_lesson_cards(db, LANG, cards)
+        mint_lesson_cards(db, LANG, {"cards": cards})
         _attach(db, cards, _lesson(cache, NEW_SPOKEN), cache, media, language_no.tts_voice_map)
 
         for cid in ids:
@@ -515,7 +527,7 @@ class TestTakes:
         db, cache, media, _mined = self._setup(tmp_path, language_no)
         whole = _by_key(db)[LINE2]["id"]
         cards = _line2(_sentence_cards(), spoken=NEW_SPOKEN)
-        mint_lesson_cards(db, LANG, cards)
+        mint_lesson_cards(db, LANG, {"cards": cards})
 
         with caplog.at_level(logging.INFO):
             _attach(db, cards, _lesson(cache), cache, media, language_no.tts_voice_map)  # not rendered yet
@@ -530,9 +542,11 @@ class TestTakes:
         from app.srs.lesson_card_mint import lesson_card_rows
 
         db = SRSDatabase(":memory:")
-        minted = mint_lesson_cards(db, LANG, _sentence_cards())
+        minted = mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         sentence_rows = [(cid, c) for cid, c in minted if c.unit.disambig_key]
-        assert [cid for cid, _ in lesson_card_rows(db, _sentence_cards())] == [cid for cid, _ in sentence_rows]
+        assert [cid for cid, _ in lesson_card_rows(db, {"cards": _sentence_cards()})] == [
+            cid for cid, _ in sentence_rows
+        ]
 
 
 class TestListenAttachesEveryLessonRow:
@@ -591,7 +605,7 @@ def _card_id(db, cid) -> int:
 class TestThroughSync:
     async def test_e2_e5_a_corrected_step_reaches_its_note_and_a_second_sync_writes_nothing(self, no_tts):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _drill_cards(), drills=DRILLS)
+        mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": DRILLS})
         anki = _conn()
         await _sync(db, anki)
         cid = _by_key(db)[SUB]["id"]
@@ -600,7 +614,7 @@ class TestThroughSync:
         steps = copy.deepcopy(DRILLS[0]["steps"])
         steps[0]["answer"] = "Hun er her nå."
 
-        mint_lesson_cards(db, LANG, _drill_cards(), drills=_drills(steps=steps))
+        mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": _drills(steps=steps)})
         await _sync(db, anki)
 
         note = _note(anki, db, cid)
@@ -617,14 +631,14 @@ class TestThroughSync:
 
     async def test_e3_a_corrected_line_reaches_its_note_with_no_hold(self, no_tts, caplog):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         anki = _conn()
         await _sync(db, anki)
         whole = _by_key(db)[LINE2]["id"]
         nid = _row(db, whole).anki_note_id
 
         with caplog.at_level(logging.INFO):
-            mint_lesson_cards(db, LANG, _line2(_sentence_cards(), english="Hi, how is it going?"))
+            mint_lesson_cards(db, LANG, {"cards": _line2(_sentence_cards(), english="Hi, how is it going?")})
             await _sync(db, anki)
 
         assert [r["disambig_key"] for r in _rows(db)].count(LINE2) == 1
@@ -637,14 +651,14 @@ class TestThroughSync:
 
     async def test_e6_a_moved_blank_keeps_its_card_and_blanks_the_same_word(self, no_tts):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         anki = _conn()
         await _sync(db, anki)
         blank = _by_key(db)["sent:test-01:2:13-16"]["id"]
         card, ord_ = _card_id(db, blank), _ord(anki, _card_id(db, blank))
         before = _flds(anki, db, blank)
 
-        mint_lesson_cards(db, LANG, _line2(_sentence_cards(), text="Hei du, hvordan går det?"))
+        mint_lesson_cards(db, LANG, {"cards": _line2(_sentence_cards(), text="Hei du, hvordan går det?")})
         await _sync(db, anki)
 
         assert _card_id(db, blank) == card
@@ -656,20 +670,20 @@ class TestThroughSync:
 
     async def test_e7_e10_a_mined_blank_linked_then_corrected_keeps_its_card(self, no_tts, caplog):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         anki = _conn()
         await _sync(db, anki)
         mined = add_blank(db, LANG, LINE2, (17, 20), "it")
         corrected = _line2(_sentence_cards(), text="Hei du, hvordan går det?")
 
         with caplog.at_level(logging.INFO):  # E10: the line is partly linked, so it is held
-            mint_lesson_cards(db, LANG, corrected)
+            mint_lesson_cards(db, LANG, {"cards": corrected})
         assert f"LESSON_LINE_UPDATE_HELD line={LINE2}" in caplog.text
         assert _by_key(db)[LINE2]["text"] == "Hei, hvordan går det?"
 
         await _sync(db, anki)  # links the mined blank
         card = _card_id(db, mined)
-        mint_lesson_cards(db, LANG, corrected)  # E10: now it updates
+        mint_lesson_cards(db, LANG, {"cards": corrected})  # E10: now it updates
         await _sync(db, anki)
 
         assert _card_id(db, mined) == card
@@ -678,7 +692,7 @@ class TestThroughSync:
 
     async def test_e8_the_corrected_blank_word_reaches_the_note(self, no_tts):
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         anki = _conn()
         await _sync(db, anki)
         blank = _by_key(db)["sent:test-01:2:13-16"]["id"]
@@ -687,7 +701,11 @@ class TestThroughSync:
         mint_lesson_cards(
             db,
             LANG,
-            _line2(_sentence_cards(), text="Hei, hvordan står det?", blanks=[{"form": "står", "gloss": "stands"}]),
+            {
+                "cards": _line2(
+                    _sentence_cards(), text="Hei, hvordan står det?", blanks=[{"form": "står", "gloss": "stands"}]
+                )
+            },
         )
         await _sync(db, anki)
 
@@ -701,7 +719,7 @@ class TestThroughSync:
 
         db = SRSDatabase(":memory:")
         cache, media = tmp_path / "cache", sync_mod._MEDIA_DIR
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         _attach(db, _sentence_cards(), _lesson(cache), cache, media, language_no.tts_voice_map)
         anki = _conn()
         await _sync(db, anki)
@@ -710,7 +728,7 @@ class TestThroughSync:
         assert f"[sound:{old}]" in _flds(anki, db, whole)
         cards = _line2(_sentence_cards(), spoken=NEW_SPOKEN)
 
-        mint_lesson_cards(db, LANG, cards)
+        mint_lesson_cards(db, LANG, {"cards": cards})
         _attach(db, cards, _lesson(cache, NEW_SPOKEN), cache, media, language_no.tts_voice_map)
         await _sync(db, anki)
 
@@ -723,7 +741,7 @@ class TestThroughSync:
         from tests.test_anki_drill_card_sync import GRADUATE_GOOD, REVIEW_GOOD, _answer_in_anki
 
         db = SRSDatabase(":memory:")
-        mint_lesson_cards(db, LANG, _drill_cards(), drills=DRILLS)
+        mint_lesson_cards(db, LANG, {"cards": _drill_cards(), "drills": DRILLS})
         anki = _conn()
         await _sync(db, anki)
         cid = _by_key(db)[SUB]["id"]
@@ -731,7 +749,9 @@ class TestThroughSync:
         await _sync(db, anki)
         assert db.count_steps_passed(cid) == 3  # step 3 of 4
 
-        mint_lesson_cards(db, LANG, _drill_cards(), drills=_drills(steps=copy.deepcopy(DRILLS[0]["steps"][:3])))
+        mint_lesson_cards(
+            db, LANG, {"cards": _drill_cards(), "drills": _drills(steps=copy.deepcopy(DRILLS[0]["steps"][:3]))}
+        )
         assert await _sync(db, anki) == 1
 
         assert _flds(anki, db, cid) == _expected(db, cid, step=0)  # 3 mod 3
@@ -745,9 +765,9 @@ class TestCardsList:
 
         db = SRSDatabase(":memory:")
         app.state.srs_db = db
-        mint_lesson_cards(db, LANG, _sentence_cards())
+        mint_lesson_cards(db, LANG, {"cards": _sentence_cards()})
         cid = _by_key(db)[LINE2]["id"]
-        mint_lesson_cards(db, LANG, _line2(_sentence_cards(), text="Hei du, hvordan går det?"))
+        mint_lesson_cards(db, LANG, {"cards": _line2(_sentence_cards(), text="Hei du, hvordan går det?")})
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             items = (await client.get("/api/srs/items", params={"limit": 200})).json()["items"]

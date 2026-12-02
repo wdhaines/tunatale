@@ -13,7 +13,9 @@ other additions go.
 
 A ``drill`` item names one of the story's own ``drills`` by its 1-based place
 and makes drill cards (``app.srs.drill_card``, tunatale-5i1p.4): one rotating
-card, or one per step for a question-and-answer drill.
+card, or one per step for a question-and-answer drill. An ``exercise`` item
+names one of its ``exercises`` the same way and makes one rotating card keyed
+``ex-<n>`` (tunatale-h0q3.45); :func:`validate_exercises` holds their format.
 
 Card keys use the list's ``set``, never the lesson id: a re-import mints a new
 lesson id, and must not mint the same cards twice.
@@ -27,7 +29,7 @@ from dataclasses import dataclass, replace
 
 from app.models.language import Language
 from app.models.syntactic_unit import SyntacticUnit
-from app.srs.drill_card import SET_SLUG, drill_cards
+from app.srs.drill_card import CHOICE, EXERCISE_KINDS, SET_SLUG, drill_cards
 from app.srs.sentence_card import Cue, Gloss, SentenceCard, blank_span
 
 COURSE_SOURCE = "course"
@@ -45,18 +47,26 @@ class LessonCard:
     cue_role: str = ""  # the cue's voice role; "" when the card has no cue
 
 
-def lesson_cards(cards: dict, drills: list[dict] | tuple = ()) -> list[LessonCard]:
-    """The cards a VALID ``cards`` block makes, in mint order.
+def lesson_cards(story: dict) -> list[LessonCard]:
+    """The cards a VALID story's ``cards`` block makes, in mint order; none when it has no block.
 
-    *drills* are the story's own ``drills``, which a ``drill`` item names by its
-    1-based place (tunatale-5i1p.4): one rotating card, or one per step for a
-    question-and-answer drill.
+    It takes the whole story, never the card list alone, so that no caller can
+    pass the list without the ``drills`` and ``exercises`` its items name: a
+    ``drill`` item names one of ``drills`` by its 1-based place (tunatale-5i1p.4),
+    one rotating card or one per step for a question-and-answer drill.
     """
+    cards = story.get("cards")
+    if not cards:
+        return []
+    drills = story.get("drills") or []
+    exercises = story.get("exercises") or []
     built: list[LessonCard] = []
     for item in cards["items"]:
-        if item["kind"] == "drill":
-            n = item["drill"]
-            for card in drill_cards(cards["set"], n, drills[n - 1]):
+        if item["kind"] in ("drill", "exercise"):
+            exercise = item["kind"] == "exercise"
+            n = item["exercise"] if exercise else item["drill"]
+            source = exercises if exercise else drills
+            for card in drill_cards(cards["set"], n, source[n - 1], exercise=exercise):
                 built.append(LessonCard(unit=replace(card.unit(), source=COURSE_SOURCE), role=item["role"]))
             continue
         if item["kind"] == "word":
@@ -114,13 +124,16 @@ def _cue(cue: dict | None) -> Cue | None:
     )
 
 
-def validate_cards(cards: object, *, scene_texts: list[str], language: Language | None, drill_count: int = 0) -> None:
+def validate_cards(
+    cards: object, *, scene_texts: list[str], language: Language | None, drill_count: int = 0, exercise_count: int = 0
+) -> None:
     """Refuse a malformed ``cards`` block with a message naming the path (``cards.items[2].role ...``).
 
     *scene_texts* are the story's scene line texts in story order: position N is
     ``scene_texts[N - 1]``. A card's ``spoken`` must be one of them, and a
     sentence item's ``spoken`` must be the text at its ``line``.
-    *drill_count* is how many ``drills`` the story has (a ``drill`` item names one);
+    *drill_count* is how many ``drills`` the story has (a ``drill`` item names one), and
+    *exercise_count* how many ``exercises`` (an ``exercise`` item names one);
     with a *language*, every ``role`` must be a key of its ``tts_voice_map``.
     Called by ``lesson_io.validate_story`` when the story has a ``cards`` key.
     """
@@ -136,17 +149,20 @@ def validate_cards(cards: object, *, scene_texts: list[str], language: Language 
     seen_forms: set[str] = set()
     seen_lines: set[int] = set()
     seen_drills: set[int] = set()
+    seen_exercises: set[int] = set()
     for i, item in enumerate(items):
         path = f"cards.items[{i}]"
         if not isinstance(item, dict):
             raise ValueError(f"{path} must be an object")
         kind = item.get("kind")
-        if kind not in ("word", "sentence", "drill"):
-            raise ValueError(f"{path}.kind must be 'word', 'sentence' or 'drill', got {kind!r}")
+        if kind not in ("word", "sentence", "drill", "exercise"):
+            raise ValueError(f"{path}.kind must be 'word', 'sentence', 'drill' or 'exercise', got {kind!r}")
         if kind == "word":
             _validate_word(item, path, seen_forms)
         elif kind == "drill":
             _validate_drill(item, path, language, drill_count, seen_drills)
+        elif kind == "exercise":
+            _validate_drill(item, path, language, exercise_count, seen_exercises, field="exercise")
         else:
             _validate_sentence(item, path, line_texts, scene_texts, language, seen_lines)
 
@@ -193,14 +209,16 @@ def _positive_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= 1
 
 
-def _validate_drill(item: dict, path: str, language: Language | None, drill_count: int, seen: set[int]) -> None:
-    n = item.get("drill")
+def _validate_drill(
+    item: dict, path: str, language: Language | None, count: int, seen: set[int], *, field: str = "drill"
+) -> None:
+    n = item.get(field)
     if not _positive_int(n):
-        raise ValueError(f"{path}.drill must be a positive integer")
-    if n > drill_count:
-        raise ValueError(f"{path}.drill {n} is not a drill of this story (it has {drill_count})")
+        raise ValueError(f"{path}.{field} must be a positive integer")
+    if n > count:
+        raise ValueError(f"{path}.{field} {n} is not a {field} of this story (it has {count})")
     if n in seen:
-        raise ValueError(f"{path}.drill {n} is already listed")
+        raise ValueError(f"{path}.{field} {n} is already listed")
     seen.add(n)
     _validate_strings(item, ("role",), path)
     _validate_role(item["role"], f"{path}.role", language)
@@ -267,3 +285,87 @@ def _validate_sentence(
         spans.add(span)
     if not whole and not blanks:
         raise ValueError(f"{path} makes no card")
+
+
+# --------------------------------------------------------------------------
+# A story's exercises (tunatale-h0q3.45)
+# --------------------------------------------------------------------------
+
+_CLOZE_MARKS = ("{{", "}}", "::")
+_STEP_TEXTS = ("cue", "cue_written", "answer", "answer_written", "english", "also", "who")
+
+
+def _no_cloze_marks(value: str, path: str) -> None:
+    if any(mark in value for mark in _CLOZE_MARKS):
+        raise ValueError(f"{path} must not hold '{{{{', '}}}}' or '::' (the note's cloze syntax), got {value!r}")
+
+
+def _blanks(answer: str, path: str) -> int:
+    """How many ``[blanks]`` *answer* has; refused unless there is one and every bracket closes, never nested."""
+    depth = count = 0
+    empty = False
+    for i, ch in enumerate(answer):
+        if ch == "[":
+            depth += 1
+            empty = answer[i + 1 : i + 2] == "]"
+        elif ch == "]":
+            depth -= 1
+            count += 1
+        if depth not in (0, 1):
+            break
+    if depth != 0 or count == 0 or empty:
+        raise ValueError(f"{path} must mark each blank as one [bracketed] span, at least one, got {answer!r}")
+    return count
+
+
+def validate_exercises(exercises: object, validate_drill) -> None:
+    """Refuse malformed ``exercises`` with a message naming the path (``exercises[0].steps[2].answer ...``).
+
+    A ``choice`` exercise has a ``title``, a non-empty list of ``choices`` and steps whose
+    ``answer`` marks its blanks with ``[brackets]`` (``answer_written``, when given, the
+    same number). An exercise of a drill kind is checked as a drill, by *validate_drill*
+    (``lesson_io``'s), and may have a ``title`` too. No text may hold the note's cloze
+    syntax: the answer becomes the note's cloze, and every other text sits beside it.
+    """
+    if not isinstance(exercises, list):
+        raise ValueError("exercises must be a list")
+    for i, exercise in enumerate(exercises):
+        path = f"exercises[{i}]"
+        if not isinstance(exercise, dict):
+            raise ValueError(f"{path} must be an object")
+        kind = exercise.get("kind")
+        if kind not in EXERCISE_KINDS:
+            raise ValueError(f"{path}.kind must be one of {', '.join(EXERCISE_KINDS)}, got {kind!r}")
+        _validate_strings(exercise, ("title",), path)
+        for field in ("grammar", "picture"):
+            if field in exercise and not _non_empty_str(exercise[field]):
+                raise ValueError(f"{path}.{field} must be a non-empty string")
+        if kind != CHOICE:
+            validate_drill(exercise, path)
+            continue
+        choices = exercise.get("choices")
+        if not isinstance(choices, list) or not choices or not all(_non_empty_str(c) for c in choices):
+            raise ValueError(f"{path}.choices must be a non-empty list of non-empty strings")
+        for c in choices:
+            _no_cloze_marks(c, f"{path}.choices")
+        steps = exercise.get("steps")
+        if not isinstance(steps, list) or not steps:
+            raise ValueError(f"{path}.steps must be a non-empty list")
+        for j, step in enumerate(steps):
+            _validate_choice_step(step, f"{path}.steps[{j}]")
+
+
+def _validate_choice_step(step: object, path: str) -> None:
+    if not isinstance(step, dict):
+        raise ValueError(f"{path} must be an object")
+    _validate_strings(step, ("answer",), path)
+    for field in _STEP_TEXTS:
+        if field in step and not _non_empty_str(step[field]):
+            raise ValueError(f"{path}.{field} must be a non-empty string")
+        if field in step:
+            _no_cloze_marks(step[field], f"{path}.{field}")
+    if "item" in step and not _positive_int(step["item"]):
+        raise ValueError(f"{path}.item must be a positive integer")
+    blanks = _blanks(step["answer"], f"{path}.answer")
+    if "answer_written" in step and _blanks(step["answer_written"], f"{path}.answer_written") != blanks:
+        raise ValueError(f"{path}.answer_written must have as many [blanks] as answer ({blanks})")

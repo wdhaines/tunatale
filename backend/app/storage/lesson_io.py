@@ -21,7 +21,7 @@ from app.models.lesson import (
     extract_sentence_translations_from_translated,
     project_key_phrases,
 )
-from app.srs.lesson_cards import validate_cards
+from app.srs.lesson_cards import validate_cards, validate_exercises
 from app.storage.store import ContentStore
 
 
@@ -82,8 +82,8 @@ def validate_story(story: object, language: Language | None = None) -> None:
         raise ValueError("key_phrases must be a list")
     if not isinstance(scenes, list):
         raise ValueError("scenes must be a list")
-    if not key_phrases and not scenes and not story.get("drills"):
-        raise ValueError("story needs at least one of 'key_phrases', 'scenes' or 'drills'")
+    if not key_phrases and not scenes and not story.get("drills") and not story.get("exercises"):
+        raise ValueError("story needs at least one of 'key_phrases', 'scenes', 'drills' or 'exercises'")
     for i, kp in enumerate(key_phrases):
         _require(kp, f"key_phrases[{i}]", ("phrase", "translation"))
     known = set(language.tts_voice_map) if language is not None else None
@@ -99,32 +99,44 @@ def validate_story(story: object, language: Language | None = None) -> None:
     drills = story.get("drills", [])
     if not isinstance(drills, list):
         raise ValueError("drills must be a list")
-    for i, drill in enumerate(drills):
-        _require(drill, f"drills[{i}]", ("kind",))
+
+    def validate_drill(drill: dict, path: str) -> None:
+        _require(drill, path, ("kind",))
         kind = drill["kind"]
         if kind not in STORY_DRILL_KINDS:
-            raise ValueError(f"drills[{i}].kind must be one of {', '.join(sorted(STORY_DRILL_KINDS))}")
+            raise ValueError(f"{path}.kind must be one of {', '.join(sorted(STORY_DRILL_KINDS))}")
         if kind == "substitution":
-            _require(drill, f"drills[{i}]", ("model",))
+            _require(drill, path, ("model",))
         if "model_written" in drill:
-            _require(drill, f"drills[{i}]", ("model_written",))
+            _require(drill, path, ("model_written",))
         if kind == "transformation" or "instruction" in drill:
-            _require(drill, f"drills[{i}]", ("instruction",))
+            _require(drill, path, ("instruction",))
         for field in ("speaker", "answer_speaker"):
             if field in drill:
-                _require(drill, f"drills[{i}]", (field,))
+                _require(drill, path, (field,))
                 if known is not None:
                     _require_known_speaker(drill[field], language)
         steps = drill.get("steps")
         if not isinstance(steps, list) or not steps:
-            raise ValueError(f"drills[{i}].steps must be a non-empty list")
+            raise ValueError(f"{path}.steps must be a non-empty list")
         for j, step in enumerate(steps):
-            path = f"drills[{i}].steps[{j}]"
-            _require(step, path, ("cue", "answer"))
-            _require(step, path, tuple(f for f in ("cue_written", "answer_written", "english") if f in step))
+            step_path = f"{path}.steps[{j}]"
+            _require(step, step_path, ("cue", "answer"))
+            _require(step, step_path, tuple(f for f in ("cue_written", "answer_written", "english") if f in step))
+
+    for i, drill in enumerate(drills):
+        validate_drill(drill, f"drills[{i}]")
+    exercises = story.get("exercises", [])
+    validate_exercises(exercises, validate_drill)
     if "cards" in story:
         scene_texts = [line["text"] for scene in scenes for line in scene.get("lines", [])]
-        validate_cards(story["cards"], scene_texts=scene_texts, language=language, drill_count=len(drills))
+        validate_cards(
+            story["cards"],
+            scene_texts=scene_texts,
+            language=language,
+            drill_count=len(drills),
+            exercise_count=len(exercises),
+        )
 
 
 def export_lesson(store: ContentStore, lesson_id: str) -> dict:

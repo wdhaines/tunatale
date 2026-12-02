@@ -381,7 +381,7 @@ def test_export_returns_the_card_list_unchanged(store, language_no):
 class TestLessonCards:
     def test_order_is_the_lists_order_with_blanks_before_the_whole_sentence(self):
         """One unknown at a time: a sentence's blanks come before the whole sentence."""
-        keys = [c.unit.disambig_key or c.unit.text for c in lesson_cards(_cards())]
+        keys = [c.unit.disambig_key or c.unit.text for c in lesson_cards({"cards": _cards()})]
         s2, e2 = blank_span("Hei, hvordan går det?", "går")
         t3 = blank_span("Bra, takk, og du?", "takk")
         d3 = blank_span("Bra, takk, og du?", "du")
@@ -395,11 +395,11 @@ class TestLessonCards:
         ]
 
     def test_every_card_is_a_course_card(self):
-        assert {c.unit.source for c in lesson_cards(_cards())} == {COURSE_SOURCE}
+        assert {c.unit.source for c in lesson_cards({"cards": _cards()})} == {COURSE_SOURCE}
         assert COURSE_SOURCE == "course"
 
     def test_a_word_is_a_vocab_card(self):
-        word = lesson_cards(_cards())[0]
+        word = lesson_cards({"cards": _cards()})[0]
         assert isinstance(word, LessonCard)
         u = word.unit
         assert (u.text, u.translation, u.lemma, u.card_type, u.word_count, u.disambig_key) == (
@@ -415,11 +415,11 @@ class TestLessonCards:
     def test_a_words_lemma_when_given_is_its_lemma(self):
         cards = _cards()
         cards["items"][0]["lemma"] = "takke"
-        assert lesson_cards(cards)[0].unit.lemma == "takke"
+        assert lesson_cards({"cards": cards})[0].unit.lemma == "takke"
 
     def test_a_sentence_card_carries_itself(self):
         """The unit's card_data is the whole card; the set, not a lesson id, keys it."""
-        card = lesson_cards(_cards())[3]  # line 2, whole
+        card = lesson_cards({"cards": _cards()})[3]  # line 2, whole
         assert card.unit.card_type == "cloze"
         assert (card.role, card.cue_role) == ("male-1", "female-1")
         sc = sentence_card(card.unit)
@@ -447,25 +447,28 @@ class TestLessonCards:
         assert card.unit.source_line_index == 2
 
     def test_a_blank_card_carries_its_span_and_gloss(self):
-        card = lesson_cards(_cards())[2]  # line 2, blank 'går'
+        card = lesson_cards({"cards": _cards()})[2]  # line 2, blank 'går'
         sc = sentence_card(card.unit)
         assert sc.blank == blank_span("Hei, hvordan går det?", "går")
         assert sc.blank_gloss == "_goes_ (å gå)"
         assert card.unit.source_sentence == "Hei, hvordan {{c1::går}} det?"
 
     def test_an_opener_has_its_picture_and_no_cue(self):
-        card = lesson_cards(_cards())[1]
+        card = lesson_cards({"cards": _cards()})[1]
         sc = sentence_card(card.unit)
         assert (sc.picture, sc.cue, card.cue_role) == ("door.svg", None, "")
 
     def test_keys_do_not_depend_on_the_lesson_id(self):
         """A re-import mints a new lesson id; the cards' guids must not move with it."""
-        a = [compute_guid(c.unit.text, "no", c.unit.disambig_key) for c in lesson_cards(_cards())]
-        b = [compute_guid(c.unit.text, "no", c.unit.disambig_key) for c in lesson_cards(copy.deepcopy(_cards()))]
+        a = [compute_guid(c.unit.text, "no", c.unit.disambig_key) for c in lesson_cards({"cards": _cards()})]
+        b = [
+            compute_guid(c.unit.text, "no", c.unit.disambig_key)
+            for c in lesson_cards({"cards": copy.deepcopy(_cards())})
+        ]
         assert a == b
         assert len(set(a)) == len(a)
 
     def test_builds_nothing_it_was_not_given(self):
         cards = _cards()
         cards["items"] = cards["items"][:1]
-        assert len(lesson_cards(cards)) == 1
+        assert len(lesson_cards({"cards": cards})) == 1

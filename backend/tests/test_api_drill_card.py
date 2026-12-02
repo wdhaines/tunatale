@@ -64,7 +64,7 @@ def _mixed_story() -> dict:
 
 def _mint_mixed(db: SRSDatabase) -> tuple[int, int]:
     story = _mixed_story()
-    minted = mint_lesson_cards(db, "no", story["cards"], story["drills"])
+    minted = mint_lesson_cards(db, "no", {"cards": story["cards"], "drills": story["drills"]})
     by_key = {card.unit.disambig_key: cid for cid, card in minted}
     return by_key["sent:test-01:drill-1"], by_key["sent:test-01:1"]
 
@@ -156,6 +156,12 @@ class TestReviewPayload:
             "answer_audio_url": None,
             "before_audio_url": None,
             "before_cue_audio_url": None,
+            "parts": [],
+            "choices": [],
+            "also": "",
+            "who": "",
+            "where": "",
+            "picture_url": None,
         }
 
     async def test_each_part_plays_its_own_clip(self):
@@ -182,7 +188,7 @@ class TestReviewPayload:
         story = _drill_story()
         story["cards"]["items"] = [{"kind": "drill", "drill": 2, "role": "female-1"}]
         db = _install(story)
-        (cid, _), *_ = mint_lesson_cards(db, "no", story["cards"], story["drills"])
+        (cid, _), *_ = mint_lesson_cards(db, "no", {"cards": story["cards"], "drills": story["drills"]})
         async with _client() as c:
             drill = (await _queue_item(c, cid))["drill"]
         assert (drill["before_cue"], drill["before"], drill["cue"]) == ("Vi er ute.", "Hvor er vi?", "Han er der.")
@@ -360,7 +366,7 @@ class TestRowEdit:
         assert statuses == [409, 409]
         assert {cid: db.get_collocation_by_id(cid)[1].syntactic_unit for cid in rows} == stored
         assert db.list_dirty_field_edits() == []
-        assert mint_lesson_cards(db, "no", story["cards"], story["drills"]) == []
+        assert mint_lesson_cards(db, "no", {"cards": story["cards"], "drills": story["drills"]}) == []
         assert _keys(db) == before
 
     async def test_an_edit_of_a_mined_blank_is_refused(self):

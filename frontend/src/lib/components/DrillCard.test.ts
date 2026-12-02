@@ -4,7 +4,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, fireEvent } from "@testing-library/svelte";
 import DrillCard from "./DrillCard.svelte";
-import { makeSRSItemDetail } from "../../test/factories";
+import { NO_EXERCISE, makeSRSItemDetail } from "../../test/factories";
 
 describe("DrillCard", () => {
   describe("recognition direction", () => {
@@ -1620,6 +1620,7 @@ describe("drill card", () => {
     answer_audio_url: "/api/srs/media/ans.mp3" as string | null,
     before_audio_url: "/api/srs/media/before.mp3" as string | null,
     before_cue_audio_url: null as string | null,
+    ...NO_EXERCISE,
   };
   const make = (over: Partial<typeof drill> = {}) =>
     makeSRSItemDetail({

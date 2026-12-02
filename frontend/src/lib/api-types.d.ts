@@ -3026,6 +3026,16 @@ export interface components {
       /** Steps */
       steps: number;
     };
+    /**
+     * DrillPart
+     * @description A piece of an exercise step's answer (tunatale-h0q3.45): a blank (``hidden``) or the text around it.
+     */
+    DrillPart: {
+      /** Hidden */
+      hidden: boolean;
+      /** Text */
+      text: string;
+    };
     /** DrillRequest */
     DrillRequest: {
       /**
@@ -3586,8 +3596,17 @@ export interface components {
      *     absent), then ``cue``; the back is ``answer``, and ``english`` where the
      *     lesson gives one ("" otherwise). ``step`` counts from 1, as the page says
      *     it: "step 2 of 16". Each part's audio is the lesson's own take, or None.
+     *
+     *     An exercise card (tunatale-h0q3.45) adds what its front and back draw: a ``choice``
+     *     step's ``choices`` and its answer split into ``parts`` (the blanks ``hidden``);
+     *     ``cue`` is "" for a fill-in, whose sentence would say the answer. ``also`` is a
+     *     second answer the book accepts, ``who`` who speaks to whom, ``where`` the book's
+     *     place for the step, ``picture_url`` the exercise's picture. A drill carries them
+     *     empty.
      */
     ItemDrill: {
+      /** Also */
+      also: string;
       /** Answer */
       answer: string;
       /** Answer Audio Url */
@@ -3600,6 +3619,8 @@ export interface components {
       before_cue: string | null;
       /** Before Cue Audio Url */
       before_cue_audio_url: string | null;
+      /** Choices */
+      choices: string[];
       /** Cue */
       cue: string;
       /** Cue Audio Url */
@@ -3610,11 +3631,19 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "substitution" | "transformation" | "true_false" | "question_answer";
+      kind: "substitution" | "transformation" | "true_false" | "question_answer" | "choice";
       /** Of */
       of: number;
+      /** Parts */
+      parts: components["schemas"]["DrillPart"][];
+      /** Picture Url */
+      picture_url: string | null;
       /** Step */
       step: number;
+      /** Where */
+      where: string;
+      /** Who */
+      who: string;
     };
     /**
      * ItemExtra

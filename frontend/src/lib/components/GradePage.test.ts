@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, waitFor, within } from "@testing-library/svelte";
-import { makeGradePlan, makeGradePlanCard, makeWordToken } from "../../test/factories";
+import { NO_EXERCISE, makeGradePlan, makeGradePlanCard, makeWordToken } from "../../test/factories";
 
 vi.mock("#lib/api.js", () => ({
   api: {
@@ -268,6 +268,7 @@ describe("GradePage — Say it", () => {
       answer_audio_url: null,
       before_audio_url: null,
       before_cue_audio_url: null,
+      ...NO_EXERCISE,
       cue_audio_url: null,
     };
     getPlan.mockResolvedValue(

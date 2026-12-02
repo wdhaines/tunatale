@@ -48,7 +48,7 @@ def _token(line, word):
 
 
 def _study(db, lesson):
-    return mint_lesson_cards(db, LANG, lesson.generation_metadata["story"]["cards"])
+    return mint_lesson_cards(db, LANG, {"cards": lesson.generation_metadata["story"]["cards"]})
 
 
 def _keys(db, line_key) -> list[str]:

@@ -66,7 +66,7 @@ AHEAD_EASY = (3, 20, 4)
 
 def _rows() -> tuple[SRSDatabase, dict[str, int]]:
     db = SRSDatabase(":memory:")
-    minted = mint_lesson_cards(db, LANG, _cards(), drills=DRILLS)
+    minted = mint_lesson_cards(db, LANG, {"cards": _cards(), "drills": DRILLS})
     return db, {card.unit.disambig_key: cid for cid, card in minted}
 
 
