@@ -66,17 +66,17 @@ def _dirty(db: SRSDatabase, text: str) -> list[str]:
 
 def test_the_more_common_word_keeps_the_photo() -> None:
     db = SRSDatabase(":memory:")
-    nanay = _card(db, "nanay", image="img_mother.jpg")
-    inahan = _card(db, "inahan", image="img_mother_1234abcd.jpg")
+    anak = _card(db, "anak", image="img_mother.jpg")
+    bata = _card(db, "bata", image="img_mother_1234abcd.jpg")
     _card(db, "iring", image="img_cat.jpg", data=b"PHOTO-cat", translation="cat")
 
-    plan = plan_shared_photos(db, "ceb", zipf=_zipf({"nanay": 4.39, "inahan": 5.45}))
+    plan = plan_shared_photos(db, "ceb", zipf=_zipf({"anak": 4.39, "bata": 5.45}))
 
     assert len(plan) == 1
     group = plan[0]
     assert group.sha256 == hashlib.sha256(SHARED).hexdigest()
-    assert (group.keeper.collocation_id, group.keeper.text) == (inahan, "inahan")
-    assert [(c.collocation_id, c.text, c.filename) for c in group.others] == [(nanay, "nanay", "img_mother.jpg")]
+    assert (group.keeper.collocation_id, group.keeper.text) == (bata, "bata")
+    assert [(c.collocation_id, c.text, c.filename) for c in group.others] == [(anak, "anak", "img_mother.jpg")]
     assert group.tied is False
 
 
@@ -130,22 +130,24 @@ def test_drawn_pictures_are_not_photographs() -> None:
 def test_a_cloze_row_does_not_count_as_a_holder() -> None:
     # A cloze note has no Image field, so a leftover image row shows nowhere.
     db = SRSDatabase(":memory:")
-    _card(db, "nanay", image="img_mother.jpg")
-    _card(db, "inahan", image="img_mother_1234abcd.jpg", card_type="cloze")
+    _card(db, "anak", image="img_mother.jpg")
+    _card(db, "bata", image="img_mother_1234abcd.jpg", card_type="cloze")
 
     assert plan_shared_photos(db, "ceb", zipf=_zipf({})) == []
 
 
 def test_the_default_ranking_is_the_languages_own_frequency_source() -> None:
-    # Measured 2026-10-27 on the shipped Cebuano table: inahan 5.45, nanay 4.39.
+    # Measured 2026-12-02 on the shipped Cebuano table: anak 5.91, bata 5.77. The keeper
+    # is the second card, so a first-by-id answer fails. (nanay/inahan until fau0.2 listed
+    # them as one meaning, whose shared photo is kept on purpose.)
     db = SRSDatabase(":memory:")
-    _card(db, "nanay", image="img_mother.jpg")
-    inahan = _card(db, "inahan", image="img_mother_1234abcd.jpg")
+    _card(db, "bata", image="img_mother.jpg")
+    anak = _card(db, "anak", image="img_mother_1234abcd.jpg")
 
     (group,) = plan_shared_photos(db, "ceb")
 
-    assert group.keeper.collocation_id == inahan
-    assert group.keeper.zipf == pytest.approx(5.45, abs=0.01)
+    assert group.keeper.collocation_id == anak
+    assert group.keeper.zipf == pytest.approx(5.91, abs=0.01)
 
 
 def test_the_plan_says_whether_the_image_query_is_cached() -> None:
@@ -153,14 +155,14 @@ def test_the_plan_says_whether_the_image_query_is_cached() -> None:
     from app.cards.media.query_llm import IMAGE_QUERY_MODEL_VERSION
 
     db = SRSDatabase(":memory:")
-    _card(db, "nanay", image="img_mother.jpg")
-    _card(db, "inahan", image="img_mother_1234abcd.jpg")
+    _card(db, "anak", image="img_mother.jpg")
+    _card(db, "bata", image="img_mother_1234abcd.jpg")
     _card(db, "iloy", image="img_mother_5678abcd.jpg")
-    db.set_image_query("nanay", "mother", IMAGE_QUERY_MODEL_VERSION, "mother with child")
+    db.set_image_query("anak", "mother", IMAGE_QUERY_MODEL_VERSION, "mother with child")
 
-    (group,) = plan_shared_photos(db, "ceb", zipf=_zipf({"inahan": 5.0}))
+    (group,) = plan_shared_photos(db, "ceb", zipf=_zipf({"bata": 5.0}))
 
-    assert {c.text: c.query_cached for c in group.others} == {"nanay": True, "iloy": False}
+    assert {c.text: c.query_cached for c in group.others} == {"anak": True, "iloy": False}
 
 
 # ── Applying it ────────────────────────────────────────────────────────────
@@ -187,9 +189,9 @@ class _FakeMediaFn:
 
 async def test_the_other_card_gets_the_next_photo_and_the_push_is_flagged() -> None:
     db = SRSDatabase(":memory:")
-    nanay = _card(db, "nanay", image="img_mother.jpg")
-    inahan = _card(db, "inahan", image="img_mother_1234abcd.jpg")
-    plan = plan_shared_photos(db, "ceb", zipf=_zipf({"inahan": 5.0}))
+    anak = _card(db, "anak", image="img_mother.jpg")
+    bata = _card(db, "bata", image="img_mother_1234abcd.jpg")
+    plan = plan_shared_photos(db, "ceb", zipf=_zipf({"bata": 5.0}))
     fresh = b"PHOTO-another-mother"
     # The first search hands back the shared photo again (its URL is the top
     # hit); barring that URL and asking once more yields the next one.
@@ -199,29 +201,29 @@ async def test_the_other_card_gets_the_next_photo_and_the_push_is_flagged() -> N
 
     new_name = f"img_mother_{hashlib.sha256(fresh).hexdigest()[:8]}.jpg"
     assert [(r.collocation_id, r.old_filename, r.new_filename, r.reason) for r in results] == [
-        (nanay, "img_mother.jpg", new_name, None)
+        (anak, "img_mother.jpg", new_name, None)
     ]
-    assert db.get_image_filename(nanay) == new_name
-    assert db.get_image_filename(inahan) == "img_mother_1234abcd.jpg"
-    assert _dirty(db, "nanay") == ["image"]
-    assert _dirty(db, "inahan") == []
-    assert media_fn.calls[0][:2] == ("nanay", "mother")
+    assert db.get_image_filename(anak) == new_name
+    assert db.get_image_filename(bata) == "img_mother_1234abcd.jpg"
+    assert _dirty(db, "anak") == ["image"]
+    assert _dirty(db, "bata") == []
+    assert media_fn.calls[0][:2] == ("anak", "mother")
     assert media_fn.calls[0][3] == "none"
     assert "https://px/1" in media_fn.calls[1][2]
-    assert plan_shared_photos(db, "ceb", zipf=_zipf({"inahan": 5.0})) == []
+    assert plan_shared_photos(db, "ceb", zipf=_zipf({"bata": 5.0})) == []
 
 
 async def test_a_card_with_no_anki_note_is_re_pictured_without_a_dangling_flag() -> None:
     db = SRSDatabase(":memory:")
-    nanay = _card(db, "nanay", image="img_mother.jpg", note_id=None)
-    _card(db, "inahan", image="img_mother_1234abcd.jpg")
-    plan = plan_shared_photos(db, "ceb", zipf=_zipf({"inahan": 5.0}))
+    anak = _card(db, "anak", image="img_mother.jpg", note_id=None)
+    _card(db, "bata", image="img_mother_1234abcd.jpg")
+    plan = plan_shared_photos(db, "ceb", zipf=_zipf({"bata": 5.0}))
 
     (result,) = await apply_repictures(db, plan, _FakeMediaFn(_media(b"PHOTO-new", "https://px/9")))
 
     assert result.reason is None
-    assert db.get_image_filename(nanay) == result.new_filename
-    assert _dirty(db, "nanay") == []
+    assert db.get_image_filename(anak) == result.new_filename
+    assert _dirty(db, "anak") == []
 
 
 @pytest.mark.parametrize(
@@ -237,37 +239,37 @@ async def test_a_card_with_no_anki_note_is_re_pictured_without_a_dangling_flag()
 async def test_a_card_that_cannot_get_a_new_photo_keeps_the_old_one(results, reason) -> None:
     # Never imageless: a card that had a picture keeps it until a better one is in hand.
     db = SRSDatabase(":memory:")
-    nanay = _card(db, "nanay", image="img_mother.jpg")
-    inahan = _card(db, "inahan", image="img_mother_1234abcd.jpg")
-    plan = plan_shared_photos(db, "ceb", zipf=_zipf({"inahan": 5.0}))
+    anak = _card(db, "anak", image="img_mother.jpg")
+    bata = _card(db, "bata", image="img_mother_1234abcd.jpg")
+    plan = plan_shared_photos(db, "ceb", zipf=_zipf({"bata": 5.0}))
 
     (result,) = await apply_repictures(db, plan, _FakeMediaFn(*results))
 
     assert result.new_filename is None
-    assert result.reason == reason.format(keeper=inahan)
-    assert db.get_image_filename(nanay) == "img_mother.jpg"
-    assert _dirty(db, "nanay") == []
+    assert result.reason == reason.format(keeper=bata)
+    assert db.get_image_filename(anak) == "img_mother.jpg"
+    assert _dirty(db, "anak") == []
 
 
 async def test_two_others_in_one_run_cannot_land_on_one_new_photo() -> None:
     db = SRSDatabase(":memory:")
-    _card(db, "inahan", image="a.jpg")
-    nanay = _card(db, "nanay", image="b.jpg")
+    _card(db, "bata", image="a.jpg")
+    anak = _card(db, "anak", image="b.jpg")
     iloy = _card(db, "iloy", image="c.jpg")
-    plan = plan_shared_photos(db, "ceb", zipf=_zipf({"inahan": 5.0}))
+    plan = plan_shared_photos(db, "ceb", zipf=_zipf({"bata": 5.0}))
     second = b"PHOTO-second-mother"
     third = b"PHOTO-third-mother"
     media_fn = _FakeMediaFn(
-        _media(second, "https://px/2"),  # nanay: accepted
-        _media(second, "https://px/2"),  # iloy: now nanay's, so barred ...
+        _media(second, "https://px/2"),  # anak: accepted
+        _media(second, "https://px/2"),  # iloy: now anak's, so barred ...
         _media(third, "https://px/3"),  # ... and the retry is free
     )
 
     results = await apply_repictures(db, plan, media_fn)
 
-    assert [(r.collocation_id, r.reason) for r in results] == [(nanay, None), (iloy, None)]
-    assert db.get_image_filename(nanay) != db.get_image_filename(iloy)
-    assert plan_shared_photos(db, "ceb", zipf=_zipf({"inahan": 5.0})) == []
+    assert [(r.collocation_id, r.reason) for r in results] == [(anak, None), (iloy, None)]
+    assert db.get_image_filename(anak) != db.get_image_filename(iloy)
+    assert plan_shared_photos(db, "ceb", zipf=_zipf({"bata": 5.0})) == []
 
 
 # ── Re-fetching named cards for a LanGeek picture (tunatale-xsbh) ──────────────
@@ -281,9 +283,9 @@ async def test_only_a_langeek_picture_replaces_a_card_when_asked_for_one() -> No
     from app.cards.shared_photo_repair import load_cards, repicture_cards
 
     db = SRSDatabase(":memory:")
-    nanay = _card(db, "nanay", image="img_mother_aaaa.jpg", data=b"PHOTO-a")
+    anak = _card(db, "anak", image="img_mother_aaaa.jpg", data=b"PHOTO-a")
     iloy = _card(db, "iloy", image="img_mother_bbbb.jpg", data=b"PHOTO-b")
-    cards = load_cards(db, [nanay, iloy])
+    cards = load_cards(db, [anak, iloy])
     media_fn = _FakeMediaFn(
         _sourced(b"LGK-mother", "https://lgk/1", "langeek"),
         _sourced(b"PX-other", "https://px/7", "pixabay"),
@@ -291,8 +293,8 @@ async def test_only_a_langeek_picture_replaces_a_card_when_asked_for_one() -> No
 
     results = await repicture_cards(db, cards, media_fn, only_source="langeek")
 
-    assert [(r.collocation_id, r.reason) for r in results] == [(nanay, None), (iloy, "langeek had none")]
-    assert db.get_image_filename(nanay).startswith("lgk_mother_")
+    assert [(r.collocation_id, r.reason) for r in results] == [(anak, None), (iloy, "langeek had none")]
+    assert db.get_image_filename(anak).startswith("lgk_mother_")
     assert db.get_image_filename(iloy) == "img_mother_bbbb.jpg"
     assert _dirty(db, "iloy") == []
 
@@ -301,13 +303,13 @@ def test_load_cards_reads_each_card_as_the_repair_does() -> None:
     from app.cards.shared_photo_repair import load_cards
 
     db = SRSDatabase(":memory:")
-    nanay = _card(db, "nanay", image="img_mother.jpg", note_id=None)
+    anak = _card(db, "anak", image="img_mother.jpg", note_id=None)
 
-    (card,) = load_cards(db, [nanay])
+    (card,) = load_cards(db, [anak])
 
     assert (card.collocation_id, card.text, card.gloss, card.filename, card.zipf, card.linked) == (
-        nanay,
-        "nanay",
+        anak,
+        "anak",
         "mother",
         "img_mother.jpg",
         0.0,
@@ -321,7 +323,7 @@ def test_load_cards_reads_each_card_as_the_repair_does() -> None:
 # no LanGeek search and no sense-choice LLM call.
 
 
-def _owner_with_lgk(text: str = "nanay", *, translation: str = "mother", data: bytes = b"LGK-mother") -> SRSDatabase:
+def _owner_with_lgk(text: str = "anak", *, translation: str = "mother", data: bytes = b"LGK-mother") -> SRSDatabase:
     owner = SRSDatabase(":memory:")
     _card(owner, text, image=f"lgk_{translation}_0000aaaa.jpg", data=data, translation=translation)
     return owner
@@ -332,13 +334,13 @@ def test_a_card_takes_the_other_decks_langeek_picture_and_the_push_is_flagged() 
 
     owner = _owner_with_lgk()
     learner = SRSDatabase(":memory:")
-    nanay = _card(learner, "nanay", image="img_mother.jpg", data=b"PX-mother")
+    anak = _card(learner, "anak", image="img_mother.jpg", data=b"PX-mother")
 
-    results = copy_pictures(learner, owner, load_cards(learner, [nanay]))
+    results = copy_pictures(learner, owner, load_cards(learner, [anak]))
 
-    assert results == [Repicture(nanay, "nanay", "img_mother.jpg", "lgk_mother_0000aaaa.jpg", None)]
-    assert learner.get_image_filename(nanay) == "lgk_mother_0000aaaa.jpg"
-    assert _dirty(learner, "nanay") == ["image"]
+    assert results == [Repicture(anak, "anak", "img_mother.jpg", "lgk_mother_0000aaaa.jpg", None)]
+    assert learner.get_image_filename(anak) == "lgk_mother_0000aaaa.jpg"
+    assert _dirty(learner, "anak") == ["image"]
     # The file is the owner's, byte for byte: nothing was fetched.
     assert (vocab_media._MEDIA_DIR / "lgk_mother_0000aaaa.jpg").read_bytes() == b"LGK-mother"
 
@@ -348,21 +350,21 @@ def test_a_card_with_no_anki_note_takes_it_without_a_dangling_flag() -> None:
 
     owner = _owner_with_lgk()
     learner = SRSDatabase(":memory:")
-    nanay = _card(learner, "nanay", image="img_mother.jpg", data=b"PX-mother", note_id=None)
+    anak = _card(learner, "anak", image="img_mother.jpg", data=b"PX-mother", note_id=None)
 
-    (result,) = copy_pictures(learner, owner, load_cards(learner, [nanay]))
+    (result,) = copy_pictures(learner, owner, load_cards(learner, [anak]))
 
     assert result.new_filename == "lgk_mother_0000aaaa.jpg"
-    assert _dirty(learner, "nanay") == []
+    assert _dirty(learner, "anak") == []
 
 
 @pytest.mark.parametrize(
     ("owner_text", "owner_gloss", "owner_image", "reason"),
     [
         ("iring", "cat", "lgk_cat_0000aaaa.jpg", "not in the other deck"),
-        ("nanay", "mom", "lgk_mom_0000aaaa.jpg", "the other deck's card means 'mom'"),
-        ("nanay", "mother", "img_mother_0000aaaa.jpg", "the other deck's picture is not LanGeek's"),
-        ("nanay", "mother", None, "the other deck's picture is not LanGeek's"),
+        ("anak", "mom", "lgk_mom_0000aaaa.jpg", "the other deck's card means 'mom'"),
+        ("anak", "mother", "img_mother_0000aaaa.jpg", "the other deck's picture is not LanGeek's"),
+        ("anak", "mother", None, "the other deck's picture is not LanGeek's"),
     ],
     ids=["absent", "other-meaning", "pixabay", "no-picture"],
 )
@@ -374,13 +376,13 @@ def test_a_card_keeps_its_photo_unless_the_same_word_and_meaning_has_a_langeek_o
     owner = SRSDatabase(":memory:")
     _card(owner, owner_text, image=owner_image, data=b"OWNER", translation=owner_gloss)
     learner = SRSDatabase(":memory:")
-    nanay = _card(learner, "nanay", image="img_mother.jpg", data=b"PX-mother")
+    anak = _card(learner, "anak", image="img_mother.jpg", data=b"PX-mother")
 
-    (result,) = copy_pictures(learner, owner, load_cards(learner, [nanay]))
+    (result,) = copy_pictures(learner, owner, load_cards(learner, [anak]))
 
     assert (result.new_filename, result.reason) == (None, reason)
-    assert learner.get_image_filename(nanay) == "img_mother.jpg"
-    assert _dirty(learner, "nanay") == []
+    assert learner.get_image_filename(anak) == "img_mother.jpg"
+    assert _dirty(learner, "anak") == []
 
 
 def test_a_picture_another_card_in_this_deck_shows_is_not_copied() -> None:
@@ -391,12 +393,12 @@ def test_a_picture_another_card_in_this_deck_shows_is_not_copied() -> None:
     owner = _owner_with_lgk()
     learner = SRSDatabase(":memory:")
     iloy = _card(learner, "iloy", image="lgk_mother_0000aaaa.jpg", data=b"LGK-mother")
-    nanay = _card(learner, "nanay", image="img_mother.jpg", data=b"PX-mother")
+    anak = _card(learner, "anak", image="img_mother.jpg", data=b"PX-mother")
 
-    (result,) = copy_pictures(learner, owner, load_cards(learner, [nanay]))
+    (result,) = copy_pictures(learner, owner, load_cards(learner, [anak]))
 
     assert result.reason == f"card {iloy} already shows it"
-    assert learner.get_image_filename(nanay) == "img_mother.jpg"
+    assert learner.get_image_filename(anak) == "img_mother.jpg"
 
 
 # ── Cards changed by hand since their list was made ──────────────────────────────────
@@ -416,7 +418,7 @@ def test_a_card_re_pictured_after_the_list_is_left_alone() -> None:
     from app.cards.shared_photo_repair import load_cards, unchanged_since
 
     db = SRSDatabase(":memory:")
-    old = _card(db, "nanay", image="img_mother.jpg", data=b"PX-a")
+    old = _card(db, "anak", image="img_mother.jpg", data=b"PX-a")
     fixed = _card(db, "iloy", image="lgk_mother_bbbb.jpg", data=b"HAND", translation="mom")
     _written_at(db, old, "2026-10-27 12:00:00")
     _written_at(db, fixed, "2026-10-27 15:30:00")  # the owner's hand fix, after the list
@@ -431,7 +433,7 @@ def test_a_card_written_exactly_at_the_list_time_is_kept() -> None:
     from app.cards.shared_photo_repair import load_cards, unchanged_since
 
     db = SRSDatabase(":memory:")
-    card = _card(db, "nanay", image="img_mother.jpg", data=b"PX-a")
+    card = _card(db, "anak", image="img_mother.jpg", data=b"PX-a")
     _written_at(db, card, "2026-10-27 14:15:00")
 
     keep, skipped = unchanged_since(db, load_cards(db, [card]), "2026-10-27 14:15:00")

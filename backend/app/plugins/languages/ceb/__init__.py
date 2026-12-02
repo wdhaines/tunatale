@@ -5,7 +5,7 @@ from pathlib import Path
 
 from app.cards.field_map import BackFieldSpec, NotetypeProfile
 from app.cards.vocab_notetype import ALSO_FIELD, CEBUANO_VOCAB
-from app.languages import LanguageConfig, register
+from app.languages import LanguageConfig, read_same_meaning, read_spelling_pairs, register
 from app.models.language import NARRATOR_VOICE, Language
 from app.plugins.languages.ceb.a1_morphology import CEBUANO_A1_MORPHOLOGY
 from app.plugins.languages.ceb.phoneme_plan import create_phoneme_planner
@@ -19,15 +19,15 @@ _style_notes = (_DATA / "style.md").read_text(encoding="utf-8").strip()
 
 
 @cache
+def _same_meaning() -> dict[str, tuple[str, ...]]:
+    """``same_meaning.tsv`` as word -> partners (tunatale-fau0.2)."""
+    return read_same_meaning(_DATA / "same_meaning.tsv")
+
+
+@cache
 def _spelling_variants() -> dict[str, str]:
-    """``spelling_variants.tsv`` as variant -> main, casefolded (the card-front guard)."""
-    pairs = {}
-    for line in (_DATA / "spelling_variants.tsv").read_text(encoding="utf-8").splitlines():
-        if not line.strip() or line.startswith("#") or line.startswith("variant\t"):
-            continue
-        variant, main = line.split("\t")[:2]
-        pairs[variant.strip().casefold()] = main.strip().casefold()
-    return pairs
+    """``spelling_variants.tsv`` as variant -> main, casefolded (the card-front guard and matching)."""
+    return read_spelling_pairs(_DATA / "spelling_variants.tsv")
 
 
 def _wolff_note_fields(word: str, english: str, disambig: str = "") -> dict[str, str]:
@@ -232,6 +232,8 @@ register(
         # form has its own line, but a deck may still hold a comma front.
         variant_separator=",",
         variant_pairs_fn=_spelling_variants,
+        spelling_pairs_fn=_spelling_variants,
+        same_meaning_fn=_same_meaning,
         # Enunciated lines carry the whole line's reading (tunatale-tyfk, the
         # user's ear, 2026-10-06): the voice is asked to pause after each word
         # and told how the line sounds, in one request. Per-word requests

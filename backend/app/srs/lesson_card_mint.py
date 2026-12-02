@@ -35,7 +35,7 @@ from pathlib import Path
 from app.audio.exercise_card_audio import exercise_lesson
 from app.audio.sentence_card_audio import attach_drill_card_audio, attach_sentence_card_audio
 from app.common.guid import compute_guid
-from app.languages import short_form_pairs
+from app.languages import short_form_pairs, spelling_main
 from app.models.lesson import Lesson
 from app.srs.drill_card import DrillCard, drill_card
 from app.srs.lesson_cards import COURSE_SOURCE, LessonCard, lesson_cards
@@ -57,6 +57,10 @@ def _in_deck(db, card: LessonCard, language_code: str) -> bool:
         for p in short_form_pairs(language_code)
         if p.shares_card and word in (p.short, p.long)
     ]
+    # A listed spelling variant is its main card (tunatale-fau0.2, review F6): hospital is ospital.
+    main = spelling_main(language_code, word)
+    if main != word:
+        partners.append(main)
     return any(
         db.get_collocation_id_by_guid(compute_guid(text, language_code, unit.disambig_key)) is not None
         or db.get_collocation_by_lemma_with_id(lemma) is not None

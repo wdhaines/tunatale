@@ -47,6 +47,7 @@ time	evening; night	gabii	dictionary
 transportation	vehicle	sakyanan	variant
 body	body	lawas	dictionary
 time	afternoon	hapon	dictionary
+location	hospital	ospital	dictionary
 verb	fight	away	dictionary
 people	woman	babaye	dictionary
 time	week	semana	dictionary
@@ -123,9 +124,8 @@ month	April	Abril	dictionary
 society	price	presyo	dictionary
 location	ground; earth; soil	yuta	dictionary
 adjective	beautiful	nindot	variant
-location	hospital	ospital	dictionary
-adjective	poor	kabus	accepted
 verb	drink	inom	dictionary
+adjective	poor	kabus	accepted
 society	drug	droga	accepted
 adjective	old (thing)	daan	dictionary
 society	relationship	relasyon	dictionary

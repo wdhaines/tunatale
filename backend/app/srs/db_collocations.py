@@ -6,17 +6,20 @@ upsert_by_guid — the card-adding contract entry point (see
 .claude/rules/anki-sync.md "When building a new UI that adds cards").
 """
 
+import re
 import sqlite3
 from typing import NamedTuple
 
 from app.cards.dictionary_extras import dictionary_extras
 from app.cards.pronoun_picture import second_sense_starts_suspended
+from app.cards.vocab_notetype import ALSO_FIELD
 from app.common.guid import compute_guid
-from app.languages import card_surface_variants
+from app.languages import card_surface_variants, same_meaning_partners
 from app.models.srs_item import Direction, DirectionState, SRSItem, SRSState
 from app.models.syntactic_unit import BackField, SyntacticUnit, deserialize_extras, serialize_extras
 from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
 from app.srs.db_base import FLAG_CARD_DATA_SQL, delete_collocation_rows
+from app.srs.sense_match import sense_overlap
 from app.srs.sentence_card import sibling_group
 
 
@@ -28,6 +31,61 @@ def _derived_lemma(language_code: str, text: str, word_count: int) -> str | None
     """
     if word_count == 1 and len(card_surface_variants(language_code, text)) == 1:
         return text.casefold()
+    return None
+
+
+def _strip_tags(html: str) -> str:
+    return re.sub(r"<[^>]+>", "", html).strip()
+
+
+def _spelled(text: str, extras: tuple[BackField, ...]) -> str:
+    """*text* as its card writes it: the dictionary's marked Spelling when it has one (serbésa)."""
+    spelling = next((_strip_tags(f.html) for f in extras if f.label == "Spelling" and _strip_tags(f.html)), "")
+    return spelling or text
+
+
+def _with_also_line(extras: tuple[BackField, ...], line: str) -> tuple[BackField, ...]:
+    """*extras* with *line* on the Also line, after any line already there, once."""
+    current = next((f for f in extras if f.label == ALSO_FIELD), None)
+    if current is None:
+        return (*extras, BackField(ALSO_FIELD, line, "headword"))
+    if line in current.html:
+        return extras
+    joined = BackField(ALSO_FIELD, f"{current.html}; {line}" if current.html else line, current.tier)
+    return tuple(joined if f is current else f for f in extras)
+
+
+def _live_same_meaning_partner(conn, language_code: str, unit: SyntacticUnit) -> sqlite3.Row | None:
+    """The card a new *unit* shares its one meaning with, or None when that is not certain.
+
+    A listed partner's card qualifies when its production card is live (not
+    suspended), it is keyed by no sense, and its translation shares a content word
+    with *unit*'s. A false pairing suspends a real production card, a missed one
+    costs a duplicate, so anything less certain is no pairing (review F1, 12-02):
+    Cebuano ``dayon`` is also "come in, go ahead", which ``gilayon`` is not.
+
+    The table is read by the card's text and its lemma, and partners are matched
+    on both, because the listen fronts a Norwegian verb ``å synes`` (lemma
+    ``synes``) and the table lists ``synes`` (review F2).
+    """
+    if unit.disambig_key:
+        return None
+    words = dict.fromkeys(w for w in (unit.text.strip().casefold(), (unit.lemma or "").casefold()) if w)
+    for word in words:
+        for partner in same_meaning_partners(language_code, word):
+            rows = conn.execute(
+                """
+                SELECT c.id, c.text, c.extras, c.translation, c.disambig_key FROM collocations c
+                JOIN collocation_directions d ON d.collocation_id = c.id AND d.direction = 'production'
+                WHERE c.language_code = ? AND (lower(c.text) = ? OR c.lemma = ?) AND c.card_type = 'vocab'
+                  AND d.state != 'suspended'
+                ORDER BY c.id
+                """,
+                (language_code, partner, partner),
+            ).fetchall()
+            for row in rows:
+                if not row["disambig_key"] and sense_overlap(unit.translation, row["translation"])[0] > 0:
+                    return row
     return None
 
 
@@ -53,6 +111,11 @@ class DbCollocationsMixin:
         (:func:`second_sense_starts_suspended`) starts its recognition direction SUSPENDED and
         dirty, so the mint's sync_push carries ``queue = -1`` to Anki: its front is
         the bare word the first sense already shows (tunatale-ocv3).
+        A new vocab row whose listed same-meaning partner has a live production card
+        starts its PRODUCTION direction suspended and dirty, for the same reason: a
+        picture-only front with two right answers (tunatale-fau0.2). Both rows get an
+        ``also: <other>`` line in their Also extras, and the partner is flagged
+        ``also`` so the next push writes its note's Also field.
         A new vocab row with no extras of its own gets the language's dictionary
         layers (:func:`dictionary_extras`) here, at creation, rather than waiting
         for the mint and the pull (the owner) or a backfill (a learner with no
@@ -90,11 +153,29 @@ class DbCollocationsMixin:
                     """,
                     (unit.text, language_code, disambig),
                 ).fetchone()
+            partner = None
             if existing is None:
                 is_new = True
                 extras = unit.extras
                 if not extras and unit.card_type == "vocab":
                     extras = dictionary_extras(language_code, unit.text, unit.translation, disambig)
+                # A same-meaning word whose partner has a live production card (tunatale-fau0.2):
+                # both notes name the other, and this one's production starts suspended below.
+                partner = _live_same_meaning_partner(conn, language_code, unit) if unit.card_type == "vocab" else None
+                if partner is not None:
+                    partner_extras = deserialize_extras(partner["extras"])
+                    extras = _with_also_line(extras, f"also: {_spelled(partner['text'], partner_extras)}")
+                    partner_extras = _with_also_line(partner_extras, f"also: {_spelled(unit.text, extras)}")
+                    # Flagged even before its note exists (review F4): the run's create_new
+                    # may mint it from an older snapshot, and the push after it clears the flag
+                    # once linked. A row that never gets a note keeps it, and nothing reads it.
+                    conn.execute(
+                        "UPDATE collocations SET extras = ?, updated_at = datetime('now'), dirty_fields = CASE "
+                        "WHEN dirty_fields IS NULL OR dirty_fields = '' THEN 'also' "
+                        "WHEN (',' || dirty_fields || ',') LIKE '%,also,%' THEN dirty_fields "
+                        "ELSE dirty_fields || ',also' END WHERE id = ?",
+                        (serialize_extras(partner_extras), partner["id"]),
+                    )
                 conn.execute(
                     """
                     INSERT INTO collocations
@@ -156,6 +237,8 @@ class DbCollocationsMixin:
                 and second_sense_starts_suspended(unit.text, language_code, disambig)
                 else set()
             )
+            if partner is not None:
+                suspended.add(Direction.PRODUCTION)
             for direction in directions:
                 state, dirty = (SRSState.SUSPENDED, 1) if direction in suspended else (SRSState.NEW, 0)
                 conn.execute(

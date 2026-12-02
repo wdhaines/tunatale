@@ -1,0 +1,12 @@
+# Norwegian same-meaning words: two dictionary entries, one meaning (tunatale-fau0.2).
+# A production front is a picture alone, so a pair gives it two right answers. When one of
+# these words is minted and its partner already has a live production card, the new card's
+# production direction starts suspended and both notes carry "also: <other>".
+# Owner-approved 2026-12-02 (design same-answer-words, the 5 one-meaning pairs). kept is the
+# card that keeps its production card at the live apply; the mint rule reads the pair both ways.
+kept	other	note
+forskjellig	annerledes	different
+mene	synes	think (opinion)
+produkt	vare	product
+skriv	brev	letter, document
+trykke	presse	press

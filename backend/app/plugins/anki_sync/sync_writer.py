@@ -17,6 +17,7 @@ from typing import NamedTuple
 
 from app.cards.field_map import get_profile
 from app.cards.sentence_notetype import NAME as SENTENCE_NOTETYPE
+from app.cards.vocab_notetype import ALSO_FIELD
 from app.common.guid import compute_guid
 from app.plugins.anki_sync.add_production_template import IMAGE_FIELD, PRODUCTION_TEMPLATE
 from app.plugins.anki_sync.sqlite_reader import find_deck_id
@@ -307,6 +308,7 @@ class OfflineWriter:
             "source_sentence": "Note",
             "image": IMAGE_FIELD,
             "audio": AUDIO_FIELD,
+            "also": ALSO_FIELD,
         }
         return {role: name for role, name in wanted.items() if name in field_names}
 

@@ -15,6 +15,7 @@ from app.languages import (
     get_phrase_match_exact_form,
     get_variant_separator,
     parts_line,
+    spelling_main,
 )
 from app.models.lesson import (
     NAME_KINDS,
@@ -444,7 +445,9 @@ class LemmaCard(NamedTuple):
     undecided: bool
 
 
-def choose_lemma_card(db: SRSDatabase, lemma: str, upos: str | None, gloss: str | None) -> LemmaCard:
+def choose_lemma_card(
+    db: SRSDatabase, lemma: str, upos: str | None, gloss: str | None, language_code: str | None = None
+) -> LemmaCard:
     """The card for *lemma* as used in a sentence tagged *upos* and glossed *gloss*.
 
     One spelling can be several cards, told apart by ``disambig_key``. Two kinds
@@ -469,7 +472,18 @@ def choose_lemma_card(db: SRSDatabase, lemma: str, upos: str | None, gloss: str 
 
     THE one resolver for a lemma: the transcript and ``/listen`` both call it,
     so the reader and a listen can never disagree about which card a word is.
+
+    Given *language_code*, a listed spelling variant (``spelling_main``) looks
+    under its main spelling first: a lesson's ``sein`` is the ``sen`` card, even
+    though ``sein`` has a card of its own, suspended at the merge (tunatale-fau0.2).
+    A variant whose main has no card keeps its own answer.
     """
+    if language_code is not None:
+        main = spelling_main(language_code, lemma)
+        if main != lemma.casefold():
+            choice = choose_lemma_card(db, main, upos, gloss)
+            if choice.card is not None:
+                return choice
     rows = db.get_collocations_by_lemma_with_id(lemma)
     if not rows:
         return LemmaCard(None, False)
@@ -497,10 +511,10 @@ def choose_lemma_card(db: SRSDatabase, lemma: str, upos: str | None, gloss: str 
 
 
 def resolve_lemma_card(
-    db: SRSDatabase, lemma: str, upos: str | None, gloss: str | None = None
+    db: SRSDatabase, lemma: str, upos: str | None, gloss: str | None = None, language_code: str | None = None
 ) -> tuple[int, SRSItem] | None:
     """``choose_lemma_card``'s card, for callers that only place the word."""
-    return choose_lemma_card(db, lemma, upos, gloss).card
+    return choose_lemma_card(db, lemma, upos, gloss, language_code).card
 
 
 def _card_upos(item: SRSItem) -> str | None:
@@ -567,13 +581,13 @@ def _resolve_base_card(
     elif (lemma, upos, gloss) in base_cache:
         result = base_cache[(lemma, upos, gloss)]
     else:
-        result = resolve_lemma_card(db, lemma, upos, gloss)
+        result = resolve_lemma_card(db, lemma, upos, gloss, language_code)
         if result is None and surface.lower() != lemma:
             surface_key = (surface.lower(), upos, gloss)
             if surface_key in surface_base_cache:
                 result = surface_base_cache[surface_key]
             else:
-                result = resolve_lemma_card(db, surface.lower(), upos, gloss)
+                result = resolve_lemma_card(db, surface.lower(), upos, gloss, language_code)
                 surface_base_cache[surface_key] = result
         base_cache[(lemma, upos, gloss)] = result
     if result is None:

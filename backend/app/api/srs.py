@@ -1389,6 +1389,7 @@ def _resolve_card_for_lemma(
     inflection_index: dict[str, int] | None = None,
     surface_upos: dict[str, str] | None = None,
     gloss: str | None = None,
+    language_code: str | None = None,
 ):
     """Resolve the tracked card for a lemma, or None if untracked.
 
@@ -1415,7 +1416,9 @@ def _resolve_card_for_lemma(
     reader shows (tunatale-u8nz.22). The lemma's tag is its most frequent
     surface tag.
     """
-    return _choose_card_for_lemma(db, lemma, surfaces, variant_index, inflection_index, surface_upos, gloss).card
+    return _choose_card_for_lemma(
+        db, lemma, surfaces, variant_index, inflection_index, surface_upos, gloss, language_code
+    ).card
 
 
 def _choose_card_for_lemma(
@@ -1426,6 +1429,7 @@ def _choose_card_for_lemma(
     inflection_index: dict[str, int] | None = None,
     surface_upos: dict[str, str] | None = None,
     gloss: str | None = None,
+    language_code: str | None = None,
 ) -> LemmaCard:
     """``_resolve_card_for_lemma``, also saying whether the card is a guess.
 
@@ -1435,11 +1439,11 @@ def _choose_card_for_lemma(
     candidate, and it is not graded, because nothing says which card heard it.
     """
     upos = _lemma_upos(surfaces, surface_upos)
-    choice = choose_lemma_card(db, lemma, upos, gloss)
+    choice = choose_lemma_card(db, lemma, upos, gloss, language_code)
     if choice.card is None:
         for s in surfaces:
             if s.lower() != lemma:
-                choice = choose_lemma_card(db, s.lower(), upos, gloss)
+                choice = choose_lemma_card(db, s.lower(), upos, gloss, language_code)
                 if choice.card is not None:
                     break
     if choice.card is not None:
@@ -1463,6 +1467,7 @@ def _choose_card_for_card_key(
     inflection_index: dict[str, int] | None = None,
     surface_upos: dict[str, str] | None = None,
     gloss: str | None = None,
+    language_code: str | None = None,
 ) -> LemmaCard:
     """The preview's resolution: by *card_key*, then exactly as the commit resolves.
 
@@ -1479,9 +1484,10 @@ def _choose_card_for_card_key(
     when the commit would too. The key lookup stays first, so nothing that
     resolved before resolves differently.
     """
-    choice = _choose_card_for_lemma(db, card_key, surfaces, variant_index, inflection_index, surface_upos, gloss)
+    args = (variant_index, inflection_index, surface_upos, gloss, language_code)
+    choice = _choose_card_for_lemma(db, card_key, surfaces, *args)
     if choice.card is None and card_key != lemma:
-        choice = _choose_card_for_lemma(db, lemma, surfaces, variant_index, inflection_index, surface_upos, gloss)
+        choice = _choose_card_for_lemma(db, lemma, surfaces, *args)
     return choice
 
 
@@ -1933,6 +1939,7 @@ async def mark_lesson_listened(body: ListenRequest, request: Request, background
             inflection_index,
             surface_to_upos,
             _lemma_gloss(_lem, lemma_to_surfaces.get(_lem, set()), token_glosses),
+            language_code=lesson.language_code,
         )
     dropped_lemmas = _lemmas_losing_a_shared_card(_commit_resolved, _commit_card_keys)
 
@@ -1957,6 +1964,7 @@ async def mark_lesson_listened(body: ListenRequest, request: Request, background
             inflection_index,
             surface_to_upos,
             _lemma_gloss(lemma, lemma_to_surfaces.get(lemma, set()), token_glosses),
+            language_code=lesson.language_code,
         )
         existing_id, existing = res if res is not None else (None, None)
 
@@ -2664,6 +2672,7 @@ def _build_listen_plan(
             inflection_index,
             words.surface_upos,
             _lemma_gloss(lemma, words.surfaces.get(lemma, set()), token_glosses),
+            language_code=lesson.language_code,
         ).card
     dropped_lemmas = _lemmas_losing_a_shared_card(_preview_resolved, _preview_card_keys)
 
@@ -2700,6 +2709,7 @@ def _build_listen_plan(
             inflection_index,
             words.surface_upos,
             _lemma_gloss(lemma, words.surfaces.get(lemma, set()), token_glosses),
+            language_code=lesson.language_code,
         )
         if res is None:
             # Untracked → ranked/budget-truncated below, mirroring
