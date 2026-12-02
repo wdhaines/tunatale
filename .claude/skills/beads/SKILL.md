@@ -58,6 +58,10 @@ already know.
 - `bd comment` succeeds silently, so retrying on the silence posts twice. Confirm
   with the `comment_count` field (`.comments` comes back empty and is not the
   field).
+- **Read a bead's comments with `bd comments <id>`.** `bd show --json` carries
+  only `comment_count`, so a description read that way misses every comment,
+  where review findings and owner decisions land (a review finding recorded only
+  as a comment was missed this way on 2026-12-02). When `comment_count` > 0, read them.
 
 ## Sync, and keeping the backlog private
 
