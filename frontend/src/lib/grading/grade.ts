@@ -85,6 +85,18 @@ export interface SayLine {
   /** A drill card's prompt above the line: the worked example (its cue and answer for a
    *  transformation, the sentence before for a substitution), then the new cue. */
   prompt: string[];
+  /** An exercise's choice step (tunatale-h0q3.83), drawn in place of before/hidden/after. */
+  choice: ChoiceLine | null;
+}
+
+/** A choice step on the Say it row: Wolff's list, the sentence split at its blanks, and the
+ * picture and who speaks when the exercise has them. */
+export interface ChoiceLine {
+  choices: string[];
+  parts: Drill["parts"];
+  also: string;
+  who: string;
+  picture_url: string | null;
 }
 
 function surface(w: WordToken): string {
@@ -121,6 +133,7 @@ function lineFor(card: GradePlanCard, transcript: TranscriptData | null): SayLin
       after: after ? ` ${after}` : "",
       english: card.gloss,
       prompt: [],
+      choice: null,
     };
   }
   return null;
@@ -143,11 +156,32 @@ export function drillFront(d: Drill): { before: string | null; cue: string } {
 }
 
 export function sayLine(card: GradePlanCard, transcript: TranscriptData | null): SayLine {
+  if (card.drill?.kind === "choice") {
+    const d = card.drill;
+    const { choices, parts, also, who, picture_url } = d;
+    return {
+      role: null,
+      before: "",
+      hidden: d.answer,
+      after: "",
+      english: d.english,
+      prompt: d.cue ? [d.cue] : [],
+      choice: { choices, parts, also, who, picture_url },
+    };
+  }
   if (card.drill) {
     const d = card.drill;
     const front = drillFront(d);
     const prompt = front.before == null ? [front.cue] : [front.before, front.cue];
-    return { role: null, before: "", hidden: d.answer, after: "", english: d.english, prompt };
+    return {
+      role: null,
+      before: "",
+      hidden: d.answer,
+      after: "",
+      english: d.english,
+      prompt,
+      choice: null,
+    };
   }
   if (card.kind === "sentence") {
     const start = card.blank_start ?? 0;
@@ -159,6 +193,7 @@ export function sayLine(card: GradePlanCard, transcript: TranscriptData | null):
       after: card.text.slice(end),
       english: card.gloss,
       prompt: card.cue ? [`${card.cue.speaker}: ${card.cue.text}`] : [],
+      choice: null,
     };
   }
   return (
@@ -169,6 +204,7 @@ export function sayLine(card: GradePlanCard, transcript: TranscriptData | null):
       after: "",
       english: card.gloss,
       prompt: [],
+      choice: null,
     }
   );
 }
@@ -177,7 +213,10 @@ export function sayLine(card: GradePlanCard, transcript: TranscriptData | null):
  * no prompt shows (a scene's opener, a word in no line). Its English is then shown openly
  * (owner, 2026-11-21: "Full sentences need a cue or they're impossible"). */
 export function englishIsTheCue(line: SayLine): boolean {
-  return line.before.trim() === "" && line.after.trim() === "" && line.prompt.length === 0;
+  const shown = line.choice?.parts.some((p) => !p.hidden && p.text.trim() !== "") ?? false;
+  return (
+    !shown && line.before.trim() === "" && line.after.trim() === "" && line.prompt.length === 0
+  );
 }
 
 /** The Grade page's link, from a lesson or a review session. */

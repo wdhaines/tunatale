@@ -4,7 +4,12 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, fireEvent } from "@testing-library/svelte";
 import DrillCard from "./DrillCard.svelte";
-import { NO_EXERCISE, makeSRSItemDetail } from "../../test/factories";
+import {
+  NO_EXERCISE,
+  makeChoiceDrill,
+  makeQuestionDrill,
+  makeSRSItemDetail,
+} from "../../test/factories";
 
 describe("DrillCard", () => {
   describe("recognition direction", () => {
@@ -1743,6 +1748,110 @@ describe("drill card", () => {
     await fireEvent.click(getByRole("button", { name: "Show" }));
     const answer = container.querySelector(".answer")!;
     expect(answer.querySelector("audio")).toBeNull();
+    expect(answer.querySelector(".english")).toBeNull();
+  });
+});
+
+describe("choice card (an exercise step, tunatale-h0q3.83)", () => {
+  const make = (drill = makeChoiceDrill()) =>
+    makeSRSItemDetail({
+      text: "Hun er her i dag.",
+      translation: "",
+      card_type: "cloze",
+      source_sentence: "{{c1::Hun}} er {{c1::her}} i dag.",
+      audio_url: null,
+      drill,
+    });
+  const norm = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ").trim();
+  const front = (drill = makeChoiceDrill()) =>
+    render(DrillCard, { item: make(drill), direction: "production", onRate: vi.fn() });
+
+  it("front: the step, the choices in order, then the sentence with a gap element per blank", () => {
+    const { container } = front();
+    const prompt = container.querySelector(".prompt")!;
+    expect(norm(prompt.querySelector(".drill-step"))).toBe("step 1 of 3");
+    expect([...prompt.querySelectorAll(".choices .choice")].map((c) => c.textContent)).toEqual([
+      "han",
+      "hun",
+      "her",
+      "der",
+    ]);
+    const sentence = prompt.querySelector(".choice-sentence")!;
+    expect(sentence.querySelectorAll(".gap")).toHaveLength(2);
+    // The gaps are elements, never underscores or a bracket in the text.
+    expect(norm(sentence)).toBe("er i dag.");
+    expect(sentence.textContent).not.toMatch(/_|\[/);
+  });
+
+  it("front: no hidden word outside the choices, and no English", () => {
+    const { container } = front();
+    const prompt = container.querySelector(".prompt")!;
+    const outsideChoices = [...prompt.childNodes]
+      .filter((n) => !(n instanceof Element && n.classList.contains("choices")))
+      .map((n) => n.textContent)
+      .join(" ");
+    expect(outsideChoices).not.toMatch(/\bHun\b/);
+    expect(outsideChoices).not.toMatch(/\bher\b/);
+    expect(prompt.textContent).not.toContain("She is here today.");
+    expect(prompt.textContent).not.toContain("exercise IV");
+    expect(outsideChoices).not.toMatch(/\bder\b/); // the "also", a back-only word
+  });
+
+  it("front: the picture and who speaks to whom; a fill-in has no audio (its clip says the answer)", () => {
+    const { container, queryByLabelText } = front();
+    const img = container.querySelector(".prompt img.lineart")!;
+    expect(img.getAttribute("src")).toBe("/api/srs/media/ex-picture.png");
+    expect(norm(container.querySelector(".prompt .choice-who"))).toBe("C → A");
+    expect(container.querySelector("audio")).toBeNull();
+    expect(queryByLabelText("Play the cue")).toBeNull();
+  });
+
+  it("front without a picture or a speaker draws neither", () => {
+    const { container } = front(makeChoiceDrill({ picture_url: null, who: "" }));
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector(".choice-who")).toBeNull();
+  });
+
+  it("a question step shows and plays its question, then the choices and one gap", () => {
+    const { container, getByLabelText } = front(makeQuestionDrill());
+    const prompt = container.querySelector(".prompt")!;
+    expect(norm(prompt.querySelector(".drill-cue"))).toBe("Er han her?");
+    expect(prompt.querySelector("audio")!.getAttribute("src")).toBe("/api/srs/media/ex-cue.mp3");
+    expect(getByLabelText("Play the cue")).toBeTruthy();
+    expect(prompt.querySelectorAll(".choice-sentence .gap")).toHaveLength(1);
+    expect(prompt.textContent).not.toContain("Nei.");
+  });
+
+  it("back: the sentence with the hidden words marked, its audio, also, English, where", async () => {
+    const { container, getByRole } = front();
+    await fireEvent.click(getByRole("button", { name: "Show" }));
+    // The gapped sentence gives way to the marked one.
+    expect(container.querySelector(".prompt .choice-sentence")).toBeNull();
+    const answer = container.querySelector(".answer")!;
+    const said = answer.querySelector(".drill-answer")!;
+    expect(norm(said)).toBe("Hun er her i dag.");
+    expect([...said.querySelectorAll("mark.cloze-answer")].map((m) => m.textContent)).toEqual([
+      "Hun",
+      "her",
+    ]);
+    expect(answer.querySelector("audio")!.getAttribute("src")).toBe("/api/srs/media/ex-answer.mp3");
+    expect(norm(answer.querySelector(".choice-also"))).toBe("also der");
+    expect(norm(answer.querySelector(".answer-text.english"))).toBe("She is here today.");
+    expect(norm(answer.querySelector(".choice-where"))).toBe(
+      "Bok 1 · exercise IV, item 1 · grammar 1 A 2",
+    );
+  });
+
+  it("back with no also, no where, no English and no take is just the marked answer", async () => {
+    const { container, getByRole } = front(
+      makeQuestionDrill({ english: "", answer_audio_url: null }),
+    );
+    await fireEvent.click(getByRole("button", { name: "Show" }));
+    const answer = container.querySelector(".answer")!;
+    expect(norm(answer.querySelector(".drill-answer"))).toBe("Nei.");
+    expect(answer.querySelector("audio")).toBeNull();
+    expect(answer.querySelector(".choice-also")).toBeNull();
+    expect(answer.querySelector(".choice-where")).toBeNull();
     expect(answer.querySelector(".english")).toBeNull();
   });
 });

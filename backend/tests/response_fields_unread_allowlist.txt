@@ -76,4 +76,3 @@ phrase_count  # OWNER DECISION: POST /api/story/import StorySection (declared in
 phrase_index  # OWNER DECISION: POST /api/audio/render RenderSectionCue (declared in api.ts only) — called by the frontend, field not read.
 pull_required  # OWNER DECISION: POST /api/anki/peer-sync (only a doc comment names it; also run by curl) — called by the frontend, field not read.
 push_required  # OWNER DECISION: POST /api/anki/peer-sync (only a doc comment names it; also run by curl) — called by the frontend, field not read.
-choices  # TEMPORARY (tunatale-h0q3.45, 2026-12-01): ItemDrill.choices ships in the payload one bead before its screen; tunatale-h0q3.83 (Review + Grade) reads it and deletes this line.

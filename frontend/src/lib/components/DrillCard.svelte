@@ -259,7 +259,33 @@
 				<p class="context-sentence slovene">{item.context_sentence}</p>
 			{/if}
 		{:else if direction === 'production'}
-			{#if item.drill}
+			{#if item.drill?.kind === 'choice'}
+				<!-- An exercise step (h0q3.83): the picture and who speaks, the question
+				     (if any), Wolff's list, then the sentence with its blanks as gap
+				     elements. A fill-in has no audio: its clip would say the answer. -->
+				<p class="drill-step">{t('drillCard.step', { step: item.drill.step, of: item.drill.of })}</p>
+				{#if item.drill.picture_url}
+					<img src={item.drill.picture_url} alt="" class="prompt-image lineart" />
+				{/if}
+				{#if item.drill.who}
+					<p class="choice-who">{item.drill.who}</p>
+				{/if}
+				{#if item.drill.cue}
+					<p class="main-text drill-cue slovene">{item.drill.cue}</p>
+				{/if}
+				{#if drillFront.length}
+					<audio bind:this={drillAudioEl} src={drillFront[drillClip]} autoplay preload="auto" onended={nextDrillClip}></audio>
+					<button class="play-btn" onclick={replayDrillFront} aria-label={t('drillCard.playCue')}>▶</button>
+				{/if}
+				<div class="choices">
+					{#each item.drill.choices as c, i (i)}<span class="choice slovene">{c}</span>{/each}
+				</div>
+				{#if !revealed}
+					<p class="main-text choice-sentence slovene">
+						{#each item.drill.parts as p, i (i)}{#if p.hidden}<span class="gap"></span>{:else}{p.text}{/if}{/each}
+					</p>
+				{/if}
+			{:else if item.drill}
 				<!-- The step its passed steps ask for, as the Anki note shows it:
 				     the sentence before, then the cue on its own line. -->
 				<p class="drill-step">{t('drillCard.step', { step: item.drill.step, of: item.drill.of })}</p>
@@ -347,6 +373,23 @@
 					<div class="note">{@html item.note}</div>
 				{/if}
 				{@render backExtras()}
+			{:else if direction === 'production' && item.drill?.kind === 'choice'}
+				{#if item.drill.answer_audio_url}
+					<audio bind:this={audioEl} src={item.drill.answer_audio_url} autoplay preload="auto"></audio>
+					<button class="play-btn" onclick={playAudio} aria-label={t('drillCard.playAudio')}>▶</button>
+				{/if}
+				<p class="main-text drill-answer slovene">
+					{#each item.drill.parts as p, i (i)}{#if p.hidden}<mark class="cloze-answer">{p.text}</mark>{:else}{p.text}{/if}{/each}
+				</p>
+				{#if item.drill.also}
+					<p class="choice-also">{t('drillCard.also', { word: item.drill.also })}</p>
+				{/if}
+				{#if item.drill.english}
+					<p class="answer-text english">{item.drill.english}</p>
+				{/if}
+				{#if item.drill.where}
+					<p class="choice-where">{item.drill.where}</p>
+				{/if}
 			{:else if direction === 'production' && item.drill}
 				{#if item.drill.answer_audio_url}
 					<audio bind:this={audioEl} src={item.drill.answer_audio_url} autoplay preload="auto"></audio>
@@ -482,6 +525,50 @@
 		font-size: 0.85rem;
 		color: var(--color-muted);
 		margin: 0 0 0.5rem;
+	}
+	/* An exercise step (h0q3.83), as mocked (tt-pic-front, tt-fill-back). */
+	.choices {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.4rem;
+		margin: 0.25rem 0 0.75rem;
+	}
+	.choice {
+		padding: 0.2rem 0.75rem;
+		border-radius: 999px;
+		background: var(--color-surface-2);
+		border: 1px solid var(--color-border);
+		font-size: 1.05rem;
+	}
+	/* A blank is an element, never underscores in the text: it wraps as a word and
+	   carries no glyphs a screen reader would read out. */
+	.gap {
+		display: inline-block;
+		width: 3.5em;
+		height: 1em;
+		margin: 0 0.15em;
+		vertical-align: baseline;
+		border-bottom: 3px solid var(--color-accent);
+	}
+	.choice-who {
+		font-size: 0.95rem;
+		font-weight: 600;
+		color: var(--color-muted);
+		margin: 0 0 0.4rem;
+	}
+	.choice-also,
+	.choice-where {
+		color: var(--color-muted);
+		margin: 0.25rem 0;
+	}
+	.choice-where {
+		font-size: 0.85rem;
+	}
+	/* Wolff's pictures are black line art on white; on the dark theme they invert
+	   to light lines on dark, as the Anki note does (tt-lineart). */
+	:global(:root[data-theme='dark']) .lineart {
+		filter: invert(1);
 	}
 	.drill-before {
 		font-size: 1.15rem;

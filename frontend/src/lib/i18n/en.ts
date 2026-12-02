@@ -120,6 +120,7 @@ export const en = {
   "drillCard.cueMeans": "What the cue means",
   "drillCard.show": "Show",
   "drillCard.keyHint": "Space to flip · 1–4 to grade",
+  "drillCard.also": "also {word}",
 
   // ImageEditModal.svelte
   "imageEditModal.ariaEditImage": "Edit image",
