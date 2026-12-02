@@ -19,6 +19,7 @@ from app.models.srs_item import Direction, DirectionState, SRSItem, SRSState
 from app.models.syntactic_unit import BackField, SyntacticUnit, deserialize_extras, serialize_extras
 from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
 from app.srs.db_base import FLAG_CARD_DATA_SQL, delete_collocation_rows
+from app.srs.sense_match import sense_overlap
 from app.srs.sentence_card import sibling_group
 
 
@@ -54,20 +55,37 @@ def _with_also_line(extras: tuple[BackField, ...], line: str) -> tuple[BackField
     return tuple(joined if f is current else f for f in extras)
 
 
-def _live_same_meaning_partner(conn, language_code: str, text: str) -> sqlite3.Row | None:
-    """The first listed same-meaning partner of *text* whose production card is live (not suspended)."""
-    for partner in same_meaning_partners(language_code, text):
-        row = conn.execute(
-            """
-            SELECT c.id, c.text, c.extras, c.anki_note_id FROM collocations c
-            JOIN collocation_directions d ON d.collocation_id = c.id AND d.direction = 'production'
-            WHERE c.language_code = ? AND lower(c.text) = ? AND c.card_type = 'vocab' AND d.state != 'suspended'
-            ORDER BY c.id LIMIT 1
-            """,
-            (language_code, partner),
-        ).fetchone()
-        if row is not None:
-            return row
+def _live_same_meaning_partner(conn, language_code: str, unit: SyntacticUnit) -> sqlite3.Row | None:
+    """The card a new *unit* shares its one meaning with, or None when that is not certain.
+
+    A listed partner's card qualifies when its production card is live (not
+    suspended), it is keyed by no sense, and its translation shares a content word
+    with *unit*'s. A false pairing suspends a real production card, a missed one
+    costs a duplicate, so anything less certain is no pairing (review F1, 12-02):
+    Cebuano ``dayon`` is also "come in, go ahead", which ``gilayon`` is not.
+
+    The table is read by the card's text and its lemma, and partners are matched
+    on both, because the listen fronts a Norwegian verb ``å synes`` (lemma
+    ``synes``) and the table lists ``synes`` (review F2).
+    """
+    if unit.disambig_key:
+        return None
+    words = dict.fromkeys(w for w in (unit.text.strip().casefold(), (unit.lemma or "").casefold()) if w)
+    for word in words:
+        for partner in same_meaning_partners(language_code, word):
+            rows = conn.execute(
+                """
+                SELECT c.id, c.text, c.extras, c.translation, c.disambig_key FROM collocations c
+                JOIN collocation_directions d ON d.collocation_id = c.id AND d.direction = 'production'
+                WHERE c.language_code = ? AND (lower(c.text) = ? OR c.lemma = ?) AND c.card_type = 'vocab'
+                  AND d.state != 'suspended'
+                ORDER BY c.id
+                """,
+                (language_code, partner, partner),
+            ).fetchall()
+            for row in rows:
+                if not row["disambig_key"] and sense_overlap(unit.translation, row["translation"])[0] > 0:
+                    return row
     return None
 
 
@@ -96,8 +114,8 @@ class DbCollocationsMixin:
         A new vocab row whose listed same-meaning partner has a live production card
         starts its PRODUCTION direction suspended and dirty, for the same reason: a
         picture-only front with two right answers (tunatale-fau0.2). Both rows get an
-        ``also: <other>`` line in their Also extras, and a partner with an Anki note
-        is flagged ``also`` so the next push writes the note's Also field.
+        ``also: <other>`` line in their Also extras, and the partner is flagged
+        ``also`` so the next push writes its note's Also field.
         A new vocab row with no extras of its own gets the language's dictionary
         layers (:func:`dictionary_extras`) here, at creation, rather than waiting
         for the mint and the pull (the owner) or a backfill (a learner with no
@@ -143,25 +161,19 @@ class DbCollocationsMixin:
                     extras = dictionary_extras(language_code, unit.text, unit.translation, disambig)
                 # A same-meaning word whose partner has a live production card (tunatale-fau0.2):
                 # both notes name the other, and this one's production starts suspended below.
-                partner = (
-                    _live_same_meaning_partner(conn, language_code, unit.text) if unit.card_type == "vocab" else None
-                )
+                partner = _live_same_meaning_partner(conn, language_code, unit) if unit.card_type == "vocab" else None
                 if partner is not None:
                     partner_extras = deserialize_extras(partner["extras"])
                     extras = _with_also_line(extras, f"also: {_spelled(partner['text'], partner_extras)}")
                     partner_extras = _with_also_line(partner_extras, f"also: {_spelled(unit.text, extras)}")
-                    # Flagged only when its note exists: an unminted partner's mint writes the
-                    # line from these extras, and a flag on it would never clear.
-                    flag = (
-                        "CASE WHEN dirty_fields IS NULL OR dirty_fields = '' THEN 'also' "
-                        "WHEN (',' || dirty_fields || ',') LIKE '%,also,%' THEN dirty_fields "
-                        "ELSE dirty_fields || ',also' END"
-                        if partner["anki_note_id"] is not None
-                        else "dirty_fields"
-                    )
+                    # Flagged even before its note exists (review F4): the run's create_new
+                    # may mint it from an older snapshot, and the push after it clears the flag
+                    # once linked. A row that never gets a note keeps it, and nothing reads it.
                     conn.execute(
-                        f"UPDATE collocations SET extras = ?, updated_at = datetime('now'), dirty_fields = {flag} "
-                        "WHERE id = ?",
+                        "UPDATE collocations SET extras = ?, updated_at = datetime('now'), dirty_fields = CASE "
+                        "WHEN dirty_fields IS NULL OR dirty_fields = '' THEN 'also' "
+                        "WHEN (',' || dirty_fields || ',') LIKE '%,also,%' THEN dirty_fields "
+                        "ELSE dirty_fields || ',also' END WHERE id = ?",
                         (serialize_extras(partner_extras), partner["id"]),
                     )
                 conn.execute(

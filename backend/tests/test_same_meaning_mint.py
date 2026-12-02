@@ -23,10 +23,27 @@ from tests._helpers.anki_sync_create_new import FakeReader, _make_dual_collectio
 _NO_DECK, _NO_DECK_ID, _NO_MID = "0. Norwegian", 66661, 1000077
 
 
-def _add(db: SRSDatabase, text: str, gloss: str, code: str = "no", extras: tuple[BackField, ...] = ()) -> int:
-    unit = SyntacticUnit(text=text, translation=gloss, word_count=1, difficulty=1, source="user", extras=extras)
+def _add(
+    db: SRSDatabase,
+    text: str,
+    gloss: str,
+    code: str = "no",
+    extras: tuple[BackField, ...] = (),
+    key: str = "",
+    lemma: str | None = None,
+) -> int:
+    unit = SyntacticUnit(
+        text=text,
+        translation=gloss,
+        word_count=1,
+        difficulty=1,
+        source="user",
+        extras=extras,
+        disambig_key=key,
+        lemma=lemma,
+    )
     db.add_collocation(unit, language_code=code)
-    return db.get_collocation_id_by_guid(compute_guid(text, code, ""))
+    return db.get_collocation_id_by_guid(compute_guid(text, code, key))
 
 
 def _states(db: SRSDatabase, cid: int) -> dict[str, tuple[str, bool]]:
@@ -82,7 +99,9 @@ def test_a_new_synonym_of_a_live_card_mints_with_production_suspended():
     assert _states(db, mene) == {"recognition": ("new", False), "production": ("new", False)}
     assert _also(db, synes) == "also: mene"
     assert _also(db, mene) == "also: synes"
-    assert _dirty(db, mene) == set()  # unminted: its own mint writes the line, so no flag to strand
+    # Flagged though unminted (review F4): this run's create_new may mint it from an older
+    # snapshot; the push after it writes the line, and the flag clears once linked.
+    assert _dirty(db, mene) == {"also"}
     assert _dirty(db, synes) == set()
 
 
@@ -92,6 +111,54 @@ def test_a_partner_with_an_anki_note_is_flagged_for_the_push():
     db.set_anki_ids(db.get_collocation_by_id(mene)[1].guid, 5001, {})
     _add(db, "synes", "think")
     assert _dirty(db, mene) == {"also"}
+
+
+def test_a_listen_minted_verb_front_pairs_by_its_lemma():
+    """The listen fronts a Norwegian verb 'å synes' (lemma synes); the table lists synes (review F2)."""
+    db = SRSDatabase(":memory:")
+    mene = _add(db, "å mene", "to think, believe", lemma="mene")
+    synes = _add(db, "å synes", "to think", lemma="synes")
+    assert _states(db, synes)["production"] == ("suspended", True)
+    assert _also(db, synes) == "also: å mene"
+    assert _also(db, mene) == "also: å synes"
+
+
+def test_a_partner_card_of_another_sense_is_not_a_pairing():
+    """Cebuano dayon is also 'come in, go ahead', which gilayon is not (review F1): a false
+    pairing suspends a real production card, so without a shared meaning there is none."""
+    db = SRSDatabase(":memory:")
+    _add(db, "dayon", "come in, go ahead", code="ceb")
+    gilayon = _add(db, "gilayon", "immediately", code="ceb")
+    assert _states(db, gilayon)["production"] == ("new", False)
+    assert _also(db, gilayon) is None
+
+
+def test_the_partner_with_the_shared_meaning_is_chosen_among_its_senses():
+    """Two dayon cards, told apart by key (as live: 615 'immediately', 913 'come in'): the
+    keyed sense is never a partner, the plain one with the shared meaning is."""
+    db = SRSDatabase(":memory:")
+    come_in = _add(db, "dayon", "come in, go ahead", code="ceb", key="come in")
+    immediately = _add(db, "dayon", "immediately", code="ceb")
+    gilayon = _add(db, "gilayon", "immediately", code="ceb")
+    assert _states(db, gilayon)["production"] == ("suspended", True)
+    assert "gilayón" in _also(db, immediately)
+    assert _also(db, come_in) is None
+
+
+def test_a_partner_card_keyed_by_a_sense_is_never_paired_even_with_a_shared_word():
+    """A keyed card is one of several senses; which one the table means is not certain."""
+    db = SRSDatabase(":memory:")
+    dayon = _add(db, "dayon", "immediately", code="ceb", key="adverb")
+    gilayon = _add(db, "gilayon", "immediately", code="ceb")
+    assert _states(db, gilayon)["production"] == ("new", False)
+    assert _also(db, dayon) is None
+
+
+def test_a_new_card_keyed_by_a_sense_is_never_paired():
+    db = SRSDatabase(":memory:")
+    _add(db, "mene", "think, believe")
+    synes = _add(db, "synes", "think", key="verb")
+    assert _states(db, synes)["production"] == ("new", False)
 
 
 def test_with_no_partner_card_the_mint_is_normal():

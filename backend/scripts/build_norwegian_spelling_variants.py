@@ -52,6 +52,8 @@ MERGES: dict[str, tuple[str, str]] = {
 #: Rows the generator would emit that a reading refused: variant -> reason.
 DROPPED: dict[str, str] = {
     "jevnføre": "the card front is 'jamførejf.' (abbreviation fused), not a word a lesson writes",
+    "inklusiv": "homograph I is the adjective 'inclusive'; the deck's numeral marks exactly that, and the"
+    " redirect would land on inklusive 'including' (review F5, 2026-12-02)",
 }
 
 HEADER = """\

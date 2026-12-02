@@ -19,13 +19,12 @@ _style_notes = (_DATA / "style.md").read_text(encoding="utf-8").strip()
 
 
 @cache
-@lru_cache(maxsize=1)
 def _same_meaning() -> dict[str, tuple[str, ...]]:
     """``same_meaning.tsv`` as word -> partners (tunatale-fau0.2)."""
     return read_same_meaning(_DATA / "same_meaning.tsv")
 
 
-@lru_cache(maxsize=1)
+@cache
 def _spelling_variants() -> dict[str, str]:
     """``spelling_variants.tsv`` as variant -> main, casefolded (the card-front guard and matching)."""
     return read_spelling_pairs(_DATA / "spelling_variants.tsv")

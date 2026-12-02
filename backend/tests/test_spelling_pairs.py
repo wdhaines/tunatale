@@ -42,7 +42,7 @@ def test_the_table_holds_the_designs_pairs(variant, main):
     assert dict(_table_rows())[variant] == main
 
 
-@pytest.mark.parametrize("variant", ["og", "en", "én", "band", "viss", "annen", "bu", "rein"])
+@pytest.mark.parametrize("variant", ["og", "en", "én", "band", "viss", "annen", "bu", "rein", "inklusiv"])
 def test_no_homograph_or_other_cards_front_is_a_variant(variant):
     """'òg I, og' is homograph numbering: og -> òg would redirect every lesson's 'and'."""
     assert variant not in dict(_table_rows())

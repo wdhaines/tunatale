@@ -99,6 +99,20 @@ class TestMint:
             SRSDatabase(":memory:"), "ceb", {"cards": copy.deepcopy(cards)}
         )  # the control: no inday
 
+    def test_a_listed_spelling_variant_whose_main_card_is_in_the_deck_is_not_minted(self):
+        """hospital is ospital's spelling variant (tunatale-fau0.2): the listen already sends it to
+        the ospital card, and a lesson's card list must not mint it beside that card (review F6)."""
+        cards = {"set": "t-01", "items": [{"kind": "word", "form": "hospital", "translation": "hospital"}]}
+        db = SRSDatabase(":memory:")
+        db.add_collocation(
+            SyntacticUnit(text="ospital", translation="hospital", word_count=1, difficulty=1, source="user"),
+            language_code="ceb",
+        )
+        assert mint_lesson_cards(db, "ceb", {"cards": cards}) == []
+        assert mint_lesson_cards(
+            SRSDatabase(":memory:"), "ceb", {"cards": copy.deepcopy(cards)}
+        )  # the control: no ospital
+
     def test_a_pronoun_with_its_own_card_is_still_minted_beside_its_partner(self):
         """ko and ako are a 3 B 4 pair, two cards: ako in the deck does not stand in for ko."""
         cards = {"set": "t-01", "items": [{"kind": "word", "form": "ko", "translation": "I"}]}
