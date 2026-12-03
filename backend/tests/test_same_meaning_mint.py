@@ -66,7 +66,19 @@ def _dirty(db: SRSDatabase, cid: int) -> set[str]:
 
 @pytest.mark.parametrize(
     ("code", "word", "partner"),
-    [("no", "synes", "mene"), ("no", "mene", "synes"), ("ceb", "serbesa", "bir"), ("ceb", "diin", "asa")],
+    [
+        ("no", "synes", "mene"),
+        ("no", "mene", "synes"),
+        ("ceb", "serbesa", "bir"),
+        ("ceb", "diin", "asa"),
+        # Wolff Beginning Cebuano 2 A 1: the ng deictics have the d deictics' meanings, one for one,
+        # and the two are interchangeable (the ng ones commoner after a motion word).
+        ("ceb", "ngadto", "didto"),
+        ("ceb", "didto", "ngadto"),
+        ("ceb", "nganhi", "dinhi"),
+        ("ceb", "nganha", "diha"),
+        ("ceb", "ngari", "diri"),
+    ],
 )
 def test_the_tables_list_the_designs_pairs_both_ways(code, word, partner):
     assert partner in same_meaning_partners(code, word)
