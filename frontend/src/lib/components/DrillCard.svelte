@@ -892,7 +892,9 @@
 		/* A <mark> paints the browser's own text colour (black) unless told otherwise:
 		   unreadable on the dark theme's highlight (qcj3). */
 		color: var(--color-text, inherit);
-		padding: 0.1em 0.3em;
+		/* No side padding: a blank inside a word ("[kirí]ng", Cebuano's -ng linker) must sit
+		   flush against its suffix, or the padding reads as a space ("kirí ng"). */
+		padding: 0.1em 0;
 		border-radius: 3px;
 		font-weight: bold;
 	}

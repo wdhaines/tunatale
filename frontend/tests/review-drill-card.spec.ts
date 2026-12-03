@@ -123,8 +123,9 @@ const EXERCISES = [
 		kind: 'choice',
 		title: 'Bok 1 · exercise V',
 		grammar: '1 B',
-		choices: ['hjemme', 'ute'],
-		steps: [{ item: 2, answer: 'Han er [hjemme] nå.', english: 'He is at home now.' }],
+		choices: ['hjem', 'ute'],
+		// A blank inside a word (Cebuano's [kirí]ng): the mark must sit flush against its suffix.
+		steps: [{ item: 2, answer: 'Han er [hjem]me nå.', english: 'He is at home now.' }],
 	},
 	{
 		kind: 'choice',
@@ -137,7 +138,7 @@ const EXERCISES = [
 /** What each card's front must say, and must not, in the order of EXERCISES (told apart by the first choice). */
 const FRONTS = [
 	{ english: 'She is here today.', where: 'Bok 1 · exercise IV, item 1 · grammar 1 A 2', hidden: ['Hun', 'her'], gaps: 2 },
-	{ english: 'He is at home now.', where: 'Bok 1 · exercise V, item 2 · grammar 1 B', hidden: ['hjemme'], gaps: 1 },
+	{ english: 'He is at home now.', where: 'Bok 1 · exercise V, item 2 · grammar 1 B', hidden: ['hjem'], gaps: 1 },
 	{ english: 'Is he out? No.', where: 'Bok 1 · exercise VI, item 3 · grammar 1 C', hidden: ['Nei.'], gaps: 1 },
 ];
 
@@ -207,7 +208,7 @@ test('review: exercise cards show choices and gaps, then the marked answer', asy
 		await expect(page.getByRole('button', { name: 'Show' })).toBeVisible({ timeout: 10000 });
 		await expect(card.locator('.choices')).toBeVisible();
 		const which = await card.locator('.choices .choice').first().textContent();
-		const k = ['han', 'hjemme', 'nei'].indexOf(which ?? '');
+		const k = ['han', 'hjem', 'nei'].indexOf(which ?? '');
 		expect(k, `an unexpected card: ${which}`).toBeGreaterThanOrEqual(0);
 		seen.add(k);
 		const f = FRONTS[k];
@@ -264,6 +265,26 @@ test('review: exercise cards show choices and gaps, then the marked answer', asy
 		await expect(card.locator('.answer-text.english')).toHaveText(f.english);
 		await expect(card.locator('.choice-where')).toHaveText(f.where);
 		if (k === 0) await expect(card.locator('.choice-also')).toHaveText('also der');
+		if (k === 1) {
+			// The mark's padding once opened a space-wide gap: "kirí ng" for "kiríng". Letter to
+			// letter, since an inline box's own rect includes its padding.
+			const gap = await card.locator('.drill-answer mark.cloze-answer').evaluate((mark) => {
+				const glyph = (node: Node, at: number) => {
+					const r = document.createRange();
+					r.setStart(node, at);
+					r.setEnd(node, at + 1);
+					return r.getBoundingClientRect();
+				};
+				const last = mark.lastChild!;
+				// The first letter after the mark (Svelte leaves empty text nodes between).
+				const walk = document.createTreeWalker(mark.parentElement!, NodeFilter.SHOW_TEXT);
+				walk.currentNode = last;
+				let next = walk.nextNode();
+				while (next && !next.textContent) next = walk.nextNode();
+				return glyph(next!, 0).left - glyph(last, last.textContent!.length - 1).right;
+			});
+			expect(Math.abs(gap)).toBeLessThan(1);
+		}
 		await page.getByRole('button', { name: 'Good' }).click();
 	}
 	expect([...seen].sort()).toEqual([0, 1, 2]);
