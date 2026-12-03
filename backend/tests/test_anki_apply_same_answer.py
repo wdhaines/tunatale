@@ -266,7 +266,9 @@ def test_the_committed_plans_hold_the_designs_counts():
     assert sum(len(r.others) for r in no if r.kind == "meaning") == 41  # 5 sorted + 36 from the groups
     assert [r.kept for r in no if r.kind == "word"] == ["sen", "sju", "trøtt"]
     assert len([r for r in no if r.kind == "rename"]) == 10
-    assert len([r for r in ceb if r.kind == "meaning"]) == 13
+    assert len([r for r in ceb if r.kind == "meaning"]) == 14
+    # iiwm.9 (owner 2026-12-03): ngadto keeps the production card, it has the reviews.
+    assert PlanRow("meaning", "ngadto", ("didto",), "", "Wolff 2 A 1; ngadto has the reviews") in ceb
     assert [r.kept for r in ceb if r.kind == "word"] == ["ospital", "igsuon"]
     assert load_plan("sl") == []
 
