@@ -313,3 +313,82 @@ class TestFetchForvoPronunciation:
         with caplog.at_level("WARNING"):
             fetch_forvo_pronunciation("voda", language_code="sl", http_client=client)
         assert caplog.text == ""
+
+
+# ── A second speaker (tunatale-n4hj) ──────────────────────────────────────────
+#
+# The shape of a real word page, measured on forvo.com/word/maayo/ 2026-12-04:
+# the word's speakers are the Play() calls inside
+# <ul id="pronunciations-list-<lang>">; example PHRASES that contain the word
+# follow in a separate <ul class="... phrase-pronunciations-list"> inside the
+# same language container, and are never a speaker of the word.
+
+
+def _two_speaker_page(lang: str = "ceb") -> str:
+    def entry(n: int, path: str) -> str:
+        return f"<li><span onclick=\"Play({n},'{_b64(path)}','{_b64(path[:-3] + 'ogg')}',false,'x','y','h')\">x</span></li>"
+
+    return f"""<html><div id="language-container-{lang}" class="language-container">
+<article class="pronunciations" id="language-{lang}">
+<header class="header-pronunciation">maayo</header>
+<ul class="pronunciations-list pronunciations-list-{lang}" id="pronunciations-list-{lang}">
+{entry(11, "1/a/first.mp3")}
+{entry(12, "2/b/second.mp3")}
+</ul></article>
+<article class="pronunciations" id="word-extra-info-198">
+<ul class="sentence  phrase-pronunciations-list" id="phrase-pronunciations-list-{lang}-">
+{entry(13, "3/c/phrase.mp3")}
+</ul></article></div>
+<div id="language-container-en"><ul id="pronunciations-list-en">{entry(14, "4/d/english.mp3")}</ul></div></html>"""
+
+
+class TestSecondSpeaker:
+    def _fetch(self, index: int, page: str | None = None):
+        seen: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(str(request.url))
+            if "/word/" in str(request.url):
+                return httpx.Response(200, text=page or _two_speaker_page())
+            return httpx.Response(200, content=b"mp3:" + str(request.url).encode())
+
+        client = httpx.Client(transport=httpx.MockTransport(handler))
+        return fetch_forvo_pronunciation("maayo", language_code="ceb", http_client=client, index=index), seen
+
+    def test_index_zero_is_the_first_speaker_as_before(self):
+        result, seen = self._fetch(0)
+        assert result.outcome is ForvoOutcome.FOUND
+        assert seen[-1].endswith("/1/a/first.mp3")
+
+    def test_index_one_is_the_second_speaker_of_the_word(self):
+        result, seen = self._fetch(1)
+        assert result.outcome is ForvoOutcome.FOUND
+        assert seen[-1].endswith("/2/b/second.mp3")
+
+    def test_a_phrase_recording_is_never_a_speaker(self):
+        """Index 2 would be the example phrase if the whole section were read."""
+        result, seen = self._fetch(2)
+        assert result.outcome is ForvoOutcome.NO_PRONUNCIATION
+        assert "speaker 3" in result.detail
+        assert len(seen) == 1  # no mp3 fetched
+
+    def test_another_languages_list_is_never_read(self):
+        page = _two_speaker_page().replace('id="pronunciations-list-ceb"', 'id="renamed"')
+        result, seen = self._fetch(1, page)
+        assert result.outcome is ForvoOutcome.NO_PRONUNCIATION
+        assert len(seen) == 1
+
+    def test_an_undecodable_entry_is_skipped_not_fatal(self):
+        bad = base64.b64encode(b"\xff\xfe").decode()
+        page = _two_speaker_page().replace(_b64("1/a/first.mp3"), bad, 1)
+        result, seen = self._fetch(1, page)
+        assert result.outcome is ForvoOutcome.NO_PRONUNCIATION  # one speaker left, so no second
+        assert "has 1" in result.detail
+
+    def test_a_missing_page_is_answered_as_before(self):
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(404, text='<div class="displayer-word"></div>')
+
+        client = httpx.Client(transport=httpx.MockTransport(handler))
+        result = fetch_forvo_pronunciation("maayo", language_code="ceb", http_client=client, index=1)
+        assert result.outcome is ForvoOutcome.NO_PRONUNCIATION

@@ -1391,6 +1391,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/srs/audio-reports/{report_id}/draw": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Draw Take */
+    post: operations["draw_take_api_srs_audio_reports__report_id__draw_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/srs/audio-reports/{report_id}/verdict": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Decide Take */
+    post: operations["decide_take_api_srs_audio_reports__report_id__verdict_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/srs/backfill-translations": {
     parameters: {
       query?: never;
@@ -1887,6 +1921,23 @@ export interface paths {
     head?: never;
     /** Patch Item */
     patch: operations["patch_item_api_srs_items__item_id__patch"];
+    trace?: never;
+  };
+  "/api/srs/items/{item_id}/audio-reports": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Report Audio */
+    post: operations["report_audio_api_srs_items__item_id__audio_reports_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   "/api/srs/items/{item_id}/cloze/propose": {
@@ -2506,6 +2557,34 @@ export interface components {
       root: string;
       /** Will Create */
       will_create: boolean;
+    };
+    /**
+     * AudioCandidateResponse
+     * @description A new take drawn for a report, on no card until kept.
+     */
+    AudioCandidateResponse: {
+      /** Candidate Source */
+      candidate_source: string;
+      /** Candidate Url */
+      candidate_url: string;
+    };
+    /**
+     * AudioReportCreatedResponse
+     * @description Response of POST /api/srs/items/{id}/audio-reports (tunatale-n4hj).
+     */
+    AudioReportCreatedResponse: {
+      /** Id */
+      id: number;
+    };
+    /**
+     * AudioVerdictResponse
+     * @description The card's word audio after the learner's verdict.
+     */
+    AudioVerdictResponse: {
+      /** Audio Source */
+      audio_source: string | null;
+      /** Audio Url */
+      audio_url: string | null;
     };
     /**
      * AuthStatusResponse
@@ -3851,6 +3930,8 @@ export interface components {
       anki_note_id: number | null;
       /** Article */
       article: string;
+      /** Audio Source */
+      audio_source: string | null;
       /** Audio Url */
       audio_url: string | null;
       /** Card Type */
@@ -4565,6 +4646,8 @@ export interface components {
       anki_note_id: number | null;
       /** Article */
       article: string;
+      /** Audio Source */
+      audio_source: string | null;
       /** Audio Url */
       audio_url: string | null;
       /** Card Type */
@@ -5763,10 +5846,48 @@ export interface components {
       /** Label */
       label: string;
     };
+    /** _DrawBody */
+    _DrawBody: {
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: "tts" | "forvo";
+    };
+    /** _ReportBody */
+    _ReportBody: {
+      /**
+       * Heard
+       * @default
+       */
+      heard: string;
+      /** Letters */
+      letters?: number[];
+      /** Previous Report Id */
+      previous_report_id?: number | null;
+      /** What */
+      what?: (
+        | "stress"
+        | "sound"
+        | "twice"
+        | "english"
+        | "wrong_word"
+        | "bad_recording"
+        | "other"
+      )[];
+    };
     /** _UrlBody */
     _UrlBody: {
       /** Url */
       url: string;
+    };
+    /** _VerdictBody */
+    _VerdictBody: {
+      /**
+       * Verdict
+       * @enum {string}
+       */
+      verdict: "keep_new" | "keep_old" | "again";
     };
   };
   responses: never;
@@ -7536,6 +7657,76 @@ export interface operations {
       };
     };
   };
+  draw_take_api_srs_audio_reports__report_id__draw_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        report_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["_DrawBody"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AudioCandidateResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  decide_take_api_srs_audio_reports__report_id__verdict_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        report_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["_VerdictBody"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AudioVerdictResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   backfill_translations_api_srs_backfill_translations_post: {
     parameters: {
       query?: never;
@@ -8227,6 +8418,41 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["SrsItemResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  report_audio_api_srs_items__item_id__audio_reports_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["_ReportBody"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AudioReportCreatedResponse"];
         };
       };
       /** @description Validation Error */

@@ -17,6 +17,7 @@ through `app.srs.database` as before.
 
 from __future__ import annotations
 
+from app.srs.db_audio_reports import DbAudioReportsMixin as DbAudioReportsMixin
 from app.srs.db_base import _DIR_COLUMNS as _DIR_COLUMNS
 from app.srs.db_base import _LEARNING_STATES as _LEARNING_STATES
 from app.srs.db_base import _NEW_RESET_SET as _NEW_RESET_SET
@@ -58,6 +59,7 @@ class SRSDatabase(
     DbReviewsMixin,
     DbIgnoredLemmasMixin,
     DbSentenceMarksMixin,
+    DbAudioReportsMixin,
     DbSyncConflictsMixin,
     SRSDatabaseBase,
 ):
