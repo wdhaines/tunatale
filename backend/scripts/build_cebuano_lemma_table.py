@@ -75,7 +75,15 @@ Rules, in order (see the brief for rationale):
    (Wolff's i is also the table's e: gibilin is not belen), in 3+ letters; a
    root the table lacks takes the corpus's commonest spelling of the bare word
    that the table does not read as another word (moapil: apil, but nasab is no
-   form of sab, which is usab), and with no bare word in the corpus, no row.
+   form of sab, which is usab). With no bare word in the corpus, the root is
+   spelled by the word itself (tunatale-y7kf: nagkanayon, kanayon): the one
+   substring whose Wolff letters are the root's, with the word's own e or i, and
+   only for a word with no row of its own, a prefix-only affix (suffix-only
+   analyses are where names and loans come in: korea, media), not a name (written
+   capitalised in at least ``NAME_SHARE`` of its uses, the surface table's third
+   column), not a contraction (gihapoy: the same word with n for its final y is at
+   least as common), and not a substring the table reads as another word (nasab).
+   No such substring, or two, and no row (syncope: sugdan).
    The corpus's words here and its counts in rule 8 are WHOLE words
    (``cebuano_surface_frequency.tsv.gz``). The lemma-keyed list folds a form into
    the root this table gave it, so it would make the build read its own output:
@@ -509,10 +517,42 @@ def _wolff_root_affixes() -> frozenset[str]:
     return (CHART_AFFIXES - {"ka-an", "paN-", "maN-", "naN-", "pag-"}) | {"ma-+-un"}
 
 
-def apply_wolff_roots(rows: Rows, surfaces: Iterable[str], lex: Lexicon, keep: Iterable[str] = ()) -> Rows:
+#: A word the news writes capitalised this share of the time or more is a name (rule 6b's
+#: substring path). Measured 2026-12-01: good words 0.00-0.32, names 0.56-1.00 (silangan 0.56).
+NAME_SHARE = 0.5
+
+
+def _spelled_in_word(surface: str, root: str, default: dict, affix: str) -> str | None:
+    """Rule 6b's substring path (tunatale-y7kf): the one substring of *surface* that spells
+    Wolff's *root*, with the word's own e or i, that the table does not read as another word
+    (nasab is not sab). None when there is none (syncope: sugdan) or more than one."""
+    from app.plugins.languages.ceb.affixes import wolff_letters
+
+    if not (affix.endswith("-") and not affix.startswith("-")):
+        return None  # a prefix only: suffix-only analyses are where names and loans come in
+    subs = {
+        surface[i:j]
+        for i in range(len(surface))
+        for j in range(i + 3, len(surface) + 1)
+        if wolff_letters(surface[i:j]) == root
+    }
+    subs = {w for w in subs if ("e" in w) == ("e" in surface)}
+    subs = {w for w in subs if not (w in default and default[w][2] != w)}
+    return next(iter(subs)) if len(subs) == 1 else None
+
+
+def apply_wolff_roots(
+    rows: Rows,
+    surfaces: Iterable[str],
+    lex: Lexicon,
+    keep: Iterable[str] = (),
+    counts: dict[str, int] | None = None,
+    capitalised: dict[str, int] | None = None,
+) -> Rows:
     """Rule 6b: root each of *surfaces* that has no row, or reads as its own VERB or ADJ,
     by Wolff's dictionary (see the module docstring for the gates). *keep* (the
-    hand-listed surfaces) are never touched."""
+    hand-listed surfaces) are never touched. *counts* and *capitalised* are the corpus's
+    uses of each word, all and capitalised: the substring path's name and contraction gates."""
     from app.plugins.languages.ceb.affixes import analyse, licensed, wolff_letters
 
     affixes = _wolff_root_affixes()
@@ -544,6 +584,16 @@ def apply_wolff_roots(rows: Rows, surfaces: Iterable[str], lex: Lexicon, keep: I
         # nor one the table reads as another word (nasab is not a form of sab, which is usab)
         if surface not in default or default[surface][2] == surface:
             spelled[wolff_letters(surface)].append(surface)
+    counts = counts or {}
+    capitalised = capitalised or {}
+
+    def _name_or_contraction(surface: str) -> bool:
+        uses = counts.get(surface, 0)
+        if uses and capitalised.get(surface, 0) >= NAME_SHARE * uses:
+            return True  # kawasaki, mongaya
+        # gihapoy is gihapon + y: the same word with n for the y is at least as common
+        return surface.endswith("y") and counts.get(surface[:-1] + "n", -1) >= uses
+
     out: Rows = set(rows)
     keep = set(keep)
     for surface in surfaces:
@@ -563,6 +613,9 @@ def apply_wolff_roots(rows: Rows, surfaces: Iterable[str], lex: Lexicon, keep: I
         if not lemmas and root not in table:
             lemmas = {w for w in spelled.get(root, ()) if ("e" in w) == ("e" in surface)}
             lemmas = set(sorted(lemmas, key=spelled[root].index)[:1])
+            if not lemmas and not spelled.get(root) and own is None and not _name_or_contraction(surface):
+                found = _spelled_in_word(surface, root, default, str(best.affix))
+                lemmas = {found} if found else set()
         if len(lemmas) != 1 or not lex.root_pos[best.root] & {"v", "a"}:
             continue
         if len(wolff_letters(best.root).replace("-", "")) < 3:
@@ -710,7 +763,14 @@ def build_from_path(
     wolff_count = 0
     if frequency is not None and wolff is not None:
         before = {r for r in rows if r[3] == 1}
-        rows = apply_wolff_roots(rows, corpus_words(frequency), wolff, keep={s for s, _, _ in listed})
+        rows = apply_wolff_roots(
+            rows,
+            corpus_words(frequency),
+            wolff,
+            keep={s for s, _, _ in listed},
+            counts=corpus_counts(frequency),
+            capitalised=corpus_capitalised(frequency),
+        )
         wolff_count = len({r for r in rows if r[3] == 1} - before)
     # Rule 7: hand-kept spelling variants read as their main spelling (the user,
     # 2026-09-28: pwede/puwede, lamesa/mesa). Last, so no earlier rule re-splits them.
@@ -879,6 +939,17 @@ def corpus_counts(path: Path) -> dict[str, int]:
             if len(parts) >= 2 and parts[1].isdigit():
                 counts[parts[0]] = int(parts[1])
     return counts
+
+
+def corpus_capitalised(path: Path) -> dict[str, int]:
+    """The corpus's word list's third column: each word's uses written with a capital (0 if none listed)."""
+    out: dict[str, int] = {}
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
+        for line in fh:
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) >= 2 and parts[1].isdigit():
+                out[parts[0]] = int(parts[2]) if len(parts) >= 3 else 0
+    return out
 
 
 def corpus_words(path: Path) -> list[str]:

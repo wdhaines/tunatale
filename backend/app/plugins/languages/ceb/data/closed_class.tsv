@@ -43,7 +43,8 @@ ka	PRON	ka	"you" (singular, enclitic); a CLOZE via function_words.json include s
 mo	PRON	mo	"you" (genitive, short)
 kanila	PRON	kanila	"to them"
 kaniya	PRON	kaniya	"to him/her"
-atong	PRON	aton	"our" (linker form); was PROPN
+atong	PRON	ato	"our" (incl.): ato + the linker; was aton, which Wolff lacks (his atong is "watch"; tunatale-iiwm.14)
+among	PRON	amo	"our" (excl.): amo + the linker; was the verb among "drag to perdition" (tunatale-iiwm.14)
 kini	PRON	kini	"this"; a vocab card; was ADV
 kana	PRON	kana	"that" (near you); was ADV
 niini	PRON	kini	"of this"

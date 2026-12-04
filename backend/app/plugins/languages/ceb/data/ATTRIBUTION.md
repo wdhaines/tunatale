@@ -55,8 +55,9 @@ This file is the attribution ODC-By requires.
 This committed file holds **word counts derived from FineWeb-2**, built in the
 same pass as `cebuano_frequency.tsv.gz` by
 `backend/scripts/build_cebuano_frequency.py`: the same tokens, keyed by the
-lowercased word as written instead of its lemma. It contains word/count pairs
-only — no text from the source.
+lowercased word as written instead of its lemma. Each row is a word, its count,
+and how many of those uses were written with a capital — counts only, no text
+from the source.
 
 - **Source:** the same FineWeb-2 `ceb_Latn` shard and the same four native news
   hosts as `cebuano_frequency.tsv.gz` above.

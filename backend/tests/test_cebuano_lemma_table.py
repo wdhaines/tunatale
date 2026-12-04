@@ -513,6 +513,64 @@ CORPUS_INPUT_OWN = (
 )
 
 
+# ── rule 6b's substring path (tunatale-y7kf) ─────────────────────────────────
+#
+# Measured in .beads-tasks/briefs/design-y7kf-root-from-affixed-word-2026-12.md: a word whose
+# bare root the news never writes takes the root's spelling from its own letters.
+
+ROOTED_BY_SUBSTRING = {
+    "nagkanayon": "kanayon",
+    "nasampit": "sampit",
+    "nabalaka": "balaka",
+    "natingala": "tingala",
+    "gikondena": "kondena",
+    "gisagubang": "sagubang",
+}
+#: No row from the substring path: syncopated (sugdan), a contraction (gihapoy), a suffix
+#: only or a name (korea, media, benita, silangan, esperon, kawasaki, mongaya).
+NOT_ROOTED_BY_SUBSTRING = (
+    *("sugdan", "gisugdan", "gihapoy", "gikanayon", "korea", "media", "benita"),
+    *("silangan", "esperon", "kawasaki", "mongaya"),
+)
+
+
+@pytest.mark.parametrize("surface,root", ROOTED_BY_SUBSTRING.items())
+def test_a_word_whose_root_the_news_never_writes_bare_takes_it_from_its_own_letters(real, surface, root):
+    assert real.lemmatize(surface, "ceb") == root
+
+
+@pytest.mark.parametrize("word", NOT_ROOTED_BY_SUBSTRING)
+def test_the_substring_path_roots_no_syncopated_word_contraction_or_name(real, word):
+    """None of these had a row before the substring path, and none gains one."""
+    assert real.readings(word) == []
+
+
+def test_a_word_with_its_own_row_keeps_it_against_the_substring_path(real):
+    """mapintas is Wiktionary's own adjective; the bare pintas is not in the news (gate 1)."""
+    assert [(r.upos, r.lemma) for r in real.readings("mapintas")] == [("ADJ", "mapintas")]
+
+
+# ── atong and among are pronoun + linker (tunatale-iiwm.14) ───────────────────
+
+PRONOUN_LINKER = {
+    "atong": "ato",
+    "among": "amo",
+    # controls
+    "akong": "ako",
+    "imong": "imo",
+    "iyang": "iya",
+    "inyong": "inyo",
+    "ilang": "ila",
+    "kang": "kang",
+    "kong": "kon",
+}
+
+
+@pytest.mark.parametrize("surface,lemma", PRONOUN_LINKER.items())
+def test_a_pronoun_with_the_linker_reads_as_the_pronoun(real, surface, lemma):
+    assert real.lemmatize(surface, "ceb") == lemma
+
+
 @pytest.mark.parametrize("surface,lemma", CORPUS_INPUT_LEMMAS.items())
 def test_the_corpus_input_roots_the_word(real, surface, lemma):
     assert real.lemmatize(surface, "ceb") == lemma
