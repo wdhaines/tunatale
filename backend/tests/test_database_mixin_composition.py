@@ -147,6 +147,9 @@ def test_public_method_count_pinned() -> None:
     #  front and names a pair on the Also line, flagged for the push — fau0.3)
     # +remove_also_line (a spelling the converter decides comes off the Also line,
     #  flagged for the push — owner 2026-12-04)
+    # +add_audio_report, +get_audio_report, +set_audio_report_candidate,
+    #  +set_audio_report_verdict, +highest_forvo_index_tried, +get_audio_source (the Review
+    #  card's 'sounds wrong' report draws a new take and keeps the learner's labels — n4hj)
     # +langeek_image_fingerprints, +set_media_fingerprints (a LanGeek drawing another card
     #  shows under other bytes is refused, by fingerprint — iiwm.15)
-    assert count == 167
+    assert count == 173

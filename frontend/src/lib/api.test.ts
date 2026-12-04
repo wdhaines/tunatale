@@ -2983,6 +2983,52 @@ describe("image methods", () => {
     expect(result.image_url).toBeNull();
   });
 
+  it("reportAudio POSTs the labels and the previous report, and returns the id", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk({ id: 41 })));
+
+    const id = await api.reportAudio(7, { letters: [1], what: ["stress"], heard: "hós" }, 40);
+
+    const [url, init] = (fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${BASE}/api/srs/items/7/audio-reports`);
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body as string)).toEqual({
+      letters: [1],
+      what: ["stress"],
+      heard: "hós",
+      previous_report_id: 40,
+    });
+    expect(id).toBe(41);
+  });
+
+  it("reportAudio sends no previous report by default", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk({ id: 1 })));
+    await api.reportAudio(7, { letters: [], what: [], heard: "" });
+    const init = (fetch as ReturnType<typeof vi.fn>).mock.calls[0][1] as RequestInit;
+    expect(JSON.parse(init.body as string).previous_report_id).toBeNull();
+  });
+
+  it("drawAudioTake and decideAudioTake POST to the report", async () => {
+    const candidate = { candidate_url: "/api/srs/media/x.mp3", candidate_source: "forvo" };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk(candidate)));
+    expect(await api.drawAudioTake(41, "forvo")).toEqual(candidate);
+    let [url, init] = (fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    expect([url, init.method, init.body]).toEqual([
+      `${BASE}/api/srs/audio-reports/41/draw`,
+      "POST",
+      JSON.stringify({ source: "forvo" }),
+    ]);
+
+    const verdict = { audio_url: "/api/srs/media/x.mp3", audio_source: "forvo" };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk(verdict)));
+    expect(await api.decideAudioTake(41, "keep_new")).toEqual(verdict);
+    [url, init] = (fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    expect([url, init.method, init.body]).toEqual([
+      `${BASE}/api/srs/audio-reports/41/verdict`,
+      "POST",
+      JSON.stringify({ verdict: "keep_new" }),
+    ]);
+  });
+
   it("getListenPreview calls GET /api/srs/content/:id/listen-preview", async () => {
     const preview = {
       candidates: [

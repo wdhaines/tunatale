@@ -38,6 +38,72 @@
         "title": "AffixCardPreview",
         "type": "object"
       },
+      "AudioCandidateResponse": {
+        "description": "A new take drawn for a report, on no card until kept.",
+        "properties": {
+          "candidate_source": {
+            "title": "Candidate Source",
+            "type": "string"
+          },
+          "candidate_url": {
+            "title": "Candidate Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "candidate_url",
+          "candidate_source"
+        ],
+        "title": "AudioCandidateResponse",
+        "type": "object"
+      },
+      "AudioReportCreatedResponse": {
+        "description": "Response of POST /api/srs/items/{id}/audio-reports (tunatale-n4hj).",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "AudioReportCreatedResponse",
+        "type": "object"
+      },
+      "AudioVerdictResponse": {
+        "description": "The card's word audio after the learner's verdict.",
+        "properties": {
+          "audio_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Source"
+          },
+          "audio_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Url"
+          }
+        },
+        "required": [
+          "audio_url",
+          "audio_source"
+        ],
+        "title": "AudioVerdictResponse",
+        "type": "object"
+      },
       "AuthStatusResponse": {
         "description": "Response of GET /api/auth/status.\n\nOne boolean, and it must stay one boolean.  The endpoint is unauthenticated\nby necessity \u2014 the SPA asks it before it has a session \u2014 so anything added\nhere is published to anyone who can reach the port.  \"Does this deployment\nrequire a login?\" is safe; \"how many users exist\" or \"has anyone been\nbootstrapped\" is reconnaissance.  Pinned by\n``test_status_leaks_nothing_beyond_the_flag``.",
         "properties": {
@@ -2792,6 +2858,17 @@
             "title": "Article",
             "type": "string"
           },
+          "audio_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Source"
+          },
           "audio_url": {
             "anyOf": [
               {
@@ -3019,6 +3096,7 @@
           "context_sentence",
           "direction",
           "word_audio_url",
+          "audio_source",
           "sentence_note",
           "pending_rating"
         ],
@@ -4419,6 +4497,17 @@
             "title": "Article",
             "type": "string"
           },
+          "audio_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Source"
+          },
           "audio_url": {
             "anyOf": [
               {
@@ -4642,6 +4731,7 @@
           "context_sentence",
           "direction",
           "word_audio_url",
+          "audio_source",
           "sentence_note"
         ],
         "title": "QueueItemResponse",
@@ -7446,6 +7536,68 @@
         "title": "VerbChartVerbType",
         "type": "object"
       },
+      "_DrawBody": {
+        "properties": {
+          "source": {
+            "enum": [
+              "tts",
+              "forvo"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "_DrawBody",
+        "type": "object"
+      },
+      "_ReportBody": {
+        "properties": {
+          "heard": {
+            "default": "",
+            "title": "Heard",
+            "type": "string"
+          },
+          "letters": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Letters",
+            "type": "array"
+          },
+          "previous_report_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Report Id"
+          },
+          "what": {
+            "items": {
+              "enum": [
+                "stress",
+                "sound",
+                "twice",
+                "english",
+                "wrong_word",
+                "bad_recording",
+                "other"
+              ],
+              "type": "string"
+            },
+            "title": "What",
+            "type": "array"
+          }
+        },
+        "title": "_ReportBody",
+        "type": "object"
+      },
       "_UrlBody": {
         "properties": {
           "url": {
@@ -7457,6 +7609,24 @@
           "url"
         ],
         "title": "_UrlBody",
+        "type": "object"
+      },
+      "_VerdictBody": {
+        "properties": {
+          "verdict": {
+            "enum": [
+              "keep_new",
+              "keep_old",
+              "again"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict"
+        ],
+        "title": "_VerdictBody",
         "type": "object"
       }
     }
@@ -9813,6 +9983,110 @@
         ]
       }
     },
+    "/api/srs/audio-reports/{report_id}/draw": {
+      "post": {
+        "operationId": "draw_take_api_srs_audio_reports__report_id__draw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "title": "Report Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/_DrawBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudioCandidateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Draw Take",
+        "tags": [
+          "srs-audio"
+        ]
+      }
+    },
+    "/api/srs/audio-reports/{report_id}/verdict": {
+      "post": {
+        "operationId": "decide_take_api_srs_audio_reports__report_id__verdict_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "title": "Report Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/_VerdictBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudioVerdictResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Take",
+        "tags": [
+          "srs-audio"
+        ]
+      }
+    },
     "/api/srs/backfill-translations": {
       "post": {
         "description": "One-time repair: fill empty translations from all stored lesson glosses.",
@@ -10859,6 +11133,58 @@
         "summary": "Patch Item",
         "tags": [
           "srs"
+        ]
+      }
+    },
+    "/api/srs/items/{item_id}/audio-reports": {
+      "post": {
+        "operationId": "report_audio_api_srs_items__item_id__audio_reports_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/_ReportBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudioReportCreatedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Audio",
+        "tags": [
+          "srs-audio"
         ]
       }
     },

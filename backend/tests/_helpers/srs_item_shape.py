@@ -66,7 +66,7 @@ DIRECTION_WITHOUT_LEFT = DIRECTION_KEYS - {"left"}
 # keys, so this composes the hand-written literal above rather than restating 29
 # keys. Still an independent oracle: SRS_ITEM_KEYS is a literal, never
 # ``set(Model.model_fields)``.
-QUEUE_ITEM_KEYS = SRS_ITEM_KEYS | {"direction", "word_audio_url", "sentence_note"}
+QUEUE_ITEM_KEYS = SRS_ITEM_KEYS | {"direction", "word_audio_url", "audio_source", "sentence_note"}
 
 # The lesson "Check your work" queue stamps one more key onto every entry AFTER
 # ``_queue_item_to_dict`` returns (``entry["pending_rating"] = rating``) — the

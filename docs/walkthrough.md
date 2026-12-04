@@ -2928,8 +2928,8 @@ with SRSDatabase(':memory:') as db:
 ```
 
 ```output
-MRO: SRSDatabase > DbCollocationsMixin > DbDirectionsMixin > DbQueueMixin > DbCountsMixin > DbRevlogMixin > DbSyncMixin > DbMediaMixin > DbKvCacheMixin > DbHistogramMixin > DbLemmaCacheMixin > DbListensMixin > DbPendingGradesMixin > DbReviewsMixin > DbIgnoredLemmasMixin > DbSentenceMarksMixin > DbSyncConflictsMixin > SRSDatabaseBase
-tables: anki_state_cache, cloze_sentence_cache, collocation_directions, collocation_tags, collocations, ignored_lemmas, image_query_cache, lemma_analysis_cache, lesson_listens, lesson_reviews, media, pending_listen_grades, sentence_card_marks, sync_conflicts, tt_revlog, violations
+MRO: SRSDatabase > DbCollocationsMixin > DbDirectionsMixin > DbQueueMixin > DbCountsMixin > DbRevlogMixin > DbSyncMixin > DbMediaMixin > DbKvCacheMixin > DbHistogramMixin > DbLemmaCacheMixin > DbListensMixin > DbPendingGradesMixin > DbReviewsMixin > DbIgnoredLemmasMixin > DbSentenceMarksMixin > DbAudioReportsMixin > DbSyncConflictsMixin > SRSDatabaseBase
+tables: anki_state_cache, audio_reports, cloze_sentence_cache, collocation_directions, collocation_tags, collocations, ignored_lemmas, image_query_cache, lemma_analysis_cache, lesson_listens, lesson_reviews, media, pending_listen_grades, sentence_card_marks, sync_conflicts, tt_revlog, violations
 ```
 
 The package boundary matters more than the mixin split. `app/srs/anki_mirror/__init__.py` states it outright: if the "mirror Anki" strategy were ever dropped, that package and the `test_parity_*` goldens would go together. Each of its modules has exactly one import path (`app.srs.anki_mirror.<name>`); the older `app.srs.*` aliases were deleted so a second path cannot grow back unnoticed.
@@ -3379,7 +3379,7 @@ for n in range(43, 50):
 ```
 
 ```output
-22:CURRENT_VERSION = 53
+22:CURRENT_VERSION = 54
 migrate_v43_to_v44: Record that a word's image search came back empty (``image_unavailable_at``).
 migrate_v44_to_v45: LLM-written cloze sentences, cached per word (``cloze_sentence_cache``).
 migrate_v45_to_v46: Delete media rows whose collocation no longer exists.
@@ -3980,7 +3980,7 @@ print('RESET   :', ', '.join(sorted(u.TRANSFORM_TABLES)))
 ```
 
 ```output
-CLEARED : audio_files, curricula, lesson_listens, lesson_reviews, lessons, pending_listen_grades, review_sessions, sentence_card_marks, sync_conflicts, tt_revlog, violations
+CLEARED : audio_files, audio_reports, curricula, lesson_listens, lesson_reviews, lessons, pending_listen_grades, review_sessions, sentence_card_marks, sync_conflicts, tt_revlog, violations
 KEPT    : cloze_sentence_cache, collocation_tags, ignored_lemmas, image_query_cache, lemma_analysis_cache, media, sqlite_sequence
 RESET   : anki_state_cache, collocation_directions, collocations
 ```
@@ -4046,21 +4046,22 @@ grep -n "^OWNER =\|^USER =\|include_router" backend/app/main.py
 ```
 
 ```output
-522:OWNER = [Depends(require_user), Depends(require_owner)]
-523:USER = [Depends(require_user)]
-524:app.include_router(curriculum.router, dependencies=USER)
-525:app.include_router(generation.router, dependencies=USER)
-526:app.include_router(srs.router, dependencies=[Depends(require_user)])
-527:app.include_router(srs_grade_api.router, dependencies=[Depends(require_user)])
-528:app.include_router(srs_images_api.router, dependencies=[Depends(require_user)])
-529:app.include_router(audio.router, dependencies=USER)
-530:app.include_router(reference.router, dependencies=USER)
-531:app.include_router(review_sessions_api.router, dependencies=USER)
-533:    app.include_router(anki.router, dependencies=OWNER)
-534:app.include_router(admin.router, dependencies=OWNER)
-539:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
-540:app.include_router(llm_api.router, dependencies=USER)
-541:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
+523:OWNER = [Depends(require_user), Depends(require_owner)]
+524:USER = [Depends(require_user)]
+525:app.include_router(curriculum.router, dependencies=USER)
+526:app.include_router(generation.router, dependencies=USER)
+527:app.include_router(srs.router, dependencies=[Depends(require_user)])
+528:app.include_router(srs_grade_api.router, dependencies=[Depends(require_user)])
+529:app.include_router(srs_images_api.router, dependencies=[Depends(require_user)])
+530:app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
+531:app.include_router(audio.router, dependencies=USER)
+532:app.include_router(reference.router, dependencies=USER)
+533:app.include_router(review_sessions_api.router, dependencies=USER)
+535:    app.include_router(anki.router, dependencies=OWNER)
+536:app.include_router(admin.router, dependencies=OWNER)
+541:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
+542:app.include_router(llm_api.router, dependencies=USER)
+543:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
 ```
 
 Three tiers result:
@@ -4095,7 +4096,7 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
 ```
 
 ```output
-113 operations
+116 operations
   9  (untagged)
   3  admin
   3  anki
@@ -4107,6 +4108,7 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
   3  pipeline
  15  review-sessions
  41  srs
+  3  srs-audio
   5  srs-images
 ```
 

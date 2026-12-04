@@ -70,7 +70,7 @@ def _fingerprints(db: SRSDatabase) -> dict[str, str | None]:
 
 
 def test_the_schema_carries_a_fingerprint_per_media_row(srs_db):
-    assert CURRENT_VERSION == 53
+    assert CURRENT_VERSION == 54
     with srs_db._get_conn() as conn:
         cols = {r[1] for r in conn.execute("PRAGMA table_info(media)")}
     assert "fingerprint" in cols

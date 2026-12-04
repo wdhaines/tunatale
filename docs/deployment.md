@@ -1551,7 +1551,7 @@ Three classes:
   rebuilds a table. **Not reversible: the pre-migration snapshot IS the
   rollback.**
 
-35 of the 53 are additive, 4 are backfills, and 14 are destructive.
+36 of the 54 are additive, 4 are backfills, and 14 are destructive.
 
 | From → to | Class | What it does |
 |---|---|---|
@@ -1607,7 +1607,8 @@ Three classes:
 | v49 → v50 | Additive | Adds `collocations.sibling_group` (TEXT, nullable) and its index: the rows whose cards share one Anki note (tunatale-h0q3.55). Filled only for unlinked sentence rows, from their own `card_data`; every other row stays NULL. An older build ignores the column (it buries those rows one by one, as before) |
 | v50 → v51 | Additive | Adds `collocation_directions.anki_ord` (INTEGER, nullable): the Anki card's `ord`, which the TEMPLATE new-card sort ranks by (tunatale-h0q3.60). NULL for every existing row until the next sync's pull writes it; a NULL is ranked by direction, as before. An older build ignores the column, and its `update_direction` leaves it untouched |
 | v51 → v52 | Additive | Adds the `sentence_card_marks` table (`card_key` TEXT PRIMARY KEY, `created_at`): the lesson cards the learner turned off in Grade's New cards, which no mint makes again (tunatale-h0q3.66). TT-only, never synced. An older build ignores the table, and mints a turned-off card again at its next study pass |
-| v52 → v53 | Additive | Adds `media.fingerprint` (TEXT, nullable): a picture's edge hash and colour thumbnail, so a LanGeek drawing another card already shows under other bytes is refused (tunatale-iiwm.15). NULL until the check first needs a held drawing's fingerprint, which it computes from the file and keeps (`''` for an unreadable file). An older build ignores the column and refuses exact bytes only, as before |
+| v52 → v53 | Additive | Adds the `audio_reports` table: a card's word take the learner said sounds wrong on the Review card, what they heard wrong, the take drawn to replace it and their verdict (tunatale-n4hj). TT-only, never synced, no foreign key (the labels outlive the card). An older build ignores the table and offers no report button |
+| v53 → v54 | Additive | Adds `media.fingerprint` (TEXT, nullable): a picture's edge hash and colour thumbnail, so a LanGeek drawing another card already shows under other bytes is refused (tunatale-iiwm.15). NULL until the check first needs a held drawing's fingerprint, which it computes from the file and keeps (`''` for an unreadable file). An older build ignores the column and refuses exact bytes only, as before |
 
 `test_pre_migration_backup.py::TestReversibilityIsDocumented` fails if a new
 migration lands without a row here, so the table cannot silently fall behind

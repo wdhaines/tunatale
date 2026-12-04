@@ -91,6 +91,17 @@ def _drop_image_rows(db: Any, coll_id: int, kind: str) -> None:
     db.delete_all_media_for_kind(coll_id, kind)
 
 
+def write_media_file(filename: str, data: bytes) -> None:
+    """Write *data* to TT's media dir as *filename*, on no card yet. Served at ``/api/srs/media/{filename}``."""
+    _MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+    (_MEDIA_DIR / filename).write_bytes(data)
+
+
+def record_media_file(db: Any, coll_id: int, kind: str, filename: str) -> None:
+    """Put a file already in the media dir on a card: the media row ``store_tt_media`` would write."""
+    store_tt_media(db, coll_id, kind, filename, (_MEDIA_DIR / filename).read_bytes())
+
+
 def store_tt_media(db: Any, coll_id: int, kind: str, filename: str, data: bytes) -> None:
     """Write media bytes to TT's canonical media dir and record the media row.
 
@@ -98,8 +109,7 @@ def store_tt_media(db: Any, coll_id: int, kind: str, filename: str, data: bytes)
     add-time path here and ``sync_create_new`` (via the ``_store_tt_media``
     alias). Served by the frontend at ``/api/srs/media/{filename}``.
     """
-    _MEDIA_DIR.mkdir(parents=True, exist_ok=True)
-    (_MEDIA_DIR / filename).write_bytes(data)
+    write_media_file(filename, data)
     db.add_media(
         coll_id,
         kind,

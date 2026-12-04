@@ -70,6 +70,16 @@ class DbMediaMixin:
             ).fetchone()
         return row["filename"] if row is not None else None
 
+    def get_audio_source(self, collocation_id: int) -> str | None:
+        """``'forvo'`` or ``'tts'``: where the clip ``get_audio_filename`` picks came from; None without one."""
+        with self._get_conn() as conn:
+            row = conn.execute(
+                "SELECT kind FROM media WHERE collocation_id = ? AND kind IN ('audio_forvo','audio_tts') "
+                "ORDER BY CASE kind WHEN 'audio_forvo' THEN 0 ELSE 1 END LIMIT 1",
+                (collocation_id,),
+            ).fetchone()
+        return row["kind"].removeprefix("audio_") if row is not None else None
+
     def list_seen_vocab_missing_word_audio(self, *, exclude_source: str) -> list[tuple[int, Any]]:
         """``(id, SRSItem)`` for vocab cards in rotation that have no word audio.
 

@@ -19,7 +19,7 @@ from app.storage.db_backup import snapshot_before_migration
 
 _logger = logging.getLogger(__name__)
 
-CURRENT_VERSION = 53
+CURRENT_VERSION = 54
 
 
 class SchemaTooNewError(RuntimeError):
@@ -1553,6 +1553,37 @@ def migrate_v51_to_v52(conn: sqlite3.Connection) -> None:
 
 
 def migrate_v52_to_v53(conn: sqlite3.Connection) -> None:
+    """Add ``audio_reports``: a card's word take the learner said sounds wrong (tunatale-n4hj).
+
+    A row is the take judged wrong (``reported_filename``), what the learner
+    heard wrong (``letters`` as indexes into ``word``, ``what`` as chip codes,
+    ``heard`` as typed), the take drawn to replace it, and the learner's verdict
+    on that take. TT-only: nothing is written to Anki, and nothing syncs. No
+    foreign key on purpose: the rows are the labelled set the sound check is
+    measured on, so deleting the card must not delete them; ``word`` keeps them
+    readable without it.
+    """
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS audio_reports ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "collocation_id INTEGER NOT NULL, "
+        "word TEXT NOT NULL, "
+        "reported_filename TEXT, "
+        "letters TEXT NOT NULL DEFAULT '[]', "
+        "what TEXT NOT NULL DEFAULT '[]', "
+        "heard TEXT NOT NULL DEFAULT '', "
+        "candidate_filename TEXT, "
+        "candidate_source TEXT, "
+        "candidate_forvo_index INTEGER, "
+        "verdict TEXT, "
+        "created_at TEXT NOT NULL DEFAULT (datetime('now')), "
+        "decided_at TEXT)"
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_audio_reports_collocation ON audio_reports(collocation_id)")
+    _set_version(conn, 53)
+
+
+def migrate_v53_to_v54(conn: sqlite3.Connection) -> None:
     """Add ``media.fingerprint``: a picture's edge hash and colour thumbnail (tunatale-iiwm.15).
 
     LanGeek serves one drawing under different bytes for near-identical senses,
@@ -1564,7 +1595,7 @@ def migrate_v52_to_v53(conn: sqlite3.Connection) -> None:
     """
     if not _column_exists(conn, "media", "fingerprint"):
         conn.execute("ALTER TABLE media ADD COLUMN fingerprint TEXT")
-    _set_version(conn, 53)
+    _set_version(conn, 54)
 
 
 def migrate_v43_to_v44(conn: sqlite3.Connection) -> None:
@@ -1650,6 +1681,7 @@ _MIGRATIONS = {
     50: migrate_v50_to_v51,
     51: migrate_v51_to_v52,
     52: migrate_v52_to_v53,
+    53: migrate_v53_to_v54,
 }
 
 

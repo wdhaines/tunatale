@@ -4024,6 +4024,7 @@ def _queue_item_to_dict(
     base = _item_to_dict(row_id, item, lang, image_url, audio_url, ambiguous_surfaces, homograph_surfaces, db=db)
     base["direction"] = direction.value
     base["word_audio_url"] = word_audio_url
+    base["audio_source"] = db.get_audio_source(row_id) if item.syntactic_unit.card_type == "vocab" else None
     base["sentence_note"] = review_note(db, row_id, item, _MEDIA_DIR)
     if base["drill"] is not None:
         base["drill"] = _drill_dict(item.syntactic_unit, db, row_id)
