@@ -17,6 +17,7 @@ from app.languages import (
     get_morphology_profile,
     get_planner_example,
     get_preprocessor,
+    get_spelling_key,
     get_syllabifier,
     get_tts_locale,
     get_tts_voice,
@@ -79,6 +80,25 @@ class TestClozeAnswerSpelling:
             },
         )
         assert cloze_answer_spelling("xx", "zzb, aaa") == "zzb"
+
+
+class TestSpellingKey:
+    """Two spellings the converter decides between are one word (owner, 2026-12-04):
+    Cebuano's e/i and o/u, marks and case aside. A real letter apart is a variant."""
+
+    def test_cebuano_folds_o_u_and_marks(self):
+        key = get_spelling_key("ceb")
+        assert key is not None
+        assert key("igsôon") == key("igsuon") == key("IGSÛON")
+
+    def test_cebuano_keeps_a_real_letter_apart(self):
+        key = get_spelling_key("ceb")
+        assert key is not None
+        assert key("hospitál") != key("ospitál")
+
+    def test_languages_without_a_converter_have_none(self):
+        assert get_spelling_key("no") is None
+        assert get_spelling_key("zz") is None
 
 
 class TestCardSurfaceVariants:

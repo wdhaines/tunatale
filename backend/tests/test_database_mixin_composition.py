@@ -145,4 +145,6 @@ def test_public_method_count_pinned() -> None:
     #  already renamed to, with no dirty flag — h0q3.71)
     # +get_vocab_ids_by_text, +add_also_line (the same-answer apply finds a plan's cards by
     #  front and names a pair on the Also line, flagged for the push — fau0.3)
-    assert count == 164
+    # +remove_also_line (a spelling the converter decides comes off the Also line,
+    #  flagged for the push — owner 2026-12-04)
+    assert count == 165

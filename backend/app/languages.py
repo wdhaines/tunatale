@@ -293,6 +293,12 @@ class LanguageConfig:
     # ``None`` (the default) means the language has no such convention, so a card
     # front is always a single surface form. See ``card_surface_variants``.
     variant_separator: str | None = None
+    # The key two spellings share when the language's spelling converter, not the
+    # writer, decides between them (Cebuano's e/i and o/u: ``igsoon`` and ``igsuon``
+    # are one word, the owner 2026-12-04). Such a spelling is never named on a card's
+    # Also line; a real letter apart (``hospital``/``ospital``) still is. ``None``
+    # (the default): no converter, so every listed spelling is a variant worth naming.
+    spelling_key_fn: Callable[[str], str] | None = None
     # Function returning the language's listed spellings of one word, each mapped
     # to its main spelling (Cebuano ``di`` -> ``dili``, ``puwede`` -> ``pwede``).
     # When registered, a separator-delimited front is a variant list ONLY if all
@@ -1011,6 +1017,12 @@ def get_variant_separator(code: str) -> str | None:
     language returns ``None``, so ``card_surface_variants`` is a no-op there.
     """
     return _facet(code, "variant_separator", None)
+
+
+def get_spelling_key(code: str) -> Callable[[str], str] | None:
+    """*code*'s :attr:`LanguageConfig.spelling_key_fn`: equal keys are one word. ``None``
+    for a language with no spelling converter and for unknown codes."""
+    return _facet(code, "spelling_key_fn", None)  # type: ignore[return-value]
 
 
 def get_mint_deck_id(code: str) -> int | None:

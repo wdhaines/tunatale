@@ -251,11 +251,61 @@ def test_an_existing_line_is_kept_and_cebuano_uses_wolffs_marks():
 
 def test_an_already_suspended_card_is_not_planned_again():
     db = SRSDatabase(":memory:")
-    _add(db, "igsuon", "sibling", code="ceb")
-    igsoon = _add(db, "igsoon", "sibling", code="ceb")
-    db.set_suspended(igsoon, True)
-    changes = plan_changes(db, "ceb", [PlanRow("word", "igsuon", ("igsoon",), "", "")])
+    _add(db, "ospital", "hospital", code="ceb")
+    hospital = _add(db, "hospital", "hospital", code="ceb")
+    db.set_suspended(hospital, True)
+    changes = plan_changes(db, "ceb", [PlanRow("word", "ospital", ("hospital",), "", "")])
     assert [c.kind for c in changes] == ["also"]
+
+
+# ── a spelling the converter decides is no second word (owner, 2026-12-04) ──
+
+
+def test_an_o_u_spelling_is_suspended_but_never_named():
+    db = SRSDatabase(":memory:")
+    igsuon = _add(db, "igsuon", "sibling", code="ceb", extras=(BackField("Spelling", "igsûon", "headword"),))
+    igsoon = _add(db, "igsoon", "sibling", code="ceb", extras=(BackField("Spelling", "igsôon", "headword"),))
+    changes = plan_changes(db, "ceb", [PlanRow("word", "igsuon", ("igsoon",), "", "")])
+    assert [(c.kind, c.row_id) for c in changes] == [("suspend", igsoon), ("suspend", igsoon)]
+    apply_changes(db, changes)
+    assert _also(db, igsuon) is None
+
+
+def test_the_line_an_earlier_apply_wrote_comes_off_and_flags_the_push():
+    db = SRSDatabase(":memory:")
+    spelling = BackField("Spelling", "igsûon", "headword")
+    igsuon = _add(
+        db, "igsuon", "sibling", code="ceb", extras=(spelling, BackField(ALSO_FIELD, "also: igsôon", "headword"))
+    )
+    igsoon = _add(db, "igsoon", "sibling", code="ceb", extras=(BackField("Spelling", "igsôon", "headword"),))
+    db.set_suspended(igsoon, True)
+    plan = [PlanRow("word", "igsuon", ("igsoon",), "", "")]
+
+    changes = plan_changes(db, "ceb", plan)
+    assert [(c.kind, c.row_id, c.detail) for c in changes] == [("unalso", igsuon, "also: igsôon")]
+    assert apply_changes(db, changes) == 1
+    assert _also(db, igsuon) is None
+    assert _dirty(db, igsuon) == {"also"}
+    assert db.get_collocation_by_id(igsuon)[1].syntactic_unit.extras == (spelling,)
+    assert plan_changes(db, "ceb", plan) == []
+
+
+def test_only_the_collapsed_line_comes_off_a_shared_also_line():
+    db = SRSDatabase(":memory:")
+    line = BackField(ALSO_FIELD, "short form: x; also: igsôon", "headword")
+    igsuon = _add(db, "igsuon", "sibling", code="ceb", extras=(line,))
+    _add(db, "igsoon", "sibling", code="ceb", extras=(BackField("Spelling", "igsôon", "headword"),))
+    apply_changes(db, plan_changes(db, "ceb", [PlanRow("word", "igsuon", ("igsoon",), "", "")]))
+    assert _also(db, igsuon) == "short form: x"
+
+
+def test_removing_a_line_that_is_not_there_writes_nothing():
+    db = SRSDatabase(":memory:")
+    sen = _add(db, "sen", "late")
+    assert db.remove_also_line(sen, "also: sein") is False
+    db.add_also_line(sen, "also: syv")
+    assert db.remove_also_line(sen, "also: sein") is False
+    assert _also(db, sen) == "also: syv"
 
 
 # ── the committed plans ──────────────────────────────────────────────────────
@@ -324,6 +374,26 @@ async def test_the_push_writes_queue_minus_one_the_line_and_the_new_front():
     with db._get_conn() as tt:
         assert tt.execute("SELECT COUNT(*) FROM collocations WHERE dirty_fields != ''").fetchone()[0] == 0
         assert tt.execute("SELECT COUNT(*) FROM collocation_directions WHERE dirty_fsrs = 1").fetchone()[0] == 0
+
+
+async def test_the_push_clears_the_anki_field_when_the_line_comes_off():
+    db = SRSDatabase(":memory:")
+    sen = _add(db, "sen", "late", key="adjective")
+    conn = _collection()
+    sync = AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="no")
+    db.add_also_line(sen, "also: sein")
+    await sync.sync_create_new(deck_name=_DECK, model_name=NORWEGIAN_VOCAB.name)
+    sync.sync_push()
+    nid = db.get_collocation_by_id(sen)[1].anki_note_id
+
+    def also_field() -> str:
+        flds = conn.execute("SELECT flds FROM notes WHERE id = ?", (nid,)).fetchone()[0]
+        return dict(zip(NORWEGIAN_VOCAB.field_names, flds.split("\x1f"), strict=True))[ALSO_FIELD]
+
+    assert also_field() == "also: sein"
+    assert db.remove_also_line(sen, "also: sein") is True
+    sync.sync_push()
+    assert also_field() == ""
 
 
 # ── the command ──────────────────────────────────────────────────────────────
