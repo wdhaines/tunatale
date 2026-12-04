@@ -1287,7 +1287,28 @@ class QueueItemResponse(SrsItemResponse):
 
     direction: str  # Direction.value of the card actually being served
     word_audio_url: str | None  # cloze only; None for vocab (whose word audio is audio_url)
+    audio_source: str | None  # where a word card's audio_url came from: 'forvo' or 'tts' (n4hj)
     sentence_note: SentenceNote | None  # sentence, drill and exercise cards only (h0q3.81)
+
+
+class AudioReportCreatedResponse(BaseModel):
+    """Response of POST /api/srs/items/{id}/audio-reports (tunatale-n4hj)."""
+
+    id: int
+
+
+class AudioCandidateResponse(BaseModel):
+    """A new take drawn for a report, on no card until kept."""
+
+    candidate_url: str
+    candidate_source: str  # 'tts' (the app's voice) or 'forvo' (another speaker)
+
+
+class AudioVerdictResponse(BaseModel):
+    """The card's word audio after the learner's verdict."""
+
+    audio_url: str | None
+    audio_source: str | None
 
 
 class LessonQueueItemResponse(QueueItemResponse):

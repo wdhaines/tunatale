@@ -59,6 +59,7 @@ CLEAR_TABLES = frozenset(
         "tt_revlog",
         "lesson_listens",
         "sentence_card_marks",
+        "audio_reports",  # the owner's labels on their own takes; a new learner starts with none
         "lesson_reviews",
         "pending_listen_grades",
         "review_sessions",

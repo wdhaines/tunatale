@@ -100,6 +100,29 @@ def _extract_mp3_url(html: str, *, language_code: str | None = None) -> str | No
     return f"{_AUDIO_BASE}/{path}"
 
 
+def _speaker_mp3_urls(html: str, language_code: str) -> list[str]:
+    """Every speaker of the word in *language_code*, in page order, as mp3 URLs.
+
+    Read only from ``<ul id="pronunciations-list-<lang>">``: the same language
+    container goes on to list example PHRASES that contain the word, in a list of
+    their own, and a phrase is never a speaker of the word (measured on
+    forvo.com/word/maayo/, 2026-12-04). An undecodable entry is skipped.
+    """
+    start = max(
+        html.find(f'id="pronunciations-list-{language_code}"'), html.find(f"id='pronunciations-list-{language_code}'")
+    )
+    if start == -1:
+        return []
+    end = html.find("</ul>", start)
+    urls: list[str] = []
+    for encoded in re.findall(r"Play\([^,]+,'([A-Za-z0-9+/=]+)'", html[start : end if end != -1 else len(html)]):
+        try:
+            urls.append(f"{_AUDIO_BASE}/{base64.b64decode(encoded).decode('utf-8')}")
+        except Exception:  # noqa: BLE001, S112 — one bad entry must not hide the others
+            continue
+    return urls
+
+
 class ForvoOutcome(StrEnum):
     """Why a fetch produced audio, or did not.
 
@@ -165,9 +188,14 @@ def _classify_page(status: int, html: str, language_code: str) -> tuple[ForvoOut
 
 
 def fetch_forvo_pronunciation(
-    word: str, *, language_code: str | None = None, http_client: httpx.Client | None = None
+    word: str, *, language_code: str | None = None, http_client: httpx.Client | None = None, index: int = 0
 ) -> ForvoResult:
     """Scrape the *language_code* pronunciation for *word*.
+
+    *index* picks the speaker: 0, the default, is the first recording, read as it
+    always was; 1 and up are the word's other speakers, in page order, for a
+    learner who reported the first one (tunatale-n4hj). Past the last speaker the
+    answer is NO_PRONUNCIATION, which is not a failure.
 
     Never raises — Forvo audio is optional, so a failure degrades the card rather
     than breaking card creation. But it degrades *visibly*: the outcome says why,
@@ -180,7 +208,7 @@ def fetch_forvo_pronunciation(
     owned = http_client is None
     client = http_client or _make_client()
     try:
-        result = _fetch(client, word, language_code)
+        result = _fetch(client, word, language_code, index)
     except Exception as exc:  # noqa: BLE001 — every transport error is a fetch failure
         result = ForvoResult(ForvoOutcome.REQUEST_FAILED, detail=f"{type(exc).__name__}: {exc}")
     finally:
@@ -197,7 +225,7 @@ def fetch_forvo_pronunciation(
     return result
 
 
-def _fetch(client: httpx.Client, word: str, language_code: str) -> ForvoResult:
+def _fetch(client: httpx.Client, word: str, language_code: str, index: int = 0) -> ForvoResult:
     encoded = urllib.parse.quote(word)
     # Redirects followed, per request so an injected client behaves the same:
     # Forvo files a word under its lowercase spelling and answers a capitalized
@@ -209,7 +237,15 @@ def _fetch(client: httpx.Client, word: str, language_code: str) -> ForvoResult:
     if outcome is not ForvoOutcome.FOUND:
         return ForvoResult(outcome, detail=detail)
 
-    mp3_url = _extract_mp3_url(resp.text, language_code=language_code)
+    if index > 0:
+        speakers = _speaker_mp3_urls(resp.text, language_code)
+        if index >= len(speakers):
+            return ForvoResult(
+                ForvoOutcome.NO_PRONUNCIATION, detail=f"no speaker {index + 1}: the word has {len(speakers)}"
+            )
+        mp3_url: str | None = speakers[index]
+    else:
+        mp3_url = _extract_mp3_url(resp.text, language_code=language_code)
     if mp3_url is None:
         # Our section is on the page but carries no playable entry.
         return ForvoResult(ForvoOutcome.NO_PRONUNCIATION, detail=f"{language_code} section has no Play() entry")

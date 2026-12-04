@@ -20,6 +20,17 @@ export type ListenPreview = Omit<components["schemas"]["ListenPreviewResponse"],
 };
 export type CommitPendingResponse = components["schemas"]["CommitPendingResponse"];
 export type ImageItemResponse = components["schemas"]["ImageItemResponse"];
+export type AudioCandidate = components["schemas"]["AudioCandidateResponse"];
+export type AudioVerdict = components["schemas"]["AudioVerdictResponse"];
+/** What the learner can say was wrong with a word take (tunatale-n4hj). */
+export type AudioLabel =
+  | "stress"
+  | "sound"
+  | "twice"
+  | "english"
+  | "wrong_word"
+  | "bad_recording"
+  | "other";
 export type ClozeSentenceVerdict = components["schemas"]["ClozeSentenceVerdict"];
 export type ProposeClozeResponse = components["schemas"]["ProposeClozeResponse"];
 export type SetClozeSentenceResponse = components["schemas"]["SetClozeSentenceResponse"];
@@ -557,6 +568,8 @@ export interface SRSItemDetail {
   image_url?: string | null;
   audio_url?: string | null;
   word_audio_url?: string | null;
+  /** Where a word card's audio_url came from: a Forvo recording or the app's voice (tunatale-n4hj). */
+  audio_source?: "forvo" | "tts" | string | null;
   grammar?: string;
   /** A contrast card's grid, served with the card; null or absent on every other card. */
   paradigm?: components["schemas"]["ItemParadigm"] | null;
@@ -1675,6 +1688,44 @@ export class TunaTaleAPI {
     return this.request(`/api/srs/items/${id}/image/upload`, {
       method: "PUT",
       body: form,
+    });
+  }
+
+  /** Save what the learner heard wrong in a word card's take. `previousReportId` labels the take that report drew instead. */
+  async reportAudio(
+    id: number,
+    labels: { letters: number[]; what: AudioLabel[]; heard: string },
+    previousReportId: number | null = null,
+  ): Promise<number> {
+    const body = await this.request<components["schemas"]["AudioReportCreatedResponse"]>(
+      `/api/srs/items/${id}/audio-reports`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...labels, previous_report_id: previousReportId }),
+      },
+    );
+    return body.id;
+  }
+
+  /** Draw a new take for a report. A 409 with detail `no_other_speaker`: Forvo has nobody else for the word. */
+  async drawAudioTake(reportId: number, source: "tts" | "forvo"): Promise<AudioCandidate> {
+    return this.request(`/api/srs/audio-reports/${reportId}/draw`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source }),
+    });
+  }
+
+  /** The learner's call on the drawn take; `keep_new` puts it on the card. */
+  async decideAudioTake(
+    reportId: number,
+    verdict: "keep_new" | "keep_old" | "again",
+  ): Promise<AudioVerdict> {
+    return this.request(`/api/srs/audio-reports/${reportId}/verdict`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ verdict }),
     });
   }
 
