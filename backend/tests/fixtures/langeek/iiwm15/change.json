@@ -1,0 +1,142 @@
+[
+ {
+  "entry": "change",
+  "translations": {
+   "verb": [
+    {
+     "id": 31681,
+     "translation": "to make a person or thing different",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/61272/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 31680,
+     "translation": "to not stay the same and as a result become different",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/62054/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 31684,
+     "translation": "to substitute one thing for another, particularly something better or newer, but of the same kind",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/53576/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 31683,
+     "translation": "to put different clothes on",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/14558/original/change?type=jpeg"
+     }
+    },
+    {
+     "id": 31686,
+     "translation": "to put clean clothes on a baby or change his or her diaper",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/19318/original/dress?type=jpeg"
+     }
+    },
+    {
+     "id": 31688,
+     "translation": "to move from a vehicle, airplane, etc. to another in order to continue a journey",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/61602/original/change?type=jpeg"
+     }
+    },
+    {
+     "id": 214702,
+     "translation": "to make someone or something transition from one state, condition, or form to another",
+     "wordPhoto": null
+    },
+    {
+     "id": 31682,
+     "translation": "to transition from one state, condition, or form to another",
+     "wordPhoto": null
+    },
+    {
+     "id": 214709,
+     "translation": "to stop being in one position, state, or direction and start being in another",
+     "wordPhoto": null
+    },
+    {
+     "id": 31689,
+     "translation": "to exchange one's position with that of someone else's, so that one can have what the other person has",
+     "wordPhoto": null
+    },
+    {
+     "id": 214705,
+     "translation": "to convert the currency of one country to that of another",
+     "wordPhoto": null
+    },
+    {
+     "id": 214706,
+     "translation": "to exchange money of high value for the same amount but in coins or bills of lower value",
+     "wordPhoto": null
+    },
+    {
+     "id": 31685,
+     "translation": "to return what one has bought, particularly due to it being faulty, in order to exchange it with a new one",
+     "wordPhoto": null
+    }
+   ],
+   "noun": [
+    {
+     "id": 31674,
+     "translation": "a process or result of becoming different",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/62054/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 31677,
+     "translation": "the money that is returned to us when we have paid more than the actual cost of something",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/18405/original/change?type=jpeg"
+     }
+    },
+    {
+     "id": 31670,
+     "translation": "the action of changing something",
+     "wordPhoto": null
+    },
+    {
+     "id": 31671,
+     "translation": "a different or fresh set of clothes",
+     "wordPhoto": null
+    },
+    {
+     "id": 31679,
+     "translation": "a relational difference between states; especially between states before and after some event",
+     "wordPhoto": null
+    },
+    {
+     "id": 31675,
+     "translation": "the result of alteration or modification",
+     "wordPhoto": null
+    },
+    {
+     "id": 31672,
+     "translation": "a thing that is different",
+     "wordPhoto": null
+    },
+    {
+     "id": 31673,
+     "translation": "a difference that is usually pleasant",
+     "wordPhoto": null
+    },
+    {
+     "id": 31676,
+     "translation": "coins of small denomination regarded collectively",
+     "wordPhoto": null
+    },
+    {
+     "id": 31678,
+     "translation": "money received in return for its equivalent in a larger denomination or a different currency",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

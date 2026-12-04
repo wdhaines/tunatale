@@ -1,0 +1,50 @@
+[
+ {
+  "entry": "quality",
+  "translations": {
+   "noun": [
+    {
+     "id": 148570,
+     "translation": "the grade, level, or standard of something's excellence measured against other things",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/51338/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 148568,
+     "translation": "an important characteristic or feature that defines something or someone",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/68470/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 148571,
+     "translation": "an inherent characteristic that distinguishes the unique nature or features of something",
+     "wordPhoto": null
+    },
+    {
+     "id": 148569,
+     "translation": "(music) the distinctive property of a complex sound (a voice or noise or musical sound)",
+     "wordPhoto": null
+    },
+    {
+     "id": 148572,
+     "translation": "high social status",
+     "wordPhoto": null
+    }
+   ],
+   "adjective": [
+    {
+     "id": 148573,
+     "translation": "having a high standard or degree of excellence",
+     "wordPhoto": null
+    },
+    {
+     "id": 148574,
+     "translation": "of high social status",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

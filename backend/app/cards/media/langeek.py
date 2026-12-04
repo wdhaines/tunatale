@@ -42,6 +42,8 @@ class LangeekSense(NamedTuple):
     pos: str
     definition: str
     photo_url: str
+    #: The headword the sense was found under ('characteristic' for egenskap 'property').
+    term: str = ""
 
 
 class LangeekSearch(NamedTuple):
@@ -59,6 +61,16 @@ def langeek_term(english: str) -> str | None:
     term = re.sub(r"^to\s+", "", " ".join(first.split()), flags=re.IGNORECASE).casefold()
     # LanGeek's entries carry no punctuation ('Bye!', 'where?' found nothing, 2026-10-27)
     return term.strip("!?.") or None
+
+
+def langeek_terms(english: str) -> list[str]:
+    """Every alternative of the gloss, as :func:`langeek_term` reads one, in order and once.
+
+    ``"shift, swap (one for another)"`` -> ``["shift", "swap"]``. Searching only
+    the first left skifte's second word unread (tunatale-iiwm.15).
+    """
+    alternatives = re.split(r"[;,]", re.sub(r"\([^()]*\)", "", english))
+    return list(dict.fromkeys(t for t in map(langeek_term, alternatives) if t))
 
 
 # Irregular English forms a card gloss is likely to use, by base form. A gloss
@@ -162,7 +174,13 @@ def _illustrated_senses(entries: list[dict[str, Any]], term: str) -> list[Langee
     if exact is None:
         return []
     return [
-        LangeekSense(int(sense["id"]), pos, str(sense.get("translation") or ""), str(sense["wordPhoto"]["photo"]))
+        LangeekSense(
+            int(sense["id"]),
+            pos,
+            str(sense.get("translation") or ""),
+            str(sense["wordPhoto"]["photo"]),
+            term.casefold(),
+        )
         for pos, senses in (exact.get("translations") or {}).items()
         for sense in senses
         if (sense.get("wordPhoto") or {}).get("photo")
@@ -234,47 +252,103 @@ def download_langeek(sense: LangeekSense, *, http_client: httpx.Client | None = 
     return resp.content, "png" if is_png else "jpg", sense.photo_url
 
 
-SENSE_CHOICE_SYSTEM_PROMPT = (
-    "You are choosing a picture for a language-learning flashcard. Given a word, "
-    "its English meaning, and a numbered list of dictionary definitions that each "
-    "have their own illustration, reply with ONLY the number of the definition "
-    "that is the card's meaning, in the sense the card uses. If none of them is "
-    "that meaning, reply 0. Reply with only the number: no words, no punctuation."
+TERMS_SYSTEM_PROMPT = (
+    "You help find a picture for a language-learning flashcard in an English picture "
+    "dictionary. Given the card's word, its language and its English meaning, reply "
+    "with up to 4 English dictionary headwords to look up, one per line, best first. "
+    "Each is a single word or a short set phrase in its dictionary form that means what "
+    "the card's word means: the meaning's own words, then close synonyms, in the same "
+    "part of speech as the card's word. Reply with only the headwords."
+)
+#: At most this many related headwords are taken from the model: one request each.
+MAX_RELATED = 4
+
+
+def _card_lines(word: str, english: str, language: str, source_sentence: str) -> list[str]:
+    lines = [f"Word: {word}"]
+    if language:
+        lines.append(f"Language: {language}")
+    lines.append(f"Meaning: {english}")
+    if source_sentence:
+        lines.append(f"Sentence: {source_sentence}")
+    return lines
+
+
+def build_terms_prompt(word: str, english: str, *, language: str = "", source_sentence: str = "") -> str:
+    return "\n".join(_card_lines(word, english, language, source_sentence))
+
+
+async def related_headwords(
+    word: str, english: str, *, llm: Any, language: str = "", source_sentence: str = ""
+) -> list[str]:
+    """Headwords the model would look the card up under, besides its gloss's own words.
+
+    Four of the six cards the owner re-pictured by hand (tunatale-iiwm.15) had
+    their best drawing under a word the gloss does not hold: egenskap 'property'
+    under 'characteristic', økning 'increase' under 'growth'. ``[]`` without a
+    model or an answer, so the gloss's own words are still looked up.
+    """
+    if llm is None:
+        return []
+    try:
+        raw = await llm.complete(
+            build_terms_prompt(word, english, language=language, source_sentence=source_sentence),
+            system_prompt=TERMS_SYSTEM_PROMPT,
+            temperature=0.0,
+            max_tokens=512,
+            call_site=CallSite.MEDIA_TERMS,
+        )
+    except Exception as exc:  # noqa: BLE001 — never block card creation on the LLM
+        logger.warning("LanGeek headword proposer failed for %r: %s", word, exc)
+        return []
+    terms = (langeek_term(re.sub(r"^[-*\d.)\s]+", "", line)) for line in (raw or "").splitlines())
+    return list(dict.fromkeys(t for t in terms if t))[:MAX_RELATED]
+
+
+RANK_SYSTEM_PROMPT = (
+    "You are choosing a picture for a language-learning flashcard. Given the card's "
+    "word, its language, its English meaning, and a numbered list of dictionary senses "
+    "(headword, part of speech, definition) that each have their own illustration, "
+    "reply with the numbers of EVERY sense that is the card's meaning, best first, "
+    "separated by spaces (several senses often qualify: list them all). Best means: "
+    "the same meaning, then the same part of speech as the card's word, then the most "
+    "common, central use. Leave out every sense that is a different meaning. If none "
+    "is, reply 0. Reply with only numbers."
 )
 
 
-def build_sense_choice_prompt(word: str, english: str, senses: list[LangeekSense], source_sentence: str = "") -> str:
-    lines = [f"Word: {word}", f"Meaning: {english}"]
-    if source_sentence:
-        lines.append(f"Sentence: {source_sentence}")
-    lines += [f"{i}. ({s.pos}) {s.definition}" for i, s in enumerate(senses, 1)]
+def build_rank_prompt(
+    word: str, english: str, senses: list[LangeekSense], *, language: str = "", source_sentence: str = ""
+) -> str:
+    lines = _card_lines(word, english, language, source_sentence)
+    lines += [f"{i}. {s.term} ({s.pos}) {s.definition}" for i, s in enumerate(senses, 1)]
     return "\n".join(lines)
 
 
-async def choose_langeek_sense(
-    word: str, english: str, senses: list[LangeekSense], *, llm: Any, source_sentence: str = ""
-) -> LangeekSense | None:
-    """One sense is taken as is; among several the LLM picks, and anything else is ``None``.
+async def rank_langeek_senses(
+    word: str, english: str, senses: list[LangeekSense], *, llm: Any, language: str = "", source_sentence: str = ""
+) -> list[LangeekSense]:
+    """The senses that are the card's meaning, best first; the caller takes the first one free.
 
-    ``None`` means "no LanGeek picture": the caller goes on to Pixabay, so a
-    homograph's wrong illustration (band the strip, for band the musicians) is
-    never guessed at without the model.
+    Without a model, one sense is taken as is and several are none: a homograph's
+    wrong illustration (band the strip, for band the musicians) is never guessed
+    at. With one, even a lone sense is asked about, because egenskap 'property'
+    found only the real-estate one. ``[]`` sends the caller on to Pixabay.
     """
-    if len(senses) == 1:
-        return senses[0]
-    if llm is None or not senses:
-        return None
+    if not senses:
+        return []
+    if llm is None:
+        return senses[:1] if len(senses) == 1 else []
     try:
         raw = await llm.complete(
-            build_sense_choice_prompt(word, english, senses, source_sentence),
-            system_prompt=SENSE_CHOICE_SYSTEM_PROMPT,
+            build_rank_prompt(word, english, senses, language=language, source_sentence=source_sentence),
+            system_prompt=RANK_SYSTEM_PROMPT,
             temperature=0.0,
-            max_tokens=256,
+            max_tokens=512,
             call_site=CallSite.MEDIA_SENSE,
         )
     except Exception as exc:  # noqa: BLE001 — never block card creation on the LLM
-        logger.warning("LanGeek sense chooser failed for %r: %s", word, exc)
-        return None
-    match = re.search(r"\d+", raw or "")
-    idx = int(match.group()) if match else 0
-    return senses[idx - 1] if 1 <= idx <= len(senses) else None
+        logger.warning("LanGeek sense ranker failed for %r: %s", word, exc)
+        return []
+    picks = dict.fromkeys(int(n) for n in re.findall(r"\d+", raw or ""))
+    return [senses[i - 1] for i in picks if 1 <= i <= len(senses)]

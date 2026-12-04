@@ -1,0 +1,229 @@
+"""Which other card already shows this picture, counting LanGeek's re-served drawings (tunatale-iiwm.15).
+
+``image_owner`` is the one check every automatic picture path asks: exact bytes
+(``image_digest_owner``), and, for a LanGeek drawing, the same drawing under
+other bytes (``fingerprint.near_copy`` against the LanGeek pictures other cards
+hold). Real DB, real ffmpeg; the pictures are ffmpeg test patterns made here.
+"""
+
+from __future__ import annotations
+
+import subprocess
+
+import pytest
+
+from app.cards.media import vocab_media
+from app.common.guid import compute_guid
+from app.models.syntactic_unit import SyntacticUnit
+from app.srs.database import SRSDatabase
+from app.srs.migrations import CURRENT_VERSION
+
+pytestmark = pytest.mark.ffmpeg
+
+
+def _render(source: str, quality: int = 2) -> bytes:
+    return subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            source,
+            "-frames:v",
+            "1",
+            "-q:v",
+            str(quality),
+            "-f",
+            "mjpeg",
+            "-",
+        ],
+        capture_output=True,
+        check=True,
+    ).stdout
+
+
+DRAWING = _render("testsrc2=size=320x240", quality=2)
+SAME_DRAWING_OTHER_BYTES = _render("testsrc2=size=320x240", quality=6)
+OTHER_DRAWING = _render("mandelbrot=size=320x240")
+
+
+@pytest.fixture
+def media_dir(tmp_path, monkeypatch):
+    d = tmp_path / "media"
+    monkeypatch.setattr(vocab_media, "_MEDIA_DIR", d)
+    return d
+
+
+def _card(db: SRSDatabase, text: str, *, image: str | None = None, data: bytes = DRAWING) -> int:
+    db.add_collocation(SyntacticUnit(text=text, translation=text, word_count=1, difficulty=1, source="corpus"), "no")
+    coll_id = db.get_collocation_id_by_guid(compute_guid(text, "no", ""))
+    if image is not None:
+        vocab_media.store_tt_media(db, coll_id, "image", image, data)
+    return coll_id
+
+
+def _fingerprints(db: SRSDatabase) -> dict[str, str | None]:
+    with db._get_conn() as conn:
+        return {r["filename"]: r["fingerprint"] for r in conn.execute("SELECT filename, fingerprint FROM media")}
+
+
+def test_the_schema_carries_a_fingerprint_per_media_row(srs_db):
+    assert CURRENT_VERSION == 53
+    with srs_db._get_conn() as conn:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(media)")}
+    assert "fingerprint" in cols
+
+
+async def test_exact_bytes_are_owned_whatever_the_source(srs_db, media_dir):
+    holder = _card(srs_db, "presse", image="img_press_aaaa1111.jpg")
+    card = _card(srs_db, "press")
+    assert await vocab_media.image_owner(srs_db, card, DRAWING, langeek=False) == holder
+
+
+async def test_a_langeek_drawing_under_other_bytes_is_owned(srs_db, media_dir):
+    holder = _card(srs_db, "karon", image="lgk_now_72abed19.jpg")
+    card = _card(srs_db, "kasamtangan")
+    assert await vocab_media.image_owner(srs_db, card, SAME_DRAWING_OTHER_BYTES, langeek=True) == holder
+
+
+async def test_a_different_drawing_is_free(srs_db, media_dir):
+    _card(srs_db, "karon", image="lgk_now_72abed19.jpg")
+    card = _card(srs_db, "egenskap")
+    assert await vocab_media.image_owner(srs_db, card, OTHER_DRAWING, langeek=True) is None
+
+
+async def test_only_langeek_pictures_are_compared_by_drawing(srs_db, media_dir):
+    """The thresholds were measured on LanGeek's drawings; a Pixabay photo is held to exact bytes."""
+    _card(srs_db, "bilde", image="img_picture_bbbb2222.jpg")
+    card = _card(srs_db, "foto")
+    assert await vocab_media.image_owner(srs_db, card, SAME_DRAWING_OTHER_BYTES, langeek=True) is None
+    _card(srs_db, "karon", image="lgk_now_72abed19.jpg")
+    assert await vocab_media.image_owner(srs_db, card, SAME_DRAWING_OTHER_BYTES, langeek=False) is None
+
+
+async def test_a_cards_own_picture_is_not_a_collision(srs_db, media_dir):
+    card = _card(srs_db, "karon", image="lgk_now_72abed19.jpg")
+    assert await vocab_media.image_owner(srs_db, card, SAME_DRAWING_OTHER_BYTES, langeek=True) is None
+
+
+async def test_a_held_drawings_fingerprint_is_computed_once_and_kept(srs_db, media_dir):
+    _card(srs_db, "karon", image="lgk_now_72abed19.jpg")
+    card = _card(srs_db, "egenskap")
+    assert _fingerprints(srs_db) == {"lgk_now_72abed19.jpg": None}
+    await vocab_media.image_owner(srs_db, card, OTHER_DRAWING, langeek=True)
+    kept = _fingerprints(srs_db)["lgk_now_72abed19.jpg"]
+    assert kept and len(kept) == 640
+    (media_dir / "lgk_now_72abed19.jpg").unlink()  # a second read would now fail
+    assert await vocab_media.image_owner(srs_db, card, SAME_DRAWING_OTHER_BYTES, langeek=True) is not None
+
+
+async def test_a_held_file_that_is_gone_is_recorded_as_unreadable_and_owns_nothing(srs_db, media_dir):
+    _card(srs_db, "karon", image="lgk_now_72abed19.jpg")
+    (media_dir / "lgk_now_72abed19.jpg").unlink()
+    card = _card(srs_db, "kasamtangan")
+    assert await vocab_media.image_owner(srs_db, card, SAME_DRAWING_OTHER_BYTES, langeek=True) is None
+    assert _fingerprints(srs_db)["lgk_now_72abed19.jpg"] == ""
+
+
+async def test_a_candidate_no_decoder_reads_is_held_to_exact_bytes(srs_db, media_dir):
+    _card(srs_db, "karon", image="lgk_now_72abed19.jpg")
+    card = _card(srs_db, "kasamtangan")
+    assert await vocab_media.image_owner(srs_db, card, b"not a picture", langeek=True) is None
+
+
+async def test_the_add_time_guard_refuses_a_near_copy_and_asks_again(srs_db, media_dir):
+    from app.cards.media.pipeline import MediaResult
+
+    holder = _card(srs_db, "karon", image="lgk_now_72abed19.jpg")
+    card = _card(srs_db, "kasamtangan")
+    first = MediaResult(
+        image_bytes=SAME_DRAWING_OTHER_BYTES, image_url="https://lgk/currently.jpg", image_source="langeek"
+    )
+    second = MediaResult(image_bytes=OTHER_DRAWING, image_url="https://lgk/present.jpg", image_source="langeek")
+    used: set[str] = set()
+
+    async def refetch():
+        return second
+
+    image, owner = await vocab_media.image_no_other_card_holds(
+        srs_db, card, first, used_image_urls=used, refetch=refetch
+    )
+    assert image is second and owner is None
+    assert used == {"https://lgk/currently.jpg"}
+
+    image, owner = await vocab_media.image_no_other_card_holds(
+        srs_db, card, first, used_image_urls=set(), refetch=lambda: _const(first)
+    )
+    assert image is None and owner == holder
+
+
+async def _const(value):
+    return value
+
+
+async def test_an_add_time_mint_walks_past_a_drawing_another_card_shows(srs_db, media_dir):
+    """The real walk, the real check, the real DB: kasamtangan's first sense is karon's drawing."""
+    from functools import partial
+
+    import httpx
+
+    from app.cards.media.langeek import _Throttle, search_langeek
+    from app.cards.media.pipeline import fetch_card_media
+
+    holder = _card(srs_db, "karon", image="lgk_now_72abed19.jpg")
+    card = _card(srs_db, "kasamtangan")
+    photos = {"https://cdn.langeek.co/1": SAME_DRAWING_OTHER_BYTES, "https://cdn.langeek.co/2": OTHER_DRAWING}
+    entry = [
+        {
+            "entry": "currently",
+            "translations": {
+                "adverb": [
+                    {"id": i, "translation": d, "wordPhoto": {"photo": f"https://cdn.langeek.co/{i}"}}
+                    for i, d in ((1, "at the present time"), (2, "happening now"))
+                ]
+            },
+        }
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.example":
+            return httpx.Response(200, json=entry if request.url.params["term"] == "currently" else [])
+        return httpx.Response(200, content=photos[str(request.url)], headers={"content-type": "image/jpeg"})
+
+    class LLM:
+        calls: list[str] = []
+
+        async def complete(self, prompt, **kwargs):
+            self.calls.append(kwargs["call_site"])
+            return "" if kwargs["call_site"] == "media_terms" else "1 2"
+
+    llm = LLM()
+
+    async def no_tts(*_a, **_k):
+        return None
+
+    fetch = partial(
+        fetch_card_media,
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+        forvo_enabled=False,
+        _tts_fn=no_tts,
+        _langeek_search_fn=partial(
+            search_langeek, api_url="https://api.example/word/", throttle=_Throttle(1.0, lambda: 0.0, lambda _s: None)
+        ),
+    )
+
+    async def query(*_a, **_k):
+        return "present time"
+
+    stored = await vocab_media.generate_vocab_media(
+        srs_db, card, "kasamtangan", "currently", llm=llm, pixabay_key="k", language_code="ceb",
+        _query_fn=query, _fetch_fn=fetch,
+    )  # fmt: skip
+
+    assert stored["image"].startswith("lgk_")
+    assert (media_dir / stored["image"]).read_bytes() == OTHER_DRAWING
+    assert holder != card and "image_duplicate_of" not in stored
+    # The walk passed the taken drawing itself: no refusal, no second round of model calls.
+    assert llm.calls == ["media_terms", "media_sense"]

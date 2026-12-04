@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "recorded_at": "2026-12-04T19:19:44.070731+00:00",
+  "calls": [
+    {
+      "prompt_hash": "sha256:6df70408b3a95c4e",
+      "prompt_preview": "Word: kasamtangan Language: Cebuano Meaning: currently",
+      "max_tokens": 512,
+      "response": "presently\nnow\nat present\ncurrently",
+      "provider": "groq"
+    },
+    {
+      "prompt_hash": "sha256:58e9607af3007773",
+      "prompt_preview": "Word: kasamtangan Language: Cebuano Meaning: currently 1. currently (adverb) at ",
+      "max_tokens": 512,
+      "response": "1 2 3 5",
+      "provider": "groq"
+    }
+  ]
+}

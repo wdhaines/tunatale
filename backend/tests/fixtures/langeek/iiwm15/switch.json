@@ -1,0 +1,87 @@
+[
+ {
+  "entry": "switch",
+  "translations": {
+   "verb": [
+    {
+     "id": 182457,
+     "translation": "to change from one thing, such as a task, major, conversation topic, job, etc. to a completely different one",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/53363/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 182460,
+     "translation": "to swap one thing with another",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/51496/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 182455,
+     "translation": "to exchange or shift one item with another",
+     "wordPhoto": null
+    },
+    {
+     "id": 182459,
+     "translation": "to use a flexible rod or twig to deliver a light strike",
+     "wordPhoto": null
+    }
+   ],
+   "noun": [
+    {
+     "id": 182450,
+     "translation": "something such as a button or key that turns a machine, lamp, etc. on or off",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/38895/original/switch?type=jpeg"
+     }
+    },
+    {
+     "id": 182453,
+     "translation": "an event in which one thing is substituted for another",
+     "wordPhoto": null
+    },
+    {
+     "id": 182447,
+     "translation": "the act of changing one thing or position for another",
+     "wordPhoto": null
+    },
+    {
+     "id": 182448,
+     "translation": "a defensive move where two players exchange their assignments to better guard their opponents",
+     "wordPhoto": null
+    },
+    {
+     "id": 182449,
+     "translation": "a flexible implement used as an instrument of punishment",
+     "wordPhoto": null
+    },
+    {
+     "id": 182451,
+     "translation": "a mechanical installation enabling trains to be guided from one track to another",
+     "wordPhoto": null
+    },
+    {
+     "id": 182452,
+     "translation": "hairpiece consisting of a tress of false hair; used by women to give shape to a coiffure",
+     "wordPhoto": null
+    },
+    {
+     "id": 235190,
+     "translation": "a technique used by a wrestler to reverse their opponent's position from the bottom to the top",
+     "wordPhoto": null
+    },
+    {
+     "id": 235339,
+     "translation": "a skateboarding maneuver that involves riding or performing tricks with the opposite stance from a skater's natural or usual stance",
+     "wordPhoto": null
+    },
+    {
+     "id": 404079,
+     "translation": "a person who enjoys both topping and bottoming, or alternating between dominant and submissive roles",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

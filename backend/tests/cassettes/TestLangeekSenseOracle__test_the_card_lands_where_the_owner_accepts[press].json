@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "recorded_at": "2026-12-04T19:19:07.110431+00:00",
+  "calls": [
+    {
+      "prompt_hash": "sha256:ae0f858ca285d3ab",
+      "prompt_preview": "Word: press Language: Norwegian Meaning: pressure",
+      "max_tokens": 512,
+      "response": "pressure\nstress\ncompression\nforce",
+      "provider": "groq"
+    },
+    {
+      "prompt_hash": "sha256:598e428091cdd086",
+      "prompt_preview": "Word: press Language: Norwegian Meaning: pressure 1. pressure (noun) the act of ",
+      "max_tokens": 512,
+      "response": "1",
+      "provider": "groq"
+    }
+  ]
+}

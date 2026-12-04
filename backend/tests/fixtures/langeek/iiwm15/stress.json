@@ -1,0 +1,59 @@
+[
+ {
+  "entry": "stress",
+  "translations": {
+   "noun": [
+    {
+     "id": 178722,
+     "translation": "a feeling of anxiety and worry caused by different life problems",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/71147/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 178719,
+     "translation": "(phonetics) an added force when pronouncing a syllable or word",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/69519/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 178721,
+     "translation": "(psychology) a state of mental or emotional strain or suspense",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/71147/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 178723,
+     "translation": "special emphasis placed on a word, syllable, or element to indicate importance",
+     "wordPhoto": null
+    },
+    {
+     "id": 178720,
+     "translation": "force applied to a material that produces strain or deformation",
+     "wordPhoto": null
+    }
+   ],
+   "verb": [
+    {
+     "id": 178725,
+     "translation": "to emphasize a particular point or aspect",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/55240/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 178726,
+     "translation": "(phonetics) to utter a syllable in a word or phrase with more emphasis",
+     "wordPhoto": null
+    },
+    {
+     "id": 178727,
+     "translation": "to subject something to pressure or tension",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

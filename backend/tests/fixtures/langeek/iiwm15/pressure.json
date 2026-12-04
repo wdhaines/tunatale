@@ -1,0 +1,60 @@
+[
+ {
+  "entry": "pressure",
+  "translations": {
+   "noun": [
+    {
+     "id": 144361,
+     "translation": "the act of putting a weight on something",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/26463/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 144367,
+     "translation": "the use of influence or demands to persuade or force someone to do something",
+     "wordPhoto": null
+    },
+    {
+     "id": 144364,
+     "translation": "(physics) the amount of force exerted per area that is measured in pascal, newton per square meter, etc.",
+     "wordPhoto": null
+    },
+    {
+     "id": 144362,
+     "translation": "a force that compels",
+     "wordPhoto": null
+    },
+    {
+     "id": 144366,
+     "translation": "the state of demanding notice or attention",
+     "wordPhoto": null
+    },
+    {
+     "id": 144363,
+     "translation": "the somatic sensation that results from applying force to an area of skin",
+     "wordPhoto": null
+    },
+    {
+     "id": 144365,
+     "translation": "the force from the weight of the atmosphere on the earth's surface",
+     "wordPhoto": null
+    },
+    {
+     "id": 238338,
+     "translation": "the stress or challenges that come from the demands of meeting goals or managing responsibilities",
+     "wordPhoto": null
+    }
+   ],
+   "verb": [
+    {
+     "id": 144368,
+     "translation": "to make someone do something by using force, influence, or other methods",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/27692/original/?type=jpeg"
+     }
+    }
+   ]
+  }
+ }
+]

@@ -17,10 +17,13 @@ from app.cards.media.langeek import (
     LangeekSense,
     _Throttle,
     base_forms,
-    build_sense_choice_prompt,
-    choose_langeek_sense,
+    build_rank_prompt,
+    build_terms_prompt,
     download_langeek,
     langeek_term,
+    langeek_terms,
+    rank_langeek_senses,
+    related_headwords,
     search_langeek,
 )
 from app.config import settings
@@ -239,49 +242,116 @@ class _LLM:
         return self.reply
 
 
-async def test_one_sense_is_taken_without_asking():
-    llm = _LLM("3")
-    assert await choose_langeek_sense("banda", "band", BAND[:1], llm=llm) == BAND[0]
-    assert llm.calls == []
+async def test_one_sense_and_no_model_is_taken_as_is():
+    assert await rank_langeek_senses("banda", "band", BAND[:1], llm=None) == BAND[:1]
 
 
-async def test_the_model_picks_among_several():
-    llm = _LLM("3")
-    assert (
-        await choose_langeek_sense("banda", "band (music)", BAND, llm=llm, source_sentence="Nindot ang banda.")
-        == BAND[2]
+async def test_one_sense_is_still_asked_about_when_there_is_a_model():
+    """egenskap 'property' has one illustrated sense, the real-estate one: taken unasked, it was wrong."""
+    llm = _LLM("0")
+    assert await rank_langeek_senses("egenskap", "property", BAND[:1], llm=llm) == []
+    assert len(llm.calls) == 1
+
+
+async def test_the_model_ranks_every_sense_that_is_the_meaning():
+    llm = _LLM("3 2")
+    ranked = await rank_langeek_senses(
+        "banda", "band (music)", BAND, llm=llm, language="Cebuano", source_sentence="Nindot ang banda."
     )
+    assert ranked == [BAND[2], BAND[1]]
     prompt, kwargs = llm.calls[0]
     assert kwargs["call_site"] == CallSite.MEDIA_SENSE
     assert kwargs["temperature"] == 0.0
-    assert prompt == build_sense_choice_prompt("banda", "band (music)", BAND, "Nindot ang banda.")
+    assert prompt == build_rank_prompt(
+        "banda", "band (music)", BAND, language="Cebuano", source_sentence="Nindot ang banda."
+    )
 
 
-def test_the_prompt_numbers_each_definition_and_carries_the_sentence():
-    prompt = build_sense_choice_prompt("banda", "band", BAND, "Nindot ang banda.")
+def test_the_rank_prompt_numbers_each_sense_with_its_headword():
+    senses = [BAND[0]._replace(term="band"), LangeekSense(1, "noun", "a group of musicians", "u9", term="group")]
+    prompt = build_rank_prompt("banda", "band", senses, language="Cebuano", source_sentence="Nindot ang banda.")
     assert prompt.splitlines() == [
         "Word: banda",
+        "Language: Cebuano",
         "Meaning: band",
         "Sentence: Nindot ang banda.",
-        "1. (noun) a narrow strip of material",
-        "2. (noun) a group of people",
-        "3. (noun) a group of musicians",
+        "1. band (noun) a narrow strip of material",
+        "2. group (noun) a group of musicians",
     ]
-    assert "Sentence:" not in build_sense_choice_prompt("banda", "band", BAND)
+    assert "Sentence:" not in build_rank_prompt("banda", "band", senses)
+    assert "Language:" not in build_rank_prompt("banda", "band", senses)
 
 
-@pytest.mark.parametrize("reply", ["0", "9", "none of them", "", RuntimeError("groq down")])
+@pytest.mark.parametrize(("reply", "ids"), [("2, 2, 9, 3", [14807, 14808]), ("2\n1", [14807, 14799])])
+async def test_a_repeated_or_out_of_range_number_is_dropped(reply, ids):
+    assert [s.sense_id for s in await rank_langeek_senses("banda", "band", BAND, llm=_LLM(reply))] == ids
+
+
+@pytest.mark.parametrize("reply", ["0", "9", "none of them", "", None, RuntimeError("groq down")])
 async def test_no_usable_answer_is_no_sense(reply):
-    assert await choose_langeek_sense("banda", "band", BAND, llm=_LLM(reply)) is None
+    assert await rank_langeek_senses("banda", "band", BAND, llm=_LLM(reply)) == []
 
 
 async def test_several_senses_and_no_model_is_no_sense():
     # A homograph's wrong illustration is never guessed at: Pixabay gets the word instead.
-    assert await choose_langeek_sense("banda", "band", BAND, llm=None) is None
+    assert await rank_langeek_senses("banda", "band", BAND, llm=None) == []
 
 
 async def test_no_senses_is_no_sense():
-    assert await choose_langeek_sense("banda", "band", [], llm=_LLM("1")) is None
+    llm = _LLM("1")
+    assert await rank_langeek_senses("banda", "band", [], llm=llm) == []
+    assert llm.calls == []
+
+
+# ── The words looked up ─────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("gloss", "terms"),
+    [
+        ("shift, swap (one for another)", ["shift", "swap"]),
+        ("to want; to mean", ["want", "mean"]),
+        ("property", ["property"]),
+        ("Bye!; bye", ["bye"]),
+        ("(near you)", []),
+        ("", []),
+    ],
+)
+def test_every_alternative_of_the_gloss_is_looked_up(gloss, terms):
+    assert langeek_terms(gloss) == terms
+
+
+async def test_the_model_proposes_related_headwords():
+    llm = _LLM("Quality\n- characteristic.\n\nattribute\ntrait\nfeature")
+    assert await related_headwords("egenskap", "property", llm=llm, language="Norwegian") == [
+        "quality",
+        "characteristic",
+        "attribute",
+        "trait",
+    ]
+    prompt, kwargs = llm.calls[0]
+    assert prompt == build_terms_prompt("egenskap", "property", language="Norwegian")
+    assert kwargs["call_site"] == CallSite.MEDIA_TERMS
+    assert kwargs["temperature"] == 0.0
+
+
+def test_the_terms_prompt_carries_the_language_and_sentence():
+    assert build_terms_prompt("ta", "take", language="Norwegian", source_sentence="Jeg tar den.").splitlines() == [
+        "Word: ta",
+        "Language: Norwegian",
+        "Meaning: take",
+        "Sentence: Jeg tar den.",
+    ]
+
+
+@pytest.mark.parametrize("llm", [None, _LLM(RuntimeError("groq down")), _LLM(None)])
+async def test_no_model_answer_is_no_related_headword(llm):
+    assert await related_headwords("egenskap", "property", llm=llm) == []
+
+
+def test_a_sense_carries_the_headword_it_was_found_under():
+    result, _ = _search("Happiness", _fixture("happiness"))
+    assert result.senses[0].term == "happiness"
 
 
 # ── The word's base form, when the gloss is inflected ───────────────────────

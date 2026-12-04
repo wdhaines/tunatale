@@ -27,9 +27,12 @@ import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+import anyio
+
 from app.cards.drawn_picture import drawn_picture
 from app.config import settings
 
+from .fingerprint import image_fingerprint, near_copy
 from .pipeline import fetch_card_media
 from .query_llm import generate_image_query
 
@@ -120,6 +123,61 @@ def replace_item_image(db: Any, coll_id: int, english: str, data: bytes, ext: st
     return filename
 
 
+def is_langeek(media: Any) -> bool:
+    """Did *media*'s picture come from LanGeek? Only those are compared by drawing."""
+    return getattr(media, "image_source", None) == "langeek"
+
+
+def _fingerprint_held(rows: list[tuple[int, int, str, str | None]]) -> dict[int, str]:
+    """Fingerprint the held drawings that have none yet, from their files; ``''`` when unreadable."""
+    filled: dict[int, str] = {}
+    for media_id, _coll, filename, fp in rows:
+        if fp is None:
+            path = _MEDIA_DIR / filename
+            filled[media_id] = (image_fingerprint(path.read_bytes()) if path.is_file() else None) or ""
+    return filled
+
+
+async def image_owner(db: Any, coll_id: int, data: bytes, *, langeek: bool) -> int | None:
+    """Which OTHER card already shows this picture? Its collocation id, or ``None``.
+
+    Exact bytes for any picture (``image_digest_owner``). A LanGeek drawing is
+    also refused when another card shows the same drawing under other bytes:
+    LanGeek re-serves one drawing for near-identical senses, and kasamtangan's
+    'currently' came back as karon's 'now' on a lighter ground (tunatale-iiwm.15).
+    Only LanGeek pictures are compared that way, because the threshold was
+    measured on its drawings (``fingerprint`` module docstring).
+
+    The held drawings' fingerprints are computed from their files the first time
+    they are needed and kept; ffmpeg runs in a worker thread, so a first pass
+    over a deck's drawings (about a minute for 1,300) never blocks the loop.
+    """
+    owner = db.image_digest_owner(hashlib.sha256(data).hexdigest(), exclude_collocation_id=coll_id)
+    if owner is not None or not langeek:
+        return owner
+    held = db.langeek_image_fingerprints(exclude_collocation_id=coll_id)
+    if not held:
+        return None
+    filled = await anyio.to_thread.run_sync(_fingerprint_held, held)
+    if filled:
+        db.set_media_fingerprints(filled)
+        logger.info("fingerprinted %d held LanGeek drawings", len(filled))
+    mine = await anyio.to_thread.run_sync(image_fingerprint, data)
+    for media_id, coll, _filename, fp in held:
+        if near_copy(mine, filled.get(media_id, fp)):
+            return coll
+    return None
+
+
+def taken_by_another(db: Any, coll_id: int) -> Callable[[bytes], Awaitable[bool]]:
+    """The LanGeek walk's question for *coll_id*: does another card already show this drawing?"""
+
+    async def taken(data: bytes) -> bool:
+        return await image_owner(db, coll_id, data, langeek=True) is not None
+
+    return taken
+
+
 async def image_no_other_card_holds(
     db: Any,
     coll_id: int,
@@ -151,7 +209,7 @@ async def image_no_other_card_holds(
     A result with no ``image_url`` is not retried at all, because there is
     nothing to bar and the same query would return the same top hit.
     """
-    owner = db.image_digest_owner(hashlib.sha256(media.image_bytes).hexdigest(), exclude_collocation_id=coll_id)
+    owner = await image_owner(db, coll_id, media.image_bytes, langeek=is_langeek(media))
     if owner is None:
         return media, None
     if not media.image_url:
@@ -164,7 +222,7 @@ async def image_no_other_card_holds(
         return None, owner
     if retry is None or retry.image_bytes is None:
         return None, owner
-    retry_owner = db.image_digest_owner(hashlib.sha256(retry.image_bytes).hexdigest(), exclude_collocation_id=coll_id)
+    retry_owner = await image_owner(db, coll_id, retry.image_bytes, langeek=is_langeek(retry))
     if retry_owner is not None:
         return None, retry_owner
     return retry, None
@@ -237,6 +295,7 @@ async def generate_vocab_media(
             llm=llm,
             source_sentence=source_sentence,
             want_image=picture is None,
+            image_taken=taken_by_another(db, coll_id),
         )
     except Exception as exc:  # noqa: BLE001 — media is best-effort; never block card creation
         logger.warning("vocab media generation failed for %r: %s", word, exc)
@@ -266,6 +325,7 @@ async def generate_vocab_media(
                 llm=llm,
                 audio="none",
                 source_sentence=source_sentence,
+                image_taken=taken_by_another(db, coll_id),
             )
 
         image, owner = await image_no_other_card_holds(db, coll_id, media, used_image_urls=retry_urls, refetch=_refetch)

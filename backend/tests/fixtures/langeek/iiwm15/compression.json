@@ -1,0 +1,31 @@
+[
+ {
+  "entry": "compression",
+  "translations": {
+   "noun": [
+    {
+     "id": 39170,
+     "translation": "the act of applying pressure to reduce volume, shape an object, or condense a substance",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/47042/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 39171,
+     "translation": "encoding information while reducing the bandwidth or bits required",
+     "wordPhoto": null
+    },
+    {
+     "id": 39172,
+     "translation": "the process or result of becoming smaller or pressed together",
+     "wordPhoto": null
+    },
+    {
+     "id": 39173,
+     "translation": "an increase in density or compactness of a substance, structure, or material",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

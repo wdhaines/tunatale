@@ -147,4 +147,6 @@ def test_public_method_count_pinned() -> None:
     #  front and names a pair on the Also line, flagged for the push — fau0.3)
     # +remove_also_line (a spelling the converter decides comes off the Also line,
     #  flagged for the push — owner 2026-12-04)
-    assert count == 165
+    # +langeek_image_fingerprints, +set_media_fingerprints (a LanGeek drawing another card
+    #  shows under other bytes is refused, by fingerprint — iiwm.15)
+    assert count == 167

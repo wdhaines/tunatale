@@ -1,0 +1,52 @@
+[
+ {
+  "entry": "increase",
+  "translations": {
+   "verb": [
+    {
+     "id": 95345,
+     "translation": "to become larger in amount or size",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/22945/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 95346,
+     "translation": "to make something larger or greater in amount, degree, size, etc.",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/62038/original/?type=jpeg"
+     }
+    }
+   ],
+   "noun": [
+    {
+     "id": 95343,
+     "translation": "a rise in something's amount, degree, size, etc.",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/17905/original/raise?type=jpeg"
+     }
+    },
+    {
+     "id": 95344,
+     "translation": "a quantity that is added",
+     "wordPhoto": null
+    },
+    {
+     "id": 95342,
+     "translation": "a change resulting in an increase",
+     "wordPhoto": null
+    },
+    {
+     "id": 95340,
+     "translation": "the act of increasing something",
+     "wordPhoto": null
+    },
+    {
+     "id": 95341,
+     "translation": "the amount by which something increases",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

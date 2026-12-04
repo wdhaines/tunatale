@@ -1,0 +1,43 @@
+[
+ {
+  "entry": "growth",
+  "translations": {
+   "noun": [
+    {
+     "id": 84255,
+     "translation": "the process of physical, mental, or emotional development",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/22291/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 84256,
+     "translation": "an increase in the amount, degree, importance, or size of something",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/68178/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 84253,
+     "translation": "vegetation that has grown",
+     "wordPhoto": null
+    },
+    {
+     "id": 84252,
+     "translation": "the gradual beginning or coming forth",
+     "wordPhoto": null
+    },
+    {
+     "id": 84254,
+     "translation": "something grown or growing",
+     "wordPhoto": null
+    },
+    {
+     "id": 84258,
+     "translation": "(pathology) an abnormal proliferation of tissue (as in a tumor)",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

@@ -1,0 +1,36 @@
+[
+ {
+  "entry": "property",
+  "translations": {
+   "noun": [
+    {
+     "id": 145916,
+     "translation": "a building or the piece of land surrounding it, owned by individuals, businesses, or entities",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/21112/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 145917,
+     "translation": "a thing or all the things that a person owns",
+     "wordPhoto": null
+    },
+    {
+     "id": 145914,
+     "translation": "a feature or quality of something",
+     "wordPhoto": null
+    },
+    {
+     "id": 145913,
+     "translation": "any movable object used onstage or on a film set to support the action and help tell the story",
+     "wordPhoto": null
+    },
+    {
+     "id": 145915,
+     "translation": "a financial interest in real estate, such as shares or investments in land, buildings, or property-related companies, typically held for income or profit",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

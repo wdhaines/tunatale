@@ -1,0 +1,125 @@
+[
+ {
+  "entry": "shift",
+  "translations": {
+   "verb": [
+    {
+     "id": 166640,
+     "translation": "to move from a particular place or position to another",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/23773/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 166632,
+     "translation": "to change one's opinion, idea, attitude, or plan",
+     "wordPhoto": null
+    },
+    {
+     "id": 237212,
+     "translation": "(of wind) to move to a different direction",
+     "wordPhoto": null
+    },
+    {
+     "id": 166642,
+     "translation": "to move or alter the location, arrangement, or orientation of something",
+     "wordPhoto": null
+    },
+    {
+     "id": 166641,
+     "translation": "to move or adjust one's body from one position to another",
+     "wordPhoto": null
+    },
+    {
+     "id": 166633,
+     "translation": "to substitute or replace one thing with another",
+     "wordPhoto": null
+    },
+    {
+     "id": 166636,
+     "translation": "(of a policy, point of view, or situation) to become something different",
+     "wordPhoto": null
+    },
+    {
+     "id": 166637,
+     "translation": "to change the gear or transmission mode in a vehicle",
+     "wordPhoto": null
+    },
+    {
+     "id": 166638,
+     "translation": "to undergo a systematic phonetic change in language over a period of time",
+     "wordPhoto": null
+    },
+    {
+     "id": 166639,
+     "translation": "to activate or engage the shift key on a keyboard",
+     "wordPhoto": null
+    },
+    {
+     "id": 166643,
+     "translation": "to move or change position swiftly and suddenly",
+     "wordPhoto": null
+    },
+    {
+     "id": 406275,
+     "translation": "(Nigerian) to unlawfully take something or someone",
+     "wordPhoto": null
+    }
+   ],
+   "noun": [
+    {
+     "id": 166631,
+     "translation": "the period of time when a group of people work during the day or night",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/22455/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 166625,
+     "translation": "a simple and loose-fitting dress that hangs straight down from the shoulders and does not have a waistline",
+     "wordPhoto": null
+    },
+    {
+     "id": 166627,
+     "translation": "a displacement of something in which its position changes but its orientation does not",
+     "wordPhoto": null
+    },
+    {
+     "id": 166628,
+     "translation": "a significant change in the nature or quality of something",
+     "wordPhoto": null
+    },
+    {
+     "id": 166623,
+     "translation": "the act of replacing one thing with another",
+     "wordPhoto": null
+    },
+    {
+     "id": 166622,
+     "translation": "the action of relocating from one place to another",
+     "wordPhoto": null
+    },
+    {
+     "id": 166624,
+     "translation": "a loose dress that hangs straight from the shoulders without a defined waist",
+     "wordPhoto": null
+    },
+    {
+     "id": 166626,
+     "translation": "the key on a typewriter or keyboard that changes lowercase letters to uppercase and provides access to special characters",
+     "wordPhoto": null
+    },
+    {
+     "id": 166629,
+     "translation": "a group of workers scheduled to work during a specific period of time",
+     "wordPhoto": null
+    },
+    {
+     "id": 166630,
+     "translation": "a fracture in the earth's crust caused by the movement of one side relative to the other",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

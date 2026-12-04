@@ -45,7 +45,7 @@ from typing import Any, NamedTuple
 from app.cards.drawn_picture import drawn_picture
 from app.srs.function_words import is_function_word
 
-from .vocab_media import image_filename, store_tt_media
+from .vocab_media import image_filename, image_owner, is_langeek, store_tt_media, taken_by_another
 
 logger = logging.getLogger(__name__)
 
@@ -345,6 +345,7 @@ async def prestage_production_images(
                 # A picture alone. The default also made a Forvo request and a
                 # TTS render for every image, and both were thrown away.
                 audio="none",
+                image_taken=taken_by_another(db, cand.collocation_id),
             )
 
     # Pass 2 — fetch concurrently. Safe here for the reason in the module
@@ -474,7 +475,7 @@ async def prestage_production_images(
             duplicate_image += 1
             continue
 
-        owner = db.image_digest_owner(digest_full, exclude_collocation_id=cand.collocation_id)
+        owner = await image_owner(db, cand.collocation_id, media.image_bytes, langeek=is_langeek(media))
         if owner is not None:
             # ...and the same picture ACROSS passes, which `seen_digests` cannot
             # see: it lives for one run, and so does `used_image_urls`, so two
@@ -522,7 +523,7 @@ async def prestage_production_images(
         digest_full = hashlib.sha256(media.image_bytes).hexdigest()
         if digest_full[:8] in seen_digests:
             continue
-        if db.image_digest_owner(digest_full, exclude_collocation_id=cand.collocation_id) is not None:
+        if await image_owner(db, cand.collocation_id, media.image_bytes, langeek=is_langeek(media)) is not None:
             continue
         _store(cand, media, digest_full)
         recovered_duplicate += 1

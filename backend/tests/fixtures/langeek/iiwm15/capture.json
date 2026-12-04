@@ -1,0 +1,68 @@
+[
+ {
+  "entry": "capture",
+  "translations": {
+   "verb": [
+    {
+     "id": 28427,
+     "translation": "to catch an animal or a person and keep them as a prisoner",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/20686/original/capture?type=jpeg"
+     }
+    },
+    {
+     "id": 28428,
+     "translation": "to manage to express a mood, quality, scene, etc. accurately in a piece of art",
+     "wordPhoto": null
+    },
+    {
+     "id": 402399,
+     "translation": "to record something by taking a photo or video of it",
+     "wordPhoto": null
+    },
+    {
+     "id": 28429,
+     "translation": "to attract and maintain someone's attention or interest",
+     "wordPhoto": null
+    },
+    {
+     "id": 28431,
+     "translation": "to seize or get control of something by force",
+     "wordPhoto": null
+    },
+    {
+     "id": 401916,
+     "translation": "to take in and hold something, like an atom, molecule, or particle, during a physical, chemical, or technical process",
+     "wordPhoto": null
+    }
+   ],
+   "noun": [
+    {
+     "id": 28421,
+     "translation": "the act of forcibly taking possession of someone else's property",
+     "wordPhoto": null
+    },
+    {
+     "id": 28425,
+     "translation": "a process in which a star or planet draws and retains an object within its gravitational field",
+     "wordPhoto": null
+    },
+    {
+     "id": 28422,
+     "translation": "the act of forcibly taking a person, often in a legal, military, or criminal context",
+     "wordPhoto": null
+    },
+    {
+     "id": 28423,
+     "translation": "the act of removing an opponent's piece from a board or game",
+     "wordPhoto": null
+    },
+    {
+     "id": 28424,
+     "translation": "a process in which an atomic or nuclear system gains an extra particle",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

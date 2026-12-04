@@ -14,6 +14,7 @@ from app.audio.synth_plan import word_readings
 from app.languages import (
     card_surface_variants,
     get_ipa_for_card_words,
+    get_language,
     get_phoneme_planner,
     get_syllabifier,
     get_tts_voice,
@@ -21,7 +22,7 @@ from app.languages import (
 
 from .choose_llm import choose_image_hit
 from .forvo import ForvoOutcome, ForvoResult, fetch_forvo_pronunciation
-from .langeek import choose_langeek_sense, download_langeek, langeek_term, search_langeek
+from .langeek import download_langeek, langeek_terms, rank_langeek_senses, related_headwords, search_langeek
 from .normalize import normalize_audio
 from .pixabay import PixabaySearch, _tag_overlap, best_hit, build_query, download_hit, search_pixabay
 from .tts import generate_tts_audio
@@ -70,36 +71,63 @@ def _has_overlap(hits: list[dict], query: str) -> bool:
     return any(_tag_overlap(tokens, hit.get("tags", "")) > 0 for hit in hits)
 
 
+#: At most this many LanGeek drawings are downloaded for one card, walking its ranked senses.
+MAX_LANGEEK_WALK = 5
+
+#: Asked of each downloaded drawing: does another card already show it? (``vocab_media.image_owner``)
+ImageTaken = Callable[[bytes], Awaitable[bool]]
+
+
 async def _langeek_image(
     word: str,
     english: str,
     used_image_urls: set[str] | None,
     *,
     llm: Any,
+    language: str,
     source_sentence: str,
     http_client: Any,
+    image_taken: ImageTaken | None,
     search_fn: Callable[..., Any],
     download_fn: Callable[..., Any],
-    choose_fn: Callable[..., Awaitable[Any]],
+    rank_fn: Callable[..., Awaitable[Any]],
 ) -> tuple[tuple[bytes, str, str], str] | None:
     """LanGeek's illustration for the card, with how its sense was chosen, or ``None``.
 
+    Every alternative of the gloss is looked up, then the headwords the model
+    proposes; the model ranks every illustrated sense found, and the walk takes
+    the first whose drawing downloads and no other card shows (tunatale-iiwm.15).
+    One pick, asked again once on a refusal, left 5 of 6 cards the owner
+    re-pictured on a weak drawing while LanGeek held a good one.
+
     ``None`` sends the caller on to Pixabay: no lookup word, nothing illustrated,
-    every illustration already used this run, no sense the card means, or a
-    failed download.
+    every illustration already used this run, no sense the card means, or every
+    ranked drawing taken or failing within :data:`MAX_LANGEEK_WALK` downloads
+    (the owner, 2026-12-04: never share a drawing; Pixabay instead).
     """
-    term = langeek_term(english)
-    if term is None:
+    terms = langeek_terms(english)
+    if not terms:
         return None
-    found = await anyio.to_thread.run_sync(partial(search_fn, term, http_client=http_client))
-    senses = [s for s in found.senses if s.photo_url not in (used_image_urls or ())]
-    sense = await choose_fn(word, english, senses, llm=llm, source_sentence=source_sentence) if senses else None
-    if sense is None:
-        return None
-    image = await anyio.to_thread.run_sync(partial(download_fn, sense, http_client=http_client))
-    if image is None:
-        return None
-    return image, "langeek" if len(senses) == 1 else "langeek_llm"
+    related = await related_headwords(word, english, llm=llm, language=language, source_sentence=source_sentence)
+    senses: dict[int, Any] = {}
+    for term in dict.fromkeys(terms + related):
+        found = await anyio.to_thread.run_sync(partial(search_fn, term, http_client=http_client))
+        for sense in found.senses:
+            if sense.photo_url not in (used_image_urls or ()):
+                senses.setdefault(sense.sense_id, sense)
+    ranked = await rank_fn(
+        word, english, list(senses.values()), llm=llm, language=language, source_sentence=source_sentence
+    )
+    for sense in ranked[:MAX_LANGEEK_WALK]:
+        image = await anyio.to_thread.run_sync(partial(download_fn, sense, http_client=http_client))
+        if image is None:
+            continue
+        if image_taken is not None and await image_taken(image[0]):
+            if used_image_urls is not None:
+                used_image_urls.add(sense.photo_url)
+            continue
+        return image, "langeek" if llm is None else "langeek_llm"
+    return None
 
 
 def _card_word_readings(word: str, language_code: str) -> dict[str, str] | None:
@@ -145,6 +173,7 @@ async def fetch_card_media(
     audio: AudioMode = "full",
     source_sentence: str = "",
     want_image: bool = True,
+    image_taken: ImageTaken | None = None,
     _forvo_fn: Callable[..., ForvoResult] | None = None,
     _tts_fn: Callable[..., Awaitable[bytes | None]] | None = None,
     _search_fn: Callable[..., Any] | None = None,
@@ -153,7 +182,7 @@ async def fetch_card_media(
     _normalize_fn: Callable[..., bytes] | None = None,
     _langeek_search_fn: Callable[..., Any] | None = None,
     _langeek_download_fn: Callable[..., Any] | None = None,
-    _langeek_choose_fn: Callable[..., Awaitable[Any]] | None = None,
+    _langeek_rank_fn: Callable[..., Awaitable[Any]] | None = None,
 ) -> MediaResult:
     """Fetch audio and image for a vocabulary card.
 
@@ -172,6 +201,10 @@ async def fetch_card_media(
     holds the card's picture (a drawn word) or wants audio alone. ``""`` cannot
     say this, because LanGeek is tried before that skip on purpose; a drawn
     ngadto got LanGeek's "there" over its drawing that way (2026-11-13).
+
+    ``image_taken`` lets the LanGeek walk pass a drawing another card already
+    shows and take the next sense (``vocab_media.image_owner``). Without it the
+    first ranked drawing is returned, and the caller's own guard refuses it.
     """
     forvo_fn = _forvo_fn or fetch_forvo_pronunciation
     tts_fn = _tts_fn or generate_tts_audio
@@ -181,7 +214,7 @@ async def fetch_card_media(
     norm_fn = _normalize_fn or normalize_audio
     langeek_search_fn = _langeek_search_fn or search_langeek
     langeek_download_fn = _langeek_download_fn or download_langeek
-    langeek_choose_fn = _langeek_choose_fn or choose_langeek_sense
+    langeek_rank_fn = _langeek_rank_fn or rank_langeek_senses
     if language_code is None:
         from app.config import settings
 
@@ -254,11 +287,13 @@ async def fetch_card_media(
         english,
         used_image_urls,
         llm=llm,
+        language=get_language(language_code).name,
         source_sentence=source_sentence,
         http_client=http_client,
+        image_taken=image_taken,
         search_fn=langeek_search_fn,
         download_fn=langeek_download_fn,
-        choose_fn=langeek_choose_fn,
+        rank_fn=langeek_rank_fn,
     )
     if langeek is not None:
         (result.image_bytes, result.image_ext, result.image_url), result.image_chooser = langeek

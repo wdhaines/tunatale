@@ -19,7 +19,7 @@ from app.storage.db_backup import snapshot_before_migration
 
 _logger = logging.getLogger(__name__)
 
-CURRENT_VERSION = 52
+CURRENT_VERSION = 53
 
 
 class SchemaTooNewError(RuntimeError):
@@ -1552,6 +1552,21 @@ def migrate_v51_to_v52(conn: sqlite3.Connection) -> None:
     _set_version(conn, 52)
 
 
+def migrate_v52_to_v53(conn: sqlite3.Connection) -> None:
+    """Add ``media.fingerprint``: a picture's edge hash and colour thumbnail (tunatale-iiwm.15).
+
+    LanGeek serves one drawing under different bytes for near-identical senses,
+    which the exact ``sha256`` guard cannot see. ``vocab_media.image_owner``
+    compares a new LanGeek drawing with the ones other cards hold by this
+    fingerprint (``app.cards.media.fingerprint``). NULL until first needed: the
+    check fills a held drawing's fingerprint from its file, once, and ``''``
+    records a file that could not be read.
+    """
+    if not _column_exists(conn, "media", "fingerprint"):
+        conn.execute("ALTER TABLE media ADD COLUMN fingerprint TEXT")
+    _set_version(conn, 53)
+
+
 def migrate_v43_to_v44(conn: sqlite3.Connection) -> None:
     """Record that a word's image search came back empty (``image_unavailable_at``).
 
@@ -1634,6 +1649,7 @@ _MIGRATIONS = {
     49: migrate_v49_to_v50,
     50: migrate_v50_to_v51,
     51: migrate_v51_to_v52,
+    52: migrate_v52_to_v53,
 }
 
 

@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "recorded_at": "2026-12-04T19:19:09.410691+00:00",
+  "calls": [
+    {
+      "prompt_hash": "sha256:224d96220f292342",
+      "prompt_preview": "Word: \u00f8kning Language: Norwegian Meaning: increase",
+      "max_tokens": 512,
+      "response": "increase\nrise\ngrowth\nescalation",
+      "provider": "groq"
+    },
+    {
+      "prompt_hash": "sha256:b7c51acec3827c17",
+      "prompt_preview": "Word: \u00f8kning Language: Norwegian Meaning: increase 1. increase (verb) to become ",
+      "max_tokens": 512,
+      "response": "3 11",
+      "provider": "groq"
+    }
+  ]
+}

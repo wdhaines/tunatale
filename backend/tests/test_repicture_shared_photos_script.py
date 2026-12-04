@@ -46,7 +46,7 @@ def test_dry_run_prints_the_plan_and_writes_nothing(tmp_path, monkeypatch, capsy
     assert _image(db, "nanay") == "img_nanay.jpg"
 
 
-async def _fresh(word, english, *, used_image_urls, source_sentence="", grammar="", audio="full"):
+async def _fresh(word, english, *, used_image_urls, source_sentence="", grammar="", audio="full", image_taken=None):
     return SimpleNamespace(image_bytes=b"FRESH-" + word.encode(), image_url=f"https://px/{word}", image_ext="jpg")
 
 
@@ -101,7 +101,9 @@ def test_the_live_media_generator_is_the_syncs_own(tmp_path) -> None:
     assert fn.__qualname__ == "_build_media_fn.<locals>._media_fn"
 
 
-async def _langeek_or_pixabay(word, english, *, used_image_urls, source_sentence="", grammar="", audio="full"):
+async def _langeek_or_pixabay(
+    word, english, *, used_image_urls, source_sentence="", grammar="", audio="full", image_taken=None
+):
     source = "langeek" if word == "nanay" else "pixabay"
     return SimpleNamespace(
         image_bytes=b"NEW-" + word.encode(), image_url=f"https://x/{word}", image_ext="jpg", image_source=source

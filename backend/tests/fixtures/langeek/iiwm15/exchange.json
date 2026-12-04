@@ -1,0 +1,85 @@
+[
+ {
+  "entry": "exchange",
+  "translations": {
+   "verb": [
+    {
+     "id": 63019,
+     "translation": "to give something to someone and receive something else from them",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/51496/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 63016,
+     "translation": "to swap one item for another, often of similar value or function",
+     "wordPhoto": null
+    },
+    {
+     "id": 63021,
+     "translation": "to reciprocally direct actions, words, or gestures towards one another",
+     "wordPhoto": null
+    },
+    {
+     "id": 215359,
+     "translation": "to finalize the purchase of a property by signing a legal document with the seller",
+     "wordPhoto": null
+    }
+   ],
+   "noun": [
+    {
+     "id": 211281,
+     "translation": "an arrangement in which two groups or people from different countries do each other's jobs or visit each other",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/68370/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 63015,
+     "translation": "a chemical reaction in which atoms, ions, or groups switch places with one another",
+     "wordPhoto": null
+    },
+    {
+     "id": 63007,
+     "translation": "the act of exchanging or trading one thing for another",
+     "wordPhoto": null
+    },
+    {
+     "id": 63014,
+     "translation": "a brief conversation, often between two people who are in disagreement about something",
+     "wordPhoto": null
+    },
+    {
+     "id": 63013,
+     "translation": "a facility where telephone lines are connected to allow communication",
+     "wordPhoto": null
+    },
+    {
+     "id": 63005,
+     "translation": "reciprocal transfer of equal sums of money, often currencies of different countries",
+     "wordPhoto": null
+    },
+    {
+     "id": 63009,
+     "translation": "the capture of a rook for a minor piece, such as a knight or bishop, or vice versa",
+     "wordPhoto": null
+    },
+    {
+     "id": 63010,
+     "translation": "the act of capturing or losing a rook in return for a knight or bishop",
+     "wordPhoto": null
+    },
+    {
+     "id": 63011,
+     "translation": "(in sports) a continuous sequence of successive plays or strokes",
+     "wordPhoto": null
+    },
+    {
+     "id": 63012,
+     "translation": "a marketplace for buying and selling, usually limited to members",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

@@ -1,0 +1,106 @@
+[
+ {
+  "entry": "force",
+  "translations": {
+   "noun": [
+    {
+     "id": 71361,
+     "translation": "a group of trained and organized people such as the police, soldiers, etc.",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/18792/original/force?type=jpeg"
+     }
+    },
+    {
+     "id": 71356,
+     "translation": "an act of aggression (as one against a person who resists)",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/20934/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 71357,
+     "translation": "a physical power, strength, or energy that allows an object to change its motion or position",
+     "wordPhoto": null
+    },
+    {
+     "id": 71358,
+     "translation": "a powerful effect or influence",
+     "wordPhoto": null
+    },
+    {
+     "id": 71364,
+     "translation": "(physics) a push or pull that can change an object's motion, direction, or shape",
+     "wordPhoto": null
+    },
+    {
+     "id": 71360,
+     "translation": "group of people willing to obey orders",
+     "wordPhoto": null
+    },
+    {
+     "id": 71363,
+     "translation": "one possessing or exercising power or influence or authority",
+     "wordPhoto": null
+    },
+    {
+     "id": 71355,
+     "translation": "a putout of a base runner who is required to run; the putout is accomplished by holding the ball while touching the base to which the runner must advance before the runner reaches that base",
+     "wordPhoto": null
+    },
+    {
+     "id": 71359,
+     "translation": "(of a law) having legal validity",
+     "wordPhoto": null
+    },
+    {
+     "id": 71362,
+     "translation": "a group of people having the power of effective action",
+     "wordPhoto": null
+    },
+    {
+     "id": 413517,
+     "translation": "a unit that shows how strong the wind is, measured on the Beaufort scale",
+     "wordPhoto": null
+    }
+   ],
+   "verb": [
+    {
+     "id": 71372,
+     "translation": "to make someone behave a certain way or do a particular action, even if they do not want to",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/27692/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 71371,
+     "translation": "to exert pressure or strength to achieve a particular outcome, often against opposition or resistance",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/49429/original/push?type=jpeg"
+     }
+    },
+    {
+     "id": 71366,
+     "translation": "to squeeze or push something into a tight or confined space",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/47056/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 71367,
+     "translation": "to pressure someone to do something against their will or better judgment",
+     "wordPhoto": null
+    },
+    {
+     "id": 71369,
+     "translation": "to exert effort to accomplish a particular outcome or result",
+     "wordPhoto": null
+    },
+    {
+     "id": 71368,
+     "translation": "take by force",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]
