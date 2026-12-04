@@ -69,12 +69,16 @@ already know.
   without asking. `.beads/` is in stealth mode and its Dolt backups sit on the
   same disk, so nothing leaves this machine until that script runs. It pushes the
   Dolt store, exports, renders `GRAPH.md`, commits and pushes.
-- A bd write is safe while another agent holds uncommitted work: `.beads/` is
-  gitignored, so `git status` is untouched. A sync is not, because `sync.sh`
-  commits and pushes the parent repo, landing a commit under that agent and
-  moving HEAD beneath their gate fingerprint. Standing authorization means you
-  need not ask, not that every moment is safe — in a two-agent session, sync
-  after the other agent's commit lands.
+- A bd write and a sync are both safe while another agent holds uncommitted
+  work in the parent repo. `.beads/` is gitignored, and `sync.sh` commits and
+  pushes only inside `.beads-tasks` (`bd-export.jsonl`, `GRAPH.md`); it never
+  commits, pulls or moves HEAD in the parent. The parent sees only the
+  submodule pointer move, which `ignore = all` keeps out of `git status` and
+  the gate fingerprint, and which the auto-stage hook carries onto the next
+  parent commit. One collision remains: a brief another agent has written
+  under `briefs/` but not committed makes the sync exit non-zero (`sync.sh`'s
+  stranded-material guard). That brief is theirs to commit. (Read from
+  `sync.sh` on 2026-12-04; this line used to say a sync commits the parent.)
 - Stealth mode (`no-git-ops`) is a privacy guard. `.beads/` must sit at the
   parent repo root (bd stops walking up at a git root, so from inside
   `.beads-tasks/` it never finds `../.beads`), and that root's origin is the
