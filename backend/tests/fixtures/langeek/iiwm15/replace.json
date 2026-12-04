@@ -1,0 +1,31 @@
+[
+ {
+  "entry": "replace",
+  "translations": {
+   "verb": [
+    {
+     "id": 153883,
+     "translation": "to put someone or something new instead of someone or something else",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/53576/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 153886,
+     "translation": "to fill the role or take the place of someone or something",
+     "wordPhoto": null
+    },
+    {
+     "id": 153884,
+     "translation": "to restore or put something back into its original or appropriate position, location, or state",
+     "wordPhoto": null
+    },
+    {
+     "id": 153885,
+     "translation": "to substitute or provide an alternative that fulfills the same function or purpose",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

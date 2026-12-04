@@ -153,6 +153,7 @@ async def repicture_cards(
                 source_sentence=card.source_sentence,
                 grammar=card.grammar,
                 audio="none",
+                image_taken=vocab_media.taken_by_another(db, card.collocation_id),
             )
 
         results.append(await _repicture(db, card, fetch, used_image_urls, only_source=only_source))

@@ -1297,13 +1297,20 @@ class TestVariantFrontAudio:
 _LG_PHOTO = "https://cdn.langeek.co/photo/51927/original/?type=jpeg"
 
 
-def _langeek_client(entries: list | None, *, photo_status: int = 200):
+def _langeek_client(entries: list | dict | None, *, photo_status: int = 200, photo_bytes: bool = False):
+    """LanGeek over a mock transport. *entries* is one response for every term, or one per term.
+
+    ``photo_bytes``: every photo answers with its own URL as its bytes, so two
+    senses' downloads differ (the walk tells them apart by bytes).
+    """
     import httpx
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.host == "api.example":
-            return httpx.Response(200, json=entries or [])
-        return httpx.Response(photo_status, content=b"LGK-IMG", headers={"content-type": "image/jpeg"})
+            body = entries.get(request.url.params["term"], []) if isinstance(entries, dict) else entries
+            return httpx.Response(200, json=body or [])
+        content = str(request.url).encode() if photo_bytes else b"LGK-IMG"
+        return httpx.Response(photo_status, content=content, headers={"content-type": "image/jpeg"})
 
     return httpx.Client(transport=httpx.MockTransport(handler))
 
@@ -1334,8 +1341,37 @@ class _CountingSearch:
         return self.result
 
 
+def _entry(term: str, senses: list[tuple[int, str]]) -> list:
+    """A LanGeek response whose exact entry *term* has these illustrated noun senses (id, definition)."""
+    return [
+        {
+            "entry": term,
+            "translations": {
+                "noun": [
+                    {"id": sid, "translation": d, "wordPhoto": {"photo": f"https://cdn.langeek.co/{sid}"}}
+                    for sid, d in senses
+                ]
+            },
+        }
+    ]
+
+
+class _SenseLLM:
+    """The two LanGeek model calls, answered by call site: the headwords, then the ranking."""
+
+    def __init__(self, *, terms: str, rank: str) -> None:
+        self.replies = {"media_terms": terms, "media_sense": rank}
+        self.prompts: dict[str, list[str]] = {"media_terms": [], "media_sense": []}
+
+    async def complete(self, prompt, **kwargs):
+        self.prompts[kwargs["call_site"]].append(prompt)
+        return self.replies[kwargs["call_site"]]
+
+
 class TestLangeekFirst:
-    async def _fetch(self, english, *, entries, image_query=None, used=None, photo_status=200, llm=None, **kw):
+    async def _fetch(
+        self, english, *, entries, image_query=None, used=None, photo_status=200, photo_bytes=False, llm=None, **kw
+    ):
         forvo_fn, tts_fn, _, dl_fn, norm_fn = _make_fakes(
             forvo_returns=b"a", download_returns=(b"PX-IMG", "jpg", _IMG_URL)
         )
@@ -1344,7 +1380,8 @@ class TestLangeekFirst:
             "kalipay",
             english,
             pixabay_key="key",
-            http_client=_langeek_client(entries, photo_status=photo_status),
+            language_code="no",
+            http_client=_langeek_client(entries, photo_status=photo_status, photo_bytes=photo_bytes),
             used_image_urls=used,
             image_query=image_query,
             llm=llm,
@@ -1410,19 +1447,112 @@ class TestLangeekFirst:
         assert result.image_source == "pixabay"
 
     async def test_a_homograph_asks_the_model_with_the_cards_sentence(self):
-        class LLM:
-            prompts: list[str] = []
-
-            async def complete(self, prompt, **kwargs):
-                self.prompts.append(prompt)
-                return "3"
-
-        llm = LLM()
+        llm = _SenseLLM(terms="", rank="3")
         result, _ = await self._fetch("band", entries=_fixture("band"), llm=llm, source_sentence="Nindot ang banda.")
 
         assert (result.image_source, result.image_chooser) == ("langeek", "langeek_llm")
-        assert "Sentence: Nindot ang banda." in llm.prompts[-1]
-        assert "3. (noun) a group of musicians and singers playing popular music" in llm.prompts[-1]
+        rank_prompt = llm.prompts["media_sense"][-1]
+        assert "Sentence: Nindot ang banda." in rank_prompt
+        assert "Language: Norwegian" in rank_prompt
+        assert "3. band (noun) a group of musicians and singers playing popular music" in rank_prompt
+
+    async def test_the_models_headwords_are_looked_up_after_the_glosss_own_words(self):
+        """egenskap 'property': the drawing that fits is under 'characteristic' (tunatale-iiwm.15)."""
+        looked_up: list[str] = []
+        real = _langeek_search()
+
+        def search(term, **kw):
+            looked_up.append(term)
+            return real(term, **kw)
+
+        entries = {
+            "property": _entry("property", [(1, "a building")]),
+            "characteristic": _entry("characteristic", [(2, "a feature")]),
+        }
+        llm = _SenseLLM(terms="quality\ncharacteristic\nproperty", rank="2")
+        result, _ = await self._fetch("property", entries=entries, llm=llm, photo_bytes=True, _langeek_search_fn=search)
+
+        assert looked_up == ["property", "quality", "characteristic"]
+        assert result.image_url == "https://cdn.langeek.co/2"
+        assert "1. property (noun) a building\n2. characteristic (noun) a feature" in llm.prompts["media_sense"][-1]
+
+    async def test_the_walk_passes_a_drawing_another_card_shows(self):
+        entries = {"take": _entry("take", [(1, "reach and hold"), (2, "select"), (3, "carry")])}
+        used: set[str] = set()
+        taken = {b"https://cdn.langeek.co/1"}
+
+        async def image_taken(data: bytes) -> bool:
+            return data in taken
+
+        result, search = await self._fetch(
+            "take",
+            entries=entries,
+            llm=_SenseLLM(terms="", rank="1 2 3"),
+            photo_bytes=True,
+            used=used,
+            image_taken=image_taken,
+        )
+
+        assert (result.image_source, result.image_url) == ("langeek", "https://cdn.langeek.co/2")
+        assert search.queries == []
+        assert used == {"https://cdn.langeek.co/1", "https://cdn.langeek.co/2"}, (
+            "the taken drawing is barred for the run"
+        )
+
+    async def test_every_ranked_drawing_taken_goes_to_pixabay(self):
+        """press: every sense that means 'pressure' is a drawing trykke or tvinge shows (owner, 2026-12-04)."""
+        entries = {"pressure": _entry("pressure", [(1, "weight"), (2, "influence")])}
+
+        async def image_taken(data: bytes) -> bool:
+            return True
+
+        result, search = await self._fetch(
+            "pressure", entries=entries, llm=_SenseLLM(terms="", rank="1 2"), photo_bytes=True, image_taken=image_taken
+        )
+        assert result.image_source == "pixabay"
+        assert search.queries == ["pressure"]
+
+    async def test_a_failed_download_walks_on_to_the_next_sense(self):
+        entries = {"take": _entry("take", [(1, "reach and hold"), (2, "select")])}
+        calls: list[str] = []
+
+        def download(sense, **_kw):
+            calls.append(sense.photo_url)
+            return None if sense.sense_id == 1 else (b"LGK2", "jpg", sense.photo_url)
+
+        result, _ = await self._fetch(
+            "take", entries=entries, llm=_SenseLLM(terms="", rank="1 2"), _langeek_download_fn=download
+        )
+        assert calls == ["https://cdn.langeek.co/1", "https://cdn.langeek.co/2"]
+        assert result.image_bytes == b"LGK2"
+
+    async def test_the_walk_stops_after_a_bounded_number_of_downloads(self):
+        from app.cards.media.pipeline import MAX_LANGEEK_WALK
+
+        senses = [(i, f"sense {i}") for i in range(1, MAX_LANGEEK_WALK + 3)]
+        entries = {"take": _entry("take", senses)}
+        downloads: list[int] = []
+
+        def download(sense, **_kw):
+            downloads.append(sense.sense_id)
+            return (b"X%d" % sense.sense_id, "jpg", sense.photo_url)
+
+        async def image_taken(data: bytes) -> bool:
+            return True
+
+        result, _ = await self._fetch(
+            "take",
+            entries=entries,
+            llm=_SenseLLM(terms="", rank=" ".join(str(i) for i, _ in senses)),
+            _langeek_download_fn=download,
+            image_taken=image_taken,
+        )
+        assert len(downloads) == MAX_LANGEEK_WALK
+        assert result.image_source == "pixabay"
+
+    async def test_no_sense_the_model_accepts_goes_to_pixabay(self):
+        result, _ = await self._fetch("band", entries=_fixture("band"), llm=_SenseLLM(terms="", rank="0"))
+        assert result.image_source == "pixabay"
 
     async def test_a_homograph_with_no_model_goes_to_pixabay(self):
         result, _ = await self._fetch("band", entries=_fixture("band"))

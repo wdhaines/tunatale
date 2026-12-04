@@ -1,0 +1,30 @@
+[
+ {
+  "entry": "characteristic",
+  "translations": {
+   "adjective": [
+    {
+     "id": 31888,
+     "translation": "serving to identify or distinguish something or someone",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/73213/original/?type=jpeg"
+     }
+    }
+   ],
+   "noun": [
+    {
+     "id": 31886,
+     "translation": "a notable feature or quality that defines or describes something",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/68464/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 31887,
+     "translation": "the whole number part of a logarithm, which represents the exponent of the base when expressing the number in scientific notation",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

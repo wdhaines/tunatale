@@ -1,0 +1,85 @@
+[
+ {
+  "entry": "alternate",
+  "translations": {
+   "adjective": [
+    {
+     "id": 5800,
+     "translation": "done or happening every other time",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/45633/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 5801,
+     "translation": "happening in a back-and-forth pattern",
+     "wordPhoto": null
+    },
+    {
+     "id": 5799,
+     "translation": "serving as an substitute option",
+     "wordPhoto": null
+    },
+    {
+     "id": 5798,
+     "translation": "(of leaves, branches, etc) arranged on opposite sides of the stem in a staggered pattern",
+     "wordPhoto": null
+    },
+    {
+     "id": 237712,
+     "translation": "describing something that exists as a different or parallel version of something else",
+     "wordPhoto": null
+    }
+   ],
+   "verb": [
+    {
+     "id": 5794,
+     "translation": "to switch back and forth between two or more things, states, or conditions",
+     "wordPhoto": null
+    },
+    {
+     "id": 237710,
+     "translation": "to arrange things or people so that they follow one after the other in a repeated and predictable pattern",
+     "wordPhoto": null
+    },
+    {
+     "id": 5795,
+     "translation": "(of an electric current, voltage, etc.) to change direction at regular intervals, with its value continuously fluctuating over time",
+     "wordPhoto": null
+    },
+    {
+     "id": 5793,
+     "translation": "to take turns doing something",
+     "wordPhoto": null
+    },
+    {
+     "id": 5797,
+     "translation": "to switch people between roles, tasks, or shifts in a repeated or organized way",
+     "wordPhoto": null
+    },
+    {
+     "id": 5796,
+     "translation": "to serve as an understudy for another actor, actress, or performer",
+     "wordPhoto": null
+    },
+    {
+     "id": 237711,
+     "translation": "to come after one another in a regular, repeating sequence",
+     "wordPhoto": null
+    }
+   ],
+   "noun": [
+    {
+     "id": 5791,
+     "translation": "a backup person who substitutes when the primary individual is unavailable",
+     "wordPhoto": null
+    },
+    {
+     "id": 5792,
+     "translation": "something that can be chosen instead of another option",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

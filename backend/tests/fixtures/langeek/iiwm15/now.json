@@ -1,0 +1,94 @@
+[
+ {
+  "entry": "now",
+  "translations": {
+   "adverb": [
+    {
+     "id": 126726,
+     "translation": "at this moment or time",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/43344/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 126727,
+     "translation": "at this point in the narration of past events",
+     "wordPhoto": null
+    },
+    {
+     "id": 126723,
+     "translation": "in the current era",
+     "wordPhoto": null
+    },
+    {
+     "id": 126724,
+     "translation": "immediately, without any delay",
+     "wordPhoto": null
+    },
+    {
+     "id": 239655,
+     "translation": "used to refer to the latest in a series of annoying events",
+     "wordPhoto": null
+    },
+    {
+     "id": 239646,
+     "translation": "in light of the present situation or conditions",
+     "wordPhoto": null
+    },
+    {
+     "id": 126729,
+     "translation": "used to signal a shift in conversation or activity, introducing a new direction or focus",
+     "wordPhoto": null
+    },
+    {
+     "id": 239661,
+     "translation": "used to pause or signal hesitation, often when considering something before responding or acting",
+     "wordPhoto": null
+    },
+    {
+     "id": 126725,
+     "translation": "used to highlight a question, request, command, or instruction with urgency",
+     "wordPhoto": null
+    },
+    {
+     "id": 239658,
+     "translation": "used to emphasize the passage of time or the duration of an event or situation",
+     "wordPhoto": null
+    },
+    {
+     "id": 239683,
+     "translation": "used at the end of a question to express surprise, doubt, or irony",
+     "wordPhoto": null
+    },
+    {
+     "id": 239681,
+     "translation": "used to indicate something happening intermittently or alternately",
+     "wordPhoto": null
+    }
+   ],
+   "conjunction": [
+    {
+     "id": 211433,
+     "translation": "used to indicate a result or outcome related to what has just been said or happened",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/66016/original/?type=jpeg"
+     }
+    }
+   ],
+   "noun": [
+    {
+     "id": 126722,
+     "translation": "the present moment",
+     "wordPhoto": null
+    }
+   ],
+   "adjective": [
+    {
+     "id": 239686,
+     "translation": "describing something that is in fashion, up to date, or popular at the present moment",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

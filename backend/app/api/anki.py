@@ -86,7 +86,15 @@ def _build_media_fn(llm, db, language_code: str):
     from app.config import settings
 
     async def _media_fn(
-        word, english, *, used_image_urls, source_sentence="", grammar="", skip_image=False, audio="full"
+        word,
+        english,
+        *,
+        used_image_urls,
+        source_sentence="",
+        grammar="",
+        skip_image=False,
+        audio="full",
+        image_taken=None,
     ):
         # `audio`: how much audio the caller will use (`pipeline.AudioMode`) —
         # the image pre-stage wants none, and asking anyway cost it a Forvo
@@ -117,6 +125,7 @@ def _build_media_fn(llm, db, language_code: str):
             audio=audio,
             source_sentence=source_sentence,
             want_image=not skip_image,
+            image_taken=image_taken,
         )
 
     return _media_fn

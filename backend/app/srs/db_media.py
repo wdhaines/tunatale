@@ -291,6 +291,28 @@ class DbMediaMixin:
             ).fetchone()
         return None if row is None else row["collocation_id"]
 
+    def langeek_image_fingerprints(self, *, exclude_collocation_id: int) -> list[tuple[int, int, str, str | None]]:
+        """The LanGeek drawings OTHER cards hold: ``(media id, collocation id, filename, fingerprint)``.
+
+        The near-copy half of ``image_digest_owner`` (tunatale-iiwm.15), read by
+        ``vocab_media.image_owner``. A NULL fingerprint has not been computed yet;
+        ``''`` is a file that could not be read.
+        """
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                "SELECT id, collocation_id, filename, fingerprint FROM media WHERE kind = 'image' "
+                "AND filename LIKE 'lgk\\_%' ESCAPE '\\' AND collocation_id IS NOT NULL AND collocation_id != ? "
+                "ORDER BY id",
+                (exclude_collocation_id,),
+            ).fetchall()
+        return [(r["id"], r["collocation_id"], r["filename"], r["fingerprint"]) for r in rows]
+
+    def set_media_fingerprints(self, fingerprints: dict[int, str]) -> None:
+        """Record computed fingerprints by media id, in one transaction."""
+        with self._get_conn() as conn:
+            conn.executemany("UPDATE media SET fingerprint = ? WHERE id = ?", [(f, i) for i, f in fingerprints.items()])
+            self._commit(conn)
+
     def find_media_by_sha256(self, collocation_id: int, kind: str, sha256: str) -> dict[str, Any] | None:
         """Return the media row matching ``(collocation_id, kind, sha256)``, or None.
 

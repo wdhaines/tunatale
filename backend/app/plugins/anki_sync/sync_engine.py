@@ -23,6 +23,7 @@ from app.cards.media.vocab_media import audio_filename as _audio_filename
 from app.cards.media.vocab_media import image_filename as _image_filename
 from app.cards.media.vocab_media import image_no_other_card_holds as _image_no_other_card_holds
 from app.cards.media.vocab_media import store_tt_media as _store_tt_media
+from app.cards.media.vocab_media import taken_by_another as _taken_by_another
 from app.cards.sentence_notetype import NAME as SENTENCE_NOTETYPE
 from app.cards.vocab_notetype import ALSO_FIELD
 from app.common.guid import compute_guid
@@ -2607,6 +2608,7 @@ class AnkiSync:
                     source_sentence=item.syntactic_unit.source_sentence,
                     grammar=item.syntactic_unit.grammar,
                     used_image_urls=used_image_urls,
+                    image_taken=_taken_by_another(self._db, coll_id),
                     **({"skip_image": True} if picture is not None else {}),
                     **({"audio": audio_mode} if audio_mode != "full" else {}),
                 )
@@ -2632,7 +2634,7 @@ class AnkiSync:
                 # digest. This path had neither, so it stored exactly the
                 # picture the add-time write had just refused (tunatale-t61w).
 
-                async def _refetch(word=word, english=english, item=item):
+                async def _refetch(word=word, english=english, item=item, coll_id=coll_id):
                     return await _media_fn(
                         word,
                         english,
@@ -2640,6 +2642,7 @@ class AnkiSync:
                         grammar=item.syntactic_unit.grammar,
                         used_image_urls=used_image_urls,
                         audio="none",
+                        image_taken=_taken_by_another(self._db, coll_id),
                     )
 
                 image, owner = await _image_no_other_card_holds(

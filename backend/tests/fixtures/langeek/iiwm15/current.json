@@ -1,0 +1,55 @@
+[
+ {
+  "entry": "current",
+  "translations": {
+   "adjective": [
+    {
+     "id": 45689,
+     "translation": "happening or existing in the present time",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/68174/original/new?type=jpeg"
+     }
+    },
+    {
+     "id": 233125,
+     "translation": "commonly accepted, used, or supported by the general public",
+     "wordPhoto": null
+    }
+   ],
+   "noun": [
+    {
+     "id": 45688,
+     "translation": "a flow of electricity resulted from the movement of electrically charged particles in a direction",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/23283/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 45686,
+     "translation": "the flow or movement of water or a liquid in a specific direction",
+     "wordPhoto": null
+    },
+    {
+     "id": 237471,
+     "translation": "a steady flow of air or other gases, often influenced by atmospheric conditions",
+     "wordPhoto": null
+    },
+    {
+     "id": 45687,
+     "translation": "the general direction or flow of events or developments in a particular situation or period",
+     "wordPhoto": null
+    },
+    {
+     "id": 210431,
+     "translation": "the presence or flow of a set of ideas, feelings, or opinions among a group of individuals",
+     "wordPhoto": null
+    },
+    {
+     "id": 237472,
+     "translation": "the rate at which electric charge flows through a conductor, typically measured in amperes",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

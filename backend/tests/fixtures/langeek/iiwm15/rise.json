@@ -1,0 +1,148 @@
+[
+ {
+  "entry": "rise",
+  "translations": {
+   "verb": [
+    {
+     "id": 156578,
+     "translation": "to move from a lower to a higher position",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/61142/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 156572,
+     "translation": "to grow in number, amount, size, or value",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/27409/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 156581,
+     "translation": "to get up from a sitting position",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/62082/original/stand-up?type=jpeg"
+     }
+    },
+    {
+     "id": 156571,
+     "translation": "to stand up and leave the bed or a lying position",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/43358/original/get-up?type=jpeg"
+     }
+    },
+    {
+     "id": 156583,
+     "translation": "(of the sun) to come up from the horizon",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/51102/original/sunrise?type=jpeg"
+     }
+    },
+    {
+     "id": 156580,
+     "translation": "to ascend or emerge from below the water's surface",
+     "wordPhoto": null
+    },
+    {
+     "id": 156573,
+     "translation": "to increase or become more intense",
+     "wordPhoto": null
+    },
+    {
+     "id": 156582,
+     "translation": "to achieve a better life or job position",
+     "wordPhoto": null
+    },
+    {
+     "id": 156586,
+     "translation": "to construct or build upward, progressing from the ground level or foundation",
+     "wordPhoto": null
+    },
+    {
+     "id": 156576,
+     "translation": "to confront difficulties with resilience, determination, and effectiveness",
+     "wordPhoto": null
+    },
+    {
+     "id": 156577,
+     "translation": "to experience an uplift or improvement in one's emotional state",
+     "wordPhoto": null
+    },
+    {
+     "id": 156579,
+     "translation": "(of dough) to increase in volume, become lighter, and develop a fluffy texture",
+     "wordPhoto": null
+    },
+    {
+     "id": 156584,
+     "translation": "to resist or oppose an established authority, often in pursuit of political or social change",
+     "wordPhoto": null
+    },
+    {
+     "id": 156570,
+     "translation": "to come back to life or regain existence after experiencing death",
+     "wordPhoto": null
+    }
+   ],
+   "noun": [
+    {
+     "id": 156563,
+     "translation": "an increase in the amount of salary or wages that an employee receives",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/17905/original/raise?type=jpeg"
+     }
+    },
+    {
+     "id": 156561,
+     "translation": "an increase in something's number, amount, size, power, or value",
+     "wordPhoto": null
+    },
+    {
+     "id": 156560,
+     "translation": "the act of moving or traveling in an upward direction",
+     "wordPhoto": null
+    },
+    {
+     "id": 156562,
+     "translation": "the characteristic of a slope or surface that ascends or inclines upward",
+     "wordPhoto": null
+    },
+    {
+     "id": 156567,
+     "translation": "a movement upward",
+     "wordPhoto": null
+    },
+    {
+     "id": 156569,
+     "translation": "an upward incline or gradient, such as in a road or path",
+     "wordPhoto": null
+    },
+    {
+     "id": 156564,
+     "translation": "an upward change or increase in the cost or price of something",
+     "wordPhoto": null
+    },
+    {
+     "id": 156566,
+     "translation": "a wave that lifts the surface of the water or ground",
+     "wordPhoto": null
+    },
+    {
+     "id": 156568,
+     "translation": "(theology) the event marking the origination or manifestation of the Holy Spirit at Pentecost",
+     "wordPhoto": null
+    },
+    {
+     "id": 214871,
+     "translation": "the act of reaching a position of more importance, success, or power",
+     "wordPhoto": null
+    },
+    {
+     "id": 227604,
+     "translation": "the vertical distance or height between the springing point and the highest point of the arch",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

@@ -1291,7 +1291,7 @@ print(CallSite.compose('prestage', 'cloze_judge'))
 ```
 
 ```output
-['glossing', 'lemma_resolve', 'media_choose', 'media_query', 'media_sense', 'planner', 'regloss', 'srs_translate', 'story', 'translate_term', 'word_gloss']
+['glossing', 'lemma_resolve', 'media_choose', 'media_query', 'media_sense', 'media_terms', 'planner', 'regloss', 'srs_translate', 'story', 'translate_term', 'word_gloss']
 ['api', 'prestage'] ['cloze_generate', 'cloze_judge', 'cloze_translate']
 prestage.cloze_judge
 ```
@@ -3379,7 +3379,7 @@ for n in range(43, 50):
 ```
 
 ```output
-22:CURRENT_VERSION = 53
+22:CURRENT_VERSION = 54
 migrate_v43_to_v44: Record that a word's image search came back empty (``image_unavailable_at``).
 migrate_v44_to_v45: LLM-written cloze sentences, cached per word (``cloze_sentence_cache``).
 migrate_v45_to_v46: Delete media rows whose collocation no longer exists.
@@ -5065,6 +5065,12 @@ ls backend/tests/cassettes; sed -n '/^async def cassette_llm/,/^    if llm_mode 
 ```
 
 ```output
+TestLangeekSenseOracle__test_the_card_lands_where_the_owner_accepts[egenskap].json
+TestLangeekSenseOracle__test_the_card_lands_where_the_owner_accepts[kasamtangan].json
+TestLangeekSenseOracle__test_the_card_lands_where_the_owner_accepts[okning].json
+TestLangeekSenseOracle__test_the_card_lands_where_the_owner_accepts[press].json
+TestLangeekSenseOracle__test_the_card_lands_where_the_owner_accepts[skifte].json
+TestLangeekSenseOracle__test_the_card_lands_where_the_owner_accepts[ta].json
 TestPlannerLLM__test_norwegian_context_regression.json
 TestPlannerLLM__test_two_turn_scenario.json
 e2e.json

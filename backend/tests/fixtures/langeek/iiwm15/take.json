@@ -1,0 +1,358 @@
+[
+ {
+  "entry": "take",
+  "translations": {
+   "verb": [
+    {
+     "id": 183508,
+     "translation": "to reach for something and hold it",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/48621/original/take?type=jpeg"
+     }
+    },
+    {
+     "id": 183520,
+     "translation": "to rent or purchase something",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/48543/original/buy?type=jpeg"
+     }
+    },
+    {
+     "id": 183497,
+     "translation": "to select or choose out of other available alternatives",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/60720/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 214117,
+     "translation": "to record or write down information, typically for future reference or use",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/48551/original/write?type=jpeg"
+     }
+    },
+    {
+     "id": 183492,
+     "translation": "(particularly of illness) to abruptly affect, afflict, or strike someone",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/26872/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 214120,
+     "translation": "to subtract a particular number from another",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/61248/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 183514,
+     "translation": "to move or carry a thing or person from one location to a different one",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/18599/original/transport?type=jpeg"
+     }
+    },
+    {
+     "id": 183513,
+     "translation": "to accompany someone to a specific place, particularly in order to lead or guide them",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/60827/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 183511,
+     "translation": "to use a particular route or means of transport in order to go somewhere",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/62080/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 214133,
+     "translation": "to consume a drug, medication, or substance in a specified manner, such as swallowing, inhaling, or injecting",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/35585/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 183523,
+     "translation": "to need a specific amount of time to do something or for something to be done or happen",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/67272/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 183518,
+     "translation": "to capture a place and obtain control over it",
+     "wordPhoto": null
+    },
+    {
+     "id": 183526,
+     "translation": "to get or derive from a specific source",
+     "wordPhoto": null
+    },
+    {
+     "id": 183517,
+     "translation": "to rob, dispossess, or deprive someone of something",
+     "wordPhoto": null
+    },
+    {
+     "id": 183521,
+     "translation": "to purchase a type of publication regularly, especially a magazine or newspaper",
+     "wordPhoto": null
+    },
+    {
+     "id": 183495,
+     "translation": "to measure or examine the rate, amount, level, etc. of something",
+     "wordPhoto": null
+    },
+    {
+     "id": 183493,
+     "translation": "to remove something or someone from a specific place",
+     "wordPhoto": null
+    },
+    {
+     "id": 183503,
+     "translation": "to capture an image of someone or something",
+     "wordPhoto": null
+    },
+    {
+     "id": 214130,
+     "translation": "to bring someone or something into a particular state, level, situation, or condition",
+     "wordPhoto": null
+    },
+    {
+     "id": 183522,
+     "translation": "to receive something or someone willingly or accept something that someone has offered",
+     "wordPhoto": null
+    },
+    {
+     "id": 183500,
+     "translation": "to interpret or understand something in a specific way",
+     "wordPhoto": null
+    },
+    {
+     "id": 183504,
+     "translation": "to have or show a particular feeling, opinion, or reaction",
+     "wordPhoto": null
+    },
+    {
+     "id": 183499,
+     "translation": "used for introducing someone or something as an instance or example",
+     "wordPhoto": null
+    },
+    {
+     "id": 183527,
+     "translation": "to be or start to be in a specific position, state or form",
+     "wordPhoto": null
+    },
+    {
+     "id": 183505,
+     "translation": "to accomplish or obtain by victory",
+     "wordPhoto": null
+    },
+    {
+     "id": 183515,
+     "translation": "to go over, through, or around some obstacle",
+     "wordPhoto": null
+    },
+    {
+     "id": 214140,
+     "translation": "to act on or make use of an opportunity",
+     "wordPhoto": null
+    },
+    {
+     "id": 183501,
+     "translation": "to experience, endure, or be influenced by something",
+     "wordPhoto": null
+    },
+    {
+     "id": 183516,
+     "translation": "to be able to tolerate, endure, or bear something",
+     "wordPhoto": null
+    },
+    {
+     "id": 183528,
+     "translation": "(dummy verb) to perform an action that is specified by a noun",
+     "wordPhoto": null
+    },
+    {
+     "id": 183498,
+     "translation": "to study a particular subject in school, university, etc.",
+     "wordPhoto": null
+    },
+    {
+     "id": 214148,
+     "translation": "to be the one who teaches a class",
+     "wordPhoto": null
+    },
+    {
+     "id": 183530,
+     "translation": "to require a specific person or thing in order to function, happen, or be done",
+     "wordPhoto": null
+    },
+    {
+     "id": 183533,
+     "translation": "to have the capacity or space for a specific number or amount of people or things",
+     "wordPhoto": null
+    },
+    {
+     "id": 208942,
+     "translation": "to wear a particular size of clothes, shoes, or any complementary article",
+     "wordPhoto": null
+    },
+    {
+     "id": 215659,
+     "translation": "to assume someone or something to be a particular person or thing, particularly mistakenly",
+     "wordPhoto": null
+    },
+    {
+     "id": 214146,
+     "translation": "(grammar) to require or have something as part of the composition that is appropriate",
+     "wordPhoto": null
+    },
+    {
+     "id": 214145,
+     "translation": "(of plants, seeds, etc.) to start to grow or take root",
+     "wordPhoto": null
+    },
+    {
+     "id": 214908,
+     "translation": "to work successfully or have a positive effect",
+     "wordPhoto": null
+    },
+    {
+     "id": 183512,
+     "translation": "to direct something in a specific direction",
+     "wordPhoto": null
+    },
+    {
+     "id": 183507,
+     "translation": "to consume or accept a particular food or beverage",
+     "wordPhoto": null
+    },
+    {
+     "id": 232610,
+     "translation": "to participate in a specific examination or assessment",
+     "wordPhoto": null
+    },
+    {
+     "id": 232614,
+     "translation": "to use a specific plan or method to deal with a situation or reach a goal",
+     "wordPhoto": null
+    },
+    {
+     "id": 232643,
+     "translation": "to show a particular reaction to someone or something",
+     "wordPhoto": null
+    },
+    {
+     "id": 232650,
+     "translation": "(of machines) to utilize a specific substance or fuel for operation",
+     "wordPhoto": null
+    },
+    {
+     "id": 232699,
+     "translation": "(of a sports player) to kick, throw, or initiate play from a specified position",
+     "wordPhoto": null
+    },
+    {
+     "id": 232660,
+     "translation": "to be the one who leads a religious service",
+     "wordPhoto": null
+    },
+    {
+     "id": 232702,
+     "translation": "to gather people's opinions using methods like voting, polling, or surveying",
+     "wordPhoto": null
+    },
+    {
+     "id": 232706,
+     "translation": "(of businesses, shops, etc.) to earn or receive a specified amount of money from customers",
+     "wordPhoto": null
+    },
+    {
+     "id": 183524,
+     "translation": "to allow someone to become a part of a particular group or receive a service",
+     "wordPhoto": null
+    },
+    {
+     "id": 232713,
+     "translation": "to engage in a sexual act with someone",
+     "wordPhoto": null
+    },
+    {
+     "id": 232718,
+     "translation": "to capture and confine someone against their will",
+     "wordPhoto": null
+    },
+    {
+     "id": 232751,
+     "translation": "to accept responsibility and lead a situation or task",
+     "wordPhoto": null
+    },
+    {
+     "id": 232756,
+     "translation": "to defeat someone in a competition",
+     "wordPhoto": null
+    },
+    {
+     "id": 183525,
+     "translation": "to find a safe and peaceful place, especially in challenging situations or emergencies",
+     "wordPhoto": null
+    },
+    {
+     "id": 232782,
+     "translation": "to use or have available for use",
+     "wordPhoto": null
+    },
+    {
+     "id": 183510,
+     "translation": "to accept and commit to a specific responsibility or promise",
+     "wordPhoto": null
+    },
+    {
+     "id": 232787,
+     "translation": "(in chess) to remove an opponent's piece from the board by moving one's own piece to its position",
+     "wordPhoto": null
+    },
+    {
+     "id": 232803,
+     "translation": "to accept a certain form of payment or compensation",
+     "wordPhoto": null
+    },
+    {
+     "id": 232808,
+     "translation": "to allow the entry of a substance",
+     "wordPhoto": null
+    },
+    {
+     "id": 232810,
+     "translation": "to cause the loss of lives",
+     "wordPhoto": null
+    },
+    {
+     "id": 232815,
+     "translation": "to participate in a certain event",
+     "wordPhoto": null
+    }
+   ],
+   "noun": [
+    {
+     "id": 183490,
+     "translation": "a single recording of a scene or shot in theater or film",
+     "wordPhoto": null
+    },
+    {
+     "id": 183491,
+     "translation": "the income or profit arising from such transactions as the sale of land or other property",
+     "wordPhoto": null
+    },
+    {
+     "id": 210524,
+     "translation": "the idea or opinion that is formed about something or the way one thinks of a situation",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

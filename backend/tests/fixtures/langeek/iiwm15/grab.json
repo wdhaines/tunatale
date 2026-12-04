@@ -1,0 +1,55 @@
+[
+ {
+  "entry": "grab",
+  "translations": {
+   "verb": [
+    {
+     "id": 82494,
+     "translation": "to take someone or something suddenly or violently",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/71372/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 82495,
+     "translation": "to take hold of an object or surface rapidly or abruptly",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/47048/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 82497,
+     "translation": "to take or get something quickly or hastily",
+     "wordPhoto": null
+    },
+    {
+     "id": 82496,
+     "translation": "to reach for or try to seize something with a quick motion",
+     "wordPhoto": null
+    },
+    {
+     "id": 82493,
+     "translation": "to attract or hold someone's attention or interest",
+     "wordPhoto": null
+    },
+    {
+     "id": 82498,
+     "translation": "to acquire something opportunistically or unethically",
+     "wordPhoto": null
+    }
+   ],
+   "noun": [
+    {
+     "id": 82491,
+     "translation": "the act of seizing or catching something with the hands",
+     "wordPhoto": null
+    },
+    {
+     "id": 82492,
+     "translation": "a mechanical device designed to grip or hold objects",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

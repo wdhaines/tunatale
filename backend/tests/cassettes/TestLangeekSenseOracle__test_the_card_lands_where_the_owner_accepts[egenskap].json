@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "recorded_at": "2026-12-04T19:19:02.791793+00:00",
+  "calls": [
+    {
+      "prompt_hash": "sha256:2529f9bfcd3805aa",
+      "prompt_preview": "Word: egenskap Language: Norwegian Meaning: property",
+      "max_tokens": 512,
+      "response": "property\nattribute\ncharacteristic\nquality",
+      "provider": "groq"
+    },
+    {
+      "prompt_hash": "sha256:f355ce138100ac77",
+      "prompt_preview": "Word: egenskap Language: Norwegian Meaning: property 1. property (noun) a buildi",
+      "max_tokens": 512,
+      "response": "3 5",
+      "provider": "groq"
+    }
+  ]
+}

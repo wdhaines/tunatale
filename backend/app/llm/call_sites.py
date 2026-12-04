@@ -36,6 +36,7 @@ class CallSite:
     MEDIA_QUERY: Final = "media_query"
     MEDIA_CHOOSE: Final = "media_choose"
     MEDIA_SENSE: Final = "media_sense"
+    MEDIA_TERMS: Final = "media_terms"
     REGLOSS: Final = "regloss"
     SRS_TRANSLATE: Final = "srs_translate"
     LEMMA_RESOLVE: Final = "lemma_resolve"
@@ -59,6 +60,7 @@ class CallSite:
             MEDIA_QUERY,
             MEDIA_CHOOSE,
             MEDIA_SENSE,
+            MEDIA_TERMS,
             REGLOSS,
             SRS_TRANSLATE,
             LEMMA_RESOLVE,

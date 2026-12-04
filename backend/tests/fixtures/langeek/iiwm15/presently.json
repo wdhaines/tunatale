@@ -1,0 +1,26 @@
+[
+ {
+  "entry": "presently",
+  "translations": {
+   "adverb": [
+    {
+     "id": 144196,
+     "translation": "at the moment or present time",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/43344/original/?type=jpeg"
+     }
+    },
+    {
+     "id": 144197,
+     "translation": "in a short amount of time from now",
+     "wordPhoto": null
+    },
+    {
+     "id": 239830,
+     "translation": "at that very moment or immediately",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "recorded_at": "2026-12-04T19:19:44.063183+00:00",
+  "calls": [
+    {
+      "prompt_hash": "sha256:f6a73a5466d0b0a2",
+      "prompt_preview": "Word: ta Language: Norwegian Meaning: take",
+      "max_tokens": 512,
+      "response": "take\nseize\ngrab\ncapture",
+      "provider": "groq"
+    },
+    {
+      "prompt_hash": "sha256:be0c698be4bb61a9",
+      "prompt_preview": "Word: ta Language: Norwegian Meaning: take 1. take (verb) to reach for something",
+      "max_tokens": 512,
+      "response": "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15",
+      "provider": "groq"
+    }
+  ]
+}

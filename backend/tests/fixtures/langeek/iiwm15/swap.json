@@ -1,0 +1,23 @@
+[
+ {
+  "entry": "swap",
+  "translations": {
+   "verb": [
+    {
+     "id": 181997,
+     "translation": "to give something to a person and receive something else in return",
+     "wordPhoto": {
+      "photo": "https://cdn.langeek.co/photo/51496/original/?type=jpeg"
+     }
+    }
+   ],
+   "noun": [
+    {
+     "id": 181995,
+     "translation": "an exchange in which two parties give and receive items of equivalent value",
+     "wordPhoto": null
+    }
+   ]
+  }
+ }
+]

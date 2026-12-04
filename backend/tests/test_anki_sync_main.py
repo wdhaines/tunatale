@@ -529,7 +529,7 @@ class TestMainDelegatesToRunFullSync:
 
         media_calls: list[str] = []
 
-        async def _media_fn(word, english, *, used_image_urls, source_sentence="", grammar=""):
+        async def _media_fn(word, english, *, used_image_urls, source_sentence="", grammar="", image_taken=None):
             media_calls.append(word)
             return MediaResult(audio_bytes=b"AUDIOBYTES", audio_source="tts")
 

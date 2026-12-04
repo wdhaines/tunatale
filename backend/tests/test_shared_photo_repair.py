@@ -179,7 +179,9 @@ class _FakeMediaFn:
         self.results = list(results)
         self.calls: list[tuple[str, str, frozenset[str], str]] = []
 
-    async def __call__(self, word, english, *, used_image_urls, source_sentence="", grammar="", audio="full"):
+    async def __call__(
+        self, word, english, *, used_image_urls, source_sentence="", grammar="", audio="full", image_taken=None
+    ):
         self.calls.append((word, english, frozenset(used_image_urls), audio))
         result = self.results.pop(0)
         if isinstance(result, BaseException):
