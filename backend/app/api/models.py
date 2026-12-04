@@ -1121,38 +1121,6 @@ class ItemFocus(BaseModel):
     answer: list[FocusRun]
 
 
-class SentenceGloss(BaseModel):
-    word: str
-    gloss_html: str
-
-
-class SentenceCueModel(BaseModel):
-    speaker: str
-    text: str
-    english: str
-    glosses: list[SentenceGloss]
-    audio_url: str | None
-
-
-class ItemSentence(BaseModel):
-    """A sentence card's parts (tunatale-h0q3.42), read from the row's ``card_data``.
-
-    The front is the cue (target language, with its own audio) and who answers,
-    with the sentence, or the span ``blank_start``-``blank_end`` of it, left to
-    say. No English on the front: ``english`` and both gloss lists are the back.
-    """
-
-    speaker: str
-    text: str
-    blank_start: int | None
-    blank_end: int | None
-    blank_gloss_html: str
-    english: str
-    glosses: list[SentenceGloss]
-    picture_url: str | None
-    cue: SentenceCueModel | None
-
-
 class DrillPart(BaseModel):
     """A piece of an exercise step's answer (tunatale-h0q3.45): a blank (``hidden``) or the text around it."""
 
@@ -1168,7 +1136,8 @@ class ItemDrill(BaseModel):
     and ``before`` (the worked pair, or the sentence before; either may be
     absent), then ``cue``; the back is ``answer``, and ``english`` where the
     lesson gives one ("" otherwise). ``step`` counts from 1, as the page says
-    it: "step 2 of 16". Each part's audio is the lesson's own take, or None.
+    it: "step 2 of 16". The Review card draws the step from ``sentence_note``
+    (h0q3.81); the Grade page's "Say it" list reads this.
 
     An exercise card (tunatale-h0q3.45) adds what its front and back draw: a ``choice``
     step's ``choices`` and its answer split into ``parts`` (the blanks ``hidden``);
@@ -1186,10 +1155,6 @@ class ItemDrill(BaseModel):
     english: str
     before: str | None
     before_cue: str | None
-    cue_audio_url: str | None
-    answer_audio_url: str | None
-    before_audio_url: str | None
-    before_cue_audio_url: str | None
     parts: list[DrillPart]
     choices: list[str]
     also: str
@@ -1233,8 +1198,7 @@ class SrsItemResponse(BaseModel):
     paradigm: ItemParadigm | None = None
     # Set on a focus card only; the review screen draws the prompt on the front.
     focus: ItemFocus | None = None
-    # Set on a sentence card only (h0q3.42); the review screen draws it whole.
-    sentence: ItemSentence | None = None
+    lesson_line: bool = False  # a lesson line's card (h0q3.42): its text is the lesson's, so not editable
     # Set on a drill card only (5i1p.4): the step its review count asks for.
     drill: ItemDrill | None = None
     note: str
@@ -1300,8 +1264,21 @@ class NewCollocationsResponse(BaseModel):
 # ``test_api_lesson_review_queue.py``.
 
 
+class SentenceNote(BaseModel):
+    """The "TT Sentence" note a sentence, drill or exercise card is (tunatale-h0q3.81).
+
+    ``fields`` by notetype field name, built by the same assembly sync writes the
+    note with (``app.srs.note_assembly``); ``ord`` is the card's (its cloze number
+    - 1). The Review card renders them through the notetype's own template, so it
+    draws what Anki draws. Media are bare file names, as in the note.
+    """
+
+    fields: dict[str, str]
+    ord: int
+
+
 class QueueItemResponse(SrsItemResponse):
-    """One served card: the 28 ``_item_to_dict`` keys + the 2 queue-only keys.
+    """One served card: the 28 ``_item_to_dict`` keys + the 3 queue-only keys.
 
     The 7 flat per-direction keys inherited from SrsItemResponse are overwritten
     by ``_queue_item_to_dict`` with the *queued* direction's values, so their
@@ -1310,6 +1287,7 @@ class QueueItemResponse(SrsItemResponse):
 
     direction: str  # Direction.value of the card actually being served
     word_audio_url: str | None  # cloze only; None for vocab (whose word audio is audio_url)
+    sentence_note: SentenceNote | None  # sentence, drill and exercise cards only (h0q3.81)
 
 
 class LessonQueueItemResponse(QueueItemResponse):

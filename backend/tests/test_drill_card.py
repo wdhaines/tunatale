@@ -376,7 +376,7 @@ class TestNoteFields:
         assert fields == [
             "{{c1::De er her.}}",
             "",
-            "",
+            '<span class="tt-step">2 / 4</span>',
             'Hun er her.<div class="tt-sub">+ de</div>',
             "[sound:a0.mp3][sound:c1.mp3]",
             "[sound:a1.mp3]",
@@ -423,6 +423,22 @@ class TestNoteFields:
         drill = {**TRUE_FALSE, "steps": [{"cue": "Ja?", "answer": "{{c2::Ja}}"}]}
         with pytest.raises(ValueError, match="cloze syntax"):
             _note(drill, 0)
+
+    def test_a_rotating_drill_says_its_step_where_a_cue_speaker_would_go(self):
+        """h0q3.81 oracle 6a: '4 / 16', never 'step 4 of 16' (fronts are never English); it follows the step."""
+        assert [_note(SUBSTITUTION, s)[2] for s in (0, 1, 4)] == [
+            '<span class="tt-step">1 / 4</span>',
+            '<span class="tt-step">2 / 4</span>',
+            '<span class="tt-step">1 / 4</span>',
+        ]
+        assert _note(TRANSFORMATION, 3)[2] == '<span class="tt-step">4 / 4</span>'
+
+    def test_a_question_and_answer_step_card_says_no_step(self):
+        """One card per step, no rotation: nothing to count (h0q3.81)."""
+        cards = drill_cards("test-01", 1, QUESTION_ANSWER)
+        from app.srs.sentence_note import drill_note_fields
+
+        assert [drill_note_fields(c.view(0), media={}, source="x")[2] for c in cards] == ["", "", ""]
 
     def test_the_fields_fill_the_notetype(self):
         from app.cards.sentence_notetype import FIELD_NAMES

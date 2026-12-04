@@ -599,7 +599,7 @@ class TestReviewPayload:
         assert (drill["also"], drill["who"]) == ("der", "C → A")
         assert drill["where"] == "Test 1 · exercise IV, item 1 · grammar 1 A 2"
         assert drill["picture_url"] == "/api/srs/media/test_p21.png"
-        assert (drill["cue"], drill["cue_audio_url"], drill["answer"]) == ("", None, "Hán er hér nå.")
+        assert (drill["cue"], drill["answer"]) == ("", "Hán er hér nå.")
 
     async def test_a1_a_drill_payload_carries_empty_exercise_fields(self):
         """The control: a drill's payload gains the fields empty, and nothing else moves."""

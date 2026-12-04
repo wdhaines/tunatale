@@ -3598,7 +3598,8 @@ export interface components {
      *     and ``before`` (the worked pair, or the sentence before; either may be
      *     absent), then ``cue``; the back is ``answer``, and ``english`` where the
      *     lesson gives one ("" otherwise). ``step`` counts from 1, as the page says
-     *     it: "step 2 of 16". Each part's audio is the lesson's own take, or None.
+     *     it: "step 2 of 16". The Review card draws the step from ``sentence_note``
+     *     (h0q3.81); the Grade page's "Say it" list reads this.
      *
      *     An exercise card (tunatale-h0q3.45) adds what its front and back draw: a ``choice``
      *     step's ``choices`` and its answer split into ``parts`` (the blanks ``hidden``);
@@ -3612,22 +3613,14 @@ export interface components {
       also: string;
       /** Answer */
       answer: string;
-      /** Answer Audio Url */
-      answer_audio_url: string | null;
       /** Before */
       before: string | null;
-      /** Before Audio Url */
-      before_audio_url: string | null;
       /** Before Cue */
       before_cue: string | null;
-      /** Before Cue Audio Url */
-      before_cue_audio_url: string | null;
       /** Choices */
       choices: string[];
       /** Cue */
       cue: string;
-      /** Cue Audio Url */
-      cue_audio_url: string | null;
       /** English */
       english: string;
       /**
@@ -3688,33 +3681,6 @@ export interface components {
       english: string;
       /** Root */
       root: string;
-    };
-    /**
-     * ItemSentence
-     * @description A sentence card's parts (tunatale-h0q3.42), read from the row's ``card_data``.
-     *
-     *     The front is the cue (target language, with its own audio) and who answers,
-     *     with the sentence, or the span ``blank_start``-``blank_end`` of it, left to
-     *     say. No English on the front: ``english`` and both gloss lists are the back.
-     */
-    ItemSentence: {
-      /** Blank End */
-      blank_end: number | null;
-      /** Blank Gloss Html */
-      blank_gloss_html: string;
-      /** Blank Start */
-      blank_start: number | null;
-      cue: components["schemas"]["SentenceCueModel"] | null;
-      /** English */
-      english: string;
-      /** Glosses */
-      glosses: components["schemas"]["SentenceGloss"][];
-      /** Picture Url */
-      picture_url: string | null;
-      /** Speaker */
-      speaker: string;
-      /** Text */
-      text: string;
     };
     /**
      * LangeekCandidatesResponse
@@ -3916,6 +3882,11 @@ export interface components {
       lapses: number;
       /** Last Review */
       last_review: string | null;
+      /**
+       * Lesson Line
+       * @default false
+       */
+      lesson_line: boolean;
       /** Note */
       note: string;
       paradigm?: components["schemas"]["ItemParadigm"] | null;
@@ -3925,7 +3896,7 @@ export interface components {
       pos: string;
       /** Reps */
       reps: number;
-      sentence?: components["schemas"]["ItemSentence"] | null;
+      sentence_note: components["schemas"]["SentenceNote"] | null;
       /** Source Sentence */
       source_sentence: string;
       /** Source Sentence Translation */
@@ -4583,7 +4554,7 @@ export interface components {
     };
     /**
      * QueueItemResponse
-     * @description One served card: the 28 ``_item_to_dict`` keys + the 2 queue-only keys.
+     * @description One served card: the 28 ``_item_to_dict`` keys + the 3 queue-only keys.
      *
      *     The 7 flat per-direction keys inherited from SrsItemResponse are overwritten
      *     by ``_queue_item_to_dict`` with the *queued* direction's values, so their
@@ -4625,6 +4596,11 @@ export interface components {
       lapses: number;
       /** Last Review */
       last_review: string | null;
+      /**
+       * Lesson Line
+       * @default false
+       */
+      lesson_line: boolean;
       /** Note */
       note: string;
       paradigm?: components["schemas"]["ItemParadigm"] | null;
@@ -4632,7 +4608,7 @@ export interface components {
       pos: string;
       /** Reps */
       reps: number;
-      sentence?: components["schemas"]["ItemSentence"] | null;
+      sentence_note: components["schemas"]["SentenceNote"] | null;
       /** Source Sentence */
       source_sentence: string;
       /** Source Sentence Translation */
@@ -5035,19 +5011,6 @@ export interface components {
       /** Section Types */
       section_types?: string[] | null;
     };
-    /** SentenceCueModel */
-    SentenceCueModel: {
-      /** Audio Url */
-      audio_url: string | null;
-      /** English */
-      english: string;
-      /** Glosses */
-      glosses: components["schemas"]["SentenceGloss"][];
-      /** Speaker */
-      speaker: string;
-      /** Text */
-      text: string;
-    };
     /**
      * SentenceEdit
      * @description One line's changes in a Save (``sentence_mining.plan_line_edits``): spans as ``[start, end]``, or ``"whole"``.
@@ -5072,13 +5035,6 @@ export interface components {
        * @default []
        */
       on: ([number, number] | "whole")[];
-    };
-    /** SentenceGloss */
-    SentenceGloss: {
-      /** Gloss Html */
-      gloss_html: string;
-      /** Word */
-      word: string;
     };
     /**
      * SentenceLine
@@ -5170,6 +5126,23 @@ export interface components {
       status: string;
     };
     /**
+     * SentenceNote
+     * @description The "TT Sentence" note a sentence, drill or exercise card is (tunatale-h0q3.81).
+     *
+     *     ``fields`` by notetype field name, built by the same assembly sync writes the
+     *     note with (``app.srs.note_assembly``); ``ord`` is the card's (its cloze number
+     *     - 1). The Review card renders them through the notetype's own template, so it
+     *     draws what Anki draws. Media are bare file names, as in the note.
+     */
+    SentenceNote: {
+      /** Fields */
+      fields: {
+        [key: string]: string;
+      };
+      /** Ord */
+      ord: number;
+    };
+    /**
      * SetClozeSentenceRequest
      * @description Body of PUT /api/srs/items/{item_id}/cloze/sentence.
      *
@@ -5257,6 +5230,11 @@ export interface components {
       lapses: number;
       /** Last Review */
       last_review: string | null;
+      /**
+       * Lesson Line
+       * @default false
+       */
+      lesson_line: boolean;
       /** Note */
       note: string;
       paradigm?: components["schemas"]["ItemParadigm"] | null;
@@ -5264,7 +5242,6 @@ export interface components {
       pos: string;
       /** Reps */
       reps: number;
-      sentence?: components["schemas"]["ItemSentence"] | null;
       /** Source Sentence */
       source_sentence: string;
       /** Source Sentence Translation */

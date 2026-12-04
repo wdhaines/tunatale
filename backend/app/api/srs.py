@@ -124,8 +124,9 @@ from app.srs.lemmatizer import analyze_sentence_cached, get_lemmatizer, lemmatiz
 from app.srs.lesson_card_mint import attach_lesson_card_audio, lesson_card_rows, mint_lesson_cards
 from app.srs.mastery import is_well_known
 from app.srs.multiword import is_trapped_occurrence
+from app.srs.note_assembly import review_note
 from app.srs.sense_match import names_same_sense, sense_label
-from app.srs.sentence_card import is_sentence_key, rich, sentence_card
+from app.srs.sentence_card import is_sentence_key, sentence_card
 from app.srs.tokenizer import tokenize
 from app.srs.transcript import (
     LemmaCard,
@@ -216,55 +217,18 @@ def _focus_dict(language_code: str, unit: SyntacticUnit) -> dict | None:
     }
 
 
-def _sentence_dict(unit: SyntacticUnit, cue_audio_url: str | None = None) -> dict | None:
-    """A sentence card's parts for the review screen (tunatale-h0q3.42), or ``None`` for every other card.
-
-    The parts, not the Anki note's HTML: the screen draws the cue, the speaker
-    and the blank itself. Glosses come as HTML through the same ``rich`` the
-    note's back uses, so ``_word_`` reads as italics in both apps.
-    """
-    card = sentence_card(unit)
-    if card is None:
-        return None
-    cue = card.cue
-    return {
-        "speaker": card.speaker,
-        "text": card.text,
-        "blank_start": card.blank[0] if card.blank else None,
-        "blank_end": card.blank[1] if card.blank else None,
-        "blank_gloss_html": rich(card.blank_gloss),
-        "english": card.english,
-        "glosses": [{"word": g.word, "gloss_html": rich(g.gloss)} for g in card.glosses],
-        "picture_url": f"/api/srs/media/{card.picture}" if card.picture else None,
-        "cue": None
-        if cue is None
-        else {
-            "speaker": cue.speaker,
-            "text": cue.text,
-            "english": cue.english,
-            "glosses": [{"word": g.word, "gloss_html": rich(g.gloss)} for g in cue.glosses],
-            "audio_url": cue_audio_url,
-        },
-    }
-
-
 def _drill_dict(unit: SyntacticUnit, db, row_id: int) -> dict | None:
     """A drill card's step view for the review screen (tunatale-5i1p.4), or ``None`` for every other card.
 
     Built on every request from the steps the card's answers have passed
     (``count_steps_passed``), never stored: a learning answer leaves the step where it
     is, the graduating one moves it on, and a missed step stays until a review of it
-    is not Again (tunatale-h0q3.73). Each part carries its clip's URL.
+    is not Again (tunatale-h0q3.73). The Grade page reads it; the Review card draws ``sentence_note``.
     """
     card = drill_card(unit)
     if card is None:
         return None
     view = card.view(db.count_steps_passed(row_id))
-
-    def url(kind: str | None) -> str | None:
-        name = db.get_media_filename(row_id, kind) if kind is not None else None
-        return f"/api/srs/media/{name}" if name else None
-
     return {
         "kind": view.kind,
         "step": view.step + 1,
@@ -274,10 +238,6 @@ def _drill_dict(unit: SyntacticUnit, db, row_id: int) -> dict | None:
         "english": view.english,
         "before": view.before,
         "before_cue": view.before_cue,
-        "cue_audio_url": url(view.cue_media),
-        "answer_audio_url": url(view.answer_media),
-        "before_audio_url": url(view.before_media),
-        "before_cue_audio_url": url(view.before_cue_media),
         "parts": [{"text": part.text, "hidden": part.hidden} for part in view.parts],
         "choices": list(view.choices),
         "also": view.also,
@@ -338,7 +298,7 @@ def _item_to_dict(
         "grammar": item.syntactic_unit.grammar,
         "paradigm": _paradigm_dict(language_code, item.syntactic_unit),
         "focus": _focus_dict(language_code, item.syntactic_unit),
-        "sentence": _sentence_dict(item.syntactic_unit),
+        "lesson_line": sentence_card(item.syntactic_unit) is not None,
         "drill": _drill_dict(item.syntactic_unit, db, row_id),
         "note": item.syntactic_unit.note,
         # Gender article (en/ei/et) — display-time prefix on the headword.
@@ -4064,8 +4024,7 @@ def _queue_item_to_dict(
     base = _item_to_dict(row_id, item, lang, image_url, audio_url, ambiguous_surfaces, homograph_surfaces, db=db)
     base["direction"] = direction.value
     base["word_audio_url"] = word_audio_url
-    if base["sentence"] is not None and (cue_aud := db.get_media_filename(row_id, "audio_cue")):
-        base["sentence"] = _sentence_dict(item.syntactic_unit, f"/api/srs/media/{cue_aud}")
+    base["sentence_note"] = review_note(db, row_id, item, _MEDIA_DIR)
     if base["drill"] is not None:
         base["drill"] = _drill_dict(item.syntactic_unit, db, row_id)
     # `_item_to_dict` populates flat fields from recognition (or production for

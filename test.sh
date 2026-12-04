@@ -184,6 +184,8 @@ log_step() {
 
   log_step backend "Response fields read check" uv run python scripts/check_response_fields_read.py
 
+  log_step backend "Sentence card template check" uv run python scripts/dump_sentence_template.py --check
+
   # About 100 s when its inputs changed, instant when they did not (the stamp). CI
   # runs it unconditionally, in its own job.
   log_step backend "Cebuano lemma roots check" uv run python scripts/check_cebuano_lemma_roots.py \

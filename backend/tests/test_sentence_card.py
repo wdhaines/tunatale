@@ -288,21 +288,18 @@ class TestServed:
 
         [served] = [e for e in queue if e["text"] == card.text]
         assert served["audio_url"] == "/api/srs/media/take_ans.mp3"
-        assert served["sentence"] == {
-            "speaker": "Per",
-            "text": "Jeg bor i Oslo.",
-            "blank_start": 4,
-            "blank_end": 7,
-            "blank_gloss_html": "live(s)",
-            "english": "I live in Oslo.",
-            "glosses": [{"word": "bor", "gloss_html": "live(s) [<i>bo</i>]"}],
-            "picture_url": None,
-            "cue": {
-                "speaker": "Kari",
-                "text": "Hvor bor du?",
-                "english": "Where do you live?",
-                "glosses": [{"word": "hvor", "gloss_html": "where?"}],
-                "audio_url": "/api/srs/media/take_cue.mp3",
-            },
-        }
-        assert {e["sentence"] is None for e in queue if e["text"] != card.text} <= {True}
+        note = served["sentence_note"]  # the note the Review card draws (h0q3.81)
+        assert note["ord"] == 1  # a blank alone: cloze 2
+        fields = note["fields"]
+        assert (fields["Text"], fields["Speaker"], fields["CueSpeaker"], fields["Cue"]) == (
+            "Jeg {{c2::bor}} i Oslo.",
+            "Per",
+            "Kari",
+            "Hvor bor du?",
+        )
+        assert (fields["CueAudio"], fields["AnswerAudio"]) == ("[sound:take_cue.mp3]", "[sound:take_ans.mp3]")
+        assert fields["BlankGlosses"] == '<div class="tt-bg" data-c="2"><b>bor</b> live(s)</div>'
+        assert fields["Glosses"] == '<div class="tt-w">bor</div><div class="tt-g">live(s) [<i>bo</i>]</div>'
+        assert {e["sentence_note"] is None for e in queue if e["text"] != card.text} <= {True}
+        assert served["lesson_line"] is True  # the Cards page offers no Edit on it
+        assert {e["lesson_line"] for e in queue if e["text"] != card.text} <= {False}
