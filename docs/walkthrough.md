@@ -495,17 +495,18 @@ print(textwrap.fill(', '.join(names), 100))
 ```
 
 ```output
-55 LanguageConfig fields:
+56 LanguageConfig fields:
 language, preprocessor_factory, deck_id, mint_deck_id, notetype_profiles, vocab_notetype, l2_scorer,
 lemmatizer_type, syllabifier_fn, morphology_profile, slow_word_fn, story_text_normalizer,
 definite_form_fn, lemma_plausible_fn, multiword_traps_fn, variant_separator, spelling_key_fn,
 variant_pairs_fn, spelling_pairs_fn, same_meaning_fn, dictionary_fields_fn, short_form_pairs_fn,
 dictionary_gloss_fn, parts_fn, chart_link_fn, chart_card_html_fn, prefix_fn, infinitive_marker,
 verb_headword_fn, gender_articles, noun_gender_fn, style_notes, function_words_path, numbers_path,
-spatial_path, pronouns_path, verb_chart_path, calendar_path, breakdown_spans_fn, alignment,
-take_check, planner_example, wordfreq_lang, frequency_table_path, a1_morphology, lexicon_factory,
-phoneme_planner_factory, ipa_read_in_voice_locale, ipa_for_drill_phrases, ipa_for_enunciated_lines,
-ipa_for_natural_lines, ipa_for_card_words, phrase_match_exact_form, lemma_table_path, built_data
+spatial_path, pronouns_path, verb_chart_path, calendar_path, ui_catalog_path, breakdown_spans_fn,
+alignment, take_check, planner_example, wordfreq_lang, frequency_table_path, a1_morphology,
+lexicon_factory, phoneme_planner_factory, ipa_read_in_voice_locale, ipa_for_drill_phrases,
+ipa_for_enunciated_lines, ipa_for_natural_lines, ipa_for_card_words, phrase_match_exact_form,
+lemma_table_path, built_data
 ```
 
 The nine fields added since the 2026-10-01 edition are all Cebuano's, and all are about a dictionary or a voice: `variant_pairs_fn` and `short_form_pairs_fn` (which spellings are one word, §3.9), `dictionary_fields_fn`, `dictionary_gloss_fn` and `parts_fn` (Wolff's dictionary on cards and in the reader, §3.9, §11.10), `take_check` (re-drawing a Gemini take that says a `t` as `p`, §7.3), and three IPA flags, `ipa_for_enunciated_lines`, `ipa_for_natural_lines` and `ipa_for_card_words`, that send a whole line or card word to the voice with its reading.
@@ -542,9 +543,9 @@ ceb Cebuano    locale=ceb-PH  lemmatizer=table  style=True
       variant_separator, spelling_key_fn, variant_pairs_fn, spelling_pairs_fn, same_meaning_fn,
       dictionary_fields_fn, short_form_pairs_fn, dictionary_gloss_fn, parts_fn, chart_link_fn,
       chart_card_html_fn, prefix_fn, function_words_path, numbers_path, spatial_path, pronouns_path,
-      verb_chart_path, calendar_path, take_check, frequency_table_path, a1_morphology,
-      phoneme_planner_factory, ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines,
-      ipa_for_card_words, lemma_table_path
+      verb_chart_path, calendar_path, ui_catalog_path, take_check, frequency_table_path,
+      a1_morphology, phoneme_planner_factory, ipa_for_drill_phrases, ipa_for_enunciated_lines,
+      ipa_for_natural_lines, ipa_for_card_words, lemma_table_path
 en  English    locale=en-US  lemmatizer=lowercase  style=False
       (none: gloss language only)
 no  Norwegian  locale=nb-NO  lemmatizer=stanza  style=True
@@ -4056,12 +4057,13 @@ grep -n "^OWNER =\|^USER =\|include_router" backend/app/main.py
 530:app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
 531:app.include_router(audio.router, dependencies=USER)
 532:app.include_router(reference.router, dependencies=USER)
-533:app.include_router(review_sessions_api.router, dependencies=USER)
-535:    app.include_router(anki.router, dependencies=OWNER)
-536:app.include_router(admin.router, dependencies=OWNER)
-541:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
-542:app.include_router(llm_api.router, dependencies=USER)
-543:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
+533:app.include_router(ui_catalog.router, dependencies=USER)
+534:app.include_router(review_sessions_api.router, dependencies=USER)
+536:    app.include_router(anki.router, dependencies=OWNER)
+537:app.include_router(admin.router, dependencies=OWNER)
+542:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
+543:app.include_router(llm_api.router, dependencies=USER)
+544:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
 ```
 
 Three tiers result:
@@ -4096,8 +4098,8 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
 ```
 
 ```output
-116 operations
-  9  (untagged)
+117 operations
+ 10  (untagged)
   3  admin
   3  anki
   6  audio
@@ -4271,6 +4273,7 @@ client POST        /api/client-log
 (untag GET         /api/languages
 (untag GET         /api/reference
 (untag GET         /api/reference/verb-chart
+(untag GET         /api/ui-catalog
 ```
 
 Reading the families:
@@ -4689,9 +4692,9 @@ export function registerCatalog(
   catalogs[code] = existing ? { ...existing, ...messages } : messages;
 }
 export function t(key: MessageKey, params?: Params): string {
-  const message = resolve(key);
-  if (message === undefined) return key;
-  return format(message, params);
+  const resolved = resolve(key);
+  if (resolved === undefined) return key;
+  return format(resolved.message, resolved.lang, params);
 }
 ```
 
@@ -5119,7 +5122,7 @@ ls frontend/tests/*.spec.ts | xargs -n1 basename | tr '\n' ' '; echo; grep -n "W
 ```
 
 ```output
-admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts invite-redeem.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts listen-preview-layout.spec.ts offline-audio.spec.ts phrase-drag.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts 
+admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts invite-redeem.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts listen-preview-layout.spec.ts offline-audio.spec.ts phrase-drag.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts 
 export const WORKER_COUNT = Number(process.env.E2E_WORKERS ?? 2);
 	const port = 8001 + 2 * i;
 	const frontendPort = 5174 + i;

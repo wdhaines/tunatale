@@ -390,6 +390,9 @@ export const en = {
   "rateLimitWidget.asOfAgo": "As of {seconds}s ago",
   "rateLimitWidget.orgWide": "Limits are org-wide and per-model",
 
+  // UiPreviewBanner.svelte
+  "uiPreview.banner": "Preview: every {language} label",
+
   // LanguageSelector.svelte
   "languageSelector.activeLanguage": "Active language",
 

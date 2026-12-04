@@ -23,6 +23,8 @@
 	import { parkedStore } from '#lib/stores/parked.svelte.js';
 	import LlmHealthBanner from '#lib/components/LlmHealthBanner.svelte';
 	import PresetChangeBanner from '#lib/components/PresetChangeBanner.svelte';
+	import UiPreviewBanner from '#lib/components/UiPreviewBanner.svelte';
+	import { uiPreview } from '#lib/i18n/uiPreview.svelte.js';
 	import { t } from '#lib/i18n/i18n.svelte.js';
 
 	let { children } = $props();
@@ -93,6 +95,9 @@
 		// either order, or the source corrected without re-arming the trace.
 		const mtSrc = params.get('src');
 		if (mtSrc !== null) setMediaTraceSource(mtSrc);
+		// `?ui-preview=all`: every label the language's catalog has, for the
+		// owner's layout check on a phone (tunatale-xqqz.2). Lasts the session.
+		uiPreview.init(window.location.search);
 
 		// Every data request in the app funnels through api.ts, so one handler
 		// covers a session that dies mid-visit — including on pages whose only
@@ -221,6 +226,7 @@
 {#if !onPublic}
 <LlmHealthBanner />
 <PresetChangeBanner syncAvailable={languageStore.syncAvailable} />
+<UiPreviewBanner />
 
 <nav class="global-nav" bind:this={navEl}>
 	<a href="/" class="brand"><img class="brand-mark" src={logo} alt="" />TunaTale</a>

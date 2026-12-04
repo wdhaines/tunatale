@@ -2,13 +2,16 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("#lib/api.js", () => ({
   LANGUAGE_STORAGE_KEY: "tt-language",
-  api: { getLanguages: vi.fn() },
+  api: { getLanguages: vi.fn(), getUiCatalog: vi.fn() },
 }));
 
 import { api } from "#lib/api.js";
 import { languageStore } from "#lib/stores/language.svelte.js";
+import { getLocale, setLocale, setSwitched, t } from "#lib/i18n/i18n.svelte.js";
 
 const mockGet = vi.mocked(api.getLanguages);
+const mockCatalog = vi.mocked(api.getUiCatalog);
+const NO_CATALOG = { locale: "en", messages: {} };
 const TWO = {
   languages: [
     { code: "sl", name: "Slovene" },
@@ -22,8 +25,13 @@ describe("languageStore", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.removeItem("tt-language");
+    mockCatalog.mockResolvedValue(NO_CATALOG);
   });
-  afterEach(() => localStorage.removeItem("tt-language"));
+  afterEach(() => {
+    localStorage.removeItem("tt-language");
+    setLocale("en");
+    setSwitched(new Set());
+  });
 
   it("init populates options + code from the backend and persists", async () => {
     mockGet.mockResolvedValue(TWO);
@@ -91,5 +99,58 @@ describe("languageStore", () => {
     mockGet.mockRejectedValue(new Error("down"));
     await languageStore.init();
     expect(languageStore.syncAvailable).toBe(true);
+  });
+
+  // ── UI catalog (tunatale-xqqz.2, design § 3) ──────────────────────────────
+
+  it("init loads the active language's UI catalog and takes its locale", async () => {
+    mockGet.mockResolvedValue({
+      ...TWO,
+      languages: [{ code: "ceb", name: "Cebuano" }],
+      active: "ceb",
+    });
+    mockCatalog.mockResolvedValue({ locale: "ceb", messages: { "grade.again": "Usab" } });
+    await languageStore.init();
+    expect(mockCatalog).toHaveBeenCalledTimes(1);
+    expect(getLocale()).toBe("ceb");
+    expect(t("grade.again")).toBe("Again"); // registered, not switched
+    setSwitched("all");
+    expect(t("grade.again")).toBe("Usab");
+  });
+
+  it("set loads the newly chosen language's catalog", async () => {
+    mockCatalog.mockResolvedValue({ locale: "ceb", messages: {} });
+    await languageStore.set("ceb");
+    expect(mockCatalog).toHaveBeenCalledTimes(1);
+    expect(getLocale()).toBe("ceb");
+    mockCatalog.mockResolvedValue(NO_CATALOG);
+    await languageStore.set("no");
+    expect(getLocale()).toBe("en");
+  });
+
+  it("a failed catalog fetch leaves the app in English", async () => {
+    setLocale("ceb");
+    mockGet.mockResolvedValue(TWO);
+    mockCatalog.mockRejectedValue(new Error("down"));
+    await languageStore.init();
+    expect(languageStore.code).toBe("sl");
+    expect(getLocale()).toBe("en");
+  });
+
+  it("a slow catalog answer for a language already left is dropped", async () => {
+    let answerCeb!: (v: { locale: string; messages: Record<string, string> }) => void;
+    mockCatalog.mockReturnValueOnce(new Promise((r) => (answerCeb = r)));
+    const first = languageStore.set("ceb");
+    mockCatalog.mockResolvedValueOnce(NO_CATALOG);
+    await languageStore.set("no");
+    answerCeb({ locale: "ceb", messages: {} });
+    await first;
+    expect(getLocale()).toBe("en");
+  });
+
+  it("an unreachable backend loads no catalog", async () => {
+    mockGet.mockRejectedValue(new Error("down"));
+    await languageStore.init();
+    expect(mockCatalog).not.toHaveBeenCalled();
   });
 });

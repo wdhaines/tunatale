@@ -2707,6 +2707,16 @@ describe("TunaTaleAPI language header", () => {
     expect(result.active).toBe("sl");
     expect(result.sync_available).toBe(true);
   });
+
+  it("getUiCatalog calls GET /api/ui-catalog", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(mockOk({ locale: "ceb", messages: { "grade.again": "Usab" } })),
+    );
+    const result = await api.getUiCatalog();
+    expect(fetch).toHaveBeenCalledWith(`${BASE}/api/ui-catalog`);
+    expect(result.messages["grade.again"]).toBe("Usab");
+  });
 });
 
 describe("pipeline API", () => {

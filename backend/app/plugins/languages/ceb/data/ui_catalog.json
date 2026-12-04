@@ -1,0 +1,1469 @@
+{
+ "locale": "ceb",
+ "messages": {
+  "grade.group": {
+   "text": "Grado",
+   "words": [
+    {
+     "form": "Grado",
+     "lemma": "grado",
+     "source": "wolff",
+     "entry": "grádu",
+     "label": "grádu",
+     "sense": "1",
+     "gloss": "rating, grade"
+    }
+   ]
+  },
+  "grade.again": {
+   "text": "Usab",
+   "words": [
+    {
+     "form": "Usab",
+     "lemma": "usab",
+     "source": "wolff",
+     "entry": "usab",
+     "label": "usab",
+     "sense": "1b1",
+     "gloss": "again"
+    }
+   ]
+  },
+  "grade.hard": {
+   "text": "Lisod",
+   "words": [
+    {
+     "form": "Lisod",
+     "lemma": "lisod",
+     "source": "wolff",
+     "entry": "lisud",
+     "label": "lisud",
+     "sense": "1",
+     "gloss": "difficult"
+    }
+   ]
+  },
+  "grade.good": {
+   "text": "Maayo",
+   "words": [
+    {
+     "form": "Maayo",
+     "lemma": "maayo",
+     "source": "wolff",
+     "entry": "áyu",
+     "label": "ma-",
+     "sense": "1",
+     "gloss": "nice, good, well"
+    }
+   ]
+  },
+  "grade.easy": {
+   "text": "Sayon",
+   "words": [
+    {
+     "form": "Sayon",
+     "lemma": "sayon",
+     "source": "wolff",
+     "entry": "sayun",
+     "label": "sayun",
+     "sense": null,
+     "gloss": "easy"
+    }
+   ]
+  },
+  "lessonPlayer.dialogue": {
+   "text": "Dayalog",
+   "words": [
+    {
+     "form": "Dayalog",
+     "lemma": "dayalog",
+     "source": "wolff",
+     "entry": "dayalug",
+     "label": "dayalug",
+     "sense": "1",
+     "gloss": "dialogue"
+    }
+   ]
+  },
+  "lessonPlayer.drill": {
+   "text": "Bansay",
+   "words": [
+    {
+     "form": "Bansay",
+     "lemma": "bansay",
+     "source": "wolff",
+     "entry": "bansay",
+     "label": "bansay",
+     "sense": "2",
+     "gloss": "practice, rehearse",
+     "form_note": "TT's drill is a practice section; Wolff's verb sense 'practice, rehearse'"
+    }
+   ]
+  },
+  "lessonPlayer.play": {
+   "text": "Patingog",
+   "words": [
+    {
+     "form": "Patingog",
+     "lemma": "tingog",
+     "source": "wolff",
+     "entry": "tíngug",
+     "label": "pa-",
+     "sense": null,
+     "gloss": "turn on radio, TV, make s.t. sound",
+     "form_note": "Wolff's own pa- form of tíngug 'sound, voice'; the label is the form, the card lemma its root"
+    }
+   ]
+  },
+  "lessonPlayer.pause": {
+   "text": "Hunong",
+   "words": [
+    {
+     "form": "Hunong",
+     "lemma": "hunong",
+     "source": "wolff",
+     "entry": "húnung",
+     "label": "húnung",
+     "sense": "3",
+     "gloss": "stop doing s.t."
+    }
+   ]
+  },
+  "lessonPlayer.repeat": {
+   "text": "Subli",
+   "words": [
+    {
+     "form": "Subli",
+     "lemma": "subli",
+     "source": "wolff",
+     "entry": "sublì",
+     "label": "sublì",
+     "sense": "1a",
+     "gloss": "repeat, say s.t. again"
+    }
+   ]
+  },
+  "lessonPlayer.handsFree.repeat": {
+   "text": "Subli",
+   "words": [
+    {
+     "form": "Subli",
+     "lemma": "subli",
+     "source": "wolff",
+     "entry": "sublì",
+     "label": "sublì",
+     "sense": "1a",
+     "gloss": "repeat, say s.t. again"
+    }
+   ]
+  },
+  "lessonPlayer.speed.label": {
+   "text": "Tulin",
+   "words": [
+    {
+     "form": "Tulin",
+     "lemma": "tulin",
+     "source": "wolff",
+     "entry": "túlin",
+     "label": "túlin",
+     "sense": "2",
+     "gloss": "speed, forward motion"
+    }
+   ]
+  },
+  "lessonPlayer.speed.natural": {
+   "text": "Natural",
+   "words": [
+    {
+     "form": "Natural",
+     "lemma": "natural",
+     "source": "wolff",
+     "entry": "natural",
+     "label": "natural",
+     "sense": "1",
+     "gloss": "normal, natural"
+    }
+   ]
+  },
+  "lessonPlayer.english.label": {
+   "text": "Iningles",
+   "words": [
+    {
+     "form": "Iningles",
+     "lemma": "iningles",
+     "source": "wolff",
+     "entry": "inglis",
+     "label": "-in-",
+     "sense": null,
+     "gloss": "English language"
+    }
+   ]
+  },
+  "tooltip.words": {
+   "text": "Mga pulong…",
+   "words": [
+    {
+     "form": "Mga",
+     "lemma": "mga",
+     "source": "wolff",
+     "entry": "manga",
+     "label": "manga",
+     "sense": null,
+     "gloss": "optionally placed preceding a noun or adjective to indicate",
+     "form_note": "Wolff: manga is 'always written mga'"
+    },
+    {
+     "form": "pulong",
+     "lemma": "pulong",
+     "source": "wolff",
+     "entry": "púlung",
+     "label": "púlung",
+     "sense": "1",
+     "gloss": "word"
+    }
+   ]
+  },
+  "tooltip.differentMeaning": {
+   "text": "Lahing kahulogan",
+   "words": [
+    {
+     "form": "Lahing",
+     "lemma": "lahi",
+     "source": "wolff",
+     "entry": "lahì",
+     "label": "lahì",
+     "sense": null,
+     "gloss": "different",
+     "form_note": "-ng: the short form of nga {3} after vowels, n, ʔ (Wolff: 'Plawtang kawáyan')"
+    },
+    {
+     "form": "kahulogan",
+     "lemma": "kahulogan",
+     "source": "wolff",
+     "entry": "húlug",
+     "label": "ka-an",
+     "sense": "2",
+     "gloss": "meaning"
+    }
+   ]
+  },
+  "tooltip.ignore": {
+   "text": "Pasagad",
+   "words": [
+    {
+     "form": "Pasagad",
+     "lemma": "pasagad",
+     "source": "wolff",
+     "entry": "ságad_2",
+     "label": "pa-(→)",
+     "sense": "2",
+     "gloss": "ignore, not heed, disregard"
+    }
+   ]
+  },
+  "drillCard.playAudio": {
+   "text": "Patingog",
+   "words": [
+    {
+     "form": "Patingog",
+     "lemma": "tingog",
+     "source": "wolff",
+     "entry": "tíngug",
+     "label": "pa-",
+     "sense": null,
+     "gloss": "turn on radio, TV, make s.t. sound",
+     "form_note": "Wolff's own pa- form of tíngug 'sound, voice'; the label is the form, the card lemma its root"
+    }
+   ]
+  },
+  "drillCard.details": {
+   "text": "Detalye",
+   "words": [
+    {
+     "form": "Detalye",
+     "lemma": "detalye",
+     "source": "wolff",
+     "entry": "ditalyi",
+     "label": "ditalyi",
+     "sense": null,
+     "gloss": "details of an incident"
+    }
+   ]
+  },
+  "listenPreview.new": {
+   "text": "bag-o",
+   "words": [
+    {
+     "form": "bag-o",
+     "lemma": "bag-o",
+     "source": "wolff",
+     "entry": "bag-u",
+     "label": "bag-u",
+     "sense": "1",
+     "gloss": "new"
+    }
+   ]
+  },
+  "listenPreview.now": {
+   "text": "karon",
+   "words": [
+    {
+     "form": "karon",
+     "lemma": "karon",
+     "source": "wolff",
+     "entry": "karun",
+     "label": "karun",
+     "sense": "1",
+     "gloss": "this time now"
+    }
+   ]
+  },
+  "listenPreview.later": {
+   "text": "unya",
+   "words": [
+    {
+     "form": "unya",
+     "lemma": "unya",
+     "source": "wolff",
+     "entry": "unyà",
+     "label": "unyà",
+     "sense": "1",
+     "gloss": "at a later time"
+    }
+   ]
+  },
+  "listenPreview.skip": {
+   "text": "Laktaw",
+   "words": [
+    {
+     "form": "Laktaw",
+     "lemma": "laktaw",
+     "source": "wolff",
+     "entry": "laktaw",
+     "label": "laktaw",
+     "sense": null,
+     "gloss": "miss, skip over"
+    }
+   ]
+  },
+  "listenPreview.colWord": {
+   "text": "Pulong",
+   "words": [
+    {
+     "form": "Pulong",
+     "lemma": "pulong",
+     "source": "wolff",
+     "entry": "púlung",
+     "label": "púlung",
+     "sense": "1",
+     "gloss": "word"
+    }
+   ]
+  },
+  "listenPreview.add": {
+   "text": "Dugang",
+   "words": [
+    {
+     "form": "Dugang",
+     "lemma": "dugang",
+     "source": "wolff",
+     "entry": "dúgang",
+     "label": "dúgang",
+     "sense": null,
+     "gloss": "add to s.t., increase in amount"
+    }
+   ]
+  },
+  "listenPreview.ignore": {
+   "text": "Pasagad",
+   "words": [
+    {
+     "form": "Pasagad",
+     "lemma": "pasagad",
+     "source": "wolff",
+     "entry": "ságad_2",
+     "label": "pa-(→)",
+     "sense": "2",
+     "gloss": "ignore, not heed, disregard"
+    }
+   ]
+  },
+  "listenPreview.affixNewCards": {
+   "text": {
+    "one": "{count} ka bag-ong kard",
+    "other": "{count} ka bag-ong kard"
+   },
+   "words": [
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun"
+    },
+    {
+     "form": "bag-ong",
+     "lemma": "bag-o",
+     "source": "wolff",
+     "entry": "bag-u",
+     "label": "bag-u",
+     "sense": "1",
+     "gloss": "new",
+     "form_note": "-ng: the short form of nga {3} after vowels, n, ʔ (Wolff: 'Plawtang kawáyan')"
+    },
+    {
+     "form": "kard",
+     "lemma": "kard",
+     "source": "wolff",
+     "entry": "kard",
+     "label": "kard",
+     "sense": "2",
+     "gloss": "in set phrases",
+     "form_note": "the English loan 'card'; Wolff lists its uses (report card, greeting cards, post card, 'list s.t. on a card') and no flashcard sense, so this is the loan's general meaning, decided by Opus xhigh 2026-12-03, not put to the owner (memory feedback_ground_translations_in_sources)"
+    }
+   ]
+  },
+  "readListenToggle.read": {
+   "text": "Basa",
+   "words": [
+    {
+     "form": "Basa",
+     "lemma": "basa",
+     "source": "wolff",
+     "entry": "bása",
+     "label": "bása",
+     "sense": "1",
+     "gloss": "read"
+    }
+   ]
+  },
+  "readListenToggle.listen": {
+   "text": "Paminaw",
+   "words": [
+    {
+     "form": "Paminaw",
+     "lemma": "paminaw",
+     "source": "wolff",
+     "entry": "pamínaw",
+     "label": "pamínaw",
+     "sense": "1",
+     "gloss": "listen, hear"
+    }
+   ]
+  },
+  "masteryBands.bandNew": {
+   "text": "Bag-o",
+   "words": [
+    {
+     "form": "Bag-o",
+     "lemma": "bag-o",
+     "source": "wolff",
+     "entry": "bag-u",
+     "label": "bag-u",
+     "sense": "1",
+     "gloss": "new"
+    }
+   ]
+  },
+  "masteryBands.bandDays": {
+   "text": "Mga adlaw",
+   "words": [
+    {
+     "form": "Mga",
+     "lemma": "mga",
+     "source": "wolff",
+     "entry": "manga",
+     "label": "manga",
+     "sense": null,
+     "gloss": "optionally placed preceding a noun or adjective to indicate",
+     "form_note": "Wolff: manga is 'always written mga'"
+    },
+    {
+     "form": "adlaw",
+     "lemma": "adlaw",
+     "source": "wolff",
+     "entry": "adlaw",
+     "label": "adlaw",
+     "sense": "2",
+     "gloss": "day"
+    }
+   ]
+  },
+  "masteryBands.bandWeeks": {
+   "text": "Mga semana",
+   "words": [
+    {
+     "form": "Mga",
+     "lemma": "mga",
+     "source": "wolff",
+     "entry": "manga",
+     "label": "manga",
+     "sense": null,
+     "gloss": "optionally placed preceding a noun or adjective to indicate",
+     "form_note": "Wolff: manga is 'always written mga'"
+    },
+    {
+     "form": "semana",
+     "lemma": "semana",
+     "source": "wolff",
+     "entry": "simána",
+     "label": "simána",
+     "sense": null,
+     "gloss": "week"
+    }
+   ]
+  },
+  "masteryBands.bandMonths": {
+   "text": "Mga bulan",
+   "words": [
+    {
+     "form": "Mga",
+     "lemma": "mga",
+     "source": "wolff",
+     "entry": "manga",
+     "label": "manga",
+     "sense": null,
+     "gloss": "optionally placed preceding a noun or adjective to indicate",
+     "form_note": "Wolff: manga is 'always written mga'"
+    },
+    {
+     "form": "bulan",
+     "lemma": "bulan",
+     "source": "wolff",
+     "entry": "búlan",
+     "label": "búlan",
+     "sense": "2",
+     "gloss": "month"
+    }
+   ]
+  },
+  "masteryBands.bandSolid": {
+   "text": "Tunga sa tuig +",
+   "words": [
+    {
+     "form": "Tunga",
+     "lemma": "tunga",
+     "source": "wolff",
+     "entry": "tungà",
+     "label": "tungà",
+     "sense": "1",
+     "gloss": "half"
+    },
+    {
+     "form": "sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations"
+    },
+    {
+     "form": "tuig",
+     "lemma": "tuig",
+     "source": "wolff",
+     "entry": "túig",
+     "label": "túig",
+     "sense": null,
+     "gloss": "year"
+    }
+   ]
+  },
+  "masteryBands.understand": {
+   "text": "Sabot: {label}",
+   "words": [
+    {
+     "form": "Sabot",
+     "lemma": "sabot",
+     "source": "wolff",
+     "entry": "sabut",
+     "label": "sabut",
+     "sense": "1",
+     "gloss": "understand"
+    }
+   ]
+  },
+  "review.home": {
+   "text": "Panimalay",
+   "words": [
+    {
+     "form": "Panimalay",
+     "lemma": "panimalay",
+     "source": "wolff",
+     "entry": "balay",
+     "label": "paniN-",
+     "sense": "2",
+     "gloss": "home"
+    }
+   ]
+  },
+  "layout.navLessons": {
+   "text": "Mga liksiyon",
+   "words": [
+    {
+     "form": "Mga",
+     "lemma": "mga",
+     "source": "wolff",
+     "entry": "manga",
+     "label": "manga",
+     "sense": null,
+     "gloss": "optionally placed preceding a noun or adjective to indicate",
+     "form_note": "Wolff: manga is 'always written mga'"
+    },
+    {
+     "form": "liksiyon",
+     "lemma": "liksiyon",
+     "source": "wolff",
+     "entry": "liksiyun",
+     "label": "liksiyun",
+     "sense": "1",
+     "gloss": "lesson in school"
+    }
+   ]
+  },
+  "layout.navCards": {
+   "text": "Mga kard",
+   "words": [
+    {
+     "form": "Mga",
+     "lemma": "mga",
+     "source": "wolff",
+     "entry": "manga",
+     "label": "manga",
+     "sense": null,
+     "gloss": "optionally placed preceding a noun or adjective to indicate",
+     "form_note": "Wolff: manga is 'always written mga'"
+    },
+    {
+     "form": "kard",
+     "lemma": "kard",
+     "source": "wolff",
+     "entry": "kard",
+     "label": "kard",
+     "sense": "2",
+     "gloss": "in set phrases",
+     "form_note": "the English loan 'card'; Wolff lists its uses (report card, greeting cards, post card, 'list s.t. on a card') and no flashcard sense, so this is the loan's general meaning, decided by Opus xhigh 2026-12-03, not put to the owner (memory feedback_ground_translations_in_sources)"
+    }
+   ]
+  },
+  "curriculum.backToLessons": {
+   "text": "Mga liksiyon",
+   "words": [
+    {
+     "form": "Mga",
+     "lemma": "mga",
+     "source": "wolff",
+     "entry": "manga",
+     "label": "manga",
+     "sense": null,
+     "gloss": "optionally placed preceding a noun or adjective to indicate",
+     "form_note": "Wolff: manga is 'always written mga'"
+    },
+    {
+     "form": "liksiyon",
+     "lemma": "liksiyon",
+     "source": "wolff",
+     "entry": "liksiyun",
+     "label": "liksiyun",
+     "sense": "1",
+     "gloss": "lesson in school"
+    }
+   ]
+  },
+  "curriculum.dayCount": {
+   "text": {
+    "one": "{count} ka adlaw",
+    "other": "{count} ka adlaw"
+   },
+   "words": [
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun"
+    },
+    {
+     "form": "adlaw",
+     "lemma": "adlaw",
+     "source": "wolff",
+     "entry": "adlaw",
+     "label": "adlaw",
+     "sense": "2",
+     "gloss": "day"
+    }
+   ]
+  },
+  "curriculum.nextUp": {
+   "text": "Sunod",
+   "words": [
+    {
+     "form": "Sunod",
+     "lemma": "sunod",
+     "source": "wolff",
+     "entry": "sunud",
+     "label": "sunud",
+     "sense": "1",
+     "gloss": "the next, the one following"
+    }
+   ]
+  },
+  "curriculum.nextUpIn": {
+   "text": "Sunod · {lesson}",
+   "words": [
+    {
+     "form": "Sunod",
+     "lemma": "sunod",
+     "source": "wolff",
+     "entry": "sunud",
+     "label": "sunud",
+     "sense": "1",
+     "gloss": "the next, the one following"
+    }
+   ]
+  },
+  "curriculum.part.dialogue": {
+   "text": "Dayalog",
+   "words": [
+    {
+     "form": "Dayalog",
+     "lemma": "dayalog",
+     "source": "wolff",
+     "entry": "dayalug",
+     "label": "dayalug",
+     "sense": "1",
+     "gloss": "dialogue"
+    }
+   ]
+  },
+  "curriculum.part.drill": {
+   "text": "Bansay",
+   "words": [
+    {
+     "form": "Bansay",
+     "lemma": "bansay",
+     "source": "wolff",
+     "entry": "bansay",
+     "label": "bansay",
+     "sense": "2",
+     "gloss": "practice, rehearse",
+     "form_note": "TT's drill is a practice section; Wolff's verb sense 'practice, rehearse'"
+    }
+   ]
+  },
+  "curriculum.drillCount": {
+   "text": {
+    "one": "{count} ka bansay",
+    "other": "{count} ka bansay"
+   },
+   "words": [
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun"
+    },
+    {
+     "form": "bansay",
+     "lemma": "bansay",
+     "source": "wolff",
+     "entry": "bansay",
+     "label": "bansay",
+     "sense": "2",
+     "gloss": "practice, rehearse"
+    }
+   ]
+  },
+  "curriculum.drillLine": {
+   "text": "Bansay {n} · {model}",
+   "words": [
+    {
+     "form": "Bansay",
+     "lemma": "bansay",
+     "source": "wolff",
+     "entry": "bansay",
+     "label": "bansay",
+     "sense": "2",
+     "gloss": "practice, rehearse",
+     "form_note": "TT's drill is a practice section; Wolff's verb sense 'practice, rehearse'"
+    }
+   ]
+  },
+  "curriculum.delete": {
+   "text": "Papas",
+   "words": [
+    {
+     "form": "Papas",
+     "lemma": "papas",
+     "source": "wolff",
+     "entry": "pápas",
+     "label": "pápas",
+     "sense": null,
+     "gloss": "erase, obliterate s.t."
+    }
+   ]
+  },
+  "drillForms.new": {
+   "text": "Bag-o",
+   "words": [
+    {
+     "form": "Bag-o",
+     "lemma": "bag-o",
+     "source": "wolff",
+     "entry": "bag-u",
+     "label": "bag-u",
+     "sense": "1",
+     "gloss": "new"
+    }
+   ]
+  },
+  "gradePage.title": {
+   "text": "Grado",
+   "words": [
+    {
+     "form": "Grado",
+     "lemma": "grado",
+     "source": "wolff",
+     "entry": "grádu",
+     "label": "grádu",
+     "sense": "1",
+     "gloss": "rating, grade"
+    }
+   ]
+  },
+  "gradePage.open": {
+   "text": "Grado",
+   "words": [
+    {
+     "form": "Grado",
+     "lemma": "grado",
+     "source": "wolff",
+     "entry": "grádu",
+     "label": "grádu",
+     "sense": "1",
+     "gloss": "rating, grade"
+    }
+   ]
+  },
+  "gradePage.back": {
+   "text": "Balik",
+   "words": [
+    {
+     "form": "Balik",
+     "lemma": "balik",
+     "source": "wolff",
+     "entry": "bálik",
+     "label": "bálik",
+     "sense": "1",
+     "gloss": "go, come back"
+    }
+   ]
+  },
+  "gradePage.tabUnderstand": {
+   "text": "Sabot · {count}",
+   "words": [
+    {
+     "form": "Sabot",
+     "lemma": "sabot",
+     "source": "wolff",
+     "entry": "sabut",
+     "label": "sabut",
+     "sense": "1",
+     "gloss": "understand"
+    }
+   ]
+  },
+  "gradePage.tabNew": {
+   "text": "Bag-ong kard · {count}",
+   "words": [
+    {
+     "form": "Bag-ong",
+     "lemma": "bag-o",
+     "source": "wolff",
+     "entry": "bag-u",
+     "label": "bag-u",
+     "sense": "1",
+     "gloss": "new",
+     "form_note": "-ng: the short form of nga {3} after vowels, n, ʔ (Wolff: 'Plawtang kawáyan')"
+    },
+    {
+     "form": "kard",
+     "lemma": "kard",
+     "source": "wolff",
+     "entry": "kard",
+     "label": "kard",
+     "sense": "2",
+     "gloss": "in set phrases",
+     "form_note": "the English loan 'card'; Wolff lists its uses (report card, greeting cards, post card, 'list s.t. on a card') and no flashcard sense, so this is the loan's general meaning, decided by Opus xhigh 2026-12-03, not put to the owner (memory feedback_ground_translations_in_sources)"
+    }
+   ]
+  },
+  "gradePage.rangeNow": {
+   "text": "karon",
+   "words": [
+    {
+     "form": "karon",
+     "lemma": "karon",
+     "source": "wolff",
+     "entry": "karun",
+     "label": "karun",
+     "sense": "1",
+     "gloss": "this time now"
+    }
+   ]
+  },
+  "gradePage.rangeDays": {
+   "text": "{count} ka adlaw",
+   "words": [
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun"
+    },
+    {
+     "form": "adlaw",
+     "lemma": "adlaw",
+     "source": "wolff",
+     "entry": "adlaw",
+     "label": "adlaw",
+     "sense": "2",
+     "gloss": "day"
+    }
+   ]
+  },
+  "gradePage.rangeAll": {
+   "text": "tanan",
+   "words": [
+    {
+     "form": "tanan",
+     "lemma": "tanan",
+     "source": "wolff",
+     "entry": "tanan",
+     "label": "tanan",
+     "sense": "1",
+     "gloss": "all, everyone"
+    }
+   ]
+  },
+  "gradePage.newWords": {
+   "text": "Mga pulong",
+   "words": [
+    {
+     "form": "Mga",
+     "lemma": "mga",
+     "source": "wolff",
+     "entry": "manga",
+     "label": "manga",
+     "sense": null,
+     "gloss": "optionally placed preceding a noun or adjective to indicate",
+     "form_note": "Wolff: manga is 'always written mga'"
+    },
+    {
+     "form": "pulong",
+     "lemma": "pulong",
+     "source": "wolff",
+     "entry": "púlung",
+     "label": "púlung",
+     "sense": "1",
+     "gloss": "word"
+    }
+   ]
+  },
+  "gradePage.add": {
+   "text": "Dugang ✓",
+   "words": [
+    {
+     "form": "Dugang",
+     "lemma": "dugang",
+     "source": "wolff",
+     "entry": "dúgang",
+     "label": "dúgang",
+     "sense": null,
+     "gloss": "add to s.t., increase in amount"
+    }
+   ]
+  },
+  "gradePage.grades": {
+   "text": {
+    "one": "{count} ka grado",
+    "other": "{count} ka grado"
+   },
+   "words": [
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun"
+    },
+    {
+     "form": "grado",
+     "lemma": "grado",
+     "source": "wolff",
+     "entry": "grádu",
+     "label": "grádu",
+     "sense": "1",
+     "gloss": "rating, grade"
+    }
+   ]
+  },
+  "gradePage.newCards": {
+   "text": {
+    "one": "{count} ka bag-ong kard",
+    "other": "{count} ka bag-ong kard"
+   },
+   "words": [
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun"
+    },
+    {
+     "form": "bag-ong",
+     "lemma": "bag-o",
+     "source": "wolff",
+     "entry": "bag-u",
+     "label": "bag-u",
+     "sense": "1",
+     "gloss": "new",
+     "form_note": "-ng: the short form of nga {3} after vowels, n, ʔ (Wolff: 'Plawtang kawáyan')"
+    },
+    {
+     "form": "kard",
+     "lemma": "kard",
+     "source": "wolff",
+     "entry": "kard",
+     "label": "kard",
+     "sense": "2",
+     "gloss": "in set phrases",
+     "form_note": "the English loan 'card'; Wolff lists its uses (report card, greeting cards, post card, 'list s.t. on a card') and no flashcard sense, so this is the loan's general meaning, decided by Opus xhigh 2026-12-03, not put to the owner (memory feedback_ground_translations_in_sources)"
+    }
+   ]
+  },
+  "gradePage.newSentences": {
+   "text": "Mga tudling",
+   "words": [
+    {
+     "form": "Mga",
+     "lemma": "mga",
+     "source": "wolff",
+     "entry": "manga",
+     "label": "manga",
+     "sense": null,
+     "gloss": "optionally placed preceding a noun or adjective to indicate",
+     "form_note": "Wolff: manga is 'always written mga'"
+    },
+    {
+     "form": "tudling",
+     "lemma": "tudling",
+     "source": "wolff",
+     "entry": "tudling",
+     "label": "tudling",
+     "sense": null,
+     "gloss": "sentence"
+    }
+   ]
+  },
+  "sentenceLine.cards": {
+   "text": {
+    "one": "{count} ka kard",
+    "other": "{count} ka kard"
+   },
+   "words": [
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun"
+    },
+    {
+     "form": "kard",
+     "lemma": "kard",
+     "source": "wolff",
+     "entry": "kard",
+     "label": "kard",
+     "sense": "2",
+     "gloss": "in set phrases",
+     "form_note": "the English loan 'card'; Wolff lists its uses (report card, greeting cards, post card, 'list s.t. on a card') and no flashcard sense, so this is the loan's general meaning, decided by Opus xhigh 2026-12-03, not put to the owner (memory feedback_ground_translations_in_sources)"
+    }
+   ]
+  },
+  "lessonPlayer.nextSentence": {
+   "text": "Sunod nga tudling",
+   "words": [
+    {
+     "form": "Sunod",
+     "lemma": "sunod",
+     "source": "wolff",
+     "entry": "sunud",
+     "label": "sunud",
+     "sense": "1",
+     "gloss": "the next, the one following"
+    },
+    {
+     "form": "nga",
+     "lemma": "nga",
+     "source": "wolff",
+     "entry": "nga",
+     "label": "nga",
+     "sense": "3",
+     "gloss": "between members of a two-headed endocentric construction",
+     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ"
+    },
+    {
+     "form": "tudling",
+     "lemma": "tudling",
+     "source": "wolff",
+     "entry": "tudling",
+     "label": "tudling",
+     "sense": null,
+     "gloss": "sentence"
+    }
+   ]
+  },
+  "lessonPlayer.nextSection": {
+   "text": "Sunod nga bahin",
+   "words": [
+    {
+     "form": "Sunod",
+     "lemma": "sunod",
+     "source": "wolff",
+     "entry": "sunud",
+     "label": "sunud",
+     "sense": "1",
+     "gloss": "the next, the one following"
+    },
+    {
+     "form": "nga",
+     "lemma": "nga",
+     "source": "wolff",
+     "entry": "nga",
+     "label": "nga",
+     "sense": "3",
+     "gloss": "between members of a two-headed endocentric construction",
+     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ"
+    },
+    {
+     "form": "bahin",
+     "lemma": "bahin",
+     "source": "wolff",
+     "entry": "báhin",
+     "label": "báhin",
+     "sense": "2",
+     "gloss": "section, portion"
+    }
+   ]
+  },
+  "listenPreview.title": {
+   "text": "Mga pulong sa liksiyon",
+   "words": [
+    {
+     "form": "Mga",
+     "lemma": "mga",
+     "source": "wolff",
+     "entry": "manga",
+     "label": "manga",
+     "sense": null,
+     "gloss": "optionally placed preceding a noun or adjective to indicate",
+     "form_note": "Wolff: manga is 'always written mga'"
+    },
+    {
+     "form": "pulong",
+     "lemma": "pulong",
+     "source": "wolff",
+     "entry": "púlung",
+     "label": "púlung",
+     "sense": "1",
+     "gloss": "word"
+    },
+    {
+     "form": "sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations"
+    },
+    {
+     "form": "liksiyon",
+     "lemma": "liksiyon",
+     "source": "wolff",
+     "entry": "liksiyun",
+     "label": "liksiyun",
+     "sense": "1",
+     "gloss": "lesson in school"
+    }
+   ]
+  },
+  "listenPreview.skipAll": {
+   "text": "Laktawi ang tanan",
+   "words": [
+    {
+     "form": "Laktawi",
+     "lemma": "laktaw",
+     "source": "wolff",
+     "entry": "laktaw",
+     "label": "laktaw",
+     "sense": null,
+     "gloss": "miss, skip over",
+     "form_note": "-i imperative: the sense's class [A; b] takes the local passive, whose imperative is -i"
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker"
+    },
+    {
+     "form": "tanan",
+     "lemma": "tanan",
+     "source": "wolff",
+     "entry": "tanan",
+     "label": "tanan",
+     "sense": "1",
+     "gloss": "all, everyone"
+    }
+   ]
+  },
+  "confirmDialog.areYouSure": {
+   "text": "Sigurado ka?",
+   "words": [
+    {
+     "form": "Sigurado",
+     "lemma": "sigurado",
+     "source": "wolff",
+     "entry": "sigurádu",
+     "label": "sigurádu",
+     "sense": null,
+     "gloss": "sure, [so-and-so] is true without a doubt"
+    },
+    {
+     "form": "ka",
+     "lemma": "ikaw",
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "ka",
+     "sense": null,
+     "gloss": "used in constructions requiring the nom",
+     "form_note": "short form of ikaw 'you'"
+    }
+   ]
+  },
+  "confirmDialog.confirm": {
+   "text": "Sige",
+   "words": [
+    {
+     "form": "Sige",
+     "lemma": "sige",
+     "source": "wolff",
+     "entry": "sígi",
+     "label": "sígi",
+     "sense": "2a",
+     "gloss": "O.K"
+    }
+   ]
+  },
+  "review.backToLesson": {
+   "text": "Balik sa liksiyon",
+   "words": [
+    {
+     "form": "Balik",
+     "lemma": "balik",
+     "source": "wolff",
+     "entry": "bálik",
+     "label": "bálik",
+     "sense": "1",
+     "gloss": "go, come back"
+    },
+    {
+     "form": "sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations"
+    },
+    {
+     "form": "liksiyon",
+     "lemma": "liksiyon",
+     "source": "wolff",
+     "entry": "liksiyun",
+     "label": "liksiyun",
+     "sense": "1",
+     "gloss": "lesson in school"
+    }
+   ]
+  },
+  "curriculum.drillKind.question_answer": {
+   "text": "Pangutana ug tubag",
+   "words": [
+    {
+     "form": "Pangutana",
+     "lemma": "pangutana",
+     "source": "wolff",
+     "entry": "kutána",
+     "label": "paN-",
+     "sense": null,
+     "gloss": "question, asking"
+    },
+    {
+     "form": "ug",
+     "lemma": "ug",
+     "source": "wolff",
+     "entry": "ug",
+     "label": "ug",
+     "sense": "7",
+     "gloss": "and"
+    },
+    {
+     "form": "tubag",
+     "lemma": "tubag",
+     "source": "wolff",
+     "entry": "tubag",
+     "label": "tubag",
+     "sense": "1",
+     "gloss": "answer"
+    }
+   ]
+  },
+  "gradePage.showEnglish": {
+   "text": "Ipakita ang Iningles",
+   "words": [
+    {
+     "form": "Ipakita",
+     "lemma": "pakita",
+     "source": "wolff",
+     "entry": "kítà",
+     "label": "pa-",
+     "sense": null,
+     "gloss": "show, let one see",
+     "form_note": "i- imperative: the sense's class [A; b5c] includes c, the conveyance passive; attested verbatim in Wolff's example 'Ipakítà sa búhat ang gúgma mo', Show your love by deeds"
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker"
+    },
+    {
+     "form": "Iningles",
+     "lemma": "iningles",
+     "source": "wolff",
+     "entry": "inglis",
+     "label": "-in-",
+     "sense": null,
+     "gloss": "English language"
+    }
+   ]
+  },
+  "gradePage.showMeaning": {
+   "text": "Ipakita ang kahulogan",
+   "words": [
+    {
+     "form": "Ipakita",
+     "lemma": "pakita",
+     "source": "wolff",
+     "entry": "kítà",
+     "label": "pa-",
+     "sense": null,
+     "gloss": "show, let one see",
+     "form_note": "i- imperative: the sense's class [A; b5c] includes c, the conveyance passive; attested verbatim in Wolff's example 'Ipakítà sa búhat ang gúgma mo', Show your love by deeds"
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker"
+    },
+    {
+     "form": "kahulogan",
+     "lemma": "kahulogan",
+     "source": "wolff",
+     "entry": "húlug",
+     "label": "ka-an",
+     "sense": "2",
+     "gloss": "meaning"
+    }
+   ]
+  },
+  "drillCard.show": {
+   "text": "Ipakita",
+   "words": [
+    {
+     "form": "Ipakita",
+     "lemma": "pakita",
+     "source": "wolff",
+     "entry": "kítà",
+     "label": "pa-",
+     "sense": null,
+     "gloss": "show, let one see",
+     "form_note": "i- imperative: the sense's class [A; b5c] includes c, the conveyance passive; attested verbatim in Wolff's example 'Ipakítà sa búhat ang gúgma mo', Show your love by deeds"
+    }
+   ]
+  },
+  "sentenceLine.whole": {
+   "text": "tibuok nga tudling",
+   "words": [
+    {
+     "form": "tibuok",
+     "lemma": "tibuok",
+     "source": "wolff",
+     "entry": "tibuuk",
+     "label": "tibuuk",
+     "sense": "1",
+     "gloss": "whole, all of s.t."
+    },
+    {
+     "form": "nga",
+     "lemma": "nga",
+     "source": "wolff",
+     "entry": "nga",
+     "label": "nga",
+     "sense": "3",
+     "gloss": "between members of a two-headed endocentric construction",
+     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ"
+    },
+    {
+     "form": "tudling",
+     "lemma": "tudling",
+     "source": "wolff",
+     "entry": "tudling",
+     "label": "tudling",
+     "sense": null,
+     "gloss": "sentence"
+    }
+   ]
+  }
+ }
+}

@@ -12,8 +12,14 @@ export type PluralMessage = {
 export type Message = string | PluralMessage;
 export type Params = Record<string, string | number>;
 
-// Reactive: templates calling t() re-render when the locale changes.
+// Reactive: templates calling t() re-render when the locale or the switched set changes.
 let locale = $state("en");
+
+// Which keys show the target language (design-xqqz2-ui-catalogs-2026-12.md § 3).
+// Empty for everyone until the switch rule (tunatale-xqqz.4) fills it from SRS
+// state; "all" is the layout preview (?ui-preview=all).
+export type Switched = ReadonlySet<MessageKey> | "all";
+let switched = $state<Switched>(new Set());
 
 const catalogs: Record<string, Partial<Record<MessageKey, Message>>> = { en };
 
@@ -25,6 +31,10 @@ export function setLocale(code: string): void {
   locale = code;
 }
 
+export function setSwitched(next: Switched): void {
+  switched = next;
+}
+
 export function registerCatalog(
   code: string,
   messages: Partial<Record<MessageKey, Message>>,
@@ -34,23 +44,27 @@ export function registerCatalog(
 }
 
 export function t(key: MessageKey, params?: Params): string {
-  const message = resolve(key);
-  if (message === undefined) return key;
-  return format(message, params);
+  const resolved = resolve(key);
+  if (resolved === undefined) return key;
+  return format(resolved.message, resolved.lang, params);
 }
 
-function resolve(key: MessageKey): Message | undefined {
+// The target entry only when the catalog has the key AND it is switched;
+// otherwise English, tagged "en" so its plural rule is English's.
+function resolve(key: MessageKey): { message: Message; lang: string } | undefined {
   const catalog = catalogs[locale];
-  if (catalog && Object.hasOwn(catalog, key)) return catalog[key];
-  if (Object.hasOwn(en, key)) return en[key];
+  const isSwitched = switched === "all" || switched.has(key);
+  if (isSwitched && catalog && Object.hasOwn(catalog, key))
+    return { message: catalog[key]!, lang: locale };
+  if (Object.hasOwn(en, key)) return { message: en[key], lang: "en" };
   return undefined;
 }
 
-function format(message: Message, params?: Params): string {
+function format(message: Message, lang: string, params?: Params): string {
   if (typeof message === "string") return interpolate(message, params);
   const plural = message;
   if (params?.count === undefined) return interpolate(plural.other, params);
-  const category = new Intl.PluralRules(locale).select(Number(params.count));
+  const category = new Intl.PluralRules(lang).select(Number(params.count));
   return interpolate(plural[category] ?? plural.other, params);
 }
 

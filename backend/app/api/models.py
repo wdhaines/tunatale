@@ -2405,3 +2405,16 @@ class SentenceLinesSaveResponse(BaseModel):
     created: int
     # A blank turned on that could not be made; Read names each one.
     not_made: list[NotMadeBlank] = []
+
+
+class UiCatalogResponse(BaseModel):
+    """Response of GET /api/ui-catalog: the active language's labels, without their citations.
+
+    ``locale`` is the BCP 47 tag the frontend gives ``Intl.PluralRules``. A
+    plural label is a map from CLDR category (``one``, ``few``, ``other``...) to
+    text; which categories a locale needs is data, checked per catalog by C3 in
+    frontend/src/lib/i18n/catalogs.test.ts.
+    """
+
+    locale: str
+    messages: dict[str, str | dict[str, str]]

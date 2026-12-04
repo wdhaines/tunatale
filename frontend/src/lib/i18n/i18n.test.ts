@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { en } from "./en";
 import type { MessageKey, PluralMessage } from "./i18n.svelte";
-import { getLocale, registerCatalog, setLocale, t } from "./i18n.svelte";
+import { getLocale, registerCatalog, setLocale, setSwitched, t } from "./i18n.svelte";
 
 const CANCEL = "transcript.cancel" as MessageKey;
 const HOLDS_DAYS = "masteryBands.holdsDays" as MessageKey;
@@ -17,7 +20,10 @@ const slCatalog = {
   "cards.greeting": "Pozdravljen {name}!",
 } as Partial<Record<MessageKey, PluralMessage | string>>;
 
-afterEach(() => setLocale("en"));
+afterEach(() => {
+  setLocale("en");
+  setSwitched(new Set());
+});
 
 describe("t", () => {
   it("resolves a plain key against the English catalog", () => {
@@ -58,6 +64,7 @@ describe("t", () => {
   it("selects Slovene plural forms after registerCatalog + setLocale, and falls back to en for missing keys", () => {
     registerCatalog("sl", slCatalog);
     setLocale("sl");
+    setSwitched("all");
     expect(t("cards.due" as MessageKey, { count: 1 })).toBe("1 karta zapade");
     expect(t("cards.due" as MessageKey, { count: 2 })).toBe("2 kartata zapadeta");
     expect(t("cards.due" as MessageKey, { count: 3 })).toBe("3 karte zapadejo");
@@ -68,18 +75,89 @@ describe("t", () => {
   it("interpolates named params into the message", () => {
     registerCatalog("sl", slCatalog);
     setLocale("sl");
+    setSwitched("all");
     expect(t("cards.greeting" as MessageKey, { name: "Ana" })).toBe("Pozdravljen Ana!");
   });
 
   it("leaves a placeholder verbatim when its param is missing", () => {
     registerCatalog("sl", slCatalog);
     setLocale("sl");
+    setSwitched("all");
     expect(t("cards.greeting" as MessageKey)).toBe("Pozdravljen {name}!");
   });
 
   it("leaves a placeholder verbatim when params is given but lacks that key", () => {
     registerCatalog("sl", slCatalog);
     setLocale("sl");
+    setSwitched("all");
     expect(t("cards.greeting" as MessageKey, { other: "x" })).toBe("Pozdravljen {name}!");
+  });
+});
+
+// design-xqqz2-ui-catalogs-2026-12.md § 3 and checks R1-R4: a target entry shows
+// only when its key is switched, and the plural rule is the language of the
+// message actually resolved. Before this, format() used the global locale even
+// for the English fallback: ceb's CLDR `one` covers 2 and sl's covers 101.
+const PLUGINS = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../../../backend/app/plugins/languages",
+);
+
+function cebMessages(): Partial<Record<MessageKey, PluralMessage | string>> {
+  const raw = JSON.parse(readFileSync(`${PLUGINS}/ceb/data/ui_catalog.json`, "utf-8")) as {
+    messages: Record<string, { text: PluralMessage | string }>;
+  };
+  return Object.fromEntries(Object.entries(raw.messages).map(([k, e]) => [k, e.text]));
+}
+
+describe("per-key switching (xqqz.2)", () => {
+  it("R1: an unswitched English plural keeps English rules under ceb (2 new cards)", () => {
+    registerCatalog("ceb", cebMessages());
+    setLocale("ceb");
+    // A key the ceb catalog lacks: today's format() picked ceb's rule for the English text.
+    expect(t("readOutline.keyPhrases", { count: 2 })).toBe("2 key phrases");
+    // A key it has, not switched: English, by English rules.
+    expect(t("listenPreview.affixNewCards", { count: 2 })).toBe("2 new cards");
+    expect(t("listenPreview.affixNewCards", { count: 1 })).toBe("1 new card");
+  });
+
+  it("R2: an unswitched English plural keeps English rules under sl (101 key phrases)", () => {
+    registerCatalog("sl", slCatalog);
+    setLocale("sl");
+    expect(t("readOutline.keyPhrases", { count: 101 })).toBe("101 key phrases");
+  });
+
+  it("R3: only the switched key shows the target text", () => {
+    registerCatalog("ceb", cebMessages());
+    setLocale("ceb");
+    setSwitched(new Set<MessageKey>(["grade.again"]));
+    expect(t("grade.again")).toBe("Usab");
+    expect([t("grade.hard"), t("grade.good"), t("grade.easy")]).toEqual(["Hard", "Good", "Easy"]);
+  });
+
+  it("R4: with nothing switched every key renders English, catalog registered", () => {
+    const ceb = cebMessages();
+    registerCatalog("ceb", ceb);
+    setLocale("ceb");
+    for (const key of Object.keys(ceb) as MessageKey[]) {
+      const english = en[key];
+      const want = typeof english === "string" ? english : english.other;
+      expect(t(key, { count: 5 }).replace("5", "{count}")).toBe(want);
+    }
+  });
+
+  it("switched 'all' resolves every key the catalog has, and English for the rest", () => {
+    registerCatalog("ceb", cebMessages());
+    setLocale("ceb");
+    setSwitched("all");
+    expect(t("grade.hard")).toBe("Lisod");
+    expect(t(CANCEL)).toBe("Cancel");
+  });
+
+  it("a switched plural takes the target language's rule", () => {
+    registerCatalog("sl", slCatalog);
+    setLocale("sl");
+    setSwitched(new Set(["cards.due" as MessageKey]));
+    expect(t("cards.due" as MessageKey, { count: 101 })).toBe("101 karta zapade");
   });
 });
