@@ -248,3 +248,57 @@ async def test_an_add_time_mint_walks_past_a_drawing_another_card_shows(srs_db, 
     assert holder != card and "image_duplicate_of" not in stored
     # The walk passed the taken drawing itself: no refusal, no second round of model calls.
     assert llm.calls == ["media_terms", "media_sense"]
+
+
+# ── Pre-warm and single-flight (owner, 2026-12-04: no live path pays the first fill) ──
+
+
+@pytest.fixture
+def ffmpeg_calls(tmp_path, monkeypatch):
+    """Count ffmpeg runs with a PATH shim that logs and execs the real binary: no app code is faked."""
+    import shutil
+
+    real = shutil.which("ffmpeg")
+    log = tmp_path / "ffmpeg.log"
+    shim = tmp_path / "shim"
+    shim.mkdir()
+    (shim / "ffmpeg").write_text(f'#!/bin/sh\necho run >> "{log}"\nexec "{real}" "$@"\n')
+    (shim / "ffmpeg").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{shim}:{__import__('os').environ['PATH']}")
+    return lambda: len(log.read_text().splitlines()) if log.exists() else 0
+
+
+def test_the_pre_warm_fills_every_held_drawing_once(srs_db, media_dir):
+    _card(srs_db, "karon", image="lgk_now_72abed19.jpg")
+    _card(srs_db, "vekst", image="lgk_growth_835c13ce.jpg", data=_PICTURES.other_drawing)
+    _card(srs_db, "bilde", image="img_picture_bbbb2222.jpg")
+    assert vocab_media.fill_langeek_fingerprints(srs_db) == 2
+    fps = _fingerprints(srs_db)
+    assert len(fps["lgk_now_72abed19.jpg"]) == 640 and len(fps["lgk_growth_835c13ce.jpg"]) == 640
+    assert fps["img_picture_bbbb2222.jpg"] is None, "a Pixabay photo is never fingerprinted"
+    assert vocab_media.fill_langeek_fingerprints(srs_db) == 0
+
+
+def test_the_pre_warm_reads_the_media_dir_it_is_given(srs_db, media_dir, tmp_path):
+    _card(srs_db, "karon", image="lgk_now_72abed19.jpg")
+    other = tmp_path / "live-media"
+    other.mkdir()
+    (other / "lgk_now_72abed19.jpg").write_bytes(_PICTURES.other_drawing)
+    vocab_media.fill_langeek_fingerprints(srs_db, media_dir=other)
+    from app.cards.media.fingerprint import image_fingerprint
+
+    assert _fingerprints(srs_db)["lgk_now_72abed19.jpg"] == image_fingerprint(_PICTURES.other_drawing)
+
+
+async def test_concurrent_checks_fill_the_held_drawings_once(srs_db, media_dir, ffmpeg_calls):
+    """The pre-stage runs 5 fetches at once; each used to fingerprint every NULL row itself."""
+    import asyncio
+
+    _card(srs_db, "karon", image="lgk_now_72abed19.jpg")
+    _card(srs_db, "vekst", image="lgk_growth_835c13ce.jpg", data=_PICTURES.other_drawing)
+    cards = [_card(srs_db, w) for w in ("a", "b", "c")]
+    candidate = _PICTURES.same_drawing_other_bytes  # rendered before counting starts
+    before = ffmpeg_calls()
+    await asyncio.gather(*(vocab_media.image_owner(srs_db, c, candidate, langeek=True) for c in cards))
+    # 2 held drawings x 2 runs, once; then each of the 3 candidates x 2 runs.
+    assert ffmpeg_calls() - before == 2 * 2 + 3 * 2

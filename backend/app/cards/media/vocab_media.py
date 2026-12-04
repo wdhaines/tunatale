@@ -24,7 +24,9 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
+import threading
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any
 
 import anyio
@@ -138,14 +140,32 @@ def is_langeek(media: Any) -> bool:
     return getattr(media, "image_source", None) == "langeek"
 
 
-def _fingerprint_held(rows: list[tuple[int, int, str, str | None]]) -> dict[int, str]:
-    """Fingerprint the held drawings that have none yet, from their files; ``''`` when unreadable."""
-    filled: dict[int, str] = {}
-    for media_id, _coll, filename, fp in rows:
-        if fp is None:
-            path = _MEDIA_DIR / filename
+#: One fill at a time, process-wide: the pre-stage checks 5 cards at once, and each
+#: used to fingerprint every unfilled drawing itself (review of #492, 2026-12-04).
+_FILL_LOCK = threading.Lock()
+
+
+def fill_langeek_fingerprints(db: Any, *, media_dir: Path | None = None) -> int:
+    """Fingerprint every held LanGeek drawing that has none, from its file; how many were filled.
+
+    The deploy runs it right after the migration that adds the column
+    (``scripts/prewarm_image_fingerprints.py``), so no live path pays the first
+    fill: 1,275 Norwegian drawings cost about a minute and a half of ffmpeg.
+    ``image_owner`` calls it too, for drawings stored since. Single-flight: a
+    caller that waited on another's fill re-reads and finds nothing left to do.
+    An unreadable or missing file is recorded as ``''``, so it is not retried.
+    """
+    root = _MEDIA_DIR if media_dir is None else media_dir
+    with _FILL_LOCK:
+        missing = [(i, f) for i, _coll, f, fp in db.langeek_image_fingerprints(exclude_collocation_id=-1) if fp is None]
+        filled: dict[int, str] = {}
+        for media_id, filename in missing:
+            path = root / filename
             filled[media_id] = (image_fingerprint(path.read_bytes()) if path.is_file() else None) or ""
-    return filled
+        if filled:
+            db.set_media_fingerprints(filled)
+            logger.info("fingerprinted %d held LanGeek drawings", len(filled))
+    return len(filled)
 
 
 async def image_owner(db: Any, coll_id: int, data: bytes, *, langeek: bool) -> int | None:
@@ -158,9 +178,9 @@ async def image_owner(db: Any, coll_id: int, data: bytes, *, langeek: bool) -> i
     Only LanGeek pictures are compared that way, because the threshold was
     measured on its drawings (``fingerprint`` module docstring).
 
-    The held drawings' fingerprints are computed from their files the first time
-    they are needed and kept; ffmpeg runs in a worker thread, so a first pass
-    over a deck's drawings (about a minute for 1,300) never blocks the loop.
+    The deploy fingerprints the held drawings ahead of time
+    (:func:`fill_langeek_fingerprints`); one stored since is filled here, in a
+    worker thread, so ffmpeg never blocks the loop.
     """
     owner = db.image_digest_owner(hashlib.sha256(data).hexdigest(), exclude_collocation_id=coll_id)
     if owner is not None or not langeek:
@@ -168,15 +188,11 @@ async def image_owner(db: Any, coll_id: int, data: bytes, *, langeek: bool) -> i
     held = db.langeek_image_fingerprints(exclude_collocation_id=coll_id)
     if not held:
         return None
-    filled = await anyio.to_thread.run_sync(_fingerprint_held, held)
-    if filled:
-        db.set_media_fingerprints(filled)
-        logger.info("fingerprinted %d held LanGeek drawings", len(filled))
+    if any(fp is None for *_rest, fp in held):
+        await anyio.to_thread.run_sync(fill_langeek_fingerprints, db)
+        held = db.langeek_image_fingerprints(exclude_collocation_id=coll_id)
     mine = await anyio.to_thread.run_sync(image_fingerprint, data)
-    for media_id, coll, _filename, fp in held:
-        if near_copy(mine, filled.get(media_id, fp)):
-            return coll
-    return None
+    return next((coll for _id, coll, _filename, fp in held if near_copy(mine, fp)), None)
 
 
 def taken_by_another(db: Any, coll_id: int) -> Callable[[bytes], Awaitable[bool]]:
