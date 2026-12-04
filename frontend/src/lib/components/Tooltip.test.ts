@@ -1027,7 +1027,7 @@ describe("Tooltip", () => {
       try {
         // jsdom window.innerWidth is 1024; margin 8 → max right edge 1016.
         const { tt } = await openWithRect({ left: 900, right: 1020 });
-        expect(tt.style.transform).toBe("translateX(calc(-50% + -4px))");
+        expect(tt.style.transform).toBe("translateX(calc(-50% - 4px))");
       } finally {
         vi.useRealTimers();
       }
@@ -1048,7 +1048,7 @@ describe("Tooltip", () => {
       try {
         // jsdom window.innerWidth is 1024; margin 8 → max right edge 1016.
         const { tt } = await hoverWithRect({ left: 900, right: 1020 });
-        expect(tt.style.transform).toBe("translateX(calc(-50% + -4px))");
+        expect(tt.style.transform).toBe("translateX(calc(-50% - 4px))");
       } finally {
         vi.useRealTimers();
       }
@@ -1068,7 +1068,7 @@ describe("Tooltip", () => {
       vi.useFakeTimers();
       try {
         const { tt, container } = await hoverWithRect({ left: 900, right: 1020 });
-        expect(tt.style.transform).toBe("translateX(calc(-50% + -4px))");
+        expect(tt.style.transform).toBe("translateX(calc(-50% - 4px))");
 
         await fireEvent.pointerLeave(container.querySelector(".tt-wrap")!);
         await tick();
@@ -1136,7 +1136,10 @@ describe("Tooltip", () => {
       displayed: () => boolean,
     ) {
       tt.getBoundingClientRect = () => {
-        const applied = Number(/\+ (-?[\d.]+)px/.exec(tt.style.transform)?.[1] ?? 0);
+        // jsdom 31 serializes calc() as browsers do: `-50% + -4px` reads back
+        // as `-50% - 4px`, so the sign is the operator, not part of the number.
+        const m = /([+-]) ([\d.]+)px/.exec(tt.style.transform);
+        const applied = m ? Number(m[2]) * (m[1] === "-" ? -1 : 1) : 0;
         const left = displayed() ? natural.left + applied : 0;
         const right = displayed() ? natural.right + applied : 0;
         return {
@@ -1197,13 +1200,13 @@ describe("Tooltip", () => {
 
         await fireEvent.pointerEnter(wrap);
         await tick();
-        expect(tt.style.transform).toBe("translateX(calc(-50% + -4px))");
+        expect(tt.style.transform).toBe("translateX(calc(-50% - 4px))");
 
         await fireEvent.click(wrap);
         await tick();
         expect(wrap.classList.contains("open")).toBe(true);
         // Still clamped: re-measuring an already-shifted popover must not undo it.
-        expect(tt.style.transform).toBe("translateX(calc(-50% + -4px))");
+        expect(tt.style.transform).toBe("translateX(calc(-50% - 4px))");
         expect(tt.getBoundingClientRect().right).toBe(1016);
       } finally {
         vi.useRealTimers();
@@ -1365,7 +1368,10 @@ describe("Tooltip", () => {
       const tt = container.querySelector<HTMLElement>(".tt")!;
       const wrap = container.querySelector<HTMLElement>(".tt-wrap")!;
       tt.getBoundingClientRect = () => {
-        const applied = Number(/\+ (-?[\d.]+)px/.exec(tt.style.transform)?.[1] ?? 0);
+        // jsdom 31 serializes calc() as browsers do: `-50% + -4px` reads back
+        // as `-50% - 4px`, so the sign is the operator, not part of the number.
+        const m = /([+-]) ([\d.]+)px/.exec(tt.style.transform);
+        const applied = m ? Number(m[2]) * (m[1] === "-" ? -1 : 1) : 0;
         const left = natural.left + applied;
         const right = natural.right + applied;
         return {
@@ -1388,7 +1394,7 @@ describe("Tooltip", () => {
       natural = { left: 800, right: 1100 }; // jsdom's 1024px viewport: maxRight 1016
       await fireEvent.click(getByRole("button", { name: /more…/i }));
       await tick();
-      expect(tt.style.transform).toBe("translateX(calc(-50% + -84px))");
+      expect(tt.style.transform).toBe("translateX(calc(-50% - 84px))");
     });
 
     it("clears the flip when the popover is dismissed", async () => {

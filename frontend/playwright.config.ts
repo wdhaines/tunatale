@@ -234,7 +234,15 @@ function frontendServer(i: number) {
 		//
 		// `--strictPort` so a port already in use FAILS instead of silently
 		// serving a different worker's app to this one.
-		command: `SVELTEKIT_OUT_DIR=.svelte-kit-e2e bun run preview -- --port ${port} --strictPort`,
+		//
+		// `--bypass-lock`: Vite 8.4 added a per-project command lock that lets
+		// only ONE `vite preview` run per project, and this config deliberately
+		// runs one per worker over the same build. Without the flag the second
+		// worker's preview dies with "Found another Vite preview process for
+		// this project" and every E2E test fails to start (2026-12-03). The
+		// lock guards against accidental duplicates; ours are intentional, and
+		// `--strictPort` above still catches a real port collision.
+		command: `SVELTEKIT_OUT_DIR=.svelte-kit-e2e bun run preview -- --port ${port} --strictPort --bypass-lock`,
 		url: `http://localhost:${port}`,
 		reuseExistingServer: false,
 		timeout: 30000,

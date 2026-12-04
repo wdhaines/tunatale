@@ -2571,7 +2571,10 @@ export interface components {
     };
     /** Body_put_image_upload_api_srs_items__item_id__image_upload_put */
     Body_put_image_upload_api_srs_items__item_id__image_upload_put: {
-      /** File */
+      /**
+       * File
+       * Format: binary
+       */
       file: string;
     };
     /** BulkDeleteRequest */
