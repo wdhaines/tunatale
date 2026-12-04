@@ -389,6 +389,14 @@ export const en = {
   "rateLimitWidget.model": "Model: {model}",
   "rateLimitWidget.asOfAgo": "As of {seconds}s ago",
   "rateLimitWidget.orgWide": "Limits are org-wide and per-model",
+  "rateLimitWidget.drainsIn": " (drains in {duration})",
+  "rateLimitWidget.resetsIn": " (resets in {duration})",
+  "rateLimitWidget.minutes": "{n}m",
+  "rateLimitWidget.hours": "{n}h",
+  "rateLimitWidget.days": "{n}d",
+  "rateLimitWidget.spend24h":
+    "Last 24h spend: {prompt} prompt, {completion} completion, {reasoning} reasoning tokens",
+  "rateLimitWidget.azureMonth": "Azure TTS: {used} of {limit} characters this month",
 
   // UiPreviewBanner.svelte
   "uiPreview.banner": "Preview: every {language} label",

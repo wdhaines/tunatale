@@ -376,6 +376,73 @@ describe("RateLimitWidget", () => {
     });
   });
 
+  describe("usage counters in the detail title (p1ln)", () => {
+    const titleFor = (overrides: Record<string, unknown>) => {
+      rateLimitStore.set({ ...STATUS_WITH_SNAPSHOT, ...overrides } as typeof STATUS_WITH_SNAPSHOT);
+      const { container } = render(RateLimitWidget);
+      return container.querySelector(".llm-chip")?.getAttribute("title") ?? "";
+    };
+
+    it("shows the Azure TTS month: characters used, the limit, and days to the reset", () => {
+      const title = titleFor({
+        azure_tts_chars_used_month: 123456,
+        azure_tts_month_reset_in_s: 1512000,
+      });
+      expect(title).toContain("Azure TTS: 123.5k of 500.0k characters this month (resets in 18d)");
+    });
+
+    it("shows the last-24h token spend split into prompt, completion and reasoning", () => {
+      const title = titleFor({
+        tokens_prompt_24h: 41200,
+        tokens_completion_24h: 9800,
+        tokens_reasoning_24h: 3100,
+      });
+      expect(title).toContain(
+        "Last 24h spend: 41.2k prompt, 9.8k completion, 3.1k reasoning tokens",
+      );
+    });
+
+    it("leaves the spend line out when the ledger has no split", () => {
+      expect(titleFor({})).not.toContain("Last 24h spend");
+    });
+
+    it("says when the daily token and request buckets drain", () => {
+      const title = titleFor({ tokens_day_reset_in_s: 85700, requests_day_reset_in_s: 1800 });
+      expect(title).toContain("~73 of 200.0k tokens today (drains in 24h)");
+      expect(title).toContain("~3 of 1.0k requests today (drains in 30m)");
+    });
+
+    it("rounds a drain under a minute up to 1m", () => {
+      expect(titleFor({ tokens_day_reset_in_s: 20 })).toContain("tokens today (drains in 1m)");
+    });
+
+    it("omits the drain when the bucket is empty or its time unknown", () => {
+      const title = titleFor({ tokens_day_reset_in_s: 0, requests_day_reset_in_s: null });
+      expect(title).toContain("~73 of 200.0k tokens today ·");
+      expect(title).toContain("~3 of 1.0k requests today ·");
+    });
+
+    it("counts the drain down while the page stays open", async () => {
+      rateLimitStore.set({ ...STATUS_WITH_SNAPSHOT, tokens_day_reset_in_s: 1800 });
+      const { container } = render(RateLimitWidget);
+      await vi.advanceTimersByTimeAsync(600_000);
+      const title = container.querySelector(".llm-chip")?.getAttribute("title") ?? "";
+      expect(title).toContain("tokens today (drains in 20m)");
+    });
+
+    it("shows the Azure month in mock mode too, where the LLM quota is hidden", () => {
+      rateLimitStore.set({
+        ...STATUS_WITH_SNAPSHOT,
+        llm_mode: "mock",
+        azure_tts_chars_used_month: 2500,
+      });
+      const { getByText } = render(RateLimitWidget);
+      const title = getByText("LLM mock").getAttribute("title") ?? "";
+      expect(title).toContain("Mock mode");
+      expect(title).toContain("Azure TTS: 2.5k of 500.0k characters this month (resets in 18d)");
+    });
+  });
+
   describe("snapshot null but status exists", () => {
     beforeEach(() => {
       rateLimitStore.set({
