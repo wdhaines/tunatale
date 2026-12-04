@@ -62,6 +62,21 @@ def _with_also_line(extras: tuple[BackField, ...], line: str) -> tuple[BackField
     return tuple(joined if f is current else f for f in extras)
 
 
+def _without_also_line(extras: tuple[BackField, ...], line: str) -> tuple[BackField, ...]:
+    """*extras* with *line* taken off the Also line (its parts join with "; "); no Also field when none is left."""
+    current = next((f for f in extras if f.label == ALSO_FIELD), None)
+    if current is None:
+        return extras
+    parts = current.html.split("; ")
+    if line not in parts:
+        return extras
+    rest = "; ".join(p for p in parts if p != line)
+    if not rest:
+        return tuple(f for f in extras if f is not current)
+    joined = BackField(ALSO_FIELD, rest, current.tier)
+    return tuple(joined if f is current else f for f in extras)
+
+
 def _live_same_meaning_partner(conn, language_code: str, unit: SyntacticUnit) -> sqlite3.Row | None:
     """The card a new *unit* shares its one meaning with, or None when that is not certain.
 
@@ -276,6 +291,26 @@ class DbCollocationsMixin:
             row = conn.execute("SELECT extras FROM collocations WHERE id = ?", (row_id,)).fetchone()
             extras = deserialize_extras(row["extras"])
             updated = _with_also_line(extras, line)
+            if updated == extras:
+                return False
+            conn.execute(
+                f"UPDATE collocations SET extras = ?, updated_at = datetime('now'), dirty_fields = {_FLAG_ALSO_SQL} "
+                "WHERE id = ?",
+                (serialize_extras(updated), row_id),
+            )
+            self._commit(conn)
+        return True
+
+    def remove_also_line(self, row_id: int, line: str) -> bool:
+        """Take *line* off the card's Also line (the field goes when nothing is left) and
+        flag it for the push, which then writes the shorter line, or an empty field.
+
+        Returns False, writing nothing, when *line* is not one of the line's parts.
+        """
+        with self._get_conn() as conn:
+            row = conn.execute("SELECT extras FROM collocations WHERE id = ?", (row_id,)).fetchone()
+            extras = deserialize_extras(row["extras"])
+            updated = _without_also_line(extras, line)
             if updated == extras:
                 return False
             conn.execute(

@@ -5,7 +5,8 @@ plan (``same_answer_plan/<language>.tsv``, owner-approved 2026-12-02) lists:
 
 - ``word``: one word carded twice. Every card of each other is suspended (never
   deleted: Anki keeps a suspended card's reviews attached), and the kept card
-  names them on its Also line.
+  names them on its Also line, except a spelling the language's converter decides
+  (Cebuano o/u: igsoon is igsuon, owner 2026-12-04), which is no second word.
 - ``meaning``: two words, one meaning. A picture-only production front would have
   two right answers, so each other's PRODUCTION card is suspended, and both notes
   name each other.
@@ -31,6 +32,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from app.languages import get_spelling_key
 from app.models.srs_item import Direction, SRSState
 from app.srs.database import SRSDatabase
 from app.srs.db_collocations import spelled_form
@@ -53,7 +55,7 @@ class PlanRow:
 
 @dataclass(frozen=True)
 class Change:
-    kind: str  # rename | also | suspend | missing
+    kind: str  # rename | also | unalso | suspend | missing
     row_id: int | None
     text: str
     detail: str
@@ -129,6 +131,23 @@ def _rename(db: SRSDatabase, code: str, row: PlanRow) -> list[Change]:
     return [rename, Change("also", old, front, line)]
 
 
+def _word_line(db: SRSDatabase, code: str, kept: int, present: list[tuple[str, int]]) -> list[Change]:
+    """The kept card's Also line for one word carded twice: it names only the spellings
+    that are another word to the learner. One the converter decides (Cebuano's o/u,
+    igsoon/igsuon, owner 2026-12-04) is not named, and the line the first apply
+    wrote naming every other comes off."""
+    key = get_spelling_key(code)
+    unit = db.get_collocation_by_id(kept)[1].syntactic_unit
+    named = [oid for o, oid in present if key is None or key(o) != key(unit.text)]
+    first_apply = f"also: {', '.join(_spelled(db, oid) for _, oid in present)}"
+    line = f"also: {', '.join(_spelled(db, oid) for oid in named)}" if named else ""
+    current = next((f.html for f in unit.extras if f.label == "Also"), "")
+    changes = []
+    if first_apply != line and first_apply in current.split("; "):
+        changes.append(Change("unalso", kept, unit.text, first_apply))
+    return changes + (_also(db, kept, line) if line else [])
+
+
 def _group(db: SRSDatabase, code: str, row: PlanRow) -> list[Change]:
     kept = _find(db, code, row.kept, row.word_class)
     if kept is None:
@@ -138,7 +157,10 @@ def _group(db: SRSDatabase, code: str, row: PlanRow) -> list[Change]:
     present = [oid for _, oid in others if oid is not None]
     if not present:
         return changes
-    changes += _also(db, kept, f"also: {', '.join(_spelled(db, oid) for oid in present)}")
+    if row.kind == "word":
+        changes += _word_line(db, code, kept, [(o, oid) for o, oid in others if oid is not None])
+    else:
+        changes += _also(db, kept, f"also: {', '.join(_spelled(db, oid) for oid in present)}")
     for oid in present:
         if row.kind == "word":
             changes += _suspend(db, oid, (Direction.RECOGNITION, Direction.PRODUCTION))
@@ -165,6 +187,8 @@ def apply_changes(db: SRSDatabase, changes: list[Change]) -> int:
             db.update_collocation_fields(change.row_id, text=change.new_text, translation=unit.translation)
         elif change.kind == "also":
             db.add_also_line(change.row_id, change.detail)
+        elif change.kind == "unalso":
+            db.remove_also_line(change.row_id, change.detail)
         elif change.kind == "suspend":
             db.set_suspended(change.row_id, True, change.direction)
         else:
@@ -199,7 +223,7 @@ def main(argv: list[str] | None = None) -> None:
     changes = plan_changes(db, args.language)
     for change in changes:
         print(change.describe())
-    counts = {kind: sum(c.kind == kind for c in changes) for kind in ("rename", "also", "suspend", "missing")}
+    counts = {kind: sum(c.kind == kind for c in changes) for kind in ("rename", "also", "unalso", "suspend", "missing")}
     print(" ".join(f"{k}={v}" for k, v in counts.items()))
     if not any(c.kind != "missing" for c in changes):
         print("nothing to change")

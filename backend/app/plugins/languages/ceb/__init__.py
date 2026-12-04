@@ -8,6 +8,7 @@ from app.cards.vocab_notetype import ALSO_FIELD, CEBUANO_VOCAB
 from app.languages import LanguageConfig, read_same_meaning, read_spelling_pairs, register
 from app.models.language import NARRATOR_VOICE, Language
 from app.plugins.languages.ceb.a1_morphology import CEBUANO_A1_MORPHOLOGY
+from app.plugins.languages.ceb.handbook_spelling import sound_key, strip_accents
 from app.plugins.languages.ceb.phoneme_plan import create_phoneme_planner
 from app.plugins.languages.ceb.preprocessor import CebuanoPreprocessor
 from app.plugins.languages.ceb.short_forms import short_form_line, short_form_pairs
@@ -25,6 +26,11 @@ def _same_meaning() -> dict[str, tuple[str, ...]]:
 
 
 @cache
+def _spelling_key(word: str) -> str:
+    """The converter decides e/i and o/u (Raisanen rules), so igsoon and igsuon are one word."""
+    return sound_key(strip_accents(word).casefold())
+
+
 def _spelling_variants() -> dict[str, str]:
     """``spelling_variants.tsv`` as variant -> main, casefolded (the card-front guard and matching)."""
     return read_spelling_pairs(_DATA / "spelling_variants.tsv")
@@ -231,6 +237,7 @@ register(
         # Since tunatale-0rlg such a card's front is the long form and the short
         # form has its own line, but a deck may still hold a comma front.
         variant_separator=",",
+        spelling_key_fn=_spelling_key,
         variant_pairs_fn=_spelling_variants,
         spelling_pairs_fn=_spelling_variants,
         same_meaning_fn=_same_meaning,
