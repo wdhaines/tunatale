@@ -5114,7 +5114,7 @@ export const WORKER_COUNT = Number(process.env.E2E_WORKERS ?? 2);
 	const port = 8001 + 2 * i;
 	const frontendPort = 5174 + i;
 	const port = 5174 + i;
-		command: `SVELTEKIT_OUT_DIR=.svelte-kit-e2e bun run preview -- --port ${port} --strictPort`,
+		command: `SVELTEKIT_OUT_DIR=.svelte-kit-e2e bun run preview -- --port ${port} --strictPort --bypass-lock`,
 	// retries: 0 EVERYWHERE, deliberately. This was `process.env.CI ? 2 : 0`,
 	retries: 0,
 		// Was 'on-first-retry', which with retries:0 would capture NOTHING — the
