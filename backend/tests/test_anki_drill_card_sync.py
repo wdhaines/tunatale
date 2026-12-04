@@ -374,6 +374,7 @@ class TestRotation:
         assert (_reps(db, cid), db.count_steps_passed(cid)) == (2, 1)
         note = _note(anki, db, cid)
         assert note["flds"] == _expected(db, cid, step=1) != _expected(db, cid, step=0)
+        assert note["flds"].split("\x1f")[2] == '<span class="tt-step">2 / 4</span>'  # h0q3.81 6a
         assert note["usn"] == -1 and note["sfld"] == note["flds"].split("\x1f")[0]
         assert _col(anki)[0] == scm
         assert _graves(anki) == []

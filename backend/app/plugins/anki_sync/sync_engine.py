@@ -76,16 +76,9 @@ from app.srs.function_words import is_function_word, make_cloze_text, uncloze_te
 from app.srs.grade_undo import drop_snapshot_if_pushed
 from app.srs.lemmatizer import headword_lemma
 from app.srs.lesson_cards import COURSE_SOURCE
+from app.srs.note_assembly import NO_ANSWER_TAKE, drill_note_parts, line_note_parts
 from app.srs.sentence_card import is_sentence_key, sentence_card
-from app.srs.sentence_note import (
-    PICTURE_MEDIA,
-    cloze_numbers_in,
-    cloze_ords,
-    drill_note_fields,
-    drill_source_label,
-    sentence_note_fields,
-    source_label,
-)
+from app.srs.sentence_note import PICTURE_MEDIA, cloze_numbers_in, cloze_ords
 
 # Logger name pinned to "app.anki.sync": BURY_TRACE assertions in
 # tests/test_anki_sync_pull.py (caplog.at_level(..., logger="app.anki.sync"))
@@ -2110,23 +2103,14 @@ class AnkiSync:
     def _sentence_line_fields(
         self, rows: list[tuple[str, SRSItem, int]], cards: list, ords: dict[str, int]
     ) -> tuple[list[str], list[str]]:
-        """A line's note fields, and the media files they reference.
-
-        The takes are the lesson's own, attached to the line's rows as media when
-        the cards were made (never synthesized here: the lesson already paid for
-        them on a metered voice). Any row of the line carries the same takes.
-        """
-        cue_audio = next((a for _, _, c in rows if (a := self._db.get_media_filename(c, "audio_cue"))), None)
-        answer_audio = next((a for _, _, c in rows if (a := self._db.get_sentence_audio_filename(c))), None)
-        if answer_audio is None:
+        """A line's note fields, and the media files they reference (``note_assembly.line_note_parts``)."""
+        parts = line_note_parts(self._db, [c for _, _, c in rows], cards, ords)
+        if NO_ANSWER_TAKE in parts.missing:
             _log.warning(
                 "SENTENCE_CARD_NO_AUDIO key=%s — no lesson take attached; note written with no [sound:]",
                 cards[0].line_key,
             )
-        fields = sentence_note_fields(
-            cards, cue_audio=cue_audio, answer_audio=answer_audio, source=source_label(cards[0]), ords=ords
-        )
-        return fields, [m for m in (cue_audio, answer_audio, cards[0].picture) if m]
+        return parts.fields, parts.media
 
     def _sentence_line_ords(self, rows: list[tuple[str, SRSItem, int]], note_id: int | None) -> dict[str, int] | None:
         """Cloze numbers for a line's rows, or None when a row's card cannot be known (the line is held).
@@ -2220,33 +2204,22 @@ class AnkiSync:
         """
         import app.plugins.anki_sync.sync as sync_mod
 
-        _guid, item, coll_id = row
-        view = drill.view(self._db.count_steps_passed(coll_id))
-        media: dict[str, str] = {}
-        for kind in (view.before_cue_media, view.before_media, view.cue_media, view.answer_media):
-            if kind is None:
-                continue
-            name = self._db.get_media_filename(coll_id, kind)
-            if name is not None and (sync_mod._MEDIA_DIR / name).exists():
-                media[kind] = name
+        parts = drill_note_parts(self._db, row[2], drill, sync_mod._MEDIA_DIR)
+        for kind in parts.missing:
+            if kind == PICTURE_MEDIA:
+                # An exercise's line art (h0q3.84): in the media list, or the note names a file the phone never gets.
+                _log.warning(
+                    "DRILL_CARD_NO_PICTURE key=%s picture=%s — not on disk; written with no picture",
+                    drill.key,
+                    drill.picture,
+                )
             else:
                 _log.warning(
                     "DRILL_CARD_NO_AUDIO key=%s part=%s — no take on disk; written with no [sound:] for it",
                     drill.key,
                     kind,
                 )
-        if view.picture:
-            # An exercise's line art (h0q3.84): in the media list, or the note names a file the phone never gets.
-            if (sync_mod._MEDIA_DIR / view.picture).exists():
-                media[PICTURE_MEDIA] = view.picture
-            else:
-                _log.warning(
-                    "DRILL_CARD_NO_PICTURE key=%s picture=%s — not on disk; written with no picture",
-                    drill.key,
-                    view.picture,
-                )
-        fields = drill_note_fields(view, media=media, source=drill_source_label(drill))
-        return fields, list(media.values()), [0]
+        return parts.fields, parts.media, [0]
 
     def _mint_sentence_line(self, group: str, new_ids: list[int], deck_name: str) -> tuple[int, int, int]:
         """Mint a line's unlinked rows *new_ids* into the line's ONE "TT Sentence" note. Returns (created, linked, skipped).

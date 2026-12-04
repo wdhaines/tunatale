@@ -1,0 +1,348 @@
+{
+ "sha256": "9f076bd7d1ce83a56761deea840b6ad90b09860ad2e05f39131c7731d53cc8b8",
+ "anki": "26.09.5",
+ "cases": [
+  {
+   "name": "opener-picture",
+   "fields": {
+    "Text": "{{c1::Maáyung búntag.}}",
+    "Speaker": "Inday",
+    "CueSpeaker": "",
+    "Cue": "",
+    "CueAudio": "",
+    "AnswerAudio": "[sound:answer.mp3]",
+    "Picture": "<img src=\"wolff1_opener.png\">",
+    "English": "Good morning.",
+    "BlankGlosses": "",
+    "Glosses": "<div class=\"tt-w\">maáyu</div><div class=\"tt-g\">good</div><div class=\"tt-w\">búntag</div><div class=\"tt-g\">morning</div>",
+    "CueMeans": "",
+    "Source": "wolff-1 · line 1"
+   },
+   "ord": 0,
+   "front": "<div class=\"tt-card tt-front\"><div class=\"tt-pic\"><img src=\"wolff1_opener.png\"></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\">Inday</div><div class=\"tt-bubble tt-line\"><span class=\"tt-text\"><span class=\"cloze\" data-cloze=\"Ma&#xE1;yung&#x20;b&#xFA;ntag&#x2E;\" data-ordinal=\"1\">[...]</span></span></div></div></div>",
+   "back": "<div class=\"tt-card tt-back\"><div class=\"tt-pic\"><img src=\"wolff1_opener.png\"></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\">Inday</div><div class=\"tt-bubble tt-line\">[anki:play:a:0]<span class=\"tt-text\"><span class=\"cloze\" data-ordinal=\"1\">Maáyung búntag.</span></span></div></div><div class=\"tt-focus\"></div><div class=\"tt-en\">Good morning.</div><div class=\"tt-folds\"><details class=\"tt-fold\" open><summary>Word by word</summary><div class=\"tt-glosses\"><div class=\"tt-w\">maáyu</div><div class=\"tt-g\">good</div><div class=\"tt-w\">búntag</div><div class=\"tt-g\">morning</div></div><div class=\"tt-source\">wolff-1 · line 1</div></details></div></div>",
+   "front_av": [],
+   "back_av": [
+    "answer.mp3"
+   ]
+  },
+  {
+   "name": "cue-whole-line",
+   "fields": {
+    "Text": "{{c1::Nâa ba si Místir Abáya?}}",
+    "Speaker": "Ínting",
+    "CueSpeaker": "Inday",
+    "Cue": "Únsa may átò?",
+    "CueAudio": "[sound:cue.mp3]",
+    "AnswerAudio": "[sound:answer.mp3]",
+    "Picture": "",
+    "English": "Is Mr. Abaya there?",
+    "BlankGlosses": "",
+    "Glosses": "<div class=\"tt-w\">nâa</div><div class=\"tt-g\">there (near you)</div><div class=\"tt-w\">ba</div><div class=\"tt-g\"><i>question</i> particle</div>",
+    "CueMeans": "<div class=\"tt-glosses\"><div class=\"tt-w\">únsa</div><div class=\"tt-g\">what</div></div><div class=\"tt-en\">What can I do for you?</div>",
+    "Source": "wolff-1 · line 4"
+   },
+   "ord": 0,
+   "front": "<div class=\"tt-card tt-front\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\">Inday</div><div class=\"tt-bubble\">[anki:play:q:0]<span class=\"tt-text\">Únsa may átò?</span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\">Ínting</div><div class=\"tt-bubble tt-line\"><span class=\"tt-text\"><span class=\"cloze\" data-cloze=\"N&#xE2;a&#x20;ba&#x20;si&#x20;M&#xED;stir&#x20;Ab&#xE1;ya&#x3F;\" data-ordinal=\"1\">[...]</span></span></div></div></div>",
+   "back": "<div class=\"tt-card tt-back\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\">Inday</div><div class=\"tt-bubble\">[anki:play:a:0]<span class=\"tt-text\">Únsa may átò?</span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\">Ínting</div><div class=\"tt-bubble tt-line\">[anki:play:a:1]<span class=\"tt-text\"><span class=\"cloze\" data-ordinal=\"1\">Nâa ba si Místir Abáya?</span></span></div></div><div class=\"tt-focus\"></div><div class=\"tt-en\">Is Mr. Abaya there?</div><div class=\"tt-folds\"><details class=\"tt-fold\" open><summary>Word by word</summary><div class=\"tt-glosses\"><div class=\"tt-w\">nâa</div><div class=\"tt-g\">there (near you)</div><div class=\"tt-w\">ba</div><div class=\"tt-g\"><i>question</i> particle</div></div><div class=\"tt-source\">wolff-1 · line 4</div></details><details class=\"tt-fold\"><summary>What Inday said</summary><div class=\"tt-glosses\"><div class=\"tt-w\">únsa</div><div class=\"tt-g\">what</div></div><div class=\"tt-en\">What can I do for you?</div></details></div></div>",
+   "front_av": [
+    "cue.mp3"
+   ],
+   "back_av": [
+    "cue.mp3",
+    "answer.mp3"
+   ]
+  },
+  {
+   "name": "cue-whole-line-nested-blanks",
+   "fields": {
+    "Text": "{{c1::{{c2::Nâa}} {{c3::ba}} si Místir Abáya?}}",
+    "Speaker": "Ínting",
+    "CueSpeaker": "Inday",
+    "Cue": "Únsa may átò?",
+    "CueAudio": "[sound:cue.mp3]",
+    "AnswerAudio": "[sound:answer.mp3]",
+    "Picture": "",
+    "English": "Is Mr. Abaya there?",
+    "BlankGlosses": "<div class=\"tt-bg\" data-c=\"2\"><b>Nâa</b> there (near you)</div><div class=\"tt-bg\" data-c=\"3\"><b>ba</b> yes/no <i>question</i> particle</div>",
+    "Glosses": "<div class=\"tt-w\">nâa</div><div class=\"tt-g\">there (near you)</div><div class=\"tt-w\">ba</div><div class=\"tt-g\"><i>question</i> particle</div>",
+    "CueMeans": "<div class=\"tt-glosses\"><div class=\"tt-w\">únsa</div><div class=\"tt-g\">what</div></div><div class=\"tt-en\">What can I do for you?</div>",
+    "Source": "wolff-1 · line 4"
+   },
+   "ord": 0,
+   "front": "<div class=\"tt-card tt-front\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\">Inday</div><div class=\"tt-bubble\">[anki:play:q:0]<span class=\"tt-text\">Únsa may átò?</span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\">Ínting</div><div class=\"tt-bubble tt-line\"><span class=\"tt-text\"><span class=\"cloze\" data-cloze=\"&lt;span&#x20;class&#x3D;&quot;cloze&#x2D;inactive&quot;&#x20;data&#x2D;ordinal&#x3D;&quot;2&quot;&gt;N&#xE2;a&lt;&#x2F;span&gt;&#x20;&lt;span&#x20;class&#x3D;&quot;cloze&#x2D;inactive&quot;&#x20;data&#x2D;ordinal&#x3D;&quot;3&quot;&gt;ba&lt;&#x2F;span&gt;&#x20;si&#x20;M&#xED;stir&#x20;Ab&#xE1;ya&#x3F;\" data-ordinal=\"1\">[...]</span></span></div></div></div>",
+   "back": "<div class=\"tt-card tt-back\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\">Inday</div><div class=\"tt-bubble\">[anki:play:a:0]<span class=\"tt-text\">Únsa may átò?</span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\">Ínting</div><div class=\"tt-bubble tt-line\">[anki:play:a:1]<span class=\"tt-text\"><span class=\"cloze\" data-ordinal=\"1\"><span class=\"cloze-inactive\" data-ordinal=\"2\">Nâa</span> <span class=\"cloze-inactive\" data-ordinal=\"3\">ba</span> si Místir Abáya?</span></span></div></div><div class=\"tt-focus\"><div class=\"tt-bg\" data-c=\"2\"><b>Nâa</b> there (near you)</div><div class=\"tt-bg\" data-c=\"3\"><b>ba</b> yes/no <i>question</i> particle</div></div><div class=\"tt-en\">Is Mr. Abaya there?</div><div class=\"tt-folds\"><details class=\"tt-fold\" open><summary>Word by word</summary><div class=\"tt-glosses\"><div class=\"tt-w\">nâa</div><div class=\"tt-g\">there (near you)</div><div class=\"tt-w\">ba</div><div class=\"tt-g\"><i>question</i> particle</div></div><div class=\"tt-source\">wolff-1 · line 4</div></details><details class=\"tt-fold\"><summary>What Inday said</summary><div class=\"tt-glosses\"><div class=\"tt-w\">únsa</div><div class=\"tt-g\">what</div></div><div class=\"tt-en\">What can I do for you?</div></details></div></div>",
+   "front_av": [
+    "cue.mp3"
+   ],
+   "back_av": [
+    "cue.mp3",
+    "answer.mp3"
+   ]
+  },
+  {
+   "name": "one-word-blank",
+   "fields": {
+    "Text": "{{c1::{{c2::Nâa}} {{c3::ba}} si Místir Abáya?}}",
+    "Speaker": "Ínting",
+    "CueSpeaker": "Inday",
+    "Cue": "Únsa may átò?",
+    "CueAudio": "[sound:cue.mp3]",
+    "AnswerAudio": "[sound:answer.mp3]",
+    "Picture": "",
+    "English": "Is Mr. Abaya there?",
+    "BlankGlosses": "<div class=\"tt-bg\" data-c=\"2\"><b>Nâa</b> there (near you)</div><div class=\"tt-bg\" data-c=\"3\"><b>ba</b> yes/no <i>question</i> particle</div>",
+    "Glosses": "<div class=\"tt-w\">nâa</div><div class=\"tt-g\">there (near you)</div><div class=\"tt-w\">ba</div><div class=\"tt-g\"><i>question</i> particle</div>",
+    "CueMeans": "<div class=\"tt-glosses\"><div class=\"tt-w\">únsa</div><div class=\"tt-g\">what</div></div><div class=\"tt-en\">What can I do for you?</div>",
+    "Source": "wolff-1 · line 4"
+   },
+   "ord": 1,
+   "front": "<div class=\"tt-card tt-front\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\">Inday</div><div class=\"tt-bubble\">[anki:play:q:0]<span class=\"tt-text\">Únsa may átò?</span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\">Ínting</div><div class=\"tt-bubble tt-line\"><span class=\"tt-text\"><span class=\"cloze-inactive\" data-ordinal=\"1\"><span class=\"cloze\" data-cloze=\"N&#xE2;a\" data-ordinal=\"2\">[...]</span> <span class=\"cloze-inactive\" data-ordinal=\"3\">ba</span> si Místir Abáya?</span></span></div></div></div>",
+   "back": "<div class=\"tt-card tt-back\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\">Inday</div><div class=\"tt-bubble\">[anki:play:a:0]<span class=\"tt-text\">Únsa may átò?</span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\">Ínting</div><div class=\"tt-bubble tt-line\">[anki:play:a:1]<span class=\"tt-text\"><span class=\"cloze-inactive\" data-ordinal=\"1\"><span class=\"cloze\" data-ordinal=\"2\">Nâa</span> <span class=\"cloze-inactive\" data-ordinal=\"3\">ba</span> si Místir Abáya?</span></span></div></div><div class=\"tt-focus\"><div class=\"tt-bg\" data-c=\"2\"><b>Nâa</b> there (near you)</div><div class=\"tt-bg\" data-c=\"3\"><b>ba</b> yes/no <i>question</i> particle</div></div><div class=\"tt-en\">Is Mr. Abaya there?</div><div class=\"tt-folds\"><details class=\"tt-fold\" open><summary>Word by word</summary><div class=\"tt-glosses\"><div class=\"tt-w\">nâa</div><div class=\"tt-g\">there (near you)</div><div class=\"tt-w\">ba</div><div class=\"tt-g\"><i>question</i> particle</div></div><div class=\"tt-source\">wolff-1 · line 4</div></details><details class=\"tt-fold\"><summary>What Inday said</summary><div class=\"tt-glosses\"><div class=\"tt-w\">únsa</div><div class=\"tt-g\">what</div></div><div class=\"tt-en\">What can I do for you?</div></details></div></div>",
+   "front_av": [
+    "cue.mp3"
+   ],
+   "back_av": [
+    "cue.mp3",
+    "answer.mp3"
+   ]
+  },
+  {
+   "name": "second-blank",
+   "fields": {
+    "Text": "{{c1::{{c2::Nâa}} {{c3::ba}} si Místir Abáya?}}",
+    "Speaker": "Ínting",
+    "CueSpeaker": "Inday",
+    "Cue": "Únsa may átò?",
+    "CueAudio": "[sound:cue.mp3]",
+    "AnswerAudio": "[sound:answer.mp3]",
+    "Picture": "",
+    "English": "Is Mr. Abaya there?",
+    "BlankGlosses": "<div class=\"tt-bg\" data-c=\"2\"><b>Nâa</b> there (near you)</div><div class=\"tt-bg\" data-c=\"3\"><b>ba</b> yes/no <i>question</i> particle</div>",
+    "Glosses": "<div class=\"tt-w\">nâa</div><div class=\"tt-g\">there (near you)</div><div class=\"tt-w\">ba</div><div class=\"tt-g\"><i>question</i> particle</div>",
+    "CueMeans": "<div class=\"tt-glosses\"><div class=\"tt-w\">únsa</div><div class=\"tt-g\">what</div></div><div class=\"tt-en\">What can I do for you?</div>",
+    "Source": "wolff-1 · line 4"
+   },
+   "ord": 2,
+   "front": "<div class=\"tt-card tt-front\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\">Inday</div><div class=\"tt-bubble\">[anki:play:q:0]<span class=\"tt-text\">Únsa may átò?</span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\">Ínting</div><div class=\"tt-bubble tt-line\"><span class=\"tt-text\"><span class=\"cloze-inactive\" data-ordinal=\"1\"><span class=\"cloze-inactive\" data-ordinal=\"2\">Nâa</span> <span class=\"cloze\" data-cloze=\"ba\" data-ordinal=\"3\">[...]</span> si Místir Abáya?</span></span></div></div></div>",
+   "back": "<div class=\"tt-card tt-back\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\">Inday</div><div class=\"tt-bubble\">[anki:play:a:0]<span class=\"tt-text\">Únsa may átò?</span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\">Ínting</div><div class=\"tt-bubble tt-line\">[anki:play:a:1]<span class=\"tt-text\"><span class=\"cloze-inactive\" data-ordinal=\"1\"><span class=\"cloze-inactive\" data-ordinal=\"2\">Nâa</span> <span class=\"cloze\" data-ordinal=\"3\">ba</span> si Místir Abáya?</span></span></div></div><div class=\"tt-focus\"><div class=\"tt-bg\" data-c=\"2\"><b>Nâa</b> there (near you)</div><div class=\"tt-bg\" data-c=\"3\"><b>ba</b> yes/no <i>question</i> particle</div></div><div class=\"tt-en\">Is Mr. Abaya there?</div><div class=\"tt-folds\"><details class=\"tt-fold\" open><summary>Word by word</summary><div class=\"tt-glosses\"><div class=\"tt-w\">nâa</div><div class=\"tt-g\">there (near you)</div><div class=\"tt-w\">ba</div><div class=\"tt-g\"><i>question</i> particle</div></div><div class=\"tt-source\">wolff-1 · line 4</div></details><details class=\"tt-fold\"><summary>What Inday said</summary><div class=\"tt-glosses\"><div class=\"tt-w\">únsa</div><div class=\"tt-g\">what</div></div><div class=\"tt-en\">What can I do for you?</div></details></div></div>",
+   "front_av": [
+    "cue.mp3"
+   ],
+   "back_av": [
+    "cue.mp3",
+    "answer.mp3"
+   ]
+  },
+  {
+   "name": "same-speaker",
+   "fields": {
+    "Text": "{{c1::Ania na &lt;ang&gt; sulat.}}",
+    "Speaker": "Inday",
+    "CueSpeaker": "<span class=\"tt-same\">Inday</span>",
+    "Cue": "Kadiyút.",
+    "CueAudio": "",
+    "AnswerAudio": "",
+    "Picture": "",
+    "English": "Here is the letter &amp; the card.",
+    "BlankGlosses": "",
+    "Glosses": "",
+    "CueMeans": "<div class=\"tt-en\">Just a moment.</div>",
+    "Source": "wolff-1 · line 7"
+   },
+   "ord": 0,
+   "front": "<div class=\"tt-card tt-front\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\"><span class=\"tt-same\">Inday</span></div><div class=\"tt-bubble\"><span class=\"tt-text\">Kadiyút.</span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\">Inday</div><div class=\"tt-bubble tt-line\"><span class=\"tt-text\"><span class=\"cloze\" data-cloze=\"Ania&#x20;na&#x20;&amp;lt&#x3B;ang&amp;gt&#x3B;&#x20;sulat&#x2E;\" data-ordinal=\"1\">[...]</span></span></div></div></div>",
+   "back": "<div class=\"tt-card tt-back\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\"><span class=\"tt-same\">Inday</span></div><div class=\"tt-bubble\"><span class=\"tt-text\">Kadiyút.</span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\">Inday</div><div class=\"tt-bubble tt-line\"><span class=\"tt-text\"><span class=\"cloze\" data-ordinal=\"1\">Ania na &lt;ang&gt; sulat.</span></span></div></div><div class=\"tt-focus\"></div><div class=\"tt-en\">Here is the letter &amp; the card.</div><div class=\"tt-folds\"><details class=\"tt-fold\"><summary>What <span class=\"tt-same\">Inday</span> said</summary><div class=\"tt-en\">Just a moment.</div><div class=\"tt-source\">wolff-1 · line 7</div></details></div></div>",
+   "front_av": [],
+   "back_av": []
+  },
+  {
+   "name": "line-no-cue",
+   "fields": {
+    "Text": "{{c1::Muadtu ku sa {{c2::merkádu}}.}}",
+    "Speaker": "Pedro",
+    "CueSpeaker": "",
+    "Cue": "",
+    "CueAudio": "",
+    "AnswerAudio": "[sound:answer.mp3]",
+    "Picture": "",
+    "English": "I'll go to the market.",
+    "BlankGlosses": "<div class=\"tt-bg\" data-c=\"2\"><b>merkádu</b> market</div>",
+    "Glosses": "<div class=\"tt-w\">merkádu</div><div class=\"tt-g\">market</div>",
+    "CueMeans": "",
+    "Source": "wolff-2 · line 3"
+   },
+   "ord": 1,
+   "front": "<div class=\"tt-card tt-front\"><div class=\"tt-turn tt-you\"><div class=\"tt-who\">Pedro</div><div class=\"tt-bubble tt-line\"><span class=\"tt-text\"><span class=\"cloze-inactive\" data-ordinal=\"1\">Muadtu ku sa <span class=\"cloze\" data-cloze=\"merk&#xE1;du\" data-ordinal=\"2\">[...]</span>.</span></span></div></div></div>",
+   "back": "<div class=\"tt-card tt-back\"><div class=\"tt-turn tt-you\"><div class=\"tt-who\">Pedro</div><div class=\"tt-bubble tt-line\">[anki:play:a:0]<span class=\"tt-text\"><span class=\"cloze-inactive\" data-ordinal=\"1\">Muadtu ku sa <span class=\"cloze\" data-ordinal=\"2\">merkádu</span>.</span></span></div></div><div class=\"tt-focus\"><div class=\"tt-bg\" data-c=\"2\"><b>merkádu</b> market</div></div><div class=\"tt-en\">I'll go to the market.</div><div class=\"tt-folds\"><details class=\"tt-fold\" open><summary>Word by word</summary><div class=\"tt-glosses\"><div class=\"tt-w\">merkádu</div><div class=\"tt-g\">market</div></div><div class=\"tt-source\">wolff-2 · line 3</div></details></div></div>",
+   "front_av": [],
+   "back_av": [
+    "answer.mp3"
+   ]
+  },
+  {
+   "name": "substitution-drill",
+   "fields": {
+    "Text": "{{c1::De er her.}}",
+    "Speaker": "",
+    "CueSpeaker": "<span class=\"tt-step\">2 / 3</span>",
+    "Cue": "Hun er her.<div class=\"tt-sub\">+ de</div>",
+    "CueAudio": "[sound:drill_answer_0.mp3][sound:drill_cue_1.mp3]",
+    "AnswerAudio": "[sound:drill_answer_1.mp3]",
+    "Picture": "",
+    "English": "",
+    "BlankGlosses": "",
+    "Glosses": "",
+    "CueMeans": "",
+    "Source": "Wolff 1 practice · drill 1"
+   },
+   "ord": 0,
+   "front": "<div class=\"tt-card tt-front\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\"><span class=\"tt-step\">2 / 3</span></div><div class=\"tt-bubble\">[anki:play:q:0][anki:play:q:1]<span class=\"tt-text\">Hun er her.<div class=\"tt-sub\">+ de</div></span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\"></div><div class=\"tt-bubble tt-line\"><span class=\"tt-text\"><span class=\"cloze\" data-cloze=\"De&#x20;er&#x20;her&#x2E;\" data-ordinal=\"1\">[...]</span></span></div></div></div>",
+   "back": "<div class=\"tt-card tt-back\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\"><span class=\"tt-step\">2 / 3</span></div><div class=\"tt-bubble\">[anki:play:a:0][anki:play:a:1]<span class=\"tt-text\">Hun er her.<div class=\"tt-sub\">+ de</div></span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\"></div><div class=\"tt-bubble tt-line\">[anki:play:a:2]<span class=\"tt-text\"><span class=\"cloze\" data-ordinal=\"1\">De er her.</span></span></div></div><div class=\"tt-focus\"></div><div class=\"tt-en\"></div><div class=\"tt-folds\"></div></div>",
+   "front_av": [
+    "drill_answer_0.mp3",
+    "drill_cue_1.mp3"
+   ],
+   "back_av": [
+    "drill_answer_0.mp3",
+    "drill_cue_1.mp3",
+    "drill_answer_1.mp3"
+   ]
+  },
+  {
+   "name": "transformation-drill",
+   "fields": {
+    "Text": "{{c1::Hvor er hun?}}",
+    "Speaker": "",
+    "CueSpeaker": "<span class=\"tt-step\">2 / 2</span>",
+    "Cue": "Han er der. → Hvor er han?<div class=\"tt-sub\">Hun er her. → ?</div>",
+    "CueAudio": "[sound:drill_cue_0.mp3][sound:drill_answer_0.mp3][sound:drill_cue_1.mp3]",
+    "AnswerAudio": "[sound:drill_answer_1.mp3]",
+    "Picture": "",
+    "English": "",
+    "BlankGlosses": "",
+    "Glosses": "",
+    "CueMeans": "",
+    "Source": "Wolff 1 practice · drill 2"
+   },
+   "ord": 0,
+   "front": "<div class=\"tt-card tt-front\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\"><span class=\"tt-step\">2 / 2</span></div><div class=\"tt-bubble\">[anki:play:q:0][anki:play:q:1][anki:play:q:2]<span class=\"tt-text\">Han er der. → Hvor er han?<div class=\"tt-sub\">Hun er her. → ?</div></span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\"></div><div class=\"tt-bubble tt-line\"><span class=\"tt-text\"><span class=\"cloze\" data-cloze=\"Hvor&#x20;er&#x20;hun&#x3F;\" data-ordinal=\"1\">[...]</span></span></div></div></div>",
+   "back": "<div class=\"tt-card tt-back\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\"><span class=\"tt-step\">2 / 2</span></div><div class=\"tt-bubble\">[anki:play:a:0][anki:play:a:1][anki:play:a:2]<span class=\"tt-text\">Han er der. → Hvor er han?<div class=\"tt-sub\">Hun er her. → ?</div></span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\"></div><div class=\"tt-bubble tt-line\">[anki:play:a:3]<span class=\"tt-text\"><span class=\"cloze\" data-ordinal=\"1\">Hvor er hun?</span></span></div></div><div class=\"tt-focus\"></div><div class=\"tt-en\"></div><div class=\"tt-folds\"></div></div>",
+   "front_av": [
+    "drill_cue_0.mp3",
+    "drill_answer_0.mp3",
+    "drill_cue_1.mp3"
+   ],
+   "back_av": [
+    "drill_cue_0.mp3",
+    "drill_answer_0.mp3",
+    "drill_cue_1.mp3",
+    "drill_answer_1.mp3"
+   ]
+  },
+  {
+   "name": "affix-drill",
+   "fields": {
+    "Text": "{{c1::Moinom ko.}}",
+    "Speaker": "",
+    "CueSpeaker": "<span class=\"tt-step\">1 / 2</span>",
+    "Cue": "Mokaon ko.<div class=\"tt-sub\">+ inom</div>",
+    "CueAudio": "[sound:drill_model.mp3][sound:drill_cue_0.mp3]",
+    "AnswerAudio": "[sound:drill_answer_0.mp3]",
+    "Picture": "",
+    "English": "I'll drink.",
+    "BlankGlosses": "",
+    "Glosses": "",
+    "CueMeans": "",
+    "Source": "Affix drill: mo- / mi-"
+   },
+   "ord": 0,
+   "front": "<div class=\"tt-card tt-front\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\"><span class=\"tt-step\">1 / 2</span></div><div class=\"tt-bubble\">[anki:play:q:0][anki:play:q:1]<span class=\"tt-text\">Mokaon ko.<div class=\"tt-sub\">+ inom</div></span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\"></div><div class=\"tt-bubble tt-line\"><span class=\"tt-text\"><span class=\"cloze\" data-cloze=\"Moinom&#x20;ko&#x2E;\" data-ordinal=\"1\">[...]</span></span></div></div></div>",
+   "back": "<div class=\"tt-card tt-back\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\"><span class=\"tt-step\">1 / 2</span></div><div class=\"tt-bubble\">[anki:play:a:0][anki:play:a:1]<span class=\"tt-text\">Mokaon ko.<div class=\"tt-sub\">+ inom</div></span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\"></div><div class=\"tt-bubble tt-line\">[anki:play:a:2]<span class=\"tt-text\"><span class=\"cloze\" data-ordinal=\"1\">Moinom ko.</span></span></div></div><div class=\"tt-focus\"></div><div class=\"tt-en\">I'll drink.</div><div class=\"tt-folds\"></div></div>",
+   "front_av": [
+    "drill_model.mp3",
+    "drill_cue_0.mp3"
+   ],
+   "back_av": [
+    "drill_model.mp3",
+    "drill_cue_0.mp3",
+    "drill_answer_0.mp3"
+   ]
+  },
+  {
+   "name": "exercise-choices",
+   "fields": {
+    "Text": "<span class=\"tt-fill\">{{c1::Nâa}} siya {{c1::dinhi}}.</span>",
+    "Speaker": "C → A",
+    "CueSpeaker": "<span class=\"tt-step\">1 / 2</span>",
+    "Cue": "<div class=\"tt-choices\"><span>dinhi</span><span>diha</span><span>didto</span></div>",
+    "CueAudio": "",
+    "AnswerAudio": "[sound:drill_answer_0.mp3]",
+    "Picture": "<img class=\"tt-lineart\" src=\"wolff1_p21.png\">",
+    "English": "<div class=\"tt-also\">also diha</div>He is here.<div class=\"tt-where\">Wolff 1 · exercise IV, item 1 · grammar 1 A 2</div>",
+    "BlankGlosses": "",
+    "Glosses": "",
+    "CueMeans": "",
+    "Source": "Wolff 1 · exercise IV"
+   },
+   "ord": 0,
+   "front": "<div class=\"tt-card tt-front\"><div class=\"tt-pic\"><img class=\"tt-lineart\" src=\"wolff1_p21.png\"></div><div class=\"tt-turn tt-them\"><div class=\"tt-who\"><span class=\"tt-step\">1 / 2</span></div><div class=\"tt-bubble\"><span class=\"tt-text\"><div class=\"tt-choices\"><span>dinhi</span><span>diha</span><span>didto</span></div></span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\">C → A</div><div class=\"tt-bubble tt-line\"><span class=\"tt-text\"><span class=\"tt-fill\"><span class=\"cloze\" data-cloze=\"N&#xE2;a\" data-ordinal=\"1\">[...]</span> siya <span class=\"cloze\" data-cloze=\"dinhi\" data-ordinal=\"1\">[...]</span>.</span></span></div></div></div>",
+   "back": "<div class=\"tt-card tt-back\"><div class=\"tt-pic\"><img class=\"tt-lineart\" src=\"wolff1_p21.png\"></div><div class=\"tt-turn tt-them\"><div class=\"tt-who\"><span class=\"tt-step\">1 / 2</span></div><div class=\"tt-bubble\"><span class=\"tt-text\"><div class=\"tt-choices\"><span>dinhi</span><span>diha</span><span>didto</span></div></span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\">C → A</div><div class=\"tt-bubble tt-line\">[anki:play:a:0]<span class=\"tt-text\"><span class=\"tt-fill\"><span class=\"cloze\" data-ordinal=\"1\">Nâa</span> siya <span class=\"cloze\" data-ordinal=\"1\">dinhi</span>.</span></span></div></div><div class=\"tt-focus\"></div><div class=\"tt-en\"><div class=\"tt-also\">also diha</div>He is here.<div class=\"tt-where\">Wolff 1 · exercise IV, item 1 · grammar 1 A 2</div></div><div class=\"tt-folds\"></div></div>",
+   "front_av": [],
+   "back_av": [
+    "drill_answer_0.mp3"
+   ]
+  },
+  {
+   "name": "exercise-question",
+   "fields": {
+    "Text": "<span class=\"tt-fill\">{{c1::Didto}} siya.</span>",
+    "Speaker": "",
+    "CueSpeaker": "<span class=\"tt-step\">2 / 2</span>",
+    "Cue": "<span>Asa si Pedro?</span><div class=\"tt-choices\"><span>dinhi</span><span>diha</span><span>didto</span></div>",
+    "CueAudio": "[sound:drill_cue_1.mp3]",
+    "AnswerAudio": "[sound:drill_answer_1.mp3]",
+    "Picture": "<img class=\"tt-lineart\" src=\"wolff1_p21.png\">",
+    "English": "He's there.<div class=\"tt-where\">Wolff 1 · exercise IV, item 2 · grammar 1 A 2</div>",
+    "BlankGlosses": "",
+    "Glosses": "",
+    "CueMeans": "",
+    "Source": "Wolff 1 · exercise IV"
+   },
+   "ord": 0,
+   "front": "<div class=\"tt-card tt-front\"><div class=\"tt-pic\"><img class=\"tt-lineart\" src=\"wolff1_p21.png\"></div><div class=\"tt-turn tt-them\"><div class=\"tt-who\"><span class=\"tt-step\">2 / 2</span></div><div class=\"tt-bubble\">[anki:play:q:0]<span class=\"tt-text\"><span>Asa si Pedro?</span><div class=\"tt-choices\"><span>dinhi</span><span>diha</span><span>didto</span></div></span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\"></div><div class=\"tt-bubble tt-line\"><span class=\"tt-text\"><span class=\"tt-fill\"><span class=\"cloze\" data-cloze=\"Didto\" data-ordinal=\"1\">[...]</span> siya.</span></span></div></div></div>",
+   "back": "<div class=\"tt-card tt-back\"><div class=\"tt-pic\"><img class=\"tt-lineart\" src=\"wolff1_p21.png\"></div><div class=\"tt-turn tt-them\"><div class=\"tt-who\"><span class=\"tt-step\">2 / 2</span></div><div class=\"tt-bubble\">[anki:play:a:0]<span class=\"tt-text\"><span>Asa si Pedro?</span><div class=\"tt-choices\"><span>dinhi</span><span>diha</span><span>didto</span></div></span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\"></div><div class=\"tt-bubble tt-line\">[anki:play:a:1]<span class=\"tt-text\"><span class=\"tt-fill\"><span class=\"cloze\" data-ordinal=\"1\">Didto</span> siya.</span></span></div></div><div class=\"tt-focus\"></div><div class=\"tt-en\">He's there.<div class=\"tt-where\">Wolff 1 · exercise IV, item 2 · grammar 1 A 2</div></div><div class=\"tt-folds\"></div></div>",
+   "front_av": [
+    "drill_cue_1.mp3"
+   ],
+   "back_av": [
+    "drill_cue_1.mp3",
+    "drill_answer_1.mp3"
+   ]
+  },
+  {
+   "name": "exercise-no-picture",
+   "fields": {
+    "Text": "<span class=\"tt-fill\">{{c1::Nâa}} siya {{c1::dinhi}}.</span>",
+    "Speaker": "C → A",
+    "CueSpeaker": "<span class=\"tt-step\">1 / 2</span>",
+    "Cue": "<div class=\"tt-choices\"><span>dinhi</span><span>diha</span><span>didto</span></div>",
+    "CueAudio": "",
+    "AnswerAudio": "[sound:drill_answer_0.mp3]",
+    "Picture": "",
+    "English": "<div class=\"tt-also\">also diha</div>He is here.<div class=\"tt-where\">Wolff 1 · exercise IV, item 1 · grammar 1 A 2</div>",
+    "BlankGlosses": "",
+    "Glosses": "",
+    "CueMeans": "",
+    "Source": "Wolff 1 · exercise IV"
+   },
+   "ord": 0,
+   "front": "<div class=\"tt-card tt-front\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\"><span class=\"tt-step\">1 / 2</span></div><div class=\"tt-bubble\"><span class=\"tt-text\"><div class=\"tt-choices\"><span>dinhi</span><span>diha</span><span>didto</span></div></span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\">C → A</div><div class=\"tt-bubble tt-line\"><span class=\"tt-text\"><span class=\"tt-fill\"><span class=\"cloze\" data-cloze=\"N&#xE2;a\" data-ordinal=\"1\">[...]</span> siya <span class=\"cloze\" data-cloze=\"dinhi\" data-ordinal=\"1\">[...]</span>.</span></span></div></div></div>",
+   "back": "<div class=\"tt-card tt-back\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\"><span class=\"tt-step\">1 / 2</span></div><div class=\"tt-bubble\"><span class=\"tt-text\"><div class=\"tt-choices\"><span>dinhi</span><span>diha</span><span>didto</span></div></span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\">C → A</div><div class=\"tt-bubble tt-line\">[anki:play:a:0]<span class=\"tt-text\"><span class=\"tt-fill\"><span class=\"cloze\" data-ordinal=\"1\">Nâa</span> siya <span class=\"cloze\" data-ordinal=\"1\">dinhi</span>.</span></span></div></div><div class=\"tt-focus\"></div><div class=\"tt-en\"><div class=\"tt-also\">also diha</div>He is here.<div class=\"tt-where\">Wolff 1 · exercise IV, item 1 · grammar 1 A 2</div></div><div class=\"tt-folds\"></div></div>",
+   "front_av": [],
+   "back_av": [
+    "drill_answer_0.mp3"
+   ]
+  }
+ ]
+}

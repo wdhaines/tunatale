@@ -4839,6 +4839,7 @@ grep -o 'log_step backend "[^"]*" uv run python scripts/[a-z_]*\.py' test.sh | s
 "Media filename case check" -> scripts/check_media_filename_case.py
 "Content surface parity check" -> scripts/check_content_surface_parity.py
 "Response fields read check" -> scripts/check_response_fields_read.py
+"Sentence card template check" -> scripts/dump_sentence_template.py
 "Cebuano lemma roots check" -> scripts/check_cebuano_lemma_roots.py
 ```
 
@@ -4859,6 +4860,7 @@ What each guards:
 | `check_media_filename_case.py` | media rows match on-disk filename case (APFS vs ext4) |
 | `check_content_surface_parity.py` | lessons and review sessions keep the same verbs, held as an explicit verb map rather than a router-vs-router diff |
 | `check_response_fields_read.py` | every API schema field is named in the frontend's code (not its comments, CSS or type declarations), or allowlisted with a reason; matched by name, so a field read for another schema passes |
+| `dump_sentence_template.py --check` | TT's copy of the "TT Sentence" template and CSS (`frontend/src/lib/sentence-card/notetype.json`) is `sentence_notetype.py`'s, and the parity fixture was rendered by Anki from that template, so the Review card draws sentence, drill and exercise cards as Anki does (tunatale-h0q3.81) |
 
 One more check runs after the backend tests rather than among these: the **Walkthrough check**, `uvx showboat@0.6.1 verify docs/walkthrough.md`, which re-runs every block of this document and fails on any output that no longer matches the code (about 50 s; it needs the NST lexicon the backend group builds first). It is not a `scripts/` checker, so the listing above does not show it.
 
