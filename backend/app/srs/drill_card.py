@@ -195,6 +195,7 @@ class DrillView:
     who: str = ""
     where: str = ""  # "Wolff 1 · exercise IV, item 1 · grammar 1 A 2"
     picture: str = ""  # a media file name
+    rotates: bool = True  # False for a question-and-answer step card: one card per step, no step to count
 
 
 @dataclass(frozen=True)
@@ -279,6 +280,7 @@ class DrillCard:
             who=this.who,
             where=self._where(this) if self.exercise else "",
             picture=self.picture,
+            rotates=self.step is None,
         )
 
     def media_kinds(self) -> list[tuple[str, str]]:

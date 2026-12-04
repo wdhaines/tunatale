@@ -115,8 +115,8 @@ class TestReviewPayload:
         assert undone == first["drill"]
         # control: a plain sentence card graded the same way shows the same card
         assert control_first["drill"] is None
-        assert control_second["sentence"] == control_first["sentence"]
-        assert control_second["sentence"] is not None
+        assert control_second["sentence_note"] == control_first["sentence_note"]
+        assert control_second["sentence_note"] is not None
 
     async def test_a_missed_step_comes_back_after_relearning_and_undo_takes_a_pass_back(self):
         """h0q3.73 through the real routes: Again and the relearning it starts keep the step, the next pass moves it."""
@@ -142,7 +142,6 @@ class TestReviewPayload:
         drill_id, _ = _mint_mixed(db)
         async with _client() as c:
             item = await _queue_item(c, drill_id)
-        assert item["sentence"] is None  # a drill row is not a sentence card
         assert item["drill"] == {
             "kind": "substitution",
             "step": 1,
@@ -152,10 +151,6 @@ class TestReviewPayload:
             "english": "",
             "before": "Han er her.",
             "before_cue": None,
-            "cue_audio_url": None,
-            "answer_audio_url": None,
-            "before_audio_url": None,
-            "before_cue_audio_url": None,
             "parts": [],
             "choices": [],
             "also": "",
@@ -165,9 +160,13 @@ class TestReviewPayload:
         }
 
     async def test_each_part_plays_its_own_clip(self):
+        """In the note the Review card draws (h0q3.81): each part's own take, in the order said."""
+        import app.api.srs as srs_mod
+
         db = _install(_mixed_story())
         drill_id, _ = _mint_mixed(db)
         for kind in ("drill_model", "drill_cue_0", "drill_answer_0"):
+            (srs_mod._MEDIA_DIR / f"{kind}.mp3").write_bytes(b"x")
             db.add_media(
                 collocation_id=drill_id,
                 kind=kind,
@@ -178,11 +177,9 @@ class TestReviewPayload:
                 size_bytes=1,
             )
         async with _client() as c:
-            drill = (await _queue_item(c, drill_id))["drill"]
-        assert drill["before_audio_url"] == "/api/srs/media/drill_model.mp3"
-        assert drill["cue_audio_url"] == "/api/srs/media/drill_cue_0.mp3"
-        assert drill["answer_audio_url"] == "/api/srs/media/drill_answer_0.mp3"
-        assert drill["before_cue_audio_url"] is None
+            fields = (await _queue_item(c, drill_id))["sentence_note"]["fields"]
+        assert fields["CueAudio"] == "[sound:drill_model.mp3][sound:drill_cue_0.mp3]"
+        assert fields["AnswerAudio"] == "[sound:drill_answer_0.mp3]"
 
     async def test_a_transformation_payload_carries_its_worked_pair(self):
         story = _drill_story()
@@ -267,7 +264,11 @@ class TestImportMintsDrills(mint_tests.TestImportMints):
             shown = await _listed_drill(c, cid)
         assert (shown["before"], shown["cue"], shown["answer"]) == ("Hán er her.", "hún", "Hún er her.")
         assert shown["english"] == "She is here."
-        assert shown["before_audio_url"] and shown["cue_audio_url"] and shown["answer_audio_url"]
+        assert [db.get_media_filename(cid, k) for k in ("drill_model", "drill_cue_0", "drill_answer_0")] == [
+            "drill_model.mp3",
+            "drill_cue_0.mp3",
+            "drill_answer_0.mp3",
+        ]
         assert db.get_collocation_by_id(cid)[1].guid == guid
         assert _keys(db) == EXPECTED_KEYS
 

@@ -4,12 +4,8 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, fireEvent } from "@testing-library/svelte";
 import DrillCard from "./DrillCard.svelte";
-import {
-  NO_EXERCISE,
-  makeChoiceDrill,
-  makeQuestionDrill,
-  makeSRSItemDetail,
-} from "../../test/factories";
+import fixture from "#lib/sentence-card/anki-render.fixture.json";
+import { makeSRSItemDetail } from "../../test/factories";
 
 describe("DrillCard", () => {
   describe("recognition direction", () => {
@@ -1487,441 +1483,143 @@ describe("DrillCard has no cloze-rewrite control (tunatale-keb0)", () => {
   });
 });
 
-// tunatale-h0q3.42. A sentence card: the line before (target language, its own
-// audio) cues who answers; no English on the front. The back shows the English
-// openly and keeps the glosses and the cue's meaning in closed disclosures.
-describe("sentence card", () => {
-  const sentence = {
-    speaker: "Per",
-    text: "Jeg bor i Oslo.",
-    blank_start: null as number | null,
-    blank_end: null as number | null,
-    blank_gloss_html: "",
-    english: "I live in Oslo.",
-    glosses: [{ word: "bor", gloss_html: "live(s) <i>here</i>" }],
-    picture_url: null as string | null,
-    cue: {
-      speaker: "Kari",
-      text: "Hvor bor du?",
-      english: "Where do you live?",
-      glosses: [{ word: "hvor", gloss_html: "where?" }],
-      audio_url: "/api/srs/media/take_cue.mp3" as string | null,
-    } as null | {
-      speaker: string;
-      text: string;
-      english: string;
-      glosses: { word: string; gloss_html: string }[];
-      audio_url: string | null;
-    },
+// tunatale-h0q3.81. A sentence, drill or exercise card is its "TT Sentence" note, drawn through the
+// notetype's own template (render.test.ts proves that template renders as Anki renders it). These
+// payloads are the parity fixture's, the fields the backend serves for each kind.
+describe("a card drawn from its note (h0q3.81)", () => {
+  const note = (name: string) => {
+    const c = fixture.cases.find((x) => x.name === name)!;
+    return { fields: c.fields, ord: c.ord };
   };
-  const make = (over: Partial<typeof sentence> = {}) =>
+  const make = (name: string) =>
     makeSRSItemDetail({
-      text: "Jeg bor i Oslo.",
-      translation: "I live in Oslo.",
+      text: "Nâa ba si Místir Abáya?",
+      translation: "Is Mr. Abaya there?",
       card_type: "cloze",
-      source_sentence: "{{c1::Jeg bor i Oslo.}}",
-      source_sentence_translation: "",
-      audio_url: "/api/srs/media/take_ans.mp3",
-      sentence: { ...sentence, ...over },
+      source_sentence: "{{c1::Nâa ba si Místir Abáya?}}",
+      audio_url: "/api/srs/media/old-path.mp3",
+      sentence_note: note(name),
     });
+  const show = (name: string, revealed = false) => {
+    const view = render(DrillCard, { item: make(name), direction: "production", onRate: vi.fn() });
+    if (revealed) fireEvent.click(view.getByText("Show"));
+    return view;
+  };
+  const sources = (root: ParentNode) =>
+    [...root.querySelectorAll<HTMLElement>(".replay-button")].map((b) => b.dataset.src);
 
-  it("front: the cue with its own audio, then who answers and the blank; no English", () => {
-    const { container } = render(DrillCard, {
-      item: make(),
-      direction: "production",
-      onRate: vi.fn(),
-    });
-    const prompt = container.querySelector(".prompt")!;
-    expect(prompt.querySelector(".sentence-cue")!.textContent).toContain("Kari");
-    expect(prompt.querySelector(".sentence-cue")!.textContent).toContain("Hvor bor du?");
-    expect(prompt.querySelector("audio")!.getAttribute("src")).toBe("/api/srs/media/take_cue.mp3");
-    expect(prompt.querySelector(".sentence-say")!.textContent!.replace(/\s+/g, " ").trim()).toBe(
-      "Per: [...]",
+  it("front: the notetype's front, no English, and none of the old card's parts", () => {
+    const { container } = show("one-word-blank");
+    const body = container.querySelector(".tt-note .tt-card.tt-front")!;
+    expect(body.querySelector(".tt-them .tt-text")!.textContent).toBe("Únsa may átò?");
+    expect(body.querySelector(".cloze")!.textContent).toBe("[...]");
+    expect(body.querySelector(".tt-you .tt-who")!.textContent).toBe("Ínting");
+    expect(container.textContent).not.toContain("Is Mr. Abaya");
+    expect(container.querySelector(".tt-back")).toBeNull();
+  });
+
+  it("back: the back template replaces the front, so the line shows once and there is no answer block", async () => {
+    const { container, getByText } = show("one-word-blank");
+    await fireEvent.click(getByText("Show"));
+    expect(container.querySelector(".tt-front")).toBeNull();
+    expect(container.querySelectorAll(".tt-line")).toHaveLength(1);
+    expect(container.querySelector(".tt-line .tt-text")!.textContent).toBe(
+      "Nâa ba si Místir Abáya?",
     );
-    for (const english of ["I live", "Where do you", "live(s)", "where?"]) {
-      expect(prompt.textContent).not.toContain(english);
-    }
+    expect(container.querySelector(".tt-en")!.textContent).toBe("Is Mr. Abaya there?");
+    expect(container.querySelector("hr.answer-divider")).toBeNull();
+    expect(container.querySelector(".answer")).toBeNull();
+    expect(container.querySelector(".ratings")).not.toBeNull();
   });
 
-  it("front of a blank card keeps the rest of the sentence", () => {
-    const { container } = render(DrillCard, {
-      item: make({ blank_start: 4, blank_end: 7, blank_gloss_html: "live(s)" }),
-      direction: "production",
-      onRate: vi.fn(),
-    });
-    const say = container.querySelector(".sentence-say")!.textContent!.replace(/\s+/g, " ").trim();
-    expect(say).toBe("Per: Jeg [...] i Oslo.");
+  it("one play button per [sound:], each naming its own file, on both sides", async () => {
+    const { container, getByText } = show("substitution-drill");
+    expect(sources(container)).toEqual([
+      "/api/srs/media/drill_answer_0.mp3",
+      "/api/srs/media/drill_cue_1.mp3",
+    ]);
+    await fireEvent.click(getByText("Show"));
+    expect(sources(container)).toEqual([
+      "/api/srs/media/drill_answer_0.mp3",
+      "/api/srs/media/drill_cue_1.mp3",
+      "/api/srs/media/drill_answer_1.mp3",
+    ]);
   });
 
-  it("the cue's play button replays it, and a refused play is swallowed", async () => {
+  it("the front's clips autoplay in order; the back autoplays the answer", async () => {
+    const { container, getByText } = show("substitution-drill");
+    const audio = () => container.querySelector("audio")!;
+    expect(audio().getAttribute("src")).toBe("/api/srs/media/drill_answer_0.mp3");
+    expect(audio().autoplay).toBe(true);
+    await fireEvent.ended(audio());
+    expect(audio().getAttribute("src")).toBe("/api/srs/media/drill_cue_1.mp3");
+    await fireEvent.ended(audio()); // the last clip: nothing after it
+    expect(audio().getAttribute("src")).toBe("/api/srs/media/drill_cue_1.mp3");
+    await fireEvent.click(getByText("Show"));
+    expect(audio().getAttribute("src")).toBe("/api/srs/media/drill_answer_1.mp3");
+  });
+
+  it("a play button plays its own file; pressed again, the same clip restarts; a refused play is swallowed", async () => {
     const play = vi
       .spyOn(HTMLMediaElement.prototype, "play")
       .mockRejectedValue(new Error("NotAllowedError"));
-    const { getByLabelText } = render(DrillCard, {
-      item: make(),
-      direction: "production",
-      onRate: vi.fn(),
-    });
-    await fireEvent.click(getByLabelText("Play the cue"));
-    expect(play).toHaveBeenCalled();
+    const { container } = show("substitution-drill");
+    const [first, second] = container.querySelectorAll<HTMLElement>(".replay-button");
+    await fireEvent.click(second);
+    const audio = container.querySelector("audio")!;
+    expect(audio.getAttribute("src")).toBe("/api/srs/media/drill_cue_1.mp3");
+    play.mockClear();
+    audio.currentTime = 1;
+    await fireEvent.click(second);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(audio.currentTime).toBe(0);
+    await fireEvent.click(first);
+    expect(container.querySelector("audio")!.getAttribute("src")).toBe(
+      "/api/srs/media/drill_answer_0.mp3",
+    );
+    await fireEvent.click(container.querySelector(".tt-text")!); // not a button: nothing changes
+    expect(container.querySelector("audio")!.getAttribute("src")).toBe(
+      "/api/srs/media/drill_answer_0.mp3",
+    );
     play.mockRestore();
   });
 
-  it("a cue with no take has no play button", () => {
-    const { container, queryByLabelText } = render(DrillCard, {
-      item: make({ cue: { ...sentence.cue!, audio_url: null } }),
-      direction: "production",
-      onRate: vi.fn(),
-    });
-    expect(container.querySelector(".sentence-cue")).not.toBeNull();
-    expect(queryByLabelText("Play the cue")).toBeNull();
-  });
-
-  it("an opener shows its picture where a cue would be", () => {
-    const { container } = render(DrillCard, {
-      item: make({ cue: null, picture_url: "/api/srs/media/door.svg" }),
-      direction: "production",
-      onRate: vi.fn(),
-    });
-    expect(container.querySelector(".sentence-cue")).toBeNull();
-    expect(container.querySelector(".prompt img")!.getAttribute("src")).toBe(
-      "/api/srs/media/door.svg",
-    );
-  });
-
-  it("an opener with neither is just who answers", () => {
-    const { container } = render(DrillCard, {
-      item: make({ cue: null }),
-      direction: "production",
-      onRate: vi.fn(),
-    });
-    expect(container.querySelector(".prompt img")).toBeNull();
-    expect(container.querySelector(".sentence-cue")).toBeNull();
-    expect(container.querySelector(".sentence-say")).not.toBeNull();
-  });
-
-  it("back: a line with no glosses has no empty Word by word", async () => {
-    const { container, getByText } = render(DrillCard, {
-      item: make({ glosses: [] }),
-      direction: "production",
-      onRate: vi.fn(),
-    });
-    await fireEvent.click(getByText("Show"));
-    const answer = container.querySelector(".answer")!;
-    expect(answer.querySelector("details.sentence-words")).toBeNull();
-    expect(answer.querySelector(".answer-text.english")!.textContent).toBe("I live in Oslo.");
-    expect(answer.querySelector("details.sentence-cue-means")).not.toBeNull();
-  });
-
-  it("back: the answer, its English and word by word openly, the cue's meaning closed", async () => {
-    const { container, getByText } = render(DrillCard, {
-      item: make(),
-      direction: "production",
-      onRate: vi.fn(),
-    });
-    await fireEvent.click(getByText("Show"));
-    const answer = container.querySelector(".answer")!;
-    expect(answer.querySelector(".sentence-answer")!.textContent!.replace(/\s+/g, " ").trim()).toBe(
-      "Per: Jeg bor i Oslo.",
-    );
-    expect(answer.querySelector(".answer-text.english")!.textContent).toBe("I live in Oslo.");
-    expect(answer.querySelectorAll(".answer-text.english")).toHaveLength(1);
-    // The owner, 2026-11-26 (h0q3.64): Word by word shows openly; the cue's meaning stays folded.
-    const words = answer.querySelector("details.sentence-words")!;
-    expect(words.hasAttribute("open")).toBe(true);
-    expect(words.querySelector("summary")!.textContent).toBe("Word by word");
-    expect(words.innerHTML).toContain("<b>bor</b> live(s) <i>here</i>");
-    const means = answer.querySelector("details.sentence-cue-means")!;
-    expect(means.hasAttribute("open")).toBe(false);
-    expect(means.textContent).toContain("where?");
-    expect(means.textContent).toContain("Where do you live?");
-    expect(answer.querySelector(".sentence-blank-gloss")).toBeNull();
-    expect(answer.querySelector("audio")!.getAttribute("src")).toBe("/api/srs/media/take_ans.mp3");
-  });
-
-  it("back of a blank card marks the blank and shows its gloss openly", async () => {
-    const { container, getByText } = render(DrillCard, {
-      item: make({ blank_start: 4, blank_end: 7, blank_gloss_html: "live(s) <i>x</i>" }),
-      direction: "production",
-      onRate: vi.fn(),
-    });
-    await fireEvent.click(getByText("Show"));
-    const answer = container.querySelector(".answer")!;
-    expect(answer.querySelector(".sentence-answer mark")!.textContent).toBe("bor");
-    // Svelte leaves an empty comment anchor after {@html}; it is not content.
-    expect(answer.querySelector(".sentence-blank-gloss")!.innerHTML.replace(/<!---->/g, "")).toBe(
-      "<b>bor</b> = live(s) <i>x</i>",
-    );
-  });
-
-  it("back of an opener has no cue disclosure", async () => {
-    const { container, getByText } = render(DrillCard, {
-      item: make({ cue: null }),
-      direction: "production",
-      onRate: vi.fn(),
-    });
-    await fireEvent.click(getByText("Show"));
-    expect(container.querySelector("details.sentence-cue-means")).toBeNull();
-  });
-});
-
-describe("drill card", () => {
-  // The review payload's step view (tunatale-5i1p.4). The row itself is a
-  // whole-line cloze, so without this branch the front was a bare "[...]" and
-  // the back the model sentence (2026-11-15, "Moanhi ko ugma.").
-  const drill = {
-    kind: "substitution" as "substitution" | "transformation" | "true_false" | "question_answer",
-    step: 2,
-    of: 7,
-    cue: "gahapon",
-    answer: "Milakaw ko gahapon.",
-    english: "",
-    before: "Molakaw ko ugma." as string | null,
-    before_cue: null as string | null,
-    cue_audio_url: "/api/srs/media/cue.mp3" as string | null,
-    answer_audio_url: "/api/srs/media/ans.mp3" as string | null,
-    before_audio_url: "/api/srs/media/before.mp3" as string | null,
-    before_cue_audio_url: null as string | null,
-    ...NO_EXERCISE,
-  };
-  const make = (over: Partial<typeof drill> = {}) =>
-    makeSRSItemDetail({
-      text: "Molakaw ko ugma.",
-      translation: "",
-      card_type: "cloze",
-      source_sentence: "{{c1::Molakaw ko ugma.}}",
-      audio_url: null,
-      drill: { ...drill, ...over },
-    });
-  const norm = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ").trim();
-
-  it("front: the step, the sentence before, then the cue; never the answer or a bare blank", () => {
-    const { container } = render(DrillCard, {
-      item: make(),
-      direction: "production",
-      onRate: vi.fn(),
-    });
-    const prompt = container.querySelector(".prompt")!;
-    expect(norm(prompt.querySelector(".drill-step"))).toBe("step 2 of 7");
-    expect(norm(prompt.querySelector(".drill-before"))).toBe("Molakaw ko ugma.");
-    expect(norm(prompt.querySelector(".drill-cue"))).toBe("+ gahapon");
-    expect(prompt.textContent).not.toContain("Milakaw");
-    expect(prompt.textContent).not.toContain("[...]");
-  });
-
-  it("front plays the sentence before, then the cue, and the button replays from the start", async () => {
-    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
-    const { container, getByLabelText } = render(DrillCard, {
-      item: make(),
-      direction: "production",
-      onRate: vi.fn(),
-    });
-    const audio = container.querySelector(".prompt audio") as HTMLAudioElement;
-    expect(audio.getAttribute("src")).toBe("/api/srs/media/before.mp3");
-    expect(audio.hasAttribute("autoplay")).toBe(true);
-    await fireEvent.ended(audio);
-    expect(audio.getAttribute("src")).toBe("/api/srs/media/cue.mp3");
-    await fireEvent.ended(audio);
-    expect(audio.getAttribute("src")).toBe("/api/srs/media/cue.mp3");
-    await fireEvent.click(getByLabelText("Play the cue"));
-    expect(audio.getAttribute("src")).toBe("/api/srs/media/before.mp3");
-    expect(play).toHaveBeenCalled();
-    play.mockRestore();
-  });
-
-  it("a refused replay is swallowed", async () => {
-    const play = vi
-      .spyOn(HTMLMediaElement.prototype, "play")
-      .mockRejectedValue(new Error("NotAllowedError"));
-    const { getByLabelText } = render(DrillCard, {
-      item: make(),
-      direction: "production",
-      onRate: vi.fn(),
-    });
-    await fireEvent.click(getByLabelText("Play the cue"));
-    expect(play).toHaveBeenCalled();
-    play.mockRestore();
-  });
-
-  it("a front with no takes has no audio and no play button", () => {
-    const { container, queryByLabelText } = render(DrillCard, {
-      item: make({ cue_audio_url: null, before_audio_url: null, answer_audio_url: null }),
-      direction: "production",
-      onRate: vi.fn(),
-    });
+  it("a card with no clip on a side has no audio element", () => {
+    const { container } = show("same-speaker");
     expect(container.querySelector("audio")).toBeNull();
-    expect(queryByLabelText("Play the cue")).toBeNull();
+    expect(container.querySelector(".tt-same")!.textContent).toBe("Inday");
   });
 
-  it("a transformation shows its worked pair, then the cue asking for its answer", () => {
+  it("pictures are served by TT", () => {
+    const { container } = show("exercise-choices");
+    expect(container.querySelector("img.tt-lineart")!.getAttribute("src")).toBe(
+      "/api/srs/media/wolff1_p21.png",
+    );
+  });
+
+  it("a drill's step comes from the note: '2 / 3', no step line of TT's own", () => {
+    const { container } = show("substitution-drill");
+    expect(container.querySelector(".tt-them .tt-who")!.textContent).toBe("2 / 3");
+    expect(container.querySelector(".drill-step")).toBeNull();
+  });
+
+  it("Space reveals and then grades Good, as on every card", async () => {
+    const onRate = vi.fn().mockResolvedValue(undefined);
     const { container } = render(DrillCard, {
-      item: make({
-        kind: "transformation",
-        before_cue: "Molakaw ko.",
-        before: "Milakaw ko.",
-        cue: "Mokaon ko.",
-        before_cue_audio_url: "/api/srs/media/pc.mp3",
-      }),
+      item: make("one-word-blank"),
       direction: "production",
-      onRate: vi.fn(),
+      onRate,
     });
-    expect(norm(container.querySelector(".drill-before"))).toBe("Molakaw ko. → Milakaw ko.");
-    expect(norm(container.querySelector(".drill-cue"))).toBe("Mokaon ko. → ?");
-    expect(container.querySelector(".prompt audio")!.getAttribute("src")).toBe(
-      "/api/srs/media/pc.mp3",
-    );
+    await fireEvent.keyDown(window, { key: " " });
+    expect(container.querySelector(".tt-back")).not.toBeNull();
+    await fireEvent.keyDown(window, { key: " " });
+    expect(onRate).toHaveBeenCalledWith("good", expect.any(Number));
   });
 
-  it("a question stands alone", () => {
-    const { container } = render(DrillCard, {
-      item: make({ kind: "question_answer", before: null, cue: "Asa ka?", before_audio_url: null }),
-      direction: "production",
-      onRate: vi.fn(),
-    });
-    expect(container.querySelector(".drill-before")).toBeNull();
-    expect(norm(container.querySelector(".drill-cue"))).toBe("Asa ka?");
-  });
-
-  it("back: the answer with its own take, and English only where the lesson gives one", async () => {
-    const { container, getByRole } = render(DrillCard, {
-      item: make({ english: "I left yesterday." }),
-      direction: "production",
-      onRate: vi.fn(),
-    });
-    await fireEvent.click(getByRole("button", { name: "Show" }));
-    const answer = container.querySelector(".answer")!;
-    expect(norm(answer.querySelector(".drill-answer"))).toBe("Milakaw ko gahapon.");
-    expect(answer.querySelector("audio")!.getAttribute("src")).toBe("/api/srs/media/ans.mp3");
-    expect(answer.textContent).toContain("I left yesterday.");
-    expect(answer.textContent).not.toContain("Molakaw ko ugma.");
-  });
-
-  it("back with no English and no take is just the answer", async () => {
-    const { container, getByRole } = render(DrillCard, {
-      item: make({ answer_audio_url: null }),
-      direction: "production",
-      onRate: vi.fn(),
-    });
-    await fireEvent.click(getByRole("button", { name: "Show" }));
-    const answer = container.querySelector(".answer")!;
-    expect(answer.querySelector("audio")).toBeNull();
-    expect(answer.querySelector(".english")).toBeNull();
-    expect(answer.querySelector(".choice-where")).toBeNull();
-  });
-
-  it("a drill-kind exercise's back says where it is from (review R1, tunatale-h0q3.84)", async () => {
-    const { container, getByRole } = render(DrillCard, {
-      item: make({ kind: "transformation", where: "Bok 2 · exercise VI, item 3" }),
-      direction: "production",
-      onRate: vi.fn(),
-    });
-    await fireEvent.click(getByRole("button", { name: "Show" }));
-    const answer = container.querySelector(".answer")!;
-    expect(norm(answer.querySelector(".choice-where"))).toBe("Bok 2 · exercise VI, item 3");
-    expect(container.querySelector(".prompt")!.textContent).not.toContain("exercise VI");
-  });
-});
-
-describe("choice card (an exercise step, tunatale-h0q3.83)", () => {
-  const make = (drill = makeChoiceDrill()) =>
-    makeSRSItemDetail({
-      text: "Hun er her i dag.",
-      translation: "",
-      card_type: "cloze",
-      source_sentence: "{{c1::Hun}} er {{c1::her}} i dag.",
-      audio_url: null,
-      drill,
-    });
-  const norm = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ").trim();
-  const front = (drill = makeChoiceDrill()) =>
-    render(DrillCard, { item: make(drill), direction: "production", onRate: vi.fn() });
-
-  it("front: the step, the choices in order, then the sentence with a gap element per blank", () => {
-    const { container } = front();
-    const prompt = container.querySelector(".prompt")!;
-    expect(norm(prompt.querySelector(".drill-step"))).toBe("step 1 of 3");
-    expect([...prompt.querySelectorAll(".choices .choice")].map((c) => c.textContent)).toEqual([
-      "han",
-      "hun",
-      "her",
-      "der",
-    ]);
-    const sentence = prompt.querySelector(".choice-sentence")!;
-    expect(sentence.querySelectorAll(".gap")).toHaveLength(2);
-    // The gaps are elements, never underscores or a bracket in the text.
-    expect(norm(sentence)).toBe("er i dag.");
-    expect(sentence.textContent).not.toMatch(/_|\[/);
-  });
-
-  it("front: no hidden word outside the choices, and no English", () => {
-    const { container } = front();
-    const prompt = container.querySelector(".prompt")!;
-    const outsideChoices = [...prompt.childNodes]
-      .filter((n) => !(n instanceof Element && n.classList.contains("choices")))
-      .map((n) => n.textContent)
-      .join(" ");
-    expect(outsideChoices).not.toMatch(/\bHun\b/);
-    expect(outsideChoices).not.toMatch(/\bher\b/);
-    expect(prompt.textContent).not.toContain("She is here today.");
-    expect(prompt.textContent).not.toContain("exercise IV");
-    expect(outsideChoices).not.toMatch(/\bder\b/); // the "also", a back-only word
-  });
-
-  it("front: the picture and who speaks to whom; a fill-in has no audio (its clip says the answer)", () => {
-    const { container, queryByLabelText } = front();
-    const img = container.querySelector(".prompt img.lineart")!;
-    expect(img.getAttribute("src")).toBe("/api/srs/media/ex-picture.png");
-    expect(norm(container.querySelector(".prompt .choice-who"))).toBe("C → A");
-    expect(container.querySelector("audio")).toBeNull();
-    expect(queryByLabelText("Play the cue")).toBeNull();
-  });
-
-  it("front without a picture or a speaker draws neither", () => {
-    const { container } = front(makeChoiceDrill({ picture_url: null, who: "" }));
-    expect(container.querySelector("img")).toBeNull();
-    expect(container.querySelector(".choice-who")).toBeNull();
-  });
-
-  it("a question step shows and plays its question, then the choices and one gap", () => {
-    const { container, getByLabelText } = front(makeQuestionDrill());
-    const prompt = container.querySelector(".prompt")!;
-    expect(norm(prompt.querySelector(".drill-cue"))).toBe("Er han her?");
-    expect(prompt.querySelector("audio")!.getAttribute("src")).toBe("/api/srs/media/ex-cue.mp3");
-    expect(getByLabelText("Play the cue")).toBeTruthy();
-    expect(prompt.querySelectorAll(".choice-sentence .gap")).toHaveLength(1);
-    expect(prompt.textContent).not.toContain("Nei.");
-  });
-
-  it("back: the sentence with the hidden words marked, its audio, also, English, where", async () => {
-    const { container, getByRole } = front();
-    await fireEvent.click(getByRole("button", { name: "Show" }));
-    // The gapped sentence gives way to the marked one.
-    expect(container.querySelector(".prompt .choice-sentence")).toBeNull();
-    const answer = container.querySelector(".answer")!;
-    const said = answer.querySelector(".drill-answer")!;
-    expect(norm(said)).toBe("Hun er her i dag.");
-    expect([...said.querySelectorAll("mark.cloze-answer")].map((m) => m.textContent)).toEqual([
-      "Hun",
-      "her",
-    ]);
-    expect(answer.querySelector("audio")!.getAttribute("src")).toBe("/api/srs/media/ex-answer.mp3");
-    expect(norm(answer.querySelector(".choice-also"))).toBe("also der");
-    expect(norm(answer.querySelector(".answer-text.english"))).toBe("She is here today.");
-    expect(norm(answer.querySelector(".choice-where"))).toBe(
-      "Bok 1 · exercise IV, item 1 · grammar 1 A 2",
-    );
-  });
-
-  it("back with no also, no where, no English and no take is just the marked answer", async () => {
-    const { container, getByRole } = front(
-      makeQuestionDrill({ english: "", answer_audio_url: null }),
-    );
-    await fireEvent.click(getByRole("button", { name: "Show" }));
-    const answer = container.querySelector(".answer")!;
-    expect(norm(answer.querySelector(".drill-answer"))).toBe("Nei.");
-    expect(answer.querySelector("audio")).toBeNull();
-    expect(answer.querySelector(".choice-also")).toBeNull();
-    expect(answer.querySelector(".choice-where")).toBeNull();
-    expect(answer.querySelector(".english")).toBeNull();
+  it("a row whose note cannot be built is drawn as the cloze it is", () => {
+    const item = { ...make("one-word-blank"), sentence_note: null };
+    const { container } = render(DrillCard, { item, direction: "production", onRate: vi.fn() });
+    expect(container.querySelector(".tt-note")).toBeNull();
+    expect(container.querySelector(".prompt .main-text")!.textContent).toBe("[...]");
   });
 });

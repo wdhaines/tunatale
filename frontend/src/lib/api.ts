@@ -562,12 +562,15 @@ export interface SRSItemDetail {
   paradigm?: components["schemas"]["ItemParadigm"] | null;
   /** A focus card's two sides as runs of plain and bold text; null or absent on every other card. */
   focus?: components["schemas"]["ItemFocus"] | null;
-  /** A sentence card's parts (tunatale-h0q3.42): the cue, who answers, the blank, and the back's
-   * glosses; null or absent on every other card. */
-  sentence?: components["schemas"]["ItemSentence"] | null;
+  /** A lesson line's card (tunatale-h0q3.42): its text is the lesson's line, so the Cards page
+   *  offers neither Edit nor the sentence rewrite on it. */
+  lesson_line?: boolean;
   /** A drill card's step view (tunatale-5i1p.4): the step its passed steps ask for.
    * `step` counts from 1. Null or absent on every other card. */
   drill?: components["schemas"]["ItemDrill"] | null;
+  /** The "TT Sentence" note a sentence, drill or exercise card is (tunatale-h0q3.81): its fields by
+   *  name and the card's ord. The Review card renders them through the notetype's own template. */
+  sentence_note?: components["schemas"]["SentenceNote"] | null;
   note?: string;
   // Gender/indefinite article (en/ei/et) — rendered as a display-time prefix on
   // the headword (e.g. "en orden"). Empty for non-nouns / languages without it.

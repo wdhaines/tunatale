@@ -79,7 +79,7 @@ class TestFields:
         assert fields == [
             '<span class="tt-fill">{{c1::Hán}} er {{c1::hér}} nå.</span>',
             "C → A",
-            "",
+            '<span class="tt-step">1 / 3</span>',
             CHOICES,
             "",
             "[sound:a0.mp3]",

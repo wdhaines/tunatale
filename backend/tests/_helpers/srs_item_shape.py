@@ -49,7 +49,7 @@ SRS_ITEM_KEYS = {
     "grammar",
     "paradigm",
     "focus",
-    "sentence",
+    "lesson_line",
     "drill",
     "note",
     "article",
@@ -62,11 +62,11 @@ DIRECTION_WITHOUT_LEFT = DIRECTION_KEYS - {"left"}
 
 # ── Batch 6c: the two queue routes ──────────────────────────────────────────
 #
-# ``srs.py::_queue_item_to_dict`` is ``_item_to_dict``'s output plus exactly two
+# ``srs.py::_queue_item_to_dict`` is ``_item_to_dict``'s output plus exactly three
 # keys, so this composes the hand-written literal above rather than restating 29
 # keys. Still an independent oracle: SRS_ITEM_KEYS is a literal, never
 # ``set(Model.model_fields)``.
-QUEUE_ITEM_KEYS = SRS_ITEM_KEYS | {"direction", "word_audio_url"}
+QUEUE_ITEM_KEYS = SRS_ITEM_KEYS | {"direction", "word_audio_url", "sentence_note"}
 
 # The lesson "Check your work" queue stamps one more key onto every entry AFTER
 # ``_queue_item_to_dict`` returns (``entry["pending_rating"] = rating``) — the

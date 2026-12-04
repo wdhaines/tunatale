@@ -1109,30 +1109,11 @@ describe("cards/+page.svelte", () => {
           english: "",
           before: "Han er her.",
           before_cue: null,
-          cue_audio_url: null,
-          answer_audio_url: null,
-          before_audio_url: null,
-          before_cue_audio_url: null,
           ...NO_EXERCISE,
         },
       },
     ],
-    [
-      "a sentence card",
-      {
-        sentence: {
-          speaker: "Kari",
-          text: "Han er her.",
-          blank_start: null,
-          blank_end: null,
-          blank_gloss_html: "",
-          english: "",
-          glosses: [],
-          picture_url: null,
-          cue: null,
-        },
-      },
-    ],
+    ["a sentence card", { lesson_line: true }],
   ] as [string, Partial<SRSItemDetail>][])(
     "Cloze sentence and Edit are not offered on %s",
     async (_name, over) => {

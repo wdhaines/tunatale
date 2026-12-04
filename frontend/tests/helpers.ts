@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page, type Request } from '@playwright/test';
+import { expect, type APIRequestContext, type Page, type Request } from "@playwright/test";
 
 // Per-worker backend. Playwright evaluates this module inside the worker
 // process, so TEST_PARALLEL_INDEX is set — worker 0 → :8001, worker 1 → :8003.
@@ -7,20 +7,20 @@ import { expect, type APIRequestContext, type Page, type Request } from '@playwr
 export const BACKEND = `http://localhost:${8001 + 2 * Number(process.env.TEST_PARALLEL_INDEX ?? 0)}`;
 
 export async function backendAvailable(request: APIRequestContext): Promise<boolean> {
-	return (await request.get(`${BACKEND}/api/health`)).ok();
+  return (await request.get(`${BACKEND}/api/health`)).ok();
 }
 
 export async function seedSRSItems(
-	request: APIRequestContext,
-	items: Array<{ text: string; translation: string; language_code?: string; word_count?: number }>,
+  request: APIRequestContext,
+  items: Array<{ text: string; translation: string; language_code?: string; word_count?: number }>,
 ): Promise<void> {
-	for (const item of items) {
-		const res = await request.post(`${BACKEND}/api/srs/items`, {
-			data: { language_code: 'sl', word_count: 1, ...item },
-		});
-		if (!res.ok() && res.status() !== 409)
-			throw new Error(`seed failed: ${res.status()} ${await res.text()}`);
-	}
+  for (const item of items) {
+    const res = await request.post(`${BACKEND}/api/srs/items`, {
+      data: { language_code: "sl", word_count: 1, ...item },
+    });
+    if (!res.ok() && res.status() !== 409)
+      throw new Error(`seed failed: ${res.status()} ${await res.text()}`);
+  }
 }
 
 /**
@@ -33,14 +33,14 @@ export async function seedSRSItems(
  * reset where counts matter.
  */
 export async function resetSRSItems(request: APIRequestContext): Promise<void> {
-	const res = await request.get(`${BACKEND}/api/srs/items?limit=10000`);
-	if (!res.ok()) return;
-	const data = await res.json();
-	const ids: number[] = (data.items ?? []).map((i: { id: number }) => i.id);
-	if (ids.length === 0) return;
-	await request.post(`${BACKEND}/api/srs/items/bulk-delete`, {
-		data: { ids },
-	});
+  const res = await request.get(`${BACKEND}/api/srs/items?limit=10000`);
+  if (!res.ok()) return;
+  const data = await res.json();
+  const ids: number[] = (data.items ?? []).map((i: { id: number }) => i.id);
+  if (ids.length === 0) return;
+  await request.post(`${BACKEND}/api/srs/items/bulk-delete`, {
+    data: { ids },
+  });
 }
 
 /**
@@ -49,20 +49,19 @@ export async function resetSRSItems(request: APIRequestContext): Promise<void> {
  * so the e2e.json story cassette hash keeps hitting.
  */
 const SL_DAY_CAPTURE = {
-	day: 1,
-	title: "Kavarna",
-	focus: "ordering coffee",
-	collocations: [
-		"Želim kavo",
-		"Kako kavo imate?",
-		"Kavno pivo, prosim",
-		"Želim vročo kavo",
-		"Koliko stane?",
-		"Ali imate sladko kavo?",
-	],
-	learning_objective: "to order a coffee in a café",
-	story_guidance:
-		"You are a tourist in Ljubljana and you want to order a coffee in a local café",
+  day: 1,
+  title: "Kavarna",
+  focus: "ordering coffee",
+  collocations: [
+    "Želim kavo",
+    "Kako kavo imate?",
+    "Kavno pivo, prosim",
+    "Želim vročo kavo",
+    "Koliko stane?",
+    "Ali imate sladko kavo?",
+  ],
+  learning_objective: "to order a coffee in a café",
+  story_guidance: "You are a tourist in Ljubljana and you want to order a coffee in a local café",
 };
 
 /**
@@ -70,31 +69,31 @@ const SL_DAY_CAPTURE = {
  * No LLM needed — used by seedWithCannedStory for cassette-free seeding.
  */
 export const CANNED_STORY = {
-	title: 'Ordering Coffee',
-	key_phrases: [{ phrase: 'dober dan', translation: 'good day' }],
-	scenes: [
-		{
-			label: 'At the Café',
-			lines: [
-				{ speaker: 'female-1', text: 'Dober dan!', translation: 'Good day!' },
-				{ speaker: 'male-1', text: 'Prosim kavo.', translation: 'A coffee please.' },
-			],
-		},
-	],
-	dialogue_glosses: [{ word: 'kavo', translation: 'coffee' }],
-	morphology_focus: [],
+  title: "Ordering Coffee",
+  key_phrases: [{ phrase: "dober dan", translation: "good day" }],
+  scenes: [
+    {
+      label: "At the Café",
+      lines: [
+        { speaker: "female-1", text: "Dober dan!", translation: "Good day!" },
+        { speaker: "male-1", text: "Prosim kavo.", translation: "A coffee please." },
+      ],
+    },
+  ],
+  dialogue_glosses: [{ word: "kavo", translation: "coffee" }],
+  morphology_focus: [],
 };
 
 /** One curriculum day for an e2e-specific topic (no cassette dependency). */
 function makeDay(topic: string) {
-	return {
-		day: 1,
-		title: 'Day 1',
-		focus: topic,
-		collocations: ['dober dan'],
-		learning_objective: 'greet and order',
-		story_guidance: `Practice ordering ${topic}`,
-	};
+  return {
+    day: 1,
+    title: "Day 1",
+    focus: topic,
+    collocations: ["dober dan"],
+    learning_objective: "greet and order",
+    story_guidance: `Practice ordering ${topic}`,
+  };
 }
 
 /**
@@ -103,54 +102,54 @@ function makeDay(topic: string) {
  * prevent cross-spec data collisions.
  */
 export async function seedWithCannedStory(
-	request: APIRequestContext,
-	topic: string,
+  request: APIRequestContext,
+  topic: string,
 ): Promise<{ curriculumId: string; lessonId: string }> {
-	const currRes = await request.post(`${BACKEND}/api/curriculum/import`, {
-		data: {
-			topic,
-			language_code: 'sl',
-			cefr_level: 'A2',
-			days: [makeDay(topic)],
-		},
-	});
-	if (!currRes.ok())
-		throw new Error(`curriculum import failed: ${currRes.status()} ${await currRes.text()}`);
-	const curriculum = await currRes.json();
+  const currRes = await request.post(`${BACKEND}/api/curriculum/import`, {
+    data: {
+      topic,
+      language_code: "sl",
+      cefr_level: "A2",
+      days: [makeDay(topic)],
+    },
+  });
+  if (!currRes.ok())
+    throw new Error(`curriculum import failed: ${currRes.status()} ${await currRes.text()}`);
+  const curriculum = await currRes.json();
 
-	const impRes = await request.post(`${BACKEND}/api/story/import`, {
-		data: { curriculum_id: curriculum.id, day: 1, story: CANNED_STORY },
-	});
-	if (!impRes.ok())
-		throw new Error(`story import failed: ${impRes.status()} ${await impRes.text()}`);
-	const { id: lessonId } = await impRes.json();
-	return { curriculumId: curriculum.id, lessonId };
+  const impRes = await request.post(`${BACKEND}/api/story/import`, {
+    data: { curriculum_id: curriculum.id, day: 1, story: CANNED_STORY },
+  });
+  if (!impRes.ok())
+    throw new Error(`story import failed: ${impRes.status()} ${await impRes.text()}`);
+  const { id: lessonId } = await impRes.json();
+  return { curriculumId: curriculum.id, lessonId };
 }
 
 export async function seedCurriculumWithLesson(
-	request: APIRequestContext,
-	opts: { topic: string },
+  request: APIRequestContext,
+  opts: { topic: string },
 ): Promise<{ curriculumId: string; lessonId: string }> {
-	const currRes = await request.post(`${BACKEND}/api/curriculum/import`, {
-		data: {
-			topic: opts.topic,
-			language_code: "sl",
-			cefr_level: "A2",
-			days: [SL_DAY_CAPTURE],
-		},
-	});
-	if (!currRes.ok())
-		throw new Error(`curriculum import failed: ${currRes.status()} ${await currRes.text()}`);
-	const curriculum = await currRes.json();
+  const currRes = await request.post(`${BACKEND}/api/curriculum/import`, {
+    data: {
+      topic: opts.topic,
+      language_code: "sl",
+      cefr_level: "A2",
+      days: [SL_DAY_CAPTURE],
+    },
+  });
+  if (!currRes.ok())
+    throw new Error(`curriculum import failed: ${currRes.status()} ${await currRes.text()}`);
+  const curriculum = await currRes.json();
 
-	const storyRes = await request.post(`${BACKEND}/api/story/generate`, {
-		data: { curriculum_id: curriculum.id, day: 1 },
-	});
-	if (!storyRes.ok())
-		throw new Error(`story generate failed: ${storyRes.status()} ${await storyRes.text()}`);
-	const story = await storyRes.json();
+  const storyRes = await request.post(`${BACKEND}/api/story/generate`, {
+    data: { curriculum_id: curriculum.id, day: 1 },
+  });
+  if (!storyRes.ok())
+    throw new Error(`story generate failed: ${storyRes.status()} ${await storyRes.text()}`);
+  const story = await storyRes.json();
 
-	return { curriculumId: curriculum.id, lessonId: story.id };
+  return { curriculumId: curriculum.id, lessonId: story.id };
 }
 
 /**
@@ -168,34 +167,33 @@ export async function seedCurriculumWithLesson(
  * before `track` was called is never counted.
  */
 export function trackApiRequests(page: Page) {
-	let inflight = 0;
-	let lastChange = Date.now();
-	const isApi = (r: Request) =>
-		new URL(r.url()).pathname.startsWith('/api/');
-	page.on('request', (r) => {
-		if (isApi(r)) {
-			inflight++;
-			lastChange = Date.now();
-		}
-	});
-	const settle = (r: Request) => {
-		if (isApi(r)) {
-			inflight--;
-			lastChange = Date.now();
-		}
-	};
-	page.on('requestfinished', settle);
-	page.on('requestfailed', settle);
-	return {
-		/** Resolves once no `/api/` request is pending and none has started or ended for `quietMs`. */
-		async settled(quietMs = 500): Promise<void> {
-			await expect
-				.poll(() => inflight === 0 && Date.now() - lastChange >= quietMs, {
-					message: 'the page\'s own /api/ requests never settled'
-				})
-				.toBe(true);
-		}
-	};
+  let inflight = 0;
+  let lastChange = Date.now();
+  const isApi = (r: Request) => new URL(r.url()).pathname.startsWith("/api/");
+  page.on("request", (r) => {
+    if (isApi(r)) {
+      inflight++;
+      lastChange = Date.now();
+    }
+  });
+  const settle = (r: Request) => {
+    if (isApi(r)) {
+      inflight--;
+      lastChange = Date.now();
+    }
+  };
+  page.on("requestfinished", settle);
+  page.on("requestfailed", settle);
+  return {
+    /** Resolves once no `/api/` request is pending and none has started or ended for `quietMs`. */
+    async settled(quietMs = 500): Promise<void> {
+      await expect
+        .poll(() => inflight === 0 && Date.now() - lastChange >= quietMs, {
+          message: "the page's own /api/ requests never settled",
+        })
+        .toBe(true);
+    },
+  };
 }
 
 /**
@@ -206,18 +204,18 @@ export function trackApiRequests(page: Page) {
  * lesson id from the URL, so it needs no id up front.
  */
 export async function openLessonsOn(
-	page: Page,
-	side: { mode: "read" | "listen"; tab: string } = { mode: "read", tab: "dialogue" },
+  page: Page,
+  side: { mode: "read" | "listen"; tab: string } = { mode: "read", tab: "dialogue" },
 ): Promise<void> {
-	await page.addInitScript((s) => {
-		const m = location.pathname.match(/\/l\/([^/]+)/);
-		if (!m) return;
-		const sides = JSON.parse(localStorage.getItem("lessonSide") || "{}");
-		if (!sides[m[1]]) {
-			sides[m[1]] = s;
-			localStorage.setItem("lessonSide", JSON.stringify(sides));
-		}
-	}, side);
+  await page.addInitScript((s) => {
+    const m = location.pathname.match(/\/l\/([^/]+)/);
+    if (!m) return;
+    const sides = JSON.parse(localStorage.getItem("lessonSide") || "{}");
+    if (!sides[m[1]]) {
+      sides[m[1]] = s;
+      localStorage.setItem("lessonSide", JSON.stringify(sides));
+    }
+  }, side);
 }
 
 /**
@@ -226,46 +224,52 @@ export async function openLessonsOn(
  * sees a lesson URL). Read opens on the Outline tab the first time.
  */
 export async function readDialogue(page: Page): Promise<void> {
-	await page.getByRole("button", { name: "Read", exact: true }).click();
-	await page.getByRole("tab", { name: "Dialogue" }).click();
+  await page.getByRole("button", { name: "Read", exact: true }).click();
+  await page.getByRole("tab", { name: "Dialogue" }).click();
 }
 
 /** A silent mono 8 kHz 8-bit WAV, long enough to seek around in. */
 function silentWav(seconds: number): Buffer {
-	const rate = 8000;
-	const n = rate * seconds;
-	const b = Buffer.alloc(44 + n, 0x80);
-	b.write("RIFF", 0);
-	b.writeUInt32LE(36 + n, 4);
-	b.write("WAVE", 8);
-	b.write("fmt ", 12);
-	b.writeUInt32LE(16, 16);
-	b.writeUInt16LE(1, 20); // PCM
-	b.writeUInt16LE(1, 22); // mono
-	b.writeUInt32LE(rate, 24);
-	b.writeUInt32LE(rate, 28); // byte rate
-	b.writeUInt16LE(1, 32); // block align
-	b.writeUInt16LE(8, 34); // bits
-	b.write("data", 36);
-	b.writeUInt32LE(n, 40);
-	return b;
+  const rate = 8000;
+  const n = rate * seconds;
+  const b = Buffer.alloc(44 + n, 0x80);
+  b.write("RIFF", 0);
+  b.writeUInt32LE(36 + n, 4);
+  b.write("WAVE", 8);
+  b.write("fmt ", 12);
+  b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20); // PCM
+  b.writeUInt16LE(1, 22); // mono
+  b.writeUInt32LE(rate, 24);
+  b.writeUInt32LE(rate, 28); // byte rate
+  b.writeUInt16LE(1, 32); // block align
+  b.writeUInt16LE(8, 34); // bits
+  b.write("data", 36);
+  b.writeUInt32LE(n, 40);
+  return b;
 }
 
 /** Serve a silent recording at *url*, with Range support: Chromium cannot seek in media served whole. */
 export async function serveWav(page: Page, url: string, seconds: number): Promise<void> {
-	const wav = silentWav(seconds);
-	await page.route(url, (route) => {
-		const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers()["range"] ?? "");
-		if (!range) return route.fulfill({ status: 200, contentType: "audio/wav", body: wav, headers: { "Accept-Ranges": "bytes" } });
-		const start = Number(range[1]);
-		const end = range[2] ? Math.min(Number(range[2]), wav.length - 1) : wav.length - 1;
-		return route.fulfill({
-			status: 206,
-			contentType: "audio/wav",
-			body: wav.subarray(start, end + 1),
-			headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes ${start}-${end}/${wav.length}` },
-		});
-	});
+  const wav = silentWav(seconds);
+  await page.route(url, (route) => {
+    const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers()["range"] ?? "");
+    if (!range)
+      return route.fulfill({
+        status: 200,
+        contentType: "audio/wav",
+        body: wav,
+        headers: { "Accept-Ranges": "bytes" },
+      });
+    const start = Number(range[1]);
+    const end = range[2] ? Math.min(Number(range[2]), wav.length - 1) : wav.length - 1;
+    return route.fulfill({
+      status: 206,
+      contentType: "audio/wav",
+      body: wav.subarray(start, end + 1),
+      headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes ${start}-${end}/${wav.length}` },
+    });
+  });
 }
 
 /**
@@ -275,34 +279,44 @@ export async function serveWav(page: Page, url: string, seconds: number): Promis
  * <mark> falls back to when the app sets a background and no colour (qcj3:
  * black on the dark theme's brown, 1.84).
  */
-export async function textContrast(page: Page, selector: string, theme: 'light' | 'dark'): Promise<number[]> {
-	await page.evaluate((t) => {
-		document.documentElement.dataset.theme = t;
-		document.documentElement.style.colorScheme = t;
-	}, theme);
-	return page.locator(selector).evaluateAll((els) => {
-		const rgb = (s: string) => {
-			const m = s.match(/rgba?\(([^)]+)\)/);
-			if (!m) throw new Error(`unparsed colour ${s}`);
-			const [r, g, b, a = '1'] = m[1].split(/[ ,/]+/).filter(Boolean);
-			return { c: [r, g, b].map(Number), a: Number(a) };
-		};
-		const lum = ([r, g, b]: number[]) => {
-			const lin = (v: number) => {
-				const x = v / 255;
-				return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-			};
-			return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-		};
-		return els.map((el) => {
-			let bgEl: Element | null = el;
-			let bg = rgb(getComputedStyle(el).backgroundColor);
-			while (bg.a === 0 && bgEl.parentElement) {
-				bgEl = bgEl.parentElement;
-				bg = rgb(getComputedStyle(bgEl).backgroundColor);
-			}
-			const [l1, l2] = [lum(rgb(getComputedStyle(el).color).c), lum(bg.c)].sort((x, y) => y - x);
-			return (l1 + 0.05) / (l2 + 0.05);
-		});
-	});
+export async function textContrast(
+  page: Page,
+  selector: string,
+  theme: "light" | "dark",
+): Promise<number[]> {
+  await page.evaluate((t) => {
+    document.documentElement.dataset.theme = t;
+    document.documentElement.style.colorScheme = t;
+  }, theme);
+  return page.locator(selector).evaluateAll((els) => {
+    const rgb = (s: string) => {
+      // color-mix() computes to color(srgb r g b / a), channels 0..1 (the TT Sentence card's bubble).
+      const srgb = s.match(/color\(srgb ([^)]+)\)/);
+      if (srgb) {
+        const [r, g, b, a = "1"] = srgb[1].split(/[ /]+/).filter(Boolean);
+        return { c: [r, g, b].map((v) => Number(v) * 255), a: Number(a) };
+      }
+      const m = s.match(/rgba?\(([^)]+)\)/);
+      if (!m) throw new Error(`unparsed colour ${s}`);
+      const [r, g, b, a = "1"] = m[1].split(/[ ,/]+/).filter(Boolean);
+      return { c: [r, g, b].map(Number), a: Number(a) };
+    };
+    const lum = ([r, g, b]: number[]) => {
+      const lin = (v: number) => {
+        const x = v / 255;
+        return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    };
+    return els.map((el) => {
+      let bgEl: Element | null = el;
+      let bg = rgb(getComputedStyle(el).backgroundColor);
+      while (bg.a === 0 && bgEl.parentElement) {
+        bgEl = bgEl.parentElement;
+        bg = rgb(getComputedStyle(bgEl).backgroundColor);
+      }
+      const [l1, l2] = [lum(rgb(getComputedStyle(el).color).c), lum(bg.c)].sort((x, y) => y - x);
+      return (l1 + 0.05) / (l2 + 0.05);
+    });
+  });
 }

@@ -205,6 +205,17 @@ def drill_source_label(card: DrillCard) -> str:
     return f"{title[:1].upper()}{title[1:]} · drill {card.drill}"
 
 
+def _step_label(view: DrillView) -> str:
+    """A rotating card's place in its steps, ``4 / 16``, for ``CueSpeaker`` (h0q3.81).
+
+    Drills and exercises have no cue speaker, so the template's label above the cue
+    is free, and both apps draw it from the note. No English word: card fronts
+    never show English, and a bare count needs no translation. A question-and-answer
+    step card has no step to count.
+    """
+    return f'<span class="tt-step">{view.step + 1} / {view.of}</span>' if view.rotates else ""
+
+
 def drill_note_fields(view: DrillView, *, media: dict[str, str], source: str) -> list[str]:
     """A drill card's note fields in ``FIELD_NAMES`` order, for the step *view* shows (tunatale-5i1p.5).
 
@@ -215,7 +226,7 @@ def drill_note_fields(view: DrillView, *, media: dict[str, str], source: str) ->
     ``AnswerAudio`` the answer. *media* maps a part's media kind (``view.*_media``)
     to its file; a part missing from it has no ``[sound:]``. English only where the
     lesson gives the step one, then where an exercise's item is from. No speaker: the
-    bubbles show none. A ``choice`` step (an exercise's) is ``_choice_note_fields``.
+    bubbles show none; ``CueSpeaker`` carries the step count instead (``_step_label``). A ``choice`` step (an exercise's) is ``_choice_note_fields``.
     """
     if view.kind == CHOICE:
         return _choice_note_fields(view, media=media, source=source)
@@ -233,7 +244,7 @@ def drill_note_fields(view: DrillView, *, media: dict[str, str], source: str) ->
     return [
         f"{{{{c{WHOLE_ORD}::{_esc(view.answer)}}}}}",
         "",
-        "",
+        _step_label(view),
         cue,
         cue_audio,
         _sound(media.get(view.answer_media)),
@@ -260,7 +271,8 @@ def _choice_note_fields(view: DrillView, *, media: dict[str, str], source: str) 
     question (a fill-in's sentence would say its answer). ``Speaker`` is who speaks
     to whom, ``Picture`` the line art when *media* has it (``PICTURE_MEDIA``: on
     disk, so it travels with the note), ``English`` the Key's second answer, the
-    English and where the item is from. Cloze syntax in any text is refused.
+    English and where the item is from, ``CueSpeaker`` the step count. Cloze
+    syntax in any text is refused.
     """
     texts = (
         [p.text for p in view.parts] + list(view.choices) + [view.cue, view.also, view.who, view.english, view.where]
@@ -280,7 +292,7 @@ def _choice_note_fields(view: DrillView, *, media: dict[str, str], source: str) 
     return [
         f'<span class="tt-fill">{fill}</span>',
         _esc(view.who),
-        "",
+        _step_label(view),
         question + choices,
         _sound(media.get(view.cue_media)) if view.cue_media else "",
         _sound(media.get(view.answer_media)),

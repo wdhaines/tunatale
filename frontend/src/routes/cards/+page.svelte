@@ -368,10 +368,10 @@
 									<button role="menuitem" onclick={() => { closeMenu(); imageEditItem = item; }}>{t('cards.changeImage')}</button>
 									<!-- A lesson card's row is a cloze too, but its text is the lesson's line:
 									     neither the sentence rewrite nor Edit is offered on it. -->
-									{#if item.card_type === 'cloze' && !item.sentence && !item.drill}
+									{#if item.card_type === 'cloze' && !item.lesson_line && !item.drill}
 										<button role="menuitem" onclick={() => { closeMenu(); clozeEditItem = item; }}>{t('cards.clozeSentence')}</button>
 									{/if}
-									{#if !item.sentence && !item.drill}
+									{#if !item.lesson_line && !item.drill}
 										<button role="menuitem" onclick={() => startEdit(item)}>{t('cards.edit')}</button>
 									{/if}
 									<button role="menuitem" onclick={() => { closeMenu(); resetItem(item.id); }}>{t('cards.reset')}</button>

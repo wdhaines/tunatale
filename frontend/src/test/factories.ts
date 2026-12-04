@@ -243,10 +243,6 @@ export function makeChoiceDrill(overrides: Partial<ItemDrill> = {}): ItemDrill {
     english: "She is here today.",
     before: null,
     before_cue: null,
-    cue_audio_url: null,
-    answer_audio_url: "/api/srs/media/ex-answer.mp3",
-    before_audio_url: null,
-    before_cue_audio_url: null,
     parts: [
       { text: "Hun", hidden: true },
       { text: " er ", hidden: false },
@@ -267,7 +263,6 @@ export function makeQuestionDrill(overrides: Partial<ItemDrill> = {}): ItemDrill
   return makeChoiceDrill({
     step: 2,
     cue: "Er han her?",
-    cue_audio_url: "/api/srs/media/ex-cue.mp3",
     answer: "Nei.",
     english: "Is he here? No.",
     parts: [{ text: "Nei.", hidden: true }],

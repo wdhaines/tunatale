@@ -2260,7 +2260,7 @@
         "type": "object"
       },
       "ItemDrill": {
-        "description": "A drill card's step view (tunatale-5i1p.4): the step its review count asks for.\n\nBuilt per request from the card's ``reps`` (``step = reps mod of``), so a\ncard graded Again comes back on its next step. The front is ``before_cue``\nand ``before`` (the worked pair, or the sentence before; either may be\nabsent), then ``cue``; the back is ``answer``, and ``english`` where the\nlesson gives one (\"\" otherwise). ``step`` counts from 1, as the page says\nit: \"step 2 of 16\". Each part's audio is the lesson's own take, or None.\n\nAn exercise card (tunatale-h0q3.45) adds what its front and back draw: a ``choice``\nstep's ``choices`` and its answer split into ``parts`` (the blanks ``hidden``);\n``cue`` is \"\" for a fill-in, whose sentence would say the answer. ``also`` is a\nsecond answer the book accepts, ``who`` who speaks to whom, ``where`` the book's\nplace for the step, ``picture_url`` the exercise's picture. A drill carries them\nempty.",
+        "description": "A drill card's step view (tunatale-5i1p.4): the step its review count asks for.\n\nBuilt per request from the card's ``reps`` (``step = reps mod of``), so a\ncard graded Again comes back on its next step. The front is ``before_cue``\nand ``before`` (the worked pair, or the sentence before; either may be\nabsent), then ``cue``; the back is ``answer``, and ``english`` where the\nlesson gives one (\"\" otherwise). ``step`` counts from 1, as the page says\nit: \"step 2 of 16\". The Review card draws the step from ``sentence_note``\n(h0q3.81); the Grade page's \"Say it\" list reads this.\n\nAn exercise card (tunatale-h0q3.45) adds what its front and back draw: a ``choice``\nstep's ``choices`` and its answer split into ``parts`` (the blanks ``hidden``);\n``cue`` is \"\" for a fill-in, whose sentence would say the answer. ``also`` is a\nsecond answer the book accepts, ``who`` who speaks to whom, ``where`` the book's\nplace for the step, ``picture_url`` the exercise's picture. A drill carries them\nempty.",
         "properties": {
           "also": {
             "title": "Also",
@@ -2269,17 +2269,6 @@
           "answer": {
             "title": "Answer",
             "type": "string"
-          },
-          "answer_audio_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Answer Audio Url"
           },
           "before": {
             "anyOf": [
@@ -2292,17 +2281,6 @@
             ],
             "title": "Before"
           },
-          "before_audio_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Before Audio Url"
-          },
           "before_cue": {
             "anyOf": [
               {
@@ -2314,17 +2292,6 @@
             ],
             "title": "Before Cue"
           },
-          "before_cue_audio_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Before Cue Audio Url"
-          },
           "choices": {
             "items": {
               "type": "string"
@@ -2335,17 +2302,6 @@
           "cue": {
             "title": "Cue",
             "type": "string"
-          },
-          "cue_audio_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cue Audio Url"
           },
           "english": {
             "title": "English",
@@ -2406,10 +2362,6 @@
           "english",
           "before",
           "before_cue",
-          "cue_audio_url",
-          "answer_audio_url",
-          "before_audio_url",
-          "before_cue_audio_url",
           "parts",
           "choices",
           "also",
@@ -2494,90 +2446,6 @@
           "cells"
         ],
         "title": "ItemParadigm",
-        "type": "object"
-      },
-      "ItemSentence": {
-        "description": "A sentence card's parts (tunatale-h0q3.42), read from the row's ``card_data``.\n\nThe front is the cue (target language, with its own audio) and who answers,\nwith the sentence, or the span ``blank_start``-``blank_end`` of it, left to\nsay. No English on the front: ``english`` and both gloss lists are the back.",
-        "properties": {
-          "blank_end": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Blank End"
-          },
-          "blank_gloss_html": {
-            "title": "Blank Gloss Html",
-            "type": "string"
-          },
-          "blank_start": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Blank Start"
-          },
-          "cue": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SentenceCueModel"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "english": {
-            "title": "English",
-            "type": "string"
-          },
-          "glosses": {
-            "items": {
-              "$ref": "#/components/schemas/SentenceGloss"
-            },
-            "title": "Glosses",
-            "type": "array"
-          },
-          "picture_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Picture Url"
-          },
-          "speaker": {
-            "title": "Speaker",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "speaker",
-          "text",
-          "blank_start",
-          "blank_end",
-          "blank_gloss_html",
-          "english",
-          "glosses",
-          "picture_url",
-          "cue"
-        ],
-        "title": "ItemSentence",
         "type": "object"
       },
       "LangeekCandidatesResponse": {
@@ -3041,6 +2909,11 @@
             ],
             "title": "Last Review"
           },
+          "lesson_line": {
+            "default": false,
+            "title": "Lesson Line",
+            "type": "boolean"
+          },
           "note": {
             "title": "Note",
             "type": "string"
@@ -3067,10 +2940,10 @@
             "title": "Reps",
             "type": "integer"
           },
-          "sentence": {
+          "sentence_note": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ItemSentence"
+                "$ref": "#/components/schemas/SentenceNote"
               },
               {
                 "type": "null"
@@ -3146,6 +3019,7 @@
           "context_sentence",
           "direction",
           "word_audio_url",
+          "sentence_note",
           "pending_rating"
         ],
         "title": "LessonQueueItemResponse",
@@ -4528,7 +4402,7 @@
         "type": "object"
       },
       "QueueItemResponse": {
-        "description": "One served card: the 28 ``_item_to_dict`` keys + the 2 queue-only keys.\n\nThe 7 flat per-direction keys inherited from SrsItemResponse are overwritten\nby ``_queue_item_to_dict`` with the *queued* direction's values, so their\ntypes are unchanged \u2014 only their provenance is.",
+        "description": "One served card: the 28 ``_item_to_dict`` keys + the 3 queue-only keys.\n\nThe 7 flat per-direction keys inherited from SrsItemResponse are overwritten\nby ``_queue_item_to_dict`` with the *queued* direction's values, so their\ntypes are unchanged \u2014 only their provenance is.",
         "properties": {
           "anki_note_id": {
             "anyOf": [
@@ -4662,6 +4536,11 @@
             ],
             "title": "Last Review"
           },
+          "lesson_line": {
+            "default": false,
+            "title": "Lesson Line",
+            "type": "boolean"
+          },
           "note": {
             "title": "Note",
             "type": "string"
@@ -4684,10 +4563,10 @@
             "title": "Reps",
             "type": "integer"
           },
-          "sentence": {
+          "sentence_note": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ItemSentence"
+                "$ref": "#/components/schemas/SentenceNote"
               },
               {
                 "type": "null"
@@ -4762,7 +4641,8 @@
           "pos",
           "context_sentence",
           "direction",
-          "word_audio_url"
+          "word_audio_url",
+          "sentence_note"
         ],
         "title": "QueueItemResponse",
         "type": "object"
@@ -5691,49 +5571,6 @@
         "title": "SectionSelection",
         "type": "object"
       },
-      "SentenceCueModel": {
-        "properties": {
-          "audio_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Audio Url"
-          },
-          "english": {
-            "title": "English",
-            "type": "string"
-          },
-          "glosses": {
-            "items": {
-              "$ref": "#/components/schemas/SentenceGloss"
-            },
-            "title": "Glosses",
-            "type": "array"
-          },
-          "speaker": {
-            "title": "Speaker",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "speaker",
-          "text",
-          "english",
-          "glosses",
-          "audio_url"
-        ],
-        "title": "SentenceCueModel",
-        "type": "object"
-      },
       "SentenceEdit": {
         "description": "One line's changes in a Save (``sentence_mining.plan_line_edits``): spans as ``[start, end]``, or ``\"whole\"``.\n\n``confirm`` lets a reviewed card go (its history goes at the next sync).",
         "properties": {
@@ -5803,24 +5640,6 @@
           "line_key"
         ],
         "title": "SentenceEdit",
-        "type": "object"
-      },
-      "SentenceGloss": {
-        "properties": {
-          "gloss_html": {
-            "title": "Gloss Html",
-            "type": "string"
-          },
-          "word": {
-            "title": "Word",
-            "type": "string"
-          }
-        },
-        "required": [
-          "word",
-          "gloss_html"
-        ],
-        "title": "SentenceGloss",
         "type": "object"
       },
       "SentenceLine": {
@@ -6037,6 +5856,28 @@
         "title": "SentenceLinesSaveResponse",
         "type": "object"
       },
+      "SentenceNote": {
+        "description": "The \"TT Sentence\" note a sentence, drill or exercise card is (tunatale-h0q3.81).\n\n``fields`` by notetype field name, built by the same assembly sync writes the\nnote with (``app.srs.note_assembly``); ``ord`` is the card's (its cloze number\n- 1). The Review card renders them through the notetype's own template, so it\ndraws what Anki draws. Media are bare file names, as in the note.",
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "object"
+          },
+          "ord": {
+            "title": "Ord",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fields",
+          "ord"
+        ],
+        "title": "SentenceNote",
+        "type": "object"
+      },
       "SetClozeSentenceRequest": {
         "description": "Body of PUT /api/srs/items/{item_id}/cloze/sentence.\n\nEither form is accepted: a sentence already carrying ``{{c1::...}}`` (what\n``propose`` returns) or a plain one (what a human types into the edit box).\n``make_cloze_text`` is idempotent, so the server wraps the second and passes\nthe first through. A sentence the word does not occur in is a 422 \u2014 it would\nblank nothing, and Anki calls such a note an empty card.",
         "properties": {
@@ -6241,6 +6082,11 @@
             ],
             "title": "Last Review"
           },
+          "lesson_line": {
+            "default": false,
+            "title": "Lesson Line",
+            "type": "boolean"
+          },
           "note": {
             "title": "Note",
             "type": "string"
@@ -6262,16 +6108,6 @@
           "reps": {
             "title": "Reps",
             "type": "integer"
-          },
-          "sentence": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ItemSentence"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "source_sentence": {
             "title": "Source Sentence",
