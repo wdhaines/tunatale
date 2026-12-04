@@ -219,6 +219,9 @@ register(
         pronouns_path=_DATA / "pronouns.json",
         verb_chart_path=_DATA / "verb_chart.json",
         calendar_path=_DATA / "calendar.json",
+        # Every word cites Wolff's dictionary; tests/test_ui_catalog.py checks each
+        # citation against the shipped lexicon (tunatale-xqqz.2).
+        ui_catalog_path=_DATA / "ui_catalog.json",
         # The Gemini drill voices are told what to say by an instruction rather
         # than by markup, and that instruction needs the fragment's IPA — which
         # is what this factory supplies (tunatale-u8nz.1). It is the FIRST

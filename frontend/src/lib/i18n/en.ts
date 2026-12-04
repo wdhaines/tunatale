@@ -398,6 +398,9 @@ export const en = {
     "Last 24h spend: {prompt} prompt, {completion} completion, {reasoning} reasoning tokens",
   "rateLimitWidget.azureMonth": "Azure TTS: {used} of {limit} characters this month",
 
+  // UiPreviewBanner.svelte
+  "uiPreview.banner": "Preview: every {language} label",
+
   // LanguageSelector.svelte
   "languageSelector.activeLanguage": "Active language",
 

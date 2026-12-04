@@ -14,7 +14,7 @@
 	function onChange(event: Event): void {
 		const code = (event.currentTarget as HTMLSelectElement).value;
 		if (code === languageStore.code) return;
-		languageStore.set(code);
+		void languageStore.set(code);
 		if (LANGUAGE_OWNED_PAGE.test(window.location.pathname)) {
 			window.location.assign('/');
 		} else {

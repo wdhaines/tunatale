@@ -6895,6 +6895,38 @@
         "title": "TtsCacheStatsResponse",
         "type": "object"
       },
+      "UiCatalogResponse": {
+        "description": "Response of GET /api/ui-catalog: the active language's labels, without their citations.\n\n``locale`` is the BCP 47 tag the frontend gives ``Intl.PluralRules``. A\nplural label is a map from CLDR category (``one``, ``few``, ``other``...) to\ntext; which categories a locale needs is data, checked per catalog by C3 in\nfrontend/src/lib/i18n/catalogs.test.ts.",
+        "properties": {
+          "locale": {
+            "title": "Locale",
+            "type": "string"
+          },
+          "messages": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                }
+              ]
+            },
+            "title": "Messages",
+            "type": "object"
+          }
+        },
+        "required": [
+          "locale",
+          "messages"
+        ],
+        "title": "UiCatalogResponse",
+        "type": "object"
+      },
       "UndoGradeResponse": {
         "description": "Response of POST /api/srs/items/{item_id}/direction/{direction}/undo.\n\n``restored_state`` is ``SRSState.value``; ``restored_due_at`` is an ISO-8601\ntimestamp \u2014 both already stringified by the handler.",
         "properties": {
@@ -12503,6 +12535,25 @@
         "tags": [
           "generation"
         ]
+      }
+    },
+    "/api/ui-catalog": {
+      "get": {
+        "description": "The active language's labels, or an empty catalog when it registers none.",
+        "operationId": "get_ui_catalog_api_ui_catalog_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiCatalogResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Ui Catalog"
       }
     }
   }

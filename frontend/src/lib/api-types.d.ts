@@ -2534,6 +2534,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/ui-catalog": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Ui Catalog
+     * @description The active language's labels, or an empty catalog when it registers none.
+     */
+    get: operations["get_ui_catalog_api_ui_catalog_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5565,6 +5585,27 @@ export interface components {
       present: boolean;
       /** Total Bytes */
       total_bytes: number;
+    };
+    /**
+     * UiCatalogResponse
+     * @description Response of GET /api/ui-catalog: the active language's labels, without their citations.
+     *
+     *     ``locale`` is the BCP 47 tag the frontend gives ``Intl.PluralRules``. A
+     *     plural label is a map from CLDR category (``one``, ``few``, ``other``...) to
+     *     text; which categories a locale needs is data, checked per catalog by C3 in
+     *     frontend/src/lib/i18n/catalogs.test.ts.
+     */
+    UiCatalogResponse: {
+      /** Locale */
+      locale: string;
+      /** Messages */
+      messages: {
+        [key: string]:
+          | string
+          | {
+              [key: string]: string;
+            };
+      };
     };
     /**
      * UndoGradeResponse
@@ -9379,6 +9420,26 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_ui_catalog_api_ui_catalog_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UiCatalogResponse"];
         };
       };
     };

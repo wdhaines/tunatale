@@ -143,6 +143,7 @@ export interface LanguageOption {
  * had it optional so callers could fail open against older backends.
  */
 export type LanguagesResponse = components["schemas"]["LanguagesResponse"];
+export type UiCatalog = components["schemas"]["UiCatalogResponse"];
 
 export interface DayPlan {
   /**
@@ -1662,6 +1663,11 @@ export class TunaTaleAPI {
 
   async getLanguages(): Promise<LanguagesResponse> {
     return this.request("/api/languages");
+  }
+
+  /** The active language's UI labels (tunatale-xqqz.2); empty for a language with none. */
+  async getUiCatalog(): Promise<UiCatalog> {
+    return this.request("/api/ui-catalog");
   }
 
   async fetchImageCandidates(id: number, query?: string): Promise<ImageCandidatesResponse> {

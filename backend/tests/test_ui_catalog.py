@@ -1,0 +1,237 @@
+"""Per-language UI catalogs (tunatale-xqqz.2): the data files, their citations, and the route.
+
+Design: .beads-tasks/briefs/design-xqqz2-ui-catalogs-2026-12.md § 1-2 and § 5 (C5-C7).
+Owner 2026-12-03: every target-language word cites its source; a word with no
+source is not written. These checks make a missing or drifted citation red.
+C1-C4 (keys, placeholders, plural categories, tool screens) run in vitest,
+where en.ts and Intl.PluralRules live: frontend/src/lib/i18n/catalogs.test.ts.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+from pathlib import Path
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from app.languages import get_language, get_ui_catalog_path
+from app.main import app
+from app.plugins.languages.ceb.wolff_cards import load_lexicon
+from app.srs.database import SRSDatabase
+from app.storage.store import ContentStore
+
+PLUGINS = Path(__file__).resolve().parents[1] / "app" / "plugins" / "languages"
+
+# § 1: the lexical sources each language may cite. Cebuano cites Wolff's
+# dictionary only (grammar references for an inflected form go in form_note);
+# Norwegian and Slovene cite Anki's own translations, MediaWiki or a dictionary,
+# each with a `ref`.
+ALLOWED_SOURCES = {
+    "ceb": {"wolff"},
+    "no": {"anki", "mediawiki", "dictionary"},
+    "sl": {"anki", "mediawiki", "dictionary"},
+}
+
+
+def _catalog_files() -> dict[str, Path]:
+    return {p.parent.parent.name: p for p in sorted(PLUGINS.glob("*/data/ui_catalog.json"))}
+
+
+def _load(code: str) -> dict:
+    return json.loads(_catalog_files()[code].read_text(encoding="utf-8"))
+
+
+def _texts(entry: dict) -> list[str]:
+    text = entry["text"]
+    return [text] if isinstance(text, str) else list(text.values())
+
+
+def source_errors(code: str, catalog: dict) -> list[str]:
+    """C5: every word cites an allowed source, and every `form` occurs in its text."""
+    errors: list[str] = []
+    allowed = ALLOWED_SOURCES.get(code, set())
+    for key, entry in catalog["messages"].items():
+        if not entry["words"]:
+            errors.append(f"C5 {key}: no cited words")
+        joined = " ".join(_texts(entry)).lower()
+        for word in entry["words"]:
+            if word.get("source") not in allowed:
+                errors.append(f"C5 {key}: source {word.get('source')!r} not allowed for {code}")
+            if word.get("source") in {"anki", "mediawiki", "dictionary"} and not word.get("ref"):
+                errors.append(f"C5 {key}: a {word['source']} citation needs a ref")
+            if not re.search(rf"(?<![\w-]){re.escape(word['form'].lower())}(?![\w-])", joined):
+                errors.append(f"C5 {key}: form {word['form']!r} not in text")
+    return errors
+
+
+def wolff_errors(catalog: dict, lexicon) -> list[str]:
+    """C6: a Cebuano citation resolves in the shipped lexicon.
+
+    The entry id exists, a form with `label` exists in it, and SOME sense of that
+    form has `n == sense` AND a gloss containing `gloss`. Sense numbers repeat
+    within a form (usab has two sense "1"), so the pair is matched, never n alone.
+    """
+    by_id: dict[str, list[dict]] = {}
+    for rec in lexicon.entries:
+        by_id.setdefault(rec["id"], []).append(rec)
+    errors: list[str] = []
+    for key, entry in catalog["messages"].items():
+        for word in entry["words"]:
+            recs = by_id.get(word["entry"])
+            if not recs:
+                errors.append(f"C6 {key}: entry {word['entry']!r} not in the lexicon")
+                continue
+            forms = [f for rec in recs for f in rec["forms"] if f["label"] == word["label"]]
+            if not forms:
+                errors.append(f"C6 {key}: entry {word['entry']!r} has no form {word['label']!r}")
+                continue
+            if not any(
+                s["n"] == word["sense"] and word["gloss"] in (s["gloss"] or "") for f in forms for s in f["senses"]
+            ):
+                errors.append(
+                    f"C6 {key}: no sense n={word['sense']!r} glossing {word['gloss']!r} in {word['entry']}/{word['label']}"
+                )
+    return errors
+
+
+@pytest.fixture(scope="module")
+def lexicon():
+    return load_lexicon()
+
+
+class TestFacet:
+    def test_cebuano_registers_its_catalog(self):
+        path = get_ui_catalog_path("ceb")
+        assert path is not None
+        assert path.name == "ui_catalog.json"
+        assert path.is_file()
+
+    def test_norwegian_registers_none_yet(self):
+        assert get_ui_catalog_path("no") is None
+
+    def test_every_catalog_file_is_registered_by_its_plugin(self):
+        """A file nobody registers would be checked here and never served."""
+        files = _catalog_files()
+        assert files, "no ui_catalog.json found: the glob is wrong"
+        for code, path in files.items():
+            assert get_ui_catalog_path(code) == path, code
+
+
+class TestCitations:
+    def test_every_shipped_catalog_cites_allowed_sources(self):
+        for code in _catalog_files():
+            assert source_errors(code, _load(code)) == [], code
+
+    def test_every_cebuano_citation_resolves_in_wolff(self, lexicon):
+        assert wolff_errors(_load("ceb"), lexicon) == []
+
+    def test_the_cebuano_catalog_is_the_reviewed_draft(self):
+        """Measured 2026-12-04: the xhigh draft (submodule 85da307) carries 74 keys and 116 cited words."""
+        cat = _load("ceb")
+        assert cat["locale"] == "ceb"
+        assert len(cat["messages"]) == 74
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 116
+
+
+class TestCitationChecksDiscriminate:
+    """Sabotage drills: each plants one fault in a copy and asserts the fault is what fails."""
+
+    def _ceb(self) -> dict:
+        return copy.deepcopy(_load("ceb"))
+
+    def test_c5_refuses_a_source_outside_the_list(self):
+        cat = self._ceb()
+        cat["messages"]["grade.again"]["words"][0]["source"] = "llm"
+        assert source_errors("ceb", cat) == ["C5 grade.again: source 'llm' not allowed for ceb"]
+
+    def test_c5_refuses_a_form_missing_from_the_text(self):
+        cat = self._ceb()
+        cat["messages"]["grade.again"]["text"] = "Balik"
+        assert source_errors("ceb", cat) == ["C5 grade.again: form 'Usab' not in text"]
+
+    def test_c5_refuses_an_entry_with_no_cited_word(self):
+        cat = self._ceb()
+        cat["messages"]["grade.again"]["words"] = []
+        assert source_errors("ceb", cat) == ["C5 grade.again: no cited words"]
+
+    def test_c5_wants_a_ref_on_an_anki_citation(self):
+        cat = {"messages": {"grade.again": {"text": "Igjen", "words": [{"form": "Igjen", "source": "anki"}]}}}
+        assert source_errors("no", cat) == ["C5 grade.again: a anki citation needs a ref"]
+        cat["messages"]["grade.again"]["words"][0]["ref"] = "studying-again"
+        assert source_errors("no", cat) == []
+
+    def test_c5_reads_every_plural_form(self):
+        cat = {"messages": {"k": {"text": {"one": "{count} kard", "other": "{count} mga kard"}, "words": []}}}
+        cat["messages"]["k"]["words"] = [{"form": "mga", "source": "wolff"}]
+        assert source_errors("ceb", cat) == []
+
+    def test_c6_refuses_a_wrong_sense_number(self, lexicon):
+        cat = self._ceb()
+        cat["messages"]["grade.again"]["words"][0]["sense"] = "9"
+        assert wolff_errors(cat, lexicon) == ["C6 grade.again: no sense n='9' glossing 'again' in usab/usab"]
+
+    def test_c6_refuses_a_gloss_not_in_the_sense(self, lexicon):
+        cat = self._ceb()
+        cat["messages"]["grade.again"]["words"][0]["gloss"] = "play a game"
+        assert wolff_errors(cat, lexicon) == ["C6 grade.again: no sense n='1b1' glossing 'play a game' in usab/usab"]
+
+    def test_c6_refuses_an_unknown_entry_and_form(self, lexicon):
+        cat = self._ceb()
+        cat["messages"]["grade.again"]["words"][0]["entry"] = "zzzz"
+        cat["messages"]["grade.hard"]["words"][0]["label"] = "zz-"
+        assert wolff_errors(cat, lexicon) == [
+            "C6 grade.again: entry 'zzzz' not in the lexicon",
+            "C6 grade.hard: entry 'lisud' has no form 'zz-'",
+        ]
+
+
+@pytest.fixture
+def ceb_and_no_app():
+    """Cebuano (has a catalog) and Norwegian (has none) served side by side."""
+    dbs = {"ceb": SRSDatabase(":memory:"), "no": SRSDatabase(":memory:")}
+    app.state.srs_dbs = dbs
+    app.state.content_stores = {code: ContentStore(":memory:") for code in dbs}
+    app.state.languages = {code: get_language(code) for code in dbs}
+    app.state.srs_db = dbs["no"]
+    app.state.content_store = app.state.content_stores["no"]
+    app.state.language = get_language("no")
+    try:
+        yield
+    finally:
+        for db in dbs.values():
+            db.close()
+        for attr in ("srs_dbs", "content_stores", "languages", "srs_db", "content_store", "language"):
+            if hasattr(app.state, attr):
+                delattr(app.state, attr)
+
+
+async def _get(language: str):
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        return await client.get("/api/ui-catalog", headers={"X-TT-Language": language})
+
+
+class TestRoute:
+    """C7: the messages without their citations, and {} for a language with no file."""
+
+    async def test_cebuano_serves_text_only(self, ceb_and_no_app):
+        resp = await _get("ceb")
+        assert resp.status_code == 200
+        body = resp.json()
+        cat = _load("ceb")
+        assert body == {"locale": "ceb", "messages": {k: e["text"] for k, e in cat["messages"].items()}}
+        assert body["messages"]["grade.again"] == "Usab"
+
+    async def test_a_plural_entry_is_served_as_its_categories(self, ceb_and_no_app):
+        cat = _load("ceb")
+        plural = next(k for k, e in cat["messages"].items() if isinstance(e["text"], dict))
+        body = (await _get("ceb")).json()
+        assert body["messages"][plural] == cat["messages"][plural]["text"]
+        assert set(body["messages"][plural]) == {"one", "other"}
+
+    async def test_norwegian_has_no_catalog(self, ceb_and_no_app):
+        resp = await _get("no")
+        assert resp.status_code == 200
+        assert resp.json() == {"locale": "en", "messages": {}}
