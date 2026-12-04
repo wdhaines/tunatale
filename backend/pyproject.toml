@@ -7,19 +7,19 @@ name = "tunatale-backend"
 version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
-    "fastapi>=0.162.0",
-    "uvicorn>=0.54.0",
-    "pydantic>=2.14.2",
-    "pydantic-settings>=2.16.2",
-    "httpx>=0.28.1",
+    "fastapi>=0.165.1",
+    "uvicorn>=0.55.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "httpx>=0.29.0",
     "python-dotenv>=1.2.4",
-    "python-multipart>=0.0.33",
+    "python-multipart>=0.0.34",
     "soundfile>=0.14.0",
     "aiofiles>=25.1.0",
-    "numpy>=2.5.4",
+    "numpy>=2.5.5",
     "wordfreq>=3.1.1",
     "argon2-cffi>=25.1.0",
-    "google-auth[requests]>=2.62.0",
+    "google-auth[requests]>=2.63.2",
 ]
 
 [project.optional-dependencies]
@@ -41,11 +41,11 @@ dev = [
     # tree, so the package was an unused dependency and was dropped 2026-07-25.
     # Don't re-add it without also adding a config that something actually runs.
     "pytest>=9.2.0",
-    "pytest-asyncio>=1.4.1.post1",
+    "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
     "pytest-xdist>=3.8.0",
     "respx>=0.23.1",
-    "ruff>=0.17.3",
+    "ruff>=0.17.6",
     "anyio>=4.16.0",
     # Reads docker-compose.yml in tests/test_compose_profile.py. Declared even
     # though it arrives transitively via transformers in the `slovene`/
@@ -53,7 +53,7 @@ dev = [
     # UV_NO_SYNC=1, so a transitive from a group CI does not install is simply
     # absent there. That is exactly how it was discovered — green locally, four
     # red backend jobs with ModuleNotFoundError.
-    "pyyaml>=6.0.3",
+    "pyyaml>=6.0.4",
     # Dev-server reload backend. We depend on plain `uvicorn` (not
     # `uvicorn[standard]`, which would also drag in httptools/uvloop/websockets we
     # don't want), and without watchfiles uvicorn silently falls back to StatReload
@@ -111,7 +111,7 @@ slovene = [
     "classla==2.2.3",
 ]
 norwegian = [
-    "stanza>=1.15.0",
+    "stanza>=1.15.1",
 ]
 # Forced-alignment models for syllable slicing (app/plugins/languages/no/alignment.py).
 # A DEFAULT dependency group (see `[tool.uv] default-groups` below), so a plain
