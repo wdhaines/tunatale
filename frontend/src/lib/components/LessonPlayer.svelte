@@ -15,7 +15,7 @@
 	import type { PlaybackController } from '#lib/playback/playbackController.svelte.js';
 	import { captionBlurPref } from '#lib/stores/captionBlurPref.svelte.js';
 	import { splitCaption, activeChunkIndex } from '#lib/captionChunks.js';
-	import { sectionLine, shownText } from '#lib/playback/sectionLine.js';
+	import { sectionLineParts, shownText } from '#lib/playback/sectionLine.js';
 	import type { SectionType } from '#lib/sectionTypes.js';
 	import { createWakeLock } from '#lib/voice/wakeLock.js';
 	import { t } from '#lib/i18n/i18n.svelte.js';
@@ -207,7 +207,9 @@
 
 	// --- Chunked caption state ---
 	const captionChunks = $derived(ctrl.currentCue ? splitCaption(shownText(ctrl.currentCue)) : []);
-	const sectionLineText = $derived(sectionLine(ctrl.activeCues, ctrl.currentCue, ctrl.currentSectionTitle));
+	// The separator is a value, not template text: Svelte trims whitespace at a block's edge.
+	const SECTION_LINE_SEP = ' · ';
+	const sectionLineText = $derived(sectionLineParts(ctrl.activeCues, ctrl.currentCue, ctrl.currentSectionTitle));
 	const captionIdx = $derived(
 		ctrl.currentCue
 			? activeChunkIndex(captionChunks, ctrl.currentCue.start_ms, ctrl.currentCue.end_ms, ctrl.currentTime * 1000)
@@ -615,7 +617,12 @@
 	     slice 4, the owner's one approved change to Listen). Text only, never a
 	     control. Read omits it: the transcript says where you are there. -->
 	{#if hasCues && !compact && sectionLineText}
-		<div class="section-line">{sectionLineText}</div>
+		<!-- A drill's model sentence is its answer pattern: blurred with the
+		     captions, never in a title (a tooltip would read it out). -->
+		<div class="section-line">{sectionLineText.head}{#if sectionLineText.label}{SECTION_LINE_SEP}<span
+					class="drill-label"
+					class:blurred={sectionLineText.sentence && captionBlurPref.enabled}
+				>{sectionLineText.label}</span>{/if}</div>
 	{/if}
 
 	{#if collapsed}
@@ -808,6 +815,10 @@
 		font-size: 0.85rem;
 		color: var(--color-muted);
 		overflow-wrap: anywhere;
+	}
+	.drill-label.blurred {
+		filter: blur(5px);
+		user-select: none;
 	}
 
 	.current-line {

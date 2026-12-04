@@ -74,15 +74,34 @@ export function storyDrills(section: Cue[]): StoryDrill[] | null {
   });
 }
 
-export function sectionLine(cues: Cue[] | null, current: Cue | null, sectionTitle: string): string {
-  if (current === null) return "";
+/** The line in two halves: what plays ("Drill 1 of 2", or the section title) and what
+ * names the drill. `sentence` is true when that name is the drill's model sentence, which
+ * gives the drill away, so Listen blurs it with the captions (the owner, 2026-12-04). */
+export interface SectionLineParts {
+  head: string;
+  label: string;
+  sentence: boolean;
+}
+
+export function sectionLineParts(
+  cues: Cue[] | null,
+  current: Cue | null,
+  sectionTitle: string,
+): SectionLineParts | null {
+  if (current === null) return null;
+  const titleOnly = { head: sectionTitle, label: "", sentence: false };
   const section = (cues ?? []).filter((c) => c.section_index === current.section_index);
   const at = section.findIndex((c) => c.index === current.index);
-  if (at < 0) return sectionTitle;
+  if (at < 0) return titleOnly;
   const drills = storyDrills(section);
-  if (drills === null) return sectionTitle;
+  if (drills === null) return titleOnly;
 
   const k = drills.filter((d) => section.indexOf(d.opener) <= at).length;
-  if (k === 0) return sectionTitle;
-  return `${t("lessonPlayer.sectionLine.drill", { n: k, total: drills.length })} · ${drills[k - 1].label}`;
+  if (k === 0) return titleOnly;
+  const drill = drills[k - 1];
+  return {
+    head: t("lessonPlayer.sectionLine.drill", { n: k, total: drills.length }),
+    label: drill.label,
+    sentence: drill.model !== null,
+  };
 }

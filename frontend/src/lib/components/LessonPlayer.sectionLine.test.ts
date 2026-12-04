@@ -163,6 +163,30 @@ describe("the section line on Listen", () => {
     ]);
   });
 
+  it("blurs the model sentence with the captions, since it gives the drill away", async () => {
+    const { ctrl, container } = await mount(practiceLesson);
+    const label = () => container.querySelector(".section-line .drill-label");
+
+    await playAt(ctrl, 3.1);
+    expect(label()?.textContent).toBe("Nia siya dinhi.");
+    expect(label()?.classList.contains("blurred")).toBe(true);
+    expect(label()?.hasAttribute("title")).toBe(false); // a tooltip would give it away too
+
+    await playAt(ctrl, 6.1); // an instruction gives nothing away
+    expect(label()?.textContent).toBe("Answer the question.");
+    expect(label()?.classList.contains("blurred")).toBe(false);
+  });
+
+  it("shows the model sentence plainly when captions are Visible", async () => {
+    captionBlurPref.set(false);
+    const { ctrl, container } = await mount(practiceLesson);
+
+    await playAt(ctrl, 3.1);
+    const label = container.querySelector(".section-line .drill-label")!;
+    expect(label.textContent).toBe("Nia siya dinhi.");
+    expect(label.classList.contains("blurred")).toBe(false);
+  });
+
   it("is not drawn in Read (compact), where the transcript does that job", async () => {
     const { ctrl, container } = await mount(practiceLesson, true);
     await playAt(ctrl, 3.1);

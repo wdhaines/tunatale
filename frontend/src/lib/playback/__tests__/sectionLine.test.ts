@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Cue } from "#lib/api.js";
-import { sectionLine, shownText, storyDrills } from "../sectionLine.js";
+import { sectionLineParts, shownText, storyDrills } from "../sectionLine.js";
+
+/** The line as Listen reads it: the two parts joined. */
+function sectionLine(cues: Cue[] | null, current: Cue | null, title: string): string {
+  const parts = sectionLineParts(cues, current, title);
+  if (parts === null) return "";
+  return parts.label ? `${parts.head} · ${parts.label}` : parts.head;
+}
 
 // Cue shapes copied from the live manifests (2026-11-23): a story drill section
 // opens on the narrator's English title, then each drill on one narrator
@@ -102,6 +109,39 @@ describe("sectionLine", () => {
     const cues = storyDrill();
     const stray = cue(0, 3, "prompt", "ceb", "ako");
     expect(sectionLine(cues, stray, "Drill")).toBe("Drill");
+  });
+});
+
+// The model sentence IS the drill's answer pattern, so Listen blurs it with the
+// captions (owner, 2026-12-04: "the text gives away the listening drill").
+// The parts say which half is that sentence; an instruction gives nothing away.
+describe("sectionLineParts", () => {
+  it("splits a substitution drill into its count and its model sentence", () => {
+    const cues = storyDrill();
+    expect(sectionLineParts(cues, cues[3], "Drill")).toEqual({
+      head: "Drill 1 of 2",
+      label: "Nia siya dinhi.",
+      sentence: true,
+    });
+  });
+
+  it("marks a drill named by its instruction as no sentence", () => {
+    const cues = storyDrill();
+    expect(sectionLineParts(cues, cues[6], "Drill")).toEqual({
+      head: "Drill 2 of 2",
+      label: "Answer the question.",
+      sentence: false,
+    });
+  });
+
+  it("is the title alone outside a drill, and null with no cue", () => {
+    const cues = storyDrill();
+    expect(sectionLineParts(cues, cues[0], "Drill")).toEqual({
+      head: "Drill",
+      label: "",
+      sentence: false,
+    });
+    expect(sectionLineParts(cues, null, "Drill")).toBeNull();
   });
 });
 
