@@ -26,53 +26,44 @@ errors  # POST /api/admin/refresh-media (ops endpoint, no screen calls it).
 unchanged  # POST /api/admin/refresh-media (ops endpoint, no screen calls it).
 present  # GET /api/admin/tts-cache (ops endpoint, no screen calls it).
 #
-# OWNER DECISION PENDING — a screen calls the route and drops the field. Each is
-# "read it, delete it, or keep it here with a better reason"; no deletion before the owner says so.
-azure_tts_chars_per_month_limit  # OWNER DECISION: GET /api/llm/rate-limit — called by the frontend, field not read.
-azure_tts_chars_used_month  # OWNER DECISION: GET /api/llm/rate-limit — called by the frontend, field not read.
-azure_tts_month_reset_in_s  # OWNER DECISION: GET /api/llm/rate-limit — called by the frontend, field not read.
-requests_day_reset_in_s  # OWNER DECISION: GET /api/llm/rate-limit — called by the frontend, field not read.
-tokens_completion_24h  # OWNER DECISION: GET /api/llm/rate-limit — called by the frontend, field not read.
-tokens_day_reset_in_s  # OWNER DECISION: GET /api/llm/rate-limit — called by the frontend, field not read.
-tokens_prompt_24h  # OWNER DECISION: GET /api/llm/rate-limit — called by the frontend, field not read.
-tokens_reasoning_24h  # OWNER DECISION: GET /api/llm/rate-limit — called by the frontend, field not read.
-consecutive_failures  # OWNER DECISION: GET /api/llm/health — called by the frontend, field not read.
-auth_success  # OWNER DECISION: POST /api/anki/peer-sync (also run by curl) — called by the frontend, field not read.
-tt_push_pull_exit  # OWNER DECISION: POST /api/anki/peer-sync (also run by curl) — called by the frontend, field not read.
-detected_at_ms  # OWNER DECISION: GET /api/anki/preset-change — called by the frontend, field not read.
-weights_changed  # OWNER DECISION: GET /api/anki/preset-change — called by the frontend, field not read.
-daily_new_cap  # OWNER DECISION: GET /api/srs/queue-stats — called by the frontend, field not read.
-daily_review_cap  # OWNER DECISION: GET /api/srs/queue-stats — called by the frontend, field not read.
-review_cap_source  # OWNER DECISION: GET /api/srs/queue-stats — called by the frontend, field not read.
-due_today  # OWNER DECISION: GET /api/srs/stats — called by the frontend, field not read.
-already_present  # OWNER DECISION: POST /api/srs/listens/import — called by the frontend, field not read.
-cached_clips  # OWNER DECISION: POST .../render-estimate — called by the frontend, field not read.
-likes  # OWNER DECISION: GET /api/srs/items/{id}/image/candidates — called by the frontend, field not read.
-last_review_time_ms  # OWNER DECISION: DirectionStateResponse (due, items, review-queue) — called by the frontend, field not read.
-files_removed  # OWNER DECISION: DELETE /api/review-sessions/{id} — called by the frontend, field not read.
-session_id  # OWNER DECISION: GET /api/review-sessions/{id}/source — called by the frontend, field not read.
-start_day  # OWNER DECISION: GET /api/curriculum/{id} (proposed batch) — called by the frontend, field not read.
-restored  # OWNER DECISION: GradeRequest can un-ignore a declined word, but the Grade page never sends it — a missing control, not only a dead field.
-accepted  # OWNER DECISION: POST /api/client-log (fire-and-forget) — called by the frontend, field not read.
-anki_card_id  # OWNER DECISION: SRS item/queue payloads (declared in api.ts only) — called by the frontend, field not read.
-anki_note_id  # OWNER DECISION: SRS item/queue payloads (declared in api.ts only) — called by the frontend, field not read.
-guid  # OWNER DECISION: SRS item/queue payloads (declared in api.ts only) — called by the frontend, field not read.
-difficulty  # OWNER DECISION: SRS item/queue payloads, FSRS difficulty (declared in api.ts only) — called by the frontend, field not read.
-lapses  # OWNER DECISION: SRS item/queue payloads (declared in api.ts only) — called by the frontend, field not read.
-last_review  # OWNER DECISION: SRS item/queue payloads (declared in api.ts only) — called by the frontend, field not read.
-collocation_lemma  # OWNER DECISION: GET .../transcript TranscriptWord (declared in api.ts only) — called by the frontend, field not read.
-collocation_progress  # OWNER DECISION: GET .../transcript TranscriptWord (declared in api.ts only) — called by the frontend, field not read.
-collocation_start  # OWNER DECISION: GET .../transcript TranscriptWord (declared in api.ts only) — called by the frontend, field not read.
-srs_state  # OWNER DECISION: GET .../transcript TranscriptWord (declared in api.ts only) — called by the frontend, field not read.
-deleted  # OWNER DECISION: DELETE curriculum / review-session responses (typed in api.ts only) — called by the frontend, field not read.
-deleted_day  # OWNER DECISION: DELETE /api/curriculum/{id}/days/{day} (typed in api.ts only) — called by the frontend, field not read.
-new_due_at  # OWNER DECISION: POST .../direction/{d}/feedback (typed in api.ts only) — called by the frontend, field not read.
-new_state  # OWNER DECISION: POST .../direction/{d}/feedback (typed in api.ts only) — called by the frontend, field not read.
-restored_due_at  # OWNER DECISION: POST .../direction/{d}/undo (typed in api.ts only) — called by the frontend, field not read.
-restored_state  # OWNER DECISION: POST .../direction/{d}/undo (typed in api.ts only) — called by the frontend, field not read.
-was_created  # OWNER DECISION: POST /api/srs/items/base and inflection-clozes (typed in api.ts only) — called by the frontend, field not read.
-reply_count_cleared  # OWNER DECISION: POST /api/curriculum/{id}/plan/reset (typed in api.ts only) — called by the frontend, field not read.
-phrase_count  # OWNER DECISION: POST /api/story/import StorySection (declared in api.ts only) — called by the frontend, field not read.
-phrase_index  # OWNER DECISION: POST /api/audio/render RenderSectionCue (declared in api.ts only) — called by the frontend, field not read.
-pull_required  # OWNER DECISION: POST /api/anki/peer-sync (only a doc comment names it; also run by curl) — called by the frontend, field not read.
-push_required  # OWNER DECISION: POST /api/anki/peer-sync (only a doc comment names it; also run by curl) — called by the frontend, field not read.
+# KEPT BY OWNER DECISION 2026-12-02 (tunatale-p1ln) — a screen calls the route and
+# drops the field on purpose; each line says who the field is for.
+consecutive_failures  # GET /api/llm/health: the banner keys on the healthy flag; the failure streak is for curl diagnosis.
+auth_success  # POST /api/anki/peer-sync: a per-leg protocol flag for curl runs and the logs.
+tt_push_pull_exit  # POST /api/anki/peer-sync: the push leg's exit code, for curl runs and the logs.
+detected_at_ms  # GET /api/anki/preset-change: the banner shows what changed (deck, retention, due ratio), not when; for curl and the log.
+weights_changed  # GET /api/anki/preset-change: the banner shows retention and due ratio; the weights flag is for curl and the log.
+daily_new_cap  # GET /api/srs/queue-stats: the deck's cap, set and shown in Anki's deck options; here for divergence diagnosis by curl.
+daily_review_cap  # GET /api/srs/queue-stats: the deck's cap, set and shown in Anki's deck options; here for divergence diagnosis by curl.
+review_cap_source  # GET /api/srs/queue-stats: which config the cap came from, for diagnosing a TT/Anki badge divergence by curl.
+due_today  # GET /api/srs/stats: the raw due count, for curl; no screen shows it.
+already_present  # POST /api/srs/listens/import: the names the import skipped, for curl; no screen lists them.
+cached_clips  # POST .../render-estimate: the cache-hit count, for diagnosing an estimate; no screen shows it.
+likes  # GET /api/srs/items/{id}/image/candidates: Pixabay's popularity count, passed through; the picker shows pictures, not scores.
+last_review_time_ms  # DirectionStateResponse: a scheduling internal (revlog-id clock) no screen displays.
+files_removed  # DELETE /api/review-sessions/{id}: a cleanup count for curl; no screen shows it.
+session_id  # GET /api/review-sessions/{id}/source: an echo of the path parameter the caller already holds.
+start_day  # GET /api/curriculum/{id} proposed batch: a planner internal for curl; no screen shows it.
+accepted  # POST /api/client-log: fire-and-forget; the client never waits on the count.
+anki_card_id  # SRS item/queue payloads: an Anki identifier, for joins in scripts and sync diagnosis; no screen shows ids.
+anki_note_id  # SRS item/queue payloads: an Anki identifier, for joins in scripts and sync diagnosis; no screen shows ids.
+guid  # SRS item/queue payloads: an Anki note guid, for joins in scripts and sync diagnosis; no screen shows ids.
+difficulty  # SRS item/queue payloads: FSRS difficulty, a scheduling internal no screen displays (Anki's card info does).
+lapses  # SRS item/queue payloads: a scheduling internal no screen displays (Anki's card info does).
+last_review  # SRS item/queue payloads: a scheduling internal no screen displays (Anki's card info does).
+collocation_lemma  # GET .../transcript TranscriptWord: collocation detail no screen draws; for curl and tests.
+collocation_progress  # GET .../transcript TranscriptWord: collocation detail no screen draws; for curl and tests.
+collocation_start  # GET .../transcript TranscriptWord: collocation detail no screen draws; for curl and tests.
+srs_state  # GET .../transcript TranscriptWord: a word's raw SRS state, for curl and tests; no screen shows it.
+deleted  # DELETE curriculum / review-session: a 2xx already says it; the echo is for curl.
+deleted_day  # DELETE /api/curriculum/{id}/days/{day}: an echo of the path parameter, for curl.
+new_due_at  # POST .../direction/{d}/feedback: the new schedule, for curl and tests; the screen moves on.
+new_state  # POST .../direction/{d}/feedback: the new state, for curl and tests; the screen moves on.
+restored_due_at  # POST .../direction/{d}/undo: the restored schedule, for curl and tests.
+restored_state  # POST .../direction/{d}/undo: the restored state, for curl and tests.
+was_created  # POST /api/srs/items/base and inflection-clozes: created-or-existing, for curl and tests.
+reply_count_cleared  # POST /api/curriculum/{id}/plan/reset: a cleanup count for curl.
+phrase_count  # POST /api/story/import StorySection: a count for curl and tests.
+phrase_index  # POST /api/audio/render RenderSectionCue: a cue's index, for diagnosing cue alignment.
+pull_required  # POST /api/anki/peer-sync: a protocol counter for curl runs and the logs.
+push_required  # POST /api/anki/peer-sync: a protocol counter for curl runs and the logs.
