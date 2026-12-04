@@ -1495,8 +1495,7 @@ export interface paths {
      *     skips a word the deck already has, so the other order could make a twin.
      *
      *     ``declined`` words are skipped (each keeps its slot: nothing is promoted
-     *     into it) and written to the ignore list, so they stay off; ``restored``
-     *     takes a word back off that list. A declined contrast card is skipped for
+     *     into it) and written to the ignore list, so they stay off. A declined contrast card is skipped for
      *     this Save only. ``over_cap`` opts a suggestion past the day's budget.
      *
      *     The first Save of a lesson is its study mark whatever ``studied`` says; a
@@ -3341,6 +3340,9 @@ export interface components {
     /**
      * GradeRequest
      * @description Body of POST /api/srs/content/{id}/grade. Explicit only: nothing absent is graded.
+     *
+     *     ``extra="forbid"``: a field this model no longer has (``restored`` went in
+     *     tunatale-p1ln) is a 422, not a Save that silently skips part of its body.
      */
     GradeRequest: {
       /**
@@ -3358,11 +3360,6 @@ export interface components {
        * @default []
        */
       over_cap: components["schemas"]["SuggestionKey"][];
-      /**
-       * Restored
-       * @default []
-       */
-      restored: components["schemas"]["RestoredKey"][];
       /**
        * Sentence Edits
        * @default []
@@ -4953,16 +4950,6 @@ export interface components {
       start_ms: number;
       /** Text */
       text: string;
-    };
-    /** RestoredKey */
-    RestoredKey: {
-      /** Key */
-      key: string;
-      /**
-       * Kind
-       * @constant
-       */
-      kind: "word";
     };
     /** ReviewPressureRequest */
     ReviewPressureRequest: {

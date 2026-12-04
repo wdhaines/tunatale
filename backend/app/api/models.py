@@ -2243,7 +2243,7 @@ class GradePlanLater(BaseModel):
 class GradeWordSuggestion(BaseModel):
     """A word the Save would add: an untracked lemma of the lesson."""
 
-    key: str  # the lemma: what `declined` / `over_cap` / `restored` name, and what the ignore list holds
+    key: str  # the lemma: what `declined` / `over_cap` name, and what the ignore list holds
     text: str  # the headword the card would carry
     gloss: str
     # False past the day's new-card budget: made only when named in `over_cap`.
@@ -2340,12 +2340,6 @@ class SuggestionKey(BaseModel):
     key: str  # a word's lemma, or a contrast card's form
 
 
-class RestoredKey(BaseModel):
-    # Only a word's decline is kept (the ignore list); a contrast card's is per Save.
-    kind: Literal["word"]
-    key: str
-
-
 class SentenceEdit(BaseModel):
     """One line's changes in a Save (``sentence_mining.plan_line_edits``): spans as ``[start, end]``, or ``"whole"``.
 
@@ -2359,11 +2353,16 @@ class SentenceEdit(BaseModel):
 
 
 class GradeRequest(BaseModel):
-    """Body of POST /api/srs/content/{id}/grade. Explicit only: nothing absent is graded."""
+    """Body of POST /api/srs/content/{id}/grade. Explicit only: nothing absent is graded.
+
+    ``extra="forbid"``: a field this model no longer has (``restored`` went in
+    tunatale-p1ln) is a 422, not a Save that silently skips part of its body.
+    """
+
+    model_config = ConfigDict(extra="forbid")
 
     card_grades: list[CardGrade] = []
     declined: list[SuggestionKey] = []
-    restored: list[RestoredKey] = []
     over_cap: list[SuggestionKey] = []
     # The first Save of a lesson marks it studied whatever is sent; a later
     # Save records another study pass only when this is true.

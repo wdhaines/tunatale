@@ -968,15 +968,17 @@ class TestSuggestionsOnSave:
         assert live[0] in db.get_ignored_lemmas("no")
         assert live[0] not in {w["key"] for w in (await _plan())["suggestions"]["words"]}
 
-    async def test_a_restored_word_leaves_the_ignore_list(self, srs_db):
+    async def test_a_save_naming_restored_is_refused_and_the_ignore_list_kept(self, srs_db):
+        # Owner 2026-12-02 (tunatale-p1ln): no undo-decline control, so `restored`
+        # is gone. A body that still names it is refused rather than half-applied.
         db = _install(srs_db)
         db.add_ignored_lemma("no", "hus")
-        assert "hus" not in {w["key"] for w in (await _plan())["suggestions"]["words"]}
 
-        await _grade({"restored": [{"kind": "word", "key": "hus"}], "declined": []})
+        resp = await _post(GRADE_URL, {"restored": [{"kind": "word", "key": "hus"}], "declined": []})
 
-        assert "hus" not in db.get_ignored_lemmas("no")
-        assert "hus" in {w["key"] for w in (await _plan())["suggestions"]["words"]}
+        assert resp.status_code == 422, resp.text
+        assert resp.json()["detail"][0]["loc"] == ["body", "restored"]
+        assert "hus" in db.get_ignored_lemmas("no")
 
     async def test_a_word_past_the_budget_is_made_only_when_opted_in(self, srs_db):
         db = _install(srs_db)

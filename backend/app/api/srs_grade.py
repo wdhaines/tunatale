@@ -397,8 +397,7 @@ async def grade_lesson(
     skips a word the deck already has, so the other order could make a twin.
 
     ``declined`` words are skipped (each keeps its slot: nothing is promoted
-    into it) and written to the ignore list, so they stay off; ``restored``
-    takes a word back off that list. A declined contrast card is skipped for
+    into it) and written to the ignore list, so they stay off. A declined contrast card is skipped for
     this Save only. ``over_cap`` opts a suggestion past the day's budget.
 
     The first Save of a lesson is its study mark whatever ``studied`` says; a
@@ -464,8 +463,6 @@ async def grade_lesson(
 
     for lemma in declined["word"]:
         db.add_ignored_lemma(lesson.language_code, lemma)
-    for restored in body.restored:
-        db.remove_ignored_lemma(lesson.language_code, restored.key)
 
     _schedule_listen_media(
         background_tasks,
