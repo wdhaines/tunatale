@@ -135,12 +135,23 @@ async def test_a_held_drawings_fingerprint_is_computed_once_and_kept(srs_db, med
     assert await vocab_media.image_owner(srs_db, card, _PICTURES.same_drawing_other_bytes, langeek=True) is not None
 
 
-async def test_a_held_file_that_is_gone_is_recorded_as_unreadable_and_owns_nothing(srs_db, media_dir):
+async def test_a_held_file_that_is_gone_stays_unfilled_and_is_retried(srs_db, media_dir):
+    """A missing file is no verdict: a wrong media dir must not turn the check off for good (review, 12-04)."""
     _card(srs_db, "karon", image="lgk_now_72abed19.jpg")
+    held = (media_dir / "lgk_now_72abed19.jpg").read_bytes()
     (media_dir / "lgk_now_72abed19.jpg").unlink()
     card = _card(srs_db, "kasamtangan")
     assert await vocab_media.image_owner(srs_db, card, _PICTURES.same_drawing_other_bytes, langeek=True) is None
+    assert _fingerprints(srs_db)["lgk_now_72abed19.jpg"] is None
+    (media_dir / "lgk_now_72abed19.jpg").write_bytes(held)
+    assert await vocab_media.image_owner(srs_db, card, _PICTURES.same_drawing_other_bytes, langeek=True) is not None
+
+
+def test_only_a_file_no_decoder_reads_is_recorded_as_unreadable(srs_db, media_dir):
+    _card(srs_db, "karon", image="lgk_now_72abed19.jpg", data=b"not a picture")
+    assert vocab_media.fill_langeek_fingerprints(srs_db) == vocab_media.FillReport(filled=0, missing=0, unreadable=1)
     assert _fingerprints(srs_db)["lgk_now_72abed19.jpg"] == ""
+    assert vocab_media.fill_langeek_fingerprints(srs_db) == vocab_media.FillReport(0, 0, 0), "a verdict is not retried"
 
 
 async def test_a_candidate_no_decoder_reads_is_held_to_exact_bytes(srs_db, media_dir):
@@ -272,11 +283,11 @@ def test_the_pre_warm_fills_every_held_drawing_once(srs_db, media_dir):
     _card(srs_db, "karon", image="lgk_now_72abed19.jpg")
     _card(srs_db, "vekst", image="lgk_growth_835c13ce.jpg", data=_PICTURES.other_drawing)
     _card(srs_db, "bilde", image="img_picture_bbbb2222.jpg")
-    assert vocab_media.fill_langeek_fingerprints(srs_db) == 2
+    assert vocab_media.fill_langeek_fingerprints(srs_db) == vocab_media.FillReport(filled=2, missing=0, unreadable=0)
     fps = _fingerprints(srs_db)
     assert len(fps["lgk_now_72abed19.jpg"]) == 640 and len(fps["lgk_growth_835c13ce.jpg"]) == 640
     assert fps["img_picture_bbbb2222.jpg"] is None, "a Pixabay photo is never fingerprinted"
-    assert vocab_media.fill_langeek_fingerprints(srs_db) == 0
+    assert vocab_media.fill_langeek_fingerprints(srs_db) == vocab_media.FillReport(0, 0, 0)
 
 
 def test_the_pre_warm_reads_the_media_dir_it_is_given(srs_db, media_dir, tmp_path):

@@ -3,7 +3,9 @@
 Run by the deploy right after the migration that adds ``media.fingerprint``
 (schema v54), once per database, so the first LanGeek mint does not pay the
 fill on a learner's add, a sync or the pre-stage. Idempotent: a second run
-finds nothing to do.
+finds nothing to do. Exits 1 when any held drawing has no file: a wrong
+``--media-dir`` (the default, settings.media_dir, is backend/media in a repo
+checkout) must not look like success.
 
     uv run python scripts/prewarm_image_fingerprints.py --language no \\
         [--db sqlite:///…/tunatale_no.db] [--media-dir …/media]
@@ -32,8 +34,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     db = SRSDatabase(args.db or resolve_language_context(args.language, settings).db_url)
     started = time.monotonic()
-    count = fill_langeek_fingerprints(db, media_dir=Path(args.media_dir) if args.media_dir else None)
-    print(f"{args.language}: fingerprinted {count} held LanGeek drawings in {time.monotonic() - started:.1f}s")
+    report = fill_langeek_fingerprints(db, media_dir=Path(args.media_dir) if args.media_dir else None)
+    print(
+        f"{args.language}: filled {report.filled}, missing {report.missing}, unreadable {report.unreadable}"
+        f" in {time.monotonic() - started:.1f}s"
+    )
+    if report.missing:
+        # Loud: a wrong --media-dir finds no file at all. Missing rows stay NULL, so a
+        # rerun with the right directory fills them.
+        noun = "drawing has" if report.missing == 1 else "drawings have"
+        print(f"ERROR: {report.missing} held {noun} no file under the media dir; check --media-dir", file=sys.stderr)
+        return 1
     return 0
 
 

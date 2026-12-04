@@ -27,7 +27,7 @@ import re
 import threading
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import anyio
 
@@ -145,27 +145,48 @@ def is_langeek(media: Any) -> bool:
 _FILL_LOCK = threading.Lock()
 
 
-def fill_langeek_fingerprints(db: Any, *, media_dir: Path | None = None) -> int:
-    """Fingerprint every held LanGeek drawing that has none, from its file; how many were filled.
+class FillReport(NamedTuple):
+    """What a fill did: drawings fingerprinted, files not found, files ffmpeg could not read."""
+
+    filled: int
+    missing: int
+    unreadable: int
+
+
+def fill_langeek_fingerprints(db: Any, *, media_dir: Path | None = None) -> FillReport:
+    """Fingerprint every held LanGeek drawing that has none, from its file.
 
     The deploy runs it right after the migration that adds the column
     (``scripts/prewarm_image_fingerprints.py``), so no live path pays the first
-    fill: 1,275 Norwegian drawings cost about a minute and a half of ffmpeg.
-    ``image_owner`` calls it too, for drawings stored since. Single-flight: a
-    caller that waited on another's fill re-reads and finds nothing left to do.
-    An unreadable or missing file is recorded as ``''``, so it is not retried.
+    fill: 1,275 Norwegian drawings cost about 80 s of ffmpeg. ``image_owner``
+    calls it too, for drawings stored since. Single-flight: a caller that waited
+    on another's fill re-reads and finds nothing left to do.
+
+    Only a file ffmpeg cannot read is recorded as unreadable (``''``), which is
+    a verdict and not retried. A MISSING file stays NULL and is tried again: a
+    run pointed at the wrong media dir once recorded every drawing as unreadable
+    and silently turned the check off for good (review of #492, 2026-12-04).
     """
     root = _MEDIA_DIR if media_dir is None else media_dir
     with _FILL_LOCK:
-        missing = [(i, f) for i, _coll, f, fp in db.langeek_image_fingerprints(exclude_collocation_id=-1) if fp is None]
-        filled: dict[int, str] = {}
-        for media_id, filename in missing:
+        unfilled = [
+            (i, f) for i, _coll, f, fp in db.langeek_image_fingerprints(exclude_collocation_id=-1) if fp is None
+        ]
+        computed: dict[int, str] = {}
+        missing = 0
+        for media_id, filename in unfilled:
             path = root / filename
-            filled[media_id] = (image_fingerprint(path.read_bytes()) if path.is_file() else None) or ""
-        if filled:
-            db.set_media_fingerprints(filled)
-            logger.info("fingerprinted %d held LanGeek drawings", len(filled))
-    return len(filled)
+            if not path.is_file():
+                missing += 1
+                continue
+            computed[media_id] = image_fingerprint(path.read_bytes()) or ""
+        if computed:
+            db.set_media_fingerprints(computed)
+    unreadable = sum(1 for fp in computed.values() if not fp)
+    report = FillReport(len(computed) - unreadable, missing, unreadable)
+    if computed or missing:
+        logger.info("LanGeek fingerprints: %d filled, %d missing, %d unreadable", *report)
+    return report
 
 
 async def image_owner(db: Any, coll_id: int, data: bytes, *, langeek: bool) -> int | None:
