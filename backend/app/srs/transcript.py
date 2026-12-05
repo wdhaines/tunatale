@@ -478,7 +478,7 @@ def choose_lemma_card(
     though ``sein`` has a card of its own, suspended at the merge (tunatale-fau0.2).
     A variant whose main has no card keeps its own answer. Before it, a short
     sense that is its long word's card is looked for under that word when the
-    gloss names it (``shared_sense_card``: Cebuano 'kog' glossed "me" is nako).
+    gloss names it (``shared_sense_card``: Cebuano ko glossed "my" is nako).
     """
     if language_code is not None:
         # A sense that is its long word's card (Cebuano ko 'my' is nako, tunatale-hum0).

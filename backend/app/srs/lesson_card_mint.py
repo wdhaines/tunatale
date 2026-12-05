@@ -39,7 +39,7 @@ from app.languages import short_form_pairs, spelling_main
 from app.models.lesson import Lesson
 from app.srs.drill_card import DrillCard, drill_card
 from app.srs.lesson_cards import COURSE_SOURCE, LessonCard, lesson_cards
-from app.srs.sense_match import sense_overlap, shared_sense_card
+from app.srs.sense_match import names_same_sense, shared_sense_card
 from app.srs.sentence_card import SentenceCard, is_sentence_key, sentence_card, sibling_group
 
 _log = logging.getLogger(__name__)
@@ -57,32 +57,35 @@ def _in_deck(db, card: LessonCard, language_code: str) -> bool:
     ):
         return True
     # A word whose one-card partner is in the deck is in it too: minting it would split the card again.
-    for partner in _one_card_partners(unit, language_code):
+    for partner, gated in _one_card_partners(unit, language_code):
         for item in _cards_spelled(db, partner):
-            if _same_sense(unit.translation, item.syntactic_unit.translation or "", partner):
+            if not gated or _same_sense(unit.translation, item.syntactic_unit.translation or "", partner):
                 _log.info("LESSON_CARD_IN_DECK_AS word=%r card=%r", unit.text, item.syntactic_unit.text)
                 return True
     return False
 
 
-def _one_card_partners(unit, language_code: str) -> list[str]:
-    """The other spellings of *unit*'s card (tunatale-hum0).
+def _one_card_partners(unit, language_code: str) -> list[tuple[str, bool]]:
+    """The other spellings of *unit*'s card, each with whether its card must show the same sense (tunatale-hum0).
 
     A pair that shares a card, either way round (Cebuano day / inday, the owner
     2026-11-21; sab / usab), a listed spelling variant's main (hospital is
     ospital, tunatale-fau0.2 review F6), and the long word whose card holds the
     sense the list glosses (ko 'my; by me' is nako since the merge, PR 462).
+    A short/long partner can be a homograph's card (gaw is agáw, not àgaw), so it
+    is gated; a pure spelling variant (kind=spelling) is one word, never gated.
     """
     word = unit.text.strip().casefold()
-    partners = [
+    shorts = [
         p.long if p.short == word else p.short
         for p in short_form_pairs(language_code)
         if p.shares_card and not (p.short_key or p.long_key) and word in (p.short, p.long)
     ]
-    if (main := spelling_main(language_code, word)) != word:
-        partners.append(main)
+    partners = [(p, True) for p in shorts]
+    if (main := spelling_main(language_code, word)) != word and main not in shorts:
+        partners.append((main, False))
     if long := shared_sense_card(language_code, word, unit.translation):
-        partners.append(long)
+        partners.append((long, True))
     return partners
 
 
@@ -97,9 +100,13 @@ def _same_sense(english: str, card_english: str, partner: str) -> bool:
 
     Cebuano gaw 'cousin' is agáw's short form, and the deck's agaw 'snatch' is
     another word (àgaw). A card whose gloss is its own word ('Inday') names no
-    sense, so it cannot say otherwise.
+    sense, so it cannot say otherwise. This departs from ``sense_match``'s
+    contract that overlap only chooses and never convicts a lone card: here a
+    "no" only mints a card the learner can remove, while a wrong "yes" hides a
+    word for good, and only short/long partners (where the homographs are) are
+    asked (review 2026-12-05 F2).
     """
-    return card_english.strip().casefold() == partner or sense_overlap(english, card_english) > (0, 0)
+    return card_english.strip().casefold() == partner or names_same_sense(english, card_english)
 
 
 def mint_lesson_cards(

@@ -211,8 +211,10 @@ def _ceb(db: SRSDatabase, text: str, translation: str) -> int:
 
 class TestSharedSenseCard:
     """Cebuano ko is 'I' and, keyed genitive, 'my; by me'; the genitive is nako's card since the merge
-    (tunatale-h0q3.71 slice 4). Before it, the gloss chose between ko's two cards; now it chooses
-    between ko and nako (review 2026-11-29 G2: 'Ikuha kog bir.' graded ko 'I')."""
+    (tunatale-h0q3.71 slice 4). A gloss that names the genitive reaches nako (tunatale-hum0). The
+    nominative's evidence is 'I, me', not its card gloss 'I': English renders a nominative patient or
+    beneficiary as 'me' (Wolff 1C, "Ikúhaq kug bir." 'Get me some beer.' is his nominative example),
+    and 'me' alone must not read as 'by me' (review 2026-12-05 F1)."""
 
     KOG = "ko + og: me, then the particle before the thing wanted"  # Wolff 1 part 2, live
 
@@ -220,31 +222,32 @@ class TestSharedSenseCard:
         db = SRSDatabase(":memory:")
         return db, _ceb(db, "ko", "I"), _ceb(db, "nako", "my; by me")
 
-    def test_a_genitive_gloss_resolves_to_the_long_card(self):
+    @pytest.mark.parametrize("gloss", ["my", "by me", "my; by me"])
+    def test_a_genitive_gloss_resolves_to_the_long_card(self, gloss):
+        """'Anak ko' (Wolff Dict. ku: '{2} gen.: = nákù'): my child."""
         db, _, nako = self._deck()
-        assert choose_lemma_card(db, "ko", None, self.KOG, "ceb").card[0] == nako
-        assert choose_lemma_card(db, "mo", None, "your", "ceb").card is None  # control: no nimo card, no mo card
+        assert choose_lemma_card(db, "ko", None, gloss, "ceb").card[0] == nako
+
+    @pytest.mark.parametrize("gloss", [KOG, "me", "for me", "to me", "I", "I, me", None])
+    def test_a_nominative_or_undecided_gloss_keeps_the_short_card(self, gloss):
+        db, ko, _ = self._deck()
+        assert choose_lemma_card(db, "ko", None, gloss, "ceb").card[0] == ko
 
     def test_mo_reaches_nimo(self):
         db = SRSDatabase(":memory:")
         _ceb(db, "mo", "you (plural)")
         nimo = _ceb(db, "nimo", "your; by you (one person)")
         assert choose_lemma_card(db, "mo", None, "your", "ceb").card[0] == nimo
-
-    def test_a_subject_or_undecided_gloss_keeps_the_short_card(self):
-        """'I, me' names both senses: before the merge that was undecided and kept ko; it still keeps ko."""
-        db, ko, _ = self._deck()
-        for gloss in ("I", "I, me", None):
-            assert choose_lemma_card(db, "ko", None, gloss, "ceb").card[0] == ko, gloss
+        assert choose_lemma_card(SRSDatabase(":memory:"), "mo", None, "your", "ceb").card is None  # no card at all
 
     def test_without_a_long_card_the_short_card_stands(self):
         db = SRSDatabase(":memory:")
         ko = _ceb(db, "ko", "I")
-        assert choose_lemma_card(db, "ko", None, self.KOG, "ceb").card[0] == ko
+        assert choose_lemma_card(db, "ko", None, "my", "ceb").card[0] == ko
 
     def test_without_the_language_nothing_changes(self):
         db, ko, _ = self._deck()
-        assert choose_lemma_card(db, "ko", None, self.KOG).card[0] == ko
+        assert choose_lemma_card(db, "ko", None, "my").card[0] == ko
 
     def test_ta_keeps_its_own_genitive_card(self):
         """ta[genitive] was not merged into nato: its pair is still two cards."""

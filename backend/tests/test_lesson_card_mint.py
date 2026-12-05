@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import copy
 
+import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.audio.render_cost import natural_take
@@ -160,6 +161,24 @@ class TestMint:
         db = SRSDatabase(":memory:")
         db.add_collocation(_word("pud", "also"), language_code="ceb")
         assert mint_lesson_cards(db, "ceb", {"cards": cards}) == []
+
+    @pytest.mark.parametrize(
+        ("form", "english", "main", "main_english"),
+        [("pod", "too", "pud", "also"), ("puwede", "may", "pwede", "can"), ("mesa", "desk", "lamesa", "table")],
+    )
+    def test_a_spelling_variant_is_its_main_whatever_the_glosses_say(self, form, english, main, main_english):
+        """kind=spelling is one word spelled two ways: the glosses cannot make it two (review 2026-12-05 F2)."""
+        cards = {"set": "t-01", "items": [{"kind": "word", "form": form, "translation": english}]}
+        db = SRSDatabase(":memory:")
+        db.add_collocation(_word(main, main_english), language_code="ceb")
+        assert mint_lesson_cards(db, "ceb", {"cards": cards}) == []
+
+    def test_a_lone_shared_grammar_word_is_not_the_same_sense(self):
+        """'to grab' and 'to snatch' share only 'to' (names_same_sense)."""
+        cards = {"set": "t-01", "items": [{"kind": "word", "form": "gaw", "translation": "to grab"}]}
+        db = SRSDatabase(":memory:")
+        db.add_collocation(_word("agaw", "to snatch"), language_code="ceb")
+        assert [c.unit.text for _, c in mint_lesson_cards(db, "ceb", {"cards": cards})] == ["gaw"]
 
     def test_sab_is_in_the_deck_as_usab(self):
         """Wolff usab: "short forms: sab and sad"; one card, as sad's."""

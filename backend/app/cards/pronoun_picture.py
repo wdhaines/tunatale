@@ -245,6 +245,21 @@ def shared_card_senses(language_code: str) -> frozenset[tuple[str, str]]:
     )
 
 
+def sense_evidence(text: str, language_code: str, disambig: str = "") -> str:
+    """What a lesson gloss is compared with to tell the sense ``(text, disambig)`` from another (tunatale-hum0).
+
+    The table's ``evidence`` for a word's own sense where it has one (Cebuano ko
+    is 'I, me', since a nominative beneficiary is glossed 'me'), else the card
+    gloss (:func:`pronoun_gloss`). Never written to a card.
+    """
+    key = text.strip().casefold()
+    if not disambig.strip():
+        evidence = _load_data(language_code).get("evidence", {}).get(key)
+        if evidence:
+            return str(evidence)
+    return pronoun_gloss(key, language_code, disambig) or ""
+
+
 def form_cue(text: str, language_code: str, disambig: str = "") -> str | None:
     """``"short"`` or ``"long"`` if the card ``(text, disambig)`` asks for that form, else ``None`` (tunatale-avcl).
 

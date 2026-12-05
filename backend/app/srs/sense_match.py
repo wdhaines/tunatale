@@ -160,20 +160,21 @@ def shared_sense_card(language_code: str, word: str, gloss: str | None) -> str |
     """The long word whose card holds the sense of *word* that *gloss* names, or ``None`` (tunatale-hum0).
 
     Cebuano ``ko`` keyed ``genitive`` is ``nako``'s card since the merge
-    (``shares_card``, tunatale-h0q3.71 slice 4). The gloss chose between ko's two
-    cards before it; it chooses between ko's own sense and nako's now, by the
-    same evidence: the pronoun table's gloss of each sense. A gloss that names
-    both ('I, me') or neither keeps the word's own card, as it did then.
+    (``shares_card``, tunatale-h0q3.71 slice 4). The gloss is compared with each
+    sense's evidence (``pronoun_picture.sense_evidence``): 'my' and 'by me' name
+    the genitive; 'me', 'I, me' and Wolff's nominative 'Ikuha kog bir.' ('get me')
+    keep the word's own card, as does a gloss naming neither.
     """
-    from app.cards.pronoun_picture import pronoun_gloss
+    from app.cards.pronoun_picture import sense_evidence
     from app.languages import short_form_pairs
 
     if not gloss:
         return None
     key = word.strip().casefold()
-    own = sense_overlap(gloss, pronoun_gloss(key, language_code) or "")
     for pair in short_form_pairs(language_code):
-        named = sense_overlap(gloss, pronoun_gloss(key, language_code, pair.short_key) or "")
-        if pair.shares_card and pair.short_key and pair.short == key and named > own:
+        if not (pair.shares_card and pair.short_key and pair.short == key):
+            continue
+        own = sense_overlap(gloss, sense_evidence(key, language_code))
+        if sense_overlap(gloss, sense_evidence(key, language_code, pair.short_key)) > own:
             return pair.long
     return None
