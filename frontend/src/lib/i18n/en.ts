@@ -783,6 +783,7 @@ export const en = {
   "gradePage.step": "step {step} of {of}",
   "gradePage.newWords": "Words",
   "gradePage.newContrast": "Contrast cards",
+  "gradePage.newDrills": "Drill cards",
   "gradePage.newNone": "Nothing new to add from this lesson.",
   "gradePage.add": "Add ✓",
   "gradePage.off": "Off",

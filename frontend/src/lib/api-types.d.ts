@@ -3293,6 +3293,20 @@ export interface components {
       text: string;
     };
     /**
+     * GradeDrillSuggestion
+     * @description A drill card of the lesson's list the Save would mint (tunatale-5i1p.12): an exercise or a drill.
+     */
+    GradeDrillSuggestion: {
+      /** Gloss */
+      gloss: string;
+      /** Key */
+      key: string;
+      /** Text */
+      text: string;
+      /** Will Create */
+      will_create: boolean;
+    };
+    /**
      * GradePlanCard
      * @description One gradable direction of one of the lesson's cards.
      */
@@ -3416,6 +3430,8 @@ export interface components {
     GradeSuggestions: {
       /** Contrast */
       contrast: components["schemas"]["AffixCardPreview"][];
+      /** Drills */
+      drills: components["schemas"]["GradeDrillSuggestion"][];
       /** Sentence Budget */
       sentence_budget: number;
       /** Sentences */
@@ -5411,7 +5427,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "word" | "contrast";
+      kind: "word" | "contrast" | "drill";
     };
     /** SuspendRequest */
     SuspendRequest: {

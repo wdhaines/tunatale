@@ -1662,7 +1662,9 @@ def _create_ranked_words(
     return made
 
 
-def _record_study_pass(db, store, lesson, content_id: str) -> tuple[list, list, tuple[int, DrillCard] | None]:
+def _record_study_pass(
+    db, store, lesson, content_id: str, *, skip: frozenset[str] = frozenset()
+) -> tuple[list, list, tuple[int, DrillCard] | None]:
     """Mark *lesson* studied: mint its own card list and its pattern's affix drill card, then record one listen.
 
     Returns the minted course rows, every row of the card list (whose takes the
@@ -1674,9 +1676,11 @@ def _record_study_pass(db, store, lesson, content_id: str) -> tuple[list, list, 
     list's order (tunatale-h0q3.43). The affix drill card (tunatale-5i1p.6) is
     minted once per pattern, also outside the budget, and goes to the front of
     the new queue like every drill card. The listen row is TT-only and never syncs.
+    *skip*: list card keys left unminted: the Grade page's drill cards turned off or
+    past the budget (tunatale-5i1p.12), which there draw on the budget.
     """
     story = lesson.generation_metadata.get("story") or {}
-    course = mint_lesson_cards(db, lesson.language_code, story)
+    course = mint_lesson_cards(db, lesson.language_code, story, skip=skip)
     voiced = lesson_card_rows(db, story)
     affix = mint_affix_drill_card(db, store, lesson)
     db.record_listen(content_id)

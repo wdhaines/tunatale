@@ -128,13 +128,15 @@
 	}
 
 	// ── New cards ──
-	type Suggestion = { kind: 'word' | 'contrast'; key: string; text: string; gloss: string; fits: boolean };
+	type Suggestion = { kind: 'word' | 'contrast' | 'drill'; key: string; text: string; gloss: string; fits: boolean };
 	const suggestions = $derived.by((): Suggestion[] => {
 		const s = plan?.suggestions;
 		if (!s) return [];
 		return [
 			...s.words.map((w) => ({ kind: 'word' as const, key: w.key, text: w.text, gloss: w.gloss, fits: w.will_create })),
-			...s.contrast.map((c) => ({ kind: 'contrast' as const, key: c.form, text: c.form, gloss: c.english, fits: c.will_create }))
+			...s.contrast.map((c) => ({ kind: 'contrast' as const, key: c.form, text: c.form, gloss: c.english, fits: c.will_create })),
+			// The lesson's drill cards (tunatale-5i1p.12): minted by this Save unless turned off.
+			...s.drills.map((d) => ({ kind: 'drill' as const, key: d.key, text: d.text, gloss: d.gloss, fits: d.will_create }))
 		];
 	});
 	const sugKey = (s: Suggestion) => `${s.kind}:${s.key}`;
@@ -309,7 +311,7 @@
 			{#if suggestions.length === 0 && sentences.length === 0}
 				<p class="muted">{t('gradePage.newNone')}</p>
 			{/if}
-			{#each [['word', 'gradePage.newWords'], ['contrast', 'gradePage.newContrast']] as const as [kind, heading] (kind)}
+			{#each [['word', 'gradePage.newWords'], ['contrast', 'gradePage.newContrast'], ['drill', 'gradePage.newDrills']] as const as [kind, heading] (kind)}
 				{@const group = suggestions.filter((s) => s.kind === kind)}
 				{#if group.length > 0}
 					<section class="group">

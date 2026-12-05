@@ -110,7 +110,7 @@ def _same_sense(english: str, card_english: str, partner: str) -> bool:
 
 
 def mint_lesson_cards(
-    db, language_code: str, story: dict, *, only: set[str] | None = None
+    db, language_code: str, story: dict, *, only: set[str] | None = None, skip: frozenset[str] = frozenset()
 ) -> list[tuple[int, LessonCard]]:
     """Add the cards *story*'s list makes that the deck lacks, NEW and in list order; return ``(id, card)`` per row added.
 
@@ -118,13 +118,15 @@ def mint_lesson_cards(
     (:func:`_update_lesson_rows`); a line it holds mints nothing new either.
     A card the learner turned off (a not-wanted mark, tunatale-h0q3.66) is never minted.
     *only*: mint just these card keys (a list card turned back on in Grade), not the rest of the list.
+    *skip*: card keys this mint leaves for later (Grade's drill cards past the day's budget, tunatale-5i1p.12).
     """
     built = lesson_cards(story)
     held = _update_lesson_rows(db, built)
     marks = db.sentence_card_marks()
     minted: list[tuple[int, LessonCard]] = []
     for card in built:
-        if (only is not None and card.unit.disambig_key not in only) or card.unit.disambig_key in marks:
+        key = card.unit.disambig_key
+        if (only is not None and key not in only) or key in marks or key in skip:
             continue
         if sibling_group(card.unit) in held or _in_deck(db, card, language_code):
             continue
@@ -134,6 +136,24 @@ def mint_lesson_cards(
     if minted:
         _log.info("LESSON_CARDS_MINTED set=%s count=%d", story["cards"]["set"], len(minted))
     return minted
+
+
+def drill_suggestions(db, story: dict) -> list[LessonCard]:
+    """The list's drill cards a study pass would mint, in list order: Grade's drill suggestions (tunatale-5i1p.12).
+
+    Read-only, and the same filter the mint applies to a drill card: not turned
+    off (a not-wanted mark) and not in the deck. A drill card the deck lacks is
+    never held (``_update_drill`` holds only a row it has), so the mint's hold
+    cannot disagree.
+    """
+    marks = db.sentence_card_marks()
+    return [
+        card
+        for card in lesson_cards(story)
+        if drill_card(card.unit) is not None
+        and card.unit.disambig_key not in marks
+        and not db.get_collocation_ids_by_disambig_key(card.unit.disambig_key)
+    ]
 
 
 def lesson_card_rows(db, story: dict) -> list[tuple[int, LessonCard]]:

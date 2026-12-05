@@ -485,6 +485,7 @@ describe("GradePage — New cards", () => {
       { key: "kuan", text: "kùán", gloss: "what's-it", will_create: false },
     ],
     contrast: [{ form: "miadto", root: "adto", english: "went", model: [], will_create: true }],
+    drills: [],
     sentences: [],
   };
 
@@ -522,6 +523,47 @@ describe("GradePage — New cards", () => {
     });
     // A turned-off word goes on the ignore list, so the notice says so (Fable, PR #425).
     expect(await view.findByText("Saved: 2 turned off · counted as studied")).toBeTruthy();
+  });
+
+  // tunatale-5i1p.12 (owner, 2026-12-05): the lesson's drill cards are suggestions like the rest.
+  const drills = {
+    words: [],
+    contrast: [],
+    drills: [
+      { key: "sent:w1p2:ex-1", text: "Nía kamí dínhi.", gloss: "We're here.", will_create: true },
+      { key: "sent:w1p2:ex-2", text: "Túa siyá.", gloss: "He's there.", will_create: true },
+      { key: "sent:w1p2:ex-3", text: "Ánhi ka.", gloss: "Come here.", will_create: false },
+    ],
+    sentences: [],
+  };
+
+  it("lists the lesson's drill cards before the first Save, and counts them on the tab and the button", async () => {
+    getPlan.mockResolvedValue(plan({ studied: false, suggestions: drills }));
+    const view = await ready();
+    await fireEvent.click(view.getByRole("tab", { name: "New cards · 2" }));
+    expect(view.getByRole("heading", { name: "Drill cards" })).toBeTruthy();
+    expect(within(rowOf("Nía kamí dínhi.")).getByText("We're here.")).toBeTruthy();
+    expect(within(rowOf("Ánhi ka.")).getByRole("button").textContent).toBe("Over budget");
+    expect(view.getByRole("button", { name: "Save · 0 grades · 2 new cards" })).toBeTruthy();
+  });
+
+  it("turning a drill card off lowers the count, and Save sends it as declined", async () => {
+    getPlan.mockResolvedValue(plan({ studied: false, suggestions: drills }));
+    const view = await ready();
+    await fireEvent.click(view.getByRole("tab", { name: /New cards/ }));
+    await fireEvent.click(within(rowOf("Túa siyá.")).getByRole("button"));
+    await fireEvent.click(within(rowOf("Ánhi ka.")).getByRole("button"));
+    await fireEvent.click(within(rowOf("Nía kamí dínhi.")).getByRole("button"));
+    expect(view.getByRole("button", { name: "Save · 0 grades · 1 new card" })).toBeTruthy();
+    await fireEvent.click(view.getByRole("button", { name: /^Save/ }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0][1]).toMatchObject({
+      declined: [
+        { kind: "drill", key: "sent:w1p2:ex-1" },
+        { kind: "drill", key: "sent:w1p2:ex-2" },
+      ],
+      over_cap: [{ kind: "drill", key: "sent:w1p2:ex-3" }],
+    });
   });
 
   it("says when there is nothing to add", async () => {
@@ -732,7 +774,7 @@ describe("GradePage — New cards › Sentences (tunatale-h0q3.67)", () => {
     plan({
       studied: true,
       listen_count: 1,
-      suggestions: { words: [], contrast: [], sentences, sentence_budget: 0 },
+      suggestions: { words: [], contrast: [], drills: [], sentences, sentence_budget: 0 },
       ...over,
     });
   const openNew = async () => {
@@ -766,7 +808,7 @@ describe("GradePage — New cards › Sentences (tunatale-h0q3.67)", () => {
     plan({
       studied: true,
       listen_count: 1,
-      suggestions: { words: [], contrast: [], sentences, sentence_budget: budget },
+      suggestions: { words: [], contrast: [], drills: [], sentences, sentence_budget: budget },
     });
 
   it("the suggestions the day's budget reaches start on, the rest wait as dashed hints", async () => {
