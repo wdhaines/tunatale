@@ -71,7 +71,7 @@ def digest(files: Iterable[Path]) -> str:
 
 
 def committed_unrooted() -> Rows:
-    keep = {surface for surface, _, _ in load_closed_class(CLOSED_CLASS)}
+    keep = {surface for surface, _, _, _ in load_closed_class(CLOSED_CLASS)}
     return unrooted(
         committed_rows(OUTPUT),
         corpus_words(CORPUS_WORDS),
