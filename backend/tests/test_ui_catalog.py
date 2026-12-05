@@ -129,11 +129,11 @@ class TestCitations:
         assert wolff_errors(_load("ceb"), lexicon) == []
 
     def test_the_cebuano_catalog_is_the_reviewed_draft(self):
-        """Measured 2026-12-04: the xhigh draft (submodule 85da307) carries 74 keys and 116 cited words."""
+        """Measured 2026-12-05: the xhigh third pass (submodule c94639f) carries 90 keys and 153 cited words."""
         cat = _load("ceb")
         assert cat["locale"] == "ceb"
-        assert len(cat["messages"]) == 74
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 116
+        assert len(cat["messages"]) == 90
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 153
 
 
 class TestCitationChecksDiscriminate:

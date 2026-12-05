@@ -1464,6 +1464,436 @@
      "gloss": "sentence"
     }
    ]
+  },
+  "review.doneForToday": {
+   "text": "Human na karon",
+   "words": [
+    {
+     "form": "Human",
+     "lemma": "human",
+     "source": "wolff",
+     "entry": "human",
+     "label": "human",
+     "sense": "1",
+     "gloss": "finished, done"
+    },
+    {
+     "form": "na",
+     "lemma": "na",
+     "source": "wolff",
+     "entry": "na_1",
+     "label": "na",
+     "sense": "1",
+     "gloss": "now [so-and-so] is the case by now"
+    },
+    {
+     "form": "karon",
+     "lemma": "karon",
+     "source": "wolff",
+     "entry": "karun",
+     "label": "karun",
+     "sense": "3",
+     "gloss": "today",
+     "form_note": "sense 3 'today'; the now/today collision (README) is on the Grade popup, not the Review page"
+    }
+   ]
+  },
+  "lessonPlayer.previousSentence": {
+   "text": "Daang tudling",
+   "words": [
+    {
+     "form": "Daang",
+     "lemma": "daan",
+     "source": "wolff",
+     "entry": "dáan",
+     "label": "dáan",
+     "sense": "2",
+     "gloss": "the one before, previous",
+     "form_note": "-ng: the short form of nga {3} after vowels, n, ʔ (Wolff: 'Plawtang kawáyan')"
+    },
+    {
+     "form": "tudling",
+     "lemma": "tudling",
+     "source": "wolff",
+     "entry": "tudling",
+     "label": "tudling",
+     "sense": null,
+     "gloss": "sentence"
+    }
+   ]
+  },
+  "listenPreview.markListened": {
+   "text": "Nakapaminaw na ko",
+   "words": [
+    {
+     "form": "Nakapaminaw",
+     "lemma": "paminaw",
+     "source": "wolff",
+     "entry": "pamínaw",
+     "label": "pamínaw",
+     "sense": "1",
+     "gloss": "listen, hear",
+     "form_note": "naka-: potential realis active of the sense's class [A2S; ab2]; attested verbatim in Wolff 1966, Beginning Cebuano I, lesson 14 drill 29a (p. 581): 'Nakapamínaw siyás ílang istúrya'"
+    },
+    {
+     "form": "na",
+     "lemma": "na",
+     "source": "wolff",
+     "entry": "na_1",
+     "label": "na",
+     "sense": "1",
+     "gloss": "now [so-and-so] is the case by now"
+    },
+    {
+     "form": "ko",
+     "lemma": "ako",
+     "source": "wolff",
+     "entry": "aku",
+     "label": "ku",
+     "sense": "1",
+     "gloss": "nom. (short for aku)"
+    }
+   ]
+  },
+  "listenPreview.markNListened": {
+   "text": "Nakapaminaw na ko · {count}",
+   "words": [
+    {
+     "form": "Nakapaminaw",
+     "lemma": "paminaw",
+     "source": "wolff",
+     "entry": "pamínaw",
+     "label": "pamínaw",
+     "sense": "1",
+     "gloss": "listen, hear",
+     "form_note": "naka-: potential realis active of the sense's class [A2S; ab2]; attested verbatim in Wolff 1966, Beginning Cebuano I, lesson 14 drill 29a (p. 581): 'Nakapamínaw siyás ílang istúrya'"
+    },
+    {
+     "form": "na",
+     "lemma": "na",
+     "source": "wolff",
+     "entry": "na_1",
+     "label": "na",
+     "sense": "1",
+     "gloss": "now [so-and-so] is the case by now"
+    },
+    {
+     "form": "ko",
+     "lemma": "ako",
+     "source": "wolff",
+     "entry": "aku",
+     "label": "ku",
+     "sense": "1",
+     "gloss": "nom. (short for aku)"
+    }
+   ]
+  },
+  "sentenceLine.keep": {
+   "text": "Ipadayon",
+   "words": [
+    {
+     "form": "Ipadayon",
+     "lemma": "padayon",
+     "source": "wolff",
+     "entry": "dáyun",
+     "label": "pa-",
+     "sense": null,
+     "gloss": "continue doing s.t.",
+     "form_note": "i- imperative: the form's class [A; c1] takes the conveyance passive i-, whose imperative is i-. Beginning Cebuano I lesson 15 has 'Ipadáyun' in the other sense, 'show s.o. in' (dáyun 3a); it is not the citation"
+    }
+   ]
+  },
+  "sentenceLine.turnOff": {
+   "text": "Palonga",
+   "words": [
+    {
+     "form": "Palonga",
+     "lemma": "palong",
+     "source": "wolff",
+     "entry": "pálung",
+     "label": "pálung",
+     "sense": "1",
+     "gloss": "turn off a light",
+     "form_note": "-a imperative: the sense's class [A; a] takes the direct passive -on, whose imperative is -a"
+    }
+   ]
+  },
+  "drillForms.progressHeading": {
+   "text": "Sa dili pa ang sunod nga sumbanan",
+   "words": [
+    {
+     "form": "Sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations"
+    },
+    {
+     "form": "dili",
+     "lemma": "dili",
+     "source": "wolff",
+     "entry": "dílì",
+     "label": "dílì",
+     "sense": "1",
+     "gloss": "no, not"
+    },
+    {
+     "form": "pa",
+     "lemma": "pa",
+     "source": "wolff",
+     "entry": "pa_1",
+     "label": "pa",
+     "sense": "1b2",
+     "gloss": "before",
+     "form_note": "pa 1b: after dílì or walà; 1b2 'before'"
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker"
+    },
+    {
+     "form": "Sunod",
+     "lemma": "sunod",
+     "source": "wolff",
+     "entry": "sunud",
+     "label": "sunud",
+     "sense": "1",
+     "gloss": "the next, the one following"
+    },
+    {
+     "form": "nga",
+     "lemma": "nga",
+     "source": "wolff",
+     "entry": "nga",
+     "label": "nga",
+     "sense": "3",
+     "gloss": "between members of a two-headed endocentric construction",
+     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ"
+    },
+    {
+     "form": "sumbanan",
+     "lemma": "sumbanan",
+     "source": "wolff",
+     "entry": "sumban",
+     "label": "-an(→)",
+     "sense": "1",
+     "gloss": "model, pattern"
+    }
+   ]
+  },
+  "drillForms.noReviews": {
+   "text": "wala pa",
+   "words": [
+    {
+     "form": "wala",
+     "lemma": "wala",
+     "source": "wolff",
+     "entry": "walà",
+     "label": "walà",
+     "sense": null,
+     "gloss": "no, not"
+    },
+    {
+     "form": "pa",
+     "lemma": "pa",
+     "source": "wolff",
+     "entry": "pa_1",
+     "label": "pa",
+     "sense": "1b1",
+     "gloss": "not yet",
+     "form_note": "pa 1b: after dílì or walà; 1b1 'not yet'"
+    }
+   ]
+  },
+  "lessonPlayer.english.before": {
+   "text": "Una",
+   "words": [
+    {
+     "form": "Una",
+     "lemma": "una",
+     "source": "wolff",
+     "entry": "úna",
+     "label": "úna",
+     "sense": "2b",
+     "gloss": "first, not second"
+    }
+   ]
+  },
+  "lessonPlayer.english.after": {
+   "text": "Ulahi",
+   "words": [
+    {
+     "form": "Ulahi",
+     "lemma": "ulahi",
+     "source": "wolff",
+     "entry": "ulahi",
+     "label": "ulahi",
+     "sense": "1",
+     "gloss": "last in a group to do s.t."
+    }
+   ]
+  },
+  "gradePage.tabSay": {
+   "text": "Sulti · {count}",
+   "words": [
+    {
+     "form": "Sulti",
+     "lemma": "sulti",
+     "source": "wolff",
+     "entry": "sulti",
+     "label": "sulti",
+     "sense": "1",
+     "gloss": "tell, speak",
+     "form_note": "the card's dictionary form, as Sabot is for Understand; Say it's isulti missed the lookup (README)"
+    }
+   ]
+  },
+  "masteryBands.produce": {
+   "text": "Sulti: {label}",
+   "words": [
+    {
+     "form": "Sulti",
+     "lemma": "sulti",
+     "source": "wolff",
+     "entry": "sulti",
+     "label": "sulti",
+     "sense": "1",
+     "gloss": "tell, speak",
+     "form_note": "the card's dictionary form, as Sabot is for Understand; Say it's isulti missed the lookup (README)"
+    }
+   ]
+  },
+  "lessonPlayer.speed.naturalTitle": {
+   "text": "Natural nga tulin",
+   "words": [
+    {
+     "form": "Natural",
+     "lemma": "natural",
+     "source": "wolff",
+     "entry": "natural",
+     "label": "natural",
+     "sense": "1",
+     "gloss": "normal, natural"
+    },
+    {
+     "form": "nga",
+     "lemma": "nga",
+     "source": "wolff",
+     "entry": "nga",
+     "label": "nga",
+     "sense": "3",
+     "gloss": "between members of a two-headed endocentric construction",
+     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ"
+    },
+    {
+     "form": "tulin",
+     "lemma": "tulin",
+     "source": "wolff",
+     "entry": "túlin",
+     "label": "túlin",
+     "sense": "2",
+     "gloss": "speed, forward motion"
+    }
+   ]
+  },
+  "review.cardDetails": {
+   "text": "Detalye sa kard ↗",
+   "words": [
+    {
+     "form": "Detalye",
+     "lemma": "detalye",
+     "source": "wolff",
+     "entry": "ditalyi",
+     "label": "ditalyi",
+     "sense": null,
+     "gloss": "details of an incident"
+    },
+    {
+     "form": "sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations"
+    },
+    {
+     "form": "kard",
+     "lemma": "kard",
+     "source": "wolff",
+     "entry": "kard",
+     "label": "kard",
+     "sense": "2",
+     "gloss": "in set phrases",
+     "form_note": "the English loan 'card'; Wolff lists its uses (report card, greeting cards, post card, 'list s.t. on a card') and no flashcard sense, so this is the loan's general meaning, decided by Opus xhigh 2026-12-03, not put to the owner (memory feedback_ground_translations_in_sources)"
+    }
+   ]
+  },
+  "sentenceLine.wholeOn": {
+   "text": "tibuok nga tudling ✓",
+   "words": [
+    {
+     "form": "tibuok",
+     "lemma": "tibuok",
+     "source": "wolff",
+     "entry": "tibuuk",
+     "label": "tibuuk",
+     "sense": "1",
+     "gloss": "whole, all of s.t."
+    },
+    {
+     "form": "nga",
+     "lemma": "nga",
+     "source": "wolff",
+     "entry": "nga",
+     "label": "nga",
+     "sense": "3",
+     "gloss": "between members of a two-headed endocentric construction",
+     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ"
+    },
+    {
+     "form": "tudling",
+     "lemma": "tudling",
+     "source": "wolff",
+     "entry": "tudling",
+     "label": "tudling",
+     "sense": null,
+     "gloss": "sentence"
+    }
+   ]
+  },
+  "gradePage.sentencesCount": {
+   "text": {
+    "one": "{count} ka tudling · {cards}",
+    "other": "{count} ka tudling · {cards}"
+   },
+   "words": [
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun"
+    },
+    {
+     "form": "tudling",
+     "lemma": "tudling",
+     "source": "wolff",
+     "entry": "tudling",
+     "label": "tudling",
+     "sense": null,
+     "gloss": "sentence"
+    }
+   ]
   }
  }
 }
