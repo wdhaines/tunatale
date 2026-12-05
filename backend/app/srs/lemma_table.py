@@ -218,14 +218,17 @@ class TableLemmatizer:
         # A marker that is also a short form (Cebuano ni, short for kini): read by
         # context in analyze_sentence_with_tags. Local import: function_words
         # imports the lemmatizer module that builds this class.
-        from app.srs.function_words import name_marker_short_forms
+        from app.srs.function_words import capitalised_short_forms, name_marker_short_forms
 
         self._short_forms = name_marker_short_forms(language_code)
+        # A word that is a short form only in title case (Cebuano Nay, nanay; tunatale-2mzl).
+        self._title_forms = capitalised_short_forms(language_code)
         self._cache_version = f"table-{self._table.source_version}-{self._table.source_id}"
-        if self._short_forms:
-            # Sentences cached before a rule existed read the marker everywhere.
-            rule = ",".join(f"{w}={long}" for w, long in sorted(self._short_forms.items()))
-            self._cache_version += f"+{rule}"
+        for forms in (self._short_forms, self._title_forms):
+            if forms:
+                # Sentences cached before a rule existed read the word everywhere as the table does.
+                rule = ",".join(f"{w}={long}" for w, long in sorted(forms.items()))
+                self._cache_version += f"+{rule}"
         # Rows the real model cached under the version this table was built from.
         self.compatible_cache_versions: tuple[str, ...] = (f"{self._table.source_version}+{_ANALYSIS_SCHEMA_REV}",)
 
@@ -265,9 +268,14 @@ class TableLemmatizer:
         IMMEDIATELY before a capitalised word it is the marker ('ni Maria');
         anywhere else it is the long word, with the long word's own default
         reading ('Pila man ni?' → kini). The curated rule wins over a caller's tag
-        (tunatale-qjjc, the owner 2026-11-20).
+        (tunatale-qjjc, the owner 2026-11-20). A title-case short form ('Nay', not
+        'nay' or a headline's 'NAY') is the long word (tunatale-2mzl).
         """
         token = tokens[i]
+        title = self._title_forms.get(token.casefold())
+        if title is not None and token[:1].isupper() and not token.isupper():
+            reading = _analyze_token(title, self._table.readings(title), None)
+            return TokenAnalysis(surface=token, lemma=reading.lemma, upos=reading.upos)
         long = self._short_forms.get(token.casefold())
         if long is not None:
             following = tokens[i + 1] if i + 1 < len(tokens) else ""
