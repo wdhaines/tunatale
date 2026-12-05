@@ -412,10 +412,10 @@
 									>{#each line.choice.parts as p, i (i)}{#if !p.hidden}{p.text}{:else if opened[key]}<mark
 												class="cloze-answer">{p.text}</mark
 											>{:else}<button
-												class="gap"
+												class="gap hidden-word"
 												aria-label={t('gradePage.showHidden')}
 												onclick={() => open(key)}
-											></button>{/if}{/each}</span
+											>{VEIL}</button>{/if}{/each}</span
 								>
 								{#if opened[key] && line.choice.also}
 									<span class="also">{t('drillCard.also', { word: line.choice.also })}</span>
@@ -672,18 +672,11 @@
 		border: 1px solid var(--color-border);
 		font-size: 0.9rem;
 	}
-	/* A blank: an element the width of a short word, tapped to open the answer. */
+	/* A blank: the sentence rows' blurred stand-in (.hidden-word), tapped to open the answer
+	   (tunatale-5i1p.15, owner 2026-12-04: an underline was less obvious to tap than a blur). */
 	.gap {
-		display: inline-block;
-		width: 3.5em;
-		height: 1.1em;
 		margin: 0 0.15em;
-		padding: 0;
 		vertical-align: baseline;
-		border: 0;
-		border-bottom: 3px solid var(--color-accent);
-		background: none;
-		cursor: pointer;
 	}
 	.say mark {
 		background: var(--color-highlight);

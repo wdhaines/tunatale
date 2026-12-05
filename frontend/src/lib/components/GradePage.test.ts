@@ -344,7 +344,13 @@ describe("GradePage — Say it", () => {
     ]);
     const say = row.querySelector(".say")!;
     expect(say.querySelectorAll(".gap")).toHaveLength(2);
-    expect(say.textContent!.replace(/\s+/g, " ").trim()).toBe("er i dag.");
+    // tunatale-5i1p.15 (owner, 2026-12-04: "Clicking on underlines to answer is less
+    // intuitive than clicking on blurs"): a gap is the sentence rows' blurred stand-in.
+    for (const gap of say.querySelectorAll(".gap")) {
+      expect(gap.classList.contains("hidden-word")).toBe(true);
+      expect(gap.textContent).toBe("xxxxx xxxx");
+    }
+    expect(say.textContent!.replace(/\s+/g, " ").trim()).toBe("xxxxx xxxx er xxxxx xxxx i dag.");
     expect(row.querySelector("mark")).toBeNull();
     expect(row.querySelector(".also")).toBeNull();
     expect(row.querySelector(".row-grades")).toBeNull();
