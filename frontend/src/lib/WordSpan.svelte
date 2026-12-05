@@ -175,13 +175,13 @@
 		productionCloze && !undoable
 			? null
 			: undoable
-			? 'Undo ↩'
+			? t('wordSpan.undo')
 			: onWordClick == null
 				? null
 				: word.active_state === 'unknown'
-					? 'Start learning'
+					? t('wordSpan.startLearning')
 					: startsCardedWord && !ratable
-						? 'Start learning'
+						? t('wordSpan.startLearning')
 						: null
 	);
 

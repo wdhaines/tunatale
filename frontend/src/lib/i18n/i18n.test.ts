@@ -4,7 +4,14 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { en } from "./en";
 import type { MessageKey, PluralMessage } from "./i18n.svelte";
-import { getLocale, registerCatalog, setLocale, setSwitched, t } from "./i18n.svelte";
+import {
+  getLocale,
+  registerCatalog,
+  setLocale,
+  setSwitched,
+  setTranslateObserver,
+  t,
+} from "./i18n.svelte";
 
 const CANCEL = "transcript.cancel" as MessageKey;
 const HOLDS_DAYS = "masteryBands.holdsDays" as MessageKey;
@@ -159,5 +166,35 @@ describe("per-key switching (xqqz.2)", () => {
     setLocale("sl");
     setSwitched(new Set(["cards.due" as MessageKey]));
     expect(t("cards.due" as MessageKey, { count: 101 })).toBe("101 karta zapade");
+  });
+});
+
+describe("setTranslateObserver (rot-guard hook, xqqz.5)", () => {
+  afterEach(() => setTranslateObserver(null));
+
+  it("reports each key and the message t() returns", () => {
+    const seen: Array<[string, string]> = [];
+    setTranslateObserver((key, out) => seen.push([key, out]));
+    expect(t(CANCEL)).toBe("Cancel");
+    t(HOLDS_DAYS, { count: 3 });
+    expect(seen).toEqual([
+      [CANCEL, "Cancel"],
+      [HOLDS_DAYS, "holds ~3 days"],
+    ]);
+  });
+
+  it("reports an unknown key as the key it returns", () => {
+    const seen: string[] = [];
+    setTranslateObserver((_key, out) => seen.push(out));
+    expect(t("no.such.key" as MessageKey)).toBe("no.such.key");
+    expect(seen).toEqual(["no.such.key"]);
+  });
+
+  it("calls nothing once cleared", () => {
+    const seen: string[] = [];
+    setTranslateObserver((_key, out) => seen.push(out));
+    setTranslateObserver(null);
+    t(CANCEL);
+    expect(seen).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import { api } from "#lib/api.js";
 import { error } from "@sveltejs/kit";
+import { t } from "#lib/i18n/i18n.svelte.js";
 import type { TranscriptData } from "#lib/api.js";
 import type { PageLoad } from "./$types";
 
@@ -11,8 +12,8 @@ export const load: PageLoad = async ({ params }) => {
     api.getLesson(params.lessonId).catch(() => null),
   ]);
 
-  if (!curriculum) error(404, "Curriculum not found");
-  if (!lesson) error(404, "Lesson not found");
+  if (!curriculum) error(404, t("curriculum.notFound"));
+  if (!lesson) error(404, t("lesson.notFound"));
 
   const [audioResult] = await Promise.allSettled([api.getLessonAudio(params.lessonId)]);
 

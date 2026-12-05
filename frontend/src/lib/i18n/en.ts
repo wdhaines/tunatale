@@ -849,4 +849,73 @@ export const en = {
   // +error.svelte
   "error.genericFallback": "Something went wrong",
   "error.backToTunaTale": "Back to TunaTale",
+
+  // WordSpan.svelte
+  "wordSpan.undo": "Undo ↩",
+  "wordSpan.startLearning": "Start learning",
+
+  // AudioDownloads.svelte
+  "audioDownloads.downloadAll": "Download All Sections",
+
+  // ListenActions.svelte
+  "listenActions.markListened": "Mark as Listened",
+  "listenActions.checkWork": {
+    one: "Check your work — review {count} word",
+    other: "Check your work — review {count} words",
+  },
+  "listenActions.created": {
+    one: "{count} new word added",
+    other: "{count} new words added",
+  },
+  "listenActions.graded": "{count} graded",
+  "listenActions.readyToCheck": "{count} ready to check",
+  "listenActions.remaining": "· {count} remaining — listen again to add more",
+
+  // LlmActivityLog.svelte and stores/llmActivity.svelte.ts
+  "llmActivity.pipelineLine": "[pipeline] day {day}: {state} — {message}",
+  "llmActivity.callLine": "[llm] {provider}/{model} {status} {latency}ms",
+
+  // LlmHealthBanner.svelte
+  "llmHealthBanner.failing":
+    "LLM provider failing{fallback}. Check GROQ_API_KEY in backend/.env and restart the backend.",
+  "llmHealthBanner.failingWithError":
+    "LLM provider failing — {message} ({ago}){fallback}. Check GROQ_API_KEY in backend/.env and restart the backend.",
+  "llmHealthBanner.fallbackSuffix": " — using local fallback",
+  "llmHealthBanner.agoSeconds": "{count}s ago",
+  "llmHealthBanner.agoMinutes": "{count}m ago",
+  "llmHealthBanner.checkNow": "Check now",
+  "llmHealthBanner.checking": "Checking…",
+
+  // MasteryLine.svelte
+  "masteryLine.understand": "Understand",
+  "masteryLine.produce": "Produce",
+  "masteryLine.segment.new": { one: "{count} new", other: "{count} new" },
+  "masteryLine.segment.learning": { one: "{count} learning", other: "{count} learning" },
+  "masteryLine.segment.due": { one: "{count} due", other: "{count} due" },
+  "masteryLine.segment.review": { one: "{count} review", other: "{count} review" },
+  "masteryLine.segment.known": { one: "{count} known", other: "{count} known" },
+
+  // QueueStatsWidget.svelte
+  "queueStats.summary": "{new} new · {learning} learning · {review} review",
+
+  // VerbChart.svelte
+  "verbChart.sourceP": "Wp",
+
+  // ImageEditModal.svelte
+  "imageEditModal.urlPlaceholder": "https://example.com/image.jpg",
+
+  // grading/grade.ts: dueLabel
+  "grade.dueLate": { one: "{count}d late", other: "{count}d late" },
+  "grade.dueToday": "today",
+  "grade.dueIn": { one: "in {count}d", other: "in {count}d" },
+
+  // planner.ts
+  "planner.committedDay": "Committed day {start}.",
+  "planner.committedDays": "Committed days {start}-{end}.",
+
+  // routes/c/[curriculumId]/+page.ts
+  "curriculum.notFound": "Curriculum not found",
+
+  // routes/c/[curriculumId]/l/[lessonId]/+page.ts
+  "lesson.notFound": "Lesson not found",
 } satisfies Record<string, Message>;

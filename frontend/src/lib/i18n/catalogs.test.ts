@@ -34,6 +34,8 @@ const TOOL_PREFIXES = [
   "syncButton",
   "reviewSessionPage",
   "imageEditModal",
+  "llmHealthBanner",
+  "planner",
 ];
 
 type Text = string | Record<string, string>;

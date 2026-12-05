@@ -5,6 +5,7 @@
  * Kept out of the component so each rule is one function with its own test.
  */
 import type { GradePlanCard, TranscriptData, WordToken } from "#lib/api.js";
+import { t } from "#lib/i18n/i18n.svelte.js";
 
 /** A range of days, or null for every gradable row ("all"). */
 export type GradeRange = number | null;
@@ -49,9 +50,9 @@ export function daysUntil(dueAt: string, now: Date): number {
 
 /** "2d late", "today", "in 3d". */
 export function dueLabel(days: number): string {
-  if (days < 0) return `${-days}d late`;
-  if (days === 0) return "today";
-  return `in ${days}d`;
+  if (days < 0) return t("grade.dueLate", { count: -days });
+  if (days === 0) return t("grade.dueToday");
+  return t("grade.dueIn", { count: days });
 }
 
 /**

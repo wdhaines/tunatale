@@ -1,5 +1,6 @@
 import { api } from "#lib/api.js";
 import type { ActivityEvent } from "#lib/api.js";
+import { t } from "#lib/i18n/i18n.svelte.js";
 
 function createLlmActivityStore() {
   let events = $state<ActivityEvent[]>([]);
@@ -10,9 +11,18 @@ function createLlmActivityStore() {
     if (events.length === 0) return "";
     const last = events[events.length - 1];
     if (last.kind === "pipeline") {
-      return `[pipeline] day ${last.day}: ${last.state} — ${last.message}`;
+      return t("llmActivity.pipelineLine", {
+        day: last.day,
+        state: last.state,
+        message: last.message,
+      });
     }
-    return `[llm] ${last.provider}/${last.model} ${last.status} ${last.latency_ms}ms`;
+    return t("llmActivity.callLine", {
+      provider: last.provider,
+      model: last.model,
+      status: last.status,
+      latency: last.latency_ms,
+    });
   });
 
   return {

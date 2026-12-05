@@ -150,7 +150,9 @@ export default defineConfig({
 		// different Node on PATH. Drop this once vitest ships its own fix
 		// (4.1.11 is latest and does not have one).
 		environment: './tests/jsdom-storage-env.ts',
-		setupFiles: ['@testing-library/svelte/vitest', './tests/vitest-setup.ts'],
+		setupFiles: ['./tests/ui-strings/setup.ts', '@testing-library/svelte/vitest', './tests/vitest-setup.ts'],
+		// The UI rot guard's source inventory, built once per run (tunatale-xqqz.5).
+		globalSetup: ['./tests/ui-strings/global-setup.ts'],
 		coverage: {
 			provider: 'v8',
 			// `json` writes `coverage/coverage-final.json` which

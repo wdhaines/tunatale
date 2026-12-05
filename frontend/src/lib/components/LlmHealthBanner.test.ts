@@ -106,6 +106,18 @@ describe("LlmHealthBanner", () => {
     expect(getByText(/using local fallback/)).toBeTruthy();
   });
 
+  it("reads an age of a minute or more in minutes", () => {
+    llmHealthStore.set({
+      healthy: false,
+      consecutive_failures: 1,
+      last_error: { status: 500, message: "Groq returned HTTP 500", ago_s: 120 },
+      fallback_allowed: false,
+      llm_mode: "live",
+    });
+    const { getByText } = render(LlmHealthBanner);
+    expect(getByText(/2m ago/)).toBeTruthy();
+  });
+
   it("shows message without error detail when last_error is null", () => {
     llmHealthStore.set({
       healthy: false,
