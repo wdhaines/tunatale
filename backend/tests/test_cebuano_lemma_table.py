@@ -526,11 +526,17 @@ ROOTED_BY_SUBSTRING = {
     "gikondena": "kondena",
     "gisagubang": "sagubang",
 }
-#: No row from the substring path: syncopated (sugdan), a contraction (gihapoy), a suffix
-#: only or a name (korea, media, benita, silangan, esperon, kawasaki, mongaya).
+#: No row from the substring path. Each word says which gate keeps it out; the last five
+#: were found by the PR 495 review's mutation drill, where dropping that filter added the
+#: row and no test failed.
 NOT_ROOTED_BY_SUBSTRING = (
-    *("sugdan", "gisugdan", "gihapoy", "gikanayon", "korea", "media", "benita"),
-    *("silangan", "esperon", "kawasaki", "mongaya"),
+    *("sugdan", "gisugdan"),  # syncope: the root is not written whole in the word
+    "gihapoy",  # a contraction: gihapon + y
+    "gikanayon",  # a name by its capitals; with that gate off it roots to nayon (a gika- parse)
+    *("korea", "media", "benita", "silangan", "esperon"),  # a suffix only, or a name
+    *("kawasaki", "mongaya"),  # names
+    *("euros", "medyas"),  # the e/i filter: not uros, not dyas
+    *("names", "kabila", "malinis"),  # the corpus has a bare spelling of the root: not mes, bila, linis
 )
 
 
