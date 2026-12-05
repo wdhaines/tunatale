@@ -472,39 +472,47 @@ def base_list_headwords(path: Path | None) -> tuple[set[str], dict[str, set[str]
     return verbs, dict(nonverb)
 
 
-def load_closed_class(path: Path) -> list[tuple[str, str, str]]:
-    """``(surface, UPOS, lemma)`` rows of the hand-curated closed-class list (tunatale-u8nz.21).
+def load_closed_class(path: Path) -> list[tuple[str, str, str, bool]]:
+    """``(surface, UPOS, lemma, only)`` rows of the hand-curated closed-class list (tunatale-u8nz.21).
 
-    Raises on an unknown UPOS or a surface listed twice: either is a typo that
-    would otherwise ship silently.
+    ``only`` is the optional fifth column: ``only`` there drops every other reading
+    of the surface (tunatale-iiwm.14); empty keeps them as non-defaults.
+
+    Raises on an unknown UPOS, an unknown ``only`` value or a surface listed twice:
+    each is a typo that would otherwise ship silently.
     """
     import csv
 
     with open(path, encoding="utf-8") as fh:
         body = [line for line in fh if line.strip() and not line.startswith("#")]
-    out: list[tuple[str, str, str]] = []
+    out: list[tuple[str, str, str, bool]] = []
     seen: set[str] = set()
     for row in csv.DictReader(body, delimiter="\t"):
-        surface, upos, lemma = row["surface"], row["upos"], row["lemma"]
+        surface, upos, lemma, only = row["surface"], row["upos"], row["lemma"], row.get("only") or ""
         if upos not in UPOS_ORDER:
             raise ValueError(f"{path}: {surface}: unknown UPOS {upos!r}")
+        if only not in ("", "only"):
+            raise ValueError(f"{path}: {surface}: unknown only value {only!r}")
         if surface in seen:
             raise ValueError(f"{path}: {surface} is listed twice")
         seen.add(surface)
-        out.append((surface, upos, lemma))
+        out.append((surface, upos, lemma, only == "only"))
     return out
 
 
-def apply_closed_class(rows: Rows, entries: Iterable[tuple[str, str, str]]) -> Rows:
-    """Make each listed ``(upos, lemma)`` THE default of its surface; keep every other reading.
+def apply_closed_class(rows: Rows, entries: Iterable[tuple[str, str, str, bool]]) -> Rows:
+    """Make each listed ``(upos, lemma)`` THE default of its surface.
 
     Wiktionary's own readings of a listed surface survive as non-defaults, so a
-    context resolver can still pick them (``apan`` the noun "grasshopper").
+    context resolver can still pick them (``apan`` the noun "grasshopper"), unless
+    the row is marked ``only``: then they are dropped (``atong`` is ato + the
+    linker, never Wiktionary's aton).
     """
-    listed = {surface: (upos, lemma) for surface, upos, lemma in entries}
+    listed = {surface: (upos, lemma, only) for surface, upos, lemma, only in entries}
     out: Rows = {row for row in rows if row[0] not in listed}
-    for surface, (upos, lemma) in listed.items():
-        out.update((s, u, lem, 0) for s, u, lem, _ in rows if s == surface and (u, lem) != (upos, lemma))
+    for surface, (upos, lemma, only) in listed.items():
+        if not only:
+            out.update((s, u, lem, 0) for s, u, lem, _ in rows if s == surface and (u, lem) != (upos, lemma))
         out.add((surface, upos, lemma, 1))
     return out
 
@@ -767,7 +775,7 @@ def build_from_path(
             rows,
             corpus_words(frequency),
             wolff,
-            keep={s for s, _, _ in listed},
+            keep={s for s, _, _, _ in listed},
             counts=corpus_counts(frequency),
             capitalised=corpus_capitalised(frequency),
         )
@@ -782,7 +790,7 @@ def build_from_path(
         rows,
         words=wolff_words(wolff) if wolff is not None else frozenset(),
         frequency=corpus_counts(frequency) if frequency is not None else None,
-        keep={s for s, _, _ in listed},
+        keep={s for s, _, _, _ in listed},
     )
 
     # Emit
