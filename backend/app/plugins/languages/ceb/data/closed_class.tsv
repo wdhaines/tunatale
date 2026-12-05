@@ -49,6 +49,7 @@ kini	PRON	kini	"this"; a vocab card; was ADV
 kana	PRON	kana	"that" (near you); was ADV
 niini	PRON	kini	"of this"
 ning	PRON	kini	"this" (short of kining)
+nang	PRON	kana	"that" + the linker (short of kanang; Wolff nà = kanà). 60 of 62 in Wolff; the news corpus's na 'already' + ng ("una nang") is the other register. Title-case Nang is manang by function_words.json (tunatale-owsq)
 niadtong	PRON	kadto	"of that (past)"
 apan	CCONJ	apan	"but"; Wiktionary's only sense is the noun "grasshopper"
 pero	CCONJ	pero	"but"

@@ -195,7 +195,6 @@ class TestThePairs:
             ("ko", "nako"),
             ("mo", "nimo"),
             ("nong", "manong"),
-            ("nang", "manang"),
             ("day", "inday"),
             ("gyud", "gayud"),  # gayud's row is kind=long: gyud is its short form
             # Wolff's short forms the owner accepted (tunatale-tofg.8, 2026-11-26).
