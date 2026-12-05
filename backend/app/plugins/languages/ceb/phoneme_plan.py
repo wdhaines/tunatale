@@ -143,17 +143,41 @@ def wolff_stress(word: str) -> int | None:
     final-stressed word: lubóng and simbahán, as the owner heard them read
     (2026-10-19); with this, the takes were "closer".
     """
-    from app.plugins.languages.ceb.wolff_cards import load_lexicon, onto_card
+    from app.plugins.languages.ceb.wolff_cards import load_lexicon
 
-    pieces = syllabify_word(word, "ceb")
-    owner = [i for i, piece in enumerate(pieces) for c in piece if c.isalpha()]
-    found = set()
-    for surface in load_lexicon().surfaces(word):
-        marked = onto_card(word, surface)
-        letter = _stressed_letter(marked) if _letters(marked) == _letters(word) else None
-        if letter is not None:
-            found.add(owner[letter])
+    found = {
+        s for s in (stressed_syllable(word, surface) for surface in load_lexicon().surfaces(word)) if s is not None
+    }
     return found.pop() if len(found) == 1 else None
+
+
+def stressed_syllable(word: str, surface: str) -> int | None:
+    """Which syllable of *word* Wolff's spelling *surface* stresses, or ``None``.
+
+    ``None`` when *surface* marks no stress, or more than one, or its letters are
+    not the word's (an index into his letters would land on the wrong syllable).
+    """
+    from app.plugins.languages.ceb.wolff_cards import onto_card
+
+    marked = onto_card(word, surface)
+    letter = _stressed_letter(marked) if _letters(marked) == _letters(word) else None
+    if letter is None:
+        return None
+    owner = [i for i, piece in enumerate(syllabify_word(word, "ceb")) for c in piece if c.isalpha()]
+    return owner[letter]
+
+
+def card_word_stress(word: str, english: str) -> int | None:
+    """The stressed syllable of a card's *word*, read from the Wolff entry its *english* settles.
+
+    A word Wolff lists under two stresses has none in :func:`wolff_stress` (dáli,
+    dalî); a card knows which it means, because its English picks the entry its
+    Spelling field shows (tunatale-p5ua: quick is dalî, said da-LI).
+    """
+    from app.plugins.languages.ceb.wolff_cards import Miss, load_lexicon
+
+    fields = load_lexicon().card_fields(word, english)
+    return None if isinstance(fields, Miss) else stressed_syllable(word, fields.spelling)
 
 
 def create_phoneme_planner() -> SpelledPhonemePlanner:

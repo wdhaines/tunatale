@@ -13,6 +13,7 @@ import anyio
 from app.audio.synth_plan import word_readings
 from app.languages import (
     card_surface_variants,
+    card_word_stress,
     get_ipa_for_card_words,
     get_language,
     get_phoneme_planner,
@@ -137,7 +138,7 @@ def _card_word_readings(word: str, language_code: str) -> dict[str, str] | None:
     return word_readings(word, get_phoneme_planner(language_code))
 
 
-def _card_word_stress(word: str, language_code: str, readings: dict[str, str] | None) -> str | None:
+def _card_word_stress(word: str, language_code: str, readings: dict[str, str] | None, english: str = "") -> str | None:
     """*word* in syllables with its stressed one in capitals ("sim-ba-HAN"), or ``None``.
 
     Read off the word's own reading (its IPA marks one syllable ``ˈ``) and laid
@@ -145,12 +146,16 @@ def _card_word_stress(word: str, language_code: str, readings: dict[str, str] | 
     should stress in letters it can read (tunatale-h0q3.39). ``None`` for a
     phrase, a single syllable, a reading with no stress or more than one, and
     whenever the written and spoken syllables do not line up one to one: a
-    syllable named wrongly is worse than none.
+    syllable named wrongly is worse than none. A reading with no stress takes the
+    one the card's *english* names in the language's dictionary (tunatale-p5ua:
+    dali is dáli or dalî, and quick is dalî).
     """
     if readings is None or len(readings) != 1:
         return None
     spoken = next(iter(readings.values())).split(".")
     stressed = [i for i, syllable in enumerate(spoken) if "ˈ" in syllable]
+    if not stressed and (by_sense := card_word_stress(language_code, word, english)) is not None:
+        stressed = [by_sense]
     written = [syllable.strip("-") for syllable in get_syllabifier(language_code)(word)]
     if len(spoken) < 2 or len(stressed) != 1 or len(written) != len(spoken) or not all(written):
         return None
@@ -267,7 +272,7 @@ async def fetch_card_media(
             spoken,
             voice=voice,
             phonemes=readings,
-            stress_spelling=_card_word_stress(spoken, language_code, readings),
+            stress_spelling=_card_word_stress(spoken, language_code, readings, english),
         )
         if audio is not None:
             result.audio_source = "tts"
