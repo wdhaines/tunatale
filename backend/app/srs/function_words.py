@@ -56,12 +56,13 @@ def _load_fixed_glosses(language_code: str) -> dict[str, str]:
 
 
 @cache
-def _load_name_marker_short_forms(language_code: str) -> tuple[tuple[str, str], ...]:
+def _load_short_forms(language_code: str, key: str) -> tuple[tuple[str, str], ...]:
+    """The ``{short: long}`` map under *key* in the language's function_words.json, casefolded."""
     path = get_function_words_path(language_code)
     if path is None or not path.exists():
         return ()
     data = json.loads(path.read_text(encoding="utf-8"))
-    return tuple((w.casefold(), long.casefold()) for w, long in data.get("name_marker_short_forms", {}).items())
+    return tuple((w.casefold(), long.casefold()) for w, long in data.get(key, {}).items())
 
 
 def name_marker_short_forms(language_code: str) -> dict[str, str]:
@@ -72,7 +73,17 @@ def name_marker_short_forms(language_code: str) -> dict[str, str]:
     marker; anywhere else, the long word (:class:`app.srs.lemma_table.TableLemmatizer`).
     Empty for a language with no such word.
     """
-    return dict(_load_name_marker_short_forms(language_code))
+    return dict(_load_short_forms(language_code, "name_marker_short_forms"))
+
+
+def capitalised_short_forms(language_code: str) -> dict[str, str]:
+    """Words that are a short form only in title case: ``{word: the long word it shortens}``.
+
+    Cebuano ``Nay`` / ``Tay`` (a title or address) are nanay / tatay; lowercase or in a
+    headline's capitals they are na + y / ta + y (tunatale-2mzl;
+    :class:`app.srs.lemma_table.TableLemmatizer`). Empty for a language with no such word.
+    """
+    return dict(_load_short_forms(language_code, "capitalised_short_forms"))
 
 
 def fixed_gloss(token: str, language_code: str) -> str | None:
