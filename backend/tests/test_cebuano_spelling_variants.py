@@ -138,10 +138,10 @@ def test_six_reads_as_sais(table, surface):
         ("sad", "usab"),
         ("pod", "pud"),
         # Terms of address (the owner, 2026-10-22: "We really need to handle short
-        # forms. I have day and inday."): Wolff manung "Short form: nung", manang
-        # "short form: nang", inday "short form: day".
+        # forms. I have day and inday."): Wolff manung "Short form: nung", inday
+        # "short form: day". nang left the table 2026-12-05: only title-case Nang is
+        # manang (tests/test_cebuano_nang_short_form.py).
         ("nong", "manong"),
-        ("nang", "manang"),
         ("day", "inday"),
     ],
 )
@@ -163,15 +163,15 @@ def test_the_main_spellings_keep_themselves(table, surface):
     assert default.lemma == surface
 
 
-@pytest.mark.parametrize(("surface", "full"), [("nong", "manong"), ("nang", "manang")])
+@pytest.mark.parametrize(("surface", "full"), [("nong", "manong")])
 def test_an_address_term_reads_as_its_full_form_not_a_linker_form(table, surface, full):
-    """Nong and Nang are the terms of address (Wolff: manung, manang, "Short form:
-    nung", "short form: nang"). Wiktionary heads neither, so the linker rule read
-    them as no + ng and na + ng, and the reader minted the lesson's "Nong" as a card
-    for "no", glossed "elder", with kunu's dictionary entry ("it is said") on it
-    (the owner, 2026-10-22: "The card for no seems wrong"). Every nong / nang in
-    the owner's lessons is the address term. As a listed short form it reads as
-    its full form, so the lesson reaches the one 'manong, nong' card."""
+    """Nong is the term of address (Wolff: manung, "Short form: nung"). Wiktionary
+    does not head it, so the linker rule read it as no + ng, and the reader minted
+    the lesson's "Nong" as a card for "no", glossed "elder", with kunu's dictionary
+    entry ("it is said") on it (the owner, 2026-10-22: "The card for no seems
+    wrong"). As a listed short form it reads as its full form, so the lesson
+    reaches the one 'manong, nong' card. nang is na + the linker far more often
+    than the address, so only title-case Nang is manang (tunatale-owsq)."""
     default = next(r for r in table.readings(surface) if r.is_default)
     assert (default.upos, default.lemma) == ("NOUN", full)
 

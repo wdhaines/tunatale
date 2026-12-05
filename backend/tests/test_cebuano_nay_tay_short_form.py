@@ -83,7 +83,7 @@ def test_the_rule_is_in_the_cache_key(ceb):
 
 
 def test_the_rule_is_read_from_the_language_data():
-    assert capitalised_short_forms("ceb") == {"nay": "nanay", "tay": "tatay"}
+    assert capitalised_short_forms("ceb") == {"nang": "manang", "nay": "nanay", "tay": "tatay"}
     assert capitalised_short_forms("no") == {}
 
 
