@@ -22,9 +22,12 @@
 		gradeKey,
 		RANGE_PRESETS,
 		sayLine,
+		siblingBlanks,
+		veilSiblings,
 		stepRange,
 		type GradeRange
 	} from '#lib/grading/grade.js';
+	import type { SiblingBlank, VeilPart } from '#lib/grading/grade.js';
 	import GradeButtons from './GradeButtons.svelte';
 	import SentenceLineEditor from './SentenceLineEditor.svelte';
 	import BackLink from './BackLink.svelte';
@@ -243,6 +246,12 @@
 	const rows = $derived(tab === 'understand' ? understandRows : sayRows);
 </script>
 
+<!-- A stretch of a Say it line, with any sibling row's answer veiled until that row is opened
+     (tunatale-5i1p.14). With no siblings it is the stretch as sayLine gave it. -->
+{#snippet veiled(parts: VeilPart[], raw: string, siblings: SiblingBlank[])}{#if siblings.length === 0}{raw}{:else}{#each parts as p, i (i)}{#if p.key === null || opened[p.key]}{p.text}{:else}<span
+				class="hidden-word sibling">{VEIL}</span
+			>{/if}{/each}{/if}{/snippet}
+
 <div class="grade-page">
 	<header class="top">
 		<BackLink href={backHref} label={t('gradePage.back')} />
@@ -412,13 +421,19 @@
 									<span class="also">{t('drillCard.also', { word: line.choice.also })}</span>
 								{/if}
 							{:else}
+							{@const siblings = siblingBlanks(card, rows)}
+							{@const hiddenAt = line.before.length}
 							<span class="say"
-								>{line.before}<button
+								>{@render veiled(veilSiblings(card.text, 0, hiddenAt, siblings), line.before, siblings)}<button
 									class="hidden-word"
 									class:shown={opened[key]}
 									aria-label={opened[key] ? line.hidden : t('gradePage.showHidden')}
 									onclick={() => open(key)}>{opened[key] ? line.hidden : VEIL}</button
-								>{line.after}</span
+								>{@render veiled(
+									veilSiblings(card.text, hiddenAt + line.hidden.length, card.text.length, siblings),
+									line.after,
+									siblings
+								)}</span
 							>
 							{/if}
 							{#if line.english}

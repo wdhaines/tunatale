@@ -19,6 +19,8 @@ import {
   gradeKey,
   parseRange,
   sayLine,
+  siblingBlanks,
+  veilSiblings,
   serializeRange,
   stepRange,
 } from "./grade";
@@ -423,5 +425,87 @@ describe("gradeHref / safeBack", () => {
     expect(safeBack("https://evil.example")).toBe("/");
     expect(safeBack("//evil.example")).toBe("/");
     expect(safeBack("/\\evil.example")).toBe("/");
+  });
+});
+
+// tunatale-5i1p.14 (owner, 2026-12-04): "Two blanks of the same sentence gives away
+// both answers." Each row hides its sibling's blank too, until that row is opened.
+describe("siblingBlanks", () => {
+  const text = "Mag-uná lang ko níya.";
+  const first = makeGradePlanCard({
+    item_id: 1,
+    kind: "sentence",
+    direction: "production",
+    text,
+    line_key: "L1",
+    blank_start: 0,
+    blank_end: 7,
+  });
+  const second = makeGradePlanCard({
+    item_id: 2,
+    kind: "sentence",
+    direction: "production",
+    text,
+    line_key: "L1",
+    blank_start: 16,
+    blank_end: 20,
+  });
+
+  it("names the other blanks of the same line, keyed by their rows", () => {
+    expect(siblingBlanks(first, [first, second])).toEqual([
+      { start: 16, end: 20, key: "2:production" },
+    ]);
+    expect(siblingBlanks(second, [first, second])).toEqual([
+      { start: 0, end: 7, key: "1:production" },
+    ]);
+  });
+
+  it("ignores another line, another direction, a word row, and an overlapping blank", () => {
+    const otherLine = { ...second, item_id: 3, line_key: "L2" };
+    const recognition = { ...second, item_id: 4, direction: "recognition" as const };
+    const wordRow = { ...second, item_id: 5, kind: "word" as const };
+    const overlapping = { ...second, item_id: 6, blank_start: 4, blank_end: 12 };
+    const noLine = { ...second, item_id: 7, line_key: null };
+    expect(siblingBlanks(first, [first, otherLine, recognition, wordRow, overlapping])).toEqual([]);
+    expect(siblingBlanks({ ...first, line_key: null }, [noLine])).toEqual([]);
+  });
+});
+
+describe("veilSiblings", () => {
+  const text = "Mag-uná lang ko níya.";
+
+  it("splits a stretch of the line around the sibling blanks that fall in it", () => {
+    // The first row's after-part is text[7:]: " lang ko níya."
+    expect(
+      veilSiblings(text, 7, text.length, [{ start: 16, end: 20, key: "2:production" }]),
+    ).toEqual([
+      { text: " lang ko ", key: null },
+      { text: "níya", key: "2:production" },
+      { text: ".", key: null },
+    ]);
+  });
+
+  it("puts two siblings in line order, whatever order they come in", () => {
+    const siblings = [
+      { start: 16, end: 20, key: "c" },
+      { start: 8, end: 12, key: "b" },
+    ];
+    expect(veilSiblings(text, 7, text.length, siblings).map((p) => p.key)).toEqual([
+      null,
+      "b",
+      null,
+      "c",
+      null,
+    ]);
+  });
+
+  it("leaves a stretch with no sibling in it whole, and drops empty pieces", () => {
+    expect(veilSiblings(text, 0, 7, [{ start: 16, end: 20, key: "2:production" }])).toEqual([
+      { text: "Mag-uná", key: null },
+    ]);
+    expect(veilSiblings(text, 16, 20, [{ start: 16, end: 20, key: "k" }])).toEqual([
+      { text: "níya", key: "k" },
+    ]);
+    expect(veilSiblings(text, 3, 3, [])).toEqual([]);
   });
 });

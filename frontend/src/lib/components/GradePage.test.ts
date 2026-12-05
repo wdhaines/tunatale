@@ -408,6 +408,39 @@ describe("GradePage — Say it", () => {
     );
   });
 
+  it("two blanks of one line never show each other's answer until that row is opened", async () => {
+    // tunatale-5i1p.14 (owner, 2026-12-04): "Two blanks of the same sentence gives away both answers."
+    const text = "Mag-uná lang ko níya.";
+    const blank = (item_id: number, blank_start: number, blank_end: number) =>
+      makeGradePlanCard({
+        item_id,
+        kind: "sentence",
+        direction: "production",
+        text,
+        gloss: "Good-by.",
+        line_key: "L9",
+        blank_start,
+        blank_end,
+      });
+    getPlan.mockResolvedValue(plan({ cards: [word, blank(30, 0, 7), blank(31, 16, 20)] }));
+    const view = await ready();
+    await fireEvent.click(view.getByRole("tab", { name: /Say it/ }));
+    const [first, second] = [
+      ...document.querySelectorAll<HTMLElement>(`[data-row-text="${text}"]`),
+    ];
+    const said = (row: HTMLElement) => row.querySelector(".say")!.textContent!;
+    expect(said(first)).toContain("lang ko"); // control: the line is there
+    expect(said(first)).not.toContain("níya");
+    expect(said(first)).not.toContain("Mag-uná");
+    expect(said(second)).not.toContain("Mag-uná");
+    expect(said(second)).not.toContain("níya");
+    await fireEvent.click(within(first).getByRole("button", { name: "Show the hidden word" }));
+    expect(said(first)).toContain("Mag-uná");
+    expect(said(first)).not.toContain("níya"); // the sibling stays hidden
+    expect(said(second)).toContain("Mag-uná"); // already seen: no longer a giveaway
+    expect(said(second)).not.toContain("níya");
+  });
+
   it("a row with no English has no English chip to tap", async () => {
     // A drill step the lesson gives no English (h0q3.63): a chip would reveal nothing.
     getPlan.mockResolvedValue(

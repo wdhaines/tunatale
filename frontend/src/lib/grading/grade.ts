@@ -155,6 +155,61 @@ export function drillFront(d: Drill): { before: string | null; cue: string } {
   return { before, cue };
 }
 
+/** Another row's blank in the same line: where it sits, and the row that opens it. */
+export interface SiblingBlank {
+  start: number;
+  end: number;
+  key: string;
+}
+
+/**
+ * The other blanks of *card*'s line among *cards* (tunatale-5i1p.14, owner 2026-12-04:
+ * "Two blanks of the same sentence gives away both answers"). A row shows its line
+ * with these hidden too, each until its own row is opened. Same line, same direction,
+ * sentence rows only; a blank that overlaps this one is not a separate answer.
+ */
+export function siblingBlanks(card: GradePlanCard, cards: GradePlanCard[]): SiblingBlank[] {
+  if (card.kind !== "sentence" || card.line_key == null) return [];
+  const start = card.blank_start ?? 0;
+  const end = card.blank_end ?? card.text.length;
+  return cards.flatMap((c) => {
+    if (c.item_id === card.item_id || c.kind !== "sentence" || c.line_key !== card.line_key)
+      return [];
+    if (c.direction !== card.direction || c.text !== card.text) return [];
+    const s = c.blank_start ?? 0;
+    const e = c.blank_end ?? c.text.length;
+    if (s < end && e > start) return [];
+    return [{ start: s, end: e, key: gradeKey(c) }];
+  });
+}
+
+/** One piece of a line stretch: plain text (``key`` null), or a sibling's answer that ``key`` opens. */
+export interface VeilPart {
+  text: string;
+  key: string | null;
+}
+
+/** ``text[from:to]`` cut around the *siblings* that fall inside it; empty pieces dropped. */
+export function veilSiblings(
+  text: string,
+  from: number,
+  to: number,
+  siblings: SiblingBlank[],
+): VeilPart[] {
+  const inside = siblings
+    .filter((b) => b.start >= from && b.end <= to)
+    .sort((a, b) => a.start - b.start);
+  const parts: VeilPart[] = [];
+  let at = from;
+  for (const b of inside) {
+    parts.push({ text: text.slice(at, b.start), key: null });
+    parts.push({ text: text.slice(b.start, b.end), key: b.key });
+    at = b.end;
+  }
+  parts.push({ text: text.slice(at, to), key: null });
+  return parts.filter((p) => p.text !== "");
+}
+
 export function sayLine(card: GradePlanCard, transcript: TranscriptData | null): SayLine {
   if (card.drill?.kind === "choice") {
     const d = card.drill;
