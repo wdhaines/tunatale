@@ -345,6 +345,11 @@ class LanguageConfig:
     # the word and the English it came with, or None when the dictionary does not read
     # it as one verb (tunatale-h0q3.26). ``None`` (the default): the language has none.
     parts_fn: Callable[[str, str], str | None] | None = None
+    # Function giving the stressed syllable (0-based) of a card's word from the word and
+    # its English, or None: for a word whose reading marks no stress because the
+    # dictionary lists it under two, the card's sense picks one (tunatale-p5ua).
+    # ``None`` (the default): the language has no dictionary to ask.
+    card_word_stress_fn: Callable[[str, str], int | None] | None = None
     # A word's place in the verb chart, from the word and its English: (chart row, the
     # affixes to mark, where it stands in words), or None (tunatale-h0q3.47). And a
     # card's back with a chart link on each row of its verb forms, written as TT serves
@@ -873,6 +878,12 @@ def dictionary_gloss(code: str, word: str) -> str:
     """*word*'s short gloss from *code*'s dictionary, or "" (no dictionary, or not settled)."""
     fn = _facet(code, "dictionary_gloss_fn", None)
     return fn(word) if fn is not None else ""
+
+
+def card_word_stress(code: str, word: str, english: str) -> int | None:
+    """The syllable a *code* card's *word* stresses in the sense *english* names, or None."""
+    fn = _facet(code, "card_word_stress_fn", None)
+    return fn(word, english) if fn is not None else None
 
 
 def parts_line(code: str, word: str, english: str = "") -> str | None:

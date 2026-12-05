@@ -234,7 +234,7 @@ async def test_the_router_passes_the_stress_spelling_through(tmp_path):
 # ── the card pipeline builds it from the word's reading ───────────────────────
 
 
-async def _spelling_sent(word: str, language_code: str) -> list:
+async def _spelling_sent(word: str, language_code: str, english: str = "gloss") -> list:
     sent: list = []
 
     async def recording_tts(text, *, voice=None, phonemes=None, stress_spelling=None):
@@ -243,7 +243,7 @@ async def _spelling_sent(word: str, language_code: str) -> list:
 
     await fetch_card_media(
         word,
-        "gloss",
+        english,
         pixabay_key="key",
         language_code=language_code,
         forvo_enabled=False,
@@ -270,13 +270,27 @@ async def test_a_word_s_reading_becomes_its_stress_spelling(word, spelling):
     ("word", "language_code", "why"),
     [
         ("bus", "ceb", "one syllable has nothing to choose"),
-        ("kape", "ceb", "the reading marks no stress (Wolff lists two)"),
+        ("kape", "ceb", "the reading marks no stress (Wolff lists two) and the English names neither"),
         ("Maayong buntag", "ceb", "a phrase is not one word"),
         ("hotell", "no", "a language whose card voice is not told its reading"),
     ],
 )
 async def test_no_stress_spelling_without_one_known_stress_on_one_word(word, language_code, why):
-    assert await _spelling_sent(word, language_code) == [None], why
+    assert await _spelling_sent(word, language_code, "no such sense") == [None], why
+
+
+@pytest.mark.parametrize(
+    ("word", "english", "spelling"),
+    [
+        ("dali", "quick", "da-LI"),  # Wolff: dáli and dalî; quick is dalî
+        ("ari", "will be here (future; near me, not near you)", "a-RI"),  # arí, not ári
+        ("kaon", "eat", "KA-on"),  # kâon, not ka-ón
+    ],
+)
+async def test_a_word_wolff_lists_under_two_stresses_takes_the_one_its_english_names(word, english, spelling):
+    """tunatale-p5ua: the reading of a homograph marks no stress, so dali went out unstressed and the
+    voice said DA-li. The card's English picks Wolff's entry, as its Spelling field already does."""
+    assert await _spelling_sent(word, "ceb", english) == [spelling]
 
 
 # ── a one-word take is also heard for its stress and its sounds (tunatale-h0q3.40, gma0 S3) ──
