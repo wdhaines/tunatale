@@ -9,6 +9,7 @@ from __future__ import annotations
 import pytest
 
 from app.languages import get_lemma_table_path
+from app.srs.lemma_resolver import ambiguous_items
 from app.srs.lemma_table import TableLemmatizer
 from scripts.build_cebuano_lemma_table import CLOSED_CLASS, apply_closed_class, load_closed_class
 
@@ -17,24 +18,48 @@ from scripts.build_cebuano_lemma_table import CLOSED_CLASS, apply_closed_class, 
 
 def test_a_listed_surface_gets_the_listed_reading_as_its_only_default():
     rows = {("apan", "NOUN", "apan", 1)}
-    out = apply_closed_class(rows, [("apan", "CCONJ", "apan")])
+    out = apply_closed_class(rows, [("apan", "CCONJ", "apan", False)])
     assert out == {("apan", "NOUN", "apan", 0), ("apan", "CCONJ", "apan", 1)}
 
 
 def test_a_listed_reading_wiktionary_already_has_is_promoted_not_duplicated():
     rows = {("kini", "NOUN", "kini", 0), ("kini", "ADV", "kini", 1), ("kini", "PRON", "kini", 0)}
-    out = apply_closed_class(rows, [("kini", "PRON", "kini")])
+    out = apply_closed_class(rows, [("kini", "PRON", "kini", False)])
     assert out == {("kini", "NOUN", "kini", 0), ("kini", "ADV", "kini", 0), ("kini", "PRON", "kini", 1)}
 
 
 def test_a_surface_wiktionary_lacks_is_added():
-    assert apply_closed_class(set(), [("mga", "DET", "mga")]) == {("mga", "DET", "mga", 1)}
+    assert apply_closed_class(set(), [("mga", "DET", "mga", False)]) == {("mga", "DET", "mga", 1)}
 
 
 def test_unlisted_surfaces_are_untouched():
     rows = {("tawo", "NOUN", "tawo", 1), ("ang", "PROPN", "ang", 1)}
-    out = apply_closed_class(rows, [("ang", "DET", "ang")])
+    out = apply_closed_class(rows, [("ang", "DET", "ang", False)])
     assert ("tawo", "NOUN", "tawo", 1) in out
+
+
+def test_an_only_row_drops_every_other_reading():
+    """atong is ato + the linker; Wiktionary's PROPN aton is no reading of it, and a
+    second reading sends every sentence with the word to the model (tunatale-iiwm.14)."""
+    rows = {("atong", "PROPN", "aton", 1), ("atong", "PRON", "ato", 0), ("tawo", "NOUN", "tawo", 1)}
+    out = apply_closed_class(rows, [("atong", "PRON", "ato", True)])
+    assert out == {("atong", "PRON", "ato", 1), ("tawo", "NOUN", "tawo", 1)}
+
+
+def test_load_reads_the_only_column(tmp_path):
+    path = tmp_path / "cc.tsv"
+    path.write_text(
+        "surface\tupos\tlemma\tnote\tonly\natong\tPRON\tato\tx\tonly\nang\tDET\tang\ty\n",
+        encoding="utf-8",
+    )
+    assert load_closed_class(path) == [("atong", "PRON", "ato", True), ("ang", "DET", "ang", False)]
+
+
+def test_load_refuses_an_unknown_only_value(tmp_path):
+    path = tmp_path / "cc.tsv"
+    path.write_text("surface\tupos\tlemma\tnote\tonly\natong\tPRON\tato\tx\tyes\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="yes"):
+        load_closed_class(path)
 
 
 def test_load_refuses_an_unknown_upos(tmp_path):
@@ -62,10 +87,26 @@ def table():
     lemmatizer.close()
 
 
-@pytest.mark.parametrize(("surface", "upos", "lemma"), load_closed_class(CLOSED_CLASS))
-def test_every_listed_word_is_its_surfaces_default(table, surface, upos, lemma):
+@pytest.mark.parametrize(("surface", "upos", "lemma", "only"), load_closed_class(CLOSED_CLASS))
+def test_every_listed_word_is_its_surfaces_default(table, surface, upos, lemma, only):
     defaults = [(r.upos, r.lemma) for r in table.readings(surface) if r.is_default]
     assert defaults == [(upos, lemma)]
+    if only:
+        assert [(r.upos, r.lemma) for r in table.readings(surface)] == [(upos, lemma)]
+
+
+@pytest.mark.parametrize("sentence", ["Ang atong balay dako.", "Ang among lungsod gamay."])
+def test_a_pronoun_with_the_linker_never_asks_the_model(table, sentence):
+    """Owner, 2026-12-05: among drops Wolff's verb 'drag to perdition'; atong never was
+    Wiktionary's aton (tunatale-iiwm.14). With one reading each, a generated lesson's
+    sentence reaches the ato/amo card without the model choosing a tag."""
+    assert ambiguous_items(sentence, table) == []
+
+
+def test_the_ambiguity_probe_still_sees_an_ambiguous_word(table):
+    """Control for the test above: nagdala reads VERB dala or NOUN nagdala, so an empty
+    list there means one reading, not a probe that finds nothing."""
+    assert [item[2] for item in ambiguous_items("Nagdala siya og bag.", table)] == ["Nagdala"]
 
 
 @pytest.mark.parametrize("surface", ["wala", "kini", "ka"])

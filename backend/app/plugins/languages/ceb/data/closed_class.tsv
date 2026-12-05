@@ -33,7 +33,7 @@
 # first build, each settled against the news corpus's sentences: a contraction of a host other than the one
 # rule 8 picked (usay is usab + y, not usa + y), a name or place (capitalized in every use), a loanword or
 # acronym, a word of its own, and the two hosts the table lacked (gud, nato).
-surface	upos	lemma	note
+surface	upos	lemma	note	only
 ang	DET	ang	topic marker (Wiktionary: article; its only other reading was a PROPN)
 mga	DET	mga	plural marker
 og	DET	og	indefinite marker (Wiktionary: article)
@@ -43,8 +43,8 @@ ka	PRON	ka	"you" (singular, enclitic); a CLOZE via function_words.json include s
 mo	PRON	mo	"you" (genitive, short)
 kanila	PRON	kanila	"to them"
 kaniya	PRON	kaniya	"to him/her"
-atong	PRON	ato	"our" (incl.): ato + the linker; was aton, which Wolff lacks (his atong is "watch"; tunatale-iiwm.14)
-among	PRON	amo	"our" (excl.): amo + the linker; was the verb among "drag to perdition" (tunatale-iiwm.14)
+atong	PRON	ato	"our" (incl.): ato + the linker; was aton, which Wolff lacks (his atong is "watch"; tunatale-iiwm.14)	only
+among	PRON	amo	"our" (excl.): amo + the linker; was the verb among "drag to perdition", dropped by the owner 2026-12-05 (tunatale-iiwm.14)	only
 kini	PRON	kini	"this"; a vocab card; was ADV
 kana	PRON	kana	"that" (near you); was ADV
 niini	PRON	kini	"of this"
