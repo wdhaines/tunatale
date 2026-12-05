@@ -24,6 +24,7 @@ from scripts.build_cebuano_lemma_table import (
     assign_defaults,
     base_list_headwords,
     build_from_path,
+    corpus_capitalised,
     extract,
     extract_attested,
     extract_form_of,
@@ -813,6 +814,17 @@ def test_build_from_path_applies_wolff_roots_to_the_corpus_words(tmp_path):
         assert "mobilar\tVERB\tbilar\t1" in fh.read().splitlines()
 
 
+@pytest.mark.parametrize(("capitalised", "rooted"), [(5, False), (0, True)])
+def test_build_from_path_reads_names_off_the_corpus_capitalised_column(tmp_path, capitalised, rooted):
+    frequency = tmp_path / "freq.tsv.gz"
+    with gzip.open(frequency, "wt", encoding="utf-8") as fh:
+        fh.write(f"#total_tokens=6\nmoapil\t6\t{capitalised}\n")
+    out = tmp_path / "out.tsv.gz"
+    build_from_path(write_fixture(tmp_path, [entry("tawo", "noun")]), out, frequency=frequency, wolff=wolff(APIL))
+    with gzip.open(out, "rt", encoding="utf-8") as fh:
+        assert ("moapil\tVERB\tapil\t1" in fh.read().splitlines()) is rooted
+
+
 def test_wolffs_i_meets_the_tables_e_only_in_a_word_spelled_with_e():
     """Wolff writes Spanish e as i, so his bílin spells the table's belen (nativity scene)
     as well as bilin: gibilin went to belen. A root with e needs a word with e."""
@@ -869,9 +881,72 @@ def test_a_root_the_table_lacks_is_spelled_as_the_corpus_spells_it():
     assert apply_wolff_roots(set(), ["moapil", "apil", "apel"], lex) == {("moapil", "VERB", "apil", 1)}
 
 
-def test_a_root_neither_the_table_nor_the_corpus_spells_moves_nothing():
-    lex = wolff(wolff_entry("apil", ("v", "A; a", "join")))
-    assert apply_wolff_roots(set(), ["moapil"], lex) == set()
+# ── rule 6b's substring path (tunatale-y7kf) ──────────────────────────────────
+#
+# A root neither the table nor the corpus spells bare takes its spelling from the
+# word itself (nag-kanayon), behind five gates: no row of its own, a prefix-only
+# affix, not a name, not a substring the table reads as another word, not a contraction.
+
+APIL = wolff_entry("apil", ("v", "A; a", "join"))
+
+
+def test_a_root_neither_the_table_nor_the_corpus_spells_is_spelled_by_the_word_itself():
+    assert apply_wolff_roots(set(), ["moapil"], wolff(APIL)) == {("moapil", "VERB", "apil", 1)}
+
+
+def test_the_substring_keeps_the_words_own_e_or_i():
+    """Wolff's i is also the table's e; the word's own letters decide (gikondena: kondena)."""
+    lex = wolff(wolff_entry("kundina", ("v", "A; b", "condemn")))
+    assert apply_wolff_roots(set(), ["gikondena"], lex) == {("gikondena", "VERB", "kondena", 1)}
+
+
+def test_the_substring_path_leaves_a_word_with_a_row_of_its_own():
+    """Gate 1: mapintas is Wiktionary's own adjective and stays so."""
+    own = {("moapil", "ADJ", "moapil", 1)}
+    assert apply_wolff_roots(own, ["moapil"], wolff(APIL)) == own
+
+
+@pytest.mark.parametrize("word", ["apila", "apilan"])
+def test_the_substring_path_needs_a_prefix(word):
+    """Gate 2: suffix-only analyses are where names and loans come in (korea, media, silangan)."""
+    assert apply_wolff_roots(set(), [word], wolff(APIL)) == set()
+
+
+@pytest.mark.parametrize(("capitalised", "rooted"), [(4, False), (3, False), (2, True), (0, True)])
+def test_the_substring_path_roots_no_name(capitalised, rooted):
+    """Gate 3: a word the news writes capitalised half the time or more is a name
+    (kawasaki, mongaya); measured, good words 0.00-0.32 and names 0.56-1.00."""
+    out = apply_wolff_roots(set(), ["moapil"], wolff(APIL), counts={"moapil": 6}, capitalised={"moapil": capitalised})
+    assert (out == {("moapil", "VERB", "apil", 1)}) is rooted
+
+
+def test_the_substring_path_skips_a_substring_the_table_reads_as_another_word():
+    """Gate 4: nasab is not sab, which the table reads as usab (ysn9 § 2.1)."""
+    rows = {("apil", "PART", "usab", 1)}
+    assert apply_wolff_roots(rows, ["moapil"], wolff(APIL)) == rows
+
+
+@pytest.mark.parametrize(("n_form", "rooted"), [(5, False), (6, False), (4, True), (0, True)])
+def test_the_substring_path_roots_no_contraction(n_form, rooted):
+    """Gate 5: gihapoy is gihapon + y. A word in y is a contraction when the same word with
+    n for the y is at least as common."""
+    lex = wolff(wolff_entry("balay", ("v", "A; a", "build a house")))
+    counts = {"mobalay": 5, "mobalan": n_form}
+    out = apply_wolff_roots(set(), ["mobalay"], lex, counts=counts)
+    assert (out == {("mobalay", "VERB", "balay", 1)}) is rooted
+
+
+def test_a_syncopated_word_has_no_substring_and_no_row():
+    """sugdan / gisugdan: the root sugud is not written whole inside the word."""
+    lex = wolff(wolff_entry("sugud", ("v", "A; b", "begin")))
+    assert apply_wolff_roots(set(), ["masugdan", "nasugdan"], lex) == set()
+
+
+def test_corpus_capitalised_reads_the_surface_tables_third_column(tmp_path):
+    path = tmp_path / "surface.tsv.gz"
+    with gzip.open(path, "wt", encoding="utf-8") as fh:
+        fh.write("#source=s\nsa\t10\t0\nkorea\t6\t5\n")
+    assert corpus_capitalised(path) == {"sa": 0, "korea": 5}
 
 
 def test_a_bare_word_the_table_reads_as_another_word_spells_no_root():

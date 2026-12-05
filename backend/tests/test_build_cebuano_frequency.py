@@ -16,6 +16,7 @@ from scripts.build_cebuano_frequency import (
     DEFAULT_OUT,
     LEMMA_TABLE,
     SURFACE_OUT,
+    count_capitalised,
     count_lemmas,
     count_surfaces,
     is_native_host,
@@ -138,6 +139,24 @@ def test_surface_counts_drop_the_same_english_runs():
     assert _surfaces("the police station tawo ka tawo") == {"tawo": 2, "ka": 1}
 
 
+# ── count_capitalised: how often a word is written with a capital (tunatale-y7kf) ──
+#
+# Rule 6b's substring path roots no name: a word the news writes capitalised at least
+# half the time (kawasaki, korea). Counted over the same tokens as the surfaces.
+
+
+def _capitalised(*texts):
+    return count_capitalised(texts, readings=lambda s: _TABLE.get(s, []), en_zipf=lambda s: _EN.get(s, 0.0))
+
+
+def test_capitalised_uses_are_counted_under_the_lowercase_surface():
+    assert _capitalised("Naglakaw ang Tawo. tawo ka MAYOR") == {"naglakaw": 1, "tawo": 1, "mayor": 1}
+
+
+def test_capitalised_counts_drop_the_same_english_runs():
+    assert _capitalised("The Police station Tawo") == {"tawo": 1}
+
+
 # ── write_table ───────────────────────────────────────────────────────────────
 
 
@@ -160,6 +179,23 @@ def test_write_table_orders_ties_alphabetically(tmp_path):
     write_table({"b": 3, "a": 3, "c": 4}, out, source="s", min_count=1, lemma_defaults="d1")
     rows = _lines(out)[3:]
     assert rows == ["c\t4", "a\t3", "b\t3"]
+
+
+def test_write_table_writes_a_capitalised_column_when_given(tmp_path):
+    """The surface table's third column: uses written with a capital, 0 when never."""
+    out = tmp_path / "freq.tsv.gz"
+    write_table({"sa": 10, "korea": 6}, out, source="s", min_count=1, lemma_defaults="d1", capitalised={"korea": 5})
+    assert _lines(out)[3:] == ["sa\t10\t0", "korea\t6\t5"]
+
+
+def test_the_committed_surface_table_carries_the_capitalised_column_and_the_lemma_table_does_not():
+    surface = [line.split("\t") for line in _lines(SURFACE_OUT) if not line.startswith("#")]
+    lemma = [line.split("\t") for line in _lines(DEFAULT_OUT) if not line.startswith("#")]
+    assert {len(r) for r in surface} == {3}
+    assert {len(r) for r in lemma} == {2}
+    capitalised = {r[0]: int(r[2]) for r in surface}
+    assert capitalised["sa"] < int(next(r[1] for r in surface if r[0] == "sa")) // 2
+    assert capitalised["korea"] > int(next(r[1] for r in surface if r[0] == "korea")) // 2
 
 
 # ── staleness: the table records which lemma table keyed it ──────────────────
