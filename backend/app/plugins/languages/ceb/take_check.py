@@ -8,8 +8,10 @@ better on the owner's labels (``tests/test_speech_model_languages.py``).
 Cebuano's own adapter is measured, not assumed. On the Day 3 drill (2026-12-04)
 it put all 7 consonant faults the owner heard under zero and 1 of the 42 takes
 the owner passed. Tagalog's adapter, which hears the one-word takes better
-(``LISTENER_ADAPTER``), heard "dinhi" as "dinli" in 18 of those 42 passed takes:
-Tagalog does not write "nh". The Norwegian model flagged 10 of 42. All three
+(``LISTENER_ADAPTER``), flagged 18 of those 42 passed takes, all an h heard as l:
+17 in "dinhi" (Tagalog does not write "nh") and 1 in "si Huwan". The Norwegian
+model flagged 10 of 42. The one Cebuano flags, "Nia kami dinhi." (-4.7, n heard
+as m in "dinhi"), all three models flag: a fault the ear may have passed. All three
 flagged 94 to 100% of the swapped-text controls (a passed take scored against a
 text with one consonant it does not say). tunatale-f9bp has the table.
 

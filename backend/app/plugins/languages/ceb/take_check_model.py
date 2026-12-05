@@ -49,6 +49,11 @@ class MmsListener:
             tokenizer.set_target_lang(adapter)
             self.vocab = dict(tokenizer.get_vocab())
             self.blank = tokenizer.pad_token_id
+            # Fetch the adapter's weights HERE, inside the factory TakeChecker
+            # guards: a missing adapter is TAKE_CHECK_UNAVAILABLE and the take
+            # renders unchecked, never an exception out of a render (review
+            # 2026-12-04, F1). Later swaps read only the local cache.
+            self._model.load_adapter(adapter)
 
     def log_probs(self, samples: np.ndarray) -> np.ndarray:
         import torch
@@ -57,9 +62,10 @@ class MmsListener:
 
         inputs = self._processor(samples, sampling_rate=MODEL_SAMPLE_RATE, return_tensors="pt")
         with _LOCK, torch.no_grad():
-            # Only on a change: transformers logs a line for every no-op call.
+            # Only on a change (transformers logs a line for every no-op call),
+            # and from the cache __init__ filled: no Hub request per swap (F2).
             if getattr(self._model, "target_lang", None) != self._adapter:
-                self._model.load_adapter(self._adapter)
+                self._model.load_adapter(self._adapter, local_files_only=True)
             logits = self._model(inputs.input_values).logits[0]
         return torch.log_softmax(logits, dim=-1).numpy().astype(np.float64)
 

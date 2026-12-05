@@ -236,16 +236,25 @@ class _FakeProcessor:
         self.tokenizer = _FakeTokenizer()
 
 
+class _FakeMms:
+    def __init__(self) -> None:
+        self.adapters_loaded: list[str] = []
+
+    def load_adapter(self, lang: str, **kwargs) -> None:
+        self.adapters_loaded.append(lang)
+
+
 def test_the_consonant_check_and_the_listener_share_one_loaded_model(monkeypatch):
     """MMS-1b is about 4 GB in memory: two adapters of it must not load it twice, nor read each other's letters."""
     from app.languages import get_take_check_for_tts_locale
     from app.plugins.languages.ceb import take_check_model
 
     loads: list[str] = []
+    model = _FakeMms()
 
     def load_base(model_id: str):
         loads.append(model_id)
-        return _FakeProcessor(), object()
+        return _FakeProcessor(), model
 
     monkeypatch.setattr(take_check_model, "_load_base", load_base)
     monkeypatch.setattr(take_check_model, "_BASES", {})
@@ -257,6 +266,9 @@ def test_the_consonant_check_and_the_listener_share_one_loaded_model(monkeypatch
     assert loads == ["facebook/mms-1b-all"]
     assert set(consonants.vocab) == {"<pad>", "letters-of-ceb"}
     assert set(listener.vocab) == {"<pad>", "letters-of-tgl"}
+    # Each adapter is fetched in its factory, which TakeChecker guards: a missing
+    # one is TAKE_CHECK_UNAVAILABLE, not an exception out of a render (review F1).
+    assert model.adapters_loaded == ["ceb", "tgl"]
 
 
 def test_a_locale_with_no_take_check_gets_none():

@@ -28,13 +28,14 @@ ONE_LANGUAGE_MODELS = {"NbAiLab/nb-wav2vec2-300m-bokmaal": "nob"}
 # Checkpoints whose language is chosen per load (an adapter): the declaration is the adapter.
 MULTILINGUAL_MODELS = {"facebook/mms-1b-all"}
 
-# Exceptions: (learner language, model language) -> the measurement that earned it.
+# Exceptions: (learner language, role, model language) -> the measurement that earned it.
+# Per ROLE: a relative measured better at one question has earned nothing for another.
 NEAREST_RELATIVE = {
-    ("ceb", "tgl"): (
+    ("ceb", "one-word listener", "tgl"): (
         "Cebuano is under-resourced next to Tagalog. MMS-1b's Cebuano adapter was trained on Spanish-era "
         "spelling (misspells 65/117 right takes: victima, calma). 2026-12-01, owner's 22 wrong-sound takes: "
-        "Tagalog adapter caught 13, Cebuano 5, Norwegian 3. Used ONLY for the one-word listener: for consonant "
-        "swaps Cebuano's own adapter measured better (2026-12-04, tunatale-f9bp)."
+        "Tagalog adapter caught 13, Cebuano 5, Norwegian 3. For consonant swaps Cebuano's own adapter measured "
+        "better (2026-12-04, tunatale-f9bp), so this is the listener's alone."
     ),
 }
 
@@ -64,7 +65,7 @@ def test_every_speech_model_hears_the_language_or_a_measured_nearest_relative(co
             )
         else:
             assert model_id in MULTILINGUAL_MODELS, f"{code} {role}: say what language {model_id} is trained on"
-        assert language == OWN[code] or (code, language) in NEAREST_RELATIVE, (
+        assert language == OWN[code] or (code, role, language) in NEAREST_RELATIVE, (
             f"{code} {role} hears {language}: use a {OWN[code]} model, or measure a nearest relative "
             "against the owner's labels and record it in NEAREST_RELATIVE"
         )
@@ -75,6 +76,15 @@ def test_cebuano_is_never_heard_by_the_norwegian_model():
     assert all(language != "nob" for _, _, language in _speech_models("ceb"))
 
 
+def test_an_exception_earned_by_one_role_does_not_cover_another(monkeypatch):
+    """Review 2026-12-04, F3: Tagalog earned the listener, not the consonant check."""
+    import tests.test_speech_model_languages as me
+
+    monkeypatch.setattr(me, "_speech_models", lambda code: [("consonant check", "facebook/mms-1b-all", "tgl")])
+    with pytest.raises(AssertionError, match="consonant check hears tgl"):
+        test_every_speech_model_hears_the_language_or_a_measured_nearest_relative("ceb")
+
+
 def test_the_table_has_no_exception_nothing_uses():
-    used = {(code, language) for code in known_language_codes() for _, _, language in _speech_models(code)}
+    used = {(code, role, language) for code in known_language_codes() for role, _, language in _speech_models(code)}
     assert set(NEAREST_RELATIVE) <= used
