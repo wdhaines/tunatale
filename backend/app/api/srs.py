@@ -104,7 +104,7 @@ from app.srs.anki_mirror.queue_stats import (
 from app.srs.anki_mirror.rollover import anki_day_bounds_utc_dt, anki_today, due_at_rollover_utc
 from app.srs.collocation_matcher import match_spans
 from app.srs.contrast_card import paradigm
-from app.srs.drill_card import DrillCard, drill_card
+from app.srs.drill_card import DrillCard, drill_card, is_drill_key
 from app.srs.feedback import rating_from_input
 from app.srs.focus_card import FocusCard, focus
 from app.srs.fsrs import Rating, build_revlog_row, schedule
@@ -1186,9 +1186,20 @@ class _DeckIndexes:
 
 
 def card_free_lemmas(db, lesson) -> set[str]:
-    """The lemmas a listen or Grade never makes a card for: the ignore list, and the people the lesson names."""
+    """The lemmas a listen or Grade never makes a card for: the ignore list, the people the lesson names,
+    and the words a drill card already practises (tunatale-5i1p.13: kana and tua were offered as new)."""
     ignored = {lem.lower() for lem in db.get_ignored_lemmas(lesson.language_code)}
-    return ignored | story_people(lesson_story(lesson))
+    return ignored | story_people(lesson_story(lesson)) | drilled_words(db, lesson.language_code)
+
+
+def drilled_words(db, language_code: str) -> set[str]:
+    """Every word a drill card of *language_code* asks for (``DrillCard.words``)."""
+    words: set[str] = set()
+    for key, raw in db.list_drill_card_data(language_code):
+        card = DrillCard.from_json(raw) if is_drill_key(key) else None
+        if card is not None:
+            words |= card.words()
+    return words
 
 
 def _analyze_lesson_words(lesson, db, indexes: _DeckIndexes | None = None) -> _LessonWords:
