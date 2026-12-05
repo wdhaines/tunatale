@@ -115,3 +115,32 @@ def test_a_keyed_card_gets_the_short_form_of_its_own_sense(tmp_path, capsys):
     assert main(["--db", str(db_path), "--language", "ceb", "--apply"]) == 0
     extras = db.list_vocab_for_extras("ceb")[0].extras
     assert BackField("Also", "short for nátò", "headword") in extras
+
+
+def test_refresh_keeps_a_same_meaning_also_line(tmp_path, capsys):
+    """The Also line also carries the same-meaning pairing (tunatale-fau0.2, 'also: áwto'), which
+    the dictionary does not give. A refresh replaces the dictionary's part and keeps that line
+    (tunatale-hzkt: a dry run on learner 2 would have dropped kotse/awto and nanay/inahan)."""
+    path = tmp_path / "tunatale_ceb.db"
+    db = SRSDatabase(str(path))
+    db.add_collocation(_unit("kotse", "car", extras=(BackField("Also", "also: áwto", "headword"),)), "ceb")
+    # The dictionary's part is stale ('short form: x'), and the pairing sits after it.
+    db.add_collocation(
+        _unit("dili", "not", extras=(BackField("Also", "short form: x; also: wala", "headword"),)), "ceb"
+    )
+    db.close()
+
+    assert main(["--db", str(path), "--language", "ceb", "--apply", "--refresh"]) == 0
+
+    assert _extras(path, "kotse") == (
+        *dictionary_extras("ceb", "kotse", "car"),
+        BackField("Also", "also: áwto", "headword"),
+    )
+    dili = dictionary_extras("ceb", "dili", "not")
+    also = next(f for f in dili if f.label == "Also")
+    assert _extras(path, "dili") == tuple(
+        BackField("Also", f"{also.html}; also: wala", also.tier) if f is also else f for f in dili
+    )
+    # A second refresh finds nothing to do.
+    assert main(["--db", str(path), "--language", "ceb", "--refresh"]) == 0
+    assert "refreshed 0" in capsys.readouterr().out.splitlines()[-1]
