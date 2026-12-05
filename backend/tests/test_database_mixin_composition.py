@@ -152,4 +152,6 @@ def test_public_method_count_pinned() -> None:
     #  card's 'sounds wrong' report draws a new take and keeps the learner's labels — n4hj)
     # +langeek_image_fingerprints, +set_media_fingerprints (a LanGeek drawing another card
     #  shows under other bytes is refused, by fingerprint — iiwm.15)
-    assert count == 173
+    # +list_drill_card_data (a word a drill card practises is not offered as a new word —
+    #  5i1p.13)
+    assert count == 174

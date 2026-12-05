@@ -283,6 +283,19 @@ class DrillCard:
             rotates=self.step is None,
         )
 
+    def words(self) -> set[str]:
+        """The words this card asks for, casefolded and as spoken (tunatale-5i1p.13).
+
+        A choice card's blanks; a rotating drill's cue, split at ``", "`` (``"tua, didto"``). A
+        question-and-answer step's cue is a question, not a word, so it asks for none. The spoken
+        text, never the written one: it is unaccented, as a lemma is.
+        """
+        if self.kind == CHOICE:
+            return {p.text.casefold() for s in self.steps for p in answer_parts(s.answer) if p.hidden}
+        if self.step is not None:
+            return set()
+        return {w.strip().casefold() for s in self.steps for w in s.cue.split(", ") if w.strip()}
+
     def media_kinds(self) -> list[tuple[str, str]]:
         """``(media kind, the text its clip says)`` for every clip any view of this card plays."""
         wanted: list[tuple[str, str]] = []

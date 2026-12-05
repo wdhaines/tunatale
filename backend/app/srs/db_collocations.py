@@ -367,6 +367,15 @@ class DbCollocationsMixin:
             for r in rows
         ]
 
+    def list_drill_card_data(self, language_code: str) -> list[tuple[str, str | None]]:
+        """``(disambig_key, card_data)`` of every sentence-keyed row of *language_code*; the caller keeps the drills."""
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                "SELECT disambig_key, card_data FROM collocations WHERE language_code = ? AND disambig_key LIKE 'sent:%'",
+                (language_code,),
+            ).fetchall()
+        return [(r["disambig_key"], r["card_data"]) for r in rows]
+
     def set_extras(self, collocation_id: int, extras: tuple[BackField, ...]) -> None:
         """Replace a card's extras. Only for a deck with no Anki: on a linked card the pull owns them."""
         with self._get_conn() as conn:
