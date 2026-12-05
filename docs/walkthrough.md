@@ -552,7 +552,7 @@ no  Norwegian  locale=nb-NO  lemmatizer=stanza  style=True
       preprocessor_factory, deck_id, notetype_profiles, vocab_notetype, l2_scorer, syllabifier_fn,
       slow_word_fn, definite_form_fn, lemma_plausible_fn, multiword_traps_fn, variant_separator,
       spelling_pairs_fn, same_meaning_fn, infinitive_marker, gender_articles, noun_gender_fn,
-      function_words_path, numbers_path, spatial_path, pronouns_path, calendar_path,
+      function_words_path, numbers_path, spatial_path, pronouns_path, calendar_path, ui_catalog_path,
       breakdown_spans_fn, alignment, planner_example, wordfreq_lang, a1_morphology, lexicon_factory,
       phoneme_planner_factory, lemma_table_path, built_data
 sl  Slovene    locale=sl-SI  lemmatizer=classla  style=True

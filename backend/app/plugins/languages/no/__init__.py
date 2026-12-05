@@ -193,6 +193,7 @@ register(
         spatial_path=Path(__file__).parent / "data" / "spatial.json",
         pronouns_path=Path(__file__).parent / "data" / "pronouns.json",
         calendar_path=Path(__file__).parent / "data" / "calendar.json",
+        ui_catalog_path=Path(__file__).parent / "data" / "ui_catalog.json",
         wordfreq_lang="nb",
         breakdown_spans_fn=build_norwegian_breakdown_spans,
         alignment=AlignmentConfig(

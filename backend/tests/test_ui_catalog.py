@@ -109,8 +109,13 @@ class TestFacet:
         assert path.name == "ui_catalog.json"
         assert path.is_file()
 
-    def test_norwegian_registers_none_yet(self):
-        assert get_ui_catalog_path("no") is None
+    def test_norwegian_registers_its_catalog(self):
+        path = get_ui_catalog_path("no")
+        assert path is not None
+        assert path.is_file()
+
+    def test_slovene_registers_none_yet(self):
+        assert get_ui_catalog_path("sl") is None
 
     def test_every_catalog_file_is_registered_by_its_plugin(self):
         """A file nobody registers would be checked here and never served."""
@@ -134,6 +139,14 @@ class TestCitations:
         assert cat["locale"] == "ceb"
         assert len(cat["messages"]) == 90
         assert sum(len(e["words"]) for e in cat["messages"].values()) == 153
+
+    def test_the_norwegian_catalog_is_the_reviewed_draft(self):
+        """Measured 2026-12-05: the xhigh first pass (tunatale-xqqz.6) carries 145 keys and 232 cited words."""
+        cat = _load("no")
+        assert cat["locale"] == "nb"
+        assert len(cat["messages"]) == 145
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 232
+        assert cat["messages"]["grade.again"]["text"] == "Igjen"
 
 
 class TestCardLemmas:
@@ -216,8 +229,8 @@ class TestCitationChecksDiscriminate:
 
 @pytest.fixture
 def ceb_and_no_app():
-    """Cebuano (has a catalog) and Norwegian (has none) served side by side."""
-    dbs = {"ceb": SRSDatabase(":memory:"), "no": SRSDatabase(":memory:")}
+    """Cebuano and Norwegian (each has a catalog) and Slovene (has none) served side by side."""
+    dbs = {"ceb": SRSDatabase(":memory:"), "no": SRSDatabase(":memory:"), "sl": SRSDatabase(":memory:")}
     app.state.srs_dbs = dbs
     app.state.content_stores = {code: ContentStore(":memory:") for code in dbs}
     app.state.languages = {code: get_language(code) for code in dbs}
@@ -257,7 +270,13 @@ class TestRoute:
         assert body["messages"][plural] == cat["messages"][plural]["text"]
         assert set(body["messages"][plural]) == {"one", "other"}
 
-    async def test_norwegian_has_no_catalog(self, ceb_and_no_app):
-        resp = await _get("no")
+    async def test_norwegian_serves_its_own_catalog(self, ceb_and_no_app):
+        body = (await _get("no")).json()
+        assert body["locale"] == "nb"
+        assert body["messages"]["grade.again"] == "Igjen"
+        assert body["messages"] == {k: e["text"] for k, e in _load("no")["messages"].items()}
+
+    async def test_slovene_has_no_catalog(self, ceb_and_no_app):
+        resp = await _get("sl")
         assert resp.status_code == 200
         assert resp.json() == {"locale": "en", "messages": {}}
