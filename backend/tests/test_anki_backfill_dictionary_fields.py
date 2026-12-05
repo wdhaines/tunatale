@@ -252,11 +252,12 @@ class TestShortForm:
 
     def test_the_note_key_picks_the_long_word(self):
         conn = _make_conn()
-        _note(conn, 10, Cebuano="mo", English="you (plural)")
-        _note(conn, 11, Cebuano="mo", English="your; by you (one person)", DisambigKey="genitive")
+        # ta, not mo: mo keyed genitive is nimo's card since the merge (PR 462).
+        _note(conn, 10, Cebuano="ta", English="we (including you)")
+        _note(conn, 11, Cebuano="ta", English="our (including you); by us", DisambigKey="genitive")
         by_id = {u.note_id: u for u in plan_backfill(conn, CEBUANO_VOCAB, "ceb").updates}
-        assert by_id[10].fields["Also"] == "short for kamó"
-        assert by_id[11].fields["Also"] == "short for nímo"
+        assert by_id[10].fields["Also"] == "short for kitá"
+        assert by_id[11].fields["Also"] == "short for nátò"
 
     def test_a_word_wolff_cannot_settle_still_gets_its_line(self):
         """The line never waits on him: this note would otherwise be a Miss."""

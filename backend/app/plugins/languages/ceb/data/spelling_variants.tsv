@@ -25,7 +25,8 @@ di	dili	short	short form (tunatale-7jl1 §1, the owner 2026-10-16); Wolff dílì
 jud	gyud	short	short form; Wolff gayud "short forms: dyud, giyud", jud = today's spelling of dyud; gyud 10453 vs jud 598
 gayud	gyud	long	long form of gyud; main is the one speech uses (gyud 10453 vs gayud 2074); gyud is the cloze card
 nya	unya	short	short form; Wolff unyà "short forms: unyà, nyà"; unya 4896 vs nya 276
-sad	usab	short	short form; Wolff usab "short forms: sab and sad" (sab -> usab is in closed_class.tsv)
+sad	usab	short	short form; Wolff usab "short forms: sab and sad"
+sab	usab	short	short form; Wolff usab "short forms: sab and sad"; closed_class.tsv also reads it as usab, this row makes it one card (tunatale-hum0)
 pod	pud	spelling	o/u spelling of the same word; pud 1811 vs pod 1401, and pud is the cloze card. NOT short usab: Wolff pud = upud
 nong	manong	short	short form, term of address; Wolff manung "Short form: nung" (the owner 2026-10-22: one card, full form first)
 nang	manang	short	short form, term of address; Wolff manang "short form: nang"

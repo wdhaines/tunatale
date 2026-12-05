@@ -118,8 +118,7 @@ class TestPlanNewCards:
         assert {(u.text, u.disambig_key, u.translation) for u in units} == {
             ("ko", "", "I"),
             ("ka", "", "you (one person)"),
-            ("ko", "genitive", "my; by me"),
-            ("mo", "genitive", "your; by you (one person)"),
+            # ko and mo keyed genitive are nako's and nimo's cards since the merge (tunatale-h0q3.71 slice 4).
             ("ta", "genitive", "our (including you); by us"),
             # The preposed 'my' (2026-10-18): ako's second sense, beside the deck's ako.
             ("ako", "possessive", "my, mine; by me"),
@@ -129,10 +128,18 @@ class TestPlanNewCards:
     def test_an_owner_card_needs_its_subject_card(self) -> None:
         """No second sense without a first: a deck with no ta card gets no owner ta."""
         db = SRSDatabase(":memory:")
-        _add(db, "mo", translation="you (plural)")
+        _add(db, "ta", translation="we (including you)")
         with db._get_conn() as conn:
             units = plan_new_cards(conn, LANG)
-        assert {(u.text, u.disambig_key) for u in units} == {("mo", "genitive")}
+        assert {(u.text, u.disambig_key) for u in units} == {("ta", "genitive")}
+
+    def test_a_sense_that_shares_its_long_words_card_is_never_planned(self) -> None:
+        """ko and mo keyed genitive were merged into nako and nimo (PR 462): a rerun must not split them again."""
+        db = SRSDatabase(":memory:")
+        _add(db, "mo", translation="you (plural)")
+        _add(db, "ko", translation="I")
+        with db._get_conn() as conn:
+            assert plan_new_cards(conn, LANG) == []
 
     def test_kitas_pronoun_sense_is_planned_beside_the_verb_card(self) -> None:
         """tunatale-z4ya: kita's first card is the verb 'see', and that is enough

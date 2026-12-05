@@ -63,9 +63,9 @@ def test_a_shared_card_that_is_the_short_form_names_its_long_form(word, english,
     ("word", "disambig", "english", "line"),
     [
         ("mo", "", "you (plural)", "short for kamó"),
-        ("mo", "genitive", "your; by you (one person)", "short for nímo"),
+        ("mo", "genitive", "your; by you (one person)", None),  # nimo's card since PR 462: nímo says "short form: mo"
         ("ko", "", "I", "short for akó"),
-        ("ko", "genitive", "my; by me", "short for nákò"),
+        ("ko", "genitive", "my; by me", None),  # likewise nako's
         ("ta", "", "we (including you)", "short for kitá"),
         ("ta", "genitive", "our (including you); by us", "short for nátò"),
         ("ka", "", "you (one person)", "short for ikáw"),
@@ -190,6 +190,10 @@ class TestThePairs:
             ("jud", "gyud"),
             ("nya", "unya"),
             ("sad", "usab"),
+            ("sab", "usab"),
+            # The genitive clitics are their long words' cards since the merge (PR 462, tunatale-hum0).
+            ("ko", "nako"),
+            ("mo", "nimo"),
             ("nong", "manong"),
             ("nang", "manang"),
             ("day", "inday"),
@@ -223,9 +227,7 @@ class TestThePairs:
         own = {(p.short, p.short_key, p.long, p.long_key) for p in short_form_pairs() if not p.shares_card}
         assert own == {
             ("mo", "", "kamo", ""),
-            ("mo", "genitive", "nimo", ""),
             ("ko", "", "ako", ""),
-            ("ko", "genitive", "nako", ""),
             ("ta", "", "kita", "pronoun"),
             ("ta", "genitive", "nato", ""),
             ("ka", "", "ikaw", ""),
