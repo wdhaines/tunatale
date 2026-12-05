@@ -11,13 +11,18 @@ How a take is scored
 A character CTC model (a language plugin's, see ``TakeCheckConfig``) turns the
 audio into per-frame log-probabilities. The score is the CTC log-likelihood of
 the text the take was asked to say, minus the best log-likelihood of the same
-text with one ``t`` swapped for a rival (``p``, ``b``), taken at the worst
-``t``. Below zero, the model hears the rival.
+text with one consonant swapped for a rival the language names (Cebuano: ``t``
+as ``p``/``b``, ``n`` as ``m``, ``h`` as ``z``/``y``/``l``), taken at the worst
+one. Below zero, the model hears the rival.
 
 Measured on live takes, 2026-10-14, with the Norwegian wav2vec2 model the
 slicer already loads: 7 deliberate "pa"/"adpo" renders scored -5.2 to -8.7, and
 19 fresh takes of "Kaon na ta!" and "adto" split into 17 at +1.4 to +10.3 and 2
 at -6.5 / -6.9. Nothing fell between -5.2 and +1.4, so the threshold is zero.
+Since 2026-12-04 (tunatale-f9bp) Cebuano's check runs on MMS-1b-all with its
+Cebuano adapter, per the rule that a speech model hears the learner's language
+(``tests/test_speech_model_languages.py``); the zero line held on the owner's
+Day 3 drill labels (``app/plugins/languages/ceb/take_check.py`` has the table).
 
 The whole-text comparison is load-bearing. The first measure scored only the
 frames the aligner gave the ``t``, and on "adto" all three "adpo" controls
@@ -142,8 +147,8 @@ def glottal_closure_ms(samples: np.ndarray) -> int:
 #
 # A card's word is said on its own, so two more questions can be put to its
 # take: which syllable it stresses, and whether it sounds more like a near-miss
-# spelling than like the word. The consonant model above (a Norwegian
-# wav2vec2) answers neither: against the owner's 22 takes with a wrong sound it
+# spelling than like the word. The Norwegian wav2vec2 the consonant check ran
+# on until 2026-12-04 (tunatale-f9bp) answers neither: against the owner's 22 takes with a wrong sound it
 # caught 3 at about 3 false alarms in 100 right takes. Four other models were
 # measured on the same takes and cut; MMS-1b-all with its Tagalog adapter caught
 # 13 (Cebuano's own adapter 5: it writes Spanish-era spelling, "victima",

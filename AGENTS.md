@@ -95,6 +95,7 @@ Measurements, commands, and the wrong claims these replaced: `.claude/rules/paid
 - **No module-level side effects** — config via Pydantic Settings in `app/config.py`
 - **Anki safety**: hard invariants in `.claude/rules/anki-safety-core.md` (always loaded for Claude Code; other agents read it before any Anki/SRS work); full protocol in `.claude/rules/anki-sync.md`
 - **Cloze items**: set `card_type="cloze"` on the `SyntacticUnit`; PRODUCTION direction only; sync via `OfflineWriter.create_cloze_note()` against Anki's built-in Cloze notetype
+- **Speech models hear the learner's language** (owner, 2026-12-04): every model that listens to a language's audio (aligner, take checks) is trained on that language. A related language is allowed only where the learner's language is under-resourced *and* a side-by-side measurement on owner labels shows the relative does better; an unrelated language never. Norwegian for Cebuano was a priori wrong. The one exception on record: Cebuano is checked with MMS's Tagalog adapter, because MMS's Cebuano adapter was trained on Spanish-era spelling (12-01 labels: Tagalog 13/22, Cebuano 5/22). Enforced by `test_speech_model_languages.py`: an exception needs its measurement written beside it.
 - **Doc citations**: cite code as `module.py::symbol` (symbol-anchored), not bare `file:line` — line numbers rot in weeks; symbols survive refactors.
 
 ## Instruction Files (path-scoped, lazy-loaded)

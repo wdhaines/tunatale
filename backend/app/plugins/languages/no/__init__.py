@@ -197,6 +197,7 @@ register(
         breakdown_spans_fn=build_norwegian_breakdown_spans,
         alignment=AlignmentConfig(
             model_id=MODEL_ID,
+            model_language="nob",
             vowels=NORWEGIAN_VOWELS,
             aligner_factory=create_aligner,
             syllabify_fn=flat_syllables,
