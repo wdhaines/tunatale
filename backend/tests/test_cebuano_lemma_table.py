@@ -556,6 +556,16 @@ def test_a_word_with_its_own_row_keeps_it_against_the_substring_path(real):
     assert [(r.upos, r.lemma) for r in real.readings("mapintas")] == [("ADJ", "mapintas")]
 
 
+# ── ten is spelled diyes (the owner, 2026-12-04) ──────────────────────────────
+
+
+@pytest.mark.parametrize("surface", ["diyes", "dyis"])
+def test_ten_reads_as_diyes_in_either_spelling(real, surface):
+    """dyis was Wolff's headword and the lessons' spelling; the news writes diyes 37 to
+    under 5, and both voices read dyis as 'dis'. dyis is now a variant of diyes."""
+    assert real.lemmatize(surface, "ceb") == "diyes"
+
+
 # ── atong and among are pronoun + linker (tunatale-iiwm.14) ───────────────────
 
 PRONOUN_LINKER = {

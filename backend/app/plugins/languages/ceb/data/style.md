@@ -77,7 +77,7 @@ tawo"). After a vowel it is often contracted to "-ng" in set phrases: "Maayong b
 - **Counting things and people → native** with "ka": "usa ka kape", "duha ka tiket",
   "tulo ka anak", "lima ka minuto".
 - Native: usa, duha, tulo, upat, lima, unom, pito, walo, siyam, napulo.
-- Spanish-derived: uno, dos, tres, kwatro, singko, sais, siyete, otso, nuwebe, dyis, onse,
+- Spanish-derived: uno, dos, tres, kwatro, singko, sais, siyete, otso, nuwebe, diyes, onse,
   dose, baynte, traynta, kwarenta, singkwenta, sisenta, siyento.
 Write prices and times in WORDS, never digits.
 
