@@ -2,6 +2,7 @@
 	import Banner from '#lib/components/Banner.svelte';
 	import { llmHealthStore } from '#lib/stores/llmHealth.svelte.js';
 	import { rateLimitStore } from '#lib/stores/rateLimit.svelte.js';
+	import { t } from '#lib/i18n/i18n.svelte.js';
 
 	let probing = $state(false);
 
@@ -12,15 +13,20 @@
 
 	const lastError = $derived(status?.last_error ?? null);
 	const fallbackSuffix = $derived(
-		status?.fallback_allowed ? ' — using local fallback' : '',
+		status?.fallback_allowed ? t('llmHealthBanner.fallbackSuffix') : '',
 	);
 
 	const label = $derived.by(() => {
-		if (!lastError) return `LLM provider failing${fallbackSuffix}. Check GROQ_API_KEY in backend/.env and restart the backend.`;
+		if (!lastError)
+			return t('llmHealthBanner.failing', { fallback: fallbackSuffix });
 		const ago = lastError.ago_s < 60
-			? `${Math.round(lastError.ago_s)}s ago`
-			: `${Math.round(lastError.ago_s / 60)}m ago`;
-		return `LLM provider failing — ${lastError.message} (${ago})${fallbackSuffix}. Check GROQ_API_KEY in backend/.env and restart the backend.`;
+			? t('llmHealthBanner.agoSeconds', { count: Math.round(lastError.ago_s) })
+			: t('llmHealthBanner.agoMinutes', { count: Math.round(lastError.ago_s / 60) });
+		return t('llmHealthBanner.failingWithError', {
+			message: lastError.message,
+			ago,
+			fallback: fallbackSuffix
+		});
 	});
 
 	async function checkNow() {
@@ -32,7 +38,7 @@
 </script>
 
 {#if show}
-	<Banner tone="danger" actionLabel="Check now" busyLabel="Checking…" busy={probing} onaction={checkNow}>
+	<Banner tone="danger" actionLabel={t('llmHealthBanner.checkNow')} busyLabel={t('llmHealthBanner.checking')} busy={probing} onaction={checkNow}>
 		<span>{label}</span>
 	</Banner>
 {/if}

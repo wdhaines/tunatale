@@ -30,18 +30,17 @@
 	const result = $derived(listen.listenResult);
 	const showConfirmation = $derived(result !== null && !hasError);
 
-	// Built in script, not across template lines: the formatter wraps a long
-	// interpolation and the rendered text node then carries a newline plus tabs
-	// between the count and its noun, so "2 words" is not contiguous in
-	// textContent. jsdom assertions read exactly that.
+	// Built from one catalog message so the count and its noun stay contiguous
+	// in textContent: a bare `{t(k)} added` would put English outside t(), and a
+	// formatter-wrapped interpolation splits the phrase across text nodes.
 	const checkWorkLabel = $derived(
-		`Check your work — review ${listen.queueCount} ${listen.queueCount === 1 ? 'word' : 'words'}`
+		t('listenActions.checkWork', { count: listen.queueCount })
 	);
 </script>
 
 <div class="listen-actions" class:with-recall={recallInline}>
 	<button class="listen-btn" class:listened={listen.isListened} onclick={() => listen.open()}>
-		Mark as Listened
+		{t('listenActions.markListened')}
 	</button>
 	{#if recallInline}<ReaderChips inline />{/if}
 	<!-- After the Recall chip, which must sit right beside the button at its
@@ -50,18 +49,18 @@
 	{#if showConfirmation && result}
 		<p class="listen-confirmation">
 			{#if result.created > 0}
-				{result.created} new {result.created === 1 ? 'word' : 'words'} added
+				{t('listenActions.created', { count: result.created })}
 			{/if}
 			{#if result.created > 0 && (result.applied > 0 || result.staged > 0)} · {/if}
 			{#if result.applied > 0}
-				{result.applied} graded
+				{t('listenActions.graded', { count: result.applied })}
 			{/if}
 			{#if result.applied > 0 && result.staged > 0} · {/if}
 			{#if result.staged > 0}
-				{result.staged} ready to check
+				{t('listenActions.readyToCheck', { count: result.staged })}
 			{/if}
 			{#if result.remaining_candidates > 0}
-				· {result.remaining_candidates} remaining — listen again to add more
+				{t('listenActions.remaining', { count: result.remaining_candidates })}
 			{/if}
 		</p>
 	{/if}

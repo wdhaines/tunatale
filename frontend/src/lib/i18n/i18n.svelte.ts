@@ -43,10 +43,24 @@ export function registerCatalog(
   catalogs[code] = existing ? { ...existing, ...messages } : messages;
 }
 
+// Test hook for the UI rot guard (tests/ui-strings/, tunatale-xqqz.5): vitest
+// records every message t() returns, so a visible string with no t() behind it
+// can be told apart. The slot lives on globalThis rather than in this module
+// because several suites call vi.resetModules(): the fresh module instance they
+// import must still report to the same observer. Unset in production.
+export type TranslateObserver = (key: MessageKey, out: string) => void;
+const OBSERVER = Symbol.for("tunatale.translateObserver");
+type ObserverSlot = { [OBSERVER]?: TranslateObserver | null };
+
+export function setTranslateObserver(fn: TranslateObserver | null): void {
+  (globalThis as ObserverSlot)[OBSERVER] = fn;
+}
+
 export function t(key: MessageKey, params?: Params): string {
   const resolved = resolve(key);
-  if (resolved === undefined) return key;
-  return format(resolved.message, resolved.lang, params);
+  const out = resolved === undefined ? key : format(resolved.message, resolved.lang, params);
+  (globalThis as ObserverSlot)[OBSERVER]?.(key, out);
+  return out;
 }
 
 // The target entry only when the catalog has the key AND it is switched;

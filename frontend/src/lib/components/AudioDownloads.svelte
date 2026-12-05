@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api } from '#lib/api.js';
 	import type { LessonAudio } from '#lib/api.js';
+	import { t } from '#lib/i18n/i18n.svelte.js';
 
 	/**
 	 * The offline-download row, shared by the lesson reader and the review-session
@@ -25,7 +26,7 @@
 {#if audio}
 	<div class="download-links">
 		<a class="download-all-btn" href={api.audioZipUrl(audio.lesson_id)} download>
-			Download All Sections
+			{t('audioDownloads.downloadAll')}
 		</a>
 		{#each audio.sections as sec (sec.audio_id)}
 			<a class="section-dl-btn" href={api.audioUrl(sec.audio_id)} download>{sec.title}</a>

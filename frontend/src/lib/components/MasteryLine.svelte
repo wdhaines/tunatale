@@ -3,6 +3,7 @@
 	import { lessonMastery } from '#lib/mastery.js';
 	import type { MasteryResult, SideResult } from '#lib/mastery.js';
 	import Tooltip from './Tooltip.svelte';
+	import { t } from '#lib/i18n/i18n.svelte.js';
 
 	/**
 	 * How much of this content is known, from the transcript alone.
@@ -46,9 +47,14 @@
 	// null arms were unreachable — dead branches the coverage gate can see.
 	function sideRowsOf(m: MasteryResult): Array<readonly [string, SideResult]> {
 		return [
-			['Understand', m.sides.understand],
-			['Produce', m.sides.produce]
+			[t('masteryLine.understand'), m.sides.understand],
+			[t('masteryLine.produce'), m.sides.produce]
 		];
+	}
+
+	// The placeholder renders the same two labels without a transcript.
+	function placeholderSides(): string[] {
+		return [t('masteryLine.understand'), t('masteryLine.produce')];
 	}
 
 	const BAND_ORDER = ['solid', 'months', 'weeks', 'days', 'learning', 'suspended', 'new', 'none'] as const;
@@ -60,13 +66,24 @@
 	}
 
 	function segmentsOf(m: MasteryResult) {
-		return [
-			{ key: 'new', count: m.counts.new, label: 'new', lemmas: m.lemmas.new },
-			{ key: 'learning', count: m.counts.learning, label: 'learning', lemmas: m.lemmas.learning },
-			{ key: 'due', count: m.counts.due, label: 'due', lemmas: m.lemmas.due },
-			{ key: 'review', count: m.counts.review, label: 'review', lemmas: m.lemmas.review },
-			{ key: 'known', count: m.counts.known, label: 'known', lemmas: m.lemmas.known }
-		].filter((s) => s.count > 0 || s.key === 'known');
+		const message = {
+			new: 'masteryLine.segment.new',
+			learning: 'masteryLine.segment.learning',
+			due: 'masteryLine.segment.due',
+			review: 'masteryLine.segment.review',
+			known: 'masteryLine.segment.known'
+		} as const;
+		return (
+			[
+				{ key: 'new', count: m.counts.new, lemmas: m.lemmas.new },
+				{ key: 'learning', count: m.counts.learning, lemmas: m.lemmas.learning },
+				{ key: 'due', count: m.counts.due, lemmas: m.lemmas.due },
+				{ key: 'review', count: m.counts.review, lemmas: m.lemmas.review },
+				{ key: 'known', count: m.counts.known, lemmas: m.lemmas.known }
+			] as const
+		)
+			.filter((s) => s.count > 0 || s.key === 'known')
+			.map((s) => ({ ...s, text: t(message[s.key], { count: s.count }) }));
 	}
 
 	const LEMMA_TOOLTIP_MAX = 15;
@@ -78,9 +95,9 @@
 
 {#if !transcript && loading}
 	<div class="mastery-placeholder" aria-hidden="true">
-		<p class="mastery-line"><span class="mastery-segment">0 known</span></p>
+		<p class="mastery-line"><span class="mastery-segment">{t('masteryLine.segment.known', { count: 0 })}</span></p>
 		<div class="mastery-sides">
-			{#each ['Understand', 'Produce'] as label (label)}
+			{#each placeholderSides() as label (label)}
 				<span class="side-label">{label}</span>
 				<span class="side-bar"></span>
 				<span class="side-pct">—</span>
@@ -89,7 +106,7 @@
 	</div>
 {:else if mastery && mastery.pct !== null}
 	<p class="mastery-line">
-		{#each segmentsOf(mastery) as seg, i (seg.key)}{#if i > 0}<span class="mastery-sep">·</span>{/if}{#if seg.lemmas.length > 0}<Tooltip translation={formatLemmaTooltip(seg.lemmas)}><span class="mastery-segment" role="button" tabindex="0" onkeydown={(e: KeyboardEvent) => { if (e.key === 'Enter') (e.currentTarget as HTMLElement).click(); }}>{seg.count} {seg.label}</span></Tooltip>{:else}<span class="mastery-segment">{seg.count} {seg.label}</span>{/if}{/each}{#if extra}<span class="mastery-sep">·</span><Tooltip translation={extra.tooltip}><span class="mastery-segment mastery-extra" role="button" tabindex="0" onkeydown={(e: KeyboardEvent) => { if (e.key === 'Enter') (e.currentTarget as HTMLElement).click(); }}>{extra.text}</span></Tooltip>{/if}
+		{#each segmentsOf(mastery) as seg, i (seg.key)}{#if i > 0}<span class="mastery-sep">·</span>{/if}{#if seg.lemmas.length > 0}<Tooltip translation={formatLemmaTooltip(seg.lemmas)}><span class="mastery-segment" role="button" tabindex="0" onkeydown={(e: KeyboardEvent) => { if (e.key === 'Enter') (e.currentTarget as HTMLElement).click(); }}>{seg.text}</span></Tooltip>{:else}<span class="mastery-segment">{seg.text}</span>{/if}{/each}{#if extra}<span class="mastery-sep">·</span><Tooltip translation={extra.tooltip}><span class="mastery-segment mastery-extra" role="button" tabindex="0" onkeydown={(e: KeyboardEvent) => { if (e.key === 'Enter') (e.currentTarget as HTMLElement).click(); }}>{extra.text}</span></Tooltip>{/if}
 	</p>
 	<div class="mastery-sides">
 		{#each sideRowsOf(mastery) as [label, side] (label)}

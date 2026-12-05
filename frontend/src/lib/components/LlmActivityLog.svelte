@@ -14,9 +14,18 @@
 
 	function eventLine(e: ActivityEvent): string {
 		if (e.kind === 'pipeline') {
-			return `[pipeline] day ${e.day}: ${e.state} — ${e.message}`;
+			return t('llmActivity.pipelineLine', {
+				day: e.day,
+				state: e.state,
+				message: e.message
+			});
 		}
-		return `[llm] ${e.provider}/${e.model} ${e.status} ${e.latency_ms}ms`;
+		return t('llmActivity.callLine', {
+			provider: e.provider,
+			model: e.model,
+			status: e.status,
+			latency: e.latency_ms
+		});
 	}
 </script>
 

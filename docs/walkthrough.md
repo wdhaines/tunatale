@@ -4693,10 +4693,13 @@ export function registerCatalog(
 }
 export function t(key: MessageKey, params?: Params): string {
   const resolved = resolve(key);
-  if (resolved === undefined) return key;
-  return format(resolved.message, resolved.lang, params);
+  const out = resolved === undefined ? key : format(resolved.message, resolved.lang, params);
+  (globalThis as ObserverSlot)[OBSERVER]?.(key, out);
+  return out;
 }
 ```
+
+The observer slot is a test hook and is unset in production. The UI rot guard (`frontend/tests/ui-strings/`) uses it to record every message `t()` returns during a vitest test, watches the DOM, and fails the test when a visible string still holds a frontend source literal once those messages are removed. A static check (`frontend/tests/ui-strings-static.test.ts`) does the same for Svelte template text and requires `getLocale()` in every `toLocale*String`/`Intl` call. Only the brand is allowlisted (`frontend/tests/ui-strings-allowlist.txt`).
 
 The locale is `$state`, so templates re-render on `setLocale`. Today only `en` is registered; the machinery is groundwork for a UI that switches into the target language, and `MessageKey` (derived from the catalog) makes a misspelled key a compile error.
 

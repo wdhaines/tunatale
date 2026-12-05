@@ -28,7 +28,7 @@
 	const grid = $derived(layoutChart(chart, showLiterary));
 	const volitional = $derived(chart.modes[0]);
 	const potential = $derived(chart.modes[1]);
-	const sourceTag = (s: VerbChartExample['source']) => (s === 'P' ? 'Wp' : s);
+	const sourceTag = (s: VerbChartExample['source']) => (s === 'P' ? t('verbChart.sourceP') : s);
 
 	function isOpen(rowId: string): boolean {
 		return opened[rowId] ?? rowId === targetRow;
@@ -206,7 +206,7 @@
 
 	<p class="sources">
 		{#each Object.entries(chart.sources) as [tag, name] (tag)}
-			<span><abbr class="src">{tag === 'P' ? 'Wp' : tag}</abbr> {name}</span>
+			<span><abbr class="src">{tag === 'P' ? t('verbChart.sourceP') : tag}</abbr> {name}</span>
 		{/each}
 	</p>
 </div>

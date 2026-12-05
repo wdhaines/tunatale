@@ -1,9 +1,16 @@
 <script lang="ts">
 	import type { QueueStats } from '#lib/api.js';
+	import { t } from '#lib/i18n/i18n.svelte.js';
 
 	let { stats, currentState = null }: { stats: QueueStats; currentState?: string | null } = $props();
 
-	const summary = $derived(`${stats.new} new · ${stats.learning} learning · ${stats.review} review`);
+	const summary = $derived(
+		t('queueStats.summary', {
+			new: stats.new,
+			learning: stats.learning,
+			review: stats.review
+		})
+	);
 </script>
 
 <span class="queue-stats" title={summary} aria-label={summary}>

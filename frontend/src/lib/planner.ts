@@ -6,6 +6,7 @@
  * doesn't expose it, so the page accumulates messages from turn responses.
  */
 import type { ProposedBatch } from "./api";
+import { t } from "#lib/i18n/i18n.svelte.js";
 
 export interface ChatMessage {
   role: "user" | "planner" | "event";
@@ -36,8 +37,11 @@ export function batchRange(proposed: ProposedBatch): { start: number; end: numbe
 /** Session-local mirror of the event entry the server writes on commit. */
 export function commitEvent(proposed: ProposedBatch): ChatMessage {
   const { start, end } = batchRange(proposed);
-  const label = start === end ? `day ${start}` : `days ${start}-${end}`;
-  return { role: "event", content: `Committed ${label}.` };
+  const content =
+    start === end
+      ? t("planner.committedDay", { start })
+      : t("planner.committedDays", { start, end });
+  return { role: "event", content };
 }
 
 /** Keep the batch-size input sane: integer, 1..14, NaN → the default of 5. */

@@ -249,7 +249,7 @@
 			<div class="paste-controls">
 				<input
 					type="url"
-					placeholder="https://example.com/image.jpg"
+					placeholder={t('imageEditModal.urlPlaceholder')}
 					bind:value={pasteUrl}
 					onkeydown={(e) => { if (e.key === 'Enter') setFromPaste(); }}
 				/>

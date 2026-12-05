@@ -1,0 +1,4 @@
+# UI rot guard allowlist (tunatale-xqqz.5): literals that may show without t().
+# <literal><TAB><reason>. Reviewed like the backend allowlists; a line no static
+# hit uses fails tests/ui-strings-static.test.ts.
+TunaTale	the brand name: the same word in every UI language
