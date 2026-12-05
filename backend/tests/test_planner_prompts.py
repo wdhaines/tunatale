@@ -702,3 +702,16 @@ class TestPlannerExampleLanguage:
         rendered = _render_planner_system_prompt(None)
         assert rendered == PLANNER_SYSTEM_PROMPT_BASE
         assert "Example (" not in rendered
+
+
+def test_the_planner_prompt_names_every_section_a_lesson_has():
+    """The prompt said 'The Pimsleur 4-section lesson shape' after lessons grew to seven
+    sections (tunatale-b7o2.8). It names each one, so a new section type fails here."""
+    from app.models.lesson import SectionType
+
+    prompt = build_planner_system_prompt("ceb")
+    assert "4-section" not in prompt
+    assert "seven-section" in prompt
+    for section in SectionType:
+        if section is not SectionType.AFFIX_DRILL:
+            assert section.name in prompt

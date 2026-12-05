@@ -1,6 +1,6 @@
 """Lesson, Section, and Phrase domain models.
 
-Pimsleur 4-section format ported from micro-demo-0.0/tunatale/core/models/.
+Pimsleur lesson format ported from micro-demo-0.0/tunatale/core/models/.
 """
 
 from __future__ import annotations
