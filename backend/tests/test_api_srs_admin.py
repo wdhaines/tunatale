@@ -155,6 +155,24 @@ class TestListItems:
         assert len(items) == 1
         assert items[0]["image_url"] == "/api/srs/media/voda.jpg"
 
+    async def test_list_items_includes_audio_url_preferring_forvo(self):
+        """The Cards page's "Sounds wrong?" item shows only for a card with audio_url (tunatale-d4h5);
+        the list sent none, so the item never showed (found at the screen, 2026-12-05). The clip is the
+        one the card plays: Forvo over TTS, as ``get_audio_filename`` picks."""
+        db = _db()
+        for text in ("voda", "hiša"):
+            db.add_collocation(_unit(text, "x"), language_code="sl")
+        ids = {item.syntactic_unit.text: rid for rid, item, _ in db.list_collocations(limit=10)[0]}
+        db.add_media(ids["voda"], "audio_tts", "tts_voda.mp3", "/tmp/a", "tts_voda.mp3", "a1", 10)
+        db.add_media(ids["voda"], "audio_forvo", "sl_voda.mp3", "/tmp/b", "sl_voda.mp3", "b2", 10)
+        db.add_media(ids["hiša"], "image", "hisa.jpg", "/tmp/c", "hisa.jpg", "c3", 10)
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            response = await client.get("/api/srs/items")
+
+        by_text = {i["text"]: i["audio_url"] for i in response.json()["items"]}
+        assert by_text == {"voda": "/api/srs/media/sl_voda.mp3", "hiša": None}
+
     async def test_list_items_image_url_null_when_no_image(self):
         db = _db()
         db.add_collocation(_unit("voda", "water"), language_code="sl")

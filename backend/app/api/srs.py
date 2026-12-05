@@ -3853,10 +3853,17 @@ async def list_items(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     image_map = db.get_image_filenames([rid for rid, _, _ in rows])
+    # The Cards page's "Sounds wrong?" item needs it (tunatale-d4h5); without it the item never showed.
+    audio_map = db.get_audio_filenames([rid for rid, _, _ in rows])
     return {
         "items": [
             _item_to_dict(
-                rid, item, lang, image_url=f"/api/srs/media/{image_map[rid]}" if rid in image_map else None, db=db
+                rid,
+                item,
+                lang,
+                image_url=f"/api/srs/media/{image_map[rid]}" if rid in image_map else None,
+                audio_url=f"/api/srs/media/{audio_map[rid]}" if rid in audio_map else None,
+                db=db,
             )
             for rid, item, lang in rows
         ],

@@ -154,4 +154,5 @@ def test_public_method_count_pinned() -> None:
     #  shows under other bytes is refused, by fingerprint — iiwm.15)
     # +list_drill_card_data (a word a drill card practises is not offered as a new word —
     #  5i1p.13)
-    assert count == 174
+    # +get_audio_filenames (the Cards list's audio_url, which "Sounds wrong?" needs — d4h5)
+    assert count == 175

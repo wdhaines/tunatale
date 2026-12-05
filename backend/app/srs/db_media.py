@@ -365,6 +365,26 @@ class DbMediaMixin:
             )
             self._commit(conn)
 
+    def get_audio_filenames(self, ids: list[int]) -> dict[int, str]:
+        """Batched :meth:`get_audio_filename`: ``{collocation_id: filename}``, Forvo over TTS.
+
+        The card list's ``audio_url`` (tunatale-d4h5): one query for a page of cards.
+        """
+        if not ids:
+            return {}
+        placeholders = ",".join("?" * len(ids))
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                f"SELECT collocation_id, filename FROM media WHERE collocation_id IN ({placeholders}) "
+                f"AND kind IN ('audio_forvo','audio_tts') "
+                f"ORDER BY CASE kind WHEN 'audio_forvo' THEN 0 ELSE 1 END, id",
+                ids,
+            ).fetchall()
+        out: dict[int, str] = {}
+        for r in rows:
+            out.setdefault(r["collocation_id"], r["filename"])
+        return out
+
     def get_image_filenames(self, ids: list[int]) -> dict[int, str]:
         """Batched lookup: return ``{collocation_id: filename}`` for image media.
 
