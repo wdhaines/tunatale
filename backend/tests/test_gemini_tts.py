@@ -1900,8 +1900,9 @@ class _Checker:
 
     passes = staticmethod(gemini_tts.TakeChecker.passes)
 
-    def __init__(self, scores: dict[bytes, float | None]) -> None:
+    def __init__(self, scores: dict[bytes, float | None], doubled: dict[bytes, list] | None = None) -> None:
         self.scores = scores
+        self.doubles = doubled or {}
         self.asked: list[tuple[bytes, str]] = []
 
     def margin(self, audio: bytes, text: str) -> float | None:
@@ -1910,6 +1911,27 @@ class _Checker:
 
     def listen(self, audio: bytes, word: str, stress_spelling: str | None = None) -> list:
         return []
+
+    def doubled(self, audio: bytes, text: str) -> list:
+        return self.doubles.get(audio, [])
+
+
+@respx.mock
+async def test_a_take_that_says_a_word_twice_is_drawn_again_and_the_log_names_the_word(tmp_path, caplog):
+    """tunatale-gma0: the Day 3 drill's 'akong' said twice, a line the consonant check passed."""
+    twice = gemini_tts.Check("doubled", False, -39.9, "said 'akong' twice")
+    once = gemini_tts.Check("doubled", True, 21.0, "said 'ko' twice")
+    route = respx.post(SYNTHESIS_URL).mock(side_effect=_takes(b"twice", b"once"))
+    checker = _Checker({b"twice": 30.0, b"once": 30.0}, doubled={b"twice": [twice], b"once": [once]})
+
+    with caplog.at_level(logging.WARNING):
+        await _svc(cache_dir=tmp_path / "c", take_checker=lambda locale: checker).synthesize(
+            "Ibilin ko ring akong amigo dinhi.", VOICE, tmp_path / "o.mp3"
+        )
+
+    assert route.call_count == 2
+    assert (tmp_path / "o.mp3").read_bytes() == b"once"
+    assert "failed doubled (said 'akong' twice, -39.9); drawing take 2" in caplog.text
 
 
 @respx.mock

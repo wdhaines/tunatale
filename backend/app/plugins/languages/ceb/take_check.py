@@ -85,4 +85,5 @@ def take_check_config() -> TakeCheckConfig:
         listener_id=LISTENER_ID,
         listener_factory=create_listener,
         listener_language=LISTENER_ADAPTER,
+        word_break=_WORD_BREAK,
     )

@@ -312,6 +312,9 @@ class _Heard:
         self.listened.append((audio.decode(), word, stress_spelling))
         return self.verdicts[audio.decode()][1]
 
+    def doubled(self, audio: bytes, text: str) -> list[Check]:
+        return []  # no take here says a word twice
+
 
 _STRESS_OK = Check("stress", True, 2.0, "heard ME stressed")
 _SOUND_OK = Check("sound", True, 4.0, "sounds like 'lamesa'")
