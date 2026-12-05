@@ -777,7 +777,8 @@ class GeminiTTSService:
         """*audio*, or a fresh take of it when the language's take check fails it (tunatale-ve4p.29, h0q3.40).
 
         Gemini is nondeterministic, so a take that says a ``t`` as ``p`` is
-        fixed by drawing again, up to ``TAKE_CHECK_REROLLS`` times. A take of
+        fixed by drawing again, up to ``TAKE_CHECK_REROLLS`` times. Every take
+        is asked whether it said a word twice (tunatale-gma0). A take of
         one *word* is also heard for its sounds, and for its stress when the
         voice was told it (*stress*, "la-ME-sa"). Every re-draw is logged with
         the checks the take failed, and so is giving up: the take that failed
@@ -793,6 +794,7 @@ class GeminiTTSService:
         async def judge(take: bytes) -> _Verdict:
             margin = await asyncio.to_thread(checker.margin, take, text)
             heard = await asyncio.to_thread(checker.listen, take, word, stress) if word is not None else []
+            heard += await asyncio.to_thread(checker.doubled, take, text)
             return _Verdict(take, margin, checker.passes(margin), heard)
 
         verdict = best = await judge(audio)

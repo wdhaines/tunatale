@@ -20,7 +20,7 @@ import logging
 import numpy as np
 import pytest
 
-from app.audio.take_check import TakeChecker, ctc_log_likelihood, swap_margin
+from app.audio.take_check import TakeChecker, ctc_log_likelihood, doubled_word_margin, swap_margin
 from app.languages import TakeCheckConfig
 
 _VOCAB = {"<b>": 0, "t": 1, "p": 2, "b": 3, "a": 4, "|": 5}
@@ -91,6 +91,36 @@ def test_a_text_with_nothing_to_swap_has_no_margin():
     assert swap_margin(_emissions({"a": 0.9}), "a", _VOCAB, _BLANK, {"t": "pb"}) is None
 
 
+# --- a word said twice (tunatale-gma0) --------------------------------------
+#
+# The owner's Day 3 drill, 2026-12-04: "Ibilin ko ring akong amigo dinhi." came
+# out with "akong" said twice. Measured 2026-12-05 on that lesson's 60 takes
+# (MMS-1b ceb): the doubled take scored -39.9, every other take +16.9 or more.
+
+
+def test_a_take_that_says_each_word_once_passes():
+    once = _emissions({"t": 0.9}, {"a": 0.9}, {"|": 0.9}, {"p": 0.9}, {"a": 0.9})
+
+    margin, word = doubled_word_margin(once, "ta|pa", _VOCAB, _BLANK, "|")
+
+    assert margin > 5
+
+
+def test_a_take_that_says_a_word_twice_fails_and_names_it():
+    twice = _emissions({"t": 0.9}, {"a": 0.9}, {"|": 0.9}, {"t": 0.9}, {"a": 0.9}, {"|": 0.9}, {"p": 0.9}, {"a": 0.9})
+
+    margin, word = doubled_word_margin(twice, "ta|pa", _VOCAB, _BLANK, "|")
+
+    assert margin < -5
+    assert word == "ta"
+
+
+def test_a_one_word_text_said_twice_fails_too():
+    twice = _emissions({"t": 0.9}, {"a": 0.9}, {"|": 0.9}, {"t": 0.9}, {"a": 0.9})
+
+    assert doubled_word_margin(twice, "ta", _VOCAB, _BLANK, "|")[0] < -5
+
+
 # --- the checker: text in, model lazily, a verdict out --------------------------
 
 
@@ -142,8 +172,8 @@ def test_the_model_loads_once_and_only_when_a_take_needs_it():
 
     assert checker.margin(b"audio", "aa") is None  # nothing to swap: no load
     assert loads == []
-    checker.margin(b"audio", "ta")
-    checker.margin(b"audio", "ta")
+    checker.margin(b"take 1", "ta")
+    checker.margin(b"take 2", "ta")
     assert loads == ["test-model"]
     assert model.calls == 2
 
@@ -180,6 +210,77 @@ def test_a_model_that_fails_to_load_is_loud_and_checks_nothing(caplog):
         assert checker.margin(b"audio", "ta") is None
     assert caplog.text.count("TAKE_CHECK_UNAVAILABLE") == 1
     assert "no such model" in caplog.text
+
+
+def _doubling_config(model: _Model, loads: list[str] | None = None, word_break: str | None = "|") -> TakeCheckConfig:
+    def factory(model_id: str) -> _Model:
+        if loads is not None:
+            loads.append(model_id)
+        return model
+
+    return TakeCheckConfig(
+        model_id="test-model",
+        model_language="test",
+        model_factory=factory,
+        swaps={"t": "pb"},
+        normalize=lambda text: text.lower().replace(" ", "|"),
+        word_break=word_break,
+    )
+
+
+def test_a_take_with_a_word_said_twice_is_a_failed_doubled_check():
+    twice = _Model(_emissions({"t": 0.9}, {"a": 0.9}, {"|": 0.9}, {"t": 0.9}, {"a": 0.9}, {"|": 0.9}, {"a": 0.9}))
+    checker = TakeChecker(_doubling_config(twice), decode=_decode)
+
+    [check] = checker.doubled(b"audio", "ta a")
+
+    assert check.name == "doubled"
+    assert not check.passed
+    assert check.margin < -5
+    assert check.reason == "said 'ta' twice"
+
+
+def test_a_take_with_each_word_once_passes_the_doubled_check():
+    once = _Model(_emissions({"t": 0.9}, {"a": 0.9}, {"|": 0.9}, {"a": 0.9}))
+    checker = TakeChecker(_doubling_config(once), decode=_decode)
+
+    [check] = checker.doubled(b"audio", "ta a")
+
+    assert check.passed and check.margin > 5
+
+
+def test_a_language_with_no_word_break_asks_no_doubled_question_and_loads_nothing():
+    loads: list[str] = []
+    checker = TakeChecker(_doubling_config(_Model(_emissions({"a": 0.9})), loads, word_break=None), decode=_decode)
+
+    assert checker.doubled(b"audio", "ta a") == []
+    assert loads == []
+
+
+def test_a_text_the_model_cannot_spell_asks_no_doubled_question():
+    model = _Model(_emissions({"t": 0.9}))
+    checker = TakeChecker(_doubling_config(model), decode=_decode)
+
+    assert checker.doubled(b"audio", "tz") == []
+    assert model.calls == 0
+
+
+def test_the_consonant_and_doubled_checks_of_one_take_share_one_model_pass():
+    """The model is the 1B-parameter MMS: one forward pass per take, not one per question."""
+    model = _Model(_emissions({"t": 0.9}, {"a": 0.9}))
+    checker = TakeChecker(_doubling_config(model), decode=_decode)
+
+    checker.margin(b"audio", "ta")
+    checker.doubled(b"audio", "ta")
+    assert model.calls == 1
+    checker.margin(b"another take", "ta")
+    assert model.calls == 2
+
+
+def test_cebuano_checks_lines_for_a_word_said_twice():
+    from app.plugins.languages.ceb.take_check import take_check_config
+
+    assert take_check_config().word_break == "|"
 
 
 # --- the registry: which languages are checked, and how Cebuano is spelled -----

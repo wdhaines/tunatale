@@ -29,6 +29,10 @@ frames the aligner gave the ``t``, and on "adto" all three "adpo" controls
 passed: in a ``dt`` cluster the aligner put the ``t`` on the ``d``'s frames.
 Summing over every alignment (the CTC forward algorithm) asks the model the
 question directly.
+
+The same model pass also asks whether a line said a word twice
+(``doubled_word_margin``, tunatale-gma0), for a language that names its word
+break (``TakeCheckConfig.word_break``).
 """
 
 from __future__ import annotations
@@ -105,6 +109,29 @@ def swap_margin(
             swapped = [*tokens[:i], vocab[rival], *tokens[i + 1 :]]
             margins.append(base - ctc_log_likelihood(log_probs, swapped, blank))
     return min(margins) if margins else None
+
+
+def doubled_word_margin(
+    log_probs: np.ndarray, text: str, vocab: Mapping[str, int], blank: int, word_break: str
+) -> tuple[float, str]:
+    """*text*'s log-likelihood minus its best rival with one word said twice, and that word.
+
+    Below zero, the model hears a word twice (tunatale-gma0). The owner's Day 3
+    drill, 2026-12-04, had "Ibilin ko ring akong amigo dinhi." with "akong" said
+    twice; measured 2026-12-05 on that lesson's 60 takes (MMS-1b, Cebuano
+    adapter), it scored -39.9 and every other take, passed or with a consonant
+    fault, +16.9 or more. A take's length did not separate it (16th of 60
+    against the length expected from its text): one short word is inside the
+    voice's own spread of pace. The line is zero, as for ``swap_margin``.
+    """
+
+    def likelihood(spelled: str) -> float:
+        return ctc_log_likelihood(log_probs, [vocab[ch] for ch in spelled], blank)
+
+    words = text.split(word_break)
+    base = likelihood(text)
+    rival, word = max((likelihood(word_break.join([*words[: i + 1], *words[i:]])), w) for i, w in enumerate(words))
+    return base - rival, word
 
 
 def decode_audio(audio: bytes) -> np.ndarray:
@@ -384,6 +411,9 @@ class TakeChecker:
         self._unavailable = False
         self._listener = None
         self._listener_unavailable = config.listener_id is None or config.listener_factory is None
+        # The last take's emissions: the consonant and doubled checks ask the
+        # same model about the same take, and its pass is the expensive part.
+        self._last: tuple[bytes, np.ndarray] | None = None
 
     def _loaded(self):
         if self._model is None and not self._unavailable:
@@ -392,7 +422,8 @@ class TakeChecker:
             except Exception as e:  # noqa: BLE001 — an unloadable model must not fail a render
                 self._unavailable = True
                 logger.warning(
-                    "TAKE_CHECK_UNAVAILABLE model=%s: %s — takes are rendered UNCHECKED for a consonant said wrong",
+                    "TAKE_CHECK_UNAVAILABLE model=%s: %s — takes are rendered UNCHECKED"
+                    " for a consonant said wrong or a word said twice",
                     self._config.model_id,
                     e,
                 )
@@ -417,20 +448,42 @@ class TakeChecker:
         screen = self._config.closure_screen
         if screen is not None and screen(text):
             scores.append((glottal_closure_ms(decoded()) - CLOSURE_MIN_MS) / 10)
-        swapped = self._swap_margin(decoded, text)
+        swapped = self._swap_margin(decoded, text, audio)
         if swapped is not None:
             scores.append(swapped)
         return min(scores) if scores else None
 
-    def _swap_margin(self, decoded: Callable[[], np.ndarray], text: str) -> float | None:
+    def _swap_margin(self, decoded: Callable[[], np.ndarray], text: str, audio: bytes) -> float | None:
         spelled = self._config.normalize(text)
         if spelled is None or not any(ch in self._config.swaps for ch in spelled):
             return None
         model = self._loaded()
         if model is None or any(ch not in model.vocab for ch in spelled):
             return None
+        return swap_margin(
+            self._log_probs(model, decoded, audio), spelled, model.vocab, model.blank, self._config.swaps
+        )
+
+    def _log_probs(self, model, decoded: Callable[[], np.ndarray], audio: bytes) -> np.ndarray:
+        last = self._last
+        if last is not None and last[0] == audio:
+            return last[1]
         log_probs = model.log_probs(decoded())
-        return swap_margin(log_probs, spelled, model.vocab, model.blank, self._config.swaps)
+        self._last = (audio, log_probs)
+        return log_probs
+
+    def doubled(self, audio: bytes, text: str) -> list[Check]:
+        """Whether *audio* said a word of *text* twice: one ``Check``, or none when nothing could be asked."""
+        word_break = self._config.word_break
+        spelled = self._config.normalize(text) if word_break is not None else None
+        if spelled is None:
+            return []
+        model = self._loaded()
+        if model is None or any(ch not in model.vocab for ch in spelled + word_break):
+            return []
+        log_probs = self._log_probs(model, lambda: self._decode(audio), audio)
+        margin, word = doubled_word_margin(log_probs, spelled, model.vocab, model.blank, word_break)
+        return [Check("doubled", self.passes(margin), margin, f"said {word!r} twice")]
 
     def _listener_loaded(self):
         if self._listener is None and not self._listener_unavailable:

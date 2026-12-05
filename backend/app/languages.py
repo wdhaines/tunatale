@@ -91,6 +91,10 @@ class TakeCheckConfig:
     listener_factory: Callable[[str], object] | None = None
     # The language the listener hears, as ``model_language``.
     listener_language: str | None = None
+    # How ``normalize`` writes a break between words. Set, it also asks whether
+    # a take said one word twice (``TakeChecker.doubled``, tunatale-gma0), on the
+    # same model pass as the consonant check; ``None`` asks no such question.
+    word_break: str | None = None
 
 
 class LexiconOutcome(enum.StrEnum):
