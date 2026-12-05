@@ -165,7 +165,9 @@ def summarize(rows: list[dict]) -> str:
 def corpus_counts(path: Path) -> dict[str, int]:
     """A committed news-corpus count table: FREQUENCY (by lemma) or WORD_FREQUENCY (by word)."""
     with gzip.open(path, "rt", encoding="utf-8") as fh:
-        return {w: int(n) for w, n in (line.rstrip("\n").split("\t") for line in fh if not line.startswith("#"))}
+        # the surface table's third column (capitalised uses) is not read here
+        rows = (line.rstrip("\n").split("\t")[:2] for line in fh if not line.startswith("#"))
+        return {w: int(n) for w, n in rows}
 
 
 def load_lexicon(dictionary: Dictionary, en_sounds: Path) -> SpellingLexicon:

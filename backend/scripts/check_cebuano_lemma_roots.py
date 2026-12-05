@@ -32,6 +32,8 @@ from scripts.build_cebuano_lemma_table import (  # noqa: E402
     Rows,
     apply_wolff_roots,
     committed_rows,
+    corpus_capitalised,
+    corpus_counts,
     corpus_words,
     load_closed_class,
     wolff_lexicon,
@@ -42,9 +44,16 @@ _SCRIPTS = Path(__file__).resolve().parent
 _PLUGIN = _SCRIPTS.parent / "app/plugins/languages/ceb"
 
 
-def unrooted(rows: Rows, surfaces: Iterable[str], lex: Lexicon, keep: Iterable[str]) -> Rows:
-    """The readings rule 6b would still add to *rows*."""
-    return apply_wolff_roots(rows, surfaces, lex, keep) - rows
+def unrooted(
+    rows: Rows,
+    surfaces: Iterable[str],
+    lex: Lexicon,
+    keep: Iterable[str],
+    counts: dict[str, int] | None = None,
+    capitalised: dict[str, int] | None = None,
+) -> Rows:
+    """The readings rule 6b would still add to *rows*, given the corpus counts the build read."""
+    return apply_wolff_roots(rows, surfaces, lex, keep, counts=counts, capitalised=capitalised) - rows
 
 
 def input_files() -> list[Path]:
@@ -63,7 +72,14 @@ def digest(files: Iterable[Path]) -> str:
 
 def committed_unrooted() -> Rows:
     keep = {surface for surface, _, _ in load_closed_class(CLOSED_CLASS)}
-    return unrooted(committed_rows(OUTPUT), corpus_words(CORPUS_WORDS), wolff_lexicon(), keep)
+    return unrooted(
+        committed_rows(OUTPUT),
+        corpus_words(CORPUS_WORDS),
+        wolff_lexicon(),
+        keep,
+        counts=corpus_counts(CORPUS_WORDS),
+        capitalised=corpus_capitalised(CORPUS_WORDS),
+    )
 
 
 def check(stamp: Path | None, find=committed_unrooted, files=input_files) -> int:

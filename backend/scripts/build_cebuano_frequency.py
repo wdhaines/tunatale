@@ -9,7 +9,9 @@ Cebuano by (tunatale-u8nz.6). This writes ``ceb/data/cebuano_frequency.tsv.gz``,
 read by ``app.srs.frequency_table``, and beside it
 ``cebuano_surface_frequency.tsv.gz``: the same tokens counted by the word as
 written, for whatever needs whole-word evidence (the Handbook spelling
-converter, the Wolff parser's English test; see :func:`count_tokens`).
+converter, the Wolff parser's English test; see :func:`count_tokens`). Its third
+column counts the uses written with a capital, which tells a name from a word
+(the lemma table's rule 6b, tunatale-y7kf).
 
 **Source.** FineWeb-2, subset ``ceb_Latn`` (HuggingFaceFW/fineweb-2, ODC-By
 1.0), fetched by hand into ``scripts/local/fineweb2/`` (gitignored). Only four
@@ -75,8 +77,9 @@ def count_tokens(
     *,
     readings: Callable[[str], list[Reading]],
     en_zipf: Callable[[str], float],
-) -> tuple[Counter[str], Counter[str]]:
-    """(lemma counts, surface counts) over *texts*, English runs dropped (see the module docstring).
+) -> tuple[Counter[str], Counter[str], Counter[str]]:
+    """(lemma counts, surface counts, capitalised surface counts) over *texts*, English runs
+    dropped (see the module docstring).
 
     One pass, two keys for the same tokens. Lemma counts rank words for learning:
     a root collects its affixed forms. Surface counts say how often the corpus
@@ -84,6 +87,7 @@ def count_tokens(
     converter, the Wolff parser's English test). Keyed by lemma, a form the lemma
     table knows vanishes into its root (magsige 307 into sige), while a
     misspelling the table does not know (magsigi 48) stays the only whole word.
+    The capitalised counts are the surface counts' uses written with a capital first letter.
     """
     keyed: dict[str, tuple[str, str, bool]] = {}
 
@@ -100,14 +104,18 @@ def count_tokens(
 
     lemmas: Counter[str] = Counter()
     surfaces: Counter[str] = Counter()
+    capitalised: Counter[str] = Counter()
     for text in texts:
-        tokens = [key(t) for t in tokenize(text) if any(c.isalpha() for c in t)]
+        raw = [t for t in tokenize(text) if any(c.isalpha() for c in t)]
+        tokens = [key(t) for t in raw]
         for i, (lemma, surface, english) in enumerate(tokens):
             in_run = english and ((i > 0 and tokens[i - 1][2]) or (i + 1 < len(tokens) and tokens[i + 1][2]))
             if not in_run:
                 lemmas[lemma] += 1
                 surfaces[surface] += 1
-    return lemmas, surfaces
+                if raw[i][:1].isupper():
+                    capitalised[surface] += 1
+    return lemmas, surfaces, capitalised
 
 
 def count_lemmas(
@@ -122,6 +130,13 @@ def count_surfaces(
 ) -> Counter[str]:
     """Surface (whole-word, lowercased) counts over *texts* (see :func:`count_tokens`)."""
     return count_tokens(texts, readings=readings, en_zipf=en_zipf)[1]
+
+
+def count_capitalised(
+    texts: Iterable[str], *, readings: Callable[[str], list[Reading]], en_zipf: Callable[[str], float]
+) -> Counter[str]:
+    """Uses written with a capital, by lowercased surface (see :func:`count_tokens`)."""
+    return count_tokens(texts, readings=readings, en_zipf=en_zipf)[2]
 
 
 _DIGEST_HEADER = "#lemma_defaults_sha256="
@@ -158,14 +173,23 @@ def recorded_lemma_defaults(table: Path) -> str | None:
     return None
 
 
-def write_table(counts: dict[str, int], out: Path, *, source: str, min_count: int, lemma_defaults: str) -> int:
+def write_table(
+    counts: dict[str, int],
+    out: Path,
+    *,
+    source: str,
+    min_count: int,
+    lemma_defaults: str,
+    capitalised: dict[str, int] | None = None,
+) -> int:
     """Write *counts* as the gzipped TSV ``app.srs.frequency_table`` reads; return rows written.
 
     ``#total_tokens`` is the total over ALL counted tokens, rare ones included,
     so a zipf is a share of the corpus and not of the truncated list.
     *lemma_defaults* is :func:`lemma_defaults_digest` of the lemma table that
     keyed the counts, recorded so a later change to that table shows up as a
-    failing test rather than as quietly wrong ranks.
+    failing test rather than as quietly wrong ranks. *capitalised*, when given, is
+    written as a third column (0 for a word never written with a capital).
     """
     rows = sorted(((lemma, c) for lemma, c in counts.items() if c >= min_count), key=lambda r: (-r[1], r[0]))
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -173,7 +197,10 @@ def write_table(counts: dict[str, int], out: Path, *, source: str, min_count: in
     # no data change leaves git clean.
     with open(out, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as gz:
         gz.write(f"#source={source}\n#total_tokens={sum(counts.values())}\n{_DIGEST_HEADER}{lemma_defaults}\n".encode())
-        gz.write("".join(f"{lemma}\t{c}\n" for lemma, c in rows).encode())
+        if capitalised is None:
+            gz.write("".join(f"{lemma}\t{c}\n" for lemma, c in rows).encode())
+        else:
+            gz.write("".join(f"{w}\t{c}\t{capitalised.get(w, 0)}\n" for w, c in rows).encode())
     return len(rows)
 
 
@@ -200,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
 
     sha = hashlib.sha256(args.source.read_bytes()).hexdigest()
     lemmatizer = TableLemmatizer("ceb", LEMMA_TABLE)
-    counts, surfaces = count_tokens(
+    counts, surfaces, capitalised = count_tokens(
         _native_texts(args.source),
         readings=lemmatizer.readings,
         en_zipf=lambda s: wordfreq.zipf_frequency(s, "en"),
@@ -209,7 +236,14 @@ def main(argv: list[str] | None = None) -> int:
     digest = lemma_defaults_digest(LEMMA_TABLE)
     source = f"fineweb-2/ceb_Latn sha256={sha[:12]}"
     written = write_table(counts, args.out, source=source, min_count=args.min_count, lemma_defaults=digest)
-    written_s = write_table(surfaces, args.surface_out, source=source, min_count=args.min_count, lemma_defaults=digest)
+    written_s = write_table(
+        surfaces,
+        args.surface_out,
+        source=source,
+        min_count=args.min_count,
+        lemma_defaults=digest,
+        capitalised=capitalised,
+    )
     print(f"{sum(counts.values())} tokens, {len(counts)} lemmas, {written} written (count >= {args.min_count})")
     print(f"{len(surfaces)} surfaces, {written_s} written")
     print(f"source sha256 {sha}")

@@ -27,6 +27,16 @@ def test_a_row_the_table_lacks_is_found():
     assert unrooted(rows | MISSING, ["nakadawat"], lex, ()) == set()
 
 
+def test_the_check_reads_the_corpus_counts_as_the_build_does():
+    """The substring path's name gate needs the corpus's capitalised uses (tunatale-y7kf):
+    without them the check found kawasaki-like names the build had rightly left alone."""
+    senses = [{"pos": "v", "n": None, "cls": "A; a", "gloss": "join", "phrase": None, "ex": None}]
+    form = {"label": "apil", "wolff": "apil", "hb": "apil", "short": [], "xref": None, "senses": senses}
+    lex = lexicon([{"id": "apil", "heads": ["apil"], "forms": [form]}])
+    assert unrooted(set(), ["moapil"], lex, (), counts={"moapil": 6}, capitalised={"moapil": 6}) == set()
+    assert unrooted(set(), ["moapil"], lex, (), counts={"moapil": 6}, capitalised={}) == {("moapil", "VERB", "apil", 1)}
+
+
 def test_a_missing_row_fails_by_name_and_writes_no_stamp(inputs, tmp_path, capsys):
     stamp = tmp_path / "stamp"
     assert check(stamp, find=lambda: MISSING, files=lambda: [inputs]) == 1

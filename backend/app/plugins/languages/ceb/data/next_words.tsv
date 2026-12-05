@@ -8,8 +8,8 @@ noun	village district	barangay	reviewed	the smallest local government unit in th
 adv	after	human	reviewed	after
 verb	make	himo	reviewed	to make, construct, manufacture
 adv	there (near you)	diha	reviewed	there
-adj	mayor	mayor	reviewed	major
 noun	give	hatag	reviewed	something given
+adj	mayor	mayor	reviewed	major
 noun	city	dakbayan	reviewed	city
 adv	where	diin	reviewed	where (past; used to audit historical coordinates or origins).
 noun	case (lawsuit)	kaso	reviewed	case (actual event, situation or fact)
@@ -29,6 +29,7 @@ adv	very	kaayo	reviewed	very; to a great extent or degree; extremely; exceedingl
 noun	help	tabang	reviewed	help; aid; assistance
 noun	member	sakop	unconfirmed	a member; one who officially belongs to a group
 verb	include	lakip	reviewed	to include
+noun	accept, receive	dawat	reviewed	any of several crab species:
 noun	child (son or daughter)	anak	reviewed	one's offspring, children; daughter, son
 noun	time; weather	panahon	reviewed	weather
 noun	people	katawhan	reviewed	people; the masses
@@ -49,7 +50,6 @@ noun	problem	problema	reviewed	a problem; a difficulty that has to be resolved o
 noun	chance, opportunity	higayon	reviewed	opportunity; chance
 noun	program	programa	reviewed	program
 noun	office	buhatan	reviewed	office; a place of business or administration
-noun	accept, receive	dawat	reviewed	any of several crab species:
 noun	ride	sakay	reviewed	a ride
 verb	die	matay	reviewed	to die
 noun	investigation	imbestigasyon	reviewed	investigation; probe
@@ -74,11 +74,10 @@ adv	true	tinuod	reviewed	indeed
 noun	law	balaod	reviewed	law (body of rules established in a community by its authorities)
 verb	mention	hisgot	unconfirmed	to mention
 noun	amount	kantidad	reviewed	an amount; a quantity
+noun	do	buhat	reviewed	something made
 noun	answer	tubag	reviewed	an answer
 noun	suspect	suspetsado	reviewed	a suspect
 noun	province	lalawigan	reviewed	province
-noun	do	buhat	reviewed	something made
-noun	hospital	hospital	reviewed	a hospital
 noun	zone (neighborhood)	purok	reviewed	a district; a sector; a zone
 adj	want; mean	buot	reviewed	airless; without ventilation or fresh air
 noun	request	hangyo	reviewed	a request; an appeal; a plea
@@ -89,7 +88,6 @@ noun	sum	kabat	unconfirmed	the sum; a quantity obtained by addition or aggregati
 adj	safe	luwas	reviewed	safe; free from harm or risk
 adj	inferior in quality	bati	unconfirmed	inferior in quality
 verb	examine	susi	unconfirmed	to examine; to inspect
-adj	free (no charge)	libre	reviewed	without charge; free, gratis
 adj	utmost	tuman	unconfirmed	utmost; extreme
 noun	reason	rason	reviewed	reason; reasoning
 verb	climb	saka	unconfirmed	to climb
@@ -151,8 +149,8 @@ noun	way, means	paagi	reviewed	method; system; means
 noun	provincial capitol	kapitolyo	reviewed	capitol
 noun	zenith	tutok	unconfirmed	the zenith
 noun	typhoon, storm	bagyo	reviewed	tropical cyclone; typhoon; storm
-noun	act, move	lihok	reviewed	a behavior
 noun	value, worth	balor	reviewed	a value; the quality (positive or negative) that renders something desirable or valuable
+noun	act, move	lihok	reviewed	a behavior
 noun	push	duso	unconfirmed	push
 noun	town center	poblacion	reviewed	a poblacion
 adj	early	sayo	reviewed	early
@@ -173,6 +171,8 @@ noun	threat	hulga	reviewed	a threat
 noun	traffic	trapiko	reviewed	traffic (pedestrians or vehicles on roads)
 verb	know	hibalo	unconfirmed	to know
 noun	father	papa	unconfirmed	a father; a (generally human) male who begets a child
+adj	free (no charge)	libre	reviewed	without charge; free, gratis
+noun	older brother	manoy	unconfirmed	older brother; big brother; elder brother
 noun	activity, event	kalihokan	reviewed	an action; something done so as to accomplish a purpose
 noun	motive	motibo	reviewed	a motive
 adj	easy	sayon	reviewed	easy, simple, effortless
@@ -204,8 +204,8 @@ verb	accede	uyon	unconfirmed	to accede
 verb	appeal	manawagan	unconfirmed	to appeal; to call on (someone) for aid, especially on radio or television
 noun	motor	motor	unconfirmed	motor; engine
 verb	challenge	hagit	reviewed	to dare; to defy or challenge (someone to do something)
-noun	one's proper place under the sun	luna	unconfirmed	one's proper place under the sun
 noun	rebel	rebelde	reviewed	rebel
+noun	one's proper place under the sun	luna	unconfirmed	one's proper place under the sun
 adv	indeed	tuod	unconfirmed	indeed
 noun	baton	baton	unconfirmed	baton (staff or truncheon)
 noun	ordinance	ordinansa	reviewed	ordinance
@@ -243,8 +243,8 @@ noun	community	komunidad	unconfirmed	community
 noun	earthquake	linog	unconfirmed	earthquake
 noun	aunt	tita	unconfirmed	an aunt; the sister of either parent
 noun	accident	aksidente	unconfirmed	accident, mishap
-adj	scary	hadlok	unconfirmed	scary
 noun	narra tree	naga	unconfirmed	the narra tree (Pterocarpus indicus)
+adj	scary	hadlok	unconfirmed	scary
 noun	terminus	terminal	unconfirmed	a terminus
 adj	methodical and systematic	hapsay	unconfirmed	methodical and systematic
 noun	robbery	tulis	unconfirmed	robbery
@@ -287,7 +287,6 @@ adj	opposite	pikas	unconfirmed	opposite
 noun	defense	depensa	unconfirmed	defense
 noun	visit	pagbisita	unconfirmed	a visit; a single act of visiting
 adj	powerful	gamhanan	unconfirmed	powerful
-noun	glue	kula	unconfirmed	glue; or any sticky adhesive substance
 adv	indeed	gayod	unconfirmed	indeed
 noun	small village or a group of houses under a barangay	sityo	unconfirmed	a small village or a group of houses under a barangay; a hamlet
 noun	red dragon tile	dunggab	unconfirmed	the red dragon tile
@@ -480,7 +479,6 @@ noun	apas palm	apas	unconfirmed	the apas palm (Calamus reyesianus)
 adj	dangerous	delikado	unconfirmed	dangerous, risky
 verb	take back	bawi	unconfirmed	to take back; to regain possession of something
 noun	hostile meeting	engkwentro	unconfirmed	a hostile meeting; a confrontation or skirmish; an encounter, a run-in
-noun	that which is set aside	tagana	unconfirmed	that which is set aside
 noun	feeling	balatian	unconfirmed	feeling; sensitivity
 verb	collect	kolekta	unconfirmed	to collect
 verb	be safe	amping	unconfirmed	to be safe; to be careful; to be wary of one's surroundings
@@ -494,6 +492,7 @@ noun	entertainment	kalingawan	unconfirmed	an entertainment
 noun	presence	presensya	unconfirmed	presence
 noun	damage	danyos	unconfirmed	damage
 verb	worry	guol	unconfirmed	to worry
+noun	that which is set aside	tagana	unconfirmed	that which is set aside
 verb	refuse	balibad	unconfirmed	to refuse
 noun	defendant	akusado	unconfirmed	defendant; accused person
 noun	base	punoan	unconfirmed	base, foot (of trees)
@@ -525,8 +524,8 @@ noun	tribute	buhis	unconfirmed	a tribute
 verb	plan	laraw	unconfirmed	plan; devise; scheme
 verb	stab using a knife	luba	unconfirmed	to stab using a knife, icepick, etc.
 noun	customer	kustomer	unconfirmed	customer
-adj	cluttered	katag	unconfirmed	cluttered
 noun	nuisance	samok	unconfirmed	a nuisance
+adj	cluttered	katag	unconfirmed	cluttered
 noun	opposite	atbang	unconfirmed	opposite; locate directly across from something else, or from each other
 adv	apart	bulag	unconfirmed	apart; aside
 noun	anger	kasuko	unconfirmed	anger
@@ -549,12 +548,12 @@ noun	cousin	ig-agaw	unconfirmed	cousin (of any degrees of cousinhood)
 adj	junior	manghod	unconfirmed	junior; younger
 adj	fake	peke	unconfirmed	fake; counterfeit; fraudulent
 noun	food offering to spirits or one's ancestors	dagit	unconfirmed	a food offering to spirits or one's ancestors
-adj	delicious	lami	unconfirmed	delicious; tasty
 noun	capital	puhunan	unconfirmed	capital
 noun	pomegranate	granada	unconfirmed	pomegranate (Punica granatum)
 adv	one of each	tagsa	unconfirmed	one of each
 noun	vote	botar	unconfirmed	vote
 adj	stern	estrikto	unconfirmed	stern; strict
+adj	delicious	lami	unconfirmed	delicious; tasty
 verb	thwart	pakgang	unconfirmed	to thwart; to prevent; to halt; to cause to fail; to foil; to frustrate
 noun	bout	hugna	unconfirmed	a bout
 adj	happening once every year	tinuig	unconfirmed	happening once every year
@@ -648,6 +647,7 @@ verb	put things in order	pahiluna	unconfirmed	to put things in order
 noun	carpenter	panday	unconfirmed	carpenter
 adj	forbidden	bawal	unconfirmed	forbidden; prohibited; proscribed; taboo
 noun	beginning	sinugdanan	unconfirmed	beginning; start
+noun	feast	hikay	unconfirmed	a feast; a very large meal, often of a ceremonial nature
 verb	iron out	dahil	unconfirmed	to iron out
 noun	dwarf variety of coconut	dahili	unconfirmed	a dwarf variety of coconut
 verb	create	gama	unconfirmed	to create, manufacture, make into something
@@ -656,7 +656,6 @@ adj	deserted	mingaw	unconfirmed	deserted
 noun	vetiver	mora	unconfirmed	vetiver (Chrysopogon zizanioides)
 adj	across	labangon	unconfirmed	across; on the opposite side of
 noun	mayor	alkalde	unconfirmed	mayor
-adj	nice	anindot	unconfirmed	nice, elegant, beautiful
 noun	decade	dekada	unconfirmed	decade
 adj	having a strong	baho	unconfirmed	having a strong, unpleasant smell; stinking; stinky
 noun	Marie biscuit	marie	unconfirmed	a Marie biscuit
@@ -679,7 +678,6 @@ verb	unite	hiusa	unconfirmed	to unite
 noun	higher office	kadagkoan	unconfirmed	higher office
 noun	anniversary	anibersaryo	unconfirmed	anniversary
 noun	coconut palm	lubi	unconfirmed	the coconut palm (Cocos nucifera)
-noun	feast	hikay	unconfirmed	a feast; a very large meal, often of a ceremonial nature
 noun	further away	unahan	unconfirmed	further away; a place in the distance
 adv	not	aw	unconfirmed	not
 noun	price	bili	unconfirmed	price
@@ -701,6 +699,7 @@ noun	Spanish joint fir	bago	unconfirmed	the Spanish joint fir, paddy oats (Gnetu
 noun	eating place	kan-anan	unconfirmed	an eating place; a restaurant, dining room
 noun	rest	pahuway	unconfirmed	a rest; a short time for relaxing and doing something else
 adj	at fault	sad-an	unconfirmed	at fault
+noun	Term of address for a boy or young man	dodong	unconfirmed	Term of address for a boy or young man
 verb	catch	sapon	unconfirmed	to catch; to discover unexpectedly in the act; to unpleasantly surprise (someone doing something)
 noun	beloved	hinigugma	unconfirmed	a beloved, a sweetheart; a boyfriend or girlfriend
 noun	instance of going to church or attending church services	simba	unconfirmed	an instance of going to church or attending church services
@@ -805,12 +804,14 @@ noun	attitude of consideration or high regard	tahod	unconfirmed	an attitude of c
 noun	size	gidak-on	unconfirmed	size
 noun	western	western	unconfirmed	a western
 noun	game where one team attempts to clear sections of a field while the members of the opposing side	inin	unconfirmed	a game where one team attempts to clear sections of a field while the members of the opposing side, with arms outstretched, try to guard their designated line
+noun	master of a household	senyor	unconfirmed	the master of a household
 noun	disastrous event	trahedya	unconfirmed	a disastrous event; a tragedy
 adj	shaky	huyang	unconfirmed	shaky
 noun	boxing	boksing	unconfirmed	boxing
 noun	terrorism	terorismo	unconfirmed	terrorism
 noun	school	eskuwelahan	unconfirmed	school
 noun	tree trunk	lindog	unconfirmed	the tree trunk
+noun	Mrs	misis	unconfirmed	Mrs
 noun	floating woven container used to temporarily hold fish caught from fish traps	buhian	unconfirmed	a floating woven container used to temporarily hold fish caught from fish traps
 verb	invite	imbitar	unconfirmed	to invite
 adj	truthful	matinud-anon	unconfirmed	truthful
@@ -824,7 +825,6 @@ noun	dominant color	dayag	unconfirmed	the dominant color
 noun	difference	iban	unconfirmed	the difference; the quantity obtained after subtracting numbers
 noun	female servant or cleaner	katabang	unconfirmed	a female servant or cleaner; a maid
 adj	Last	kataposan	unconfirmed	Last; final; ultimate.
-noun	master of a household	senyor	unconfirmed	the master of a household
 noun	victor	mananaog	unconfirmed	a victor; a winner
 noun	funeral home	punerarya	unconfirmed	funeral home; funeral parlor
 verb	deject	sagmuyo	unconfirmed	to deject
@@ -867,7 +867,6 @@ noun	that which is strapped around the waist	takin	unconfirmed	that which is str
 noun	uncle	tito	unconfirmed	an uncle; the brother of either parent
 adj	proficient	batid	unconfirmed	proficient; skillful
 verb	maintain	mintinar	unconfirmed	to maintain; to keep up; to preserve; to uphold a state, condition etc.
-noun	Mrs	misis	unconfirmed	Mrs
 noun	cough	ubo	unconfirmed	cough
 noun	session	sesyon	unconfirmed	session
 verb	endure	agwanta	unconfirmed	to endure; to put up with; to tolerate
@@ -879,10 +878,10 @@ noun	criticism	batikos	unconfirmed	a criticism
 noun	democracy	demokrasya	unconfirmed	democracy
 noun	runaway	layas	unconfirmed	runaway
 noun	stopping place	estasyon	unconfirmed	a stopping place
+noun	lightning	kilat	unconfirmed	lightning
 noun	three-spot cardinalfish	pangan	unconfirmed	the three-spot cardinalfish (Pristicon trimaculatus)
 noun	piece	buok	unconfirmed	a piece
 noun	problem	kalisud	unconfirmed	problem
-noun	lightning	kilat	unconfirmed	lightning
 noun	sarong	malong	unconfirmed	a sarong; a garment made of printed cloth wrapped about the waist worn by both men and women
 verb	copy	suon	unconfirmed	to copy
 noun	aunt	iyaan	unconfirmed	an aunt; the sister of either parent
@@ -900,10 +899,10 @@ verb	subvert	pukan	unconfirmed	to subvert
 noun	oath	sumpa	unconfirmed	an oath
 noun	application	aplikasyon	unconfirmed	application
 noun	grandparent	apohan	unconfirmed	grandparent
+adj	dated spelling of limpyo	limpiyo	unconfirmed	dated spelling of limpyo
 noun	any animal	mananap	unconfirmed	any animal
 adj	chosen	pinili	unconfirmed	chosen; picked; selected
 noun	municipalities or towns	kalungsoran	unconfirmed	municipalities or towns
-adj	dated spelling of limpyo	limpiyo	unconfirmed	dated spelling of limpyo
 noun	submerged rocks	pasil	unconfirmed	submerged rocks
 noun	compensation	suholan	unconfirmed	a compensation; a recompense or reward for some loss or service
 noun	difference	kalainan	unconfirmed	difference
@@ -952,7 +951,6 @@ noun	practice	praktis	unconfirmed	practice, rehearsal
 noun	railroad car	bagon	unconfirmed	railroad car (US); railway carriage (UK)
 noun	sound produced by the vocal cords with relatively little restriction of the oral cavity	bokal	unconfirmed	a sound produced by the vocal cords with relatively little restriction of the oral cavity, forming the prominent sound of a syllable
 adj	unsettling	kulba	unconfirmed	unsettling; that makes one troubled or uneasy; disquieting or distressing
-adj	merry	saya	unconfirmed	merry
 noun	mortal combat	buno	unconfirmed	mortal combat
 verb	graduate from university	gradwar	unconfirmed	to graduate from university, preschool, high school, etc.
 verb	pull out	kuot	unconfirmed	to pull out
@@ -967,7 +965,6 @@ noun	beauty parlor	parlor	unconfirmed	a beauty parlor
 noun	babble	yawyaw	unconfirmed	babble; idle talk; senseless prattle
 noun	inflorescence	banay	unconfirmed	inflorescence; a cluster of flowers
 noun	butterfly knife	batangas	unconfirmed	a butterfly knife
-noun	Term of address for a boy or young man	dodong	unconfirmed	Term of address for a boy or young man
 noun	compassion	kaluoy	unconfirmed	compassion
 noun	addition	pagdugang	unconfirmed	addition; the process of adding (two numbers)
 noun	Hamilton's thryssa	tigi	unconfirmed	the Hamilton's thryssa (Thryssa hamiltonii)
@@ -978,3 +975,7 @@ noun	candle	kandila	unconfirmed	candle
 adj	identical	pareha	unconfirmed	identical
 verb	retract	bakwi	unconfirmed	to retract
 adj	bubbly	bula	unconfirmed	bubbly
+adj	quick	igmat	unconfirmed	quick
+adj	affecting a large area	kaylap	unconfirmed	affecting a large area; widespread
+noun	elder brother	kuya	unconfirmed	an elder brother
+verb	sip beverage	suyop	unconfirmed	to sip beverage
