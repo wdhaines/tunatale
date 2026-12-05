@@ -136,6 +136,32 @@ class TestCitations:
         assert sum(len(e["words"]) for e in cat["messages"].values()) == 153
 
 
+class TestCardLemmas:
+    """tunatale-xqqz.3: ``words[].lemma`` is the key TT files the word's card under.
+
+    UI cards (tunatale-xqqz.4) are minted and read by it, so it follows the deck's own
+    keying, read from a scratch copy of the live Cebuano deck on 2026-12-05.
+    """
+
+    @staticmethod
+    def _words() -> list[dict]:
+        return [w for e in _load("ceb")["messages"].values() for w in e["words"]]
+
+    def test_a_short_pronoun_keys_on_its_own_card(self):
+        """The deck carries ko 'I' and ka 'you (one person)' as cards of their own, and the
+        reader resolves the short forms to them, so the catalog keys ko and ka, not ako and ikaw."""
+        short = [w for w in self._words() if w["entry"] in ("aku", "ikaw") and w["form"].lower() in ("ko", "ka")]
+        assert short, "no short pronoun found: the filter is wrong"
+        assert [w["lemma"] for w in short if w["lemma"] != w["form"].lower()] == []
+
+    def test_a_pa_form_keys_on_its_own_card(self):
+        """A pa- form is a card of its own in the deck (pakaon 'feed' beside kaon 'eat'), as
+        Ipakita (pakita) and Ipadayon (padayon) were: Patingog is patingog, not tingog 'sound, voice'."""
+        pa_forms = [w for w in self._words() if w["label"] == "pa-"]
+        assert len({w["form"] for w in pa_forms}) >= 3, "the pa- forms went missing: the filter is wrong"
+        assert [w["lemma"] for w in pa_forms if not w["lemma"].startswith("pa")] == []
+
+
 class TestCitationChecksDiscriminate:
     """Sabotage drills: each plants one fault in a copy and asserts the fault is what fails."""
 

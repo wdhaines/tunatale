@@ -105,13 +105,13 @@
    "words": [
     {
      "form": "Patingog",
-     "lemma": "tingog",
+     "lemma": "patingog",
      "source": "wolff",
      "entry": "tíngug",
      "label": "pa-",
      "sense": null,
      "gloss": "turn on radio, TV, make s.t. sound",
-     "form_note": "Wolff's own pa- form of tíngug 'sound, voice'; the label is the form, the card lemma its root"
+     "form_note": "Wolff's own pa- form of tíngug 'sound, voice'. The card lemma is the pa- form, as TT keys pakaon 'feed' apart from kaon 'eat' (tunatale-xqqz.3)"
     }
    ]
   },
@@ -266,13 +266,13 @@
    "words": [
     {
      "form": "Patingog",
-     "lemma": "tingog",
+     "lemma": "patingog",
      "source": "wolff",
      "entry": "tíngug",
      "label": "pa-",
      "sense": null,
      "gloss": "turn on radio, TV, make s.t. sound",
-     "form_note": "Wolff's own pa- form of tíngug 'sound, voice'; the label is the form, the card lemma its root"
+     "form_note": "Wolff's own pa- form of tíngug 'sound, voice'. The card lemma is the pa- form, as TT keys pakaon 'feed' apart from kaon 'eat' (tunatale-xqqz.3)"
     }
    ]
   },
@@ -1263,13 +1263,13 @@
     },
     {
      "form": "ka",
-     "lemma": "ikaw",
+     "lemma": "ka",
      "source": "wolff",
      "entry": "ikaw",
      "label": "ka",
      "sense": null,
      "gloss": "used in constructions requiring the nom",
-     "form_note": "short form of ikaw 'you'"
+     "form_note": "short form of ikaw 'you'; lemma ka: TT keys the short pronoun as its own card (tunatale-xqqz.3)"
     }
    ]
   },
@@ -1546,12 +1546,13 @@
     },
     {
      "form": "ko",
-     "lemma": "ako",
+     "lemma": "ko",
      "source": "wolff",
      "entry": "aku",
      "label": "ku",
      "sense": "1",
-     "gloss": "nom. (short for aku)"
+     "gloss": "nom. (short for aku)",
+     "form_note": "lemma ko: TT keys the short pronoun as its own card (tunatale-xqqz.3)"
     }
    ]
   },
@@ -1579,12 +1580,13 @@
     },
     {
      "form": "ko",
-     "lemma": "ako",
+     "lemma": "ko",
      "source": "wolff",
      "entry": "aku",
      "label": "ku",
      "sense": "1",
-     "gloss": "nom. (short for aku)"
+     "gloss": "nom. (short for aku)",
+     "form_note": "lemma ko: TT keys the short pronoun as its own card (tunatale-xqqz.3)"
     }
    ]
   },
