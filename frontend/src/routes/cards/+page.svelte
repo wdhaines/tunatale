@@ -5,6 +5,7 @@
 	import type { SRSItemDetail, SRSListParams, QueueStats } from '#lib/api.js';
 	import { syncStore } from '#lib/stores/sync.svelte.js';
 	import ImageEditModal from '#lib/components/ImageEditModal.svelte';
+	import SoundsWrongSheet from '#lib/components/SoundsWrongSheet.svelte';
 	import ClozeSentenceModal from '#lib/components/ClozeSentenceModal.svelte';
 	import { confirmDialog } from '#lib/components/ConfirmDialog.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.js';
@@ -34,6 +35,9 @@
 	// asks for good, and it belongs beside the other maintenance actions rather
 	// than one stray click away from a grade button.
 	let clozeEditItem = $state<SRSItemDetail | null>(null);
+	// "Sounds wrong?" lives here too (tunatale-d4h5, owner 2026-12-04), off the
+	// Review card: reporting a take is maintenance. A kept take reloads the list.
+	let reportItem = $state<SRSItemDetail | null>(null);
 	// Row to highlight + scroll to, from a /cards?focus=<id> deep-link (the
 	// "Card details" link on the Review screen). null when not deep-linked.
 	let focusId = $state<number | null>(null);
@@ -374,6 +378,9 @@
 									{#if !item.lesson_line && !item.drill}
 										<button role="menuitem" onclick={() => startEdit(item)}>{t('cards.edit')}</button>
 									{/if}
+									{#if item.card_type === 'vocab' && item.audio_url}
+										<button role="menuitem" onclick={() => { closeMenu(); reportItem = item; }}>{t('soundsWrong.button')}</button>
+									{/if}
 									<button role="menuitem" onclick={() => { closeMenu(); resetItem(item.id); }}>{t('cards.reset')}</button>
 									<button role="menuitem" onclick={() => { closeMenu(); toggleSuspend(item); }}>
 										{item.state === 'suspended' ? t('cards.unsuspend') : t('cards.suspend')}
@@ -398,6 +405,10 @@
 
 {#if imageEditItem}
 	<ImageEditModal item={imageEditItem} onclose={() => imageEditItem = null} onupdated={() => { imageEditItem = null; loadItems(); }} />
+{/if}
+
+{#if reportItem}
+	<SoundsWrongSheet item={reportItem} onclose={() => reportItem = null} onkept={() => loadItems()} />
 {/if}
 
 {#if clozeEditItem}

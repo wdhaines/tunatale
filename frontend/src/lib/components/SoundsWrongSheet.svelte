@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The Review card's "Sounds wrong?" sheet (tunatale-n4hj). Owner decisions on
+	// The "Sounds wrong?" sheet (tunatale-n4hj), opened from the Cards page's row menu (tunatale-d4h5). Owner decisions on
 	// the mockup, 2026-12-04: label the take (wrong letter, what happened, what
 	// was heard; all optional), draw a new one, hear old against new, keep one.
 	// A Forvo recording offers another speaker or the app's voice. Every report

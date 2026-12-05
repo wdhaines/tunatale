@@ -3,7 +3,6 @@
 	import { t } from '#lib/i18n/i18n.svelte.js';
 	import GradeButtons from './GradeButtons.svelte';
 	import SentenceNoteCard from './SentenceNoteCard.svelte';
-	import SoundsWrongSheet from './SoundsWrongSheet.svelte';
 
 	type Rating = 'again' | 'hard' | 'good' | 'easy';
 
@@ -57,13 +56,10 @@
 	let audioEl: HTMLAudioElement | undefined = $state();
 	let wordAudioEl: HTMLAudioElement | undefined = $state();
 
-	// "Sounds wrong?" (tunatale-n4hj): a word card's take the learner reports and
-	// replaces. A kept take plays from this card at once; the queue reloads it
-	// from the server next time.
-	let reporting = $state(false);
-	let keptAudioUrl = $state<string | null>(null);
-	const wordAudioUrl = $derived(keptAudioUrl ?? item.audio_url);
-	const canReport = $derived(revealed && item.card_type === 'vocab' && !!wordAudioUrl);
+	// No "Sounds wrong?" here (tunatale-d4h5, owner 2026-12-04): reporting a take
+	// is card maintenance, so it lives in the Cards page's row menu, behind the
+	// "Card details" link, like the cloze rewrite above.
+	const wordAudioUrl = $derived(item.audio_url);
 
 	// A sentence, drill or exercise card is its note (h0q3.81), on the production side.
 	const noteCard = $derived(direction === 'production' && item.sentence_note != null);
@@ -102,7 +98,7 @@
 	function handleKeyDown(event: KeyboardEvent) {
 		if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
 		if (isTypingTarget(event.target)) return;
-		if (inFlight || reporting) return;
+		if (inFlight) return;
 
 		if (!revealed) {
 			if (event.key === ' ' || event.key === 'Enter') {
@@ -184,12 +180,6 @@
 <!-- A focus card's side: the bold runs are served with the card, never stored. -->
 {#snippet runs(parts: FocusRun[])}{#each parts as part, i (i)}{#if part.bold}<b>{part.text}</b>{:else}{part.text}{/if}{/each}{/snippet}
 
-{#snippet reportButton()}
-	{#if canReport}
-		<button type="button" class="report-btn" onclick={() => (reporting = true)}><span aria-hidden="true">⚑</span>{t('soundsWrong.button')}</button>
-	{/if}
-{/snippet}
-
 {#snippet underHeadword()}
 	{#each headwordExtras as e (e.label)}
 		<div class="headword-extra slovene">{@html e.html}</div>
@@ -232,7 +222,6 @@
 			{#if wordAudioUrl}
 				<audio bind:this={audioEl} src={wordAudioUrl} autoplay preload="auto"></audio>
 				<button class="play-btn" onclick={playAudio} aria-label={t('drillCard.playAudio')}>▶</button>
-				{@render reportButton()}
 			{/if}
 			<p class="main-text slovene">{headword}{posLabel}</p>
 			{@render underHeadword()}
@@ -325,7 +314,6 @@
 					{#if wordAudioUrl}
 						<audio bind:this={audioEl} src={wordAudioUrl} autoplay preload="auto"></audio>
 						<button class="play-btn" onclick={playAudio} aria-label={t('drillCard.playAudio')}>▶</button>
-						{@render reportButton()}
 					{/if}
 					<p class="answer-text slovene">{headword}{posLabel}</p>
 					{@render underHeadword()}
@@ -360,14 +348,6 @@
 	{/if}
 	<p class="key-hint">{t('drillCard.keyHint')}</p>
 </div>
-
-{#if reporting}
-	<SoundsWrongSheet
-		item={{ ...item, audio_url: wordAudioUrl }}
-		onclose={() => (reporting = false)}
-		onkept={(url) => (keptAudioUrl = url)}
-	/>
-{/if}
 
 <style>
 	.drill-card {
@@ -693,21 +673,6 @@
 		padding: 0.1em 0;
 		border-radius: 3px;
 		font-weight: bold;
-	}
-	/* Quiet on purpose: a report is rare, and it sits a thumb's reach from the ▶. */
-	.report-btn {
-		display: flex;
-		align-items: center;
-		gap: 0.35rem;
-		margin: 0.1rem auto 0.6rem;
-		min-height: 44px;
-		padding: 0 0.9rem;
-		border: 1px solid var(--color-border);
-		border-radius: 999px;
-		background: transparent;
-		color: var(--color-muted);
-		font: inherit;
-		font-size: 0.85rem;
 	}
 	.play-btn {
 		background: var(--color-text, #333);
