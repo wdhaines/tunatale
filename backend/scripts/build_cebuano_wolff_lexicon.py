@@ -14,6 +14,12 @@ are the oracle script's (``scripts/wolff_handbook_oracle.py``).
 ``--report`` runs every word of the deck's lists (``base625.tsv`` and the
 reviewed rows of ``next_words.tsv``) through the card matcher and prints the
 words that get nothing, by reason: those go to the owner.
+
+The build also writes ``wolff_lexicon.inputs.json``: a digest of what it read from each committed table
+(the lemma-keyed and whole-word corpus counts, and the course spellings), taken with the build's own
+loaders, so header lines and unread columns do not count. A committed-data test compares it with the
+tables in the repo, so a table change that may stale the lexicon fails in CI, not only at deploy
+(tunatale-o0km). The off-repo inputs, wordfreq and the code are deploy's check_wolff_lexicon_fresh.py.
 """
 
 from __future__ import annotations
@@ -24,20 +30,94 @@ import dataclasses
 import gzip
 import hashlib
 import json
+from collections.abc import Mapping
 from pathlib import Path
 
-from app.plugins.languages.ceb.handbook_spelling import load_course_spellings
+from app.plugins.languages.ceb.handbook_spelling import (
+    COURSE_SPELLINGS,
+    load_course_spellings,
+    read_course_spellings,
+)
 from app.plugins.languages.ceb.wolff_cards import LEXICON_PATH, Miss, WolffLexicon, add_attested, entry_record
 from app.plugins.languages.ceb.wolff_dictionary import parse_entry
 from scripts.wolff_handbook_oracle import (
     DEFAULT_DICTIONARY,
     DEFAULT_EN_SOUNDS,
+    FREQUENCY,
+    WORD_FREQUENCY,
     Dictionary,
+    corpus_counts,
     entry_paragraphs,
     load_lexicon,
 )
 
 DATA = LEXICON_PATH.parent
+
+
+def inputs_path(lexicon: Path) -> Path:
+    """The record of what *lexicon* was built from: wolff_lexicon.json.gz -> wolff_lexicon.inputs.json."""
+    return lexicon.with_name(lexicon.name.removesuffix(".json.gz") + ".inputs.json")
+
+
+INPUTS_PATH = inputs_path(LEXICON_PATH)
+
+ABOUT = (
+    "Digests of the committed tables wolff_lexicon.json.gz was built from. Written by "
+    "scripts/build_cebuano_wolff_lexicon.py and checked by "
+    "tests/test_build_cebuano_wolff_lexicon.py; never edit by hand, rebuild the lexicon."
+)
+
+STALE = (
+    "wolff_lexicon.json.gz was built from other versions of {moved}. Its Handbook spellings (hb) are "
+    "chosen from those tables, so it may be stale. Rebuild it on the laptop (the build reads Wolff's "
+    "dictionary and en_cmu.tsv under ~/Books): cd backend && uv run python "
+    "scripts/build_cebuano_wolff_lexicon.py, then commit wolff_lexicon.json.gz and "
+    "wolff_lexicon.inputs.json together. Most rebuilds change only wolff_lexicon.inputs.json."
+)
+
+
+def _digest(mapping: Mapping[str, object]) -> str:
+    encoded = json.dumps(sorted(mapping.items()), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def input_digests(
+    frequency: Path = FREQUENCY, words: Path = WORD_FREQUENCY, course: Path = COURSE_SPELLINGS
+) -> dict[str, str]:
+    """Table name -> a digest of what the build reads from it, through the build's own loaders.
+
+    The inputs are the ones a build was measured to open (an audit hook on open(), 2026-12-05).
+    The build's other reader of the surface table, ``wolff_dictionary._cebuano_counts``, reads the
+    same two columns as ``corpus_counts``; a reader that starts using another column must be
+    digested here too. The build's own previous lexicon (``_wolff_heads``) is not an input: its
+    heads come from the dictionary alone.
+    """
+    return {
+        frequency.name: _digest(corpus_counts(frequency)),
+        words.name: _digest(corpus_counts(words)),
+        course.name: _digest(read_course_spellings(course)),
+    }
+
+
+def stale_inputs(recorded: Mapping[str, str], current: Mapping[str, str]) -> list[str]:
+    return sorted(k for k in recorded.keys() | current.keys() if recorded.get(k) != current.get(k))
+
+
+def stale_message(moved: list[str]) -> str:
+    return STALE.format(moved=", ".join(moved))
+
+
+def write_lexicon(records: list[dict], raw: bytes, out: Path) -> None:
+    meta = {
+        "source": "John U. Wolff, A Dictionary of Cebuano Visayan (1972), Project Gutenberg #40074",
+        "source_sha256": hashlib.sha256(raw).hexdigest(),
+        "entries": len(records),
+    }
+    payload = json.dumps({"meta": meta, "entries": records}, ensure_ascii=False, separators=(",", ":"))
+    with gzip.GzipFile(out, "wb", mtime=0) as fh:
+        fh.write(payload.encode("utf-8"))
+    record = json.dumps({"about": ABOUT, "inputs": input_digests()}, ensure_ascii=False, indent=2)
+    inputs_path(out).write_text(record + "\n", encoding="utf-8")
 
 
 def is_entry(paragraph: str) -> bool:
@@ -98,14 +178,7 @@ def main(argv: list[str] | None = None) -> int:
 
     raw = args.dictionary.read_bytes()
     records = build(raw.decode("utf-8"), args.en_sounds)
-    meta = {
-        "source": "John U. Wolff, A Dictionary of Cebuano Visayan (1972), Project Gutenberg #40074",
-        "source_sha256": hashlib.sha256(raw).hexdigest(),
-        "entries": len(records),
-    }
-    payload = json.dumps({"meta": meta, "entries": records}, ensure_ascii=False, separators=(",", ":"))
-    with gzip.GzipFile(args.out, "wb", mtime=0) as fh:
-        fh.write(payload.encode("utf-8"))
+    write_lexicon(records, raw, args.out)
     print(f"wrote {args.out} ({len(records)} entries, {args.out.stat().st_size // 1024} KiB)")
     if args.report:
         print(report(WolffLexicon(records), deck_words()))
