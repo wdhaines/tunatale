@@ -72,8 +72,8 @@ from app.srs.anki_mirror.queue_stats import (
 )
 from app.srs.anki_mirror.rollover import anki_today
 from app.srs.drill_card import DrillCard, drill_card, is_drill_key
-from app.srs.lesson_card_mint import lesson_card_rows
-from app.srs.lesson_cards import lesson_cards
+from app.srs.lesson_card_mint import drill_suggestions, lesson_card_rows, mint_lesson_cards
+from app.srs.lesson_cards import LessonCard, lesson_cards
 from app.srs.sentence_card import SENTENCE_KEY_PREFIX, SentenceCard, sentence_card
 from app.srs.sentence_lines import line_set, sentence_lines
 
@@ -227,6 +227,7 @@ async def get_grade_plan(
     """
     db, lesson, _words, plan = await _read_plan(request, content_id)
     rows, later, waiting_new = _plan_rows(db, lesson, plan, _Window.read(), range_days, content_id)
+    drills = _drill_offers(db, lesson, plan)
     return {
         "studied": db.has_listen(content_id),
         "listen_count": db.count_listens(content_id),
@@ -241,10 +242,29 @@ async def get_grade_plan(
                 if c["kind"] == "create"
             ],
             "contrast": plan.affix_cards,
+            "drills": [_drill_suggestion(card, live) for card, live in drills],
             "sentences": [_line_dict(line) for line in sentence_lines(db, lesson, content_id)],
-            "sentence_budget": plan.sentence_budget,
+            "sentence_budget": max(0, plan.sentence_budget - sum(live for _, live in drills)),
         },
     }
+
+
+def _drill_suggestion(card: LessonCard, live: bool) -> dict:
+    """A drill suggestion as the card opens: its first step's answer and English."""
+    view = drill_card(card.unit).view(0)
+    return {"key": card.unit.disambig_key, "text": view.answer, "gloss": view.english, "will_create": live}
+
+
+def _drill_offers(db, lesson, plan: _ListenPlan) -> list[tuple[LessonCard, bool]]:
+    """The list's drill cards a Save may mint, each with whether the day's budget reaches it (tunatale-5i1p.12).
+
+    Called with the same arguments by the plan and the Save, so a row's
+    ``will_create`` and what the Save does stay in step. They draw on what the
+    words and the contrast cards leave (``plan.sentence_budget``); the pattern's
+    sentence blanks get what they leave in turn.
+    """
+    story = lesson.generation_metadata.get("story") or {}
+    return [(card, i < plan.sentence_budget) for i, card in enumerate(drill_suggestions(db, story))]
 
 
 def _token_dict(token) -> dict:
@@ -441,8 +461,11 @@ async def grade_lesson(
         # A batch is one grade event: the cutoff advances once, to the last grade.
         advance_learning_cutoff(db, now)
 
-    declined = {kind: {d.key for d in body.declined if d.kind == kind} for kind in ("word", "contrast")}
-    over_cap = {kind: {d.key for d in body.over_cap if d.kind == kind} for kind in ("word", "contrast")}
+    kinds = ("word", "contrast", "drill")
+    declined = {kind: {d.key for d in body.declined if d.kind == kind} for kind in kinds}
+    over_cap = {kind: {d.key for d in body.over_cap if d.kind == kind} for kind in kinds}
+    # Read before anything is minted: the creations above it would otherwise shrink its budget.
+    drills = _drill_offers(db, lesson, plan)
     made = _create_ranked_words(
         db, lesson, words, plan.ranked, plan.live_creates, opted_in=over_cap["word"], skipped=declined["word"]
     )
@@ -452,9 +475,20 @@ async def grade_lesson(
     made.clozes += contrast
 
     sentence_mining.write_marks(db, edits)
+    # A drill card turned off is marked not wanted, so no later mint makes it (as a list sentence card's is).
+    for key in declined["drill"]:
+        db.add_sentence_card_mark(key)
+    wanted = {
+        card.unit.disambig_key
+        for card, live in drills
+        if card.unit.disambig_key not in declined["drill"] and (live or card.unit.disambig_key in over_cap["drill"])
+    }
+    left = frozenset(card.unit.disambig_key for card, _ in drills) - wanted
     recorded = body.studied or not db.has_listen(content_id)
     course, voiced, affix = (
-        _record_study_pass(db, request.state.content_store, lesson, content_id) if recorded else ([], [], None)
+        _record_study_pass(db, request.state.content_store, lesson, content_id, skip=left)
+        if recorded
+        else _mint_waiting_drills(db, lesson, wanted)
     )
     made.vocab += [(cid, card.unit, card.unit.lemma) for cid, card in course if card.unit.card_type == "vocab"]
     mined, mined_voiced = _apply_sentence_rows(db, lesson, content_id, edits, glosses)
@@ -483,6 +517,18 @@ async def grade_lesson(
         "listen_count": db.count_listens(content_id),
         "not_made": mined.not_made,
     }
+
+
+def _mint_waiting_drills(db, lesson, wanted: set[str]) -> tuple[list, list, None]:
+    """A later Save's drill cards: the ones the budget left behind at the study mark, opted in since.
+
+    Returns what ``_record_study_pass`` does, without the listen row or the affix drill card.
+    """
+    if not wanted:
+        return [], [], None
+    story = lesson.generation_metadata["story"]
+    course = mint_lesson_cards(db, lesson.language_code, story, only=wanted)
+    return course, lesson_card_rows(db, story), None
 
 
 async def _plan_sentence_edits(request: Request, db, lesson, content_id: str, sentence_edits) -> tuple:

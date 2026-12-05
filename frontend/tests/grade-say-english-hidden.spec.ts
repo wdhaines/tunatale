@@ -36,7 +36,7 @@ async function mockPlan(page: Page) {
 				],
 				later: { recognition: 0, production: 0 },
 				waiting_new: 0,
-				suggestions: { words: [], contrast: [], sentences: [] },
+				suggestions: { words: [], contrast: [], drills: [], sentences: [] },
 			},
 		}),
 	);

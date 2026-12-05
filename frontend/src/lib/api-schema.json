@@ -1447,6 +1447,35 @@
         "title": "GradeCue",
         "type": "object"
       },
+      "GradeDrillSuggestion": {
+        "description": "A drill card of the lesson's list the Save would mint (tunatale-5i1p.12): an exercise or a drill.",
+        "properties": {
+          "gloss": {
+            "title": "Gloss",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "will_create": {
+            "title": "Will Create",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "text",
+          "gloss",
+          "will_create"
+        ],
+        "title": "GradeDrillSuggestion",
+        "type": "object"
+      },
       "GradePlanCard": {
         "description": "One gradable direction of one of the lesson's cards.",
         "properties": {
@@ -1726,6 +1755,13 @@
             "title": "Contrast",
             "type": "array"
           },
+          "drills": {
+            "items": {
+              "$ref": "#/components/schemas/GradeDrillSuggestion"
+            },
+            "title": "Drills",
+            "type": "array"
+          },
           "sentence_budget": {
             "title": "Sentence Budget",
             "type": "integer"
@@ -1748,6 +1784,7 @@
         "required": [
           "words",
           "contrast",
+          "drills",
           "sentences",
           "sentence_budget"
         ],
@@ -6346,7 +6383,8 @@
           "kind": {
             "enum": [
               "word",
-              "contrast"
+              "contrast",
+              "drill"
             ],
             "title": "Kind",
             "type": "string"

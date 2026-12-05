@@ -2250,6 +2250,16 @@ class GradeWordSuggestion(BaseModel):
     will_create: bool
 
 
+class GradeDrillSuggestion(BaseModel):
+    """A drill card of the lesson's list the Save would mint (tunatale-5i1p.12): an exercise or a drill."""
+
+    key: str  # the card's key: what `declined` / `over_cap` name
+    text: str  # the answer the card opens on
+    gloss: str  # its English
+    # False past the day's new-card budget: minted only when named in `over_cap`.
+    will_create: bool
+
+
 class SentenceLineToken(BaseModel):
     """One card of a lesson line: a written word's blank, or the whole line (tunatale-h0q3.66).
 
@@ -2302,9 +2312,11 @@ class SentenceLinesResponse(BaseModel):
 class GradeSuggestions(BaseModel):
     words: list[GradeWordSuggestion]
     contrast: list[AffixCardPreview]
+    # The list's drill cards, which draw on the budget after the contrast cards (owner, 2026-12-05).
+    drills: list[GradeDrillSuggestion]
     sentences: list[SentenceLine]
     # How many suggested blanks the day's new-card budget reaches, in story order, after the word
-    # creations and the contrast cards (owner, 2026-11-22: as word suggestions are).
+    # creations, the contrast cards and the drill cards (owner, 2026-11-22: as word suggestions are).
     sentence_budget: int
 
 
@@ -2336,8 +2348,8 @@ class CardGrade(BaseModel):
 
 
 class SuggestionKey(BaseModel):
-    kind: Literal["word", "contrast"]
-    key: str  # a word's lemma, or a contrast card's form
+    kind: Literal["word", "contrast", "drill"]
+    key: str  # a word's lemma, a contrast card's form, or a drill card's key
 
 
 class SentenceEdit(BaseModel):
