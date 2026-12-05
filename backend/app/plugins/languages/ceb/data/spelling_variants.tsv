@@ -9,8 +9,8 @@
 # NOT pairs (tunatale-tofg.8, the owner 2026-11-26): nay/nanay and tay/tatay, because nay is also na'y
 # ("wala nay") and tay ta'y, and a row reads every one as the full form; langga and dri. Wolff's other short
 # forms that are another common word (sa, pa, mo, ta, no, o, mayo, kayo) are left out for the same reason.
-# nang/manang left 2026-12-05 (tunatale-owsq, the owner: "Fix manang"): lowercase nang is na + the linker
-# ("una nang", 885 of 5,480 in the news corpus); title-case Nang is manang by function_words.json.
+# nang/manang left 2026-12-05 (tunatale-owsq, the owner: "Fix manang"): lowercase nang is kana + the linker
+# (closed_class.tsv; 60 of 62 in Wolff); title-case Nang is manang by function_words.json.
 #
 # NOT a pair: sayal / saya ("skirt"). Listed here for a few hours on 2026-10-01 and taken back out the same
 # day (the user). Wiktionary heads the entry at saya, Binisaya heads it at sayal, and the corpus count
