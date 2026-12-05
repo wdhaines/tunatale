@@ -1,4 +1,4 @@
-"""The take check's emission models — the only place this plugin imports transformers.
+"""The take check's model, MMS-1b-all with one adapter — the only place this plugin imports transformers.
 
 Thin on purpose, and excluded from coverage for the reason
 ``app/plugins/languages/no/alignment.py`` is: running it means downloading the
@@ -9,60 +9,65 @@ both covered by model-free tests.
 
 from __future__ import annotations
 
+import threading
+
 import numpy as np
 
-
-class Wav2Vec2Emissions:
-    """Per-frame log-probabilities over the model's characters."""
-
-    def __init__(self, model_id: str) -> None:
-        import torch
-        from transformers import AutoModelForCTC, Wav2Vec2Processor
-
-        self._torch = torch
-        # Wav2Vec2Processor, not AutoProcessor: the repo ships an n-gram decoder
-        # that Auto would load (and demand pyctcdecode for). A known text is being
-        # scored, so a language model has no business in it.
-        self._processor = Wav2Vec2Processor.from_pretrained(model_id)
-        self._model = AutoModelForCTC.from_pretrained(model_id).eval()
-        self.vocab = self._processor.tokenizer.get_vocab()
-        blank = self._model.config.pad_token_id
-        self.blank = self.vocab["[PAD]"] if blank is None else blank
-
-    def log_probs(self, samples: np.ndarray) -> np.ndarray:
-        from app.audio.alignment import MODEL_SAMPLE_RATE
-
-        inputs = self._processor(samples, sampling_rate=MODEL_SAMPLE_RATE, return_tensors="pt")
-        with self._torch.no_grad():
-            logits = self._model(inputs.input_values).logits[0]
-        return self._torch.log_softmax(logits, dim=-1).numpy().astype(np.float64)
+# One base model per id, whichever adapters ask for it: MMS-1b is about 4 GB in
+# memory, and the consonant check (Cebuano) and the one-word listener (Tagalog)
+# hear through different adapters of the same checkpoint. An adapter is a few
+# MB, so a check swaps its adapter in before it listens, under this lock, rather
+# than holding a second copy of the model.
+_BASES: dict[str, tuple[object, object]] = {}
+_LOCK = threading.Lock()
 
 
-def create_emission_model(model_id: str) -> Wav2Vec2Emissions:
-    return Wav2Vec2Emissions(model_id)
+def _load_base(model_id: str) -> tuple[object, object]:
+    from transformers import AutoProcessor, Wav2Vec2ForCTC
+
+    processor = AutoProcessor.from_pretrained(model_id)
+    return processor, Wav2Vec2ForCTC.from_pretrained(model_id).eval()
+
+
+def _base(model_id: str) -> tuple[object, object]:
+    with _LOCK:
+        if model_id not in _BASES:
+            _BASES[model_id] = _load_base(model_id)
+        return _BASES[model_id]
 
 
 class MmsListener:
-    """MMS-1b-all with one language adapter: per-frame log-probabilities over that adapter's letters."""
+    """MMS-1b-all heard through one language adapter: per-frame log-probabilities over that adapter's letters."""
 
     def __init__(self, model_id: str, adapter: str) -> None:
-        import torch
-        from transformers import AutoProcessor, Wav2Vec2ForCTC
-
-        self._torch = torch
-        self._processor = AutoProcessor.from_pretrained(model_id, target_lang=adapter)
-        # The checkpoint's own head is another language's; the adapter replaces it.
-        self._model = Wav2Vec2ForCTC.from_pretrained(model_id, target_lang=adapter, ignore_mismatched_sizes=True).eval()
-        self.vocab = self._processor.tokenizer.get_vocab()
-        self.blank = self._processor.tokenizer.pad_token_id
+        self._processor, self._model = _base(model_id)
+        self._adapter = adapter
+        tokenizer = self._processor.tokenizer
+        with _LOCK:
+            # Each adapter has its own letters, in its own order: read them now,
+            # while this adapter's table is the tokenizer's.
+            tokenizer.set_target_lang(adapter)
+            self.vocab = dict(tokenizer.get_vocab())
+            self.blank = tokenizer.pad_token_id
 
     def log_probs(self, samples: np.ndarray) -> np.ndarray:
+        import torch
+
         from app.audio.alignment import MODEL_SAMPLE_RATE
 
         inputs = self._processor(samples, sampling_rate=MODEL_SAMPLE_RATE, return_tensors="pt")
-        with self._torch.no_grad():
+        with _LOCK, torch.no_grad():
+            # Only on a change: transformers logs a line for every no-op call.
+            if getattr(self._model, "target_lang", None) != self._adapter:
+                self._model.load_adapter(self._adapter)
             logits = self._model(inputs.input_values).logits[0]
-        return self._torch.log_softmax(logits, dim=-1).numpy().astype(np.float64)
+        return torch.log_softmax(logits, dim=-1).numpy().astype(np.float64)
+
+
+def create_consonant_model(model_id: str) -> MmsListener:
+    from app.plugins.languages.ceb.take_check import CONSONANT_ADAPTER
+
+    return MmsListener(model_id, CONSONANT_ADAPTER)
 
 
 def create_listener(model_id: str) -> MmsListener:

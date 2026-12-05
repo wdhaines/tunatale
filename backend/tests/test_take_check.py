@@ -117,6 +117,7 @@ def _config(model: _Model, loads: list[str] | None = None) -> TakeCheckConfig:
 
     return TakeCheckConfig(
         model_id="test-model",
+        model_language="test",
         model_factory=factory,
         swaps={"t": "pb"},
         normalize=lambda text: text.lower().strip("!") if "?" not in text else None,
@@ -169,7 +170,9 @@ def test_a_model_that_fails_to_load_is_loud_and_checks_nothing(caplog):
     def broken(model_id: str):
         raise OSError("no such model")
 
-    config = TakeCheckConfig(model_id="gone", model_factory=broken, swaps={"t": "pb"}, normalize=str.lower)
+    config = TakeCheckConfig(
+        model_id="gone", model_language="test", model_factory=broken, swaps={"t": "pb"}, normalize=str.lower
+    )
     checker = TakeChecker(config, decode=_decode)
 
     with caplog.at_level(logging.WARNING):
@@ -190,6 +193,70 @@ def test_cebuano_takes_are_checked_for_a_t_said_as_p_or_b():
 
     assert isinstance(checker, TakeChecker)
     assert lookup("ceb-PH") is checker  # built once per process
+
+
+def test_cebuano_consonants_are_heard_by_mms_in_cebuano_and_one_word_takes_in_tagalog():
+    """tunatale-f9bp: the consonant check ran on the Norwegian model until 2026-12-04 (owner: "a priori bad").
+
+    Each adapter by measurement: Cebuano's for consonants (Tagalog heard "dinhi" as
+    "dinli" in 18 of 42 passed takes), Tagalog's for one-word sounds (12-01: 13 vs 5 of 22).
+    """
+    from app.languages import get_take_check_for_tts_locale
+
+    config = get_take_check_for_tts_locale("ceb-PH")
+
+    assert (config.model_id, config.model_language) == ("facebook/mms-1b-all", "ceb")
+    assert (config.listener_id, config.listener_language) == ("facebook/mms-1b-all", "tgl")
+
+
+def test_cebuano_swaps_the_consonants_the_owner_heard_swapped():
+    """t said p/b (Oct), and 2026-12-04's Day 3 drill: n said m (kini, ni, kani), h said z/y/l (dinhi)."""
+    from app.languages import get_take_check_for_tts_locale
+
+    assert get_take_check_for_tts_locale("ceb-PH").swaps == {"t": "pb", "n": "m", "h": "zyl"}
+
+
+class _FakeTokenizer:
+    """Each adapter has its own letters in its own order, as MMS's tokenizer does."""
+
+    pad_token_id = 0
+
+    def __init__(self) -> None:
+        self.lang = None
+
+    def set_target_lang(self, lang: str) -> None:
+        self.lang = lang
+
+    def get_vocab(self) -> dict[str, int]:
+        return {"<pad>": 0, f"letters-of-{self.lang}": 1}
+
+
+class _FakeProcessor:
+    def __init__(self) -> None:
+        self.tokenizer = _FakeTokenizer()
+
+
+def test_the_consonant_check_and_the_listener_share_one_loaded_model(monkeypatch):
+    """MMS-1b is about 4 GB in memory: two adapters of it must not load it twice, nor read each other's letters."""
+    from app.languages import get_take_check_for_tts_locale
+    from app.plugins.languages.ceb import take_check_model
+
+    loads: list[str] = []
+
+    def load_base(model_id: str):
+        loads.append(model_id)
+        return _FakeProcessor(), object()
+
+    monkeypatch.setattr(take_check_model, "_load_base", load_base)
+    monkeypatch.setattr(take_check_model, "_BASES", {})
+    config = get_take_check_for_tts_locale("ceb-PH")
+
+    consonants = config.model_factory(config.model_id)
+    listener = config.listener_factory(config.listener_id)
+
+    assert loads == ["facebook/mms-1b-all"]
+    assert set(consonants.vocab) == {"<pad>", "letters-of-ceb"}
+    assert set(listener.vocab) == {"<pad>", "letters-of-tgl"}
 
 
 def test_a_locale_with_no_take_check_gets_none():
@@ -304,6 +371,7 @@ def _closure_config(model=None, loads=None) -> TakeCheckConfig:
 
     return TakeCheckConfig(
         model_id="test-model",
+        model_language="test",
         model_factory=factory,
         swaps={"t": "pb"},
         normalize=str.lower,
@@ -349,6 +417,7 @@ def test_a_take_must_pass_both_checks_when_both_apply():
     says_pa = _Model(_emissions({"p": 0.9}, {"a": 0.9}))
     config = TakeCheckConfig(
         model_id="m",
+        model_language="test",
         model_factory=lambda _: says_pa,
         swaps={"t": "pb"},
         normalize=str.lower,

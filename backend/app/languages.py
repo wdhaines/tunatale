@@ -48,6 +48,9 @@ class AlignmentConfig:
     """
 
     model_id: str
+    # ISO 639-3 of the language the model was trained on: the learner's own, or
+    # a measured nearest relative (``tests/test_speech_model_languages.py``).
+    model_language: str
     vowels: frozenset[str]
     aligner_factory: Callable[[str], CharAligner]
     syllabify_fn: Callable[[str], list[str] | None]
@@ -70,6 +73,10 @@ class TakeCheckConfig:
     """
 
     model_id: str
+    # ISO 639-3 the model hears (for a multilingual model, the adapter it loads):
+    # the learner's own language, or a measured nearest relative, never an
+    # unrelated one (owner 2026-12-04; ``tests/test_speech_model_languages.py``).
+    model_language: str
     model_factory: Callable[[str], object]
     swaps: Mapping[str, str]
     normalize: Callable[[str], str | None]
@@ -82,6 +89,8 @@ class TakeCheckConfig:
     # loaded on the first such take; ``None`` asks neither question.
     listener_id: str | None = None
     listener_factory: Callable[[str], object] | None = None
+    # The language the listener hears, as ``model_language``.
+    listener_language: str | None = None
 
 
 class LexiconOutcome(enum.StrEnum):

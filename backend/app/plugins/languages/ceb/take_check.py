@@ -1,15 +1,23 @@
-"""How a Cebuano Gemini take is checked for a t said as p or b (tunatale-ve4p.29).
+"""How a Cebuano Gemini take is checked for a consonant said as a neighbour (tunatale-ve4p.29, tunatale-f9bp).
 
-The model is the Norwegian character CTC model the Norwegian slicer already
-uses. Cebuano has no such model of its own that is small and local, and this
-one does the job: every letter Cebuano writes is in its alphabet, Norwegian has
-both /t/ and /p/, and on 2026-10-14 it separated every deliberate "Kaon na pa!"
-and "adpo" render from every take it passed, with nothing in between (the table
-is in ``app.audio.take_check``). A plugin may not import another plugin, so the
-loader is written here rather than borrowed.
+The model is MMS-1b-all heard through its CEBUANO adapter. Until 2026-12-04 this
+check ran on the Norwegian slicer's model, which the owner ruled "a priori bad":
+a speech model hears the learner's language, or a nearest relative measured
+better on the owner's labels (``tests/test_speech_model_languages.py``).
 
-Only ``t`` is tested, the one consonant measured: "ta" said "pa" (day 5) and
-"adto" said "adpo" (ve4p.21). Add a rival only with the same measurement.
+Cebuano's own adapter is measured, not assumed. On the Day 3 drill (2026-12-04)
+it put all 7 consonant faults the owner heard under zero and 1 of the 42 takes
+the owner passed. Tagalog's adapter, which hears the one-word takes better
+(``LISTENER_ADAPTER``), heard "dinhi" as "dinli" in 18 of those 42 passed takes:
+Tagalog does not write "nh". The Norwegian model flagged 10 of 42. All three
+flagged 94 to 100% of the swapped-text controls (a passed take scored against a
+text with one consonant it does not say). tunatale-f9bp has the table.
+
+The swaps are the ones the owner has heard. ``t`` said as ``p`` or ``b``: "Kaon
+na ta!" said "pa" (day 5) and "adto" said "adpo" (ve4p.21). ``n`` said as ``m``
+and ``h`` said as ``z``, ``y`` or ``l``: the Day 3 drill (kini -> kimi, ni -> mi,
+kani -> kami; dinhi -> dinzi, dinyi, dinli). Add a rival only with the same
+measurement.
 """
 
 from __future__ import annotations
@@ -18,8 +26,7 @@ import re
 
 from app.languages import TakeCheckConfig
 
-MODEL_ID = "NbAiLab/nb-wav2vec2-300m-bokmaal"
-SWAPS = {"t": "pb"}
+SWAPS = {"t": "pb", "n": "m", "h": "zyl"}
 
 # The model's word break.
 _WORD_BREAK = "|"
@@ -59,17 +66,21 @@ def needs_closure_screen(text: str) -> bool:
 # Weights: CC-BY-NC 4.0, about 3.9 GB, downloaded on the first one-word take.
 LISTENER_ID = "facebook/mms-1b-all"
 LISTENER_ADAPTER = "tgl"
+CONSONANT_ADAPTER = "ceb"
 
 
 def take_check_config() -> TakeCheckConfig:
-    from app.plugins.languages.ceb.take_check_model import create_emission_model, create_listener
+    from app.plugins.languages.ceb.take_check_model import create_consonant_model, create_listener
 
+    # One checkpoint, two adapters, one copy in memory (take_check_model._base).
     return TakeCheckConfig(
-        model_id=MODEL_ID,
-        model_factory=create_emission_model,
+        model_id=LISTENER_ID,
+        model_language=CONSONANT_ADAPTER,
+        model_factory=create_consonant_model,
         swaps=SWAPS,
         normalize=spell_for_model,
         closure_screen=needs_closure_screen,
         listener_id=LISTENER_ID,
         listener_factory=create_listener,
+        listener_language=LISTENER_ADAPTER,
     )

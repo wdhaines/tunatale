@@ -266,6 +266,7 @@ def _checker(listener=None, *, samples=None, loads=None, fails=False) -> TakeChe
 
     config = TakeCheckConfig(
         model_id="consonant-model",
+        model_language="test",
         model_factory=lambda _: None,
         swaps={"t": "pb"},
         normalize=str.lower,
@@ -385,6 +386,7 @@ def test_the_listener_loads_once_on_the_first_card_word():
 
     config = TakeCheckConfig(
         model_id="m",
+        model_language="test",
         model_factory=lambda _: None,
         swaps={},
         normalize=str.lower,
