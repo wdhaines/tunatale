@@ -520,6 +520,16 @@ def _surfaces(root: str, affix: str) -> dict[str, tuple[str, ...]]:
     return out
 
 
+def spellings(root: str, affix: str) -> frozenset[str]:
+    """The letters (:func:`wolff_letters`) of every form §5 builds from *root* and *affix*.
+
+    Every analysis :func:`decode` gives with an affix is one of these for its root:
+    asking first spares a caller that wants one root's forms the whole decoder
+    (tunatale-h0q3.41).
+    """
+    return frozenset(_surfaces(root, affix))
+
+
 def decode(surface: str, roots: frozenset[str]) -> list[Analysis]:
     """Every (root, affix) among *roots* that the rules turn into *surface*.
 

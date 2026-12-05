@@ -1637,11 +1637,33 @@ class WolffLexicon:
         root = letters_key(form["wolff"] or "")
         texts = [s["ex"][0] for s in form["senses"] if s["ex"]] + [a[0] for a in rec.get("attested", ())]
         out: list[tuple[tuple[str, int], str]] = []
+        printable = self._printable(root)
         for tok in dict.fromkeys(t.lower() for text in texts for t in _TOKEN.findall(text)):
+            if affixes.wolff_letters(tok) not in printable:
+                continue  # no printed-slot affix on this root spells it, so no reading can put it in a row
             found = affixes.analyse(tok, self._decoder, "")
             if found and letters_key(found[0].root) == root and found[0].affix in _PRINTED_SLOT:
                 out.append((_PRINTED_SLOT[found[0].affix], tok))
         return out
+
+    @cached_property
+    def _roots_by_letters(self) -> dict[str, tuple[str, ...]]:
+        index: dict[str, list[str]] = {}
+        for r in sorted(self._decoder.roots):
+            index.setdefault(letters_key(r), []).append(r)
+        return {k: tuple(v) for k, v in index.items()}
+
+    def _printable(self, root: str) -> frozenset[str]:
+        """The letters of every printed-slot form of the roots whose letters_key is *root*.
+
+        A token outside this set cannot be one of _printed_forms' rows: decode reads a
+        token as root + affix only when that pair's forms spell it, and every other
+        reading has no affix. Checking it first decodes ~1 token where there were ~40
+        (kaon: 68 decodes, 0.4-0.65 s a new verb; tunatale-h0q3.41).
+        """
+        return frozenset().union(
+            *(affixes.spellings(r, a) for r in self._roots_by_letters.get(root, ()) for a in _PRINTED_SLOT)
+        )
 
     def _render_row(self, row: _Row, examples: list[tuple[str, str]], word: str) -> str:
         def mark(forms: list[str]) -> str:

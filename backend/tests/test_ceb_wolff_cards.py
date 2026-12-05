@@ -20,8 +20,11 @@ from typing import NamedTuple
 
 import pytest
 
+from app.plugins.languages.ceb import affixes
 from app.plugins.languages.ceb.handbook_spelling import build_lexicon
 from app.plugins.languages.ceb.wolff_cards import (
+    _PRINTED_SLOT,
+    _TOKEN,
     LIGHT_WORDS,
     CardFields,
     Decoded,
@@ -1232,6 +1235,53 @@ def test_a_printed_an_form_gives_its_begun_gi_an_form(committed):
     rows = {r.label: r for r in _rows(committed.card_fields("agwada", "fetch water").verb)}
     an = rows["Circumstance · -an/gi-an"]
     assert (an.not_begun, an.begun) == ("agwadáhan", "giagwadáhan")
+
+
+# ── the printed forms, found without decoding every token (tunatale-h0q3.41) ─────────
+# A new verb's card cost 0.4-0.65 s: _printed_forms ran the whole affix decoder on every
+# token of the entry's examples (~40), and decode tries every root of similar length.
+# A token can only land in a row if a printed-slot affix on this form's root spells it,
+# so the method now asks that first and decodes only the tokens that pass.
+
+
+def _printed_forms_by_full_analysis(lex: WolffLexicon, ei: int, fi: int) -> list:
+    """The method before tunatale-h0q3.41: every token through affixes.analyse."""
+    rec = lex.entries[ei]
+    form = rec["forms"][fi]
+    root = letters_key(form["wolff"] or "")
+    texts = [s["ex"][0] for s in form["senses"] if s["ex"]] + [a[0] for a in rec.get("attested", ())]
+    out = []
+    for tok in dict.fromkeys(t.lower() for text in texts for t in _TOKEN.findall(text)):
+        found = affixes.analyse(tok, lex._decoder, "")
+        if found and letters_key(found[0].root) == root and found[0].affix in _PRINTED_SLOT:
+            out.append((_PRINTED_SLOT[found[0].affix], tok))
+    return out
+
+
+@pytest.mark.slow(reason="decodes every token of ~30 verb entries the old, slow way, as the reference")
+def test_the_printed_forms_are_the_full_decoders(committed):
+    """Every 500th verb form of the committed lexicon. The whole lexicon (15,258 verb
+    forms) was swept once when the filter was made: identical on every one."""
+    verbs = [
+        (ei, fi)
+        for ei, rec in enumerate(committed.entries)
+        for fi, form in enumerate(rec["forms"])
+        if any(s["pos"] == "v" for s in form["senses"])
+    ][::500]
+    assert len(verbs) > 25
+    got = {(ei, fi): committed._printed_forms(ei, fi) for ei, fi in verbs}
+    assert sum(map(len, got.values())) > 5  # the sample has rows to agree on
+    assert got == {(ei, fi): _printed_forms_by_full_analysis(committed, ei, fi) for ei, fi in verbs}
+
+
+def test_a_new_verbs_printed_forms_decode_only_the_tokens_its_root_can_spell(committed):
+    """kaon: 68 decodes before (one per token of its examples), for one printed form."""
+    hit = committed.match("kaon", "eat")
+    before = affixes._decoded.cache_info()
+    out = committed._printed_forms(hit.entry, hit.form)
+    after = affixes._decoded.cache_info()
+    assert out == [(("hi-an", 0), "hikán-an")]
+    assert (after.hits + after.misses) - (before.hits + before.misses) <= 3
 
 
 # ── the verb as a table (tunatale-iiwm.7; the owner chose layout B3 on 2026-10-28,
