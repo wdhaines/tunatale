@@ -4,6 +4,11 @@
 The lexicon is a committed build artifact whose inputs live outside the repo, so
 CI cannot rebuild it. This script rebuilds in memory and compares; it writes
 nothing to disk. Run from deploy.sh on the laptop where the inputs exist.
+
+The gate's half is
+tests/test_build_cebuano_wolff_lexicon.py::test_the_committed_lexicon_was_built_from_the_committed_tables,
+which compares the tables the lexicon recorded with the committed ones
+(tunatale-o0km); this rebuild also covers the code and the off-repo inputs.
 """
 
 from __future__ import annotations

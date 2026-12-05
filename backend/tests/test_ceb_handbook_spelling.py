@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.plugins.languages.ceb.handbook_spelling import COURSE_SPELLINGS as COURSE_SPELLINGS_PATH
 from app.plugins.languages.ceb.handbook_spelling import (
     Loan,
     build_lexicon,
@@ -30,6 +31,7 @@ from app.plugins.languages.ceb.handbook_spelling import (
     convert_text,
     handbook_spelling,
     load_course_spellings,
+    read_course_spellings,
     spanish_to_cebuano,
 )
 
@@ -435,6 +437,14 @@ def test_the_committed_course_spellings():
     lex = build_lexicon(freq={}, entries={}, es_words=[], en_sounds=[], english_common=set())
     for wolff, course in table.items():
         assert handbook_spelling(wolff, lex).text != course, wolff
+
+
+def test_the_course_spellings_reader_takes_any_path(tmp_path):
+    """The lexicon's input digest (tunatale-o0km) reads the table the way the build does."""
+    assert read_course_spellings(COURSE_SPELLINGS_PATH) == load_course_spellings()
+    table = tmp_path / "course.tsv"
+    table.write_text("# a comment\nsi\u0301gi\tsige\u0301\ta note\n", encoding="utf-8")
+    assert read_course_spellings(table) == {"sígi": "sigé"}  # NFC, the note column dropped
 
 
 @pytest.mark.parametrize(

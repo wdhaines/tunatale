@@ -268,15 +268,20 @@ def build_lexicon(
     return SpellingLexicon(freq=freq, entries=entries, loans=loans, course=dict(course_spellings or {}), words=words)
 
 
-@cache
-def load_course_spellings() -> dict[str, str]:
-    """The committed table of words where the course's spelling wins."""
+def read_course_spellings(path: Path = COURSE_SPELLINGS) -> dict[str, str]:
+    """The table at *path*, uncached, so the lexicon's input digest reads it the way the build does."""
     out = {}
-    for line in COURSE_SPELLINGS.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if line and not line.startswith("#"):
             wolff, course, _note = line.split("\t")
             out[unicodedata.normalize("NFC", wolff)] = unicodedata.normalize("NFC", course)
     return out
+
+
+@cache
+def load_course_spellings() -> dict[str, str]:
+    """The committed table of words where the course's spelling wins."""
+    return read_course_spellings()
 
 
 # --- vowels: e/o ------------------------------------------------------------------------------

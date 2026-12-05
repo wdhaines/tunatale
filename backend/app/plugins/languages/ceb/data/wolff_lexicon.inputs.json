@@ -1,0 +1,8 @@
+{
+  "about": "Digests of the committed tables wolff_lexicon.json.gz was built from. Written by scripts/build_cebuano_wolff_lexicon.py and checked by tests/test_build_cebuano_wolff_lexicon.py; never edit by hand, rebuild the lexicon.",
+  "inputs": {
+    "cebuano_frequency.tsv.gz": "cdbc079eec851152edcc21742ddcf7917c48aca811062b94cde5796123f8e208",
+    "cebuano_surface_frequency.tsv.gz": "130daa1f4ace2825c46514c54c9a6388edbbd75737a306f9aaa0eba73f03afb4",
+    "handbook_course_spellings.tsv": "a22e6e4b5f76c8a489c4e077bfe5c2049951e56f5a66234824d4dce69fd13bb3"
+  }
+}
