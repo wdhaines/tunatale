@@ -33,7 +33,7 @@ import sqlite3
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from app.cards.pronoun_picture import is_pronoun_word, load_senses, pronoun_gloss
+from app.cards.pronoun_picture import is_pronoun_word, load_senses, pronoun_gloss, shared_card_senses
 from app.common.guid import compute_guid
 from app.models.syntactic_unit import SyntacticUnit
 from app.plugins.anki_sync.migrate_number_clozes import _INHERITED_COLUMNS, InheritedState, is_inheritable
@@ -108,7 +108,10 @@ def plan_new_cards(
         if not _guid_taken(tt_conn, text, language_code, "")
     ]
     subjects = {u.text for u in units}
+    merged = shared_card_senses(language_code)  # its long word's card (nako holds ko keyed genitive)
     for text, key in sorted(load_senses(language_code)):
+        if (text, key) in merged:
+            continue
         has_subject = text in subjects or _guid_taken(tt_conn, text, language_code, "")
         if has_subject and not _guid_taken(tt_conn, text, language_code, key):
             units.append(_card(text, language_code, key))

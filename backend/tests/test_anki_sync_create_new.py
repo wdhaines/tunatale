@@ -2545,7 +2545,7 @@ class TestSyncCreateNewCebuanoDictionary:
     @pytest.mark.parametrize(
         ("text", "gloss", "key", "line"),
         [
-            ("mo", "your; by you (one person)", "genitive", "short for nímo"),
+            ("ta", "our (including you); by us", "genitive", "short for nátò"),
             ("kamo", "you (plural)", "", "short form: mo"),
             ("dili", "no; not", "", "short form: dì"),
         ],

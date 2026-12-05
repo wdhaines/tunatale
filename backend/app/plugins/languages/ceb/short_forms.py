@@ -20,7 +20,7 @@ import csv
 from functools import lru_cache
 from pathlib import Path
 
-from app.cards.pronoun_picture import load_senses, load_short_forms
+from app.cards.pronoun_picture import load_senses, load_short_forms, shared_card_senses
 from app.cards.spatial_picture import load_spatial_second_senses, load_spatial_short_forms
 from app.languages import ShortFormPair
 
@@ -51,8 +51,11 @@ def short_form_pairs() -> tuple[ShortFormPair, ...]:
         for row in rows
         if row["kind"] in ("short", "long")
     ]
+    merged = shared_card_senses(_CODE)
     own = [
-        ShortFormPair(short=short, long=long, shares_card=False, short_key=short_key, long_key=long_key)
+        ShortFormPair(
+            short=short, long=long, shares_card=(short, short_key) in merged, short_key=short_key, long_key=long_key
+        )
         for short, short_key, long, long_key in (*load_short_forms(_CODE), *load_spatial_short_forms(_CODE))
     ]
     return (*shared, *own)

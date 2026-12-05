@@ -121,18 +121,18 @@ class TestAtCreation:
 
 def test_the_extras_name_the_short_form_of_the_cards_own_sense():
     """tunatale-0rlg: the same headword tier as Spelling, and the sense picks the long word."""
-    subject = dictionary_extras("ceb", "mo", "you (plural)")
-    owner = dictionary_extras("ceb", "mo", "your; by you (one person)", "genitive")
-    assert BackField("Also", "short for kamó", "headword") in subject
-    assert BackField("Also", "short for nímo", "headword") in owner
+    subject = dictionary_extras("ceb", "ta", "we (including you)")
+    owner = dictionary_extras("ceb", "ta", "our (including you); by us", "genitive")
+    assert BackField("Also", "short for kitá", "headword") in subject
+    assert BackField("Also", "short for nátò", "headword") in owner
 
 
 def test_a_card_added_with_a_key_gets_its_own_senses_extras():
     db = SRSDatabase(":memory:")
     db.add_collocation(
         SyntacticUnit(
-            text="mo",
-            translation="your; by you (one person)",
+            text="ta",
+            translation="our (including you); by us",
             word_count=1,
             difficulty=1,
             source="user",
@@ -142,4 +142,4 @@ def test_a_card_added_with_a_key_gets_its_own_senses_extras():
     )
     row = db.list_vocab_for_extras("ceb")[0]
     assert row.disambig_key == "genitive"
-    assert BackField("Also", "short for nímo", "headword") in row.extras
+    assert BackField("Also", "short for nátò", "headword") in row.extras

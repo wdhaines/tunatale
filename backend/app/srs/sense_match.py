@@ -154,3 +154,26 @@ def sense_label(gloss: str) -> str:
     while len(words) > 1 and words[0] in _LEADING:
         words.pop(0)
     return "" if words[0] in _DROP else " ".join(words)
+
+
+def shared_sense_card(language_code: str, word: str, gloss: str | None) -> str | None:
+    """The long word whose card holds the sense of *word* that *gloss* names, or ``None`` (tunatale-hum0).
+
+    Cebuano ``ko`` keyed ``genitive`` is ``nako``'s card since the merge
+    (``shares_card``, tunatale-h0q3.71 slice 4). The gloss chose between ko's two
+    cards before it; it chooses between ko's own sense and nako's now, by the
+    same evidence: the pronoun table's gloss of each sense. A gloss that names
+    both ('I, me') or neither keeps the word's own card, as it did then.
+    """
+    from app.cards.pronoun_picture import pronoun_gloss
+    from app.languages import short_form_pairs
+
+    if not gloss:
+        return None
+    key = word.strip().casefold()
+    own = sense_overlap(gloss, pronoun_gloss(key, language_code) or "")
+    for pair in short_form_pairs(language_code):
+        named = sense_overlap(gloss, pronoun_gloss(key, language_code, pair.short_key) or "")
+        if pair.shares_card and pair.short_key and pair.short == key and named > own:
+            return pair.long
+    return None

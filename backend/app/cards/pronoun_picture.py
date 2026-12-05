@@ -232,6 +232,19 @@ def load_short_forms(language_code: str) -> tuple[tuple[str, str, str, str], ...
     )
 
 
+def shared_card_senses(language_code: str) -> frozenset[tuple[str, str]]:
+    """The short senses ``(short, short_key)`` that are their long word's card (``shares_card``, tunatale-hum0).
+
+    Cebuano ``ko`` and ``mo`` keyed ``genitive`` were merged into ``nako`` and
+    ``nimo`` (tunatale-h0q3.71 slice 4): the sense has no card of its own.
+    """
+    return frozenset(
+        (str(row["short"]), str(row.get("short_key", "")))
+        for row in _load_data(language_code).get("short_forms", [])
+        if row.get("shares_card")
+    )
+
+
 def form_cue(text: str, language_code: str, disambig: str = "") -> str | None:
     """``"short"`` or ``"long"`` if the card ``(text, disambig)`` asks for that form, else ``None`` (tunatale-avcl).
 

@@ -41,6 +41,12 @@ def _keys(db: SRSDatabase) -> list[str]:
     return [r["disambig_key"] or r["text"] for r in rows]
 
 
+def _word(text: str, english: str, *, key: str = "", lemma: str | None = None) -> SyntacticUnit:
+    return SyntacticUnit(
+        text=text, translation=english, word_count=1, difficulty=1, source="user", lemma=lemma or text, disambig_key=key
+    )
+
+
 def _expected_keys() -> list[str]:
     return [c.unit.disambig_key or c.unit.text for c in lesson_cards({"cards": _cards()})]
 
@@ -122,6 +128,74 @@ class TestMint:
             language_code="ceb",
         )
         assert [c.unit.text for _, c in mint_lesson_cards(db, "ceb", {"cards": cards})] == ["ko"]
+
+    def test_a_genitive_ko_is_in_the_deck_as_nako(self):
+        """ko 'my; by me' and nako are one card since the merge (tunatale-h0q3.71 slice 4, PR 462); the
+        list must not mint the merged card back (review 2026-11-29 G3). mo/nimo is the same pair."""
+        for short, long, english in (("ko", "nako", "my; by me"), ("mo", "nimo", "your; by you (one person)")):
+            cards = {"set": "t-01", "items": [{"kind": "word", "form": short, "translation": english}]}
+            db = SRSDatabase(":memory:")
+            db.add_collocation(_word(long, english), language_code="ceb")
+            assert mint_lesson_cards(db, "ceb", {"cards": cards}) == [], short
+            assert mint_lesson_cards(SRSDatabase(":memory:"), "ceb", {"cards": copy.deepcopy(cards)})  # control
+
+    def test_a_subject_ko_is_not_in_the_deck_as_nako(self):
+        """ko 'I' is its own card: nako stands in only for the genitive sense."""
+        cards = {"set": "t-01", "items": [{"kind": "word", "form": "ko", "translation": "I"}]}
+        db = SRSDatabase(":memory:")
+        db.add_collocation(_word("nako", "my; by me"), language_code="ceb")
+        assert [c.unit.text for _, c in mint_lesson_cards(db, "ceb", {"cards": cards})] == ["ko"]
+
+    def test_a_keyed_pair_does_not_join_by_spelling_alone(self):
+        """ko/nako share a card only in ko's genitive sense; a nako card whose gloss names no sense still
+        does not stand in for ko 'I'."""
+        cards = {"set": "t-01", "items": [{"kind": "word", "form": "ko", "translation": "I"}]}
+        db = SRSDatabase(":memory:")
+        db.add_collocation(_word("nako", "nako"), language_code="ceb")
+        assert [c.unit.text for _, c in mint_lesson_cards(db, "ceb", {"cards": cards})] == ["ko"]
+
+    def test_a_spelling_variant_is_in_the_deck_as_its_main(self):
+        """pod is pud's o/u spelling (kind=spelling): one card."""
+        cards = {"set": "t-01", "items": [{"kind": "word", "form": "pod", "translation": "also"}]}
+        db = SRSDatabase(":memory:")
+        db.add_collocation(_word("pud", "also"), language_code="ceb")
+        assert mint_lesson_cards(db, "ceb", {"cards": cards}) == []
+
+    def test_sab_is_in_the_deck_as_usab(self):
+        """Wolff usab: "short forms: sab and sad"; one card, as sad's."""
+        cards = {"set": "t-01", "items": [{"kind": "word", "form": "sab", "translation": "also"}]}
+        db = SRSDatabase(":memory:")
+        db.add_collocation(_word("usab", "also, again"), language_code="ceb")
+        assert mint_lesson_cards(db, "ceb", {"cards": cards}) == []
+
+    def test_a_long_word_is_in_the_deck_as_its_short_partners_card(self):
+        """The pair is one card whichever form the deck holds it under (inday listed, a day card kept)."""
+        cards = {"set": "t-01", "items": [{"kind": "word", "form": "inday", "translation": "Miss"}]}
+        db = SRSDatabase(":memory:")
+        db.add_collocation(_word("day", "Miss"), language_code="ceb")
+        assert mint_lesson_cards(db, "ceb", {"cards": cards}) == []
+
+    def test_a_partner_card_keyed_by_a_word_class_still_counts(self):
+        """Found by its text, not only by the guid the list word's own key would give it."""
+        cards = {"set": "t-01", "items": [{"kind": "word", "form": "Day", "translation": "Miss"}]}
+        db = SRSDatabase(":memory:")
+        db.add_collocation(_word("inday", "Inday", key="noun", lemma="x"), language_code="ceb")
+        assert mint_lesson_cards(db, "ceb", {"cards": cards}) == []
+
+    def test_a_homograph_partner_does_not_stand_in(self):
+        """gaw 'cousin' is agáw's short form; the deck's agaw 'snatch' is another word (àgaw)."""
+        cards = {"set": "t-01", "items": [{"kind": "word", "form": "gaw", "translation": "cousin (address)"}]}
+        db = SRSDatabase(":memory:")
+        db.add_collocation(_word("agaw", "snatch, grab"), language_code="ceb")
+        assert [c.unit.text for _, c in mint_lesson_cards(db, "ceb", {"cards": cards})] == ["gaw"]
+
+    def test_a_skip_by_a_partner_is_logged(self, caplog):
+        cards = {"set": "t-01", "items": [{"kind": "word", "form": "Day", "translation": "Miss"}]}
+        db = SRSDatabase(":memory:")
+        db.add_collocation(_word("inday", "Inday"), language_code="ceb")
+        with caplog.at_level("INFO", logger="app.srs.lesson_card_mint"):
+            mint_lesson_cards(db, "ceb", {"cards": cards})
+        assert "LESSON_CARD_IN_DECK_AS word='Day' card='inday'" in caplog.text
 
     def test_a_sentence_card_carries_its_course_and_set(self):
         db = SRSDatabase(":memory:")
