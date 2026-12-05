@@ -557,8 +557,8 @@ no  Norwegian  locale=nb-NO  lemmatizer=stanza  style=True
       phoneme_planner_factory, lemma_table_path, built_data
 sl  Slovene    locale=sl-SI  lemmatizer=classla  style=True
       preprocessor_factory, deck_id, vocab_notetype, l2_scorer, syllabifier_fn, morphology_profile,
-      function_words_path, numbers_path, spatial_path, pronouns_path, calendar_path, planner_example,
-      wordfreq_lang, a1_morphology
+      function_words_path, numbers_path, spatial_path, pronouns_path, calendar_path, ui_catalog_path,
+      planner_example, wordfreq_lang, a1_morphology
 tl  Tagalog    locale=fil-PH  lemmatizer=table  style=True
       preprocessor_factory, deck_id, mint_deck_id, notetype_profiles, vocab_notetype, syllabifier_fn,
       slow_word_fn, story_text_normalizer, verb_headword_fn, function_words_path, numbers_path,

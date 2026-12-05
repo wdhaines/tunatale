@@ -114,8 +114,13 @@ class TestFacet:
         assert path is not None
         assert path.is_file()
 
-    def test_slovene_registers_none_yet(self):
-        assert get_ui_catalog_path("sl") is None
+    def test_slovene_registers_its_catalog(self):
+        path = get_ui_catalog_path("sl")
+        assert path is not None
+        assert path.is_file()
+
+    def test_tagalog_registers_none(self):
+        assert get_ui_catalog_path("tl") is None
 
     def test_every_catalog_file_is_registered_by_its_plugin(self):
         """A file nobody registers would be checked here and never served."""
@@ -148,6 +153,24 @@ class TestCitations:
         assert sum(len(e["words"]) for e in cat["messages"].values()) == 232
         assert cat["messages"]["grade.again"]["text"] == "Igjen"
 
+    def test_the_slovene_catalog_is_the_reviewed_draft(self):
+        """Measured 2026-12-05: the xhigh first pass (tunatale-xqqz.7) carries 144 keys and 247 cited words."""
+        cat = _load("sl")
+        assert cat["locale"] == "sl"
+        assert len(cat["messages"]) == 144
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 247
+        assert cat["messages"]["grade.again"]["text"] == "Znova"
+
+    def test_a_slovene_count_takes_singular_dual_plural_and_genitive_plural(self):
+        """1 nova kartica, 2 novi kartici, 3 nove kartice, 5 novih kartic: Slovene grammar, written here,
+        not read from the file. The category names are CLDR's for sl (one covers 101, brief § 3)."""
+        assert _load("sl")["messages"]["gradePage.newCards"]["text"] == {
+            "one": "{count} nova kartica",
+            "two": "{count} novi kartici",
+            "few": "{count} nove kartice",
+            "other": "{count} novih kartic",
+        }
+
 
 class TestCardLemmas:
     """tunatale-xqqz.3: ``words[].lemma`` is the key TT files the word's card under.
@@ -173,6 +196,36 @@ class TestCardLemmas:
         pa_forms = [w for w in self._words() if w["label"] == "pa-"]
         assert len({w["form"] for w in pa_forms}) >= 3, "the pa- forms went missing: the filter is wrong"
         assert [w["lemma"] for w in pa_forms if not w["lemma"].startswith("pa")] == []
+
+
+class TestSloveneCardLemmas:
+    """tunatale-xqqz.3: a Slovene ``words[].lemma`` is the key TT's lemmatizer (classla) files the word under.
+
+    Measured 2026-12-05 by running classla over every drafted label (the tools folder's lemma_check.py).
+    A participle keys on its adjective, as classla lemmatizes it; a one-word imperative keys on its
+    infinitive, where classla, given the word alone, misreads it (Prikaži as an interjection, Oceni as
+    ocena 'grade', Stavki as stavka 'strike').
+    """
+
+    @staticmethod
+    def _lemmas() -> dict[str, set[str]]:
+        out: dict[str, set[str]] = {}
+        for e in _load("sl")["messages"].values():
+            for w in e["words"]:
+                out.setdefault(w["form"], set()).add(w["lemma"])
+        return out
+
+    def test_a_participle_keys_on_its_adjective(self):
+        lemmas = self._lemmas()
+        assert lemmas["Shranjeno"] == {"shranjen"}
+        assert lemmas["Izklopljeno"] == {"izklopljen"}
+        assert lemmas["izgovorjeno"] == {"izgovorjen"}
+
+    def test_a_one_word_imperative_keys_on_its_infinitive(self):
+        lemmas = self._lemmas()
+        assert lemmas["Prikaži"] == {"prikazati"}
+        assert lemmas["Oceni"] == {"oceniti"}
+        assert lemmas["Stavki"] == {"stavek"}
 
 
 class TestCitationChecksDiscriminate:
@@ -228,9 +281,9 @@ class TestCitationChecksDiscriminate:
 
 
 @pytest.fixture
-def ceb_and_no_app():
-    """Cebuano and Norwegian (each has a catalog) and Slovene (has none) served side by side."""
-    dbs = {"ceb": SRSDatabase(":memory:"), "no": SRSDatabase(":memory:"), "sl": SRSDatabase(":memory:")}
+def catalog_app():
+    """Cebuano, Norwegian and Slovene (each has a catalog) and Tagalog (has none) served side by side."""
+    dbs = {code: SRSDatabase(":memory:") for code in ("ceb", "no", "sl", "tl")}
     app.state.srs_dbs = dbs
     app.state.content_stores = {code: ContentStore(":memory:") for code in dbs}
     app.state.languages = {code: get_language(code) for code in dbs}
@@ -255,7 +308,7 @@ async def _get(language: str):
 class TestRoute:
     """C7: the messages without their citations, and {} for a language with no file."""
 
-    async def test_cebuano_serves_text_only(self, ceb_and_no_app):
+    async def test_cebuano_serves_text_only(self, catalog_app):
         resp = await _get("ceb")
         assert resp.status_code == 200
         body = resp.json()
@@ -263,20 +316,27 @@ class TestRoute:
         assert body == {"locale": "ceb", "messages": {k: e["text"] for k, e in cat["messages"].items()}}
         assert body["messages"]["grade.again"] == "Usab"
 
-    async def test_a_plural_entry_is_served_as_its_categories(self, ceb_and_no_app):
+    async def test_a_plural_entry_is_served_as_its_categories(self, catalog_app):
         cat = _load("ceb")
         plural = next(k for k, e in cat["messages"].items() if isinstance(e["text"], dict))
         body = (await _get("ceb")).json()
         assert body["messages"][plural] == cat["messages"][plural]["text"]
         assert set(body["messages"][plural]) == {"one", "other"}
 
-    async def test_norwegian_serves_its_own_catalog(self, ceb_and_no_app):
+    async def test_norwegian_serves_its_own_catalog(self, catalog_app):
         body = (await _get("no")).json()
         assert body["locale"] == "nb"
         assert body["messages"]["grade.again"] == "Igjen"
         assert body["messages"] == {k: e["text"] for k, e in _load("no")["messages"].items()}
 
-    async def test_slovene_has_no_catalog(self, ceb_and_no_app):
-        resp = await _get("sl")
+    async def test_slovene_serves_its_own_catalog(self, catalog_app):
+        body = (await _get("sl")).json()
+        assert body["locale"] == "sl"
+        assert body["messages"]["grade.again"] == "Znova"
+        assert body["messages"] == {k: e["text"] for k, e in _load("sl")["messages"].items()}
+        assert set(body["messages"]["gradePage.newCards"]) == {"one", "two", "few", "other"}
+
+    async def test_tagalog_has_no_catalog(self, catalog_app):
+        resp = await _get("tl")
         assert resp.status_code == 200
         assert resp.json() == {"locale": "en", "messages": {}}

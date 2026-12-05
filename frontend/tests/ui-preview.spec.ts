@@ -8,8 +8,8 @@ import { test, expect } from './fixtures';
  * has on the Review card, with a banner naming the preview; without it the card
  * stays English, because nothing is switched until the switch rule exists.
  *
- * It runs once per committed catalog (Cebuano, and Norwegian since tunatale-xqqz.6).
- * The e2e backend serves neither language, so GET /api/ui-catalog is served the
+ * It runs once per committed catalog (Cebuano; Norwegian since tunatale-xqqz.6; Slovene since
+ * tunatale-xqqz.7). The e2e backend serves none of them, so GET /api/ui-catalog is served the
  * committed catalog's texts, and the queue is one stubbed card in that language. The route itself
  * (texts without citations, {} for a language without a file) is C7 in
  * backend/tests/test_ui_catalog.py. Expected labels are read from the file, so
@@ -33,6 +33,7 @@ const load = (code: string): Catalog => {
 const CARDS: Record<string, { text: string; translation: string }> = {
 	ceb: { text: 'balay', translation: 'house' },
 	no: { text: 'hus', translation: 'house' },
+	sl: { text: 'hiša', translation: 'house' },
 };
 
 async function stub(page: Page, code: string, catalog: Catalog) {
