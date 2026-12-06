@@ -38,8 +38,12 @@ export const en = {
   "lessonPlayer.off": "Off",
   "lessonPlayer.handsFree.label": "Hands-free",
   "lessonPlayer.handsFree.title":
-    "Plays the lesson in order without input — key phrases, natural, enunciated, then English after. The ⏮ ⏭ headphone / car buttons step by sentence and ⏪ ⏩ step by section. Repeat plays this lesson again instead of moving on.",
+    "Plays the lesson in order without input — key phrases, natural, enunciated, then English after. The ⏮ ⏭ headphone / car buttons step by sentence and ⏪ ⏩ step by section. Repeat plays this lesson again instead of moving on. Long-press to choose the passes.",
   "lessonPlayer.handsFree.repeat": "Repeat",
+  "lessonPlayer.handsFree.passesTitle": "Hands-free plays",
+  "lessonPlayer.handsFree.passesAlways": "Key phrases and the drill always play.",
+  "lessonPlayer.handsFree.passesOneOn": "At least one stays on.",
+  "lessonPlayer.handsFree.passesOff": "Off: {passes}",
 
   // Transcript.svelte
   "transcript.cancel": "Cancel",

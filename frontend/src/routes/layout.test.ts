@@ -23,7 +23,9 @@ vi.mock("#lib/api.js", () => ({
   LANGUAGE_STORAGE_KEY: "tt-language",
   setUnauthorizedHandler: vi.fn(),
   setParkedHandler: vi.fn(),
+  setCardStateChangedHandler: vi.fn(),
   api: {
+    getUiSwitched: vi.fn().mockResolvedValue({ keys: [] }),
     peerSync: vi.fn(),
     fetchQueueStats: vi.fn(),
     getRateLimit: vi.fn(),
@@ -44,7 +46,13 @@ vi.mock("#lib/api.js", () => ({
   },
 }));
 
-import { api, setParkedHandler, setUnauthorizedHandler } from "#lib/api.js";
+import { registerCatalog, setLocale, setSwitched, t } from "#lib/i18n/i18n.svelte.js";
+import {
+  api,
+  setCardStateChangedHandler,
+  setParkedHandler,
+  setUnauthorizedHandler,
+} from "#lib/api.js";
 import { parkedStore } from "#lib/stores/parked.svelte.js";
 import { authStore } from "#lib/stores/auth.svelte.js";
 import { syncStore } from "#lib/stores/sync.svelte.js";
@@ -615,5 +623,41 @@ describe("root +layout.svelte — parked (tunatale-qyw0)", () => {
     const { unmount } = renderLayout();
     unmount();
     expect(vi.mocked(setParkedHandler)).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe("root +layout.svelte — switched labels (tunatale-xqqz.4)", () => {
+  it("asks for the switched labels after a card changes, and stops on unmount", () => {
+    const { unmount } = renderLayout();
+    const handler = vi.mocked(setCardStateChangedHandler).mock.calls.at(-1)![0] as () => void;
+    vi.mocked(api.getUiSwitched).mockClear();
+    handler();
+    expect(api.getUiSwitched).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(vi.mocked(setCardStateChangedHandler)).toHaveBeenLastCalledWith(null);
+  });
+
+  it("a long-press on a switched label shows its English", () => {
+    vi.useFakeTimers();
+    try {
+      const { unmount } = renderLayout();
+      // After the render: the layout's preview init resets the switched set.
+      registerCatalog("ceb", { "grade.good": "Maayo" });
+      setLocale("ceb");
+      setSwitched(new Set(["grade.good"]));
+      const label = document.createElement("button");
+      label.textContent = t("grade.good");
+      document.body.append(label);
+      label.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+      vi.advanceTimersByTime(450);
+      expect(document.querySelector("[data-label-reveal]")?.textContent).toBe("Good");
+      unmount();
+      expect(document.querySelector("[data-label-reveal]")).toBeNull();
+      label.remove();
+    } finally {
+      setSwitched(new Set());
+      setLocale("en");
+      vi.useRealTimers();
+    }
   });
 });

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-import { handsFreePref } from "./handsFreePref.svelte";
+import { handsFreePassesPref, handsFreePref } from "./handsFreePref.svelte";
 
 beforeEach(() => {
   localStorage.clear();
@@ -115,5 +115,68 @@ describe("handsFreePref handoff baton", () => {
     expect(handsFreePref.handoffArmed()).toBe(false);
     get.mockRestore();
     put.mockRestore();
+  });
+});
+
+// tunatale-i3ds: which passes hands-free plays, per device. Stored as the passes
+// that are OFF, so a device that never opened the popover has all three on.
+
+function seeded(raw: string | null) {
+  localStorage.clear();
+  if (raw === null) localStorage.removeItem("handsFreePassesOff");
+  else localStorage.setItem("handsFreePassesOff", raw);
+  handsFreePassesPref.init();
+  return handsFreePassesPref;
+}
+
+describe("handsFreePassesPref", () => {
+  it("a missing key means all three on", () => {
+    const p = seeded(null);
+    expect(p.off).toEqual([]);
+    expect(p.isOn("natural") && p.isOn("enunciated") && p.isOn("english")).toBe(true);
+    expect(p.anyOff).toBe(false);
+    expect(p.skippedSections).toEqual([]);
+  });
+
+  it("'enunciated' turns only Enunciated off", () => {
+    const p = seeded("enunciated");
+    expect(p.off).toEqual(["enunciated"]);
+    expect(p.isOn("enunciated")).toBe(false);
+    expect(p.isOn("natural")).toBe(true);
+    expect(p.anyOff).toBe(true);
+    expect(p.skippedSections).toEqual(["slow_speed"]);
+  });
+
+  it("unknown tokens are dropped", () => {
+    const p = seeded("bogus,english");
+    expect(p.off).toEqual(["english"]);
+    expect(p.skippedSections).toEqual(["translated"]);
+  });
+
+  it("a value that would turn all three off reads as all on", () => {
+    expect(seeded("natural,enunciated,english").off).toEqual([]);
+  });
+
+  it("Natural maps to the natural_speed track", () => {
+    expect(seeded("natural").skippedSections).toEqual(["natural_speed"]);
+  });
+
+  it("setOn writes through as the off-list and survives a re-init", () => {
+    const p = seeded(null);
+    expect(p.setOn("enunciated", false)).toBe(true);
+    expect(localStorage.getItem("handsFreePassesOff")).toBe("enunciated");
+    p.setOn("english", false);
+    p.init();
+    expect(p.off).toEqual(["enunciated", "english"]);
+    p.setOn("enunciated", true);
+    expect(localStorage.getItem("handsFreePassesOff")).toBe("english");
+  });
+
+  it("turning off the last pass that is on is refused", () => {
+    const p = seeded("natural,english");
+    expect(p.onlyOneOn).toBe(true);
+    expect(p.setOn("enunciated", false)).toBe(false);
+    expect(p.isOn("enunciated")).toBe(true);
+    expect(localStorage.getItem("handsFreePassesOff")).toBe("natural,english");
   });
 });

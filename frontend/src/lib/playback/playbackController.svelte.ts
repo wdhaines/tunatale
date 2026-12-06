@@ -34,6 +34,16 @@ export const HANDS_FREE_SEQUENCE = [
 // is the one EN step, and ▶ from any of them hands off to the next lesson.
 // A Map, not an object literal: an object would answer `constructor` and
 // `__proto__` from Object.prototype.
+// The passes hands-free may skip (tunatale-i3ds, the owner's call 2026-12-05):
+// Natural, Enunciated (every Speed level is the one slow_speed track) and
+// English. Key phrases and the affix drill always play — 9 of 17 Cebuano
+// lessons are drill-only, and a switchable drill would leave them empty.
+export const SKIPPABLE_PASSES = [
+  "natural_speed",
+  "slow_speed",
+  "translated",
+] as const satisfies readonly SectionType[];
+
 const SEQUENCE_STEP: ReadonlyMap<string, number> = new Map([
   ["key_phrases", 0],
   ["natural_speed", 1],
@@ -96,6 +106,12 @@ export interface PlaybackController {
   setRate(rate: number): void;
   setEnunciationRate(rate: number): void;
   setHandsFree(v: boolean): void;
+  /**
+   * The passes hands-free steps over (auto-advance, Section ▶/◀, the Repeat
+   * loop). Read when the controller advances, so a change never interrupts the
+   * pass that is playing. Anything outside SKIPPABLE_PASSES is ignored.
+   */
+  setSkippedPasses(passes: readonly SectionType[]): void;
   setRepeatLesson(v: boolean): void;
   destroy(): void;
 }
@@ -243,6 +259,8 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   let rate = $state(1);
   let enunciationRate = 1;
   let handsFree = $state(false);
+  // Plain, not $state: nothing renders from it, it is only read on an advance.
+  let skippedPasses: ReadonlySet<SectionType> = new Set();
   // Repeat lesson: where a hands-free run would complete, loop back to this
   // lesson's first pass instead (see the `ended` listener). Inert while
   // hands-free is off.
@@ -762,9 +780,7 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   function prevSectionAction(): void {
     cancelRepeatLatch("prevSectionAction");
     const step = SEQUENCE_STEP.get(activeSectionType!)!;
-    const prev = HANDS_FREE_SEQUENCE.slice(0, step).findLast((t) =>
-      audioSections.some((s) => s.section_type === t),
-    );
+    const prev = HANDS_FREE_SEQUENCE.slice(0, step).findLast(passIsPlayable);
     if (prev === undefined) {
       doSeek(0);
       return;
@@ -1007,9 +1023,14 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   // `idx` is the current position in HANDS_FREE_SEQUENCE, resolved by the
   // caller through SEQUENCE_STEP (every English variant is the EN step).
   function nextPassAfter(idx: number): SectionType | undefined {
-    return HANDS_FREE_SEQUENCE.slice(idx + 1).find((t) =>
-      audioSections.some((s) => s.section_type === t),
-    );
+    return HANDS_FREE_SEQUENCE.slice(idx + 1).find(passIsPlayable);
+  }
+
+  // A pass of the sequence this lesson has and the learner has not turned off.
+  // A skipped pass picked by hand still plays (selectTrack does not ask); only
+  // the sequence's own moves step over it.
+  function passIsPlayable(t: SectionType): boolean {
+    return !skippedPasses.has(t) && audioSections.some((s) => s.section_type === t);
   }
 
   function advanceHandsFreePass(idx: number): void {
@@ -1032,7 +1053,7 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   // selectTrack no-ops on a missing section. Returns false when the lesson has
   // no pass at all, so the caller falls through to the plain end-of-track state.
   function restartHandsFreeSequence(): boolean {
-    const first = HANDS_FREE_SEQUENCE.find((t) => audioSections.some((s) => s.section_type === t));
+    const first = HANDS_FREE_SEQUENCE.find(passIsPlayable);
     if (first === undefined) return false;
     selectTrack(first, null, true);
     startPlay("repeat");
@@ -1157,6 +1178,11 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     },
     setRepeatLesson(v: boolean) {
       repeatLesson = v;
+    },
+    setSkippedPasses(passes: readonly SectionType[]) {
+      skippedPasses = new Set(
+        passes.filter((p) => (SKIPPABLE_PASSES as readonly SectionType[]).includes(p)),
+      );
     },
     destroy() {
       destroyed = true;

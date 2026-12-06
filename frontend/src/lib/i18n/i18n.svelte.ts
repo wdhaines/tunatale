@@ -1,4 +1,6 @@
 import { en } from "./en";
+import { recordSwitched } from "./labelReveal";
+import { NEVER_SWITCH } from "./neverSwitch";
 
 export type MessageKey = keyof typeof en;
 export type PluralMessage = {
@@ -59,15 +61,19 @@ export function setTranslateObserver(fn: TranslateObserver | null): void {
 export function t(key: MessageKey, params?: Params): string {
   const resolved = resolve(key);
   const out = resolved === undefined ? key : format(resolved.message, resolved.lang, params);
+  // A target-language label remembers its English for the long-press reveal.
+  if (resolved !== undefined && resolved.lang !== "en" && Object.hasOwn(en, key))
+    recordSwitched(out, format(en[key], "en", params));
   (globalThis as ObserverSlot)[OBSERVER]?.(key, out);
   return out;
 }
 
-// The target entry only when the catalog has the key AND it is switched;
-// otherwise English, tagged "en" so its plural rule is English's.
+// The target entry only when the catalog has the key AND it is switched AND it
+// is not a never-switch key; otherwise English, tagged "en" so its plural rule
+// is English's.
 function resolve(key: MessageKey): { message: Message; lang: string } | undefined {
   const catalog = catalogs[locale];
-  const isSwitched = switched === "all" || switched.has(key);
+  const isSwitched = !NEVER_SWITCH.has(key) && (switched === "all" || switched.has(key));
   if (isSwitched && catalog && Object.hasOwn(catalog, key))
     return { message: catalog[key]!, lang: locale };
   if (Object.hasOwn(en, key)) return { message: en[key], lang: "en" };

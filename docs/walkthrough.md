@@ -169,6 +169,7 @@ The Sync button (`POST /api/anki/peer-sync`) brackets one reconcile between two 
 
 - **Pull leg.** Brings down what the learner did on their phone and desktop.
 - **Reconcile.** `run_full_sync` runs the one sequence of phases, in order:
+  - bring in today's few UI-label cards, the words a language's labels need before they can switch to it (Cebuano; 3 a study day, `app/srs/ui_cards.py`);
   - mint TT-created cards into the language's deck;
   - push TT's grades as revlog rows;
   - pull Anki's scheduling verbatim;
@@ -495,7 +496,7 @@ print(textwrap.fill(', '.join(names), 100))
 ```
 
 ```output
-58 LanguageConfig fields:
+59 LanguageConfig fields:
 language, preprocessor_factory, deck_id, mint_deck_id, notetype_profiles, vocab_notetype, l2_scorer,
 lemmatizer_type, syllabifier_fn, morphology_profile, slow_word_fn, story_text_normalizer,
 definite_form_fn, lemma_plausible_fn, multiword_traps_fn, variant_separator, spelling_key_fn,
@@ -503,10 +504,10 @@ variant_pairs_fn, spelling_pairs_fn, same_meaning_fn, dictionary_fields_fn, shor
 dictionary_gloss_fn, parts_fn, card_word_stress_fn, card_word_final_stop_fn, chart_link_fn,
 chart_card_html_fn, prefix_fn, infinitive_marker, verb_headword_fn, gender_articles, noun_gender_fn,
 style_notes, function_words_path, numbers_path, spatial_path, pronouns_path, verb_chart_path,
-calendar_path, ui_catalog_path, breakdown_spans_fn, alignment, take_check, planner_example,
-wordfreq_lang, frequency_table_path, a1_morphology, lexicon_factory, phoneme_planner_factory,
-ipa_read_in_voice_locale, ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines,
-ipa_for_card_words, phrase_match_exact_form, lemma_table_path, built_data
+calendar_path, ui_catalog_path, ui_cards_path, breakdown_spans_fn, alignment, take_check,
+planner_example, wordfreq_lang, frequency_table_path, a1_morphology, lexicon_factory,
+phoneme_planner_factory, ipa_read_in_voice_locale, ipa_for_drill_phrases, ipa_for_enunciated_lines,
+ipa_for_natural_lines, ipa_for_card_words, phrase_match_exact_form, lemma_table_path, built_data
 ```
 
 The nine fields added since the 2026-10-01 edition are all Cebuano's, and all are about a dictionary or a voice: `variant_pairs_fn` and `short_form_pairs_fn` (which spellings are one word, §3.9), `dictionary_fields_fn`, `dictionary_gloss_fn` and `parts_fn` (Wolff's dictionary on cards and in the reader, §3.9, §11.10), `take_check` (re-drawing a Gemini take that says a `t` as `p`, §7.3), and three IPA flags, `ipa_for_enunciated_lines`, `ipa_for_natural_lines` and `ipa_for_card_words`, that send a whole line or card word to the voice with its reading.
@@ -544,8 +545,9 @@ ceb Cebuano    locale=ceb-PH  lemmatizer=table  style=True
       dictionary_fields_fn, short_form_pairs_fn, dictionary_gloss_fn, parts_fn, card_word_stress_fn,
       card_word_final_stop_fn, chart_link_fn, chart_card_html_fn, prefix_fn, function_words_path,
       numbers_path, spatial_path, pronouns_path, verb_chart_path, calendar_path, ui_catalog_path,
-      take_check, frequency_table_path, a1_morphology, phoneme_planner_factory, ipa_for_drill_phrases,
-      ipa_for_enunciated_lines, ipa_for_natural_lines, ipa_for_card_words, lemma_table_path
+      ui_cards_path, take_check, frequency_table_path, a1_morphology, phoneme_planner_factory,
+      ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines, ipa_for_card_words,
+      lemma_table_path
 en  English    locale=en-US  lemmatizer=lowercase  style=False
       (none: gloss language only)
 no  Norwegian  locale=nb-NO  lemmatizer=stanza  style=True
@@ -2929,8 +2931,8 @@ with SRSDatabase(':memory:') as db:
 ```
 
 ```output
-MRO: SRSDatabase > DbCollocationsMixin > DbDirectionsMixin > DbQueueMixin > DbCountsMixin > DbRevlogMixin > DbSyncMixin > DbMediaMixin > DbKvCacheMixin > DbHistogramMixin > DbLemmaCacheMixin > DbListensMixin > DbPendingGradesMixin > DbReviewsMixin > DbIgnoredLemmasMixin > DbSentenceMarksMixin > DbAudioReportsMixin > DbSyncConflictsMixin > SRSDatabaseBase
-tables: anki_state_cache, audio_reports, cloze_sentence_cache, collocation_directions, collocation_tags, collocations, ignored_lemmas, image_query_cache, lemma_analysis_cache, lesson_listens, lesson_reviews, media, pending_listen_grades, sentence_card_marks, sync_conflicts, tt_revlog, violations
+MRO: SRSDatabase > DbCollocationsMixin > DbDirectionsMixin > DbQueueMixin > DbCountsMixin > DbRevlogMixin > DbSyncMixin > DbMediaMixin > DbKvCacheMixin > DbHistogramMixin > DbLemmaCacheMixin > DbListensMixin > DbPendingGradesMixin > DbReviewsMixin > DbIgnoredLemmasMixin > DbSentenceMarksMixin > DbAudioReportsMixin > DbSyncConflictsMixin > DbUiLatchMixin > SRSDatabaseBase
+tables: anki_state_cache, audio_reports, cloze_sentence_cache, collocation_directions, collocation_tags, collocations, ignored_lemmas, image_query_cache, lemma_analysis_cache, lesson_listens, lesson_reviews, media, pending_listen_grades, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
 ```
 
 The package boundary matters more than the mixin split. `app/srs/anki_mirror/__init__.py` states it outright: if the "mirror Anki" strategy were ever dropped, that package and the `test_parity_*` goldens would go together. Each of its modules has exactly one import path (`app.srs.anki_mirror.<name>`); the older `app.srs.*` aliases were deleted so a second path cannot grow back unnoticed.
@@ -3380,7 +3382,7 @@ for n in range(43, 50):
 ```
 
 ```output
-22:CURRENT_VERSION = 54
+22:CURRENT_VERSION = 56
 migrate_v43_to_v44: Record that a word's image search came back empty (``image_unavailable_at``).
 migrate_v44_to_v45: LLM-written cloze sentences, cached per word (``cloze_sentence_cache``).
 migrate_v45_to_v46: Delete media rows whose collocation no longer exists.
@@ -3526,27 +3528,28 @@ sed -n '/^async def run_full_sync/,/^class NoMintNotetypeError/p' backend/app/pl
      2	guid_collisions
      3	recognition_only
      4	orphans
-     5	create_new
-     6	push
-     7	pull
-     8	rotate_drills
-     9	promote
-    10	refresh_col_crt
-    11	refresh_daily_new_cap
-    12	refresh_daily_review_cap
-    13	refresh_desired_retention
-    14	refresh_fsrs_params
-    15	watch_fsrs_preset
-    16	refresh_fsrs_short_term_flag
-    17	refresh_maximum_review_interval
-    18	refresh_review_settings
-    19	refresh_learning_steps
-    20	refresh_load_balancer_enabled
-    21	refresh_new_cards_ignore_review_limit
-    22	refresh_easy_days
-    23	warn_if_multi_deck_preset
-    24	media_refresh
-    25	soak_log
+     5	ui_cards
+     6	create_new
+     7	push
+     8	pull
+     9	rotate_drills
+    10	promote
+    11	refresh_col_crt
+    12	refresh_daily_new_cap
+    13	refresh_daily_review_cap
+    14	refresh_desired_retention
+    15	refresh_fsrs_params
+    16	watch_fsrs_preset
+    17	refresh_fsrs_short_term_flag
+    18	refresh_maximum_review_interval
+    19	refresh_review_settings
+    20	refresh_learning_steps
+    21	refresh_load_balancer_enabled
+    22	refresh_new_cards_ignore_review_limit
+    23	refresh_easy_days
+    24	warn_if_multi_deck_preset
+    25	media_refresh
+    26	soak_log
 ```
 
 Reading it as a story:
@@ -3981,7 +3984,7 @@ print('RESET   :', ', '.join(sorted(u.TRANSFORM_TABLES)))
 ```
 
 ```output
-CLEARED : audio_files, audio_reports, curricula, lesson_listens, lesson_reviews, lessons, pending_listen_grades, review_sessions, sentence_card_marks, sync_conflicts, tt_revlog, violations
+CLEARED : audio_files, audio_reports, curricula, lesson_listens, lesson_reviews, lessons, pending_listen_grades, review_sessions, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
 KEPT    : cloze_sentence_cache, collocation_tags, ignored_lemmas, image_query_cache, lemma_analysis_cache, media, sqlite_sequence
 RESET   : anki_state_cache, collocation_directions, collocations
 ```
@@ -4098,8 +4101,8 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
 ```
 
 ```output
-117 operations
- 10  (untagged)
+118 operations
+ 11  (untagged)
   3  admin
   3  anki
   6  audio
@@ -4274,6 +4277,7 @@ client POST        /api/client-log
 (untag GET         /api/reference
 (untag GET         /api/reference/verb-chart
 (untag GET         /api/ui-catalog
+(untag GET         /api/ui-catalog/switched
 ```
 
 Reading the families:
@@ -4694,6 +4698,9 @@ export function registerCatalog(
 export function t(key: MessageKey, params?: Params): string {
   const resolved = resolve(key);
   const out = resolved === undefined ? key : format(resolved.message, resolved.lang, params);
+  // A target-language label remembers its English for the long-press reveal.
+  if (resolved !== undefined && resolved.lang !== "en" && Object.hasOwn(en, key))
+    recordSwitched(out, format(en[key], "en", params));
   (globalThis as ObserverSlot)[OBSERVER]?.(key, out);
   return out;
 }
@@ -4701,7 +4708,9 @@ export function t(key: MessageKey, params?: Params): string {
 
 The observer slot is a test hook and is unset in production. The UI rot guard (`frontend/tests/ui-strings/`) uses it to record every message `t()` returns during a vitest test, watches the DOM, and fails the test when a visible string still holds a frontend source literal once those messages are removed. A static check (`frontend/tests/ui-strings-static.test.ts`) does the same for Svelte template text and requires `getLocale()` in every `toLocale*String`/`Intl` call. Only the brand is allowlisted (`frontend/tests/ui-strings-allowlist.txt`).
 
-The locale is `$state`, so templates re-render on `setLocale`. Today only `en` is registered; the machinery is groundwork for a UI that switches into the target language, and `MessageKey` (derived from the catalog) makes a misspelled key a compile error.
+The locale is `$state`, so templates re-render on `setLocale`, and `MessageKey` (derived from the catalog) makes a misspelled key a compile error.
+
+**Labels in the target language (tunatale-xqqz.4).** A language with a `ui_catalog.json` shows a label in its own words once the learner knows them. `GET /api/ui-catalog/switched` answers the keys to switch, computed by `app/srs/ui_switch.py` from the catalog's citations: each content word gates on its lemma's word card (a sense card by `disambig_key`, a phrase card by `phrase_cards`, a function word marked `"gates": false` never), and a label switches when every gate's Understand card is in the rail's weeks band or above (`mastery.direction_band`), or reached it before (`ui_word_latch`, cleared when the card is reset to NEW or deleted). The frontend asks again after any request that changes a card (`api.ts::setCardStateChangedHandler`) and when the page is shown again (`i18n/switchedLabels.svelte.ts`). Long-pressing a switched label shows its English and never presses it (`i18n/labelReveal.ts`); `t()` records each target string's English for that. The confirming step of an irreversible action stays English in every language (`i18n/neverSwitch.ts`, which a vitest scan holds to every `confirmDialog` message).
 
 ### 13.8 Toolchain and the coverage gate
 
@@ -5125,7 +5134,7 @@ ls frontend/tests/*.spec.ts | xargs -n1 basename | tr '\n' ' '; echo; grep -n "W
 ```
 
 ```output
-admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts grade-drill-suggestions.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts invite-redeem.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts listen-preview-layout.spec.ts offline-audio.spec.ts phrase-drag.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts 
+admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts grade-drill-suggestions.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts label-reveal.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts listen-preview-layout.spec.ts offline-audio.spec.ts phrase-drag.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts 
 export const WORKER_COUNT = Number(process.env.E2E_WORKERS ?? 2);
 	const port = 8001 + 2 * i;
 	const frontendPort = 5174 + i;

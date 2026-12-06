@@ -210,7 +210,8 @@
      "label": "manga",
      "sense": null,
      "gloss": "optionally placed preceding a noun or adjective to indicate",
-     "form_note": "Wolff: manga is 'always written mga'"
+     "form_note": "Wolff: manga is 'always written mga'",
+     "gates": false
     },
     {
      "form": "pulong",
@@ -401,7 +402,8 @@
      "entry": "ka_2",
      "label": "ka",
      "sense": "1",
-     "gloss": "linker between numeral and noun"
+     "gloss": "linker between numeral and noun",
+     "gates": false
     },
     {
      "form": "bag-ong",
@@ -435,7 +437,8 @@
      "entry": "bása",
      "label": "bása",
      "sense": "1",
-     "gloss": "read"
+     "gloss": "read",
+     "disambig_key": "read"
     }
    ]
   },
@@ -478,7 +481,8 @@
      "label": "manga",
      "sense": null,
      "gloss": "optionally placed preceding a noun or adjective to indicate",
-     "form_note": "Wolff: manga is 'always written mga'"
+     "form_note": "Wolff: manga is 'always written mga'",
+     "gates": false
     },
     {
      "form": "adlaw",
@@ -502,7 +506,8 @@
      "label": "manga",
      "sense": null,
      "gloss": "optionally placed preceding a noun or adjective to indicate",
-     "form_note": "Wolff: manga is 'always written mga'"
+     "form_note": "Wolff: manga is 'always written mga'",
+     "gates": false
     },
     {
      "form": "semana",
@@ -526,7 +531,8 @@
      "label": "manga",
      "sense": null,
      "gloss": "optionally placed preceding a noun or adjective to indicate",
-     "form_note": "Wolff: manga is 'always written mga'"
+     "form_note": "Wolff: manga is 'always written mga'",
+     "gates": false
     },
     {
      "form": "bulan",
@@ -558,7 +564,8 @@
      "entry": "sa_1",
      "label": "sa",
      "sense": null,
-     "gloss": "indicating grammatical relations"
+     "gloss": "indicating grammatical relations",
+     "gates": false
     },
     {
      "form": "tuig",
@@ -610,7 +617,8 @@
      "label": "manga",
      "sense": null,
      "gloss": "optionally placed preceding a noun or adjective to indicate",
-     "form_note": "Wolff: manga is 'always written mga'"
+     "form_note": "Wolff: manga is 'always written mga'",
+     "gates": false
     },
     {
      "form": "liksiyon",
@@ -634,7 +642,8 @@
      "label": "manga",
      "sense": null,
      "gloss": "optionally placed preceding a noun or adjective to indicate",
-     "form_note": "Wolff: manga is 'always written mga'"
+     "form_note": "Wolff: manga is 'always written mga'",
+     "gates": false
     },
     {
      "form": "kard",
@@ -659,7 +668,8 @@
      "label": "manga",
      "sense": null,
      "gloss": "optionally placed preceding a noun or adjective to indicate",
-     "form_note": "Wolff: manga is 'always written mga'"
+     "form_note": "Wolff: manga is 'always written mga'",
+     "gates": false
     },
     {
      "form": "liksiyon",
@@ -685,7 +695,8 @@
      "entry": "ka_2",
      "label": "ka",
      "sense": "1",
-     "gloss": "linker between numeral and noun"
+     "gloss": "linker between numeral and noun",
+     "gates": false
     },
     {
      "form": "adlaw",
@@ -768,7 +779,8 @@
      "entry": "ka_2",
      "label": "ka",
      "sense": "1",
-     "gloss": "linker between numeral and noun"
+     "gloss": "linker between numeral and noun",
+     "gates": false
     },
     {
      "form": "bansay",
@@ -929,7 +941,8 @@
      "entry": "ka_2",
      "label": "ka",
      "sense": "1",
-     "gloss": "linker between numeral and noun"
+     "gloss": "linker between numeral and noun",
+     "gates": false
     },
     {
      "form": "adlaw",
@@ -967,7 +980,8 @@
      "label": "manga",
      "sense": null,
      "gloss": "optionally placed preceding a noun or adjective to indicate",
-     "form_note": "Wolff: manga is 'always written mga'"
+     "form_note": "Wolff: manga is 'always written mga'",
+     "gates": false
     },
     {
      "form": "pulong",
@@ -1007,7 +1021,8 @@
      "entry": "ka_2",
      "label": "ka",
      "sense": "1",
-     "gloss": "linker between numeral and noun"
+     "gloss": "linker between numeral and noun",
+     "gates": false
     },
     {
      "form": "grado",
@@ -1033,7 +1048,8 @@
      "entry": "ka_2",
      "label": "ka",
      "sense": "1",
-     "gloss": "linker between numeral and noun"
+     "gloss": "linker between numeral and noun",
+     "gates": false
     },
     {
      "form": "bag-ong",
@@ -1068,7 +1084,8 @@
      "label": "manga",
      "sense": null,
      "gloss": "optionally placed preceding a noun or adjective to indicate",
-     "form_note": "Wolff: manga is 'always written mga'"
+     "form_note": "Wolff: manga is 'always written mga'",
+     "gates": false
     },
     {
      "form": "tudling",
@@ -1094,7 +1111,8 @@
      "entry": "ka_2",
      "label": "ka",
      "sense": "1",
-     "gloss": "linker between numeral and noun"
+     "gloss": "linker between numeral and noun",
+     "gates": false
     },
     {
      "form": "kard",
@@ -1128,7 +1146,8 @@
      "label": "nga",
      "sense": "3",
      "gloss": "between members of a two-headed endocentric construction",
-     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ"
+     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ",
+     "gates": false
     },
     {
      "form": "tudling",
@@ -1161,7 +1180,8 @@
      "label": "nga",
      "sense": "3",
      "gloss": "between members of a two-headed endocentric construction",
-     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ"
+     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ",
+     "gates": false
     },
     {
      "form": "bahin",
@@ -1185,7 +1205,8 @@
      "label": "manga",
      "sense": null,
      "gloss": "optionally placed preceding a noun or adjective to indicate",
-     "form_note": "Wolff: manga is 'always written mga'"
+     "form_note": "Wolff: manga is 'always written mga'",
+     "gates": false
     },
     {
      "form": "pulong",
@@ -1203,7 +1224,8 @@
      "entry": "sa_1",
      "label": "sa",
      "sense": null,
-     "gloss": "indicating grammatical relations"
+     "gloss": "indicating grammatical relations",
+     "gates": false
     },
     {
      "form": "liksiyon",
@@ -1236,7 +1258,8 @@
      "entry": "ang",
      "label": "ang",
      "sense": "1",
-     "gloss": "subject marker"
+     "gloss": "subject marker",
+     "gates": false
     },
     {
      "form": "tanan",
@@ -1306,7 +1329,8 @@
      "entry": "sa_1",
      "label": "sa",
      "sense": null,
-     "gloss": "indicating grammatical relations"
+     "gloss": "indicating grammatical relations",
+     "gates": false
     },
     {
      "form": "liksiyon",
@@ -1338,7 +1362,8 @@
      "entry": "ug",
      "label": "ug",
      "sense": "7",
-     "gloss": "and"
+     "gloss": "and",
+     "gates": false
     },
     {
      "form": "tubag",
@@ -1371,7 +1396,8 @@
      "entry": "ang",
      "label": "ang",
      "sense": "1",
-     "gloss": "subject marker"
+     "gloss": "subject marker",
+     "gates": false
     },
     {
      "form": "Iningles",
@@ -1404,7 +1430,8 @@
      "entry": "ang",
      "label": "ang",
      "sense": "1",
-     "gloss": "subject marker"
+     "gloss": "subject marker",
+     "gates": false
     },
     {
      "form": "kahulogan",
@@ -1452,7 +1479,8 @@
      "label": "nga",
      "sense": "3",
      "gloss": "between members of a two-headed endocentric construction",
-     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ"
+     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ",
+     "gates": false
     },
     {
      "form": "tudling",
@@ -1475,7 +1503,8 @@
      "entry": "human",
      "label": "human",
      "sense": "1",
-     "gloss": "finished, done"
+     "gloss": "finished, done",
+     "disambig_key": "finished, done"
     },
     {
      "form": "na",
@@ -1484,7 +1513,8 @@
      "entry": "na_1",
      "label": "na",
      "sense": "1",
-     "gloss": "now [so-and-so] is the case by now"
+     "gloss": "now [so-and-so] is the case by now",
+     "gates": false
     },
     {
      "form": "karon",
@@ -1542,7 +1572,8 @@
      "entry": "na_1",
      "label": "na",
      "sense": "1",
-     "gloss": "now [so-and-so] is the case by now"
+     "gloss": "now [so-and-so] is the case by now",
+     "gates": false
     },
     {
      "form": "ko",
@@ -1576,7 +1607,8 @@
      "entry": "na_1",
      "label": "na",
      "sense": "1",
-     "gloss": "now [so-and-so] is the case by now"
+     "gloss": "now [so-and-so] is the case by now",
+     "gates": false
     },
     {
      "form": "ko",
@@ -1630,7 +1662,8 @@
      "entry": "sa_1",
      "label": "sa",
      "sense": null,
-     "gloss": "indicating grammatical relations"
+     "gloss": "indicating grammatical relations",
+     "gates": false
     },
     {
      "form": "dili",
@@ -1639,7 +1672,8 @@
      "entry": "dílì",
      "label": "dílì",
      "sense": "1",
-     "gloss": "no, not"
+     "gloss": "no, not",
+     "gates": false
     },
     {
      "form": "pa",
@@ -1649,7 +1683,8 @@
      "label": "pa",
      "sense": "1b2",
      "gloss": "before",
-     "form_note": "pa 1b: after dílì or walà; 1b2 'before'"
+     "form_note": "pa 1b: after dílì or walà; 1b2 'before'",
+     "gates": false
     },
     {
      "form": "ang",
@@ -1658,7 +1693,8 @@
      "entry": "ang",
      "label": "ang",
      "sense": "1",
-     "gloss": "subject marker"
+     "gloss": "subject marker",
+     "gates": false
     },
     {
      "form": "Sunod",
@@ -1677,7 +1713,8 @@
      "label": "nga",
      "sense": "3",
      "gloss": "between members of a two-headed endocentric construction",
-     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ"
+     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ",
+     "gates": false
     },
     {
      "form": "sumbanan",
@@ -1688,6 +1725,9 @@
      "sense": "1",
      "gloss": "model, pattern"
     }
+   ],
+   "phrase_cards": [
+    "sa dili pa"
    ]
   },
   "drillForms.noReviews": {
@@ -1710,7 +1750,8 @@
      "label": "pa",
      "sense": "1b1",
      "gloss": "not yet",
-     "form_note": "pa 1b: after dílì or walà; 1b1 'not yet'"
+     "form_note": "pa 1b: after dílì or walà; 1b1 'not yet'",
+     "gates": false
     }
    ]
   },
@@ -1792,7 +1833,8 @@
      "label": "nga",
      "sense": "3",
      "gloss": "between members of a two-headed endocentric construction",
-     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ"
+     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ",
+     "gates": false
     },
     {
      "form": "tulin",
@@ -1824,7 +1866,8 @@
      "entry": "sa_1",
      "label": "sa",
      "sense": null,
-     "gloss": "indicating grammatical relations"
+     "gloss": "indicating grammatical relations",
+     "gates": false
     },
     {
      "form": "kard",
@@ -1858,7 +1901,8 @@
      "label": "nga",
      "sense": "3",
      "gloss": "between members of a two-headed endocentric construction",
-     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ"
+     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ",
+     "gates": false
     },
     {
      "form": "tudling",
@@ -1884,7 +1928,8 @@
      "entry": "ka_2",
      "label": "ka",
      "sense": "1",
-     "gloss": "linker between numeral and noun"
+     "gloss": "linker between numeral and noun",
+     "gates": false
     },
     {
      "form": "tudling",

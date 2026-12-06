@@ -295,6 +295,51 @@ for (const { width, fourAcross } of [
 	});
 }
 
+// tunatale-i3ds: a pass turned off puts a dot on the Hands-free chip. A dot,
+// not text, because "Repeat · 2/3" truncated to "Repe…" at 360 px: the chip row
+// must stay one line in every mode, and the long-press popover must open inside
+// the glass.
+test("player: the passes dot keeps the chip row on one line at 360px, and the popover fits", async ({
+	page,
+	request,
+}) => {
+	test.skip(!(await backendAvailable(request)), "Backend not available");
+	await page.setViewportSize({ width: 360, height: 800 });
+	await page.addInitScript(() => localStorage.setItem("handsFreePassesOff", "enunciated"));
+	const cid = await curriculumId(request);
+	await stubFullAudio(page);
+	await page.goto(`/c/${cid}`);
+	await page.getByTestId("day-1").click();
+	await page.getByRole("button", { name: "Listen", exact: true }).click();
+
+	const row = page.locator(".player-card .controls-row");
+	const chip = row.locator(".hands-free-toggle");
+	await expect(row.locator(".enunciation-btn")).toBeVisible({ timeout: 15000 });
+	await expect(chip.locator(".passes-dot")).toHaveCount(1);
+
+	const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+	for (let mode = 0; mode < 3; mode++) {
+		const boxes = await chipBoxes(row);
+		expect(boxes, "Speed, English, Captions, Hands-free").toHaveLength(4);
+		expect(new Set(boxes.map((b) => b.y)).size, "the chip row is one line").toBe(1);
+		// No clipping assertion here: on CI's Linux fonts the Speed chip's
+		// "Natural" was cut off at exactly 360px (PR #507's first CI run; the
+		// 2x2 media query starts at 359px). The dot is absolutely positioned and
+		// takes no width, so that is the Speed chip's own, recorded on
+		// tunatale-i3ds; this test is about the dot and the popover.
+		expect(await sideways(), "the document scrolls sideways").toBeLessThanOrEqual(0);
+		await chip.click();
+	}
+
+	await chip.dispatchEvent("contextmenu");
+	const popover = page.getByRole("dialog", { name: "Hands-free plays" });
+	await expect(popover).toBeVisible();
+	const pb = (await popover.boundingBox())!;
+	expect(pb.x, "the popover's left edge").toBeGreaterThanOrEqual(0);
+	expect(pb.x + pb.width, "the popover's right edge").toBeLessThanOrEqual(360);
+	expect(await sideways(), "the open popover scrolls the document sideways").toBeLessThanOrEqual(0);
+});
+
 // The sentence row gained a fifth button, Section ▶ (tunatale-0w2w), in a row
 // that is `flex-wrap: nowrap` on a phone. So the failure is not a wrap, it is an
 // OVERFLOW: the row runs past the card and the last button is cut off or

@@ -226,6 +226,8 @@ register(
         # Every word cites Wolff's dictionary; tests/test_ui_catalog.py checks each
         # citation against the shipped lexicon (tunatale-xqqz.2).
         ui_catalog_path=_DATA / "ui_catalog.json",
+        # The catalog's missing words, released 3 a day by the sync (tunatale-xqqz.4).
+        ui_cards_path=_DATA / "ui_cards.tsv",
         # The Gemini drill voices are told what to say by an instruction rather
         # than by markup, and that instruction needs the fragment's IPA — which
         # is what this factory supplies (tunatale-u8nz.1). It is the FIRST
