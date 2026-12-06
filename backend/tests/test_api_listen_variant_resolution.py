@@ -1,17 +1,8 @@
-"""Fable-authored guardrail tests: listen/queue must resolve variant cards.
+"""Guardrail: the Grade save must resolve variant cards (bd `tunatale-87f`).
 
-Contract file for bd `tunatale-87f` (closed) (resolution-drift
-item). RED against HEAD: the transcript resolves comma-variant imported cards
-('mot, imot' — `transcript.py::_build_variant_index`, registry-driven via
-`get_variant_separator`/`card_surface_variants`), but `/listen` and the
-lesson review-queue resolve through `_resolve_card_for_lemma`, which only
-tries lemma/surface keys → variant cards are never auto-graded and never
-served in "Check your work", while the mastery line shows them due forever
-(live repro 2026-07-18: 'mot, imot' cid=1651, 'gjennom, igjennom' cid=1746).
-
-BP: move to `backend/tests/test_api_listen_variant_resolution.py` at
-activation and implement until green. Do NOT edit these tests — `git diff`
-on this file must be empty at delivery.
+The transcript resolves comma-variant imported cards ('mot, imot'), and the
+save's creation branch must not mint a second card for a word a variant front
+already tracks.
 """
 
 from __future__ import annotations
@@ -71,61 +62,9 @@ def _seed_variant_card_review_due(db) -> None:
     db.update_collocation(item)
 
 
-async def _transcript_resolves_mot(client) -> None:
-    """Premise pin: the transcript's variant index DOES resolve 'mot'.
-
-    If THIS assertion fails the seed shape is wrong — fix the test setup,
-    not the invariant."""
-    resp = await client.get("/api/srs/content/lesson-1/transcript")
-    assert resp.status_code == 200
-    words = [w for line in resp.json()["dialogue_lines"] for w in line["words"]]
-    mot = next(w for w in words if w["surface"].lower() == "mot")
-    assert mot["srs_item_id"] is not None, "transcript variant resolution broke — test premise invalid"
-    assert mot["recognition_state"] == "review"
-
-
 class TestVariantCardResolutionConservation:
-    """One resolver outcome, three surfaces: what the transcript resolves,
-    /listen must grade and the lesson review-queue must serve."""
-
-    async def test_listen_grades_variant_card(self):
-        db = _setup_no_lesson("Han gikk mot huset")
-        _seed_variant_card_review_due(db)
-        db.set_anki_state_cache("daily_new_cap", "0")
-        db.set_anki_state_cache("daily_review_cap", "10")
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await _transcript_resolves_mot(client)
-            resp = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert resp.status_code == 200
-        data = resp.json()
-
-        rec = db.get_collocation("mot, imot").directions[Direction.RECOGNITION]
-        assert rec.reps == 5, "staging does not change FSRS state"
-        assert data["staged"] == 1
-
-    async def test_lesson_review_queue_serves_variant_card(self):
-        """The chain runs through staging now, not around it.
-
-        The review-queue stopped resolving lemmas itself on 2026-07-27 — it
-        serves this lesson's pending rows verbatim — so asserting resolution
-        against a bare GET would be vacuous. Driving a real /listen first keeps
-        the conservation meaningful *and* strengthens it: transcript resolves →
-        /listen stages that same card → the queue serves it.
-        """
-        db = _setup_no_lesson("Han gikk mot huset")
-        _seed_variant_card_review_due(db)
-        db.set_anki_state_cache("daily_new_cap", "0")
-        db.set_anki_state_cache("daily_review_cap", "10")
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await _transcript_resolves_mot(client)
-            listen = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-            assert listen.json()["staged"] == 1, "listen missed the variant card (resolution drift)"
-            resp = await client.get("/api/srs/content/lesson-1/review-queue")
-        assert resp.status_code == 200
-        texts = [i["text"] for i in resp.json().get("queue", [])]
-        assert "mot, imot" in texts, "scoped queue missed the variant card (resolution drift)"
+    """One resolver outcome: the save must not create a card for a word a
+    variant front already tracks."""
 
     async def test_listen_does_not_duplicate_variant_card(self):
         """The untracked-word branch must not create a second card for a word
@@ -136,8 +75,8 @@ class TestVariantCardResolutionConservation:
         db.set_anki_state_cache("daily_review_cap", "10")
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            await client.post("/api/srs/content/lesson-1/grade", json={})
 
         with db._get_conn() as conn:
             n = conn.execute("SELECT COUNT(*) FROM collocations WHERE text = 'mot' OR lemma = 'mot'").fetchone()[0]
-        assert n == 0, "listen created a duplicate card for a variant-tracked word"
+        assert n == 0, "the save created a duplicate card for a variant-tracked word"

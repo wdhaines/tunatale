@@ -36,10 +36,11 @@ from app.models.syntactic_unit import SyntacticUnit
 from app.srs.lemmatizer import TokenAnalysis
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
 from tests._helpers.lemmatizer import StubLemmatizer
+from tests._helpers.listen_plan import plan_view
 
 pytestmark = pytest.mark.anyio
 
-PREVIEW_URL = "/api/srs/content/lesson-no/listen-preview"
+GRADE_URL = "/api/srs/content/lesson-no/grade"
 
 # One line, one word: the surface whose Norwegian lemma stanza truncates.
 SENTENCE = "Snømenn"
@@ -95,11 +96,8 @@ def _setup(monkeypatch, language_no, *, seed_existing: bool):
     return db
 
 
-async def _preview() -> dict:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.get(PREVIEW_URL)
-    assert resp.status_code == 200
-    return resp.json()
+def _preview() -> dict:
+    return plan_view("lesson-no")
 
 
 class TestPreviewKeysOnTheSameLemmaAsCommit:
@@ -107,7 +105,7 @@ class TestPreviewKeysOnTheSameLemmaAsCommit:
         """`snøm` is not a word and no card would ever be keyed on it."""
         _setup(monkeypatch, language_no, seed_existing=False)
 
-        body = await _preview()
+        body = _preview()
 
         assert not any(row["text"] == "snøm" for row in body["candidates"]), (
             f"preview offered the truncated lemma: {body['candidates']}"
@@ -117,7 +115,7 @@ class TestPreviewKeysOnTheSameLemmaAsCommit:
         """With no existing card, the offered headword is the surface as it appeared."""
         _setup(monkeypatch, language_no, seed_existing=False)
 
-        body = await _preview()
+        body = _preview()
 
         creates = [r for r in body["candidates"] if r["kind"] == "create"]
         assert [r["text"] for r in creates] == ["snømenn"]
@@ -134,7 +132,7 @@ class TestPreviewKeysOnTheSameLemmaAsCommit:
         """
         _setup(monkeypatch, language_no, seed_existing=True)
 
-        body = await _preview()
+        body = _preview()
 
         creates = [r for r in body["candidates"] if r["kind"] == "create"]
         assert creates == [], f"an existing card was offered as new: {creates}"
@@ -208,7 +206,7 @@ class TestPreviewFindsACardStoredUnderTheFragment:
         db, card_id = _setup_tired(monkeypatch, language_no, stored_lemma="trø")
         assert db.get_collocation_by_id(card_id)[1].syntactic_unit.lemma == "trø"  # the seed is what it claims
 
-        body = await _preview()
+        body = _preview()
 
         creates = [r for r in body["candidates"] if r["kind"] == "create"]
         assert creates == [], f"a tracked word was offered as a new card: {creates}"
@@ -220,17 +218,17 @@ class TestPreviewFindsACardStoredUnderTheFragment:
         db, card_id = _setup_tired(monkeypatch, language_no, stored_lemma="trø")
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.post("/api/srs/listen", json={"content_id": "lesson-no"})
+            resp = await client.post(GRADE_URL, json={})
 
         assert resp.status_code == 200
-        assert db.count_collocations() == 1, "the listen minted a second card for a tracked word"
+        assert db.count_collocations() == 1, "the save minted a second card for a tracked word"
         assert db.get_collocation_by_id(card_id) is not None
 
     async def test_a_surface_keyed_card_is_still_found(self, monkeypatch, language_no):
         """Regression guard: the row as the commit path writes it today."""
         _db, card_id = _setup_tired(monkeypatch, language_no, stored_lemma="trøtt")
 
-        body = await _preview()
+        body = _preview()
 
         assert [r for r in body["candidates"] if r["kind"] == "create"] == []
         assert [r["text"] for r in body["candidates"] if r["item_id"] == card_id] == ["trøtt"]
@@ -239,7 +237,7 @@ class TestPreviewFindsACardStoredUnderTheFragment:
         """Regression guard: the fallback must not invent a card."""
         _setup_tired(monkeypatch, language_no, stored_lemma=None)
 
-        body = await _preview()
+        body = _preview()
 
         creates = [r for r in body["candidates"] if r["kind"] == "create"]
         assert [r["text"] for r in creates] == ["trøtt"]

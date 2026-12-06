@@ -1200,219 +1200,6 @@ describe("TunaTaleAPI", () => {
       expect(fetch).toHaveBeenCalledWith(`${BASE}/api/srs/new?direction=production&limit=5`);
     });
 
-    it("markAsListened calls POST /api/srs/listen with content_id and empty ratings by default", async () => {
-      vi.stubGlobal(
-        "fetch",
-        vi.fn().mockResolvedValue(
-          mockOk({
-            status: "ok",
-            created: 1,
-            staged: 2,
-            applied: 0,
-            remaining_candidates: 5,
-            listen_count: 4,
-          }),
-        ),
-      );
-
-      const result = await api.markAsListened("lesson-1");
-
-      expect(fetch).toHaveBeenCalledWith(
-        `${BASE}/api/srs/listen`,
-        expect.objectContaining({
-          method: "POST",
-          body: JSON.stringify({
-            content_id: "lesson-1",
-            word_ratings: {},
-            create_ratings: {},
-            kp_ratings: {},
-            confirmed_words: [],
-            confirmed_kps: [],
-          }),
-        }),
-      );
-      expect(result.status).toBe("ok");
-      expect(result.created).toBe(1);
-      expect(result.staged).toBe(2);
-      expect(result.remaining_candidates).toBe(5);
-      expect(result.listen_count).toBe(4);
-    });
-
-    it("markAsListened sends word_ratings and kp_ratings when provided", async () => {
-      vi.stubGlobal(
-        "fetch",
-        vi.fn().mockResolvedValue(
-          mockOk({
-            status: "ok",
-            created: 2,
-            staged: 3,
-            applied: 0,
-            remaining_candidates: 0,
-            listen_count: 6,
-          }),
-        ),
-      );
-
-      await api.markAsListened("lesson-1", {
-        // Tracked words are keyed by COLLOCATION ID, not text (bd tunatale-og4d).
-        wordRatings: { 11: "hard", 22: "easy" },
-        kpRatings: { "na zdravje": "skip" },
-        confirmedWords: [11, 22],
-        confirmedKps: [],
-      });
-
-      expect(fetch).toHaveBeenCalledWith(
-        `${BASE}/api/srs/listen`,
-        expect.objectContaining({
-          body: JSON.stringify({
-            content_id: "lesson-1",
-            word_ratings: { 11: "hard", 22: "easy" },
-            create_ratings: {},
-            kp_ratings: { "na zdravje": "skip" },
-            // The grades the user picked by hand: applied on commit rather
-            // than staged for "Check your work".
-            confirmed_words: [11, 22],
-            confirmed_kps: [],
-          }),
-        }),
-      );
-    });
-
-    it("markAsListened sends over_cap_* only when a row was opted past the cap", async () => {
-      // The two keys are OMITTED when empty rather than always posted, which is
-      // why the two tests above still assert a five-key body. That keeps an
-      // ordinary listen's request byte-identical to what it has always been —
-      // the backend defaults both to [], so an empty list carries no
-      // information. They appear only when the user deliberately graded an
-      // over-budget row, which is the whole point: the request says "this was
-      // asked for" exactly when it was.
-      vi.stubGlobal(
-        "fetch",
-        vi.fn().mockResolvedValue(
-          mockOk({
-            status: "ok",
-            created: 3,
-            staged: 0,
-            applied: 0,
-            remaining_candidates: 0,
-            listen_count: 1,
-          }),
-        ),
-      );
-
-      await api.markAsListened("lesson-1", {
-        wordRatings: { 33: "good" },
-        kpRatings: { "dober dan": "hard" },
-        overCapWords: [33],
-        overCapKps: ["dober dan"],
-      });
-
-      expect(fetch).toHaveBeenCalledWith(
-        `${BASE}/api/srs/listen`,
-        expect.objectContaining({
-          body: JSON.stringify({
-            content_id: "lesson-1",
-            word_ratings: { 33: "good" },
-            create_ratings: {},
-            kp_ratings: { "dober dan": "hard" },
-            confirmed_words: [],
-            confirmed_kps: [],
-            over_cap_words: [33],
-            over_cap_kps: ["dober dan"],
-          }),
-        }),
-      );
-    });
-
-    it("markAsListened names contrast cards only when a row was changed", async () => {
-      // Same rule as over_cap_*: an untouched listen's request stays the
-      // five-key body (the first call below), and the two lists appear only
-      // when the learner turned a card off or took one past the day's limit.
-      vi.stubGlobal(
-        "fetch",
-        vi.fn().mockResolvedValue(
-          mockOk({
-            status: "ok",
-            created: 2,
-            staged: 0,
-            applied: 0,
-            remaining_candidates: 0,
-            listen_count: 1,
-          }),
-        ),
-      );
-      const untouched = {
-        content_id: "drill-1",
-        word_ratings: {},
-        create_ratings: {},
-        kp_ratings: {},
-        confirmed_words: [],
-        confirmed_kps: [],
-      };
-
-      await api.markAsListened("drill-1", { skippedAffixCards: [], overCapAffixCards: [] });
-      await api.markAsListened("drill-1", {
-        skippedAffixCards: ["miuban"],
-        overCapAffixCards: ["miadto"],
-      });
-
-      const bodies = vi
-        .mocked(fetch)
-        .mock.calls.map((call) => JSON.parse((call[1] as RequestInit).body as string));
-      expect(bodies).toEqual([
-        untouched,
-        { ...untouched, skipped_affix_cards: ["miuban"], over_cap_affix_cards: ["miadto"] },
-      ]);
-    });
-
-    it("markAsListened routes an opted-past-the-cap CREATE row to over_cap_creates", async () => {
-      // A create row has no card yet, so it cannot be named by a collocation id
-      // — its card key is the only identity there is (bd tunatale-og4d). This
-      // is the field that keeps it out of `over_cap_words`, whose items are
-      // typed `number[]` precisely so the two populations cannot be confused.
-      vi.stubGlobal(
-        "fetch",
-        vi.fn().mockResolvedValue(
-          mockOk({
-            status: "ok",
-            created: 1,
-            staged: 0,
-            applied: 0,
-            remaining_candidates: 0,
-            listen_count: 1,
-          }),
-        ),
-      );
-
-      await api.markAsListened("lesson-1", {
-        createRatings: { okno: "good" },
-        overCapCreates: ["okno"],
-      });
-
-      expect(fetch).toHaveBeenCalledWith(
-        `${BASE}/api/srs/listen`,
-        expect.objectContaining({
-          body: JSON.stringify({
-            content_id: "lesson-1",
-            word_ratings: {},
-            create_ratings: { okno: "good" },
-            kp_ratings: {},
-            confirmed_words: [],
-            confirmed_kps: [],
-            over_cap_creates: ["okno"],
-          }),
-        }),
-      );
-    });
-
-    it("markAsListened throws on non-ok response", async () => {
-      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockFail()));
-
-      await expect(api.markAsListened("lesson-1")).rejects.toThrow(
-        "POST /api/srs/listen: Internal Server Error",
-      );
-    });
-
     it("getTranscript calls GET /api/srs/content/{id}/transcript", async () => {
       const mockTranscript = {
         lesson_id: "lesson-1",
@@ -1525,39 +1312,11 @@ describe("TunaTaleAPI", () => {
         `${BASE}/api/srs/items/42/direction/recognition/feedback`,
         expect.objectContaining({
           method: "POST",
-          body: JSON.stringify({ rating: "good", lesson_review: false }),
+          body: JSON.stringify({ rating: "good" }),
         }),
       );
       expect(result.new_due_at).toBe("2026-04-25");
       expect(result.new_state).toBe("review");
-    });
-
-    it("submitDrill forwards lesson_review=true for Check-your-work re-grades", async () => {
-      vi.stubGlobal(
-        "fetch",
-        vi.fn().mockResolvedValue(
-          mockOk({
-            status: "ok",
-            direction: "recognition",
-            new_due_at: "2026-05-01",
-            new_state: "relearning",
-          }),
-        ),
-      );
-
-      await api.submitDrill(9, "recognition", "again", 1200, true);
-
-      expect(fetch).toHaveBeenCalledWith(
-        `${BASE}/api/srs/items/9/direction/recognition/feedback`,
-        expect.objectContaining({
-          method: "POST",
-          body: JSON.stringify({
-            rating: "again",
-            time_ms: 1200,
-            lesson_review: true,
-          }),
-        }),
-      );
     });
 
     it("undoGrade calls POST /api/srs/items/:id/direction/:dir/undo", async () => {
@@ -1597,7 +1356,7 @@ describe("TunaTaleAPI", () => {
         `${BASE}/api/srs/items/7/direction/production/feedback`,
         expect.objectContaining({
           method: "POST",
-          body: JSON.stringify({ rating: "easy", lesson_review: false }),
+          body: JSON.stringify({ rating: "easy" }),
         }),
       );
       expect(result.new_due_at).toBe("2026-04-30");
@@ -2606,45 +2365,6 @@ describe("TunaTaleAPI", () => {
       );
     });
   });
-
-  describe("fetchLessonReviewQueue", () => {
-    it("GETs /api/srs/content/{id}/review-queue and returns queue", async () => {
-      const queue = [{ id: 1, text: "foo", direction: "recognition" }];
-      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk({ queue })));
-
-      const result = await api.fetchLessonReviewQueue("lesson-1");
-
-      expect(fetch).toHaveBeenCalledWith(`${BASE}/api/srs/content/lesson-1/review-queue`);
-      expect(result).toEqual({ queue });
-    });
-
-    it("throws on non-ok response", async () => {
-      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockFail("Not Found")));
-      await expect(api.fetchLessonReviewQueue("missing")).rejects.toThrow(
-        "GET /api/srs/content/missing/review-queue: Not Found",
-      );
-    });
-  });
-
-  describe("markLessonReviewed", () => {
-    it("POSTs /api/srs/content/{id}/reviewed and returns ok", async () => {
-      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk({ ok: true })));
-
-      const result = await api.markLessonReviewed("lesson-1");
-
-      expect(fetch).toHaveBeenCalledWith(`${BASE}/api/srs/content/lesson-1/reviewed`, {
-        method: "POST",
-      });
-      expect(result).toEqual({ ok: true });
-    });
-
-    it("throws on non-ok response", async () => {
-      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockFail("Not Found")));
-      await expect(api.markLessonReviewed("missing")).rejects.toThrow(
-        "POST /api/srs/content/missing/reviewed: Not Found",
-      );
-    });
-  });
 });
 
 describe("TunaTaleAPI language header", () => {
@@ -3044,39 +2764,6 @@ describe("image methods", () => {
     ]);
   });
 
-  it("getListenPreview calls GET /api/srs/content/:id/listen-preview", async () => {
-    const preview = {
-      candidates: [
-        {
-          kind: "create",
-          text: "kava",
-          item_id: null,
-          grade_class: "create",
-          rating: "good",
-          translation: "",
-          progress: null,
-        },
-        {
-          kind: "word",
-          text: "prosim",
-          item_id: 5,
-          grade_class: "learning",
-          rating: "good",
-          translation: "please",
-          progress: 0.3,
-        },
-      ],
-    };
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk(preview)));
-
-    const result = await api.getListenPreview("l1");
-
-    expect(fetch).toHaveBeenCalledWith(`${BASE}/api/srs/content/l1/listen-preview`);
-    expect(result.candidates).toHaveLength(2);
-    expect(result.candidates[0].kind).toBe("create");
-    expect(result.candidates[1].item_id).toBe(5);
-  });
-
   it("getGradePlan sends range_days, and omits it for every row", async () => {
     const plan = { studied: false, listen_count: 0, range_days: 3, cards: [] };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk(plan)));
@@ -3145,22 +2832,6 @@ describe("image methods", () => {
       expect.objectContaining({ method: "POST", body: JSON.stringify({ edits }) }),
     );
     expect(result.created).toBe(1);
-  });
-
-  it("commitPending calls POST /api/srs/content/:id/commit-pending with no body", async () => {
-    const resp = { status: "ok", applied: 3 };
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk(resp)));
-
-    const result = await api.commitPending("l1");
-
-    expect(fetch).toHaveBeenCalledWith(
-      `${BASE}/api/srs/content/l1/commit-pending`,
-      expect.objectContaining({
-        method: "POST",
-      }),
-    );
-    expect(result.status).toBe("ok");
-    expect(result.applied).toBe(3);
   });
 });
 
@@ -3443,7 +3114,6 @@ describe("card-state hook (xqqz.4: labels recompute after a card changes)", () =
     ["submitDrill", (a) => a.submitDrill(1, "recognition", "good")],
     ["undoGrade", (a) => a.undoGrade(1, "recognition")],
     ["saveGrades", (a) => a.saveGrades("c1", {})],
-    ["commitPending", (a) => a.commitPending("l1")],
     ["peerSync", (a) => a.peerSync()],
     ["resetSRSItem", (a) => a.resetSRSItem(1)],
     ["suspendSRSItem", (a) => a.suspendSRSItem(1, true)],

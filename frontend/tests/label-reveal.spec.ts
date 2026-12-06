@@ -47,7 +47,6 @@ async function stub(page: Page): Promise<string[]> {
 						language_code: 'ceb',
 						card_type: 'vocab',
 						direction: 'recognition',
-						pending_rating: null,
 					},
 				],
 			},

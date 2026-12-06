@@ -6,7 +6,6 @@ import { classifyLiterals, type Inventory } from "./inventory";
 const inv: Inventory = {
   multi: [
     { text: "d late", loc: "grade.ts:52" },
-    { text: "Mark as Listened", loc: "ListenActions.svelte:43" },
   ],
   single: [{ text: "Understand", loc: "MasteryLine.svelte:49" }],
   skeletons: [{ parts: [null, " new · ", null, " learning · ", null, " review"], loc: "QueueStatsWidget.svelte:6" }],
@@ -34,8 +33,6 @@ describe("classifier", () => {
 
   it("removes t() outputs on letter boundaries only", () => {
     // The message "Listen" must not eat the front of "Listened".
-    expect(rule("Mark as Listened", ["Listen"])).toBe("multi");
-    expect(rule("Mark as Listened", ["Mark as Listened"])).toBeNull();
     expect(rule("Understand", ["Understand"])).toBeNull();
   });
 

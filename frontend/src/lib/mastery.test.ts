@@ -447,9 +447,9 @@ describe("lessonMastery", () => {
   });
 
   describe("well-known words count as known", () => {
-    // A card scheduled past the listen horizon is one the preview has stopped
+    // A card scheduled past the listen horizon is one the listen flow has stopped
     // asking about. Counting it as "review" made the metrics disagree with what
-    // the listen flow actually treats as finished — and since SRSState.KNOWN
+    // the lesson treats as finished — and since SRSState.KNOWN
     // does not survive a sync, the known bucket read 0 forever.
     it("buckets a well-known review word as known, not review", () => {
       const t = makeTranscript([

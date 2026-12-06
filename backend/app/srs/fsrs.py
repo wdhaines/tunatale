@@ -1744,7 +1744,8 @@ def build_revlog_row(
     review-ahead kind).
 
     *budget_neutral* marks a lesson "Check your work" re-grade of a card the
-    listen already reviewed today: the row replays through FSRS and syncs
+    listen already reviewed today (no caller passes it since Check your work
+    retired in tunatale-5i1p.16): the row replays through FSRS and syncs
     normally, but ``count_reviews_completed_today`` excludes it so the daily
     review budget is not charged twice for the same card.
     """

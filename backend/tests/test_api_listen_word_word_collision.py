@@ -44,17 +44,13 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from httpx import ASGITransport, AsyncClient
-
 from app.main import app
 from app.models.lesson import Lesson, Phrase, Section, SectionType
 from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import BackField, SyntacticUnit
 from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-
-PREVIEW_URL = "/api/srs/content/lesson-1/listen-preview"
-LISTEN_URL = "/api/srs/listen"
+from tests._helpers.listen_plan import plan_view
 
 
 def _noun_inflections(*forms: str) -> str:
@@ -117,14 +113,6 @@ def _id_of(db, text: str) -> int:
         return conn.execute("SELECT id FROM collocations WHERE text = ?", (text,)).fetchone()[0]
 
 
-def _pending_rows(db, content_id: str = "lesson-1") -> list[tuple]:
-    with db._get_conn() as conn:
-        return conn.execute(
-            "SELECT collocation_id, direction, rating FROM pending_listen_grades WHERE lesson_id = ?",
-            (content_id,),
-        ).fetchall()
-
-
 def _caps(db, *, new_cap: int = 0, review_cap: int = 10) -> None:
     db.set_anki_state_cache("daily_new_cap", str(new_cap))
     db.set_anki_state_cache("daily_review_cap", str(review_cap))
@@ -144,11 +132,9 @@ class TestTwoSurfacesOfOneCardProduceOneRow:
         _caps(db)
         card_id = _id_of(db, "mappe")
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
-        assert resp.status_code == 200
+        candidates = plan_view("lesson-1")["candidates"]
 
-        rows = [c for c in resp.json()["candidates"] if c["item_id"] == card_id]
+        rows = [c for c in candidates if c["item_id"] == card_id]
         assert len(rows) == 1, f"one card produced {len(rows)} preview rows: {[r['text'] for r in rows]}"
 
     async def test_no_candidate_id_is_duplicated(self):
@@ -162,41 +148,10 @@ class TestTwoSurfacesOfOneCardProduceOneRow:
         _seed_review_card(db, "mappe", "folder", _noun_inflections("mappe", "mappen"))
         _caps(db)
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
-        ids = [c["item_id"] for c in resp.json()["candidates"] if c["item_id"] is not None]
+        candidates = plan_view("lesson-1")["candidates"]
+
+        ids = [c["item_id"] for c in candidates if c["item_id"] is not None]
         assert len(ids) == len(set(ids)), f"duplicated item_ids in preview: {sorted(ids)}"
-
-    async def test_confirming_the_card_stages_no_pending_grade_for_its_twin(self):
-        """The half that loses data: a card graded for real, then re-asked.
-
-        The user confirms the row they were shown. If a second key for the same
-        card survives into the commit, it is auto-rated and staged — and "Check
-        your work" asks for a card whose ``last_review`` is already today.
-        """
-        db = _setup_no_lesson(BOTH_SURFACES)
-        _seed_review_card(db, "mappe", "folder", _noun_inflections("mappe", "mappen"))
-        _caps(db)
-        card_id = _id_of(db, "mappe")
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            preview = await client.get(PREVIEW_URL)
-            row = next(c for c in preview.json()["candidates"] if c["item_id"] == card_id)
-            resp = await client.post(
-                LISTEN_URL,
-                json={
-                    "content_id": "lesson-1",
-                    # Keyed by the card's id, not its text — the whole point of
-                    # the protocol half of this fix. `row["text"]` is whichever
-                    # surface won the tie-break and is NOT an identity.
-                    "word_ratings": {str(row["item_id"]): "good"},
-                    "confirmed_words": [row["item_id"]],
-                },
-            )
-        assert resp.status_code == 200
-
-        staged = [r for r in _pending_rows(db) if r[0] == card_id]
-        assert staged == [], f"a confirmed card was also staged into the pending bucket: {staged}"
 
 
 class TestTheSurvivingRowIsNamedWithARealWord:
@@ -223,10 +178,9 @@ class TestTheSurvivingRowIsNamedWithARealWord:
         _caps(db)
         card_id = _id_of(db, "mappe")
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
+        candidates = plan_view("lesson-1")["candidates"]
 
-        rows = [c for c in resp.json()["candidates"] if c["item_id"] == card_id]
+        rows = [c for c in candidates if c["item_id"] == card_id]
         assert len(rows) == 1, f"one card produced {len(rows)} rows: {[r['text'] for r in rows]}"
         assert rows[0]["text"] == "mappe", (
             f"the surviving row is named {rows[0]['text']!r}, the inflected surface — "

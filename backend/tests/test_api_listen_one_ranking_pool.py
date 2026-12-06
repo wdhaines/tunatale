@@ -52,9 +52,9 @@ from app.main import app
 from app.models.lesson import Lesson, Phrase, Section, SectionType
 from app.models.syntactic_unit import SyntacticUnit
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
+from tests._helpers.listen_plan import plan_view
 
-PREVIEW_URL = "/api/srs/content/lesson-1/listen-preview"
-LISTEN_URL = "/api/srs/listen"
+GRADE_URL = "/api/srs/content/lesson-1/grade"
 
 # ── The interleaving fixture ─────────────────────────────────────────────
 #
@@ -125,16 +125,9 @@ def _set_new_cap(db, cap: int) -> None:
     db.set_anki_state_cache("daily_new_cap", str(cap))
 
 
-async def _preview() -> dict:
+async def _post_grade(payload: dict) -> dict:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.get(PREVIEW_URL)
-    assert resp.status_code == 200
-    return resp.json()
-
-
-async def _post_listen(payload: dict) -> dict:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.post(LISTEN_URL, json=payload)
+        resp = await client.post(GRADE_URL, json=payload)
     assert resp.status_code == 200
     return resp.json()
 
@@ -152,14 +145,6 @@ def _created(db, lemmas: list[str]) -> set[str]:
     return {lem for lem in lemmas if db.get_collocation_by_lemma(lem) is not None}
 
 
-def _pending_texts(db) -> set[str]:
-    with db._get_conn() as conn:
-        rows = conn.execute(
-            "SELECT c.text FROM pending_listen_grades p JOIN collocations c ON c.id = p.collocation_id"
-        ).fetchall()
-    return {r[0] for r in rows}
-
-
 def _new_state_fixture(cap: int):
     """The interleaving fixture: two creates and two charged NEW-state rows."""
     db = _setup()
@@ -167,161 +152,6 @@ def _new_state_fixture(cap: int):
     for w in _NEW_STATE:
         _seed_new_state(db, w)
     return db
-
-
-# ── The fixture's premise ────────────────────────────────────────────────
-
-
-class TestTheInterleavingPremiseHolds:
-    def test_the_four_lemmas_alternate_kind_down_the_ranking(self):
-        """Guard on the fixture, not the feature.
-
-        If a wordfreq data update moves these words, this fails FIRST and names
-        the cause instead of the ranking assertions failing with a confusing
-        diff. Deliberately measured, not hardcoded.
-        """
-        from wordfreq import zipf_frequency
-
-        z = {w: zipf_frequency(w, "sl") for w in _ALL}
-
-        assert sorted(_ALL, key=lambda w: -z[w]) == _BY_ZIPF, z
-        # The interleave is the whole point: kinds must alternate, or a
-        # separate-budget implementation could still pass.
-        kinds = ["create" if w in _CREATES else "new" for w in _BY_ZIPF]
-        assert kinds == ["create", "new", "create", "new"], kinds
-
-
-# ── Unit: the allocator ──────────────────────────────────────────────────
-
-
-class TestAllocateIntroPool:
-    """`_allocate_intro_pool` replaces `_allocate_new_state_budget`.
-
-    Signature: ``(new_state_rows, creation_lemmas, budget, *, zipf, occurrences)``
-    where each ``new_state_rows`` entry is
-    ``(payload, created_today, text, is_key_phrase)``.
-    Returns ``(live_new, tail_new, ranked_creates, live_creates)``.
-    """
-
-    def _call(self, rows, lemmas, budget, *, zipf=None, occurrences=None):
-        from app.api.srs import _allocate_intro_pool
-
-        return _allocate_intro_pool(
-            rows, lemmas, budget, zipf=zipf, occurrences=occurrences if occurrences is not None else {}
-        )
-
-    def test_one_pool_ranks_both_kinds_together(self):
-        """The headline. A create ranked above a NEW-state row takes the slot."""
-        zipf = {"common_create": 6.0, "rare_new": 2.0}.__getitem__
-        rows = [("NEW_ROW", False, "rare_new", False)]
-
-        live_new, tail_new, ranked, live_creates = self._call(rows, ["common_create"], 1, zipf=zipf)
-
-        assert live_creates == ["common_create"], "the commoner create must win the only slot"
-        assert live_new == []
-        assert tail_new == ["NEW_ROW"]
-        assert ranked == ["common_create"]
-
-    def test_a_commoner_new_state_row_still_beats_a_rarer_create(self):
-        """The mirror of the headline — the pool is symmetric, not create-biased."""
-        zipf = {"common_new": 6.0, "rare_create": 2.0}.__getitem__
-        rows = [("NEW_ROW", False, "common_new", False)]
-
-        live_new, tail_new, ranked, live_creates = self._call(rows, ["rare_create"], 1, zipf=zipf)
-
-        assert live_new == ["NEW_ROW"]
-        assert tail_new == []
-        assert live_creates == []
-        assert ranked == ["rare_create"], "the tail create is still disclosed, just not live"
-
-    def test_free_rows_cost_nothing_and_stay_live_at_zero_budget(self):
-        """ "Created today is free" survives the rewrite. A free row holds a slot
-        already counted by count_new_created_today; charging it double-counts."""
-        zipf = {"free_word": 0.0, "hot_create": 9.0}.__getitem__
-        rows = [("FREE", True, "free_word", False)]
-
-        live_new, tail_new, _ranked, live_creates = self._call(rows, ["hot_create"], 0, zipf=zipf)
-
-        assert live_new == ["FREE"], "a free row is live even at zero budget"
-        assert tail_new == []
-        assert live_creates == [], "and it did not consume the (empty) budget either"
-
-    def test_free_rows_do_not_displace_charged_rows_from_the_budget(self):
-        """A free row is live *in addition to* the budget, not out of it."""
-        zipf = {"free_word": 1.0, "charged_word": 2.0, "lem": 3.0}.__getitem__
-        rows = [("FREE", True, "free_word", False), ("CHARGED", False, "charged_word", False)]
-
-        live_new, tail_new, _ranked, live_creates = self._call(rows, ["lem"], 2, zipf=zipf)
-
-        assert set(live_new) == {"FREE", "CHARGED"}
-        assert tail_new == []
-        assert live_creates == ["lem"], "budget 2 covers the create and the charged row"
-
-    def test_key_phrases_are_charged_but_never_frequency_ranked(self):
-        """A phrase is OOV (zipf 0.0); ranking it in the pool would sink every
-        key phrase below every word and stop them being introduced at all."""
-        zipf = {"dober dan": 0.0, "hot": 9.0}.__getitem__
-        rows = [("KP", False, "dober dan", True)]
-
-        live_new, tail_new, _ranked, live_creates = self._call(rows, ["hot"], 1, zipf=zipf)
-
-        assert live_new == ["KP"], "the key phrase leads the charged order despite zipf 0.0"
-        assert tail_new == []
-        assert live_creates == []
-
-    def test_key_phrases_still_overflow_into_the_tail(self):
-        """Leading the order is not an unbudgeted path — they overflow like
-        anything else."""
-        zipf = {"a": 0.0, "b": 0.0}.__getitem__
-        rows = [("KP1", False, "a", True), ("KP2", False, "b", True)]
-
-        live_new, tail_new, _ranked, _live_creates = self._call(rows, [], 1, zipf=zipf)
-
-        assert live_new == ["KP1"]
-        assert tail_new == ["KP2"]
-
-    def test_occurrence_breaks_a_frequency_tie_across_kinds(self):
-        zipf = {"n": 4.0, "c": 4.0}.__getitem__
-        rows = [("NEW_ROW", False, "n", False)]
-
-        live_new, _tail, _ranked, live_creates = self._call(rows, ["c"], 1, zipf=zipf, occurrences={"n": 1, "c": 5})
-
-        assert live_creates == ["c"], "equal zipf → the more repeated lemma wins"
-        assert live_new == []
-
-    def test_zipf_none_falls_back_to_occurrence_across_both_kinds(self):
-        """The fallback arm for a language with no `wordfreq_lang`. It must rank
-        the SAME single pool, not revert to the old two-budget split."""
-        rows = [("NEW_ROW", False, "n", False)]
-
-        live_new, tail_new, _ranked, live_creates = self._call(rows, ["c"], 1, zipf=None, occurrences={"n": 1, "c": 5})
-
-        assert live_creates == ["c"]
-        assert live_new == []
-        assert tail_new == ["NEW_ROW"]
-
-    def test_every_create_is_disclosed_in_rank_order_live_or_not(self):
-        """`ranked_creates` is the full disclosure list the tail is drawn from."""
-        zipf = {"a": 1.0, "b": 5.0, "c": 3.0}.__getitem__
-
-        _live_new, _tail_new, ranked, live_creates = self._call([], ["a", "b", "c"], 1, zipf=zipf)
-
-        assert ranked == ["b", "c", "a"]
-        assert live_creates == ["b"]
-
-    def test_empty_inputs(self):
-        assert self._call([], [], 3) == ([], [], [], [])
-
-    def test_zero_budget_sends_every_charged_row_to_the_tail(self):
-        zipf = {"n": 5.0, "c": 6.0}.__getitem__
-        rows = [("NEW_ROW", False, "n", False)]
-
-        live_new, tail_new, ranked, live_creates = self._call(rows, ["c"], 0, zipf=zipf)
-
-        assert live_new == []
-        assert tail_new == ["NEW_ROW"]
-        assert live_creates == []
-        assert ranked == ["c"], "a zero budget still discloses the tail"
 
 
 # ── API: both call sites, against real wordfreq ──────────────────────────
@@ -338,12 +168,11 @@ class TestOnePoolAtTheApi:
         """
         db = _new_state_fixture(cap=1)
 
-        preview = await _preview()
+        preview = plan_view("lesson-1")
 
         assert _live_texts(preview) == {"delo"}
-        await _post_listen({"content_id": "lesson-1"})
+        await _post_grade({})
         assert _created(db, _CREATES) == {"delo"}
-        assert _pending_texts(db) == set(), "no NEW-state row was live, so none was staged"
 
     async def test_both_kinds_appear_above_the_cut(self):
         """The mirror risk: one pool must not starve NEW-state rows either.
@@ -354,40 +183,38 @@ class TestOnePoolAtTheApi:
         """
         db = _new_state_fixture(cap=2)
 
-        preview = await _preview()
+        preview = plan_view("lesson-1")
         live = _live_texts(preview)
 
         assert live == {"delo", "voda"}
         assert live & set(_CREATES), "creates starved"
         assert live & set(_NEW_STATE), "NEW-state rows starved"
 
-        await _post_listen({"content_id": "lesson-1"})
+        await _post_grade({})
         assert _created(db, _CREATES) == {"delo"}
-        assert _pending_texts(db) == {"voda"}
 
     async def test_preview_and_commit_agree_across_both_kinds(self):
         """Preview↔commit parity, the 6a5c718 divergence class.
 
         Asserting the SET the preview promised against what the commit actually
-        did, for both kinds at once — a count-only assertion passes while the
+        did, for the creation half — a count-only assertion passes while the
         two sides rank differently, which is exactly what this guards.
         """
         db = _new_state_fixture(cap=3)
 
-        preview = await _preview()
+        preview = plan_view("lesson-1")
         promised = _live_texts(preview)
         assert promised == {"delo", "voda", "okno"}
 
-        await _post_listen({"content_id": "lesson-1"})
+        await _post_grade({})
 
-        landed = _created(db, _CREATES) | _pending_texts(db)
-        assert landed == promised
+        assert _created(db, _CREATES) == promised & set(_CREATES)
 
     async def test_the_full_tail_is_still_disclosed(self):
         """Every candidate of both kinds is returned; only the flag differs."""
         _db = _new_state_fixture(cap=1)
 
-        preview = await _preview()
+        preview = plan_view("lesson-1")
 
         assert _live_texts(preview) | _tail_texts(preview) == set(_ALL)
         assert _tail_texts(preview) == {"voda", "okno", "riba"}
@@ -403,13 +230,12 @@ class TestOnePoolAtTheApi:
         _set_new_cap(db, 0)
         _seed_new_state(db, "riba", created_days_ago=0)  # created today → free
 
-        preview = await _preview()
+        preview = plan_view("lesson-1")
 
         assert "riba" in _live_texts(preview)
         assert _live_texts(preview) == {"riba"}, "nothing else may be live at zero budget"
 
-        await _post_listen({"content_id": "lesson-1"})
-        assert _pending_texts(db) == {"riba"}
+        await _post_grade({})
         assert _created(db, _CREATES) == set(), "zero budget creates nothing"
 
     async def test_a_new_state_key_phrase_leads_the_pool_despite_being_oov(self):
@@ -421,11 +247,10 @@ class TestOnePoolAtTheApi:
         _set_new_cap(db, 1)
         _seed_new_state(db, "dober dan")
 
-        preview = await _preview()
+        preview = plan_view("lesson-1")
 
         assert _live_texts(preview) == {"dober dan"}
-        await _post_listen({"content_id": "lesson-1"})
-        assert _pending_texts(db) == {"dober dan"}
+        await _post_grade({})
         assert _created(db, _CREATES) == set()
 
 
@@ -436,10 +261,9 @@ class TestSkipAndOptInSurviveTheOnePool:
         (`25f2cab`) — a `break` here would also stop the opt-in test below."""
         db = _new_state_fixture(cap=1)
 
-        await _post_listen({"content_id": "lesson-1", "create_ratings": {"delo": "skip"}})
+        await _post_grade({"declined": [{"kind": "word", "key": "delo"}]})
 
         assert _created(db, _CREATES) == set(), "the slot was consumed, not promoted"
-        assert _pending_texts(db) == set(), "and nothing was promoted into it"
 
     async def test_an_over_cap_opt_in_reaches_a_create_below_the_cut(self):
         """`okno` ranks third; at budget 1 it is deep in the tail. Naming it
@@ -447,6 +271,6 @@ class TestSkipAndOptInSurviveTheOnePool:
         the over-budget rows instead of breaking out at the first one."""
         db = _new_state_fixture(cap=1)
 
-        await _post_listen({"content_id": "lesson-1", "over_cap_creates": ["okno"]})
+        await _post_grade({"over_cap": [{"kind": "word", "key": "okno"}]})
 
         assert "okno" in _created(db, _CREATES)

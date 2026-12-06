@@ -34,9 +34,7 @@ from app.srs.db_kv_cache import DbKvCacheMixin as DbKvCacheMixin
 from app.srs.db_lemma_cache import DbLemmaCacheMixin as DbLemmaCacheMixin
 from app.srs.db_listens import DbListensMixin as DbListensMixin
 from app.srs.db_media import DbMediaMixin as DbMediaMixin
-from app.srs.db_pending_grades import DbPendingGradesMixin as DbPendingGradesMixin
 from app.srs.db_queue import DbQueueMixin as DbQueueMixin
-from app.srs.db_reviews import DbReviewsMixin as DbReviewsMixin
 from app.srs.db_revlog import DbRevlogMixin as DbRevlogMixin
 from app.srs.db_sentence_marks import DbSentenceMarksMixin as DbSentenceMarksMixin
 from app.srs.db_sync import DbSyncMixin as DbSyncMixin
@@ -56,8 +54,6 @@ class SRSDatabase(
     DbHistogramMixin,
     DbLemmaCacheMixin,
     DbListensMixin,
-    DbPendingGradesMixin,
-    DbReviewsMixin,
     DbIgnoredLemmasMixin,
     DbSentenceMarksMixin,
     DbAudioReportsMixin,

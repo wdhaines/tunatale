@@ -60,7 +60,6 @@ async function stub(page: Page, code: string, catalog: Catalog) {
 						language_code: code,
 						card_type: 'vocab',
 						direction: 'recognition',
-						pending_rating: null,
 					},
 				],
 			},

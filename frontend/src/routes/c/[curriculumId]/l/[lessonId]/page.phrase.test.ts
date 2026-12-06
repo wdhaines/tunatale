@@ -36,10 +36,8 @@ import {
   openLessonsOnDialogue,
 } from "./page-test-helpers";
 
-const mockMarkAsListened = vi.mocked(api.markAsListened);
 const mockGetTranscript = vi.mocked(api.getTranscript);
 const mockCreateSRSItem = vi.mocked(api.createSRSItem);
-const mockFetchLessonReviewQueue = vi.mocked(api.fetchLessonReviewQueue);
 
 beforeEach(() => {
   openLessonsOnDialogue();
@@ -56,8 +54,6 @@ beforeEach(() => {
   // Real listenedStore: clear entries + hydration latch so each test starts
   // "never listened" and hydrate()/seedListened() are free to re-fetch.
   listenedStore.reset();
-  mockMarkAsListened.mockReset();
-  mockFetchLessonReviewQueue.mockReset();
   // When load supplies no transcript the component fetches it on mount. Default
   // to a pending promise so null-transcript renders sit in the loading state
   // without injecting content; tests that care override this.

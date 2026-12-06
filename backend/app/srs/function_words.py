@@ -111,7 +111,7 @@ def is_function_word(token: str, language_code: str, *, upos: str | None = None)
     A drawn spatial word (``app.cards.spatial_picture``) or a drawn personal
     pronoun (``app.cards.pronoun_picture``) is never a function word, whatever
     its UPOS: the user decided they are picture cards, not clozes (tunatale-hvj0,
-    tunatale-3rxu). Checked first so every router — ``/listen``, the base-card
+    tunatale-3rxu). Checked first so every router — a Grade Save, the base-card
     add, the mint's fork, the cloze pre-stage — reaches the same answer. The
     pronoun veto is the one a ``PRON`` tag cannot survive: a personal pronoun is
     closed-class by every analyzer, so without it each of these words would be

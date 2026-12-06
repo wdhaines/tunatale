@@ -83,12 +83,7 @@ class TestUiCardsData:
 
     def test_every_card_gates_a_label_that_stays(self):
         catalog = json.loads(get_ui_catalog_path(LANG).read_text(encoding="utf-8"))
-        gates = {
-            gate
-            for key, entry in catalog["messages"].items()
-            if not key.startswith("listenPreview.")  # retiring with Mark as Listened (5i1p.16)
-            for gate in label_gates(entry)
-        }
+        gates = {gate for key, entry in catalog["messages"].items() for gate in label_gates(entry)}
         for card in _cards():
             assert CardKey(card.text.casefold(), card.disambig) in gates, card
 

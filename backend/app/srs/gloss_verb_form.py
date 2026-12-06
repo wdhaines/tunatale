@@ -1,7 +1,7 @@
 """Reduce a verb card's English gloss to its bare dictionary form.
 
 The ``å lyve`` bug: the bulk auto-create-from-lesson path
-(``app.api.srs.mark_lesson_listened``) builds the card front from the lemma —
+(``app.api.srs._create_ranked_words``, then ``mark_lesson_listened``) builds the card front from the lemma —
 ``å lyve`` — but takes the back from ``token_glosses``, which hold the
 *in-context* meaning of the surface ``lyver`` in "Noen lyver" — "Someone is
 lying". The back read "is lying" and contradicted its own front. The click

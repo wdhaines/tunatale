@@ -5,7 +5,7 @@
  * could not scroll back to, drawn like Listen mode's chips: a field label over
  * its current value. "English" cycles the translation text; "Recall" blurs the
  * words due for production. Collapsing the player keeps only Recall, on the
- * row with Mark as Listened.
+ * row with the Grade pill.
  */
 import { describe, it, expect, beforeEach } from "vitest";
 import { render, fireEvent } from "@testing-library/svelte";

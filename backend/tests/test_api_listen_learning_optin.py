@@ -28,17 +28,13 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from httpx import ASGITransport, AsyncClient
-
 from app.main import app
 from app.models.lesson import KeyPhraseInfo, Lesson, Phrase, Section, SectionType
 from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-
-PREVIEW_URL = "/api/srs/content/lesson-1/listen-preview"
-LISTEN_URL = "/api/srs/listen"
+from tests._helpers.listen_plan import plan_view
 
 
 def _setup(phrases: list[str], language_code: str = "sl", key_phrases: list[str] | None = None):
@@ -99,26 +95,8 @@ def _seed_well_known(db, text: str) -> None:
     _seed(db, text, SRSState.REVIEW, days_until_due=200)
 
 
-def _coll_id(db, text: str) -> int:
-    """Collocation id for a tracked row's text — the /listen key domain."""
-    item = db.get_collocation(text)
-    cid = db.get_collocation_id_by_guid(item.guid)
-    assert cid is not None, text
-    return cid
-
-
-async def _get_preview() -> dict:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.get(PREVIEW_URL)
-    assert resp.status_code == 200
-    return resp.json()
-
-
-async def _post_listen(payload: dict) -> dict:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.post(LISTEN_URL, json=payload)
-    assert resp.status_code == 200
-    return resp.json()
+def _get_preview() -> dict:
+    return plan_view("lesson-1")
 
 
 def _row(preview: dict, text: str) -> dict:
@@ -135,7 +113,7 @@ class TestDeferredReasonOnThePreview:
         _seed_learning(db, "alpha")
         _seed_due(db, "beta")
 
-        preview = await _get_preview()
+        preview = _get_preview()
         assert _row(preview, "alpha")["deferred_reason"] == "learning"
         # The row is still VISIBLE and still classified as learning — this is
         # the opt-in answer, not the rejected "return None and drop it" one.
@@ -149,14 +127,14 @@ class TestDeferredReasonOnThePreview:
         db = _setup(["alpha"])
         _seed_relearning(db, "alpha")
 
-        preview = await _get_preview()
+        preview = _get_preview()
         assert _row(preview, "alpha")["deferred_reason"] == "learning"
 
     async def test_well_known_row_is_deferred_as_known(self):
         db = _setup(["alpha"])
         _seed_well_known(db, "alpha")
 
-        preview = await _get_preview()
+        preview = _get_preview()
         assert _row(preview, "alpha")["deferred_reason"] == "known"
 
     async def test_well_known_stays_derivable_from_the_reason(self):
@@ -168,7 +146,7 @@ class TestDeferredReasonOnThePreview:
         _seed_learning(db, "beta")
         _seed_due(db, "gamma")
 
-        preview = await _get_preview()
+        preview = _get_preview()
         for c in preview["candidates"]:
             assert c["well_known"] == (c["deferred_reason"] == "known"), c["text"]
 
@@ -176,88 +154,10 @@ class TestDeferredReasonOnThePreview:
         db = _setup(["alpha banka"])
         _seed_due(db, "alpha")
 
-        preview = await _get_preview()
+        preview = _get_preview()
         assert _row(preview, "alpha")["deferred_reason"] is None
         # banka is untracked → a create row. A create is the most-wanted row in
         # the list; it must never land in a collapsed group.
         create = _row(preview, "banka")
         assert create["kind"] == "create"
         assert create["deferred_reason"] is None
-
-
-class TestLearningCommitParity:
-    """The commit side must agree with the preview: skip by default, stage on
-    an explicit rating. Asserted against the STAGED COUNT, not against another
-    surface — F-5's own lesson is that the badge and the served queue agreed
-    with each other while both were wrong."""
-
-    async def test_learning_word_skipped_by_default(self):
-        db = _setup(["alpha beta"])
-        _seed_learning(db, "alpha")
-        _seed_due(db, "beta")
-
-        result = await _post_listen({"content_id": "lesson-1", "word_ratings": {}})
-        # beta (ordinary due) stages; alpha (learning) does not.
-        assert result["staged"] == 1
-
-    async def test_learning_word_staged_with_an_explicit_rating(self):
-        db = _setup(["alpha beta"])
-        _seed_learning(db, "alpha")
-        _seed_due(db, "beta")
-
-        result = await _post_listen({"content_id": "lesson-1", "word_ratings": {str(_coll_id(db, "alpha")): "good"}})
-        assert result["staged"] == 2
-
-    async def test_an_explicit_skip_is_still_a_skip(self):
-        # The opt-in reads word_ratings for MEMBERSHIP, so a literal "skip"
-        # must not be mistaken for an opt-in and staged as one.
-        db = _setup(["alpha beta"])
-        _seed_learning(db, "alpha")
-        _seed_due(db, "beta")
-
-        result = await _post_listen({"content_id": "lesson-1", "word_ratings": {str(_coll_id(db, "alpha")): "skip"}})
-        assert result["staged"] == 1
-
-
-class TestLearningKeyPhraseCommitParity:
-    """The key-phrase loop carries its own copy of the guard (9af858e)."""
-
-    async def test_learning_kp_skipped_by_default(self):
-        db = _setup(["alpha"], key_phrases=["zdravo"])
-        _seed_due(db, "alpha")
-        _seed_learning(db, "zdravo")
-
-        result = await _post_listen({"content_id": "lesson-1", "word_ratings": {}, "kp_ratings": {}})
-        # Only alpha stages. A learning key phrase is deferred exactly like a
-        # learning word — if this reads 2, the guard went into the word loop
-        # only, which is the divergence the preview cannot see.
-        assert result["staged"] == 1
-
-    async def test_learning_kp_staged_with_an_explicit_rating(self):
-        db = _setup(["alpha"], key_phrases=["zdravo"])
-        _seed_due(db, "alpha")
-        _seed_learning(db, "zdravo")
-
-        result = await _post_listen({"content_id": "lesson-1", "word_ratings": {}, "kp_ratings": {"zdravo": "good"}})
-        assert result["staged"] == 2
-
-
-class TestWellKnownBehaviourIsUnchanged:
-    """Regression guards. The known path is being re-expressed through
-    ``deferred_reason``, not redesigned — these must stay green throughout."""
-
-    async def test_well_known_still_skipped_by_default(self):
-        db = _setup(["alpha beta"])
-        _seed_well_known(db, "alpha")
-        _seed_due(db, "beta")
-
-        result = await _post_listen({"content_id": "lesson-1", "word_ratings": {}})
-        assert result["staged"] == 1
-
-    async def test_well_known_still_staged_with_an_explicit_rating(self):
-        db = _setup(["alpha beta"])
-        _seed_well_known(db, "alpha")
-        _seed_due(db, "beta")
-
-        result = await _post_listen({"content_id": "lesson-1", "word_ratings": {str(_coll_id(db, "alpha")): "good"}})
-        assert result["staged"] == 2

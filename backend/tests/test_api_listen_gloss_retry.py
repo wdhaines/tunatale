@@ -1,15 +1,15 @@
-"""/listen retries a missing gloss, at creation and on every later listen.
+"""The Grade save retries a missing gloss, at creation and on every later save.
 
 bd `tunatale-1wiw`. The generation-time LLM drops words from `dialogue_glosses`
 when glossing a whole dialogue, so a word can reach card creation with no gloss —
-the `ferskt` shape. `/listen` already *detected* this and shipped the card anyway
+the `ferskt` shape. The save already *detected* this and shipped the card anyway
 (`_resolve_gloss_translation` logs *"card created with empty translation"*).
 
 Two dispatch points, and both are needed:
 
   * **at creation** — the word is new, so the background media task already has
     it in hand;
-  * **on a later listen** — the row now EXISTS, so `_resolve_card_for_lemma`
+  * **on a later save** — the row now EXISTS, so `_resolve_card_for_lemma`
     resolves it and the creation branch never runs again. Without this second
     point a single failed retry stranded the card permanently. Chosen over
     parking the card (2026-08-22): an unglossable word stays in the rotation and
@@ -43,7 +43,7 @@ class _FakeLLM:
 
     ``fail_first`` maps a word to how many calls raise before it starts
     succeeding — a 429 / TPD exhaustion that later clears, which is the whole
-    premise of retrying on a later listen.
+    premise of retrying on a later save.
     """
 
     def __init__(self, glosses: dict[str, str] | None = None, *, fail_first: dict[str, int] | None = None) -> None:
@@ -103,9 +103,9 @@ def _setup(phrase_text: str, llm) -> object:
     return db
 
 
-async def _listen(db) -> None:
+async def _save(studied: bool = False) -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+        resp = await client.post("/api/srs/content/lesson-1/grade", json={"studied": studied})
     assert resp.status_code == 200
 
 
@@ -117,15 +117,15 @@ def _translation(db, text: str) -> str:
 class TestReglossAtCreation:
     async def test_a_word_the_generator_failed_to_gloss_gets_one_from_a_targeted_call(self):
         db = _setup("Sporet er helt ferskt", _FakeLLM({"ferskt": "fresh"}))
-        await _listen(db)
+        await _save()
         assert _translation(db, "ferskt") == "fresh", "the created card kept its empty gloss"
 
     async def test_the_sentence_the_word_appeared_in_is_sent_with_it(self):
         """Sense disambiguation is the whole reason a targeted retry beats the
         whole-dialogue gloss that dropped the word."""
         llm = _FakeLLM({"ferskt": "fresh"})
-        db = _setup("Sporet er helt ferskt", llm)
-        await _listen(db)
+        _setup("Sporet er helt ferskt", llm)
+        await _save()
         assert any("Sporet er helt ferskt" in p for p in llm.prompts)
 
     async def test_a_word_the_generator_did_gloss_costs_no_llm_call(self):
@@ -137,20 +137,20 @@ class TestReglossAtCreation:
             text="ferskt", translation="fresh", word_count=1, difficulty=1, source="llm", lemma="ferskt"
         )
         db.add_collocation(unit, language_code="no")
-        await _listen(db)
+        await _save()
         assert not any("ferskt" in p and "meaning" in p.lower() for p in llm.prompts)
 
 
 class TestAFailedRetryIsSurvivable:
     async def test_an_llm_failure_leaves_the_card_unglossed_rather_than_failing_the_listen(self):
         db = _setup("Sporet er helt ferskt", _FakeLLM(fail_first={"ferskt": 99}))
-        await _listen(db)
+        await _save()
         assert _translation(db, "ferskt") == ""
-        assert db.get_collocation("ferskt") is not None, "the listen dropped the card entirely"
+        assert db.get_collocation("ferskt") is not None, "the save dropped the card entirely"
 
     async def test_the_unglossed_card_is_not_linked_to_anki(self):
         db = _setup("Sporet er helt ferskt", _FakeLLM(fail_first={"ferskt": 99}))
-        await _listen(db)
+        await _save()
         assert db.get_collocation("ferskt").anki_note_id is None
 
 
@@ -160,33 +160,33 @@ class TestRetryOnALaterListen:
 
     async def test_a_second_listen_retries_a_card_left_unglossed_by_the_first(self):
         db = _setup("Sporet er helt ferskt", _FakeLLM({"ferskt": "fresh"}, fail_first={"ferskt": 1}))
-        await _listen(db)
-        assert _translation(db, "ferskt") == "", "premise invalid — the first listen glossed it"
+        await _save()
+        assert _translation(db, "ferskt") == "", "premise invalid — the first save glossed it"
 
-        await _listen(db)
+        await _save(studied=True)
 
-        assert _translation(db, "ferskt") == "fresh", "the retry never fired on the second listen"
+        assert _translation(db, "ferskt") == "fresh", "the retry never fired on the second save"
 
     async def test_a_successful_retry_marks_the_card_for_push(self):
         """The card may already be in Anki with an empty back; the new gloss has
         to get there."""
         db = _setup("Sporet er helt ferskt", _FakeLLM({"ferskt": "fresh"}, fail_first={"ferskt": 1}))
-        await _listen(db)
-        await _listen(db)
+        await _save()
+        await _save(studied=True)
 
         guid = db.get_collocation("ferskt").guid
         assert "translation" in db.get_dirty_fields(guid)
 
     async def test_an_already_glossed_card_is_not_retried_on_every_listen(self):
-        """Otherwise every listen of a lesson costs one LLM call per word in it."""
+        """Otherwise every save of a lesson costs one LLM call per word in it."""
         llm = _FakeLLM({"ferskt": "fresh"})
-        db = _setup("Sporet er helt ferskt", llm)
-        await _listen(db)
+        _setup("Sporet er helt ferskt", llm)
+        await _save()
         assert llm.calls_for("ferskt") == 1
 
-        await _listen(db)
+        await _save(studied=True)
 
         # Per-word, not total: the other words in this line stay unglossed (the
         # double only answers for 'ferskt') and are legitimately retried, so a
         # total-call assertion would fail for the wrong reason.
-        assert llm.calls_for("ferskt") == 1, "a glossed card was reglossed on a later listen"
+        assert llm.calls_for("ferskt") == 1, "a glossed card was reglossed on a later save"

@@ -4,7 +4,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { goto, refreshAll } from '$app/navigation';
 	import { api } from '#lib/api.js';
-	import type { LessonAudio, TranscriptData, ListenResponse, PeerSyncResult, DayProgress } from '#lib/api.js';
+	import type { LessonAudio, TranscriptData, PeerSyncResult, DayProgress } from '#lib/api.js';
 	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import { handsFreePref } from '#lib/stores/handsFreePref.svelte.js';
 	import { mediaTrace } from '#lib/mediaTrace.js';
@@ -19,20 +19,17 @@
 	import PagerBand from '#lib/components/PagerBand.svelte';
 	import MasteryLine from '#lib/components/MasteryLine.svelte';
 	import ListenActions from '#lib/components/ListenActions.svelte';
-	import { createListenActions } from '#lib/reading/listenActions.svelte.js';
 	import { pipelineStore } from '#lib/stores/pipeline.svelte.js';
 	import { rateLimitStore } from '#lib/stores/rateLimit.svelte.js';
 	import RateLimitWidget from '#lib/components/RateLimitWidget.svelte';
 	import AudioDownloads from '#lib/components/AudioDownloads.svelte';
 	import RerenderAudio from '#lib/components/RerenderAudio.svelte';
 	import LessonSourcePanel from '#lib/components/LessonSourcePanel.svelte';
-	import ListenPreviewModal from '#lib/components/ListenPreviewModal.svelte';
 	import { lessonMastery, masteryColor } from '#lib/mastery.js';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import { confirmDialog } from '#lib/components/ConfirmDialog.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.js';
 	import { isDrillOnly } from '#lib/lessonKind.js';
-	import type { WordRating } from '#lib/api.js';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -45,9 +42,9 @@
 	// client-side below) so the section shows the spinner from first paint.
 	let transcriptLoading = $state(untrack(() => data.transcript === null));
 
-	// ONE binding, both factories. The accessors are created once — which also
-	// means the reading tests exercise the very same closures the listen path
-	// uses, rather than each page carrying two identical copies.
+	// ONE binding for the reading actions. The accessors are created once — which
+	// also means the reading tests exercise the very same closures the page uses,
+	// rather than each page carrying its own copy.
 	const contentBinding = {
 		get contentId() {
 			return data.lesson.id;
@@ -65,10 +62,6 @@
 	};
 
 	const reading = createReadingActions(contentBinding);
-	const listen = createListenActions(contentBinding);
-	// Which lesson the three above describe. Plain `let`, not $state: it is the
-	// follow-`data` effect's own bookkeeping and must not be a dependency of it.
-	let resultsLessonId: string | null = untrack(() => data.lesson.id);
 	let audioLoading = $state(false);
 	// Stays true from the Regenerate click until the pipeline lands the new lesson
 	// (navigate) or fails — NOT just for the brief regenerateDay request, so the
@@ -174,17 +167,6 @@
 		// A render started on the previous lesson must not leave the new lesson's
 		// Render button stuck on "Rendering…".
 		audioLoading = false;
-		// Everything the previous listen produced is scoped to the lesson it ran
-		// on. `listenResult` is the confirmation banner ("1 graded · 10 remaining
-		// — listen again to add more"), and queueCount/hasUnreviewedListen back
-		// the "Check your work" link; left standing, all three report day N-1's
-		// numbers on day N's page. Guarded on the id rather than reset on every
-		// `data` change: a same-lesson re-load (invalidate) would otherwise blank
-		// a queue count that the fetch effect below has no reason to re-fetch.
-		if (data.lesson.id !== resultsLessonId) {
-			resultsLessonId = data.lesson.id;
-			listen.reset();
-		}
 		const provided = data.transcript;
 		if (provided !== null) {
 			// Supplied by load (or passed directly in a test) — render it as-is.
@@ -439,14 +421,6 @@
 	});
 
 
-	// Fetch the review queue when the page loads with already-listened content
-	// (so "Check your work" shows the right count from first paint). Depends on
-	// the ID, not just `isListened`: navigating between two already-listened
-	// lessons leaves that boolean true, so a $derived equality check swallows the
-	// change and the link keeps the previous lesson's count.
-	$effect(() => {
-		if (listenedStore.has(data.lesson.id)) listen.fetchQueue();
-	});
 
 	// Fully acquired: no remaining candidates AND no words in the review queue
 	// No "fully acquired" terminal state any more (dropped 2026-07-27). It was
@@ -456,7 +430,7 @@
 	// whenever a listen staged nothing — skipping every row, say — so the page
 	// declared the lesson finished and locked the one control that re-listening
 	// needs. The mastery line below already reports how well the lesson is
-	// known; that is the honest signal, and the button stays a button.
+	// known; that is the honest signal, and the Grade pill stays a link.
 
 
 	// ⚠️ ONE IMPLEMENTATION, SHARED WITH THE REVIEW-SESSION READER. These ~200
@@ -553,10 +527,7 @@
 		{/snippet}
 		{#snippet actions({ recallInline })}
 			<ListenActions
-				{listen}
-				reviewHref="/review?lesson={data.lesson.id}&back=/c/{data.curriculum.id}/l/{data.lesson.id}"
 				gradeHref={gradeHref(data.lesson.id, `/c/${data.curriculum.id}/l/${data.lesson.id}`, data.lesson.title)}
-				hasError={error !== ''}
 				{recallInline}
 			/>
 		{/snippet}
@@ -635,9 +606,6 @@
 	</details>
 </main>
 
-{#if listen.showPreview}
-	<ListenPreviewModal {...listen.previewProps} />
-{/if}
 
 <style>
 	main {

@@ -1,4 +1,4 @@
-"""B1: the listen-preview must mirror mark_lesson_listened's ranked creation
+"""B1: the Grade plan must mirror the save's ranked creation
 list — and, since the Option-B tail landed, must DISCLOSE the over-budget
 remainder rather than silently truncating it away.
 
@@ -27,9 +27,9 @@ from app.models.lesson import Lesson, Phrase, Section, SectionType
 from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
+from tests._helpers.listen_plan import plan_view
 
-PREVIEW_URL = "/api/srs/content/lesson-1/listen-preview"
-LISTEN_URL = "/api/srs/listen"
+GRADE_URL = "/api/srs/content/lesson-1/grade"
 
 
 def _setup(phrases: list[str], language_code: str = "sl"):
@@ -73,16 +73,13 @@ def _seed_review_due(db, text: str, *, days_overdue: int = 1) -> None:
     db.update_collocation(item)
 
 
-async def _get_preview() -> dict:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.get(PREVIEW_URL)
-    assert resp.status_code == 200
-    return resp.json()
+def _get_preview() -> dict:
+    return plan_view("lesson-1")
 
 
-async def _post_listen(payload: dict) -> dict:
+async def _post_grade(payload: dict) -> dict:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.post(LISTEN_URL, json=payload)
+        resp = await client.post(GRADE_URL, json=payload)
     assert resp.status_code == 200
     return resp.json()
 
@@ -110,11 +107,11 @@ class TestPreviewMatchesListenCreation:
         db = _setup([" ".join(lemmas)])
         db.set_anki_state_cache("daily_new_cap", "2")
 
-        preview = await _get_preview()
+        preview = _get_preview()
         preview_live = set(_live(preview))
 
-        listen = await _post_listen({"content_id": "lesson-1"})
-        assert listen["created"] == 2
+        save = await _post_grade({})
+        assert save["created"] == 2
 
         created_texts = {lemma for lemma in lemmas if db.get_collocation_by_lemma(lemma) is not None}
         assert preview_live == created_texts
@@ -134,7 +131,7 @@ class TestPreviewDisclosesTheTail:
         db = _setup([" ".join(lemmas)])
         db.set_anki_state_cache("daily_new_cap", "3")
 
-        preview = await _get_preview()
+        preview = _get_preview()
 
         assert len(_creates(preview)) == 5
         assert len(_live(preview)) == 3
@@ -147,7 +144,7 @@ class TestPreviewDisclosesTheTail:
         db = _setup(["hotel kava banka kava banka banka center mesto"])
         db.set_anki_state_cache("daily_new_cap", "2")
 
-        preview = await _get_preview()
+        preview = _get_preview()
         flags = [c["will_create"] for c in _creates(preview)]
 
         assert flags == sorted(flags, reverse=True), f"live/tail rows interleaved: {flags}"
@@ -159,7 +156,7 @@ class TestPreviewBudgetExhausted:
         _seed_review_due(db, "riba")
         db.set_anki_state_cache("daily_new_cap", "0")
 
-        preview = await _get_preview()
+        preview = _get_preview()
         tracked = [c for c in preview["candidates"] if c["kind"] != "create"]
 
         assert _live(preview) == []
@@ -172,10 +169,10 @@ class TestPreviewBudgetExhausted:
         db = _setup([" ".join(lemmas)])
         db.set_anki_state_cache("daily_new_cap", "1")
 
-        first = await _post_listen({"content_id": "lesson-1"})
+        first = await _post_grade({})
         assert first["created"] == 1
 
-        preview = await _get_preview()
+        preview = _get_preview()
         assert _live(preview) == [], "budget already spent today by the first listen's creation"
         assert len(_tail(preview)) == 2, "the two lemmas it did not create are still disclosed"
 
@@ -194,7 +191,7 @@ class TestPreviewCreateOrder:
         db = _setup(["hotel kava banka kava banka banka"])
         db.set_anki_state_cache("daily_new_cap", "2")
 
-        preview = await _get_preview()
+        preview = _get_preview()
 
         assert _live(preview) == ["hotel", "banka"], f"expected ranked order, got {_live(preview)}"
         assert _tail(preview) == ["kava"]

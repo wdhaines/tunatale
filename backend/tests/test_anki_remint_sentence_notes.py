@@ -467,17 +467,6 @@ class TestRefusals:
         conn.close()
         self._refused(world, KEY4, capsys=capsys, why="unpushed")
 
-    def test_a_staged_listen_grade(self, world, capsys):
-        ids = world.legacy_line(LINE4)
-        with world.db._get_conn() as tt:
-            tt.execute(
-                "INSERT INTO pending_listen_grades (lesson_id, collocation_id, direction, rating, created_at) "
-                "VALUES ('wolff-01b', ?, 'production', 'good', '2026-11-09')",
-                (ids[0],),
-            )
-            tt.commit()
-        self._refused(world, KEY4, capsys=capsys, why="staged")
-
     def test_a_note_that_is_not_a_cloze_note(self, world, capsys):
         ids = world.legacy_line(LINE4)
         notes, _ = _old_ids(world, ids)

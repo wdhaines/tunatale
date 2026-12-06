@@ -21,7 +21,6 @@ from app.api.models import (
     BackfillTranslationsResponse,
     BulkDeleteRequest,
     BulkDeleteResponse,
-    CommitPendingResponse,
     CreateBaseCardRequest,
     CreateCardResponse,
     CreateItemRequest,
@@ -33,14 +32,9 @@ from app.api.models import (
     ImportListensRequest,
     ImportListensResponse,
     InflectionClozeRequest,
-    LessonReviewQueueResponse,
     LessonTranscriptResponse,
-    ListenPreviewResponse,
-    ListenRequest,
-    ListenResponse,
     ListensResponse,
     ListItemsResponse,
-    MarkLessonReviewedResponse,
     NewCollocationsResponse,
     ProposeClozeResponse,
     QueueStatsResponse,
@@ -163,10 +157,7 @@ _MEDIA_DIR = settings.media_dir
 # languages from one process, so a frozen import-time lemmatizer would analyze e.g.
 # Norwegian transcripts with the Slovene model. See get_lemmatizer(language_code).
 
-# Rating-word → Rating. /listen no longer consults this (it stores the raw word on
-# the pending row); it is the string→Rating seam for the pending-grade APPLY path.
-# Currently unreferenced — a module-level dict is invisible to both ruff and the
-# coverage gate, so this note is the only thing marking it as deliberate.
+# Rating-word → Rating: the string→Rating seam for ``_apply_grade_now`` (Grade's Save).
 _WORD_RATING_MAP: dict[str, Rating] = {
     "again": Rating.AGAIN,
     "hard": Rating.HARD,
@@ -470,14 +461,7 @@ async def drill_feedback(item_id: int, direction: str, body: DrillRequest, reque
         relearn_steps=relearn_steps,
     )
     db.update_direction_by_id(item_id, dir_enum, updated.directions[dir_enum])
-    # Lesson "Check your work" re-grade of a card the listen already reviewed
-    # today: keep the FSRS state change (an Again is a real same-day lapse) but
-    # don't re-charge the daily review budget — the card was counted once already.
-    # Guarded by has_counting_review_today so a genuine first review still counts.
-    budget_neutral = body.lesson_review and db.has_counting_review_today(item_id, dir_enum, anki_today())
-    # A not-due REVIEW card is Anki's review-ahead (kind 3, uncharged), whether or
-    # not a staged listen grade is being released: a staged row was never a real
-    # grade, so this is the card's first grade either way.
+    # A not-due REVIEW card is Anki's review-ahead (kind 3, uncharged).
     review_kind = _review_ahead_kind(prev_dir)
     row = build_revlog_row(
         item_id,
@@ -489,13 +473,8 @@ async def drill_feedback(item_id: int, direction: str, body: DrillRequest, reque
         now=now,
         col_crt=col_crt,
         review_kind=review_kind,
-        budget_neutral=budget_neutral,
     )
     db.append_revlog(row)
-    # Unconditional, not just on the lesson_review path: a real grade must never
-    # leave a pending row behind, or the card stays hidden from the main queue
-    # (count_review_due_collocations / _compute_live_main) indefinitely.
-    db.clear_pending_grade(item_id, dir_enum.value)
     # Single-level undo: snapshot the verbatim pre-grade state so the popover's
     # "Got it ✓" can cycle back via "Undo ↩" (see app.srs.grade_undo).
     record_grade_snapshot(db, item_id=item_id, direction=dir_enum, prior=prev_dir, revlog_id=row.id)
@@ -619,9 +598,10 @@ def _add_contrast_cards(
 
 
 async def _complete_listen_media(db, llm, *, vocab, clozes, reglosses=(), language_code: str) -> None:
-    """Fetch the media for cards ``/listen`` just created — AFTER the response.
+    """Fetch the media for cards a Grade Save just created — AFTER the response.
 
-    ``/listen`` had three inline network sites in one request: cloze audio for
+    The retired ``/listen`` (tunatale-5i1p.16), whose creation path the Save
+    inherited, had three inline network sites in one request: cloze audio for
     each new function word, image + word audio for each new vocab word, and an
     audio backfill for pre-existing cloze rows missing it. Each is a TTS call or
     an LLM-plus-Pixabay round trip, awaited serially while the user waits, so a
@@ -949,9 +929,9 @@ def _kp_claimed_collocation_ids(
     nothing else. A key phrase that yields no row claims nothing, so the word
     row survives; and the deferred/opt-in gate is deliberately absent, because
     a deferred key phrase still RENDERS in the preview (inside its collapsed
-    group) and so still owns the card. Called by ``get_listen_preview`` and
-    ``mark_lesson_listened`` alike — the same reason ``_listen_deferred_reason``
-    is one function, and the same bug class (``6a5c718``) if it were two.
+    group) and so still owns the card. Called once per plan by
+    ``_build_listen_plan``, which the Grade plan and the Grade Save both read
+    (the preview and ``/listen`` that also called it retired in tunatale-5i1p.16).
     """
     claimed: set[int] = set()
     for kp in key_phrases:
@@ -1104,7 +1084,7 @@ def _bump_grade_clock(last_ms: int) -> tuple[datetime.datetime, int]:
     /listen was the original caller; under the pending-bucket model it stages
     rather than grades, so this has NO app-side caller right now — only its own
     unit test, which is why the coverage gate can't flag it. It is retained for
-    the bulk pending-apply path ("Sync it"), which reinstates exactly the
+    ``_apply_grade_now``, which a Grade Save calls once per grade: the
     many-grades-in-one-request shape it was written for.
     """
     now = datetime.datetime.now(datetime.UTC)
@@ -1278,10 +1258,9 @@ def _listen_key_phrases(lesson, words: _LessonWords, db) -> list[KeyPhraseInfo]:
     card only when the lesson happened to name it a key phrase, which on the
     live decks was never (0 of 75 Norwegian key phrases had a card, 2026-10-06).
 
-    Called by ``get_listen_preview`` and ``mark_lesson_listened`` alike, and its
-    result is what ``_kp_claimed_collocation_ids`` reads: one list, three
-    readers, so the preview cannot show a phrase row the commit will not stage
-    (the 6a5c718 class).
+    Called once per plan by ``_build_listen_plan``, and its result is what
+    ``_kp_claimed_collocation_ids`` reads, so the two cannot disagree about which
+    phrases the lesson has (the 6a5c718 class).
 
     A matched card the lesson already names is not listed twice. Identity is
     the collocation id, never the text.
@@ -1332,8 +1311,8 @@ def _card_key_for_lemma(
     stays a real word, and the surface key means the next listen resolves the
     same card rather than spawning a duplicate.
 
-    ⚠️ Called by ``mark_lesson_listened`` AND by the listen preview, so the two
-    cannot disagree about a word's identity — the same "by construction rather
+    ⚠️ Called by the plan (``_build_listen_plan``) AND by the Save's create path
+    (``_create_ranked_words``), so the two cannot disagree about a word's identity — the same "by construction rather
     than by coincidence" the preview's gloss lookup already gets by reusing
     ``_resolve_gloss_translation``.
 
@@ -1572,8 +1551,8 @@ def _create_ranked_words(
     (``live_creates``) or the learner opted it past the budget (``opted_in``),
     and it was not ``skipped``: a skip consumes its slot, so nothing below it is
     promoted (``1535071``). ``ranked`` and ``live_creates`` must come from the
-    same ``_allocate_intro_pool`` call the preview made. Shared by
-    ``mark_lesson_listened`` and ``grade_lesson``.
+    same ``_allocate_intro_pool`` call the plan made. Called by ``grade_lesson``
+    (the retired ``mark_lesson_listened`` shared it until tunatale-5i1p.16).
     """
     made = _Created()
     token_glosses: dict[str, str] = lesson.generation_metadata.get("token_glosses", {})
@@ -1726,467 +1705,6 @@ def _schedule_listen_media(
         )
 
 
-@router.post("/listen", status_code=200, response_model=ListenResponse)
-async def mark_lesson_listened(body: ListenRequest, request: Request, background_tasks: BackgroundTasks):
-    store = request.state.content_store
-    lesson = store.get_readable_content(body.content_id)
-    if lesson is None:
-        raise HTTPException(status_code=404, detail="Lesson not found")
-
-    db = request.state.srs_db
-    # Media work found while building cards, executed after the response by
-    # _complete_listen_media. Collected rather than awaited so the request does
-    # not pay for a TTS/Pixabay round trip per new word (tunatale-byw's shape).
-    pending_vocab: list = []
-    pending_cloze: list = []
-    # (collocation_id, guid, word, sentence) for cards with no gloss yet —
-    # created just now, or left unglossed by an earlier listen's failed retry.
-    pending_regloss: list = []
-
-    # ── Word-level tracking from NATURAL_SPEED section ──────────────────
-    token_glosses: dict[str, str] = lesson.generation_metadata.get("token_glosses", {})
-    # Pre-Layer-N lessons have no `sentence_translations` in metadata: recovered
-    # from the TRANSLATED section so old lessons still fill a cloze's Back Extra.
-    sentence_translations = _lesson_sentence_translations(lesson)
-
-    # Lemma analysis shared verbatim with /lesson/{id}/review-queue — the
-    # blocking (classla) pass runs on a worker thread so the event loop
-    # doesn't stall; the await means no concurrent access to the maps.
-    words = await anyio.to_thread.run_sync(_analyze_lesson_words, lesson, db)
-    listen_phrases = _listen_key_phrases(lesson, words, db)
-    lemma_occurrences = words.occurrences
-    lemma_to_sentence = words.first_sentence
-    # An existing cloze is matched to THIS lesson by its own sentence, never by its
-    # lemma: the lemma's first sentence here is some other line whenever the word
-    # is frequent (`sa`, `ang`), and backfilling from it stamps an unrelated
-    # translation onto the card (tunatale-u8nz.19). Both maps are keyed by the
-    # normalized sentence: the lesson's raw sentence (for audio) and its
-    # translation (which may be missing).
-    own_sentence_index = {normalize_sentence_key(k): k for k in sentence_translations}
-    own_sentence_index.update({normalize_sentence_key(v): v for v in lemma_to_sentence.values()})
-    own_translation_index = {normalize_sentence_key(k): v for k, v in sentence_translations.items()}
-    lemma_to_surfaces = words.surfaces
-    lemma_to_first_surface = words.first_surface
-    surface_to_upos = words.surface_upos
-    # Corpus-frequency ranker for creation candidates — None when the language
-    # has no wordfreq code, which falls back to in-lesson occurrence ranking.
-    # Resolved once per request; the preview passes the SAME callable so the
-    # two orderings cannot drift (the 6a5c718 bug class).
-    zipf = zipf_for(lesson.language_code)
-
-    # Card-less ignore list: lemmas the user explicitly opted out of.
-    # Fetched once per request; both-sides casefolded so a capitalized stored
-    # entry (ex. "Hansen") still matches the lowercase lemma the lemmatizer emits.
-    ignored = card_free_lemmas(db, lesson)
-
-    # Today window (Anki-day rollover, not local midnight) — see _listen_day_window.
-    today = anki_today()
-    today_start, today_end, end_of_day_utc = _listen_day_window()
-
-    # This listen IS the lesson's current assessment, not an addition to the
-    # last one. Reset the bucket first, then stage fresh below: without this
-    # "skip" (a bare `continue`) left the previous listen's autograde queued,
-    # so re-listening and skipping everything still offered the old rows in
-    # "Check your work". Lesson-scoped — another lesson's rows are not this
-    # listen's to discard.
-    db.clear_pending_grades_for_lesson(body.content_id)
-
-    created_count = 0
-    staged_count = 0
-
-    # ── Confirmed grades: applied here, not staged ──────────────────────
-    # A grade the user picked in the preview is a review they performed, so
-    # making them answer it again in "Check your work" asks the same question
-    # twice. Only the auto-rated remainder goes to the pending bucket.
-    confirmed_words = set(body.confirmed_words)
-    confirmed_kps = set(body.confirmed_kps)
-    # Opt-ins past the daily new-card cap — one deliberate, per-row action per
-    # over-budget row (Anki's own "Increase today's new card limit"). Kept
-    # separate from the ratings maps: presence in `word_ratings` is overloaded
-    # (absent = default "good" = create), so it cannot carry the opt-in signal.
-    over_cap_words = set(body.over_cap_words)
-    over_cap_creates = set(body.over_cap_creates)
-    over_cap_kps = set(body.over_cap_kps)
-    # Built on first use: most listens confirm nothing, and the load-balancer
-    # histogram is not free. The shared balancer + monotonic grade clock across
-    # the batch mirror commit-pending exactly.
-    grade_ctx: dict = {
-        "applied": 0,
-        "now": None,
-        "last_ms": 0,
-        "params": None,
-        "learn_steps": None,
-        "relearn_steps": None,
-        "col_crt": None,
-        "balancer": None,
-    }
-
-    def _apply_confirmed(collocation_id: int, rating_str: str) -> None:
-        if grade_ctx["params"] is None:
-            grade_ctx["params"], _ = resolve_fsrs_params(db)
-            grade_ctx["learn_steps"], _ = resolve_learning_steps(db)
-            grade_ctx["relearn_steps"], _ = resolve_relearning_steps(db)
-            grade_ctx["col_crt"] = resolve_col_crt(db)
-            grade_ctx["balancer"] = build_live_load_balancer(
-                db, now=datetime.datetime.now(datetime.UTC), col_crt=grade_ctx["col_crt"]
-            )
-        now, last_ms = _apply_grade_now(
-            db,
-            collocation_id,
-            Direction.RECOGNITION,
-            rating_str,
-            fsrs_params=grade_ctx["params"],
-            col_crt=grade_ctx["col_crt"],
-            balancer=grade_ctx["balancer"],
-            last_grade_ms=grade_ctx["last_ms"],
-            learn_steps=grade_ctx["learn_steps"],
-            relearn_steps=grade_ctx["relearn_steps"],
-        )
-        grade_ctx["now"] = now
-        grade_ctx["last_ms"] = last_ms
-        grade_ctx["applied"] += 1
-        # The card has just been graded for real, so any pending row for it is
-        # stale — releasing it later would grade the same assessment a SECOND
-        # time (another schedule() off the advanced state, another revlog row).
-        # Not lesson-scoped: a row another lesson staged is equally stale now.
-        # Mirrors drill_feedback's release, which has always cleared here.
-        db.clear_pending_grade(collocation_id, Direction.RECOGNITION.value)
-
-    # ── Per-listen creation budget (plan D1) ────────────────────────────
-    # One listen queues at most one Anki-day's worth of new cards, net of
-    # today's introductions and of still-NEW cards created earlier today
-    # (a same-day re-listen therefore creates ~0 more; refills next Anki
-    # day). Deliberately does NOT subtract the whole-deck NEW backlog —
-    # the queue engine's new-quota remains the real flow limiter.
-    new_cap, _ = resolve_daily_new_cap(db)
-    intro_budget = max(0, new_cap - db.count_new_introduced_today(today) - db.count_new_created_today(today))
-    # ((collocation_id, rating, is_confirmed, opted_past_cap), created_today)
-    # for every NEW-state candidate, in the same candidate order the preview
-    # uses. The over-cap flag is resolved AT APPEND TIME — the payload carries
-    # no text, and each loop already knows whether it is looking at a word or a
-    # key phrase, so matching there makes it structurally impossible to honour a
-    # key phrase named in `over_cap_words`.
-    new_state_pending: list[tuple[tuple[int, str, bool, bool], bool, str, bool]] = []
-    lemma_candidates: list[str] = []
-    # Lemmas the user rated "skip" this listen. They stay in `lemma_candidates`
-    # (so they hold their rank position) but the staged-creation loop below
-    # consumes their slot instead of creating a card — a skip is "not today",
-    # not the ignore list, so the lemma is still offered on the next listen.
-    skipped_lemmas: set[str] = set()
-
-    # Resolved BEFORE the word loop although the key-phrase loop runs after it:
-    # the word pass has to know which cards it must not touch, and pass order is
-    # what made the pre-fix behaviour so quiet (last writer won the upsert).
-    kp_claimed_ids = _kp_claimed_collocation_ids(db, listen_phrases, ignored, today_start, today_end, end_of_day_utc)
-
-    # Build variant index once for this listen request — mirrors the transcript's
-    # _build_variant_index usage so /listen resolves the same cards the transcript
-    # shows as tracked.
-    variant_index = _build_variant_index(db, lesson.language_code)
-    inflection_index = _build_inflection_index(db, lesson.language_code)
-
-    # Resolved once per request: the lemma-plausibility predicate (or None —
-    # "cannot tell", keep the lemma as-is). Hoisted above the word loop because
-    # the dedupe pre-pass below needs it to compute card keys; the creation pass
-    # further down is its other consumer.
-    lemma_plausible = get_lemma_plausible(lesson.language_code)
-
-    # Two keys, one card — the commit's half of bd tunatale-og4d. MUST drop the
-    # same rows the preview dropped: a row the user never saw must not be
-    # auto-rated and staged behind their back, which is the 6a5c718
-    # preview↔commit class. Only ever drops TRACKED lemmas (an unresolved lemma
-    # has no card to share), so creation is untouched.
-    _commit_resolved: dict[str, tuple[int, SRSItem] | None] = {}
-    _commit_card_keys: dict[str, str] = {}
-    for _lem in lemma_to_sentence:
-        _is_func = is_function_word_for(_lem, lemma_to_surfaces.get(_lem, set()), lesson.language_code, surface_to_upos)
-        _commit_card_keys[_lem] = _card_key_for_lemma(
-            _lem,
-            lemma_to_first_surface.get(_lem, _lem),
-            is_func=_is_func,
-            lemma_plausible=lemma_plausible,
-        )
-        _commit_resolved[_lem] = _resolve_card_for_lemma(
-            db,
-            _lem,
-            lemma_to_surfaces.get(_lem, set()),
-            variant_index,
-            inflection_index,
-            surface_to_upos,
-            _lemma_gloss(_lem, lemma_to_surfaces.get(_lem, set()), token_glosses),
-            language_code=lesson.language_code,
-        )
-    dropped_lemmas = _lemmas_losing_a_shared_card(_commit_resolved, _commit_card_keys)
-
-    for lemma in lemma_to_sentence:
-        if lemma in dropped_lemmas:
-            continue
-        # Cloze cards are always on, for every language (no feature flag, no
-        # language gate — see ~/.claude/plans/word-learning-state-machine.md
-        # Phase 1). Whether a cloze is actually created is capability-driven:
-        # `is_func` is only true where a function-word config exists for the
-        # language, so non-Slovene content words still fall through to vocab.
-        # POS-first: each surface carries its UPOS (when an analyzer is present).
-        is_func = is_function_word_for(
-            lemma, lemma_to_surfaces.get(lemma, set()), lesson.language_code, surface_to_upos
-        )
-
-        res, sense_undecided = _choose_card_for_lemma(
-            db,
-            lemma,
-            lemma_to_surfaces.get(lemma, set()),
-            variant_index,
-            inflection_index,
-            surface_to_upos,
-            _lemma_gloss(lemma, lemma_to_surfaces.get(lemma, set()), token_glosses),
-            language_code=lesson.language_code,
-        )
-        existing_id, existing = res if res is not None else (None, None)
-
-        if existing is None:
-            # ── Untracked → staged-creation candidate (created below, budget permitting) ──
-            # Clozes-only verbs (e.g. biti) get no base card — only per-form
-            # conjugation clozes created by click. Skip entirely.
-            if is_func and is_clozes_only_verb(lemma, lesson.language_code):
-                continue
-            # Explicitly ignored lemmas: card-less ignore list (see
-            # db.get_ignored_lemmas). Casefolded to match the lemmatizer output.
-            if lemma.lower() in ignored:
-                continue
-            # "skip" on an untracked lemma consumes its rank slot rather than
-            # freeing it for the next-ranked lemma to be promoted into.
-            # `create_ratings`, not `word_ratings`: this branch is the CREATE
-            # population, which has no card and therefore no id to be keyed by.
-            if body.create_ratings.get(lemma, "good") == "skip":
-                skipped_lemmas.add(lemma)
-            lemma_candidates.append(lemma)
-        else:
-            # ── Existing row — skip cloze, grade recognition for eligible vocab ──
-            if existing.syntactic_unit.card_type == "cloze":
-                # Backfill an existing cloze's empty sentence_translation and
-                # missing audio — but only when ITS OWN sentence is in this
-                # lesson. The stored source_sentence is pre-clozed (Phase 2b), so
-                # match it normalized and take the lesson's raw key: translations
-                # and audio are keyed by the raw sentence.
-                own_key = normalize_sentence_key(existing.syntactic_unit.source_sentence)
-                own = own_sentence_index.get(own_key)
-                if own is None:
-                    continue
-                new_st = own_translation_index.get(own_key, "")
-                if new_st and not existing.syntactic_unit.source_sentence_translation:
-                    # Mark dirty so sync_push picks it up and rewrites Back Extra.
-                    db.set_sentence_translation_dirty(existing.guid, new_st)
-                if not db.get_sentence_audio_filename(existing_id):
-                    pending_cloze.append((existing_id, own, lemma_to_first_surface.get(lemma, lemma), lemma))
-                continue
-
-            # An earlier listen created this card but its gloss retry failed.
-            # The creation branch never runs again for a tracked row, so this is
-            # the only place a permanently-unglossed card gets another attempt.
-            if not existing.syntactic_unit.translation.strip() and not existing.syntactic_unit.extras:
-                pending_regloss.append((existing_id, existing.guid, lemma, lemma_to_sentence.get(lemma, "")))
-
-            # Owned by the key-phrase pass below — one card, one row, and that
-            # row is the key phrase. Placed AFTER the cloze backfill and the
-            # gloss retry above (which the key-phrase pass does not do, and
-            # which a claimed card should not lose) and before anything that
-            # grades.
-            if existing_id in kp_claimed_ids:
-                continue
-            # The spelling has several cards and the lesson's gloss names none
-            # of them: grading `existing` would be grading a guess (bd
-            # tunatale-ceuc). Same place and same reason in the preview.
-            if sense_undecided:
-                continue
-
-            rec = existing.directions.get(Direction.RECOGNITION)
-            if rec is None:
-                continue
-
-            grade_cls = _listen_grade_class(rec, today_start, today_end, end_of_day_utc=end_of_day_utc)
-            if grade_cls is None:
-                continue
-            # Resolved BEFORE the ratings are consulted: the tracked maps are
-            # keyed by collocation id (bd tunatale-og4d), so the id is the lookup
-            # key, not just something stamped on the staged row afterwards.
-            listen_coll_id = db.get_collocation_id_by_guid(existing.guid)
-            assert listen_coll_id is not None
-            # Deferred opt-in: a known or learning row is never staged silently.
-            # Membership in word_ratings is the opt-in — an explicit "skip" is
-            # still a skip, handled by the shared rating check below.
-            if _listen_deferred_reason(rec, grade_cls, today) is not None and listen_coll_id not in body.word_ratings:
-                continue
-            rating_str = body.word_ratings.get(listen_coll_id, "good")
-            if grade_cls == "new":
-                # Deferred to the shared introduction budget below. Allocation
-                # is rating-independent — the preview has no ratings to consult,
-                # so consulting them here would let the two sides disagree about
-                # which rows are live (the 6a5c718 preview↔commit bug class).
-                # The skip filter is applied when the allocated rows are staged.
-                new_state_pending.append(
-                    (
-                        (
-                            listen_coll_id,
-                            rating_str,
-                            listen_coll_id in confirmed_words,
-                            listen_coll_id in over_cap_words,
-                        ),
-                        _created_in_window(db.get_created_at_by_guid(existing.guid), today_start, today_end),
-                        lemma,
-                        False,
-                    )
-                )
-                continue
-            if rating_str == "skip":
-                continue
-            if listen_coll_id in confirmed_words:
-                _apply_confirmed(listen_coll_id, rating_str)
-            else:
-                db.stage_pending_grade(
-                    body.content_id,
-                    listen_coll_id,
-                    Direction.RECOGNITION.value,
-                    rating_str,
-                    grade_cls,
-                )
-                staged_count += 1
-
-    # ── Key phrase staging (existing cards only; creation deferred) ─────
-    for kp in listen_phrases:
-        if kp.phrase.lower() in ignored:
-            continue
-        existing = db.get_collocation(kp.phrase)
-        if existing is None:
-            continue
-        if existing.syntactic_unit.card_type == "cloze":
-            continue
-        rec = existing.directions.get(Direction.RECOGNITION)
-        if rec is None:
-            continue
-        grade_cls = _listen_grade_class(rec, today_start, today_end, end_of_day_utc=end_of_day_utc)
-        if grade_cls is None:
-            continue
-        # Deferred opt-in — the SAME predicate as the word loop above. This
-        # loop having its own hand-rolled copy is what 9af858e recorded going
-        # wrong; sharing the function is what stops it recurring.
-        if _listen_deferred_reason(rec, grade_cls, today) is not None and kp.phrase not in body.kp_ratings:
-            continue
-        rating_str = body.kp_ratings.get(kp.phrase, "good")
-        kp_coll_id = db.get_collocation_id_by_guid(existing.guid)
-        assert kp_coll_id is not None
-        if grade_cls == "new":
-            # Same shared budget as NEW-state words — mirrors the preview.
-            new_state_pending.append(
-                (
-                    (kp_coll_id, rating_str, kp.phrase in confirmed_kps, kp.phrase in over_cap_kps),
-                    _created_in_window(db.get_created_at_by_guid(existing.guid), today_start, today_end),
-                    kp.phrase,
-                    True,
-                )
-            )
-            continue
-        if rating_str == "skip":
-            continue
-        if kp.phrase in confirmed_kps:
-            _apply_confirmed(kp_coll_id, rating_str)
-        else:
-            db.stage_pending_grade(
-                body.content_id,
-                kp_coll_id,
-                Direction.RECOGNITION.value,
-                rating_str,
-                grade_cls,
-            )
-            staged_count += 1
-
-    # ── Staged creation over ranked candidates, truncated to budget (D2/D3) ──
-    # No persisted cursor: each listen recomputes lesson-word-set minus tracked
-    # cards and takes the top of the ranking; cards created by this listen are
-    # "existing" for the next one.
-    # ── One introduction budget, one ranking pool ─────────────────────────
-    # NEW-state rows and creation candidates compete on corpus frequency
-    # together (F-2). Mirrors get_listen_preview exactly: same call, same
-    # arguments, the same `zipf` object resolved once per request.
-    live_new, tail_new, ranked, live_creates = _allocate_intro_pool(
-        new_state_pending, lemma_candidates, intro_budget, zipf=zipf, occurrences=lemma_occurrences
-    )
-    # Opting in a tail NEW-state row stages it exactly as a live one is — the
-    # two lists differ only in that the allocation cut `tail_new` at the shared
-    # introduction budget. The live-create set is deliberately NOT re-reduced
-    # for opt-ins: the allocation already priced these rows, and shrinking it
-    # here would let the opt-in slide the live/tail divider (promote-on-uncheck,
-    # rejected 2026-07-31).
-    opted_in_tail = [row for row in tail_new if row[3]]
-    for _coll_id, _rating, _confirmed, _over_cap in live_new + opted_in_tail:
-        if _rating == "skip":
-            continue
-        if _confirmed:
-            _apply_confirmed(_coll_id, _rating)
-        else:
-            db.stage_pending_grade(body.content_id, _coll_id, Direction.RECOGNITION.value, _rating, "new")
-            staged_count += 1
-
-    made = _create_ranked_words(
-        db, lesson, words, ranked, live_creates, opted_in=over_cap_creates, skipped=skipped_lemmas
-    )
-    created_count += made.created
-    pending_vocab += made.vocab
-    pending_cloze += made.clozes
-    pending_regloss += made.reglosses
-    remaining_candidates = len(ranked) - created_count
-
-    # ── Contrast cards for the lesson's affix drill (tunatale-ve4p.6) ────
-    offered = _due_contrast_cards(
-        db,
-        store,
-        lesson,
-        body.content_id,
-        intro_budget=intro_budget,
-        new_state_rows=new_state_pending,
-        live_new=live_new,
-        live_creates=live_creates,
-    )
-    contrast = _add_contrast_cards(
-        db,
-        lesson.language_code,
-        offered,
-        skipped=set(body.skipped_affix_cards),
-        over_cap=set(body.over_cap_affix_cards),
-    )
-    pending_cloze += contrast
-    created_count += len(contrast)
-
-    course, voiced, affix = _record_study_pass(db, store, lesson, body.content_id)
-    created_count += len(course) + (affix is not None)
-    pending_vocab += [(cid, card.unit, card.unit.lemma) for cid, card in course if card.unit.card_type == "vocab"]
-
-    # Anki parity: grading advances the learning cutoff. A batch of confirmed
-    # grades is still one grade event, so advance once at the end.
-    if grade_ctx["applied"]:
-        advance_learning_cutoff(db, grade_ctx["now"])
-
-    _schedule_listen_media(
-        background_tasks,
-        request,
-        db,
-        lesson,
-        vocab=pending_vocab,
-        clozes=pending_cloze,
-        reglosses=pending_regloss,
-        course=voiced,
-        affix=affix,
-    )
-
-    return {
-        "status": "ok",
-        "staged": staged_count,
-        "applied": grade_ctx["applied"],
-        "created": created_count,
-        "remaining_candidates": remaining_candidates,
-        "listen_count": db.count_listens(body.content_id),
-    }
-
-
 @router.get("/listens", status_code=200, response_model=ListensResponse)
 async def get_listens(request: Request):
     db = request.state.srs_db
@@ -2215,117 +1733,6 @@ async def import_listens(body: ImportListensRequest, request: Request):
     return {"imported": imported, "already_present": already_present, "unknown": unknown}
 
 
-def _has_unreviewed_listen(latest_listen: str | None, latest_review: str | None) -> bool:
-    """True when there is a listen strictly newer than the last completed review.
-
-    Gates the lesson page's "Check your work" link to one-shot-per-listen.
-    ISO-8601 UTC timestamps compare correctly as strings.
-    """
-    return latest_listen is not None and (latest_review is None or latest_listen > latest_review)
-
-
-@router.get(
-    "/content/{content_id}/review-queue",
-    status_code=200,
-    response_model=LessonReviewQueueResponse,
-)
-async def get_lesson_review_queue(content_id: str, request: Request, response: Response) -> dict:
-    """Lesson-scoped "Check your work" queue: exactly the listen's autograded cards.
-
-    Items share ``_queue_item_to_dict``'s shape with /review-queue; grading a
-    served item goes through the normal per-item feedback endpoint (an Again
-    on an auto-Good'ed card is an ordinary same-day lapse). Strictly
-    read-only w.r.t. parity state: no learning-cutoff advance, no
-    session_main_queue write, no unbury sweep, no queue-engine involvement —
-    the frozen main-queue order must survive this endpoint unchanged (pinned
-    by the parity-guard test).
-
-    Inclusion is now exactly this lesson's ``pending_listen_grades`` rows, so
-    the served queue and what "Sync it" (``commit-pending``) would release are
-    the same set by construction — they are read from the same query. Scoping
-    narrowed here 2026-07-27; the endpoint used to be a lesson-scoped *study*
-    queue (D6 buckets: learning, tracked NEW in D2 rank order, REVIEW
-    touched-today or due). After the confirmed/staged split that produced two
-    visible wrongs: cards the user had just confirmed in the preview came back
-    (applied immediately, so no pending row, but re-admitted by "touched
-    today" — the double-question the split existed to remove), and due *cloze*
-    cards appeared that a listen can never autograde, since staging is
-    RECOGNITION-only and cloze is production-only. Everything dropped stays
-    reachable from the main queue, which serves a due card whether or not it
-    has a pending row (the Layer 81 exclusion that once held staged cards back
-    is retired).
-
-    Consequences worth knowing: a NEW card CAN appear here (since 2026-08
-    ``_listen_grade_class`` returns ``"new"`` for a NEW-state direction, so a
-    listen stages carded-but-never-introduced words), but only up to the shared
-    introduction budget — releasing such a row *introduces* the card, spending
-    Anki's daily new-card allowance, so ``_allocate_intro_pool`` caps how
-    many a single listen can arm. A cloze still can never appear: staging is
-    RECOGNITION-only and cloze is production-only. Release by any path —
-    per-card grade, ``commit-pending``, or an Anki-side grade arriving via
-    ``sync_pull`` — clears the row, which is what drops the card from this
-    queue; no separate "graded since the arming listen" filter is needed.
-    """
-    response.headers["Cache-Control"] = "no-store"
-    store = request.state.content_store
-    lesson = store.get_readable_content(content_id)
-    if lesson is None:
-        raise HTTPException(status_code=404, detail="Lesson not found")
-    db = request.state.srs_db
-
-    # Learning/relearning first, then by dueness — the surviving half of the old
-    # bucket order (the NEW bucket is unreachable now, see the docstring).
-    learning: list[tuple[datetime.datetime, int, SRSItem, Direction, str]] = []
-    review: list[tuple[datetime.datetime, int, SRSItem, Direction, str]] = []
-    for pending in db.get_pending_grades(content_id):
-        rid = pending["collocation_id"]
-        got = db.get_collocation_by_id(rid)
-        if got is None:
-            # Orphaned row (card deleted after staging). commit-pending clears
-            # these as it goes; the queue just skips them rather than 500ing.
-            continue
-        _, item, _ = got
-        direction = Direction(pending["direction"])
-        ds = item.directions.get(direction)
-        if ds is None:
-            # Single-template row (no recognition direction after v15→v16).
-            # Nothing to serve — skip rather than 500 the whole page.
-            continue
-        bucket = learning if ds.state in (SRSState.LEARNING, SRSState.RELEARNING) else review
-        bucket.append((ds.due_at, rid, item, direction, pending["rating"]))
-
-    learning.sort(key=lambda t: (t[0], t[1]))
-    review.sort(key=lambda t: (t[0], t[1]))
-
-    ambiguous = db.get_ambiguous_surfaces(lesson.language_code)
-    homographs = db.get_homograph_surfaces(lesson.language_code)
-    has_unreviewed_listen = _has_unreviewed_listen(db.latest_listen_at(content_id), db.latest_review_at(content_id))
-    queue = []
-    for _, rid, item, d, rating in learning + review:
-        entry = _queue_item_to_dict(rid, item, lesson.language_code, d, db, ambiguous, homographs)
-        # Provisional rating per card, so the UI can pre-fill what the listen staged.
-        entry["pending_rating"] = rating
-        queue.append(entry)
-    return {"queue": queue, "has_unreviewed_listen": has_unreviewed_listen}
-
-
-@router.post("/content/{content_id}/reviewed", status_code=200, response_model=MarkLessonReviewedResponse)
-async def mark_lesson_reviewed(content_id: str, request: Request) -> dict:
-    """Record completion of a lesson-scoped 'Check your work' review.
-
-    Gates the lesson page's "Check your work" link to one-shot-per-listen:
-    a completed review clears the link until the next listen re-arms it
-    (has_unreviewed_listen on the review-queue response). TT-only; touches
-    no parity/FSRS state.
-    """
-    store = request.state.content_store
-    if store.get_readable_content(content_id) is None:
-        raise HTTPException(status_code=404, detail="Lesson not found")
-    db = request.state.srs_db
-    db.record_review(content_id)
-    return {"ok": True}
-
-
 def _apply_grade_now(
     db,
     collocation_id: int,
@@ -2341,11 +1748,10 @@ def _apply_grade_now(
 ) -> tuple[datetime.datetime, int]:
     """Apply one grade for real: ``schedule`` → revlog → ``dirty_fsrs``.
 
-    The single place a listen-originated grade is actually applied, shared by
-    the pending-release paths (``commit-pending``, per-card review) and by the
-    listen's own confirmed grades. Sharing it is the point: a grade the user
-    picked in the preview must land byte-identically to the same grade released
-    later, or the two routes drift (the b0a4b8a inline-a-phase-subset class).
+    The single place a Grade-page grade is applied (``srs_grade``'s Save). It
+    was shared with the retired listen popup's paths (tunatale-5i1p.16); keep
+    it the one apply path, or two routes drift (the b0a4b8a
+    inline-a-phase-subset class).
 
     Returns ``(now, last_grade_ms)`` so a batch can keep the monotonic grade
     clock: ``tt_revlog.id`` is a millisecond PK and ``append_revlog`` is INSERT
@@ -2383,64 +1789,6 @@ def _apply_grade_now(
     return now, last_grade_ms
 
 
-@router.post("/content/{content_id}/commit-pending", status_code=200)
-async def commit_pending_grades(content_id: str, request: Request) -> CommitPendingResponse:
-    """Bulk "Sync it": release every staged grade for a lesson without reviewing it.
-
-    Applies each pending row at its provisional rating through the SAME path a
-    per-card release takes (``schedule`` → revlog → ``dirty_fsrs``), then clears
-    it. Afterwards these are ordinary dirty grades and the next normal "Sync to
-    AnkiWeb" pushes them — this endpoint deliberately does NOT sync by itself.
-
-    One shared balancer and a monotonic grade clock across the batch, exactly as
-    the pre-staging /listen grade loop had: ``tt_revlog.id`` is a millisecond PK
-    and ``append_revlog`` is INSERT OR IGNORE, so two grades in the same
-    millisecond would silently drop one.
-    """
-    store = request.state.content_store
-    if store.get_readable_content(content_id) is None:
-        raise HTTPException(status_code=404, detail="Lesson not found")
-    db = request.state.srs_db
-
-    fsrs_params, _ = resolve_fsrs_params(db)
-    learn_steps, _ = resolve_learning_steps(db)
-    relearn_steps, _ = resolve_relearning_steps(db)
-    col_crt = resolve_col_crt(db)
-    now = datetime.datetime.now(datetime.UTC)
-    balancer = build_live_load_balancer(db, now=now, col_crt=col_crt)
-    last_grade_ms = 0
-    applied = 0
-
-    for pending in db.get_pending_grades(content_id):
-        collocation_id = pending["collocation_id"]
-        dir_enum = Direction(pending["direction"])
-        if db.get_collocation_by_id(collocation_id) is None:
-            # Orphaned row (the card was deleted after staging). Nothing to
-            # apply, but the row must still go or it lingers forever.
-            db.clear_pending_grade(collocation_id, dir_enum.value)
-            continue
-        now, last_grade_ms = _apply_grade_now(
-            db,
-            collocation_id,
-            dir_enum,
-            pending["rating"],
-            fsrs_params=fsrs_params,
-            col_crt=col_crt,
-            balancer=balancer,
-            last_grade_ms=last_grade_ms,
-            learn_steps=learn_steps,
-            relearn_steps=relearn_steps,
-        )
-        db.clear_pending_grade(collocation_id, dir_enum.value)
-        applied += 1
-
-    # Anki parity: grading advances the learning cutoff. A batch is still a grade
-    # event, so advance once at the end rather than per card.
-    if applied:
-        advance_learning_cutoff(db, now)
-    return {"status": "ok", "applied": applied}
-
-
 def _tracked_sort_key(c: dict) -> tuple[int, str, float]:
     """Within-group order for the listen preview's tracked rows (F-4).
 
@@ -2473,59 +1821,6 @@ def _tracked_sort_key(c: dict) -> tuple[int, str, float]:
     return (rank, due[:10], progress if progress is not None else 0.0)
 
 
-@router.get("/content/{content_id}/listen-preview", status_code=200)
-async def get_listen_preview(content_id: str, request: Request) -> ListenPreviewResponse:
-    """Read-only classification of what a listen would stage for a lesson.
-
-    The ``create`` rows are every untracked lemma, flagged with ``will_create``
-    against the same per-listen introduction budget ``mark_lesson_listened``
-    uses (``resolve_daily_new_cap`` minus today's introductions and still-NEW
-    same-day creations): rows within budget are True (live), the over-budget
-    tail is False. Without the flag the preview and the commit disagree — a
-    same-day re-listen has ~0 budget left and would create nothing even though
-    the preview showed every untracked lemma as checked.
-
-    Creations do **not** get their own budget. ``_allocate_intro_pool`` ranks
-    them in ONE pool with the NEW-state rows, by corpus frequency across both
-    kinds (F-2), so a common untracked lemma can outrank a rarer card that is
-    already in the deck. Cards created earlier today are free and always live;
-    NEW-state key phrases lead the charged order and are never
-    frequency-ranked (a phrase is OOV, so ranking it would sink every key
-    phrase below every word).
-
-    Tracked word/kp candidates follow the creations, grouped (new → learning →
-    due → ahead) and then ordered by ``_tracked_sort_key``: ripening time for
-    the learning group, due DAY then mastery ascending (least-known first) for
-    the two review groups. Strictly read-only — no pending
-    writes, no card creation, no side effects beyond the
-    ``_analyze_lesson_words`` lemma-cache warm-up. The response informs the
-    frontend preview modal without committing anything.
-
-    Array order (frontend contract): create rows come first, in rank order,
-    live rows (``will_create`` True) before tail rows (``will_create`` False);
-    then the tracked rows sorted as today. Do not reorder or interleave. Live
-    creates stay a prefix of the create list even though the pool interleaves
-    the two kinds, because the live cut is a prefix of the ranked pool and the
-    creates keep their relative order inside it. The preview and commit agree
-    because both make the SAME ``_allocate_intro_pool`` call with the same
-    ``zipf`` callable (resolved once per request via ``zipf_for``), so the
-    first N live create rows are exactly what ``mark_lesson_listened`` will
-    create. Un-checking one does NOT promote the next-ranked tail row: a skip
-    consumes its slot server-side (``1535071``), which is why ``will_create``
-    is a static flag on the response rather than something the frontend
-    re-derives from the current ratings.
-    """
-    store = request.state.content_store
-    lesson = store.get_readable_content(content_id)
-    if lesson is None:
-        raise HTTPException(status_code=404, detail="Lesson not found")
-    db = request.state.srs_db
-
-    words = await anyio.to_thread.run_sync(_analyze_lesson_words, lesson, db)
-    plan = _build_listen_plan(db, store, lesson, content_id, words)
-    return {"candidates": plan.candidates, "affix_cards": plan.affix_cards}
-
-
 class _ListenPlan(NamedTuple):
     """What a listen of a lesson would act on, read once: the preview's rows and the pieces its writers reuse.
 
@@ -2546,17 +1841,42 @@ class _ListenPlan(NamedTuple):
     # How many of the lesson's suggested sentence blanks (its pattern's forms, design § 8) the day's
     # budget still reaches, after the pool and the contrast cards: Grade turns that many on.
     sentence_budget: int = 0
+    # Repairs a Save makes to the lesson's EXISTING cards, as every listen did
+    # (owner, 2026-12-06, when /listen retired: tunatale-5i1p.16). Collected
+    # here, read-only; ``srs_grade.grade_lesson`` applies them.
+    #: ``(guid, sentence_translation)``: a cloze whose own sentence is in this
+    #: lesson and whose translation is empty gets the lesson's (pushed to Anki).
+    sentence_backfills: tuple[tuple[str, str], ...] = ()
+    #: ``(collocation_id, sentence, surface, lemma)``: a cloze whose own sentence
+    #: is in this lesson and that has no sentence audio, in ``made.clozes``' shape.
+    cloze_audio: tuple[tuple[int, str, str, str], ...] = ()
+    #: ``(collocation_id, guid, lemma, sentence)``: a card an earlier gloss left
+    #: empty, retried, in ``made.reglosses``' shape.
+    reglosses: tuple[tuple[int, str, str, str], ...] = ()
 
 
 def _build_listen_plan(
     db, store, lesson, content_id: str, words: _LessonWords, indexes: _DeckIndexes | None = None
 ) -> _ListenPlan:
-    """The listen preview's read, shared by the preview, the Grade plan and the Grade Save.
+    """The lesson's plan, shared by the Grade plan and the Grade Save (the listen preview's read until tunatale-5i1p.16).
 
     One computation for all three is what keeps a suggestion's ``will_create``
     and what a Save then creates in step (the 6a5c718 class). Read-only.
     """
     listen_phrases = _listen_key_phrases(lesson, words, db)
+    # An existing cloze is matched to THIS lesson by its own sentence, never by its
+    # lemma: the lemma's first sentence here is some other line whenever the word
+    # is frequent (`sa`, `ang`), and backfilling from it stamps an unrelated
+    # translation onto the card (tunatale-u8nz.19). Both maps are keyed by the
+    # normalized sentence: the lesson's raw sentence (for audio) and its
+    # translation (which may be missing).
+    sentence_translations = _lesson_sentence_translations(lesson)
+    own_sentence_index = {normalize_sentence_key(k): k for k in sentence_translations}
+    own_sentence_index.update({normalize_sentence_key(v): v for v in words.first_sentence.values()})
+    own_translation_index = {normalize_sentence_key(k): v for k, v in sentence_translations.items()}
+    sentence_backfills: list[tuple[str, str]] = []
+    cloze_audio: list[tuple[int, str, str, str]] = []
+    reglosses: list[tuple[int, str, str, str]] = []
     # Read here, above the word loop: the gloss is what picks among a spelling's
     # cards, and the create rows further down read the same map.
     token_glosses: dict[str, str] = (lesson.generation_metadata or {}).get("token_glosses", {})
@@ -2701,6 +2021,21 @@ def _build_listen_plan(
             existing_id, existing = res
             if not sense_undecided and existing.syntactic_unit.card_type != "cloze":
                 word_cards[existing_id] = (card_key, existing)
+            # The repairs come BEFORE the key-phrase and sense checks below, as on
+            # the listen: a claimed or ambiguous card still gets its fixes.
+            if existing.syntactic_unit.card_type == "cloze":
+                own_key = normalize_sentence_key(existing.syntactic_unit.source_sentence)
+                own = own_sentence_index.get(own_key)
+                if own is not None:
+                    new_st = own_translation_index.get(own_key, "")
+                    if new_st and not existing.syntactic_unit.source_sentence_translation:
+                        sentence_backfills.append((existing.guid, new_st))
+                    if not db.get_sentence_audio_filename(existing_id):
+                        cloze_audio.append((existing_id, own, words.first_surface.get(lemma, lemma), lemma))
+            elif not existing.syntactic_unit.translation.strip() and not existing.syntactic_unit.extras:
+                # An earlier creation's gloss failed. The creation branch never
+                # runs again for a tracked row, so this is its only retry.
+                reglosses.append((existing_id, existing.guid, lemma, words.first_sentence.get(lemma, "")))
             # Owned by the key-phrase pass below. Dropping the row here rather
             # than after assembly matters: a NEW-state row spends a slot of the
             # shared introduction budget, and budgeting a row that then vanishes
@@ -2922,6 +2257,9 @@ def _build_listen_plan(
             0,
             _budget_after_pool(intro_budget, new_state_rows, live_new, live_creates) - sum(live for _, live in offered),
         ),
+        sentence_backfills=tuple(sentence_backfills),
+        cloze_audio=tuple(cloze_audio),
+        reglosses=tuple(reglosses),
     )
 
 

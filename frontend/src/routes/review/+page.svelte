@@ -1,12 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { page } from '$app/state';
 	import type { QueueStats } from '#lib/api.js';
 	import { api } from '#lib/api.js';
 	import QueueStatsWidget from '#lib/components/QueueStatsWidget.svelte';
 	import type { ReviewQueueItem } from '#lib/api.js';
 	import DrillCard from '#lib/components/DrillCard.svelte';
-	import { confirmDialog } from '#lib/components/ConfirmDialog.svelte';
 	import { queueStatsStore } from '#lib/stores/queueStats.svelte.js';
 	import { syncStore } from '#lib/stores/sync.svelte.js';
 	import { languageStore } from '#lib/stores/language.svelte.js';
@@ -14,32 +12,11 @@
 
 	type QueueItem = { item: ReviewQueueItem; direction: 'recognition' | 'production' };
 
-	// C1: lesson mode — read from URL search params.
-	let lessonId = $derived(page.url.searchParams.get('lesson'));
-	// A RETURN PATH, not a curriculum id. `c` only ever existed to rebuild the
-	// "back to lesson" url, which assumed the content lived under a curriculum.
-	// A review session does not, so the caller now says where to go back to
-	// (bd tunatale-9p9d).
-	let backHref = $derived(page.url.searchParams.get('back'));
-	let lessonMode = $derived(lessonId !== null);
-
 	let queue: QueueItem[] = $state([]);
 	let loading = $state(true);
 	let error = $state('');
 	let reviewed = $state(0);
 	let stats = $state<QueueStats | null>(null);
-	let reviewedPosted = $state(false);
-	let syncingPending = $state(false);
-	// Lesson title for the "Check your work" header. Best-effort: the header
-	// renders with or without it, so a failed fetch degrades to the label alone
-	// rather than blocking the page.
-	let lessonTitle = $state('');
-
-	// Pending-rated cards: lesson-mode cards where the listen preview set a grade.
-	let pendingItems = $derived(
-		lessonMode ? queue.filter((q) => q.item.pending_rating) : [],
-	);
-	let pendingCount = $derived(pendingItems.length);
 
 	// The server is the source of truth: every grade refetches /review-queue and
 	// /queue-stats so the local view tracks the server's authoritative ordering
@@ -52,9 +29,7 @@
 		try {
 			const [queueStats, queueData] = await Promise.all([
 				api.fetchQueueStats(),
-				lessonMode
-					? api.fetchLessonReviewQueue(lessonId!)
-					: api.fetchReviewQueue({ sessionStart }),
+				api.fetchReviewQueue({ sessionStart }),
 			]);
 			stats = queueStats;
 			// Share with the nav badge so it tracks every grade live, not just on focus.
@@ -71,13 +46,6 @@
 		// ready bucket. Per-grade refetches keep the cutoff frozen.
 		await refreshFromServer(true);
 		loading = false;
-		if (lessonId !== null) {
-			try {
-				lessonTitle = (await api.getLesson(lessonId)).title;
-			} catch {
-				// Header renders without it — the label and the link still work.
-			}
-		}
 	});
 
 	$effect(() => {
@@ -106,31 +74,10 @@
 		}
 	});
 
-	// One-shot "Check your work" completion: only once a lesson-scoped session
-	// has ACTUALLY drained (the post-action refetch returned an empty queue) do
-	// we record the review, disarming the lesson page's link until the next
-	// listen re-arms it. Keyed on the refetched queue, not a pre-action "last
-	// card" guess: grading the final card does not necessarily drain it — an
-	// Again re-queues it as relearning and a multi-step learning card stays —
-	// both of which `_classify` keeps in the lesson queue, so a pre-action proxy
-	// would fire prematurely and hide the link while a card is still due.
-	// Shared by both drain paths — grading through the last card (rate) and
-	// bulk-releasing everything at once (syncPending, which drops released
-	// cards out of the queue server-side just as effectively).
-	function markLessonReviewedIfDrained() {
-		if (lessonMode && queue.length === 0 && !reviewedPosted) {
-			reviewedPosted = true;
-			api.markLessonReviewed(lessonId!);
-		}
-	}
-
 	async function rate(rating: 'again' | 'hard' | 'good' | 'easy', timeMs: number) {
 		const { item, direction } = current;
 		try {
-			// In lesson "Check your work" mode, flag the grade so a re-grade of a
-			// card the listen already reviewed today updates FSRS state without
-			// re-charging the day's review budget (the nav badge stops phantom-dropping).
-			await api.submitDrill(item.id, direction, rating, timeMs, lessonMode);
+			await api.submitDrill(item.id, direction, rating, timeMs);
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
 			return;
@@ -143,62 +90,24 @@
 		// is ready, then a single clean swap.
 		await refreshFromServer();
 		reviewed += 1;
-		markLessonReviewedIfDrained();
-	}
-
-	async function syncPending() {
-		if (!(await confirmDialog(t('review.confirmCommitGrades', { count: pendingCount })))) {
-			return;
-		}
-		syncingPending = true;
-		error = '';
-		try {
-			await api.commitPending(lessonId!);
-			await refreshFromServer();
-			markLessonReviewedIfDrained();
-		} catch (e) {
-			error = e instanceof Error ? e.message : String(e);
-		} finally {
-			syncingPending = false;
-		}
 	}
 </script>
 
 <main>
-	{#if lessonMode}
-		<!--
-			Lesson mode names its own scope. The nav already renders
-			QueueStatsWidget for the WHOLE collection; rendering the same widget
-			here for a different scope meant identical glyphs stood for two
-			different things, with the page one unlabelled. So: a titled header
-			that links back to the lesson, and no counts widget — since the queue
-			is now exactly the pending set, the count lives in the banner below
-			and there is no second number to reconcile.
-		-->
-		<section class="card lesson-head">
-			<div class="lesson-title-area">
-				{#if lessonTitle}
-					<a class="breadcrumb" href={backHref}>← {lessonTitle}</a>
-				{/if}
-				<h1>{t('review.checkYourWork')}</h1>
-			</div>
-		</section>
-	{:else}
-		<h1>{t('review.pageTitle')}</h1>
+	<h1>{t('review.pageTitle')}</h1>
 
-		{#if stats}
-			<p class="stats">
-				<QueueStatsWidget {stats} currentState={current?.item?.state} />
-				{#if stats.cap_source !== 'cache'}
-					<span class="source"> ({stats.cap_source})</span>
-				{/if}
-				<!-- A deck with no Anki sync runs on FSRS defaults by design (a second
-				     learner's, tunatale-98zf.1): the marker is only news on a synced deck. -->
-				{#if stats.fsrs_source !== 'cache' && languageStore.syncAvailable}
-					<span class="source">{t('review.fsrsDefaults')}</span>
-				{/if}
-			</p>
-		{/if}
+	{#if stats}
+		<p class="stats">
+			<QueueStatsWidget {stats} currentState={current?.item?.state} />
+			{#if stats.cap_source !== 'cache'}
+				<span class="source"> ({stats.cap_source})</span>
+			{/if}
+			<!-- A deck with no Anki sync runs on FSRS defaults by design (a second
+			     learner's, tunatale-98zf.1): the marker is only news on a synced deck. -->
+			{#if stats.fsrs_source !== 'cache' && languageStore.syncAvailable}
+				<span class="source">{t('review.fsrsDefaults')}</span>
+			{/if}
+		</p>
 	{/if}
 
 
@@ -210,11 +119,7 @@
 		<section class="done">
 			<h2>{t('review.doneForToday')}</h2>
 			<p>{t('review.reviewedCount', { count: reviewed })}</p>
-			{#if lessonMode && backHref}
-				<a href={backHref}>← {t('review.backToLesson')}</a>
-			{:else}
-				<a href="/">← {t('review.home')}</a>
-			{/if}
+			<a href="/">← {t('review.home')}</a>
 		</section>
 	{:else if current}
 		<div class="card-meta">
@@ -236,28 +141,11 @@
 					item={current.item}
 					direction={current.direction}
 					onRate={rate}
-					pendingRating={current.item.pending_rating === 'skip' ? null : current.item.pending_rating}
 				/>
 			{/key}
 		</section>
 	{/if}
 
-	<!--
-		Bulk accept sits at the FOOT of the page, after the card. Working through
-		the queue one card at a time is the intended path; "Accept all" is the
-		bypass. Putting it under the header made the shortcut the first thing you
-		reached, above the work it skips.
-	-->
-	{#if !loading && pendingCount > 0}
-		<section class="card sync-row">
-			<span class="sync-label"
-				>{t('review.preGradedCount', { count: pendingCount })}</span
-			>
-			<button class="sync-btn" onclick={syncPending} disabled={syncingPending}>
-				{syncingPending ? t('review.accepting') : t('review.acceptAll')}
-			</button>
-		</section>
-	{/if}
 </main>
 
 <style>
@@ -340,43 +228,6 @@
 		font-size: 0.9rem;
 		margin-bottom: 0.35rem;
 	}
-	/* Mirrors the lesson page's player-card header: an up-link to where you
-	   came from, then the page's own title, then the one action. Same card
-	   surface and the same breadcrumb → h1 → actions order, so moving between
-	   the two pages doesn't feel like moving between two apps. */
-	.lesson-head {
-		display: flex;
-		flex-direction: column;
-		gap: 0.9rem;
-		margin-bottom: 1rem;
-	}
-	.lesson-title-area {
-		display: flex;
-		flex-direction: column;
-		gap: 0.35rem;
-	}
-	.breadcrumb {
-		display: inline-block;
-		color: var(--color-muted);
-		font-size: 0.9rem;
-		font-weight: 600;
-		text-decoration: none;
-	}
-	.breadcrumb:hover {
-		color: var(--color-primary);
-	}
-	.lesson-head h1 {
-		margin: 0;
-		font-size: 1.4rem;
-	}
-	.sync-row {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 1rem;
-		flex-wrap: wrap;
-		margin-top: 1.25rem;
-	}
 	.source {
 		color: var(--color-muted);
 		font-size: 0.8rem;
@@ -390,24 +241,6 @@
 		border-radius: var(--radius-lg);
 		background: color-mix(in srgb, var(--color-primary) 10%, transparent);
 		border: 1px solid color-mix(in srgb, var(--color-primary) 25%, transparent);
-	}
-	.sync-label {
-		font-size: 0.85rem;
-		color: var(--color-text);
-	}
-	.sync-btn {
-		padding: 0.4rem 0.8rem;
-		border-radius: var(--radius-sm);
-		background: var(--color-primary);
-		color: #fff;
-		border: none;
-		font-weight: 600;
-		font-size: 0.85rem;
-		cursor: pointer;
-	}
-	.sync-btn:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
 	}
 	/* State chips: tinted with the palette tokens so they cohere and adapt to
 	   light/dark (was a set of fixed pastels). */

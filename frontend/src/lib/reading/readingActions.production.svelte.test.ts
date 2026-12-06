@@ -68,7 +68,7 @@ describe("readingActions.onProductionGrade", () => {
       const { actions, setTranscript } = setup();
       await actions.tooltipActions.onProductionGrade(word, rating);
       expect(mockSubmit).toHaveBeenCalledTimes(1);
-      // lesson_review stays false: this is a real review, charged like the queue's.
+      // This is a real review, charged like the queue's.
       expect(mockSubmit).toHaveBeenCalledWith(11, "production", rating);
       expect(mockTranscript).toHaveBeenCalledWith("l1");
       expect(setTranscript).toHaveBeenCalledWith(EMPTY);

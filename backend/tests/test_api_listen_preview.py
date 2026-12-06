@@ -1,13 +1,12 @@
-"""Guard tests for the listen-preview endpoint (Stage 4, pending-bucket model).
+"""Guard tests for the listen plan (Stage 4, pending-bucket model).
 
-Contract: `GET /api/srs/content/{lesson_id}/listen-preview` returns a read-only
-classification of what a listen would stage, ordered creations-first then
-tracked by mastery ascending. No side effects (the lemma-cache write is
-exempt). No budget concept — staging is budget-free.
+Contract: the plan behind a listen is a read-only classification of what a save
+would stage, ordered creations-first then tracked by mastery ascending. No side
+effects (the lemma-cache write is exempt). No budget concept — staging is
+budget-free.
 
-These tests define the API contract. BP: implement to green. Do NOT edit these
-tests — `git diff` on this file must be empty at delivery. Add separate tests
-for any extra coverage you need.
+These tests define the API contract via ``tests._helpers.listen_plan.plan_view``,
+the same JSON the retired preview route returned.
 """
 
 from __future__ import annotations
@@ -21,9 +20,9 @@ from app.models.lesson import KeyPhraseInfo, Lesson, Phrase, Section, SectionTyp
 from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
+from tests._helpers.listen_plan import plan_view
 
-PREVIEW_URL = "/api/srs/content/lesson-1/listen-preview"
-LISTEN_URL = "/api/srs/listen"
+GRADE_URL = "/api/srs/content/lesson-1/grade"
 
 
 def _setup_lesson(phrase_text: str, key_phrases: list[KeyPhraseInfo] | None = None):
@@ -76,21 +75,9 @@ def _seed_review_due(db, text: str, *, days_overdue: int = 1) -> None:
     db.update_collocation(item)
 
 
-def _rec_reps(db, text: str) -> int:
-    return db.get_collocation(text).directions[Direction.RECOGNITION].reps
-
-
-def _coll_id(db, text: str) -> int:
-    """Collocation id for a tracked row's text — the /listen key domain."""
-    item = db.get_collocation(text)
-    cid = db.get_collocation_id_by_guid(item.guid)
-    assert cid is not None, text
-    return cid
-
-
-async def _post_listen(payload: dict) -> dict:
+async def _post_grade(payload: dict) -> dict:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.post(LISTEN_URL, json=payload)
+        resp = await client.post(GRADE_URL, json=payload)
     assert resp.status_code == 200
     return resp.json()
 
@@ -99,73 +86,22 @@ class TestSkipRating:
     """A3: word_ratings["skip"] — must be handled BEFORE the rating-map lookup
     (the current `.get(..., Rating.GOOD)` silently converts it to GOOD)."""
 
-    async def test_a3_skip_rating_does_not_stage(self):
-        """A3: a due word with rating "skip" produces no pending row and does
-        not apply a grade (no new tt_revlog rows, no FSRS mutation)."""
-        db = _setup_lesson("Banka riba")
-        _seed_review_due(db, "banka")
-        due_before = db.get_collocation("banka").directions[Direction.RECOGNITION].due_at
-
-        await _post_listen({"content_id": "lesson-1", "word_ratings": {str(_coll_id(db, "banka")): "skip"}})
-
-        item = db.get_collocation("banka")
-        rec = item.directions[Direction.RECOGNITION]
-        assert rec.reps == 5, "skip must not grade"
-        assert rec.due_at == due_before
-
-        coll_id = db.get_collocation_id_by_guid(item.guid)
-        assert db.get_pending_grade(coll_id, "recognition") is None, "skip must not stage a pending row"
-
     async def test_a3_skip_untracked_lemma_not_created(self):
         """A3: "skip" on an untracked lemma suppresses card creation for it —
         without suppressing creation of the lesson's other new words."""
         db = _setup_lesson("Banka riba")
 
-        await _post_listen({"content_id": "lesson-1", "create_ratings": {"banka": "skip"}})
+        await _post_grade({"declined": [{"kind": "word", "key": "banka"}]})
 
         assert db.get_collocation_by_lemma("banka") is None, "skip must suppress creation"
         assert db.get_collocation_by_lemma("riba") is not None, "skip must not leak to other words"
 
 
-class TestKpRatings:
-    """A3: kp_ratings — key-phrase staging."""
-
-    async def test_a3_kp_ratings_hard_staged(self):
-        """A3: kp_ratings={phrase: "hard"} stages a pending row with rating
-        'hard' and does NOT apply a grade."""
-        db = _setup_lesson("Banka riba", key_phrases=[KeyPhraseInfo(phrase="dober dan", translation="good day")])
-        _seed_review_due(db, "dober dan")
-
-        await _post_listen({"content_id": "lesson-1", "kp_ratings": {"dober dan": "hard"}})
-
-        item = db.get_collocation("dober dan")
-        rec = item.directions[Direction.RECOGNITION]
-        assert rec.reps == 5, "kp staging must not grade"
-
-        coll_id = db.get_collocation_id_by_guid(item.guid)
-        pending = db.get_pending_grade(coll_id, "recognition")
-        assert pending is not None, "kp_ratings 'hard' must stage a pending row"
-        assert pending["rating"] == "hard"
-
-    async def test_a3_kp_ratings_skip_not_staged(self):
-        """A3: kp_ratings={phrase: "skip"} leaves the kp card ungraded and
-        does not produce a pending row."""
-        db = _setup_lesson("Banka riba", key_phrases=[KeyPhraseInfo(phrase="dober dan", translation="good day")])
-        _seed_review_due(db, "dober dan")
-
-        await _post_listen({"content_id": "lesson-1", "kp_ratings": {"dober dan": "skip"}})
-
-        assert _rec_reps(db, "dober dan") == 5, "kp skip must not grade"
-        item = db.get_collocation("dober dan")
-        coll_id = db.get_collocation_id_by_guid(item.guid)
-        assert db.get_pending_grade(coll_id, "recognition") is None, "kp skip must not stage"
-
-
 class TestListenPreview:
-    """Stage 4: GET /lesson/{id}/listen-preview — read-only, ordered, no budget."""
+    """Stage 4: the listen plan — read-only, ordered, no budget."""
 
     async def test_preview_shape_and_ordering(self):
-        """200; creations first, then tracked candidates with non-decreasing
+        """Creations first, then tracked candidates with non-decreasing
         progress; required keys present; grade_class correct."""
         db = _setup_lesson("Banka riba novo")
         # banka: learning; riba: overdue review; novo: untracked → creation.
@@ -178,10 +114,7 @@ class TestListenPreview:
         db.update_collocation(banka)
         _seed_review_due(db, "riba")
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
-        assert resp.status_code == 200, "preview endpoint missing"
-        data = resp.json()
+        data = plan_view("lesson-1")
 
         cands = data["candidates"]
         assert cands, "no candidates returned"
@@ -203,37 +136,6 @@ class TestListenPreview:
         tracked_ranks = [group_order[g] for g in tracked_grades]
         assert tracked_ranks == sorted(tracked_ranks)
 
-    async def test_preview_is_pure(self):
-        """Preview performs NO SRS mutations — no revlog rows, no card
-        creation, no direction-state changes, no pending writes. (The lemma
-        cache is exempt: `_analyze_lesson_words` legitimately warms it —
-        deliberately not asserted here.)"""
-        db = _setup_lesson("Banka riba")
-        _seed_review_due(db, "banka")
-
-        def _snapshot():
-            with db._get_conn() as conn:
-                revlog = conn.execute("SELECT count(*) FROM tt_revlog").fetchone()[0]
-                colls = conn.execute("SELECT count(*) FROM collocations").fetchone()[0]
-                dirs = conn.execute(
-                    "SELECT collocation_id, direction, state, reps, due_at FROM collocation_directions ORDER BY 1, 2"
-                ).fetchall()
-                pending = conn.execute("SELECT count(*) FROM pending_listen_grades").fetchone()[0]
-            return revlog, colls, dirs, pending
-
-        before = _snapshot()
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
-        assert resp.status_code == 200, "preview endpoint missing"
-        assert _snapshot() == before, "preview mutated SRS state"
-
-    async def test_preview_endpoint_exists(self):
-        """Preview returns 200 (not 404/405) — basic contract existence."""
-        _setup_lesson("Banka riba")
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
-        assert resp.status_code == 200
-
     async def test_preview_ahead_class_for_future_due(self):
         """A card in REVIEW state with due_at in the future classifies as
         'ahead' (would be staged but is not yet due)."""
@@ -250,9 +152,7 @@ class TestListenPreview:
         rec.reps = 5
         db.update_collocation(banka)
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
-        cands = resp.json()["candidates"]
+        cands = plan_view("lesson-1")["candidates"]
         by_text = {c["text"]: c for c in cands}
         assert by_text["banka"]["grade_class"] == "ahead"
 
@@ -263,9 +163,7 @@ class TestListenPreview:
         _seed_review_due(db, "banka")
         _seed_review_due(db, "riba")
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
-        cands = resp.json()["candidates"]
+        cands = plan_view("lesson-1")["candidates"]
         creates = [c for c in cands if c["kind"] == "create"]
         assert len(creates) >= 2, "should have at least 2 creation candidates"
         assert {c["text"] for c in creates} >= {"novo", "mesto"}
@@ -276,10 +174,7 @@ class TestListenPreview:
         db = _setup_lesson("Banka riba novo")
         _seed_review_due(db, "banka")
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
-        assert resp.status_code == 200
-        for c in resp.json()["candidates"]:
+        for c in plan_view("lesson-1")["candidates"]:
             assert c["rating"] == "good", f"candidate {c['text']} should default to 'good' rating"
 
     async def test_preview_excludes_already_graded_today(self):
@@ -293,33 +188,8 @@ class TestListenPreview:
         rec.last_review = datetime.now(UTC)
         db.update_collocation(item)
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
-        cands = resp.json()["candidates"]
+        cands = plan_view("lesson-1")["candidates"]
         assert all(c["text"] != "banka" for c in cands), "already-graded card should be excluded"
-
-    async def test_preview_staged_cards_also_appear(self):
-        """Cards that already have a pending grade still appear in preview
-        (they would be re-staged / upserted by a re-listen)."""
-        db = _setup_lesson("Banka riba")
-        _seed_review_due(db, "banka")
-        # Manually stage a pending grade
-        item = db.get_collocation("banka")
-        coll_id = db.get_collocation_id_by_guid(item.guid)
-        db.stage_pending_grade("lesson-1", coll_id, "recognition", "hard", "due")
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
-        cands = resp.json()["candidates"]
-        by_text = {c["text"]: c for c in cands}
-        assert "banka" in by_text, "pending-staged card should still appear in preview"
-
-    async def test_preview_lesson_not_found(self):
-        """Preview of a nonexistent lesson returns 404."""
-        _setup_lesson("Banka riba")  # sets up content_store with "lesson-1"
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get("/api/srs/content/nonexistent/listen-preview")
-        assert resp.status_code == 404
 
     async def test_preview_includes_key_phrases(self):
         """Tracked key phrases appear as kind='kp' candidates with the
@@ -327,9 +197,7 @@ class TestListenPreview:
         db = _setup_lesson("Banka riba", key_phrases=[KeyPhraseInfo(phrase="dober dan", translation="good day")])
         _seed_review_due(db, "dober dan")
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
-        cands = resp.json()["candidates"]
+        cands = plan_view("lesson-1")["candidates"]
         by_text = {c["text"]: c for c in cands}
         assert "dober dan" in by_text
         kp_cand = by_text["dober dan"]
@@ -342,9 +210,7 @@ class TestListenPreview:
         """Key phrases not in the DB are silently skipped (creation deferred)."""
         _setup_lesson("Banka riba", key_phrases=[KeyPhraseInfo(phrase="nasvidenje", translation="goodbye")])
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
-        cands = resp.json()["candidates"]
+        cands = plan_view("lesson-1")["candidates"]
         assert all(c["text"] != "nasvidenje" for c in cands), "untracked kp should not appear"
 
     async def test_preview_excludes_cloze_cards(self):
@@ -372,9 +238,7 @@ class TestListenPreview:
         rec.reps = 3
         db.update_collocation(item)
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
-        cands = resp.json()["candidates"]
+        cands = plan_view("lesson-1")["candidates"]
         assert all(c["text"] != "kje" for c in cands), "cloze card should be excluded from preview"
 
     async def test_preview_excludes_cloze_key_phrases(self):
@@ -401,9 +265,7 @@ class TestListenPreview:
         prod.reps = 3
         db.update_collocation(item)
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
-        cands = resp.json()["candidates"]
+        cands = plan_view("lesson-1")["candidates"]
         assert all(c["text"] != "kje je" for c in cands), "cloze KP should be excluded"
 
     async def test_preview_kp_already_graded_today_excluded(self):
@@ -418,9 +280,7 @@ class TestListenPreview:
         rec.last_review = datetime.now(UTC)
         db.update_collocation(item)
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
-        cands = resp.json()["candidates"]
+        cands = plan_view("lesson-1")["candidates"]
         assert all(c["text"] != "dober dan" for c in cands), "already-graded KP should be excluded"
 
     async def test_preview_kp_no_recognition_direction(self):
@@ -441,9 +301,7 @@ class TestListenPreview:
             )
             db._commit(conn)
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
-        cands = resp.json()["candidates"]
+        cands = plan_view("lesson-1")["candidates"]
         assert all(c["text"] != "hvala" for c in cands), "KP without recognition should be excluded"
 
     async def test_preview_skips_clozes_only_verb(self, monkeypatch):
@@ -474,9 +332,7 @@ class TestListenPreview:
         monkeypatch.setattr(srs_mod, "_analyze_lesson_words", fake_analyze)
 
         _setup_lesson("Sem doma.")
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
-        cands = resp.json()["candidates"]
+        cands = plan_view("lesson-1")["candidates"]
         assert all(c["text"] != "biti" for c in cands), "clozes-only verb should be excluded"
 
     async def test_preview_word_no_recognition_direction(self):
@@ -492,7 +348,5 @@ class TestListenPreview:
             )
             db._commit(conn)
 
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.get(PREVIEW_URL)
-        cands = resp.json()["candidates"]
+        cands = plan_view("lesson-1")["candidates"]
         assert all(c["text"] != "banka" for c in cands), "word without recognition should be excluded"

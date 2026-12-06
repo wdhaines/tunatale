@@ -1,7 +1,7 @@
 """Generate + store vocab-card media (image + word audio) into TunaTale at
 card-creation time.
 
-The card-adding endpoints (``POST /items``, ``/listen``, the base-card and
+The card-adding endpoints (``POST /items``, a Grade Save, the base-card and
 key-phrase paths) create a collocation and then call ``generate_vocab_media`` so
 the card is complete in ``/review`` immediately — image and word audio — without
 waiting for a sync. Historically this media was fetched only inside

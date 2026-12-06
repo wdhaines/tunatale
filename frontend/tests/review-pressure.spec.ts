@@ -117,7 +117,7 @@ test("review pressure: the plan toolbar still fits a narrow phone", async ({ pag
 
 	// 320px at a 20px root, not the default 16: the two existing controls are
 	// sized in `rem`, so an Android font-size setting scales the row's hard
-	// minimum. This is the combination the modal's own gutter spec found bites.
+	// minimum. This is the combination the lesson gutter spec found bites.
 	await page.setViewportSize({ width: 320, height: 700 });
 	await page.addStyleTag({ content: "html { font-size: 20px }" });
 	await page.goto(`/c/${curriculumId}/plan`);

@@ -2,8 +2,6 @@
 	/**
 	 * The Grade page (tunatale-5i1p.3): one lesson's cards due within a range,
 	 * graded ahead of schedule, the same night, to bring the review load down.
-	 * Replaces the "Mark as Listened" popup once it is live (slice 7); until
-	 * then the two sit side by side.
 	 *
 	 * Nothing is pre-graded: a row is graded only when tapped, and Save sends
 	 * only those rows (`POST .../grade`, where an absent row is untouched).

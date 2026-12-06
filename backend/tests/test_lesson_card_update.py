@@ -551,9 +551,9 @@ class TestTakes:
 
 class TestListenAttachesEveryLessonRow:
     """A3's unconfirmed claim, run: a card minted before its lesson was rendered got no
-    take from any later listen, because the listen attached only the rows it added."""
+    take from any later save, because the save attached only the rows it added."""
 
-    async def test_a_card_minted_before_its_render_gets_its_take_at_the_next_listen(self):
+    async def test_a_card_minted_before_its_render_gets_its_take_at_the_next_save(self):
         from httpx import ASGITransport, AsyncClient
 
         import app.api.srs as srs_api
@@ -570,12 +570,12 @@ class TestListenAttachesEveryLessonRow:
         app.state.content_store = store
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            await client.post("/api/srs/content/lesson-1/grade", json={})
             whole = _by_key(db)[LINE2]["id"]
             assert db.get_sentence_audio_filename(whole) is None  # not rendered yet
 
             _write_takes(lesson, settings.tts_cache_dir)  # the render
-            resp = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            resp = await client.post("/api/srs/content/lesson-1/grade", json={"studied": True})
 
         assert resp.json()["created"] == 0
         name = db.get_sentence_audio_filename(whole)

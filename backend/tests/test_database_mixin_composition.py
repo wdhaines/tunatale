@@ -17,9 +17,7 @@ from app.srs.db_kv_cache import DbKvCacheMixin
 from app.srs.db_lemma_cache import DbLemmaCacheMixin
 from app.srs.db_listens import DbListensMixin
 from app.srs.db_media import DbMediaMixin
-from app.srs.db_pending_grades import DbPendingGradesMixin
 from app.srs.db_queue import DbQueueMixin
-from app.srs.db_reviews import DbReviewsMixin
 from app.srs.db_revlog import DbRevlogMixin
 from app.srs.db_sync import DbSyncMixin
 from app.srs.db_sync_conflicts import DbSyncConflictsMixin
@@ -36,8 +34,6 @@ _EXPECTED_BASES = [
     DbHistogramMixin,
     DbLemmaCacheMixin,
     DbListensMixin,
-    DbPendingGradesMixin,
-    DbReviewsMixin,
     DbIgnoredLemmasMixin,
     DbSyncConflictsMixin,
     SRSDatabaseBase,
@@ -58,14 +54,7 @@ def test_public_method_count_pinned() -> None:
     # +get_image_filenames (Step 6-tail: batched image lookup for /items)
     # +is_media_filename_referenced (fix #4), since removed: tunatale-ja9q
     # +record_listen, has_listen, count_listens, get_listened_lessons (lesson_listens)
-    # +latest_listen_at (lesson_listens)
     # +count_new_created_today (staged-listen creation budget)
-    # +record_review, latest_review_at (lesson_reviews)
-    # +has_counting_review_today (budget-neutral Check-your-work re-grade)
-    # +stage_pending_grade, get_pending_grades, get_pending_grade,
-    #  clear_pending_grade, count_pending_grades (pending-listen-grades mixin)
-    # +clear_pending_grade_by_guid (sync_pull clears by guid, not row id)
-    # +clear_pending_grades_for_lesson (a listen resets its own bucket, then stages fresh)
     # +add_production_direction (just-in-time production mint, tunatale-qf6.2)
     # +count_words_awaiting_production, list_words_awaiting_production (its selection)
     # +set_base_collocation_id, get_base_collocation_id, get_covering_cloze
@@ -156,4 +145,6 @@ def test_public_method_count_pinned() -> None:
     #  5i1p.13)
     # +get_audio_filenames (the Cards list's audio_url, which "Sounds wrong?" needs — d4h5)
     # +ui_word_cards, +ui_counted_cards (which UI labels switch, and the latch — xqqz.4)
-    assert count == 180
+    # -11 (tunatale-5i1p.16): the lesson_reviews and pending-listen-grades mixins,
+    #  has_counting_review_today and latest_listen_at retired with Mark as Listened
+    assert count == 169

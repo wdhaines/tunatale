@@ -307,12 +307,12 @@ class TestDayWasStudied:
 
 
 # --------------------------------------------------------------------------
-# Wiring: /listen and /api/story/import
+# Wiring: the Grade save and /api/story/import
 # --------------------------------------------------------------------------
 
 
 def _install(story: dict | None) -> SRSDatabase:
-    """A no-op lesson for the generic listen mint (no L2 lines), carrying *story* as its source."""
+    """A no-op lesson for the generic save mint (no L2 lines), carrying *story* as its source."""
     lesson = Lesson(
         title="Hei",
         language_code="no",
@@ -334,17 +334,17 @@ async def _post(path: str, body: dict):
 
 
 class TestListenMints:
-    async def test_listen_mints_the_lessons_card_list(self):
+    async def test_save_mints_the_lessons_card_list(self):
         db = _install(_story())
-        resp = await _post("/api/srs/listen", {"content_id": "lesson-1"})
+        resp = await _post("/api/srs/content/lesson-1/grade", {})
         assert resp.status_code == 200
         assert _keys(db) == _expected_keys()
         assert resp.json()["created"] == len(_expected_keys())
 
-    async def test_a_second_listen_mints_nothing_more(self):
+    async def test_a_second_save_mints_nothing_more(self):
         db = _install(_story())
-        await _post("/api/srs/listen", {"content_id": "lesson-1"})
-        resp = await _post("/api/srs/listen", {"content_id": "lesson-1"})
+        await _post("/api/srs/content/lesson-1/grade", {})
+        resp = await _post("/api/srs/content/lesson-1/grade", {"studied": True})
         assert resp.json()["created"] == 0
         assert _keys(db) == _expected_keys()
 
@@ -352,12 +352,12 @@ class TestListenMints:
         story = _story()
         del story["cards"]
         db = _install(story)
-        await _post("/api/srs/listen", {"content_id": "lesson-1"})
+        await _post("/api/srs/content/lesson-1/grade", {})
         assert _keys(db) == []
 
     async def test_a_minted_card_surfaces_today_without_a_sync(self):
         _install(_story())
-        await _post("/api/srs/listen", {"content_id": "lesson-1"})
+        await _post("/api/srs/content/lesson-1/grade", {})
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             queue = (await client.get("/api/srs/review-queue")).json()["queue"]
         assert any(q["text"] == "takk" and q["state"] == "new" for q in queue)

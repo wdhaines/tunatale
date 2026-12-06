@@ -1653,6 +1653,8 @@ A secondary fidelity bug: `build_revlog_row` wrote `factor=0` for all TT-native 
 
 ### The original divergence (historical — no longer in force)
 
+**2026-12-06: the whole pending bucket is gone.** Mark as Listened, its staged grades, `commit-pending`, "Check your work" and the `pending_listen_grades` table retired in tunatale-5i1p.16 (migration v57 drops the table). The Grade page applies grades directly through `_apply_grade_now`. What follows is the record.
+
 **Why it existed.** Under the pending-bucket model (bd `tunatale-3ue`, closed) a listen STAGES provisional grades into the TT-only `pending_listen_grades` table instead of applying them. FSRS, the revlog, `dirty_fsrs` and sync see nothing. The card was treated as provisionally handled and served in the lesson "Check your work" queue, so it was withheld from the main review flow.
 
 **The divergence.** TT's review badge sat **BELOW** Anki's by the pending count until the user released them. Same family as the documented `promote_to_learning` listen-first addition (`.claude/rules/anki-queue-parity.md` §"learning" caveat). It was self-healing: applying a pending grade cleared the row and the card returned to the pool.

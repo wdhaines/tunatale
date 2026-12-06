@@ -1254,54 +1254,6 @@ class TestCreatePhraseIntegration:
 class TestClozeTTSIntegration:
     """Tests for cloze TTS audio generation via /listen and /review-queue."""
 
-    async def test_listen_creates_media_for_new_cloze(self, monkeypatch):
-        """New cloze from /listen gets both audio_tts_sentence and audio_tts media rows."""
-        import app.audio.cloze_tts as cloze_tts_mod
-
-        async def _fake_tts(text, voice="sl-SI-PetraNeural"):
-            return b"fake-mp3"
-
-        monkeypatch.setattr(cloze_tts_mod, "generate_tts_audio", _fake_tts)
-
-        from app.models.lesson import Lesson, Phrase, Section, SectionType
-        from app.srs.database import SRSDatabase
-        from app.storage.store import ContentStore
-
-        lesson = Lesson(
-            title="Day 1",
-            language_code="sl",
-            sections=[
-                Section(
-                    section_type=SectionType.NATURAL_SPEED,
-                    phrases=[
-                        Phrase(text="Kje je banka?", voice_id="female-1", language_code="sl", role="female-1"),
-                    ],
-                )
-            ],
-            key_phrases=[],
-        )
-
-        db = SRSDatabase(":memory:")
-        store = ContentStore(":memory:")
-        store.save_lesson("lesson-ct", "curriculum-1", 1, lesson)
-        app.state.srs_db = db
-        app.state.content_store = store
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-ct"})
-        assert response.status_code == 200
-
-        for lemma in ("kje", "je"):
-            coll = db.get_collocation_by_lemma_with_id(lemma)
-            assert coll is not None, f"{lemma} should exist"
-            coll_id, _ = coll
-            sent_fn = db.get_sentence_audio_filename(coll_id)
-            word_fn = db.get_audio_filename(coll_id)
-            assert sent_fn is not None, f"{lemma} missing sentence audio filename"
-            assert word_fn is not None, f"{lemma} missing word audio filename"
-            assert sent_fn.startswith("tts_sentence_")
-            assert word_fn.startswith("tts_")
-
     async def test_review_queue_returns_word_audio_url_for_cloze(self):
         """Cloze cards in the review queue have word_audio_url set; vocab cards do not."""
         from datetime import date
@@ -1371,7 +1323,55 @@ class TestClozeTTSIntegration:
             assert vi.get("word_audio_url") is None, f"vocab {vi['text']} should not have word_audio_url"
             assert vi.get("audio_url") is not None, f"vocab {vi['text']} missing audio_url"
 
-    async def test_listen_tolerates_synthesizer_error_new_cloze(self, monkeypatch):
+    async def test_save_creates_media_for_new_cloze(self, monkeypatch):
+        """New cloze from the Grade save gets both audio_tts_sentence and audio_tts media rows."""
+        import app.audio.cloze_tts as cloze_tts_mod
+
+        async def _fake_tts(text, voice="sl-SI-PetraNeural"):
+            return b"fake-mp3"
+
+        monkeypatch.setattr(cloze_tts_mod, "generate_tts_audio", _fake_tts)
+
+        from app.models.lesson import Lesson, Phrase, Section, SectionType
+        from app.srs.database import SRSDatabase
+        from app.storage.store import ContentStore
+
+        lesson = Lesson(
+            title="Day 1",
+            language_code="sl",
+            sections=[
+                Section(
+                    section_type=SectionType.NATURAL_SPEED,
+                    phrases=[
+                        Phrase(text="Kje je banka?", voice_id="female-1", language_code="sl", role="female-1"),
+                    ],
+                )
+            ],
+            key_phrases=[],
+        )
+
+        db = SRSDatabase(":memory:")
+        store = ContentStore(":memory:")
+        store.save_lesson("lesson-ct", "curriculum-1", 1, lesson)
+        app.state.srs_db = db
+        app.state.content_store = store
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            response = await client.post("/api/srs/content/lesson-ct/grade", json={})
+        assert response.status_code == 200
+
+        for lemma in ("kje", "je"):
+            coll = db.get_collocation_by_lemma_with_id(lemma)
+            assert coll is not None, f"{lemma} should exist"
+            coll_id, _ = coll
+            sent_fn = db.get_sentence_audio_filename(coll_id)
+            word_fn = db.get_audio_filename(coll_id)
+            assert sent_fn is not None, f"{lemma} missing sentence audio filename"
+            assert word_fn is not None, f"{lemma} missing word audio filename"
+            assert sent_fn.startswith("tts_sentence_")
+            assert word_fn.startswith("tts_")
+
+    async def test_save_tolerates_synthesizer_error_new_cloze(self, monkeypatch):
         """New function-word cloze card is created even if TTS fails."""
         import app.api.srs as srs_mod
 
@@ -1420,14 +1420,14 @@ class TestClozeTTSIntegration:
         app.state.content_store = store
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-ct2"})
+            response = await client.post("/api/srs/content/lesson-ct2/grade", json={})
         assert response.status_code == 200
 
         # Function-word cloze card should still exist
         coll = db.get_collocation_by_lemma("kje")
         assert coll is not None
 
-    async def test_listen_threads_language_voice_into_cloze_synth(self, monkeypatch):
+    async def test_save_threads_language_voice_into_cloze_synth(self, monkeypatch):
         """Backlog #28: cloze audio is synthesized in the lesson language's voice,
         not the hardcoded Slovene default (guards the srs.py call-site wiring)."""
         import app.api.srs as srs_mod
@@ -1461,12 +1461,12 @@ class TestClozeTTSIntegration:
         app.state.content_store = store
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-ctv"})
+            response = await client.post("/api/srs/content/lesson-ctv/grade", json={})
         assert response.status_code == 200
         # Every synth call for a Slovene lesson uses the Slovene voice.
         assert captured and all(v == "sl-SI-PetraNeural" for v in captured)
 
-    async def test_listen_tolerates_synthesizer_error_existing_cloze(self, monkeypatch):
+    async def test_save_tolerates_synthesizer_error_existing_cloze(self, monkeypatch):
         """Existing cloze card audio backfill failure doesn't crash the endpoint."""
         import app.api.srs as srs_mod
 
@@ -1504,30 +1504,30 @@ class TestClozeTTSIntegration:
         app.state.srs_db = db
         app.state.content_store = store
 
-        # First listen creates cloze cards and succeeds at TTS
+        # First save creates cloze cards and succeeds at TTS
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-ct3"})
+            response = await client.post("/api/srs/content/lesson-ct3/grade", json={})
         assert response.status_code == 200
         assert calls[0] >= 1  # at least one TTS call succeeded
 
-        # Second listen should hit the existing cloze backfill path with failure
+        # Second save should hit the existing cloze backfill path with failure
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-ct3"})
+            response = await client.post("/api/srs/content/lesson-ct3/grade", json={"studied": True})
         assert response.status_code == 200
 
         # Cloze card should still exist
         coll = db.get_collocation_by_lemma("kje")
         assert coll is not None
 
-    async def test_listen_does_not_resynthesize_a_cloze_that_already_has_audio(self, monkeypatch):
-        """A second listen of the same lesson must not re-render sentence audio.
+    async def test_save_does_not_resynthesize_a_cloze_that_already_has_audio(self, monkeypatch):
+        """A second save of the same lesson must not re-render sentence audio.
 
         The false arm of ``if sent and not db.get_sentence_audio_filename(...)``.
         It used to be reached by accident: ``app.audio.cloze_tts._MEDIA_DIR`` was
         the only one of the four media constants conftest did not pin, so the
-        first listen found a real mp3 already sitting in the developer's
+        first save found a real mp3 already sitting in the developer's
         gitignored ``backend/media``, wrote a media row off it, and the second
-        listen skipped. Pinning that constant removed the accident along with the
+        save skipped. Pinning that constant removed the accident along with the
         coverage; this asserts the behaviour on purpose instead.
         """
         import app.api.srs as srs_mod
@@ -1553,7 +1553,7 @@ class TestClozeTTSIntegration:
         app.state.content_store = store
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            assert (await client.post("/api/srs/listen", json={"content_id": "lesson-ct4"})).status_code == 200
+            assert (await client.post("/api/srs/content/lesson-ct4/grade", json={})).status_code == 200
 
         # Stand in for a render that landed: give every cloze row its sentence clip.
         for lemma in ("kje", "je"):
@@ -1571,7 +1571,7 @@ class TestClozeTTSIntegration:
         monkeypatch.setattr(srs_mod, "synthesize_cloze_audios", _count)
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            assert (await client.post("/api/srs/listen", json={"content_id": "lesson-ct4"})).status_code == 200
+            assert (await client.post("/api/srs/content/lesson-ct4/grade", json={"studied": True})).status_code == 200
 
         assert calls == []
 

@@ -29,9 +29,7 @@ from httpx import ASGITransport, AsyncClient
 from app.main import app
 from app.models.lesson import Lesson, Phrase, Section, SectionType
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-
-PREVIEW_URL = "/api/srs/content/lesson-1/listen-preview"
-LISTEN_URL = "/api/srs/listen"
+from tests._helpers.listen_plan import plan_view
 
 # ⚠️ RANKING FIXTURE UPDATED 2026-08-03 (bp-frequency-ranking-2026-07).
 # The behaviour under test — a skip CONSUMES its slot and promotes nothing — is
@@ -52,6 +50,8 @@ LISTEN_URL = "/api/srs/listen"
 # that pass without exercising anything.
 _SENTENCE = "hotel kava banka kava banka banka center mesto"
 _EXPECTED_RANK = ["mesto", "center", "hotel", "banka", "kava"]
+
+GRADE_URL = "/api/srs/content/lesson-1/grade"
 
 
 def _setup(language_code: str = "sl"):
@@ -84,18 +84,19 @@ def _setup(language_code: str = "sl"):
     return db
 
 
-async def _get_preview() -> dict:
+def _get_preview() -> dict:
+    return plan_view("lesson-1")
+
+
+async def _post_grade(payload: dict) -> dict:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.get(PREVIEW_URL)
+        resp = await client.post(GRADE_URL, json=payload)
     assert resp.status_code == 200
     return resp.json()
 
 
-async def _post_listen(payload: dict) -> dict:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.post(LISTEN_URL, json=payload)
-    assert resp.status_code == 200
-    return resp.json()
+def _declined(*lemmas: str) -> dict:
+    return {"declined": [{"kind": "word", "key": lem} for lem in lemmas]}
 
 
 def _created(db, lemmas: list[str]) -> set[str]:
@@ -109,7 +110,7 @@ class TestSkipConsumesItsCreationSlot:
         db = _setup()
         db.set_anki_state_cache("daily_new_cap", "2")
 
-        preview = await _get_preview()
+        preview = _get_preview()
         creates = [c for c in preview["candidates"] if c["kind"] == "create"]
 
         assert [c["text"] for c in creates] == _EXPECTED_RANK
@@ -122,9 +123,9 @@ class TestSkipConsumesItsCreationSlot:
         db = _setup()
         db.set_anki_state_cache("daily_new_cap", "2")
 
-        listen = await _post_listen({"content_id": "lesson-1", "create_ratings": {"mesto": "skip"}})
+        save = await _post_grade(_declined("mesto"))
 
-        assert listen["created"] == 1
+        assert save["created"] == 1
         assert _created(db, _EXPECTED_RANK) == {"center"}
 
     async def test_skip_all_creates_nothing(self):
@@ -133,9 +134,9 @@ class TestSkipConsumesItsCreationSlot:
         db = _setup()
         db.set_anki_state_cache("daily_new_cap", "2")
 
-        listen = await _post_listen({"content_id": "lesson-1", "create_ratings": {"mesto": "skip", "center": "skip"}})
+        save = await _post_grade(_declined("mesto", "center"))
 
-        assert listen["created"] == 0
+        assert save["created"] == 0
         assert _created(db, _EXPECTED_RANK) == set()
 
     async def test_skipping_a_tail_row_changes_nothing(self):
@@ -145,21 +146,7 @@ class TestSkipConsumesItsCreationSlot:
         db = _setup()
         db.set_anki_state_cache("daily_new_cap", "2")
 
-        listen = await _post_listen({"content_id": "lesson-1", "create_ratings": {"kava": "skip"}})
+        save = await _post_grade(_declined("kava"))
 
-        assert listen["created"] == 2
+        assert save["created"] == 2
         assert _created(db, _EXPECTED_RANK) == {"mesto", "center"}
-
-    async def test_a_skipped_lemma_is_still_offered_on_the_next_listen(self):
-        """Consuming the slot must not mean consuming the CANDIDATE. A skip is
-        'not today', so the lemma comes back — otherwise skipping would silently
-        blacklist a word (that is what the ignore list is for)."""
-        db = _setup()
-        db.set_anki_state_cache("daily_new_cap", "2")
-
-        await _post_listen({"content_id": "lesson-1", "create_ratings": {"mesto": "skip", "center": "skip"}})
-
-        preview = await _get_preview()
-        creates = [c["text"] for c in preview["candidates"] if c["kind"] == "create"]
-        assert "mesto" in creates, "a skipped lemma must remain a candidate"
-        assert "center" in creates

@@ -5,7 +5,7 @@ import { backendAvailable, BACKEND } from "./helpers";
 /**
  * Layout guards for the lesson page's sticky player card, in a REAL browser.
  *
- * Same reason as listen-preview-layout.spec.ts: jsdom performs no layout, so
+ * Same reason as the other layout specs: jsdom performs no layout, so
  * the unit suite reports every element at 0×0 and can assert structure but
  * never geometry. Every invariant here is geometric.
  *
@@ -14,8 +14,7 @@ import { backendAvailable, BACKEND } from "./helpers";
  *    stats line inherited the LEFT column's width and wrapped to two lines on a
  *    phone — the toggle is only two lines tall, so there is no reason for the
  *    stats to keep clearing it.
- * 2. "Mark as Listened" stays horizontally centered in the card. Folding the
- *    action block from a centered column into a row left-aligned it.
+ * 2. The Grade pill stays horizontally centered in the card.
  * 3. The player's setting chips never move, resize, wrap or cut off a value as
  *    their values change. Content-sized chips reflowed the row on every Speed
  *    tap on a phone (2026-09-11: "Enunciated" pushed Mic onto a second row).
@@ -385,7 +384,7 @@ for (const width of [412, 360, 320]) {
 }
 
 for (const viewport of [PHONE, { width: 320, height: 700 }]) {
-test(`lesson card @ ${viewport.width}px: Mark as Listened and Grade share one centered line`, async ({ page, request }) => {
+test(`lesson card @ ${viewport.width}px: Grade sits alone on one centered line`, async ({ page, request }) => {
 	test.skip(!(await backendAvailable(request)), "Backend not available");
 	await page.setViewportSize(viewport);
 	const card = await openLesson(page, await curriculumId(request));
@@ -393,32 +392,23 @@ test(`lesson card @ ${viewport.width}px: Mark as Listened and Grade share one ce
 	const cardBox = await card.boundingBox();
 	expect(cardBox).toBeTruthy();
 
-	// This lesson has never been listened to, so the row holds the button and
-	// the Grade link beside it (tunatale-5i1p.3), on one line, and the pair lands
-	// dead centre.
+	// The Grade pill is the only action in the row and lands dead centre.
 	const row = await card.locator(".listen-actions").evaluate((el) => {
 		const boxes = [...el.children].map((c) => c.getBoundingClientRect());
 		return {
 			items: [...el.children].map((c) => c.textContent?.trim()),
-			// Slack left in the row's own box: how much wider fonts (CI's Linux
-			// ones run wider than macOS's) can grow before Grade wraps.
-			slack: Math.round(el.getBoundingClientRect().width - boxes.reduce((n, b) => n + b.width, 0)),
 			left: Math.min(...boxes.map((b) => b.left)),
 			right: Math.max(...boxes.map((b) => b.right)),
 			lines: new Set(boxes.map((b) => Math.round(b.top))).size,
-			heights: boxes.map((b) => Math.round(b.height)),
 		};
 	});
-	expect(row.items).toEqual(["Mark as Listened", "Grade"]);
-	expect(row.lines, `the button and Grade share one line: ${JSON.stringify(row)}`).toBe(1);
-	expect(new Set(row.heights).size, `the two pills differ in height: ${row.heights}`).toBe(1);
+	expect(row.items).toEqual(["Grade"]);
+	expect(row.lines, `Grade sits on one line: ${JSON.stringify(row)}`).toBe(1);
 	const rowCenter = (row.left + row.right) / 2;
 	const cardCenter = cardBox!.x + cardBox!.width / 2;
 	expect(Math.abs(rowCenter - cardCenter)).toBeLessThanOrEqual(1);
 
-	// Pinned as a rule too, because the geometry above only covers the
-	// unlistened state: once a listen adds a confirmation / check-work link
-	// beside it, the ROW stays centered and the pair reads as one unit.
+	// Pinned as a rule too: the row stays centered as a unit.
 	const justify = await card
 		.locator(".listen-actions")
 		.evaluate((el) => getComputedStyle(el).justifyContent);

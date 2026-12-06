@@ -1,4 +1,4 @@
-"""Phase F end-to-end: listen → sync creates cloze note → verify Anki state."""
+"""Phase F end-to-end: Grade save → sync creates cloze note → verify Anki state."""
 
 from __future__ import annotations
 
@@ -130,9 +130,9 @@ def _seed_sentence_audio():
 
 
 class TestListenToSyncRoundTrip:
-    """Full round-trip: /listen → sync_create_new → verify Anki state."""
+    """Full round-trip: the Grade save → sync_create_new → verify Anki state."""
 
-    async def test_listen_then_sync_creates_cloze_and_vocab(self):
+    async def test_save_then_sync_creates_cloze_and_vocab(self):
         db = SRSDatabase(":memory:")
 
         store = ContentStore(":memory:")
@@ -157,7 +157,7 @@ class TestListenToSyncRoundTrip:
             # (an empty back is what shipped the `ferskt` card), and a minimal
             # fixture carries no token_glosses at all — a test artifact, not a
             # production shape. Glossed here so this still tests what it means
-            # to test: listen creates, sync mints.
+            # to test: save creates, sync mints.
             generation_metadata={"token_glosses": {"banka": "bank"}},
         )
         store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
@@ -165,9 +165,9 @@ class TestListenToSyncRoundTrip:
         app.state.srs_db = db
         app.state.content_store = store
 
-        # ── 1. Listen ─────────────────────────────────────────────────────
+        # ── 1. Save ───────────────────────────────────────────────────────
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
 
         assert response.status_code == 200
         assert db.count_collocations() == 3  # 2 cloze + 1 vocab
@@ -221,12 +221,12 @@ class TestListenToSyncRoundTrip:
             assert len(cards) == 1
             assert cards[0]["ord"] == 0
 
-    async def test_capped_listen_created_rows_sync_via_sync_create_new(self):
+    async def test_capped_save_created_rows_sync_via_sync_create_new(self):
         """Budget-capped creation (plan Step 3) must leave rows in exactly the
         shape ``sync_create_new`` consumes: the capped subset — and only it —
         reaches Anki as real notes, matched by guid. Guards the contract that
         the staged-creation pass keeps state NEW / anki ids None; a regression
-        there would make listen-created cards silently never reach Anki."""
+        there would make save-created cards silently never reach Anki."""
         db = SRSDatabase(":memory:")
 
         store = ContentStore(":memory:")
@@ -260,14 +260,13 @@ class TestListenToSyncRoundTrip:
         app.state.content_store = store
         db.set_anki_state_cache("daily_new_cap", "2")
 
-        # ── 1. Capped listen ──────────────────────────────────────────────
+        # ── 1. Capped save ────────────────────────────────────────────────
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
 
         assert response.status_code == 200
         data = response.json()
         assert data["created"] == 2
-        assert data["remaining_candidates"] == 1
         assert db.count_collocations() == 2
 
         center = db.get_collocation_by_lemma("center")
@@ -290,129 +289,6 @@ class TestListenToSyncRoundTrip:
         assert report.linked == 0
         note_guids = {r["guid"] for r in anki_conn.execute("SELECT guid FROM notes").fetchall()}
         assert note_guids == {center.guid, hotel.guid}
-
-    async def test_listen_ahead_grade_round_trips_as_filtered_and_skips_anki_daily_counter(self, monkeypatch, tmp_path):
-        """Brief Step B round-trip: a listen's ahead grade pushes to Anki's
-        revlog verbatim as type=3 (Filtered / review-ahead) with factor>0,
-        which the Anki-side per-deck studied recompute
-        (``count_reviews_today_for_deck``, Layer 73) does NOT count — while
-        the due grade's type=1 lastIvl>=1 row DOES count. This pins the
-        divergence-free design: neither app's daily review counter charges
-        review-ahead grades, on either side of a full sync."""
-        from datetime import UTC, datetime, timedelta
-
-        from app.models.srs_item import Direction, SRSState
-        from app.plugins.anki_sync.sync import run_full_sync
-        from app.plugins.anki_sync.sync_common import _local_today_4am
-        from app.plugins.anki_sync.sync_reader import OfflineReader
-
-        db = SRSDatabase(":memory:")
-        store = ContentStore(":memory:")
-        lesson = Lesson(
-            title="Day 1",
-            language_code="sl",
-            sections=[
-                Section(
-                    section_type=SectionType.NATURAL_SPEED,
-                    phrases=[
-                        Phrase(text="banka center", voice_id="female-1", language_code="sl", role="female-1"),
-                    ],
-                )
-            ],
-            key_phrases=[],
-        )
-        store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
-
-        # Two tracked REVIEW cards linked to Anki: banka due yesterday ("due"
-        # class, kind 1), center due in 5 days ("ahead" class, kind 3).
-        anki_conn = _make_dual_collection_conn()
-        col_crt = anki_conn.execute("SELECT crt FROM col").fetchone()[0]
-        seeds = {
-            "banka": (9001, 90010, datetime.now(UTC) - timedelta(days=1)),
-            "center": (9002, 90020, datetime.now(UTC) + timedelta(days=5)),
-        }
-        from app.models.syntactic_unit import SyntacticUnit
-
-        for text, (note_id, card_id, due_at) in seeds.items():
-            unit = SyntacticUnit(text=text, translation=text, word_count=1, difficulty=1, source="test")
-            db.add_collocation(unit, language_code="sl")
-            item = db.get_collocation(text)
-            db.set_anki_ids(item.guid, note_id, {Direction.RECOGNITION: card_id})
-            item = db.get_collocation(text)
-            rec = item.directions[Direction.RECOGNITION]
-            rec.state = SRSState.REVIEW
-            rec.last_review = datetime.now(UTC) - timedelta(days=10)
-            rec.due_at = due_at
-            rec.stability = 9.0
-            rec.fsrs_difficulty = 5.0
-            rec.reps = 5
-            db.update_collocation(item)
-            anki_conn.execute(
-                "INSERT INTO notes VALUES (?, ?, 1000001, 0, 0, '', ?, ?, 0, 0, '')",
-                (note_id, item.guid, f"{text}\x1f{text}", text),
-            )
-            anki_conn.execute(
-                "INSERT INTO cards VALUES (?, ?, 12345, 0, 0, 0, 2, 2, 100, 9, 0, 5, 0, 0, 0, 0, 0, '{}')",
-                (card_id, note_id),
-            )
-        anki_conn.commit()
-
-        app.state.srs_db = db
-        app.state.content_store = store
-        db.set_anki_state_cache("daily_new_cap", "0")
-        db.set_anki_state_cache("daily_review_cap", "10")
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert response.status_code == 200
-        data = response.json()
-        assert data["staged"] == 2
-
-        # Staging writes no tt_revlog rows — a listen leaves nothing dirty.
-        with db._get_conn() as conn:
-            count = conn.execute("SELECT COUNT(*) FROM tt_revlog").fetchone()[0]
-        assert count == 0
-
-        # ── Full sync (the single canonical sequence — no phase subset) ────
-        sync = AnkiSync(
-            db=db,
-            _reader=OfflineReader(anki_conn, "0. Slovene", language_code="sl"),
-            _writer=OfflineWriter(anki_conn),
-            _anki_col_crt=col_crt,
-        )
-        for name in (
-            "refresh_daily_new_cap",
-            "refresh_daily_review_cap",
-            "refresh_desired_retention",
-            "refresh_fsrs_params",
-            "refresh_fsrs_short_term_flag",
-            "refresh_maximum_review_interval",
-            "refresh_review_settings",
-            "refresh_learning_steps",
-            "refresh_load_balancer_enabled",
-            "refresh_new_cards_ignore_review_limit",
-            "refresh_easy_days",
-            "warn_if_multi_deck_preset",
-        ):
-            monkeypatch.setattr(f"app.srs.anki_mirror.queue_stats.{name}", lambda *a, **k: None)
-        await run_full_sync(
-            sync,
-            anki_conn,
-            db,
-            deck_name="0. Slovene",
-            model_name="Slovene Vocabulary",
-            sync_log_path=tmp_path / "sync.log",
-        )
-
-        # No listen grades were pushed to Anki — staging leaves nothing dirty.
-        ahead_rows = anki_conn.execute("SELECT type, factor, lastIvl FROM revlog WHERE cid = 90020").fetchall()
-        assert len(ahead_rows) == 0
-        due_rows = anki_conn.execute("SELECT type, factor, lastIvl FROM revlog WHERE cid = 90010").fetchall()
-        assert len(due_rows) == 0
-
-        # Anki's per-deck studied counter counts zero (no grade pushed).
-        today_4am_ms = int(_local_today_4am().timestamp() * 1000)
-        assert OfflineWriter(anki_conn).count_reviews_today_for_deck(12345, today_4am_ms) == 0
 
 
 class TestImageEndpointToSyncSeam:

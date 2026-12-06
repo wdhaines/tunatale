@@ -8,11 +8,11 @@ path, a rescheduling filtered deck, logs revlog type 3 and leaves the home deck'
 the kind changes bookkeeping only: the review budget, Anki's statistics, and
 anything that filters on kind.
 
-The listen popup's confirmed grades (`_apply_grade_now`) already logged 3. The
-card-review route (`drill_feedback`, which the Read popover and the review screen
-call) logged 3 only when releasing a staged listen grade and otherwise logged 1,
-charging today's review allowance for a card Anki would not charge. These pin
-the route to dueness alone. Oracle cases D1-D4 of the brief; D5 (the push) is in
+The Grade page's grades (`_apply_grade_now`) log 3. The card-review route
+(`drill_feedback`, which the Read popover and the review screen call) once logged
+1, charging today's review allowance for a card Anki would not charge. These pin
+the route to dueness alone. Oracle cases D1-D3 of the brief (D4, the "Check your
+work" re-grade, retired with it in tunatale-5i1p.16); D5 (the push) is in
 ``test_parity_review_ahead_push.py``.
 """
 
@@ -85,11 +85,11 @@ def _seed(
     return cid
 
 
-async def _grade(cid: int, rating: str = "good", *, lesson_review: bool = False) -> None:
+async def _grade(cid: int, rating: str = "good") -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         resp = await client.post(
             f"/api/srs/items/{cid}/direction/recognition/feedback",
-            json={"rating": rating, "lesson_review": lesson_review},
+            json={"rating": rating},
         )
     assert resp.status_code == 200, resp.text
 
@@ -190,27 +190,3 @@ class TestOtherStatesUnchanged:
         await _grade(cid)
 
         assert [k for k, _ in _kinds(db, cid)] == [kind]
-
-
-class TestLessonReRegrade:
-    """D4: a "Check your work" re-grade of a card already charged today stays budget-neutral,
-    and its kind is decided by dueness, not by having been graded today."""
-
-    async def test_regrade_of_a_card_graded_today_is_neutral_and_review_ahead(self, db):
-        cid = _seed(db, due_in_days=None, last_review=datetime.now(UTC) - timedelta(days=5))
-        await _grade(cid)  # the day's counting review: due today, kind 1, charged
-        assert _kinds(db, cid) == [(1, 0)]
-        charged = db.count_reviews_completed_today(anki_today())
-
-        # The grade moved it out by days, so it is not due any more.
-        await _grade(cid, lesson_review=True)
-
-        assert _kinds(db, cid) == [(1, 0), (3, 1)]
-        assert db.count_reviews_completed_today(anki_today()) == charged
-
-    async def test_control_regrade_without_a_charged_review_is_charged_by_dueness(self, db):
-        cid = _seed(db, due_in_days=None)
-
-        await _grade(cid, lesson_review=True)
-
-        assert _kinds(db, cid) == [(1, 0)]

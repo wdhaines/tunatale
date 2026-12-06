@@ -157,7 +157,7 @@ Renders are serialised to one per process, because the production box has under 
 
 On the lesson page (§13) the learner plays the lesson section by section, or hands-free from key phrases through the translated pass and the closing drill, and on to the next day. They can also read the transcript instead. Each word in the transcript is a `WordToken` (§8.6) that carries the word's lemma, its card, both directions' strength, the lesson's own gloss and, for Cebuano, the word glossed by its parts (`mo- will + ádto there · go`). The reader colours it by mastery, bolds it when its recognition card is due, and its popover offers one tap to start learning an unknown word or the four review ratings for a due one.
 
-Marking the lesson listened opens the listen preview (§8.9). The learner sees which words the listen will grade, which new cards it will create (including the drill's contrast or focus cards, §6.12), and where today's new-card budget runs out. Confirmed grades are applied immediately. The rest are staged per lesson for "Check your work", a read-only drill over just that lesson's cards (§8.10). Hearing a word can only ever grade its recognition direction.
+The lesson is marked studied on the Grade page (`/grade/[contentId]`, backend `srs_grade.py`, §8.9), which lists the lesson's cards and grades the ones the learner chooses. Listening grades nothing by itself: the auto-grade that the retired listen preview ran is gone.
 
 ### 1.6 Review
 
@@ -309,7 +309,7 @@ Key properties of `UserDatabases`:
 
 - A user *has* a language exactly when the file exists. `get()` returns None rather than creating one, because `SRSDatabase` and `ContentStore` both create a missing file on open, and an unguarded open would silently enrol anyone in any language with an empty deck. Seeding a learner's deck is a deliberate act (`seed_user_deck.py`, §11.9).
 - `path_for` refuses a bool or non-positive id and any code that is not a configured language, so neither can smuggle a path separator.
-- Opened pairs are cached with no eviction. File-backed stores open a fresh sqlite connection per operation and hold no descriptor between them, so a cached pair costs a few objects, not a file handle. Evicting would also be unsafe: `/listen` runs a Starlette background task on the request's `srs_db` after the response.
+- Opened pairs are cached with no eviction. File-backed stores open a fresh sqlite connection per operation and hold no descriptor between them, so a cached pair costs a few objects, not a file handle. Evicting would also be unsafe: the Grade save (`srs_grade.py::grade_lesson`) runs a Starlette background task after the response.
 
 What each tier may do:
 
@@ -467,7 +467,7 @@ grep '"allow_headers"\|"allow_methods"\|"expose_headers"' backend/app/main.py
         "expose_headers": ["Content-Range", "Accept-Ranges", "Content-Length"],
 ```
 
-**Background work.** Peer-sync schedules image and cloze prestage as Starlette background tasks, and `/listen` defers its media fetches the same way, so the request returns promptly but the end of the work was unobservable: on 2026-09-19 a sync POST returned 200 while the box sat at load 5.58 for minutes, and an agent inferred idleness from log volume and was wrong twice. `app/common/background_work.py::BackgroundWork.track(kind, fn)` wraps each such job, counts it while it runs, logs one `BACKGROUND_DONE kind=... ok=... elapsed_s=... inflight=...` line when it ends, and marks the task as background through a `ContextVar` (`in_background()`), which is how the LLM `PriorityGate` (§5) lets a foreground call go first. It never throttles the work or makes prestage synchronous. `GET /api/admin/background-work` returns `{idle, inflight, completed, failed, last_finished}`; wait on `idle` before measuring anything on the box.
+**Background work.** Peer-sync schedules image and cloze prestage as Starlette background tasks, and the Grade save (`srs_grade.py::grade_lesson`) defers its media work the same way, so the request returns promptly but the end of the work was unobservable: on 2026-09-19 a sync POST returned 200 while the box sat at load 5.58 for minutes, and an agent inferred idleness from log volume and was wrong twice. `app/common/background_work.py::BackgroundWork.track(kind, fn)` wraps each such job, counts it while it runs, logs one `BACKGROUND_DONE kind=... ok=... elapsed_s=... inflight=...` line when it ends, and marks the task as background through a `ContextVar` (`in_background()`), which is how the LLM `PriorityGate` (§5) lets a foreground call go first. It never throttles the work or makes prestage synchronous. `GET /api/admin/background-work` returns `{idle, inflight, completed, failed, last_finished}`; wait on `idle` before measuring anything on the box.
 
 **Logging.** `main.py` configures INFO globally with the renderer at DEBUG. Three durable channels exist because uvicorn runs at `--log-level warning` under `start-dev.sh` and its output is redirected nowhere, and an in-memory ring (`/api/llm/activity`, 300 events) empties on a `--reload`:
 
@@ -1025,7 +1025,7 @@ The unit of vocabulary is a **collocation**, not a word: a target-language chunk
 - **"New today" accounting**: `introduced_at` is set once, on the first NEW-to-non-NEW transition, to mirror Anki's counter, which increments on the first-grade event only.
 - **A TT-only force flag**: `fsrs_force_next` makes the next push write stability and difficulty into Anki even for a state that would not normally, so a restored card keeps its pre-known memory.
 
-`RevlogRow` is the frozen model of the `tt_revlog` table, mirroring Anki's revlog schema; `budget_neutral` marks a lesson "check your work" re-grade of a card the listen already reviewed that day, which still replays through FSRS and syncs as an ordinary review but is not charged against the day's review budget twice.
+`RevlogRow` is the frozen model of the `tt_revlog` table, mirroring Anki's revlog schema; `budget_neutral` is a flag from the retired "Check your work" re-grade (§8.10): old rows keep it, and nothing writes it now.
 
 The constructor accepts two styles. The two-direction form passes `directions` explicitly. The flat legacy form passes `due_date`, `stability`, `state` and so on, which populate recognition and seed production with defaults, and flat properties (`item.state`, `item.reps`, `item.due_date`) read and write the recognition direction (the production direction for a cloze item). They are compatibility shims for callers that predate the two-direction schema; new code addresses `directions[Direction.X]`. How these fields map to database columns (`DIRECTION_FIELDS`), scheduling and queue rules are §9; which fields sync pushes and pulls are §10.
 
@@ -1742,7 +1742,7 @@ Seven call sites write lesson-shaped content: the pipeline's generate path, the 
 0. `target.prepare(lesson, srs_db=..., lemmatizer=...)`: what only the placement knows. For a curriculum day that is the closing affix drill of the day's pattern (`CurriculumDayTarget.prepare` calls `story_pattern.add_day_drill`, §6.12). It lives here, not in the two places that generate or import a story, so a lesson made by hand from the exported prompt ends on the same drill as one the pipeline wrote. A review session's `prepare` does nothing.
 1. `resolve_lesson_lemmas` (awaited): disambiguates words for table-lemmatizer languages (§8); a no-op for others. `llm` is a required keyword so a new writer cannot skip it.
 2. `annotate_chunk_upos_for_lesson` (awaited, **before** the write): tags breakdown chunks with part of speech so the IPA planner (§7) can choose pronunciations. A detached task races the write, so the tags land on an in-memory object nobody persists again. On 2026-08-26 a fresh lesson had 0 of 47 chunks tagged, and re-annotating the stored copy tagged all 47.
-3. `known_buildups.trim_well_known_buildups`: a word the learner knows well (the listen preview's own `mastery.is_well_known`, read off the transcript) loses its syllable-by-syllable pieces, in key phrases and drill alike; the word and the phrase built backwards from it stay (owner, 2026-10-14: "that would save some length as well"). It is an enrichment, so a failure logs a warning and the lesson keeps every buildup.
+3. `known_buildups.trim_well_known_buildups`: a word the learner knows well (`mastery.is_well_known`, the due-date rule of §8.7, read off the transcript) loses its syllable-by-syllable pieces, in key phrases and drill alike; the word and the phrase built backwards from it stay (owner, 2026-10-14: "that would save some length as well"). It is an enrichment, so a failure logs a warning and the lesson keeps every buildup.
 4. `target.write(lesson)`.
 5. `target.invalidate_audio(id)` when replacing.
 6. Pre-warm the sentence-analysis cache as an *anchored* background task: the event loop keeps only a weak reference, so an unanchored task can be garbage-collected mid-flight. `_background_tasks` is the strong reference, and tests drain it.
@@ -1791,7 +1791,7 @@ A **review session** is a lesson-shaped story with no theme, no curriculum and n
 - **Regenerate** (`POST /{id}/regenerate`) rewrites the dialogue in place, keeping id and date, and re-selects words: a session's claim is that it is about what has decayed *now*. **Prompt export** (`GET /{id}/prompt`) is the opposite: it is pinned to the session's stored `review_requested`, because the learner takes it to a chat and pastes it back, and coverage must be scored against the set that was asked for. The rule is "import paths pin, generation paths select". The same applies to curriculum days: `GET /api/story/prompt` records what it handed out in `curriculum.metadata["review_requests"][str(day)]` (a write on a GET, deliberately; the key is a string because metadata round-trips through JSON), and import measures against that.
 - **Manual mode at create time** (`GET /prompt`, `POST /import`) is stateless: no draft row is minted, and the pinned word list rides in the client between the two calls. These two routes must be declared above `/{session_id}`, because `GET /{session_id}` happily matches "prompt" and would answer a misleading 404; a test guards the order.
 - **Rendering** is a direct `render_lesson_audio` call guarded by the shared `review_renders` in-flight set (409 on a second render; `render-status` lets a page that navigated away pick the render back up). The `render-estimate` and `rerender` routes take a section selection and share that set, so a render and a re-render exclude each other.
-- **Delete** removes the row and its audio but **not** SRS history (`lesson_reviews`, `tt_revlog`, direction state). The reviews really happened and their grades already propagated to FSRS and Anki; unwinding them would diverge TT from Anki for no benefit (user decision, 2026-09-13).
+- **Delete** removes the row and its audio but **not** SRS history (`tt_revlog`, direction state). The reviews really happened and their grades already propagated to FSRS and Anki; unwinding them would diverge TT from Anki for no benefit (user decision, 2026-09-13).
 
 The two content surfaces must keep the same verbs. `backend/scripts/check_content_surface_parity.py` holds a verb map of (lesson route, session route) pairs and fails when a route on either router is unclassified or a verb is missing without a recorded reason in `tests/content_surface_allowlist.txt`.
 
@@ -1981,7 +1981,7 @@ answer ceb mokaon
 
 **Into a lesson** (`app/generation/story_pattern.py`). A thematic day gets the pattern the pace gate names (below). Before the story is written, `pattern_block` asks the prompt for up to four roots in both forms of it: unasked, a story used a pattern on one or two roots in one form each, which `backend/scripts/report_affix_exposure.py` measures against a target of three roots in both cells. After the story exists, `add_closing_drill` (through `CurriculumDayTarget.prepare`, §6.8) appends the drill on up to three roots the story actually used, plus two it did not use and does not model, and ends on at most two of the story's lines, chosen by `drill_lines.admitted_lines`: only a line the learner already has every word of, judged by the reader's own transcript resolution, so the drill never asks for a word the reader shows as new. The drill records itself in `generation_metadata["affix_drill"]`, and every rebuild of the lesson keeps its pattern. A story lesson's page shows what its closing drill covers under the story, with meters for the gate (`bc22b12`, `4bfd96f`). A *grammar* day (`CurriculumDay.kind == "grammar"`) is a drill and nothing else, planned from the learner's cards by `grammar_lesson.py`; the button that created them is retired (§6.3), and the owner chose closing drills only.
 
-**Cards.** A word pattern (`mo-`/`mi-`, `maka-`/`naka-`) adds no cards. It used to offer one *contrast card* per drilled root (`app/srs/contrast_card.py`, keyed `morph:pair-<feature>`): a cloze over the root's small paradigm with one form blank (`lakaw · walk / will walk: molakaw / walked: [...]`). The English of the blank made the only decision, so the owner found them easy (2026-11-05), and they stopped being made (tunatale-ve4p.36). The ones already in a deck age out. They are still drawn with their grid, which is rebuilt from the language's table when the card is drawn and when its Anki note is written. A sentence pattern (`on-gi`, below) offers focus cards, through the listen preview's own new-card budget, one per root at a time.
+**Cards.** A word pattern (`mo-`/`mi-`, `maka-`/`naka-`) adds no cards. It used to offer one *contrast card* per drilled root (`app/srs/contrast_card.py`, keyed `morph:pair-<feature>`): a cloze over the root's small paradigm with one form blank (`lakaw · walk / will walk: molakaw / walked: [...]`). The English of the blank made the only decision, so the owner found them easy (2026-11-05), and they stopped being made (tunatale-ve4p.36). The ones already in a deck age out. They are still drawn with their grid, which is rebuilt from the language's table when the card is drawn and when its Anki note is written. A sentence pattern (`on-gi`, below) offers focus cards, through the Grade page's suggestions (§8.9), one per root at a time.
 
 **The pace gate** (`app/generation/pattern_gate.py`, `13437b9`) replaced a fixed rotation through the patterns. A day's pattern is the first in teaching order the learner has not passed, so a pattern stays until it passes, and one that passed comes back once it stops passing. Passing, as the owner set it on 2026-10-14, needs both:
 
@@ -2439,7 +2439,7 @@ Not everything speaks through the lesson renderer. `app/cards/media/tts.py` synt
 
 ## 8. Words & the Learning Loop
 
-This chapter is the learner-facing half of the SRS: how the words in a lesson transcript become cards, how a card's strength is shown back on the page, and how listening, reading and checking your work move a word along. It starts where §6 (content generation) and §7 (audio) stop, with a stored `Lesson` whose `NATURAL_SPEED` section holds the dialogue, and ends where §9 (the SRS engine: FSRS, the queue, Anki parity) and §10/§11 (sync, card minting and media) take over. Almost everything here is keyed on a **lemma**, so the lemmatizer is the foundation. Everything the learner sees (colour, rails, bold, blur) is derived from per-direction card state and never stored.
+This chapter is the learner-facing half of the SRS: how the words in a lesson transcript become cards, how a card's strength is shown back on the page, and how reading and the Grade page move a word along. It starts where §6 (content generation) and §7 (audio) stop, with a stored `Lesson` whose `NATURAL_SPEED` section holds the dialogue, and ends where §9 (the SRS engine: FSRS, the queue, Anki parity) and §10/§11 (sync, card minting and media) take over. Almost everything here is keyed on a **lemma**, so the lemmatizer is the foundation. Everything the learner sees (colour, rails, bold, blur) is derived from per-direction card state and never stored.
 
 ### 8.1 The loop in one page
 
@@ -2449,8 +2449,7 @@ This chapter is the learner-facing half of the SRS: how the words in a lesson tr
      transcript  (WordToken per word: state, bands, due, inflectable ...)   GET /content/{id}/transcript
        │
        ├─ READ    tap a word      → create base card / grade Good / read-ahead / undo
-       ├─ LISTEN  listen preview  → POST /listen: create ≤ budget, stage ratings
-       └─ CHECK   "Check your work" → review the staged cards → commit-pending / per-card grade
+       └─ GRADE   Grade page → GET …/grade-plan, POST …/grade: explicit grades, suggestions, study mark
        ▼
      cards (collocations + two directions)  ──►  review queue (§9)  ──►  sync to Anki (§10)
        ▲                                              │
@@ -2459,8 +2458,8 @@ This chapter is the learner-facing half of the SRS: how the words in a lesson tr
 Three design commitments shape everything below.
 
 - **The lemma is the unit.** A card is the dictionary form of a word; `mize`, `mizo` and `mizi` are all `miza`. Lemmatizer accuracy is therefore a hard dependency, which is why the engine is a per-language property (§8.2, §8.3).
-- **Listening and reading are recognition evidence.** Hearing or reading a word can only ever grade its *recognition* direction. Production is drilled in the review queue, never by listening (§8.6, §8.9).
-- **Preview and commit are one predicate.** Every decision the listen preview shows (what a listen would create, stage or defer) is made by the same functions the commit path calls. Two copies of a rule drift, and that drift shipped once as a bug class (`6a5c718`: the preview offered rows the commit would not act on). The chapter points at these shared functions as it goes.
+- **Reading is recognition evidence.** Reading a word can only ever grade its *recognition* direction (§8.11). Production is drilled in the review queue, never by reading (§8.6).
+- **The plan and the Save share one predicate.** Every suggestion the Grade page's plan shows is decided by the helpers the Save calls (`_build_listen_plan`, §8.9). Two copies of a rule drift, and that drift shipped once as a bug class (`6a5c718`: the preview offered rows the commit would not act on). The chapter points at these shared functions as it goes.
 
 ### 8.2 Tokenizing and lemmatizing
 
@@ -2613,14 +2612,14 @@ Each plugin also registers an `A1Morphology` bundle (`app/srs/a1_morphology.py`)
 
 ### 8.5 Resolving a lemma to a card
 
-"Is this word already a card?" is asked by the transcript, the listen preview and `/listen`. They must answer identically, or the reader shows a word as tracked that a listen then creates a duplicate of (the `6a5c718` class again). One resolver chain in `app/srs/transcript.py` serves all three, tried in this order:
+"Is this word already a card?" is asked by the transcript and by the Grade page's plan and Save. They must answer identically, or the reader shows a word as tracked that a Save then creates a duplicate of (the `6a5c718` class again). One resolver chain in `app/srs/transcript.py` serves all of them, tried in this order:
 
 1. **Lemma lookup, UPOS-aware.** `resolve_lemma_card(db, lemma, upos)`. One spelling can be several cards (Norwegian `om` is "if", "again" and "about", three vocab rows told apart by the deck's Word class in `disambig_key`). When exactly one vocab row's Word class matches the sentence's UPOS, that is the card; any less certain case (no UPOS, a single card, no match, two matches) keeps first-by-id, so nothing that resolved before resolves worse. `SCONJ` and `CCONJ` are one deck class.
 2. **Surface fallback.** A surface-keyed row (a greeting `dobrodošli` whose lemma `dobrodošel` has no card) is graded instead of spawning a duplicate. It has its own cache: sharing one dict with the lemma cache once let a verb surface hand its card to a later token whose lemma was genuinely that surface (`tunatale-klh`).
 3. **Spelling-variant card.** A front listing variants (`mot, imot`) is indexed by each accepted spelling (`_build_variant_index`), for languages with a `variant_separator`.
 4. **The deck's own Inflections table**, as a last resort (`_build_inflection_index`). Norwegian decks spell out `fersk / ferskt / ferske`, and Stanza reduces some neuter forms wrongly, so the deck's table answers "is this surface carded?" for words no lemmatizer handles. It is consulted last so a form that is another card's headword resolves to *that* card (16 such forms in the real deck), and forms claimed by more than one card are dropped rather than arbitrated, because picking a winner would grade a card the learner never met.
 
-Two refinements prevent duplicate rows. A listen also detects **two keys for one card** (`_lemmas_losing_a_shared_card`, bd `tunatale-og4d`): Stanza over-strips `mappen` to `mapp`, `_card_key_for_lemma` rejects the fragment and keys on the surface, and that surface resolves through the Inflections table to the card `mappe` already has a row for. The winner is the lemma whose card key equals the card's own stored lemma, so the surviving row carries a real headword. And a **single-word key phrase** resolves to the same card as the lemma row for that word (always true in a review session, whose key phrases are individual vocabulary items), so `_kp_claimed_collocation_ids` makes the word pass stand down and the key-phrase row survives. In both cases **identity is the collocation id, never the text**: `ta hensyn` and `hensyn` are two cards.
+Two refinements prevent duplicate rows. The lesson plan (`_build_listen_plan`, which the Grade page reads) also detects **two keys for one card** (`_lemmas_losing_a_shared_card`, bd `tunatale-og4d`): Stanza over-strips `mappen` to `mapp`, `_card_key_for_lemma` rejects the fragment and keys on the surface, and that surface resolves through the Inflections table to the card `mappe` already has a row for. The winner is the lemma whose card key equals the card's own stored lemma, so the surviving row carries a real headword. And a **single-word key phrase** resolves to the same card as the lemma row for that word (always true in a review session, whose key phrases are individual vocabulary items), so `_kp_claimed_collocation_ids` makes the word pass stand down and the key-phrase row survives. In both cases **identity is the collocation id, never the text**: `ta hensyn` and `hensyn` are two cards.
 
 **A spelling with several cards resolves by word class, then by the lesson's gloss** (bd `tunatale-ceuc`). `transcript.py::choose_lemma_card` is the one resolver the reader and a listen share. Two kinds of `disambig_key` exist in the decks. A word-class key (Norwegian `om`: conjunction / adverb / preposition) is decided by the token's tag when exactly one card's class matches and no other card could. A sense key (Slovene `ura`: hour / clock; Tagalog `linggo`: week / Sunday) has no class, so the lesson's own gloss decides, by sharing a word with one card's translation (`srs/sense_match.py`: content words outrank grammar words, which still count because for a function-word card they are the sense — `vår` = spring / our). A sense-keyed card stays a candidate beside a class-keyed one. A gloss that matches no candidate, or two equally, is *undecided*: the reader keeps the old first-by-id answer so the word still shows as tracked, and a listen grades none of the cards. A lone card is never judged against the gloss, and a lesson with no glosses resolves exactly as before. The reader resolves per token; a listen pools every gloss the lesson gave the lemma's surfaces and decides once per lesson.
 
@@ -2712,7 +2711,7 @@ Band edges are inclusive at the lower end: stability 7.0 is "weeks", 30.0 "month
 
 `compute_mastery_progress` is the mean over a word's whole component set (recognition, production, every inflection cloze, any covering cloze), with suspended components excluded. An **absent production component scores 0.0**, exactly like a NEW one. Without that, any recognition-only card past the 120-day ceiling clamped to a flat 100%, which described 2,990 of 3,017 collocations in the Norwegian deck (18.3% read as fully mastered, against 0.3% of the two-direction Slovene deck). Cloze notes are production-only by design and are never penalised. Presence is checked before the suspended filter, so one deliberately suspended production card is not scored twice. Adding an inflection cloze adds an `m ≈ 0` component, so learning a new form *lightens* the lemma: the end state is expandable, never "100% and done".
 
-**Two different "well known"s, on purpose** (bd `tunatale-38z9`). The top colour band is a stability rule (`WELL_KNOWN_STABILITY_DAYS = 180`). The listen preview's stop-asking horizon, `is_well_known`, is a *due-date* rule: next review at least `WELL_KNOWN_DUE_DAYS_AHEAD = 90` days out. They answer different questions. The band says "how well do you know this" and must not move while you are not reviewing, so it reads stability. The horizon says "when will I next see this", a schedule fact, so it reads the schedule. Welding them let a 15-day difference in an FSRS *estimate* decide whether TunaTale kept quizzing a word. The earlier due-date rule used 365 days, which at desired retention 0.95 matched 2 cards of 1,607 on the live Norwegian deck; 90 matches 199, against 194 under the stability rule it replaced, so the change is a change of rule rather than of how much TunaTale asks. Learning and relearning cards are never well known however far out they are parked, KNOWN always is, and a missing `due_at` reads as not-well-known.
+**Two different "well known"s, on purpose** (bd `tunatale-38z9`). The top colour band is a stability rule (`WELL_KNOWN_STABILITY_DAYS = 180`). The stop-asking horizon, `is_well_known`, is a *due-date* rule: next review at least `WELL_KNOWN_DUE_DAYS_AHEAD = 90` days out. They answer different questions. The band says "how well do you know this" and must not move while you are not reviewing, so it reads stability. The horizon says "when will I next see this", a schedule fact, so it reads the schedule. Welding them let a 15-day difference in an FSRS *estimate* decide whether TunaTale kept quizzing a word. The earlier due-date rule used 365 days, which at desired retention 0.95 matched 2 cards of 1,607 on the live Norwegian deck; 90 matches 199, against 194 under the stability rule it replaced, so the change is a change of rule rather than of how much TunaTale asks. Learning and relearning cards are never well known however far out they are parked, KNOWN always is, and a missing `due_at` reads as not-well-known.
 
 On the page, `frontend/src/lib/mastery.ts::lessonMastery` dedupes the transcript by lemma (first occurrence wins), excludes ignored words, and returns an overall percent plus per-side percents and band histograms. It buckets words by *recognition-side* state into new, learning, due, review and known, which is what the lesson page's mastery line shows. Frontend rendering (rails, hue ramp, colour-blind hedges) is §13.
 
@@ -2728,109 +2727,20 @@ Each lemma moves `BASE (recognition, then production) → INFLECTIONS`, and not 
 | Inflected form of a learned word | on click: a morphology cloze (production only) | reviews in parallel with the base |
 
 - **Recognition before production** (Layer 65, `docs/anki-parity-layers.md`). The production direction is held out of the new pool until its recognition sibling graduates past the learning arc: `SRSDatabase.get_new_items` appends a `NOT EXISTS` clause to the production direction only. Recognition is never gated, and a cloze note has no recognition row so the clause is trivially true for it. This is parity-restoring, not a TunaTale-only rule: the user's Anki orders new cards by deck position and `create_note` puts the recognition card at the lower position, so real Anki introduces recognition first (604 vs 36 across the user's 640 paired notes). The earlier production-first behaviour was the bug. A related, newer mechanism is *just-in-time production minting* on a pacing budget for recognition-only Anki notes, run as a sync phase (§10/§11); it extends the same recognition-then-production order to decks that start with recognition only.
-- **Inflection clozes are click-only** (Layer 66). `/listen` stopped auto-minting morphology clozes: a rare form that never gets clicked should never become a card, and auto-minting on every listen flooded the deck. The only mint path is `POST /api/srs/inflection-clozes`, called when the user clicks an inflected surface that appeared in a lesson. It is gated on the base word's *production* being REVIEW or KNOWN, looked up on the vocab row or, failing that, on its covering cloze (409 otherwise), refuses `surface == lemma` (422, nothing to cloze), is idempotent by guid, and asks the LLM to gloss the specific inflected form (`boste` is "you will be", not the base meaning). The two 409 messages are deliberately different facts: "has no production card yet" means the sync's promotion phase has not minted it, "not yet learned" means it is waiting on the learner. The transcript's `inflectable` flag is true on exactly the words where that endpoint would succeed: surface differs from lemma, the form is an A1 feature for the language, base production is REVIEW or KNOWN, and no cloze for that surface exists.
+- **Inflection clozes are click-only** (Layer 66). The retired listen stopped auto-minting morphology clozes: a rare form that never gets clicked should never become a card, and auto-minting on every listen flooded the deck. The only mint path is `POST /api/srs/inflection-clozes`, called when the user clicks an inflected surface that appeared in a lesson. It is gated on the base word's *production* being REVIEW or KNOWN, looked up on the vocab row or, failing that, on its covering cloze (409 otherwise), refuses `surface == lemma` (422, nothing to cloze), is idempotent by guid, and asks the LLM to gloss the specific inflected form (`boste` is "you will be", not the base meaning). The two 409 messages are deliberately different facts: "has no production card yet" means the sync's promotion phase has not minted it, "not yet learned" means it is waiting on the learner. The transcript's `inflectable` flag is true on exactly the words where that endpoint would succeed: surface differs from lemma, the form is an A1 feature for the language, base production is REVIEW or KNOWN, and no cloze for that surface exists.
 - **Clicking an unknown word creates its base card.** `POST /api/srs/items/base` branches on word type, using the surface's UPOS from the cached sentence analysis (falling back to the lemma plausibility rule for the headword and to `get_gender_article` for nouns). A VERB gets a fresh LLM gloss of the dictionary form, because the transcript gloss is the conjugated in-context meaning ("I will show"); the gloss is generated for the card *front* in its sentence, since a Tagalog root `punta` is also a Spanish loan meaning "point". Creation goes through `_persist_new_card` and the card-adding contract (`add_collocation`, no Anki ids; `sync_create_new` mints and links them, §10). A cloze created this way carries the sentence's English as its Back Extra.
 
-### 8.9 Listening: the preview and `POST /listen`
+### 8.9 Listening: the preview and `POST /listen` (retired)
 
-"I listened to this lesson" is a deliberate, previewed action rather than a checkbox. `GET /api/srs/content/{content_id}/listen-preview` (`get_listen_preview`) is strictly read-only and classifies every candidate; `POST /api/srs/listen` (`mark_lesson_listened`) then acts on the user's edits to that preview. It resolves a lesson or a review session through `ContentStore.get_readable_content`, so the same flow serves both.
+"I listened to this lesson" used to be a previewed action. `GET /api/srs/content/{content_id}/listen-preview` classified every candidate read-only, and `POST /api/srs/listen` applied the learner's confirmed rows, staged the rest for "Check your work" (§8.10), and created the lesson's new cards inside one day's introduction budget. It retired in tunatale-5i1p.16 (2026-12-06), together with the Mark as Listened button, its popup (`ListenPreviewModal.svelte`) and both routes.
 
-**Classification.** `_listen_grade_class` places a card's *recognition* direction into one of five classes, and the day window is the Anki-day rollover from `_listen_day_window`, never local midnight:
+The Grade page replaced it and is now the only way a lesson is marked studied. Its backend is `backend/app/api/srs_grade.py`, and that module's docstring is the contract. `get_grade_plan` lists the lesson's gradable cards, one row per direction, and the word suggestions a Save would add. `grade_lesson` validates the Save, applies each explicit grade through `_apply_grade_now`, adds the suggestions left on, and records the study mark. A row the page does not send is untouched. The plan still reads the lesson through `srs.py::_build_listen_plan`, the helper the retired listen used, so a suggestion's `will_create` and what the Save creates cannot drift.
 
-```bash
-cd backend && uv run python - <<'EOF'
-from datetime import datetime, date, timedelta, UTC
-import datetime as dt
-from app.models.srs_item import DirectionState, SRSState, Direction
-from app.api.srs import _listen_grade_class, _listen_deferred_reason
-today = date(2026, 10, 1)
-start = datetime(2026, 10, 1, 4, tzinfo=UTC); end = start + timedelta(days=1)
-eod = datetime.combine(today, dt.time.max).isoformat()
-def ds(state, due, lr=None):
-    return DirectionState(direction=Direction.RECOGNITION, state=state, due_at=due, last_review=lr, reps=3)
-rows = {"NEW": ds(SRSState.NEW, start), "LEARNING": ds(SRSState.LEARNING, start),
-        "REVIEW due today": ds(SRSState.REVIEW, start), "REVIEW graded today": ds(SRSState.REVIEW, start, lr=start + timedelta(hours=2)),
-        "REVIEW due +10d": ds(SRSState.REVIEW, start + timedelta(days=10)), "REVIEW due +120d": ds(SRSState.REVIEW, start + timedelta(days=120)),
-        "SUSPENDED": ds(SRSState.SUSPENDED, start)}
-print("recognition state     class     deferred")
-for k, r in rows.items():
-    g = _listen_grade_class(r, start, end, end_of_day_utc=eod)
-    print(f"{k:21} {g!s:9} {(_listen_deferred_reason(r, g, today) if g else None)!s}")
-EOF
-```
+The Save also took over the repairs every listen made to the lesson's existing cards (owner, 2026-12-06): an existing cloze whose own sentence is in the lesson gets the lesson's sentence translation if it has none (marked dirty, so the next sync pushes it) and its sentence audio if that is missing, and a card an earlier creation left unglossed is glossed again. `_build_listen_plan` collects them read-only (`sentence_backfills`, `cloze_audio`, `reglosses` on `_ListenPlan`), and `grade_lesson` applies them.
 
-```output
-recognition state     class     deferred
-NEW                   new       None
-LEARNING              learning  learning
-REVIEW due today      due       None
-REVIEW graded today   None      None
-REVIEW due +10d       ahead     None
-REVIEW due +120d      ahead     known
-SUSPENDED             None      None
-```
+### 8.10 Check your work: the lesson-scoped queue (retired)
 
-`create` is a sixth row kind, for a lemma with no card yet. The preview groups rows new, learning, due, ahead and orders them with `_tracked_sort_key`: learning cards by ripening time at full precision, due and ahead cards by due *day* then mastery ascending (least known first). NEW-state rows carry no schedule, so they all tie and keep the introduction pool's frequency order, which is the contract the commit mirrors.
-
-**Deferral.** `_listen_deferred_reason` decides which rows a listen does *not* act on by default: `"known"` (an ahead card whose next review is at least 90 days out) and `"learning"` (a step exists to test recall at a specific interval, and a listen is not that test; `hage` was introduced at 10:09, due at 10:20 and rated "good" by a listen in between). A deferred row is still shown, collapsed, rated `skip`, and staged only when the client sends an explicit rating. It is one field, `deferred_reason`, rather than a boolean per population, because these rows invert the polarity of every other row (absent from the ratings map means skip here and good everywhere else) and a second ad-hoc copy of an inverted rule is how the third one gets written wrong. `well_known` is derived from it for older clients, never maintained in parallel. `production_unpractised` flags a deferred-known row whose production side is not itself well known, so the row does not read as "nothing left here" for a word the learner cannot yet produce.
-
-**The introduction budget.** One listen introduces at most one Anki day's worth of new cards: `resolve_daily_new_cap` minus `count_new_introduced_today` minus `count_new_created_today`, so listening to three lessons back to back does not flood the queue and a same-day re-listen creates roughly nothing more. `_allocate_intro_pool` spends that single budget across NEW-state rows *and* creation candidates:
-
-```bash
-cd backend && uv run python - <<'EOF'
-from app.api.srs import _allocate_intro_pool
-zipf = {"og": 6.5, "hus": 5.1, "snømann": 2.0, "bil": 5.5, "kafé": 3.9}
-new_rows = [("hus (NEW card)", False, "hus", False), ("key phrase 'spor i snøen'", False, "spor i snøen", True),
-            ("bil (created today)", True, "bil", False)]
-live_new, tail_new, ranked, live_creates = _allocate_intro_pool(
-    new_rows, ["og", "kafé", "snømann"], budget=2, zipf=lambda w: zipf.get(w, 0.0),
-    occurrences={"og": 9, "kafé": 1, "snømann": 1, "hus": 2})
-print("live NEW rows :", live_new)
-print("tail NEW rows :", tail_new)
-print("ranked creates:", ranked)
-print("live creates  :", live_creates)
-EOF
-```
-
-```output
-live NEW rows : ['bil (created today)', "key phrase 'spor i snøen'"]
-tail NEW rows : ['hus (NEW card)']
-ranked creates: ['og', 'kafé', 'snømann']
-live creates  : ['og']
-```
-
-Budget 2 is spent on the key phrase first (never frequency-ranked: a multi-word phrase is out-of-vocabulary in wordfreq, so ranking it would sink every key phrase below every word) and then on the most frequent word in the pool, `og`. `hus` falls into the tail even though its card already exists. A card created today is free: it already holds a slot through `count_new_created_today`, and charging it again would double-count. Creation candidates and NEW-state rows compete in **one pool ranked by corpus frequency** (wordfreq zipf via `zipf_for`, with in-lesson occurrence count as tie-break; out-of-vocabulary lemmas such as proper nouns sink to the end), a deliberate abandonment of the older "finish cards already in the deck first" rule; the two kinds differ in cost and the decision is that this does not matter. For a language with no `wordfreq_lang`, ranking falls back to occurrence count. Both the preview and the commit make the *same* call with the *same* `zipf` object, resolved once per request.
-
-The over-budget tail renders as a read-only "N more, next listen" list with a stated cut. `will_create` is a static flag on the preview response and is **not** recomputed in the browser: un-checking a live row does not promote the next-ranked tail row, because a skipped create consumes its slot server-side (`15350716`). One deliberate per-row opt-in, `over_cap_words` / `over_cap_creates` / `over_cap_kps` on `ListenRequest`, carries a row past the cap, the analogue of Anki's "Increase today's new limit". It is a separate list from the ratings map because presence in `word_ratings` is already overloaded.
-
-**What the commit does, and the pending bucket.** `mark_lesson_listened` first clears this lesson's pending rows, because a listen *is* the lesson's current assessment and not an addition to the last one (without that, skipping everything on a re-listen still offered the old autograde rows). Then, for each tracked row:
-
-| Row | Result |
-|---|---|
-| user confirmed it in the preview (`confirmed_words`, `confirmed_kps`) | grade applied immediately through `_apply_grade_now` |
-| auto-rated remainder | **staged** in `pending_listen_grades` (keyed per lesson since migration v42, so a listen on one lesson does not re-parent cards it shares with another) |
-| deferred, no explicit rating | skipped |
-| rated `skip` | skipped (a NEW row still consumes its pool slot) |
-
-The split exists so a user who graded a card by hand in the preview is not asked the same question again in "Check your work". `_apply_grade_now` is the single place a listen-originated grade is applied (`schedule`, then a `tt_revlog` row, then `dirty_fsrs`), shared by the confirmed path and every pending-release path, because a grade picked in the preview must land byte-identically to the same grade released later (the `b0a4b8a` inline-a-phase-subset class). The response is `{status, staged, applied, created, remaining_candidates, listen_count}`; `staged` and `applied` are disjoint. Staging is **recognition-only**, so a cloze (production-only) can never be staged.
-
-Untracked lemmas are created in rank order up to the live set, each through `add_collocation` with the card key from `_card_key_for_lemma`, the gloss from `_resolve_gloss_translation` (the *same* helper the preview calls, so the previewed and stored gloss agree by construction), a gender article for nouns, and, for function words, a production-only cloze. Cards that need media or a gloss are collected into `pending_vocab`, `pending_cloze` and `pending_regloss` and completed by `_complete_listen_media` as a background task tracked by `app_state.background_work`, so the request does not pay a TTS or Pixabay round trip per new word. A card created without a gloss is held out of Anki until it has one (the gloss is retried at the next listen). An **Ignore** control on a create row writes a lemma to the card-less ignore list (`POST/DELETE /api/srs/ignored-lemmas`); the list suppresses *creation only*, and the check lives inside the untracked branch so a carded ignored lemma is not hidden from the preview while the commit still stages it.
-
-Finally `db.record_listen` appends a `lesson_listens` row, and `GET /api/srs/listens` returns per-lesson listen state. The frontend store (`lib/stores/listened.svelte.ts`) is a thin cache over it, with a one-time import of the old localStorage state through `POST /api/srs/listens/import`. If any grade was confirmed, the learning cutoff advances once at the end (queue parity rule 11, §9).
-
-**The pending bucket is not hidden from the queue.** An earlier design (Layer 81) excluded staged cards from the review badge and served queue; it was introduced in 2026-07 and retired on 2026-08-10. At HEAD a staged card that is due is counted and served exactly as Anki would, and it charges the review budget. Grading it in the main queue applies a real grade and releases the staging: `drill_feedback` clears the pending row unconditionally, and the revlog's review kind (Anki's review-ahead kind 3) is re-derived from the card's dueness *now* by `_review_ahead_kind` (which every grade path uses since Layer 95), not from the class stored at stage time, because a sync or day rollover in between can have moved `due_at`. Do not add a pending-grade clause to a badge query; read Layer 81 and `tests/test_pending_grade_inclusion.py` first.
-
-### 8.10 Check your work: the lesson-scoped queue
-
-After a listen, `GET /api/srs/content/{content_id}/review-queue` serves exactly that lesson's staged cards, in the shape of the main queue's items plus a `pending_rating` so the UI can pre-fill what the listen staged (learning cards first, then by due date). It is **strictly read-only with respect to parity state**: no learning-cutoff advance, no `session_main_queue` write, no unbury sweep, no queue-engine involvement. The frozen main-queue order must survive this endpoint unchanged, pinned by a parity-guard test. Because its inclusion is exactly this lesson's pending rows, the served queue and what "Sync it" would release are the same set by construction.
-
-Three ways out of the bucket, all clearing the row:
-
-- **Per-card grade** through the ordinary `drill_feedback` endpoint with `lesson_review: true`. An Again on an auto-Good'ed card is an ordinary same-day lapse; the flag only prevents re-charging the daily review budget for a card already counted today (`has_counting_review_today`).
-- **`POST /content/{content_id}/commit-pending`** ("Sync it"): applies every staged row at its provisional rating through `_apply_grade_now`, with one shared load-balancer and a monotonic grade clock across the batch (`tt_revlog.id` is a millisecond primary key and `append_revlog` is INSERT OR IGNORE, so two grades in the same millisecond would silently drop one). It does not sync to AnkiWeb by itself; the next normal sync pushes the dirty grades. One sync path only (§10).
-- **An Anki-side grade** arriving through `sync_pull`.
-
-`POST /content/{content_id}/reviewed` records completion (`lesson_reviews`), and `has_unreviewed_listen` (latest listen strictly newer than the latest review) gates the lesson page's "Check your work" link to one shot per listen. Orphaned rows (card deleted after staging) are skipped by the queue and cleared by commit.
+After a listen, "Check your work" was a read-only drill over that lesson's staged cards: `GET /api/srs/content/{content_id}/review-queue` served them, a per-card grade went through the drill feedback with `lesson_review: true`, the bulk `POST .../commit-pending` ("Sync it") released them, and `POST .../reviewed` recorded completion. It retired in tunatale-5i1p.16 (2026-12-06). The staging bucket it drew from is gone (§9.8), so the lesson-scoped queue, the `lesson_review` field, the "Check your work" link and the `lesson_reviews` table went with it. The global review queue is unchanged, and a lesson's cards are now graded on the Grade page (§8.9).
 
 ### 8.11 Reading actions: click, grade, undo
 
@@ -2872,10 +2782,6 @@ EOF
 ```
 
 ```output
-POST    /api/srs/content/{content_id}/commit-pending
-GET     /api/srs/content/{content_id}/listen-preview
-GET     /api/srs/content/{content_id}/review-queue
-POST    /api/srs/content/{content_id}/reviewed
 GET     /api/srs/content/{content_id}/transcript
 POST    /api/srs/ignored-lemmas
 DELETE  /api/srs/ignored-lemmas
@@ -2885,7 +2791,6 @@ POST    /api/srs/items/{item_id}/direction/{direction}/undo
 POST    /api/srs/items/{item_id}/restore-known
 POST    /api/srs/items/{item_id}/state
 POST    /api/srs/items/{item_id}/untrack
-POST    /api/srs/listen
 GET     /api/srs/listens
 POST    /api/srs/listens/import
 GET     /api/srs/review-queue
@@ -2897,7 +2802,7 @@ Every `content/{content_id}` route accepts a lesson id or a review-session id. `
 
 ## 9. The SRS Engine
 
-The SRS engine decides what the learner should review next and when each card comes back. It is a Python re-implementation of the scheduler in the user's Anki desktop app (FSRS in f32, learning steps, fuzz, load balancing, sibling burying, the study-queue builder), because the same deck is graded in both apps and the two must stay interchangeable between syncs. It sits on top of the per-language SQLite DB (§2) and the domain models (§4), is fed grades by the listen and review endpoints (§8, §12, §13), and is reconciled with Anki's collection by the sync plugin (§10). Cards, notetypes and cloze minting are §11.
+The SRS engine decides what the learner should review next and when each card comes back. It is a Python re-implementation of the scheduler in the user's Anki desktop app (FSRS in f32, learning steps, fuzz, load balancing, sibling burying, the study-queue builder), because the same deck is graded in both apps and the two must stay interchangeable between syncs. It sits on top of the per-language SQLite DB (§2) and the domain models (§4), is fed grades by the Grade page and the review endpoints (§8, §12, §13), and is reconciled with Anki's collection by the sync plugin (§10). Cards, notetypes and cloze minting are §11.
 
 The one idea to keep in your head: **Anki is the reference, not a dependency.** TT reproduces Anki's algorithms, reads `collection.anki2` only at sync time, and never imports `anki` in `backend/app/**`. Everything on a request path is reconstructed from TT's own state (`collocation_directions` and the `anki_state_cache` key/value table).
 
@@ -2916,7 +2821,7 @@ The one idea to keep in your head: **Anki is the reference, not a dependency.** 
     app/srs/db_*.py               per-concern mixins (collocations, directions, queue, counts, revlog, sync, ...)
     app/srs/direction_fields.py   the per-direction column registry
     app/srs/migrations.py         versioned schema chain (PRAGMA user_version)
-    app/api/srs.py                HTTP layer only: grade, undo, queue-stats, review-queue, listen, admin
+    app/api/srs.py                HTTP layer only: grade, undo, queue-stats, review-queue, listens, admin
 
 `SRSDatabase` is deliberately thin. Its body is empty; behaviour comes from mixins listed in MRO order, with `SRSDatabaseBase` (connection handling, schema bootstrap, `_DIR_COLUMNS`) last. New SQL goes in the mixin that owns the concern, and everything is imported and patched through `app.srs.database` so the mixin split stays invisible to callers (and to the mock-boundary checker, §14).
 
@@ -2931,8 +2836,8 @@ with SRSDatabase(':memory:') as db:
 ```
 
 ```output
-MRO: SRSDatabase > DbCollocationsMixin > DbDirectionsMixin > DbQueueMixin > DbCountsMixin > DbRevlogMixin > DbSyncMixin > DbMediaMixin > DbKvCacheMixin > DbHistogramMixin > DbLemmaCacheMixin > DbListensMixin > DbPendingGradesMixin > DbReviewsMixin > DbIgnoredLemmasMixin > DbSentenceMarksMixin > DbAudioReportsMixin > DbSyncConflictsMixin > DbUiLatchMixin > SRSDatabaseBase
-tables: anki_state_cache, audio_reports, cloze_sentence_cache, collocation_directions, collocation_tags, collocations, ignored_lemmas, image_query_cache, lemma_analysis_cache, lesson_listens, lesson_reviews, media, pending_listen_grades, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
+MRO: SRSDatabase > DbCollocationsMixin > DbDirectionsMixin > DbQueueMixin > DbCountsMixin > DbRevlogMixin > DbSyncMixin > DbMediaMixin > DbKvCacheMixin > DbHistogramMixin > DbLemmaCacheMixin > DbListensMixin > DbIgnoredLemmasMixin > DbSentenceMarksMixin > DbAudioReportsMixin > DbSyncConflictsMixin > DbUiLatchMixin > SRSDatabaseBase
+tables: anki_state_cache, audio_reports, cloze_sentence_cache, collocation_directions, collocation_tags, collocations, ignored_lemmas, image_query_cache, lemma_analysis_cache, lesson_listens, media, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
 ```
 
 The package boundary matters more than the mixin split. `app/srs/anki_mirror/__init__.py` states it outright: if the "mirror Anki" strategy were ever dropped, that package and the `test_parity_*` goldens would go together. Each of its modules has exactly one import path (`app.srs.anki_mirror.<name>`); the older `app.srs.*` aliases were deleted so a second path cannot grow back unnoticed.
@@ -2944,9 +2849,8 @@ The tables that carry SRS state, all in the same per-language file as the conten
 | `collocations` | One row per card-able item: text, translation, lemma, `guid`, `anki_note_id`, media pointers, `card_type`, cloze link `base_collocation_id`, `dirty_fields` (per-field push marker) |
 | `collocation_directions` | Two rows per collocation, one per `Direction`: all FSRS state plus the Anki identity (`anki_card_id`, `anki_due`, `anki_card_mod`) |
 | `tt_revlog` | One event row per grade, shaped like Anki's `revlog` (§9.9) |
-| `pending_listen_grades` | Provisional grades staged by a listen (§9.8) |
 | `anki_state_cache` | Key/value mirror of Anki config and TT session state (§9.4) |
-| `sync_conflicts`, `media`, `ignored_lemmas`, `lesson_listens`, `lesson_reviews`, caches | Sync bookkeeping and listen-side state |
+| `sync_conflicts`, `media`, `ignored_lemmas`, `lesson_listens`, caches | Sync bookkeeping and per-lesson study state |
 
 ### 9.2 Two directions per item
 
@@ -3175,7 +3079,7 @@ print(_spread_mix([f'R{i}' for i in range(1, 11)], ['N1', 'N2']))
 
 **The learning cutoff** (`resolve_learning_cutoff` / `advance_learning_cutoff`) is a frozen timestamp that decides which intraday-learning cards are ready. It moves forward only, and only on four triggers, which together are Anki's `current_learning_cutoff`:
 
-1. a grade (`drill_feedback`, the batch `commit-pending`, and listen applies);
+1. a grade (`drill_feedback` or the Grade page's Save);
 2. a session start (`/review-queue?session_start=1`, sent by the frontend on `/review` mount, which is TT's "deck open");
 3. `sync_pull` ingest, advancing to the latest revlog timestamp pulled;
 4. the end-of-session auto-bump, when ready learning and main are both empty and some pending card has ripened.
@@ -3185,8 +3089,6 @@ grep -rn "advance_learning_cutoff(" backend/app --include=*.py | grep -v "def ad
 ```
 
 ```output
-api/srs.py: advance_learning_cutoff(db, grade_ctx["now"])
-api/srs.py: advance_learning_cutoff(db, now)
 api/srs.py: advance_learning_cutoff(db, now)
 api/srs_grade.py: advance_learning_cutoff(db, now)
 plugins/anki_sync/sync_engine.py: advance_learning_cutoff(self._db, datetime.fromtimestamp(max_revlo
@@ -3240,41 +3142,9 @@ The freeze model stays consistent under tightening caps: `reviews_today` grows a
 
 The other half is where TT-created cards are *written*: Layer 84 gave `OfflineWriter` two position allocators (front-of-queue for TT additions, a reserved production band `[-1_000_000, 0)` filled upward), covered with the writer in §10.
 
-### 9.8 The pending-listen bucket
+### 9.8 The pending-listen bucket (retired)
 
-A listen (§8) does not grade the learner outright. For each word it can confirm, it either applies a grade immediately, or **stages** a provisional grade in `pending_listen_grades` with a rating and a grade class (`due`, `ahead`, `learning`, `new`). Staged grades are TT-only: FSRS, the revlog, `dirty_fsrs` and sync see nothing until release. The lesson's "Check your work" queue (`GET /content/{id}/review-queue`) serves exactly the staged rows, so the queue and what the bulk "Sync it" button (`POST .../commit-pending`) would release are one query.
-
-Three rules make this safe, and each came from an incident:
-
-- **The bucket is per lesson (migration v42).** The key is `(lesson_id, collocation_id, direction)`. The earlier global key let one listen re-parent every card it shared with another lesson: listening to day 4 took day 5's bucket from 145 rows to 85 with nothing in the UI saying so (`6b967ccb`).
-- **Insert is lesson-scoped; delete is card-scoped, on purpose.** Grading a word means it no longer needs review, so `clear_pending_grade` removes it from every lesson's bucket at once. Scoping the delete "for consistency" with the insert reintroduces the bug above. `clear_pending_grades_for_lesson` is the lesson-scoped exception, called at the top of a listen so its own staging pass replaces the last one.
-- **A staged card is *not* withheld from the main queue.** Layer 81 once held pending cards out of the review badge and the served queue so the learner would not grade them twice. That was retired as F-14 (`48b0efb6`, `4ae12795`) on the user's decision: a due staged card is counted and served exactly as Anki would. The double-grade is impossible anyway, for three reasons: any real grade clears the pending row unconditionally in `drill_feedback`; the revlog kind is re-derived from the card's dueness at release time (`_review_ahead_kind`), never read from the stale stored class; and the frozen queue is intersected with a fresh live pool on every call, so a released card cannot be re-served. The accepted cost is that staged cards consume review slots, which is a parity gain because Anki charges them too. The oracle is `test_pending_grade_inclusion.py`, which pins absolute membership against the table rather than comparing the badge to the queue (those mirror each other by construction). If a badge gap tempts you to add a pending clause, read Layer 81's retirement note first.
-
-There are three release paths, all of which clear the row: a per-card grade, the bulk `commit-pending` (one shared load balancer and a monotonic grade clock, because `tt_revlog.id` is a millisecond primary key), and `sync_pull` when Anki graded the card instead (gated on `_is_anki_grade`: reps up, or `last_review` moved forward, not on `_direction_differs`, which also fires on bury flips).
-
-```bash
-cd backend && uv run python -c "
-from app.srs.database import SRSDatabase
-from app.models.syntactic_unit import SyntacticUnit
-with SRSDatabase(':memory:') as db:
-    db.add_collocation(SyntacticUnit(text='Dober dan', translation='Good day', word_count=2, difficulty=1, source='llm'), 'sl')
-    cid = db.list_collocations()[0][0][0]
-    db.stage_pending_grade('day-4', cid, 'recognition', 'good', 'due')
-    db.stage_pending_grade('day-5', cid, 'recognition', 'hard', 'due')
-    print('staged in two lessons   :', db.count_pending_grades('day-4'), db.count_pending_grades('day-5'))
-    db.clear_pending_grades_for_lesson('day-4')
-    print('lesson-scoped clear day-4:', db.count_pending_grades('day-4'), db.count_pending_grades('day-5'))
-    db.stage_pending_grade('day-4', cid, 'recognition', 'good', 'due')
-    db.clear_pending_grade(cid, 'recognition')
-    print('card-scoped clear (a grade):', db.count_pending_grades('day-4'), db.count_pending_grades('day-5'))
-"
-```
-
-```output
-staged in two lessons   : 1 1
-lesson-scoped clear day-4: 0 1
-card-scoped clear (a grade): 0 0
-```
+A listen used to stage the grades it would not apply outright in `pending_listen_grades`, keyed per lesson since migration v42, and release them from the "Check your work" queue or the bulk "Sync it". That bucket retired in tunatale-5i1p.16 (2026-12-06). Migration v56→v57 drops `pending_listen_grades` and `lesson_reviews`, and nothing stages a grade now. The Grade page's Save applies each explicit grade at once, through the same `_apply_grade_now` path, so no provisional state is left to release. The Layer 81 decision still holds: a due card is counted and served exactly as Anki would count it. The review kind of each grade is still derived from the card's dueness at grade time (§9.9).
 
 ### 9.9 Grades leave an event trail: `tt_revlog`
 
@@ -3282,7 +3152,7 @@ A snapshot merge cannot represent events: if both apps graded the same card toda
 
 The entry point from the UI is `app/srs/feedback.py::rating_from_input`: the four review buttons (`again`, `hard`, `good`, `easy`) or an implicit player signal (`no_help` is Good, `slowdown` Hard, `translation_request` Again, `fast_forward` Easy) map to a `Rating`. `drill_feedback` then follows a fixed sequence: resolve params, steps, `col_crt` and a live load balancer from the request's db; `schedule()`; `update_direction_by_id`; `build_revlog_row` and `append_revlog`; `clear_pending_grade`; `record_grade_snapshot`; advance the learning cutoff.
 
-Three kinds of row are written. TT grades (`drill_feedback`, the listen paths and `commit-pending`) via `build_revlog_row`. Anki grades are ingested during `sync_pull` by reconciling against Anki's revlog ids (Layer 58 replaced a wall-clock watermark that lost interior sync-gap grades), with a provenance-aware near-duplicate guard (`has_revision_near`, Layer 60) so rapid same-button Anki grades survive. Manual state changes such as `promote_to_learning` write `review_kind=4`. Layer 78 fixed the rows to mirror the *pre-answer* state (`lastIvl`, kind), and the `factor` is Anki's `round(difficulty_shifted * 1000)` computed in f32. Layer 80 made `sync_push` push one Anki revlog row per TT grade from `tt_revlog` rather than a collapsed row per card; the push and ingest mechanics are in §10.
+Three kinds of row are written. TT grades (`drill_feedback` and the Grade page's Save) via `build_revlog_row`. Anki grades are ingested during `sync_pull` by reconciling against Anki's revlog ids (Layer 58 replaced a wall-clock watermark that lost interior sync-gap grades), with a provenance-aware near-duplicate guard (`has_revision_near`, Layer 60) so rapid same-button Anki grades survive. Manual state changes such as `promote_to_learning` write `review_kind=4`. Layer 78 fixed the rows to mirror the *pre-answer* state (`lastIvl`, kind), and the `factor` is Anki's `round(difficulty_shifted * 1000)` computed in f32. Layer 80 made `sync_push` push one Anki revlog row per TT grade from `tt_revlog` rather than a collapsed row per card; the push and ingest mechanics are in §10.
 
 ```bash
 cd backend && uv run python -c "
@@ -3316,7 +3186,7 @@ anki_card_id    None
 budget_neutral  False
 ```
 
-Two TT-only refinements sit on top. `budget_neutral` marks a "Check your work" re-grade of a card the listen already reviewed today: it still replays through FSRS and syncs as an ordinary review, but `count_reviews_completed_today` skips it so the review budget is not charged twice. And `app/srs/grade_undo.py` keeps a single-level undo snapshot (the `last_grade_undo` cache key): `POST .../undo` restores the verbatim pre-grade `DirectionState` and deletes the revlog row, but only while the grade is still TT-local (still the direction's latest revlog row, `dirty_fsrs` still set). After a sync clears the flag, the review lives in Anki and undoing it in TT would just be clobbered by the next pull, so undo refuses.
+A TT-only refinement sits on top. `budget_neutral` is a flag from the retired "Check your work" re-grade (§8.10): old rows keep it, and nothing writes it now. `app/srs/grade_undo.py` keeps a single-level undo snapshot (the `last_grade_undo` cache key): `POST .../undo` restores the verbatim pre-grade `DirectionState` and deletes the revlog row, but only while the grade is still TT-local (still the direction's latest revlog row, `dirty_fsrs` still set). After a sync clears the flag, the review lives in Anki and undoing it in TT would just be clobbered by the next pull, so undo refuses.
 
 `SRSDatabase.rebuild_from_revlog` replays a direction's rows through `schedule()` from NEW. It is the *detector* half of the soak (§9.10), not a source of truth: sync takes Anki's `cards.data` verbatim, and the replay only reports a `recompute_divergence` when they disagree. The `anki_card_id` argument is required, because the fuzz seeds off `card.id + reps`.
 
@@ -3382,7 +3252,7 @@ for n in range(43, 50):
 ```
 
 ```output
-22:CURRENT_VERSION = 56
+22:CURRENT_VERSION = 57
 migrate_v43_to_v44: Record that a word's image search came back empty (``image_unavailable_at``).
 migrate_v44_to_v45: LLM-written cloze sentences, cached per word (``cloze_sentence_cache``).
 migrate_v45_to_v46: Delete media rows whose collocation no longer exists.
@@ -3577,7 +3447,6 @@ grep -o "def [a-z_]*" backend/app/plugins/anki_sync/sync_engine.py | grep "sync_
 def _direction_differs
 def _anki_step_ahead
 def _tt_memory_newer
-def _is_anki_grade
 def _queue_to_state
 def warn_if_guid_collisions
 def warn_if_recognition_only_deck
@@ -3622,7 +3491,7 @@ ceb | Cebuano Vocabulary | L2 field Cebuano | deck id 1790360755220 | mint deck 
 
 Card direction is no longer `ord == 0 means recognition`. `NotetypeProfile.recognition_ord` (default 0) and `field_map.direction_for_ord` decide it per notetype, because Pimsleur's genanki notetype has Card 1 as production (`1a8f5189`; the profile mechanism is §11.1). Per-language L2 scorers are the same kind of fix: the Slovene character scorer used to run on every language's heuristics, and a language with no scorer now refuses loudly (`41bdbe09`).
 
-New cards are also held back when they would be bad cards. A vocab row with an empty translation and no extras is skipped by `sync_create_new` and stays NEW and studiable in TT until a later listen glosses it (an empty card reached Anki once and was failed twelve times). Rows whose directions are all suspended or buried are skipped, which is how "Ignore" works before a card ever leaves TT.
+New cards are also held back when they would be bad cards. A vocab row with an empty translation and no extras is skipped by `sync_create_new` and stays NEW and studiable in TT until a later Grade save glosses it (an empty card reached Anki once and was failed twelve times). Rows whose directions are all suspended or buried are skipped, which is how "Ignore" works before a card ever leaves TT.
 
 ### 10.7 New-card positions (Layer 84)
 
@@ -3640,7 +3509,7 @@ def _next_course_position
 def _next_production_position
 ```
 
-- **`_next_front_position(slots)`** is for TT's own additions (listen adds, clozes), which should surface immediately: `MAX(due)+1` under HighestPosition gather, `MIN(due)-slots` under DECK gather, written at `base + ord` so a note's templates stay contiguous.
+- **`_next_front_position(slots)`** is for TT's own additions (Grade-page additions, clozes), which should surface immediately: `MAX(due)+1` under HighestPosition gather, `MIN(due)-slots` under DECK gather, written at `base + ord` so a note's templates stay contiguous.
 - **`_next_course_position(slots)`** is for a course's card list (Layer 92, notes tagged `tt-course`), whose order is the point: first-in-first-out after the highest course card still new, or a fresh region `COURSE_REGION_GAP` ahead of every new card; later front adds still land ahead of it. On a course line's "TT Sentence" note, a row that is not the course's (a blank the learner mined, `app/srs/sentence_mining.py`) goes to the front anyway (`front_ords`, `sync_engine._line_placement`). The writer tags such a note `tt-mined-c<N>` for that card (N = its cloze number), and the course anchor skips it, so a mined card the learner has not studied yet never becomes the position the next course card follows. When a blank mined before the lesson was studied made the note, the course's own cards joining it at study make it a course note: the writer adds `tt-course` then, and tags every front card the note already holds (finding M3, tunatale-h0q3.66). A line no card list names (any line of a generated lesson, keyed by the lesson's line set: its list's `set`, else a `line_set` in its metadata (carried by an edit of the lesson's source, which names the lesson it `replaces`; minted fresh each time a review session's story is replaced), else its content id; tunatale-h0q3.68) makes a note of mined rows alone: every card at the front, no `tt-course`. A collection without the "TT Sentence" notetype holds the line, and the Sync button says how many lines it held (`held_sentence_lines`). An edit whose card list names another `set` than the mined lines use is refused (422), so a line never becomes two notes, and an edit moves the blanks mined on a corrected unlisted line as the study pass does for the list's lines; a line holding a course card is left to the list. A new story for the day (the manual-story paste, or regenerate) carries nothing.
 - **`_next_production_position()`** is for production cards minted by `promote`. Under DECK gather they fill the reserved band `[-1_000_000, 0)` upward, so the first card minted is the first served and mint order survives across syncs. Under HighestPosition there is no band (`MAX(due)+1` is already the front), which is documented residual behaviour.
 
@@ -3893,7 +3762,7 @@ At sync time `warn_if_recognition_only_deck` and `PromotionReport.unservable` ma
 
 A cloze card is a sentence with a blank, on Anki's built-in Cloze notetype, with `card_type="cloze"` and only a production direction. It is made in three ways, and all three produce the same stored shape (`{{c1::answer}}` in `source_sentence`, with `sentence_translation` beside it, v21).
 
-1. **Function-word clozes from a lesson.** `/listen` (§8) creates one when `is_function_word_for` matches. The blank is built from the surface as it appeared in the sentence, not the dictionary lemma, and the answer audio synthesises the surface too; otherwise a learner clozing `sem` would hear `biti`.
+1. **Function-word clozes from a lesson.** The Grade page's Save (§8.9) creates one when `is_function_word_for` matches. The blank is built from the surface as it appeared in the sentence, not the dictionary lemma, and the answer audio synthesises the surface too; otherwise a learner clozing `sem` would hear `biti`.
 2. **Morphology clozes.** Following Fluent Forever, only the inflectional tail past the lemma and surface common prefix is blanked, leaving the stem visible. `POST /api/srs/inflection-clozes` creates one, gated on the lemma's base production being in REVIEW or KNOWN (clozes-only verbs like `biti` are ungated).
 3. **Mint clozes** from `promote_production_cards` (§11.6).
 
@@ -3984,7 +3853,7 @@ print('RESET   :', ', '.join(sorted(u.TRANSFORM_TABLES)))
 ```
 
 ```output
-CLEARED : audio_files, audio_reports, curricula, lesson_listens, lesson_reviews, lessons, pending_listen_grades, review_sessions, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
+CLEARED : audio_files, audio_reports, curricula, lesson_listens, lessons, review_sessions, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
 KEPT    : cloze_sentence_cache, collocation_tags, ignored_lemmas, image_query_cache, lemma_analysis_cache, media, sqlite_sequence
 RESET   : anki_state_cache, collocation_directions, collocations
 ```
@@ -4101,7 +3970,7 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
 ```
 
 ```output
-118 operations
+113 operations
  11  (untagged)
   3  admin
   3  anki
@@ -4112,12 +3981,12 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
   4  llm
   3  pipeline
  15  review-sessions
- 41  srs
+ 36  srs
   3  srs-audio
   5  srs-images
 ```
 
-Cards, queue and listen (the `srs` and `srs-images` tags). Both routers share the `/api/srs` prefix; the image routes (`backend/app/api/srs_images.py`) carry their own tag.
+Cards, queue and grading (the `srs` and `srs-images` tags). Both routers share the `/api/srs` prefix; the image routes (`backend/app/api/srs_images.py`) carry their own tag.
 
 ```bash
 cd backend && uv run python -c "
@@ -4134,12 +4003,8 @@ for (t, p), ms in sorted(rows.items()): print(f\"{'/'.join(ms):<12}{p.replace('/
 
 ```output
  POST        /backfill-translations
- POST        /content/{content_id}/commit-pending
  POST        /content/{content_id}/grade
  GET         /content/{content_id}/grade-plan
- GET         /content/{content_id}/listen-preview
- GET         /content/{content_id}/review-queue
- POST        /content/{content_id}/reviewed
  GET/POST    /content/{content_id}/sentence-lines
  GET         /content/{content_id}/transcript
  GET         /due
@@ -4160,7 +4025,6 @@ for (t, p), ms in sorted(rows.items()): print(f\"{'/'.join(ms):<12}{p.replace('/
  POST        /items/{item_id}/state
  POST        /items/{item_id}/suspend
  POST        /items/{item_id}/untrack
- POST        /listen
  GET         /listens
  POST        /listens/import
  GET         /media/{filename}
@@ -4282,7 +4146,7 @@ client POST        /api/client-log
 
 Reading the families:
 
-- **`srs`** is the largest surface because the frontend's review screen, reader and cards viewer all sit on it. `review-queue` serves the unified due-plus-capped-new queue (§9); `content/{id}/…` routes (transcript, review-queue, listen-preview, commit-pending, reviewed) are addressed by a content id that resolves either a lesson or a review session (`ContentStore.get_readable_content`), which is why the reader is shared (§13.5); `listen` marks content listened and registers its words (§8); the `items/…` family is the card admin behind `/cards`.
+- **`srs`** is the largest surface because the frontend's review screen, reader and cards viewer all sit on it. `review-queue` serves the unified due-plus-capped-new queue (§9); `content/{id}/…` routes (transcript, grade-plan, grade, sentence-lines) are addressed by a content id that resolves either a lesson or a review session (`ContentStore.get_readable_content`), which is why the reader is shared (§13.5); `listens` reads and imports per-lesson study state (§8.9); the `items/…` family is the card admin behind `/cards`.
 - **`curriculum`** carries the chat-style planner (`plan`, `plan/turn`, `plan/turn/prompt` for manual Claude-chat mode, `plan/commit`, `plan/reset`, `plan/feedback`), plus `generation-mode` and `review-pressure` settings. The **`pipeline`** routes live under the same prefix with their own tag; `curriculum.py` documents why it carries no router-level `tags=` (FastAPI prepends router tags, which would have double-tagged the pipeline routes).
 - **`generation`** (`/api/story`) generates, imports and fetches one lesson, and exports its prompt and Story-JSON source for manual mode. `regloss` repairs a lesson that lost its glosses.
 - **`review-sessions`** is the standalone, curriculum-free surface (§6): create, list, fetch, import, regenerate, regloss, render, render-estimate, render-status, rerender, source, prompt, delete.
@@ -4298,10 +4162,7 @@ grep "^class .*\(Request\|Response\)(" backend/app/api/models.py | sed -n 1,12p
 ```
 
 ```output
-class ListenRequest(BaseModel):
 class ImportListensRequest(BaseModel):
-class ListenPreviewResponse(BaseModel):
-class CommitPendingResponse(BaseModel):
 class DrillRequest(BaseModel):
 class TranslateRequest(BaseModel):
 class CreateItemRequest(BaseModel):
@@ -4310,9 +4171,12 @@ class BulkDeleteRequest(BaseModel):
 class SuspendRequest(BaseModel):
 class SetStateRequest(BaseModel):
 class IgnoreLemmaRequest(BaseModel):
+class GenerateStoryRequest(BaseModel):
+class ImportLessonRequest(BaseModel):
+class RenderAudioRequest(BaseModel):
 ```
 
-Two conventions matter more than the class list. First, models are the migration path: `ListenRequest.word_ratings` is `dict[int, …]` keyed by collocation id, and the type change *is* the migration: a stale client sending text keys fails int coercion with a 422 instead of silently losing every grade (`tunatale-og4d`). Second, shared response shaping lives in `backend/app/api/_serializers.py::serialize_lesson`, used by both `GET /api/story/{id}` and the by-day lookup so the two cannot drift. It deliberately returns only the review meter from `generation_metadata`, not the glosses or Story-JSON source that sit beside it, which would bloat every lesson fetch on the reading path.
+Two conventions matter more than the class list. First, models are the migration path: `GradeRequest` (`extra="forbid"`) turns a field it no longer has into a 422, not a Save that silently skips part of its body (`tunatale-p1ln`). The retired listen's `ListenRequest.word_ratings` was keyed by collocation id, so a stale client sending text keys failed int coercion instead of silently losing every grade (`tunatale-og4d`). Second, shared response shaping lives in `backend/app/api/_serializers.py::serialize_lesson`, used by both `GET /api/story/{id}` and the by-day lookup so the two cannot drift. It deliberately returns only the review meter from `generation_metadata`, not the glosses or Story-JSON source that sit beside it, which would bloat every lesson fetch on the reading path.
 
 Binary endpoints are declared honestly: `audio.py::download_lesson_zip` uses `response_class=Response` with `responses={200: {"content": {"application/zip": {}}}}`, and the audio and media file routes use `FileResponse`, so the schema does not advertise JSON that is not there (`30c3f86f`).
 
@@ -4454,10 +4318,11 @@ cd frontend/src/routes && find . -name '+page.svelte' | sort; grep -n "adapter("
 | `/` | Lessons home: the lead curriculum (the one listened to most recently) with its progress and up to three lesson rows, the first unlistened one marked "Up next"; the other curricula as one-line links; the three newest review sessions; the plan-a-curriculum form, "new review session" and manual paste (`474d89c`, rules in `lib/reading/recentLessons.ts`) |
 | `/c/[curriculumId]` | Curriculum overview and day picker, the generation pipeline card, and the curriculum's Delete |
 | `/c/[curriculumId]/plan` | Chat planner (`PlannerChat`, `ProposedBatch`, review-pressure select) |
-| `/c/[curriculumId]/l/[lessonId]` | The lesson page: player, reader, listen actions, source panel |
+| `/c/[curriculumId]/l/[lessonId]` | The lesson page: player, reader, the action row (Grade pill), source panel |
+| `/grade/[contentId]` | The Grade page: the lesson's cards, one row per direction, and the suggestions a Save would add; its Save is the only way a lesson is marked studied |
 | `/review-sessions` | Every review session, newest first: the page a session's back link and delete return to |
 | `/review-sessions/[sessionId]` | A review session, rendered through the same reader shell as a lesson |
-| `/review` | The SRS drill; with `?lesson=<id>` a read-only "check your work" pass over one lesson's words |
+| `/review` | The SRS drill over the global queue |
 | `/cards` | Card viewer and admin; `?focus=<id>&q=<text>` deep-links from the drill |
 | `/settings`, `/login` | Per-device preferences; sign-in |
 | `/invite` | Redeem an invite: the token is read from the URL fragment, the person picks an email and password (§2.7) |
@@ -4502,7 +4367,7 @@ The auth store has three states for "does this deployment need a login": on, off
 Everything under `frontend/src/lib/stores/` is a Svelte 5 rune store. Two families:
 
 - **Server-backed state** polled or hydrated through `api`: `listened.svelte.ts` (which lessons have been listened to, backed by `GET /api/srs/listens`; it also migrates the pre-server localStorage keys once), `queueStats`, `pipeline` (polls the generation pipeline every 2 s while active, 10 s otherwise, with a generation counter so a stale poll cannot write after `stop()`), `llmActivity`, `llmHealth`, `rateLimit`, `language`, `auth`, `parked`, `sync`.
-- **Per-device preferences**, all built on `localPref.svelte.ts::createLocalPref`: hands-free mode, player collapsed, English-order mode, caption blur, listen countdown, wifi prefetch, the reader's two chips (English and Recall), and each lesson's own Read/Listen side and Read tab (`lessonSidePref`, curriculum page slice 3).
+- **Per-device preferences**, all built on `localPref.svelte.ts::createLocalPref`: hands-free mode, player collapsed, English-order mode, caption blur, wifi prefetch, the reader's two chips (English and Recall), and each lesson's own Read/Listen side and Read tab (`lessonSidePref`, curriculum page slice 3).
 
 ```bash
 cd frontend/src/lib && sed -n '/^export function createLocalPref/,/^}/p' stores/localPref.svelte.ts | head -30; ls stores | grep -c Pref
@@ -4539,7 +4404,7 @@ export function createLocalPref<T>(key: string, opts: LocalPrefOptions<T>): Loca
     value = next;
     if (typeof localStorage === "undefined") return;
     try {
-24
+22
 ```
 
 `createLocalPref` exists because each preference store had separately re-spelled three needs: a self-init on first read (a deep component like `LessonPlayer` mounts before the layout's `onMount` seeds anything), tolerance of blocked localStorage (private mode throws on get *and* set; a preference must never break the thing it is attached to), and a safe no-window default. The key and stored string format stay the caller's, because users already have those values on disk. Theme and language are deliberately not built on it: they act on the value, so they need to know when it is applied.
@@ -4647,7 +4512,7 @@ Position is saved on `visibilitychange`/`pagehide` (throttled) and resumes into 
 
 `frontend/src/lib/components/LessonReader.svelte` is the reading surface: the sticky player card, the Read/Listen toggle, the player and the transcript. A lesson page and a review-session page both mount it. It exists to make divergence impossible rather than unlikely: the two had already drifted twice (a hand-rolled session transcript, then a missing Read/Listen toggle) because each page wrote its own shell. What legitimately differs enters through snippets (breadcrumb and day pager, mastery line, render button, listen actions for a lesson; nothing of that for a session), and anything not about that distinction belongs inside the component.
 
-Behaviour is shared the same way. `reading/readingActions.svelte.ts::createReadingActions` and `reading/listenActions.svelte.ts::createListenActions` carry everything the reader *does* (create a base card, submit a drill grade, undo, mark listened, the queue count). Their only parameters are a content id and a language, because every call already keyed on one id and the backend's `/api/srs/content/{id}/…` routes resolve a lesson or a session (§12.2). The content id is a getter, read at call time, since SvelteKit reuses the component across navigations and a captured id would describe the page you just left.
+Behaviour is shared the same way. `reading/readingActions.svelte.ts::createReadingActions` carries everything the reader *does* (create a base card, submit a drill grade, undo, the queue count). `createListenActions` (mark listened) retired with the popup in tunatale-5i1p.16. Their only parameters are a content id and a language, because every call already keyed on one id and the backend's `/api/srs/content/{id}/…` routes resolve a lesson or a session (§12.2). The content id is a getter, read at call time, since SvelteKit reuses the component across navigations and a captured id would describe the page you just left.
 
 Each word is a `WordSpan.svelte` rendered from a `WordToken` (§8). What the learner sees:
 
@@ -4665,15 +4530,15 @@ export function masterySides(bands: {
 - **Colour** is mastery hue from the word's progress; unknown, ignored and suspended words get fixed classes.
 - **Twin rails** under a word show per-direction strength (recognition and production) as a coloured, length-proportional fill, from the backend's band vocabulary (`mastery.py::direction_band`); a never-studied card, no card and an absent band are one "not started" state, because whether a row exists is not something the learner can act on.
 - **Weight** marks what is due: a due recognition direction renders bold, and `WordToken.overdue_ratio` (computed backend-side relative to stability, since a 2-day memory a week late is lost while a 6-month one is fine) steps it to 800 at one stability overdue and 900 at three.
-- **The reader's chips** (`ReaderChips.svelte`) sit in the sticky card in Read, drawn like Listen's setting chips. English cycles Off, Idiomatic (the line translation), Literal (the per-word gloss), Both (`stores/readerEnglishPref.svelte.ts`); Recall is Blurred or Off. Both persist. With the player collapsed only Recall stays, on the Mark as Listened row. In Read the player itself always plays natural speed with no spoken English and ignores hands-free; the Listen choices are kept and apply again on switching back (`LessonPlayer.svelte`, `effectiveEnun` / `effectiveEnglish` / `syncEffectiveHandsFree`).
+- **The reader's chips** (`ReaderChips.svelte`) sit in the sticky card in Read, drawn like Listen's setting chips. English cycles Off, Idiomatic (the line translation), Literal (the per-word gloss), Both (`stores/readerEnglishPref.svelte.ts`); Recall is Blurred or Off. Both persist. With the player collapsed only Recall stays, on the action row beside the Grade pill. In Read the player itself always plays natural speed with no spoken English and ignores hands-free; the Listen choices are kept and apply again on switching back (`LessonPlayer.svelte`, `effectiveEnun` / `effectiveEnglish` / `syncEffectiveHandsFree`).
 - **Blur-as-cloze**: with the per-device Recall chip on Blurred (default off, `stores/readerProductionPref.svelte.ts`), a word whose *production* direction is due blurs instead of bolding. Tapping reveals it and grades nothing; only the popover's four ratings (Again / Hard / Good / Easy) write, and they grade production through the review queue's own endpoint. With Recall off the reader is exactly the recognition-only reader.
 - **Popover actions** (`Tooltip.svelte`) create a base card, an inflection cloze ("Inflect") or a second-sense card ("Different meaning"), start a phrase ("Phrase…"), grade a due word with the four ratings, undo the single latest grade, and apply ignore, known and new overrides, with the utilities folded behind "More…" when they share the popover with a primary action (§8.11); the override set deliberately excludes lapse and restore so it never rewrites FSRS scheduling state.
 
 ### 13.6 Listen, review and review sessions
 
-**Listen preview.** Marking content listened opens `ListenPreviewModal.svelte`, which shows the words a listen would register. It is a view over `GET /api/srs/content/{id}/listen-preview` (§8): rows ranked in one intro pool, a stated cut where the daily new-card budget ends, and an opt-in to carry one row past the cap (Anki's "Increase today's new limit"). Learning-state cards are deferred behind a single `deferred_reason`. An Ignore control on rows with a lemma calls the ignored-lemmas routes and shows a five-second Undo bar that survives Cancel. Confirmation and the pending count are scoped per lesson.
+**Listen preview (retired).** The Mark as Listened button and its popup, `ListenPreviewModal.svelte`, retired in tunatale-5i1p.16 (2026-12-06). So did the `/review` lesson mode (`?lesson=`), the auto-grade countdown setting and the provisional ("suggested") ring on the review card's grade buttons. The Grade page (`/grade/[contentId]`, §8.9) is now the only way a lesson is marked studied.
 
-**The drill.** `/review` fetches `GET /api/srs/review-queue`, which blends due cards with a daily-capped slice of new ones (§9), and each grade is a per-direction `POST …/feedback`. Media URLs arrive in the queue payload. The grade buttons are docked at the bottom. The `?lesson=` mode reads `/api/srs/content/{id}/review-queue` instead and never advances the global session cutoff, so checking one lesson's words cannot disturb tomorrow's queue.
+**The drill.** `/review` fetches `GET /api/srs/review-queue`, which blends due cards with a daily-capped slice of new ones (§9), and each grade is a per-direction `POST …/feedback`. Media URLs arrive in the queue payload. The grade buttons are docked at the bottom.
 
 **Review sessions.** The home page lists them by date and creates them through `api.createReviewSession` with an idempotency key; the manual (Claude-chat) mode is `getReviewSessionDraftPrompt` then `createReviewSessionFromPaste`. A session page shows the shared reader and, if a render is in flight server-side, polls `GET …/render-status`, which answers a `state` (`idle`, `rendering`, `failed`) and the `error`, kept in memory beside the in-flight set (`app.state.review_render_failures`), so a failed render says so instead of reading as finished and fetching audio that was never made (`e439995`). The page polls it with `setTimeout` rather than `setInterval` (a slow response must not overlap itself) and gives up after a bounded run of failures instead of polling a dead server forever. Deleting a session keeps its SRS history. A session that lost its glosses shows a shared `Banner` with a Restore glosses button (`api.reglossReviewSession`).
 
@@ -4979,6 +4844,7 @@ anki_sync_push.py
 api_app_state.py
 cpu_budget.py
 lemmatizer.py
+listen_plan.py
 llm_rate_limit_shape.py
 localtz.py
 pattern_gate.py
@@ -5134,7 +5000,7 @@ ls frontend/tests/*.spec.ts | xargs -n1 basename | tr '\n' ' '; echo; grep -n "W
 ```
 
 ```output
-admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts grade-drill-suggestions.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts label-reveal.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts listen-preview-layout.spec.ts offline-audio.spec.ts phrase-drag.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts 
+admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts grade-drill-suggestions.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts label-reveal.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts offline-audio.spec.ts phrase-drag.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts 
 export const WORKER_COUNT = Number(process.env.E2E_WORKERS ?? 2);
 	const port = 8001 + 2 * i;
 	const frontendPort = 5174 + i;
@@ -5559,7 +5425,7 @@ The exact way to run and read the gate, and why (absolute path, nothing after it
 Automated tests cannot tell you whether a lesson sounds right, so the manual loop matters. With `./start-dev.sh` running and a Groq key (or mock mode with recorded cassettes):
 
 1. **Plan and generate.** Open `http://localhost:5173`, state a goal in the planner chat, commit curriculum days, then generate a lesson for a day and render its audio (§1 follows this path end to end).
-2. **Listen and Read.** On the lesson page, the Listen mode plays the audio and records the listen server-side, which auto-grades the recognition cards you heard; Read mode shows the colored transcript with per-word status (§8, §13).
+2. **Listen and Read.** On the lesson page, the Listen mode plays the audio, and the Grade page (§8.9) is the only way a lesson is marked studied, since listening grades nothing; Read mode shows the colored transcript with per-word status (§8, §13).
 3. **Review.** `/review` is the unified queue: due cards plus a daily-capped slice of new ones, both directions (L2 to L1 recognition and L1 to L2 production), graded Again/Hard/Good/Easy (§9).
 4. **Manage cards.** `/cards` browses and edits SRS items: search, state filter, edit, suspend, reset, force state, create (§13).
 5. **Sync.** The Sync button runs `run_full_sync` against TunaTale's own collection (§10). The sync path works while Anki is open, but anything that touches a real collection should follow the safety envelope first.

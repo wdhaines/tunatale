@@ -14,7 +14,6 @@
 	import { queueStatsStore } from '#lib/stores/queueStats.svelte.js';
 	import { themeStore } from '#lib/stores/theme.svelte.js';
 	import { prefetchPrefStore } from '#lib/stores/prefetchPref.svelte.js';
-	import { listenCountdownPref } from '#lib/stores/listenCountdownPref.svelte.js';
 	import { llmHealthStore } from '#lib/stores/llmHealth.svelte.js';
 	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import { referenceStore } from '#lib/stores/reference.svelte.js';
@@ -71,7 +70,6 @@
 		// login page should be themed like the rest of the app.
 		themeStore.init();
 		prefetchPrefStore.init();
-		listenCountdownPref.init();
 
 		// Touch/click tracing to the durable client log, off unless asked for.
 		// ⚠️ The URL switch is the POINT, not a convenience: this exists to debug
@@ -359,8 +357,8 @@
 		   width does not. Without this the three links grew past a 320px viewport
 		   and took the whole PAGE sideways with them: 2px of horizontal scroll at a
 		   20px root locally, 32px at 22px, 62px at 24px. Android Chrome's font-size
-		   setting produces exactly this, which is why listen-preview-layout.spec.ts
-		   sweeps root sizes rather than only viewport widths.
+		   setting produces exactly this, which is why the layout specs
+		   sweep root sizes rather than only viewport widths.
 
 		   Found by putting Playwright in CI (tunatale-as5), and it is a genuine bug
 		   the local gate structurally could not see: CI failed at an 18px root while

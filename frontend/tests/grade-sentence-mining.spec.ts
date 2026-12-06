@@ -41,7 +41,7 @@ test.beforeEach(async ({ request }) => {
 });
 test.afterEach(async ({ request }) => {
 	if (!(await backendAvailable(request))) return;
-	// Restore them, or the next spec on this worker misses "kavo" (listen-preview-layout did, in CI).
+	// Restore them, or the next spec on this worker misses "kavo" (the lesson layout specs did, in CI).
 	for (const lemma of declinedWords) {
 		const restored = await request.delete(`${BACKEND}/api/srs/ignored-lemmas`, {
 			params: { lemma, language_code: 'sl' },

@@ -25,7 +25,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.main import app
@@ -34,9 +33,7 @@ from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-
-PREVIEW_URL = "/api/srs/content/lesson-1/listen-preview"
-LISTEN_URL = "/api/srs/listen"
+from tests._helpers.listen_plan import plan_view
 
 
 def _setup_lesson(lines: list[str], key_phrases: list[KeyPhraseInfo] | None = None):
@@ -87,26 +84,15 @@ def _seed_review_due(db, text: str, translation: str) -> int:
     return coll_id
 
 
-async def _preview() -> list[dict]:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.get(PREVIEW_URL)
-    assert resp.status_code == 200
-    return resp.json()["candidates"]
-
-
-async def _listen(payload: dict | None = None) -> dict:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.post(LISTEN_URL, json={"content_id": "lesson-1", **(payload or {})})
-    assert resp.status_code == 200
-    return resp.json()
-
-
-def _staged_ids(db) -> set[int]:
-    return {p["collocation_id"] for p in db.get_pending_grades("lesson-1")}
-
-
 def _preview_ids(candidates: list[dict]) -> set[int]:
     return {c["item_id"] for c in candidates if c["item_id"] is not None}
+
+
+async def _save(payload: dict | None = None) -> dict:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.post("/api/srs/content/lesson-1/grade", json=payload or {})
+    assert resp.status_code == 200
+    return resp.json()
 
 
 class TestWordInsideAPhraseCard:
@@ -121,127 +107,18 @@ class TestWordInsideAPhraseCard:
         words = resp.json()["dialogue_lines"][0]["words"]
         assert [w["collocation_span_id"] for w in words] == [None, phrase_id, phrase_id, phrase_id]
 
-    async def test_a_word_used_only_inside_a_phrase_is_not_staged_and_the_phrase_is(self):
-        db = _setup_lesson(["Kom med en gang"])
-        gang_id = _seed_review_due(db, "gang", "hall")
-        phrase_id = _seed_review_due(db, "med en gang", "at once")
-
-        await _listen()
-
-        staged = _staged_ids(db)
-        assert phrase_id in staged, "the phrase card the line is about was not graded"
-        assert gang_id not in staged, "the listen graded the single word's card for a use inside a phrase"
-
     async def test_the_preview_shows_the_phrase_row_and_not_the_word_row(self):
         db = _setup_lesson(["Kom med en gang"])
         gang_id = _seed_review_due(db, "gang", "hall")
         phrase_id = _seed_review_due(db, "med en gang", "at once")
 
-        candidates = await _preview()
+        candidates = plan_view("lesson-1")["candidates"]
 
         ids = _preview_ids(candidates)
         assert phrase_id in ids
         assert gang_id not in ids
         row = next(c for c in candidates if c["item_id"] == phrase_id)
         assert (row["kind"], row["text"], row["translation"]) == ("kp", "med en gang", "at once")
-
-    async def test_a_word_also_used_on_its_own_is_still_staged(self):
-        """THE CONTROL: the exclusion is per occurrence, not per word."""
-        db = _setup_lesson(["Kom med en gang", "En lang gang"])
-        gang_id = _seed_review_due(db, "gang", "hall")
-        phrase_id = _seed_review_due(db, "med en gang", "at once")
-
-        candidates = await _preview()
-        await _listen()
-
-        assert {gang_id, phrase_id} <= _preview_ids(candidates)
-        assert {gang_id, phrase_id} <= _staged_ids(db)
-
-    async def test_without_a_phrase_card_the_word_is_staged_as_before(self):
-        """Regression guard: no phrase card, no span, nothing changes."""
-        db = _setup_lesson(["Kom med en gang"])
-        gang_id = _seed_review_due(db, "gang", "hall")
-
-        candidates = await _preview()
-        await _listen()
-
-        assert gang_id in _preview_ids(candidates)
-        assert gang_id in _staged_ids(db)
-
-    async def test_preview_and_commit_name_the_same_cards(self):
-        db = _setup_lesson(["Kom med en gang", "En lang gang", "Jeg kom i går"])
-        _seed_review_due(db, "gang", "hall")
-        _seed_review_due(db, "med en gang", "at once")
-        _seed_review_due(db, "i går", "yesterday")
-        _seed_review_due(db, "kom", "came")
-
-        candidates = await _preview()
-        await _listen()
-
-        assert _preview_ids(candidates) == _staged_ids(db)
-
-
-class TestOutermostPhrase:
-    async def test_the_longest_phrase_is_graded_and_the_one_inside_it_is_not(self):
-        db = _setup_lesson(["Kom med en gang"])
-        inner_id = _seed_review_due(db, "en gang", "once")
-        outer_id = _seed_review_due(db, "med en gang", "at once")
-
-        candidates = await _preview()
-        await _listen()
-
-        assert outer_id in _preview_ids(candidates)
-        assert inner_id not in _preview_ids(candidates)
-        assert _staged_ids(db) == {outer_id}
-
-    async def test_the_inner_phrase_is_graded_where_it_stands_alone(self):
-        db = _setup_lesson(["Kom med en gang", "Bare en gang"])
-        inner_id = _seed_review_due(db, "en gang", "once")
-        outer_id = _seed_review_due(db, "med en gang", "at once")
-
-        await _listen()
-
-        assert _staged_ids(db) == {inner_id, outer_id}
-
-
-class TestPhraseRowsRideTheKeyPhraseRails:
-    @pytest.mark.parametrize("named", ["med en gang", "Med en gang"])
-    async def test_a_phrase_that_is_also_a_key_phrase_is_one_row(self, named):
-        """Exact text: the key phrase finds the card itself, and the matched
-        card must not be listed again. Different case: the key phrase finds no
-        card (the lookup is exact), and the matched card is the one row."""
-        db = _setup_lesson(["Kom med en gang"], [KeyPhraseInfo(phrase=named, translation="right away")])
-        phrase_id = _seed_review_due(db, "med en gang", "at once")
-
-        candidates = await _preview()
-        await _listen()
-
-        assert [c["item_id"] for c in candidates if c["item_id"] == phrase_id] == [phrase_id]
-        assert len([p for p in db.get_pending_grades("lesson-1") if p["collocation_id"] == phrase_id]) == 1
-
-    async def test_the_phrase_row_takes_a_rating_by_its_text(self):
-        """The client keys key-phrase ratings by the row's text; a matched
-        phrase row must answer to the text the preview gave it."""
-        db = _setup_lesson(["Kom med en gang"])
-        phrase_id = _seed_review_due(db, "med en gang", "at once")
-
-        text = next(c["text"] for c in await _preview() if c["item_id"] == phrase_id)
-        await _listen({"kp_ratings": {text: "again"}})
-
-        pending = [p for p in db.get_pending_grades("lesson-1") if p["collocation_id"] == phrase_id]
-        assert [p["rating"] for p in pending] == ["again"]
-
-    async def test_a_skipped_phrase_row_stages_nothing_and_does_not_free_the_word(self):
-        """Skipping the phrase is "not today" for the phrase. It must not hand
-        the occurrence back to the single word."""
-        db = _setup_lesson(["Kom med en gang"])
-        gang_id = _seed_review_due(db, "gang", "hall")
-        _seed_review_due(db, "med en gang", "at once")
-
-        await _listen({"kp_ratings": {"med en gang": "skip"}})
-
-        assert gang_id not in _staged_ids(db)
-        assert _staged_ids(db) == set()
 
 
 class TestCreationInsideAPhraseCard:
@@ -250,8 +127,8 @@ class TestCreationInsideAPhraseCard:
         _seed_review_due(db, "med en gang", "at once")
         db.set_anki_state_cache("daily_new_cap", "10")
 
-        candidates = await _preview()
-        data = await _listen()
+        candidates = plan_view("lesson-1")["candidates"]
+        data = await _save()
 
         creates = {c["text"] for c in candidates if c["kind"] == "create"}
         assert creates == {"kom"}, "only the word outside the phrase is a creation candidate"
@@ -261,7 +138,7 @@ class TestCreationInsideAPhraseCard:
 
 
 class TestANewPhraseCardIsNotIntroducedByAListen:
-    """A listen reviews a matched phrase; it does not introduce one.
+    """A save reviews a matched phrase; it does not introduce one.
 
     On the key-phrase rails a NEW row LEADS the daily introduction budget, ahead
     of every frequency-ranked word. That is right for the few phrases a lesson
@@ -290,25 +167,13 @@ class TestANewPhraseCardIsNotIntroducedByAListen:
         phrase_id = self._seed_new_phrase(db, "til slutt")
         db.set_anki_state_cache("daily_new_cap", "1")
 
-        candidates = await _preview()
-        data = await _listen()
+        candidates = plan_view("lesson-1")["candidates"]
+        data = await _save()
 
         assert phrase_id not in _preview_ids(candidates)
-        assert phrase_id not in _staged_ids(db)
         # The one slot goes to a word, not to the phrase.
         assert data["created"] == 1
         assert db.get_collocation("til slutt").directions[Direction.RECOGNITION].state == SRSState.NEW
-
-    async def test_its_words_are_still_not_single_word_occurrences(self):
-        db = _setup_lesson(["Jeg kom til slutt"])
-        self._seed_new_phrase(db, "til slutt")
-        slutt_id = _seed_review_due(db, "slutt", "end")
-
-        candidates = await _preview()
-        await _listen()
-
-        assert slutt_id not in _preview_ids(candidates)
-        assert slutt_id not in _staged_ids(db)
 
     async def test_a_lessons_own_new_key_phrase_still_leads_the_budget(self):
         """THE CONTROL: the exclusion is for matched phrases only."""
@@ -316,10 +181,9 @@ class TestANewPhraseCardIsNotIntroducedByAListen:
         phrase_id = self._seed_new_phrase(db, "til slutt")
         db.set_anki_state_cache("daily_new_cap", "1")
 
-        candidates = await _preview()
-        data = await _listen()
+        candidates = plan_view("lesson-1")["candidates"]
+        data = await _save()
 
         row = next(c for c in candidates if c["item_id"] == phrase_id)
         assert row["kind"] == "kp"
-        assert phrase_id in _staged_ids(db)
         assert data["created"] == 0, "the key phrase took the one slot"

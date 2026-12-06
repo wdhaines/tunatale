@@ -76,7 +76,6 @@ export function makeReviewQueueItem(overrides: Partial<ReviewQueueItem> = {}): R
       },
     },
     direction: "recognition",
-    pending_rating: null,
     ...overrides,
   };
 }
@@ -129,7 +128,7 @@ export function makeSRSItemDetail(overrides: Partial<SRSItemDetail> = {}): SRSIt
 
 /** A distinct, deterministic collocation id per candidate text.
  *
- * Listen-preview fixtures used to hardcode one id (`item_id: 42`) on every word
+ * Candidate fixtures used to hardcode one id (`item_id: 42`) on every word
  * row, which was harmless while the commit payload was keyed by TEXT. It is not
  * harmless now: tracked rows are keyed by COLLOCATION ID (bd tunatale-og4d), so
  * two rows sharing an id collapse onto one payload entry and the second silently
@@ -157,7 +156,7 @@ export function candidateId(text: string): number {
  *
  * ⚠️ The anchor is the STUDY DAY — the local date of the most recent 04:00
  * LOCAL rollover — not the browser's UTC date, and the difference is a whole
- * calendar day for a third of every day. `ListenPreviewModal.svelte::dueDays`
+ * calendar day for a third of every day.
  * compares a UTC-dated `due_at` against exactly that local study day, so a seed
  * anchored on `new Date().toISOString()` reads one day HIGH from 20:00 to 04:00
  * local at UTC-4: "today" renders as "1d" and the suite goes red every evening

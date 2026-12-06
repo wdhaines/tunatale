@@ -1144,30 +1144,6 @@
     }
    ]
   },
-  "review.backToLesson": {
-   "text": "Nazaj na lekcijo",
-   "words": [
-    {
-     "form": "Nazaj",
-     "lemma": "nazaj",
-     "source": "mediawiki",
-     "ref": "upload-dialog-button-back"
-    },
-    {
-     "form": "na",
-     "lemma": "na",
-     "source": "dictionary",
-     "ref": "sskj2: na",
-     "gates": false
-    },
-    {
-     "form": "lekcijo",
-     "lemma": "lekcija",
-     "source": "dictionary",
-     "ref": "sskj2: lekcija"
-    }
-   ]
-  },
   "review.home": {
    "text": "Domov",
    "words": [

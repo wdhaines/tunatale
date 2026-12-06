@@ -73,7 +73,10 @@ class TestPlan:
 class TestSave:
     async def test_a_blank_takes_the_lines_own_gloss_and_no_model_call(self, srs_db):
         db = _install(srs_db, _lesson("Hei!", story=_story()))
-        await _grade({})  # the study pass (its word suggestions call the model too)
+        # The study pass. Its word suggestions are glossed by the model; glossed
+        # here, or the next Save's repair re-glosses them (tunatale-5i1p.16).
+        _llm("hello")
+        await _grade({})
         llm = _llm("unused")
         result = await _grade(_edit(on=[BRA]))
         row = _blank_rows(db)[(0, 3)]
@@ -83,6 +86,7 @@ class TestSave:
 
     async def test_a_word_the_line_does_not_gloss_is_glossed_by_the_model(self, srs_db):
         db = _install(srs_db, _lesson("Hei!", story=_story()))
+        _llm("hello")  # the study pass's word glosses, as above
         await _grade({})
         llm = _llm("and")
         await _grade(_edit(on=[OG]))

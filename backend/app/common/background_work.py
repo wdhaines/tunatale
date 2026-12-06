@@ -1,7 +1,7 @@
 """In-flight accounting for fire-and-forget work (tunatale-rwkz.6).
 
 A peer-sync schedules image and cloze prestage as Starlette background tasks,
-and ``/listen`` defers its media fetches the same way. That is deliberate — the
+and a Grade Save defers its media fetches the same way. That is deliberate — the
 request returns promptly — but it made the END of the work unobservable: on
 2026-09-19 the sync POST returned 200 and the box sat at load 5.58 for minutes,
 with 77 LLM calls in two minutes and nothing anywhere saying work was still

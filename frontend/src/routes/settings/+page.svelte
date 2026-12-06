@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { themeStore, type ThemePref } from '#lib/stores/theme.svelte.js';
 	import { prefetchPrefStore } from '#lib/stores/prefetchPref.svelte.js';
-	import { listenCountdownPref, type CountdownValue } from '#lib/stores/listenCountdownPref.svelte.js';
 	import { authStore } from '#lib/stores/auth.svelte.js';
 	import {
 		mediaTraceEnabled,
@@ -17,13 +16,6 @@
 		{ value: 'system', label: t('settings.themeSystem'), icon: '🖥️' },
 		{ value: 'light', label: t('settings.themeLight'), icon: '☀️' },
 		{ value: 'dark', label: t('settings.themeDark'), icon: '🌙' }
-	];
-
-	const COUNTDOWN_OPTIONS: { value: CountdownValue; label: string }[] = [
-		{ value: 'off', label: t('settings.countdownOff') },
-		{ value: '10', label: t('settings.countdown10s') },
-		{ value: '30', label: t('settings.countdown30s') },
-		{ value: '60', label: t('settings.countdown60s') },
 	];
 
 	// Media button log — the on-device trace is read HERE, on the phone, after
@@ -72,26 +64,6 @@
 					onclick={() => themeStore.set(option.value)}
 				>
 					<span aria-hidden="true">{option.icon}</span>
-					{option.label}
-				</button>
-			{/each}
-		</div>
-	</section>
-
-	<section class="card setting">
-		<div class="setting-head">
-			<h2>{t('settings.listenPreview')}</h2>
-			<p>{t('settings.listenPreviewDesc')}</p>
-		</div>
-		<div class="segmented" role="group" aria-label={t('settings.autoMarkAriaLabel')}>
-			{#each COUNTDOWN_OPTIONS as option (option.value)}
-				<button
-					type="button"
-					class="segment"
-					class:active={listenCountdownPref.value === option.value}
-					aria-pressed={listenCountdownPref.value === option.value}
-					onclick={() => listenCountdownPref.set(option.value)}
-				>
 					{option.label}
 				</button>
 			{/each}

@@ -75,7 +75,7 @@ class FocusCard:
     def key(self) -> str:
         return focus_key(self.feature)
 
-    # The contrast card's names, which the listen preview and commit read off
+    # The contrast card's names, which the Grade plan and Save read off
     # either card: the row is named by what it asks for, here the sentence.
     @property
     def form(self) -> str:

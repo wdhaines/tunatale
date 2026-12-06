@@ -59,7 +59,7 @@
 	let sessionWarnings: string[] = $state([]);
 
 	// C3: raw day-lists fetched once per curriculum; progress is derived from
-	// listenedStore so it reacts to late hydration / in-session markListened.
+	// listenedStore so it reacts to late hydration / in-session listens.
 	let daysById: Record<string, Array<{ day: number; position: number; lesson_id: string }>> =
 		$state({});
 	let progressById: Record<string, CardProgress> = $derived.by(() => {

@@ -31,6 +31,7 @@ from app.srs.contrast_card import contrast_card
 from app.storage.store import ContentStore
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
 from tests._helpers.lemmatizer import StubLemmatizer
+from tests._helpers.listen_plan import plan_view
 from tests.test_pipeline import FakeRenderer, FakeStoryGenerator, wait_for_job
 
 _CID = "funeral"
@@ -319,57 +320,6 @@ def test_a_drill_served_without_the_learners_deck_has_no_progress():
     assert "progress" not in served["drill"]
 
 
-async def test_the_drills_progress_counts_a_listen_when_the_lesson_is_fetched_again(deck, srs_db):
-    store, pipeline, _ = deck
-    pipeline.start()
-    async with _client() as client:
-        lesson_id = await _drill_lesson(store, srs_db, pipeline)
-        await client.post("/api/srs/listen", json={"content_id": lesson_id})
-        by_day = (await client.get(f"/api/curriculum/{_CID}/days/2/lesson")).json()
-        by_id = (await client.get(f"/api/story/{lesson_id}")).json()
-    await pipeline.shutdown()
-
-    assert by_day["drill"]["progress"]["drill_days"] == by_id["drill"]["progress"]["drill_days"] == 1
-
-
-async def test_a_grammar_lesson_can_be_previewed_read_and_marked_listened(deck, srs_db):
-    """It has no story, and every one of these routes was written for a lesson that does."""
-    store, pipeline, _ = deck
-    pipeline.start()
-    async with _client() as client:
-        lesson_id = await _drill_lesson(store, srs_db, pipeline)
-
-        transcript = await client.get(f"/api/srs/content/{lesson_id}/transcript")
-        preview = await client.get(f"/api/srs/content/{lesson_id}/listen-preview")
-        listened = await client.post("/api/srs/listen", json={"content_id": lesson_id})
-    await pipeline.shutdown()
-
-    assert (transcript.status_code, preview.status_code, listened.status_code) == (200, 200, 200)
-    assert (transcript.json()["key_phrases"], transcript.json()["dialogue_lines"]) == ([], [])
-    assert srs_db.count_listens(lesson_id) == 1
-
-
-async def test_marking_a_word_pattern_lesson_listened_adds_no_pair_cards(deck, srs_db):
-    """mo-/mi- adds no contrast cards (tunatale-ve4p.36), and its preview lists none.
-
-    The English of a pair card's blank made the only decision, so the owner
-    found them easy. The pattern's affix drill card is still minted.
-    """
-    store, pipeline, _ = deck
-    pipeline.start()
-    async with _client() as client:
-        lesson_id = await _drill_lesson(store, srs_db, pipeline)
-        preview = await client.get(f"/api/srs/content/{lesson_id}/listen-preview")
-        cards_before = _cards(srs_db)
-        listened = await client.post("/api/srs/listen", json={"content_id": lesson_id})
-    await pipeline.shutdown()
-
-    assert preview.json()["affix_cards"] == []
-    assert _contrast_rows(srs_db) == []
-    assert listened.json()["created"] == AFFIX_CARD
-    assert _cards(srs_db) == cards_before + AFFIX_CARD
-
-
 async def test_the_review_queue_serves_the_grid_with_a_contrast_card(deck, srs_db):
     """A pair card already in the deck ages out, so it is still drawn with its grid.
 
@@ -390,38 +340,6 @@ async def test_the_review_queue_serves_the_grid_with_a_contrast_card(deck, srs_d
     }
     # Every other card says it has none, the fixture's own root cards included.
     assert {entry["paradigm"] for entry in queue if entry["text"] != "miuban"} == {None}
-
-
-async def test_a_story_lesson_adds_no_affix_cards(deck, srs_db):
-    """Only a lesson with an affix drill does: the story says mouban and that is not a drill."""
-    async with _client() as client:
-        listened = await client.post("/api/srs/listen", json={"content_id": "wake-1"})
-
-    assert listened.status_code == 200
-    assert _contrast_rows(srs_db) == _focus_rows(srs_db) == []
-
-
-async def test_a_story_lesson_previews_no_affix_cards(deck):
-    async with _client() as client:
-        preview = await client.get("/api/srs/content/wake-1/listen-preview")
-
-    assert preview.json()["affix_cards"] == []
-
-
-async def test_a_review_session_adds_no_affix_cards(deck, srs_db):
-    """A review session is listened through the same route and belongs to no curriculum.
-
-    The cards' lesson lines are read from a curriculum's stories, so there is
-    nothing to read them from; the session is marked listened and that is all.
-    """
-    store, _, _ = deck
-    store.save_review_session("review-1", "ceb", "2026-10-08", _wake())
-    async with _client() as client:
-        listened = await client.post("/api/srs/listen", json={"content_id": "review-1"})
-
-    assert listened.status_code == 200
-    assert srs_db.count_listens("review-1") == 1
-    assert _contrast_rows(srs_db) == _focus_rows(srs_db) == []
 
 
 async def test_the_new_day_is_served_with_its_kind_and_pattern(deck, srs_db):
@@ -482,12 +400,122 @@ def _parts(*runs: str) -> list[dict]:
     return [{"text": run.strip("*"), "bold": run.startswith("*")} for run in runs]
 
 
+_GIINOM, _GIKAON, _GIDALA = "Giinom ko ang tubig.", "Gikaon ko ang pan.", "Gidala ko ang pagkaon."
+# The focus fixture's five root cards were created today and are still new on
+# the production side, so each holds a slot of the day's new-card budget
+# (``count_new_created_today``): a cap of seven leaves two.
+_TWO_LEFT = "7"
+
+
+# ── Preview tests (P) ────────────────────────────────────────────────────────────
+
+
+async def test_a_story_lesson_previews_no_affix_cards(deck):
+    preview = plan_view("wake-1")
+
+    assert preview["affix_cards"] == []
+
+
+async def test_the_preview_lists_the_focus_cards_by_their_sentences(deck, srs_db):
+    store, pipeline, _ = deck
+    pipeline.start()
+    async with _client():
+        lesson_id = await _focus_lesson(store, srs_db, pipeline)
+        preview = plan_view(lesson_id)
+    await pipeline.shutdown()
+
+    assert preview["affix_cards"] == [
+        {
+            "form": "Giinom ko ang tubig.",
+            "english": "I drank the water.",
+            "root": "inom",
+            "model": [],
+            "will_create": True,
+        },
+        {"form": "Gikaon ko ang pan.", "english": "I ate the bread.", "root": "kaon", "model": [], "will_create": True},
+        {
+            "form": "Gidala ko ang pagkaon.",
+            "english": "I brought the food.",
+            "root": "dala",
+            "model": [],
+            "will_create": True,
+        },
+    ]
+    assert _focus_rows(srs_db) == []
+
+
+async def test_the_preview_marks_the_cards_past_the_budget(deck, srs_db):
+    """The same cut the listen makes: two left in the day, so the third row is for a later listen."""
+    store, pipeline, _ = deck
+    srs_db.set_anki_state_cache("daily_new_cap", _TWO_LEFT)
+    pipeline.start()
+    async with _client():
+        lesson_id = await _focus_lesson(store, srs_db, pipeline)
+        preview = plan_view(lesson_id)
+    await pipeline.shutdown()
+
+    assert [(row["form"], row["will_create"]) for row in preview["affix_cards"]] == [
+        (_GIINOM, True),
+        (_GIKAON, True),
+        (_GIDALA, False),
+    ]
+
+
+# ── Creation through the Grade save (L) ──────────────────────────────────────────
+
+
+async def test_marking_a_word_pattern_lesson_listened_adds_no_pair_cards(deck, srs_db):
+    """mo-/mi- adds no contrast cards (tunatale-ve4p.36), and its preview lists none.
+
+    The English of a pair card's blank made the only decision, so the owner
+    found them easy. The pattern's affix drill card is still minted.
+    """
+    store, pipeline, _ = deck
+    pipeline.start()
+    async with _client() as client:
+        lesson_id = await _drill_lesson(store, srs_db, pipeline)
+        affix_cards = plan_view(lesson_id)["affix_cards"]
+        cards_before = _cards(srs_db)
+        listened = await client.post(f"/api/srs/content/{lesson_id}/grade", json={})
+    await pipeline.shutdown()
+
+    assert affix_cards == []
+    assert _contrast_rows(srs_db) == []
+    assert listened.json()["created"] == AFFIX_CARD
+    assert _cards(srs_db) == cards_before + AFFIX_CARD
+
+
+async def test_a_story_lesson_adds_no_affix_cards(deck, srs_db):
+    """Only a lesson with an affix drill does: the story says mouban and that is not a drill."""
+    async with _client() as client:
+        listened = await client.post("/api/srs/content/wake-1/grade", json={})
+
+    assert listened.status_code == 200
+    assert _contrast_rows(srs_db) == _focus_rows(srs_db) == []
+
+
+async def test_a_review_session_adds_no_affix_cards(deck, srs_db):
+    """A review session is saved through the same route and belongs to no curriculum.
+
+    The cards' lesson lines are read from a curriculum's stories, so there is
+    nothing to read them from; the session is marked studied and that is all.
+    """
+    store, _, _ = deck
+    store.save_review_session("review-1", "ceb", "2026-10-08", _wake())
+    async with _client() as client:
+        listened = await client.post("/api/srs/content/review-1/grade", json={})
+
+    assert listened.status_code == 200
+    assert srs_db.count_listens("review-1") == 1
+    assert _contrast_rows(srs_db) == _focus_rows(srs_db) == []
+
+
 async def test_marking_an_object_focus_lesson_listened_adds_one_focus_card_per_root(deck, srs_db):
     store, pipeline, _ = deck
     pipeline.start()
     async with _client() as client:
         lesson_id = await _focus_lesson(store, srs_db, pipeline)
-        listened = await client.post("/api/srs/listen", json={"content_id": lesson_id})
+        listened = await client.post(f"/api/srs/content/{lesson_id}/grade", json={})
         queue = await client.get("/api/srs/review-queue")
     await pipeline.shutdown()
 
@@ -511,7 +539,7 @@ async def test_the_review_queue_serves_the_focus_with_a_focus_card(deck, srs_db)
     pipeline.start()
     async with _client() as client:
         lesson_id = await _focus_lesson(store, srs_db, pipeline)
-        await client.post("/api/srs/listen", json={"content_id": lesson_id})
+        await client.post(f"/api/srs/content/{lesson_id}/grade", json={})
         queue = (await client.get("/api/srs/review-queue")).json()["queue"]
     await pipeline.shutdown()
 
@@ -525,52 +553,18 @@ async def test_the_review_queue_serves_the_focus_with_a_focus_card(deck, srs_db)
     assert {entry["focus"] is None for entry in queue if entry["text"] not in focus_texts} == {True}
 
 
-async def test_the_preview_lists_the_focus_cards_by_their_sentences(deck, srs_db):
-    store, pipeline, _ = deck
-    pipeline.start()
-    async with _client() as client:
-        lesson_id = await _focus_lesson(store, srs_db, pipeline)
-        preview = await client.get(f"/api/srs/content/{lesson_id}/listen-preview")
-    await pipeline.shutdown()
-
-    assert preview.json()["affix_cards"] == [
-        {
-            "form": "Giinom ko ang tubig.",
-            "english": "I drank the water.",
-            "root": "inom",
-            "model": [],
-            "will_create": True,
-        },
-        {"form": "Gikaon ko ang pan.", "english": "I ate the bread.", "root": "kaon", "model": [], "will_create": True},
-        {
-            "form": "Gidala ko ang pagkaon.",
-            "english": "I brought the food.",
-            "root": "dala",
-            "model": [],
-            "will_create": True,
-        },
-    ]
-    assert _focus_rows(srs_db) == []
-
-
 async def test_a_skipped_focus_card_is_named_by_its_sentence(deck, srs_db):
     store, pipeline, _ = deck
     pipeline.start()
     async with _client() as client:
         lesson_id = await _focus_lesson(store, srs_db, pipeline)
         await client.post(
-            "/api/srs/listen", json={"content_id": lesson_id, "skipped_affix_cards": ["Gikaon ko ang pan."]}
+            f"/api/srs/content/{lesson_id}/grade",
+            json={"declined": [{"kind": "contrast", "key": "Gikaon ko ang pan."}]},
         )
     await pipeline.shutdown()
 
     assert [row["text"] for row in _focus_rows(srs_db)] == ["Giinom ko ang tubig.", "Gidala ko ang pagkaon."]
-
-
-_GIINOM, _GIKAON, _GIDALA = "Giinom ko ang tubig.", "Gikaon ko ang pan.", "Gidala ko ang pagkaon."
-# The focus fixture's five root cards were created today and are still new on
-# the production side, so each holds a slot of the day's new-card budget
-# (``count_new_created_today``): a cap of seven leaves two.
-_TWO_LEFT = "7"
 
 
 async def test_listening_again_the_same_day_adds_nothing_more(deck, srs_db):
@@ -578,8 +572,8 @@ async def test_listening_again_the_same_day_adds_nothing_more(deck, srs_db):
     pipeline.start()
     async with _client() as client:
         lesson_id = await _focus_lesson(store, srs_db, pipeline)
-        await client.post("/api/srs/listen", json={"content_id": lesson_id})
-        again = await client.post("/api/srs/listen", json={"content_id": lesson_id})
+        await client.post(f"/api/srs/content/{lesson_id}/grade", json={})
+        again = await client.post(f"/api/srs/content/{lesson_id}/grade", json={"studied": True})
     await pipeline.shutdown()
 
     assert again.json()["created"] == 0
@@ -593,54 +587,40 @@ async def test_focus_cards_stop_at_the_days_new_card_budget(deck, srs_db):
     pipeline.start()
     async with _client() as client:
         lesson_id = await _focus_lesson(store, srs_db, pipeline)
-        listened = await client.post("/api/srs/listen", json={"content_id": lesson_id})
+        listened = await client.post(f"/api/srs/content/{lesson_id}/grade", json={})
     await pipeline.shutdown()
 
     assert listened.json()["created"] == 2
     assert [row["text"] for row in _focus_rows(srs_db)] == [_GIINOM, _GIKAON]
 
 
-async def test_the_preview_marks_the_cards_past_the_budget(deck, srs_db):
-    """The same cut the listen makes: two left in the day, so the third row is for a later listen."""
-    store, pipeline, _ = deck
-    srs_db.set_anki_state_cache("daily_new_cap", _TWO_LEFT)
-    pipeline.start()
-    async with _client() as client:
-        lesson_id = await _focus_lesson(store, srs_db, pipeline)
-        preview = await client.get(f"/api/srs/content/{lesson_id}/listen-preview")
-    await pipeline.shutdown()
-
-    assert [(row["form"], row["will_create"]) for row in preview.json()["affix_cards"]] == [
-        (_GIINOM, True),
-        (_GIKAON, True),
-        (_GIDALA, False),
-    ]
-
-
 @pytest.mark.parametrize(
     ("cap", "body", "added"),
     [
-        # A skipped card is left out, and offered again by the next listen.
-        ("20", {"skipped_affix_cards": [_GIKAON]}, [_GIINOM, _GIDALA]),
+        # A skipped card is left out, and offered again by the next save.
+        ("20", {"declined": [{"kind": "contrast", "key": _GIKAON}]}, [_GIINOM, _GIDALA]),
         # A skip keeps its slot: the card past the budget is not promoted into it.
-        (_TWO_LEFT, {"skipped_affix_cards": [_GIINOM]}, [_GIKAON]),
+        (_TWO_LEFT, {"declined": [{"kind": "contrast", "key": _GIINOM}]}, [_GIKAON]),
         # One deliberate tap takes a card past the day's limit.
-        (_TWO_LEFT, {"over_cap_affix_cards": [_GIDALA]}, [_GIINOM, _GIKAON, _GIDALA]),
-        # Skipped wins over opted in; neither names a card this listen does not offer.
+        (_TWO_LEFT, {"over_cap": [{"kind": "contrast", "key": _GIDALA}]}, [_GIINOM, _GIKAON, _GIDALA]),
+        # Skipped wins over opted in; neither names a card this save does not offer.
         (
             _TWO_LEFT,
-            {"skipped_affix_cards": [_GIDALA, "nope"], "over_cap_affix_cards": [_GIDALA, "nope"]},
+            {
+                "declined": [{"kind": "contrast", "key": _GIDALA}, {"kind": "contrast", "key": "nope"}],
+                "over_cap": [{"kind": "contrast", "key": _GIDALA}, {"kind": "contrast", "key": "nope"}],
+            },
             [_GIINOM, _GIKAON],
         ),
     ],
 )
-async def test_the_listen_honours_what_the_preview_rows_were_set_to(deck, srs_db, cap, body, added):
+async def test_the_save_honours_what_the_preview_rows_were_set_to(deck, srs_db, cap, body, added):
     store, pipeline, _ = deck
     srs_db.set_anki_state_cache("daily_new_cap", cap)
     pipeline.start()
     async with _client() as client:
         lesson_id = await _focus_lesson(store, srs_db, pipeline)
-        listened = await client.post("/api/srs/listen", json={"content_id": lesson_id, **body})
+        listened = await client.post(f"/api/srs/content/{lesson_id}/grade", json=body)
     await pipeline.shutdown()
 
     assert [row["text"] for row in _focus_rows(srs_db)] == added
@@ -662,7 +642,7 @@ async def test_the_cards_audio_is_made_after_the_response_and_is_the_sentence(de
     pipeline.start()
     async with _client() as client:
         lesson_id = await _focus_lesson(store, srs_db, pipeline)
-        await client.post("/api/srs/listen", json={"content_id": lesson_id})
+        await client.post(f"/api/srs/content/{lesson_id}/grade", json={})
     await pipeline.shutdown()
 
     assert sorted(set(said)) == sorted([_GIDALA, _GIINOM, _GIKAON])

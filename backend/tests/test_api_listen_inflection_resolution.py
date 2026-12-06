@@ -135,22 +135,10 @@ class TestInflectedFormResolvesToTheCardThatTeachesIt:
         db.set_anki_state_cache("daily_review_cap", "10")
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            resp = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert resp.status_code == 200
 
-        assert _count_rows(db, "ferskt") == 0, "listen minted a duplicate of a word the deck already inflects"
-
-    async def test_listen_grades_the_base_card_for_an_inflected_surface(self):
-        """Resolution is not merely suppression — the base card gets the credit."""
-        db = _setup_no_lesson("Sporet er helt ferskt")
-        _seed_card(db, "fersk", "fresh", FERSK_INFLECTIONS, review_due=True)
-        db.set_anki_state_cache("daily_new_cap", "0")
-        db.set_anki_state_cache("daily_review_cap", "10")
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert resp.status_code == 200
-        assert resp.json()["staged"] == 1, "the inflected surface did not stage its base card"
+        assert _count_rows(db, "ferskt") == 0, "the save minted a duplicate of a word the deck already inflects"
 
     async def test_transcript_links_the_inflected_surface_to_the_base_card(self):
         """Preview↔commit parity: the reader must show what /listen resolved."""
@@ -180,27 +168,9 @@ class TestResolutionRefusesWhenTheEvidenceIsAmbiguous:
         db.set_anki_state_cache("daily_review_cap", "10")
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            resp = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert resp.status_code == 200
         assert _count_rows(db, "lofte") == 1, "an ambiguous inflected form must not resolve to one of its claimants"
-
-    async def test_a_words_own_card_wins_over_another_cards_inflection_table(self):
-        """16 forms in the real deck are one card's inflection AND another's
-        headword (`heller`, `noe`, `rundt`, `snart`…). The headword must win —
-        the inflection table is the LAST fallback, never a shortcut past a real
-        card."""
-        db = _setup_no_lesson("Jeg vil heller ga")
-        _seed_card(db, "helle", "to pour", _noun_inflections("heller", "helte"))
-        _seed_card(db, "heller", "rather", "", review_due=True)
-        db.set_anki_state_cache("daily_new_cap", "0")
-        db.set_anki_state_cache("daily_review_cap", "10")
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert resp.status_code == 200
-
-        graded_ids = {row["collocation_id"] for row in db.get_pending_grades("lesson-1")}
-        assert _id_of(db, "heller") in graded_ids, "the surface's own card lost to another card's inflection table"
 
 
 class TestTheIndexIsASnapshot:

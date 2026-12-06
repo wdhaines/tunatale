@@ -1136,30 +1136,6 @@
     }
    ]
   },
-  "review.backToLesson": {
-   "text": "Tilbake til leksjonen",
-   "words": [
-    {
-     "form": "Tilbake",
-     "lemma": "tilbake",
-     "source": "mediawiki",
-     "ref": "upload-dialog-button-back"
-    },
-    {
-     "form": "til",
-     "lemma": "til",
-     "source": "anki",
-     "ref": "decks-limit-to",
-     "gates": false
-    },
-    {
-     "form": "leksjonen",
-     "lemma": "leksjon",
-     "source": "dictionary",
-     "ref": "bokmålsordboka: leksjon"
-    }
-   ]
-  },
   "review.home": {
    "text": "Hjem",
    "words": [

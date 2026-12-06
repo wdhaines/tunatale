@@ -8,9 +8,6 @@
 	import LessonReader from '#lib/components/LessonReader.svelte';
 	import MasteryLine from '#lib/components/MasteryLine.svelte';
 	import ListenActions from '#lib/components/ListenActions.svelte';
-	import ListenPreviewModal from '#lib/components/ListenPreviewModal.svelte';
-	import { createListenActions } from '#lib/reading/listenActions.svelte.js';
-	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import type { PlaybackController } from '#lib/playback/playbackController.svelte.js';
 	import { createReadingActions } from '#lib/reading/readingActions.svelte.js';
 	import AudioDownloads from '#lib/components/AudioDownloads.svelte';
@@ -75,9 +72,9 @@
 	// a word grades it, the popovers create cards and cloze inflections, undo
 	// works — none of it re-implemented here. Only the SOURCE differs, which is
 	// the whole claim of this page.
-	// ONE binding, both factories. The accessors are created once — which also
-	// means the reading tests exercise the very same closures the listen path
-	// uses, rather than each page carrying two identical copies.
+	// ONE binding for the reading actions. The accessors are created once — which
+	// also means the reading tests exercise the very same closures the page uses,
+	// rather than each page carrying its own copy.
 	const contentBinding = {
 		get contentId() {
 			return data.session.id;
@@ -167,13 +164,6 @@
 				}
 	);
 
-	// The same listen flow a lesson has: nothing about it was ever day-scoped,
-	// and /api/srs/content/{id}/… now resolves a session too.
-	const listen = createListenActions(contentBinding);
-
-	$effect(() => {
-		if (listenedStore.has(data.session.id)) listen.fetchQueue();
-	});
 
 	onMount(async () => {
 		// Client-side, not in `load`: the transcript runs the lemmatizer and can
@@ -458,10 +448,7 @@
 		{/snippet}
 		{#snippet actions({ recallInline })}
 			<ListenActions
-				{listen}
-				reviewHref="/review?lesson={data.session.id}&back=/review-sessions/{data.session.id}"
 				gradeHref={gradeHref(data.session.id, `/review-sessions/${data.session.id}`, data.session.title)}
-				hasError={error !== ''}
 				{recallInline}
 			/>
 		{/snippet}
@@ -553,9 +540,6 @@
 	</details>
 </main>
 
-{#if listen.showPreview}
-	<ListenPreviewModal {...listen.previewProps} />
-{/if}
 
 <style>
 	/* Only what THIS page's snippets need. The sticky card, the header grid, the
