@@ -148,7 +148,8 @@ def _card_word_stress(word: str, language_code: str, readings: dict[str, str] | 
     whenever the written and spoken syllables do not line up one to one: a
     syllable named wrongly is worse than none. A reading with no stress takes the
     one the card's *english* names in the language's dictionary (tunatale-p5ua:
-    dali is dáli or dalî, and quick is dalî).
+    dali is dáli or dalî, and quick is dalî). ``None`` also for a reading that ends in
+    a glottal stop on a next-to-last stress, whose reading is sent instead.
     """
     if readings is None or len(readings) != 1:
         return None
@@ -158,6 +159,14 @@ def _card_word_stress(word: str, language_code: str, readings: dict[str, str] | 
         stressed = [by_sense]
     written = [syllable.strip("-") for syllable in get_syllabifier(language_code)(word)]
     if len(spoken) < 2 or len(stressed) != 1 or len(written) != len(spoken) or not all(written):
+        return None
+    if spoken[-1].endswith("ʔ") and stressed[0] == len(spoken) - 2:
+        # The reading ends in a glottal stop and the stress is the next-to-last
+        # syllable, the voice's own default: the reading goes instead, because
+        # the prompt replaces it and the stop with it (tunatale-h0q3.10 B2, the
+        # owner's blind labels 2026-12-06: a stop on 9 of 18 such takes sent the
+        # reading, 3 of 18 sent the prompt). A stress elsewhere keeps the prompt,
+        # the lever measured for it (h0q3.39).
         return None
     return "-".join(s.upper() if i == stressed[0] else s.lower() for i, s in enumerate(written))
 

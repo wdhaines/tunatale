@@ -293,6 +293,52 @@ async def test_a_word_wolff_lists_under_two_stresses_takes_the_one_its_english_n
     assert await _spelling_sent(word, "ceb", english) == [spelling]
 
 
+async def _request_sent(word: str, english: str = "gloss") -> list:
+    sent: list = []
+
+    async def recording_tts(text, *, voice=None, phonemes=None, stress_spelling=None):
+        sent.append((phonemes, stress_spelling))
+        return b"tts_mp3"
+
+    await fetch_card_media(
+        word,
+        english,
+        pixabay_key="key",
+        language_code="ceb",
+        forvo_enabled=False,
+        normalize=False,
+        image_query="",
+        _tts_fn=recording_tts,
+    )
+    return sent
+
+
+@pytest.mark.parametrize(
+    ("word", "reading"),
+    [
+        ("nako", "ˈna.koʔ"),  # nákò
+        ("ugma", "ˈʔuɡ.maʔ"),  # úgmà
+        ("dinha", "ˈdin.haʔ"),  # dínhà
+    ],
+)
+async def test_a_card_word_ending_in_a_stop_on_the_voice_s_own_stress_sends_its_reading(word, reading):
+    """tunatale-h0q3.10 B2. The owner's blind labels, 2026-12-06: the six card words that get the
+    naming prompt today ended in a stop on 3 of 18 takes, and on 9 of 18 sent the reading with
+    the stop written in. The stress named is the next-to-last syllable, the voice's own default,
+    so the prompt gives up nothing the reading cannot say."""
+    assert await _request_sent(word) == [({word: reading}, None)]
+
+
+async def test_a_card_word_ending_in_a_stop_stressed_elsewhere_keeps_the_naming_prompt():
+    """unyâ is stressed last: the named syllable was measured (h0q3.39); the stop on the
+    prompt was not, so the stress keeps its lever."""
+    assert await _request_sent("unya") == [({"unya": "ʔun.ˈjaʔ"}, "un-YA")]
+
+
+async def test_a_card_word_ending_open_keeps_the_naming_prompt():
+    assert await _request_sent("asawa") == [({"asawa": "ʔa.ˈsa.wa"}, "a-SA-wa")]
+
+
 # ── a one-word take is also heard for its stress and its sounds (tunatale-h0q3.40, gma0 S3) ──
 
 

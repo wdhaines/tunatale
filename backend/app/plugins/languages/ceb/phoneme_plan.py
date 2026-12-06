@@ -277,4 +277,5 @@ def create_phoneme_planner() -> SpelledPhonemePlanner:
         line_word_ipa=_LINE_WORD_IPA,
         syllable_break=_SYLLABLE_BREAK,
         stress=wolff_stress,
+        final_stop=ends_in_glottal,
     )

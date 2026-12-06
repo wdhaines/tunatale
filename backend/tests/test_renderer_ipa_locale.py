@@ -140,7 +140,7 @@ async def test_a_cebuano_drill_fragment_reaches_the_voice_as_ipa(tmp_path):
 
 
 _PHRASE = "ilubong ugma"
-_PHRASE_IPAS = {"ilubong": "ʔi.lu.boŋ", "ugma": "ˈʔuɡ.ma"}
+_PHRASE_IPAS = {"ilubong": "ʔi.lu.boŋ", "ugma": "ˈʔuɡ.maʔ"}  # úgmà: his stress and final stop
 
 
 async def test_a_multi_word_drill_step_is_spoken_from_the_ipa_of_its_words(tmp_path):
