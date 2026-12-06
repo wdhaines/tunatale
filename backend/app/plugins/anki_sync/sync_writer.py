@@ -249,7 +249,7 @@ class OfflineWriter:
 
         ``due`` is a queue position only on a new card (type 0); on any other it is a
         schedule, and writing a position there would corrupt it. Dirty row, ``col.mod``
-        only (Layer 61). Used by the UI-cards release (tunatale-xqqz.4).
+        only (Layer 61), committed. Used by the UI-cards release (tunatale-xqqz.4).
         """
         row = self._conn.execute("SELECT type FROM cards WHERE id = ?", (card_id,)).fetchone()
         if row is None or row[0] != 0:
@@ -258,6 +258,10 @@ class OfflineWriter:
         ts = int(_time.time())
         self._conn.execute("UPDATE cards SET due = ?, mod = ?, usn = -1 WHERE id = ?", (due, ts, card_id))
         self._bump_col(ts)
+        # Committed here, like every sibling write: safe_open closes without a commit,
+        # and TT has already recorded the move, so a move left to a later phase's
+        # commit was lost on a sync that had nothing else to write (review F1).
+        self._conn.commit()
         return due
 
     def _bump_col(self, ts: int) -> None:

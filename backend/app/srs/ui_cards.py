@@ -101,7 +101,9 @@ def release_ui_cards(
         guid = compute_guid(card.text, language_code, card.disambig)
         item = db.get_collocation_by_guid(guid)
         recognition = item.directions.get(Direction.RECOGNITION) if item is not None else None
-        if recognition is not None and not (recognition.reps == 0 and recognition.state in _WAITING):
+        # A row with no Understand side (a cloze) has nothing to move and nothing a
+        # label could switch on: left alone, like a studied card.
+        if item is not None and (recognition is None or not (recognition.reps == 0 and recognition.state in _WAITING)):
             out.present.append(card.key)
             if not dry_run:
                 db.record_ui_release(card.key, day, "present")

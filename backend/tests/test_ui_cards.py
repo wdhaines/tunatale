@@ -328,3 +328,57 @@ class TestReleasePhase:
         conn.commit()
         _sync(db, conn).release_ui_cards(cards=[THREE[2]])
         assert conn.execute("SELECT due FROM cards WHERE id = ?", (card,)).fetchone()[0] == 140
+
+
+class TestMoveIsDurable:
+    """A move must reach the collection file on its own (review F1, 2026-12-06).
+
+    safe_open closes the connection without committing, so an uncommitted move
+    survives only when a later phase of the same sync commits. On a moves-only day
+    with nothing else to write it was lost, while TT had already recorded it.
+    """
+
+    def test_a_moves_only_release_survives_closing_without_a_commit(self, tmp_path):
+        import sqlite3
+
+        path = tmp_path / "collection.anki2"
+        mem = _make_dual_collection_conn()
+        disk = sqlite3.connect(path)
+        mem.backup(disk)
+        disk.close()
+        mem.close()
+
+        db = _db()
+        conn = sqlite3.connect(path)
+        conn.row_factory = sqlite3.Row
+        card = _link_waiting_card(db, conn, "lisod", 501, due=1_000_800)
+        _sync(db, conn).release_ui_cards(cards=[THREE[2]])
+        conn.close()  # what safe_open's finally does: no commit
+
+        reopened = sqlite3.connect(path)
+        due, usn = reopened.execute("SELECT due, usn FROM cards WHERE id = ?", (card,)).fetchone()
+        reopened.close()
+        assert usn == -1
+        assert due == _item(db, "lisod").directions[Direction.RECOGNITION].anki_due
+        assert due < 1_000_800
+
+
+def test_a_row_with_no_understand_side_is_left_alone():
+    """Nothing to move and nothing to switch on: present, not moved (review F8)."""
+    db = _db()
+    db.add_collocation(
+        SyntacticUnit(
+            text="usab",
+            translation="again",
+            word_count=1,
+            difficulty=1,
+            source="test",
+            card_type="cloze",
+            source_sentence="Usab ta.",
+        ),
+        LANG,
+    )
+    assert _item(db, "usab") is not None
+    out = release_ui_cards(db, [THREE[0]], language_code=LANG, today=DAY)
+    assert out.present == ["usab|"]
+    assert out.moved == []
