@@ -1954,6 +1954,72 @@ describe("playbackController", () => {
     // Repeat lesson (the user's call, 2026-09-29): the third hands-free state.
     // Where the run would complete, it goes back to this lesson's first pass
     // instead of handing off to the next lesson.
+    // tunatale-i3ds: the passes the learner turned off (long-press the
+    // Hands-free chip). Key phrases and the affix drill are never in the set.
+    describe("skipped passes (i3ds)", () => {
+      it("natural_speed ends with Enunciated off: the English pass plays next, not slow_speed", () => {
+        const ctrl = createController({ audio: hfAudio });
+        ctrl.setHandsFree(true);
+        ctrl.setSkippedPasses(["slow_speed"]);
+        audioEl.dispatchEvent(new Event("ended"));
+        expect(ctrl.activeSectionType).toBe("translated");
+        expect(audioEl.src).toBe("/api/audio/sec-translated");
+        expect(audioEl.play).toHaveBeenCalled();
+      });
+
+      it("Repeat on a lesson with no key phrases restarts at the first pass that is on", () => {
+        const noKey: LessonAudio = {
+          ...hfAudio,
+          sections: hfAudio.sections.filter((s) => s.section_type !== "key_phrases"),
+        };
+        const ctrl = createController({ audio: noKey });
+        ctrl.setHandsFree(true);
+        ctrl.setRepeatLesson(true);
+        ctrl.setSkippedPasses(["natural_speed"]);
+        ctrl.selectTrack("translated");
+        audioEl.dispatchEvent(new Event("ended"));
+        expect(ctrl.activeSectionType).toBe("slow_speed");
+        expect(audioEl.src).toBe("/api/audio/sec-slow");
+      });
+
+      it("a skipped pass chosen by hand still plays, and its end moves past the skipped set", () => {
+        const ctrl = createController({ audio: hfAudio });
+        ctrl.setHandsFree(true);
+        ctrl.setSkippedPasses(["slow_speed"]);
+        ctrl.selectTrack("slow_speed");
+        expect(ctrl.activeSectionType).toBe("slow_speed");
+        audioEl.dispatchEvent(new Event("ended"));
+        expect(ctrl.activeSectionType).toBe("translated");
+      });
+
+      it("a change mid-pass does not interrupt the pass; its end uses the new set", () => {
+        const ctrl = createController({ audio: hfAudio });
+        ctrl.setHandsFree(true);
+        audioEl.dispatchEvent(new Event("play"));
+        audioEl.currentTime = 0.4;
+        audioEl.dispatchEvent(new Event("timeupdate"));
+        vi.mocked(audioEl.pause).mockClear();
+        const srcBefore = audioEl.src;
+        ctrl.setSkippedPasses(["slow_speed"]);
+        expect(ctrl.activeSectionType).toBe("natural_speed");
+        expect(audioEl.src).toBe(srcBefore);
+        expect(audioEl.currentTime).toBe(0.4);
+        expect(audioEl.pause).not.toHaveBeenCalled();
+        audioEl.dispatchEvent(new Event("ended"));
+        expect(ctrl.activeSectionType).toBe("translated");
+      });
+
+      it("key phrases and the affix drill ignore the set (never skipped)", () => {
+        const ctrl = createController({ audio: hfAudio });
+        ctrl.setHandsFree(true);
+        ctrl.setRepeatLesson(true);
+        ctrl.setSkippedPasses(["key_phrases", "natural_speed"]);
+        ctrl.selectTrack("translated");
+        audioEl.dispatchEvent(new Event("ended"));
+        expect(ctrl.activeSectionType).toBe("key_phrases");
+      });
+    });
+
     describe("repeat lesson", () => {
       it.each(["translated", "slow_translated"])(
         "%s ending loops back to the key phrases and plays, no hand-off",
@@ -2516,6 +2582,23 @@ describe("playbackController", () => {
         audioEl.dispatchEvent(new Event("loadedmetadata"));
         expect(ctrl.activeSectionType).toBe(section);
       }
+
+      // tunatale-i3ds: ▶/⏩/⏪ walk the same sequence hands-free does, so a
+      // pass the learner turned off is stepped over here too.
+      it("fast-forward and rewind step over a skipped pass (i3ds)", () => {
+        const { ctrl, fwd, back } = handlers(seqAudio);
+        ctrl.setSkippedPasses(["slow_speed"]);
+        on(ctrl, "natural_speed");
+        fwd();
+        expect(ctrl.activeSectionType).toBe("translated");
+        ctrl.selectTrack("natural_speed");
+        audioEl.dispatchEvent(new Event("loadedmetadata"));
+        ctrl.nextSectionAction();
+        expect(ctrl.activeSectionType).toBe("translated");
+        audioEl.dispatchEvent(new Event("loadedmetadata"));
+        back();
+        expect(ctrl.activeSectionType).toBe("natural_speed");
+      });
 
       for (const hf of [false, true]) {
         describe(`hands-free ${hf ? "ON" : "OFF"}`, () => {
