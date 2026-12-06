@@ -291,3 +291,9 @@ def test_a_spelling_that_says_nothing_is_passed_over(planner):
     is skipped rather than allowed to veto the spelling that does settle it."""
     assert planner.plan_word("diyos") == "di.ˈjos"  # diyós
     assert planner.plan_word("anyo") == "ˈʔan.jo"  # ányo
+
+
+def test_a_suffixed_word_wolff_does_not_list_reads_with_the_rules_stress(planner):
+    """balaya is baláy + -a, not a headword: Wolff's §5.11 next-to-last syllable
+    (tunatale-h0q3.10 B1, the planner reads marks through ``word_marks``)."""
+    assert planner.plan_word("balaya") == "ba.ˈla.ja"
