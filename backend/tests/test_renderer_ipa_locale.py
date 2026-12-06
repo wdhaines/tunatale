@@ -68,6 +68,7 @@ async def _render(tmp_path, lesson: Lesson, planner, locale: str, section_idx: i
         enunciation=None,
         line=False,
         stressed=None,
+        stress_spelling=None,
     ):
         calls.append(
             {"text": text, "voice_id": voice_id, "phonemes": phonemes, "speak_locale": speak_locale, "line": line}
@@ -140,7 +141,7 @@ async def test_a_cebuano_drill_fragment_reaches_the_voice_as_ipa(tmp_path):
 
 
 _PHRASE = "ilubong ugma"
-_PHRASE_IPAS = {"ilubong": "ʔi.lu.boŋ", "ugma": "ˈʔuɡ.ma"}
+_PHRASE_IPAS = {"ilubong": "ʔi.lu.boŋ", "ugma": "ˈʔuɡ.maʔ"}  # úgmà: his stress and final stop
 
 
 async def test_a_multi_word_drill_step_is_spoken_from_the_ipa_of_its_words(tmp_path):

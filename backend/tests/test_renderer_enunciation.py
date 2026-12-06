@@ -101,6 +101,7 @@ async def _calls(tmp_path, code: str, sections: list[Section], **kw) -> list[dic
         enunciation=None,
         line=False,
         stressed=None,
+        stress_spelling=None,
     ):
         calls.append(
             {

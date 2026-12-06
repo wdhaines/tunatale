@@ -55,6 +55,7 @@ class SpelledPhonemePlanner:
         line_word_ipa: Mapping[str, str] | None = None,
         syllable_break: str = "",
         stress: Callable[[str], int | None] | None = None,
+        final_stop: Callable[[str], bool] | None = None,
     ) -> None:
         """
         Args:
@@ -82,6 +83,13 @@ class SpelledPhonemePlanner:
                 cannot say. Asked with the bare lowercase word; a mark opens
                 that syllable. A chunk of a word is never stressed this way:
                 the stress belongs to the word, not to a piece of it.
+            final_stop: whether a WHOLE word ends in a glottal stop the spelling
+                does not write. Asked with the bare lowercase word; when it
+                says so, ``ʔ`` ends the reading of the word and of any chunk
+                holding its last syllable. A line's word is read without it, as
+                without the stress: the stop was heard on lone words only
+                (tunatale-h0q3.10 A2, 2026-12-06: 12 of 24 takes written so,
+                against 4 of 24 without).
         """
         self._letter_ipa = letter_ipa
         self._digraph_ipa = digraph_ipa
@@ -91,6 +99,7 @@ class SpelledPhonemePlanner:
         self._line_word_ipa = dict(line_word_ipa or {})
         self._syllable_break = syllable_break
         self._stress = stress or (lambda word: None)
+        self._final_stop = final_stop or (lambda word: False)
 
     def _spell(self, syllable: str) -> str:
         """The IPA of one syllable, written out. Never called on an empty piece
@@ -131,7 +140,7 @@ class SpelledPhonemePlanner:
         self, source_word: str, span: tuple[int, int], chunk_text: str | None, syllable_break: str, *, stressed: bool
     ) -> str | None:
         """:meth:`plan_chunk`, with what is written between syllables, and whether a
-        whole word carries the plugin's stress, named by the caller."""
+        whole word carries the plugin's stress and final stop, named by the caller."""
         pieces = [p.lower() for p in self._syllabify(_bare(source_word))]
         start, stop = span
         if not 0 <= start < stop <= len(pieces) or not all(pieces):
@@ -141,11 +150,13 @@ class SpelledPhonemePlanner:
         whole = (start, stop) == (0, len(pieces))
         if whole and (override := self._whole_word_ipa.get("".join(pieces))) is not None:
             return override
+        stop_sound = "ʔ" if stressed and stop == len(pieces) and self._final_stop("".join(pieces)) else ""
         if stop - start == 1:
-            return "ˈ" + self._spell(pieces[start])
+            return "ˈ" + self._spell(pieces[start]) + stop_sound
         stress = self._stress("".join(pieces)) if whole and stressed else None
-        return syllable_break.join(
-            "ˈ" * (i == stress) + self._spell(p) for i, p in enumerate(pieces[start:stop], start)
+        return (
+            syllable_break.join("ˈ" * (i == stress) + self._spell(p) for i, p in enumerate(pieces[start:stop], start))
+            + stop_sound
         )
 
     def plan_word(self, word: str) -> str | None:

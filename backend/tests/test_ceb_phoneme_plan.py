@@ -161,9 +161,10 @@ def test_a_word_without_an_override_is_still_spelled(planner):
         # "ilubong ugma", the phrase the user heard as "ilubong uglak" — the row
         # this method exists for. A vowel-initial first syllable opens on a
         # glottal stop; more than one syllable carries Wolff's stress when he
-        # settles it (úgma) and none when he does not list the word (ilubong).
+        # settles it (úgmà, which also ends in his glottal stop) and none when
+        # he does not list the word (ilubong).
         ("ilubong", "ʔi.lu.boŋ"),
-        ("ugma", "ˈʔuɡ.ma"),
+        ("ugma", "ˈʔuɡ.maʔ"),
         # One syllable: the lone-syllable stress mark, and the glottal onset.
         ("ang", "ˈʔaŋ"),
         # The lesson's punctuation is stripped, and a consonant-initial word has
@@ -291,3 +292,53 @@ def test_a_spelling_that_says_nothing_is_passed_over(planner):
     is skipped rather than allowed to veto the spelling that does settle it."""
     assert planner.plan_word("diyos") == "di.ˈjos"  # diyós
     assert planner.plan_word("anyo") == "ˈʔan.jo"  # ányo
+
+
+def test_a_suffixed_word_wolff_does_not_list_reads_with_the_rules_stress(planner):
+    """balaya is baláy + -a, not a headword: Wolff's §5.11 next-to-last syllable
+    (tunatale-h0q3.10 B1, the planner reads marks through ``word_marks``)."""
+    assert planner.plan_word("balaya") == "ba.ˈla.ja"
+
+
+# ---------------------------------------------------------------------------
+# The final glottal stop from Wolff's marks (tunatale-h0q3.10 B2)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("word", "expected"),
+    [
+        ("dili", "di.liʔ"),  # dílì and dilî: the stress parts ways, the stop does not
+        ("pangita", "pa.ŋi.taʔ"),  # pangítà and pangitâ
+        ("nako", "ˈna.koʔ"),  # nákò
+        ("ugma", "ˈʔuɡ.maʔ"),  # úgmà
+        ("unya", "ʔun.ˈjaʔ"),  # unyâ
+        ("Dili?", "di.liʔ"),  # the lesson's case and punctuation
+    ],
+)
+def test_a_word_wolff_ends_in_a_stop_reads_with_one(planner, word, expected):
+    assert planner.plan_word(word) == expected
+
+
+@pytest.mark.parametrize(
+    ("word", "expected"),
+    [
+        ("asawa", "ʔa.ˈsa.wa"),  # asáwa
+        ("kini", "ki.ˈni"),  # kiní
+        ("dali", "da.li"),  # dáli and dalî: not every listing has the stop
+        ("kaon", "ka.ʔon"),  # kâon: the stop is inside the word, not at its end
+    ],
+)
+def test_a_word_that_ends_open_reads_as_before(planner, word, expected):
+    assert planner.plan_word(word) == expected
+
+
+def test_a_build_up_piece_with_the_last_syllable_carries_the_stop(planner):
+    assert planner.plan_chunk("dili", (1, 2)) == "ˈliʔ"
+    assert planner.plan_chunk("pangita", (1, 3)) == "ŋi.taʔ"
+    assert planner.plan_chunk("pangita", (0, 2)) == "pa.ŋi"
+
+
+def test_a_line_word_keeps_its_open_end(planner):
+    assert planner.plan_line_word("dili") == "di.li"
+    assert planner.plan_line_word("nako", run_together=True) == "nako"

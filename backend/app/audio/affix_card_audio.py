@@ -84,6 +84,7 @@ async def synthesize_requests(requests: list, tts) -> None:
                 enunciation=request.enunciation,
                 line=request.line,
                 stressed=request.stressed,
+                stress_spelling=request.stress_spelling,
             )
 
 

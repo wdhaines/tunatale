@@ -67,6 +67,9 @@ def _svc(**kw):
     # seconds is under any limit: the repeat guard is inert unless a test hands
     # it a measurement of its own.
     kw.setdefault("speech_seconds", lambda audio: 0.0)
+    # The same for the pause inside a word said on its own, measured on a take
+    # told its stressed syllable (a card's word, a one-word lesson step).
+    kw.setdefault("longest_pause", lambda audio: 0.0)
     # The same for the pause rewrite, which is ffmpeg too: an Enunciated take
     # comes back as it went in unless a test hands the adapter a rewrite.
     kw.setdefault("rewrite_gaps", lambda audio, words: audio)
@@ -1911,6 +1914,9 @@ class _Checker:
 
     def listen(self, audio: bytes, word: str, stress_spelling: str | None = None) -> list:
         return []
+
+    def hears_stress_on(self, voice: str) -> bool:
+        return True
 
     def doubled(self, audio: bytes, text: str) -> list:
         return self.doubles.get(audio, [])

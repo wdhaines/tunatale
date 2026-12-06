@@ -55,6 +55,7 @@ class _CountingTTS:
         rate: str = "+0%",
         phonemes: Mapping[str, str] | None = None,
         stressed=None,
+        stress_spelling=None,
     ) -> None:
         self.calls.append(text)
         self.call_count += 1

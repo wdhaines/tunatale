@@ -293,6 +293,78 @@ async def test_a_word_wolff_lists_under_two_stresses_takes_the_one_its_english_n
     assert await _spelling_sent(word, "ceb", english) == [spelling]
 
 
+async def _request_sent(word: str, english: str = "gloss") -> list:
+    sent: list = []
+
+    async def recording_tts(text, *, voice=None, phonemes=None, stress_spelling=None):
+        sent.append((phonemes, stress_spelling))
+        return b"tts_mp3"
+
+    await fetch_card_media(
+        word,
+        english,
+        pixabay_key="key",
+        language_code="ceb",
+        forvo_enabled=False,
+        normalize=False,
+        image_query="",
+        _tts_fn=recording_tts,
+    )
+    return sent
+
+
+@pytest.mark.parametrize(
+    ("word", "reading"),
+    [
+        ("nako", "ˈna.koʔ"),  # nákò
+        ("ugma", "ˈʔuɡ.maʔ"),  # úgmà
+        ("dinha", "ˈdin.haʔ"),  # dínhà
+    ],
+)
+async def test_a_card_word_ending_in_a_stop_on_the_voice_s_own_stress_sends_its_reading(word, reading):
+    """tunatale-h0q3.10 B2. The owner's blind labels, 2026-12-06, on the five card words stressed
+    next-to-last that got the naming prompt (anha, dinha, nako, namo, ugma): the stop came through
+    on 2 of 15 takes sent the prompt and on 6 of 15 sent the reading with the stop written in. The
+    stress named is the next-to-last syllable, the voice's own default, so the prompt gives up
+    nothing the reading cannot say."""
+    assert await _request_sent(word) == [({word: reading}, None)]
+
+
+@pytest.mark.parametrize(
+    ("word", "english", "reading"),
+    [
+        ("bata", "child", "ˈba.taʔ"),  # bátà; báta is 'to endure'
+        ("ako", "my", "ˈʔa.koʔ"),  # ákò; akó is 'I'
+    ],
+)
+async def test_a_card_word_its_english_ends_in_a_stop_sends_its_reading_with_the_stop(word, english, reading):
+    """Review of #510, F2: the dictionary lists bata with and without the stop, so the planner's
+    reading (no English) has none, and the card sent the prompt 'BA-ta' for both senses. The
+    card's English picks the entry its Spelling field shows; the reading follows it, stop and
+    stress, and the B2 rule then sends the reading."""
+    assert await _request_sent(word, english) == [({word: reading}, None)]
+
+
+async def test_a_card_word_its_english_ends_open_keeps_the_naming_prompt():
+    """The control for the row above: báta 'to endure' has no stop and keeps today's prompt."""
+    assert await _request_sent("bata", "to endure") == [({"bata": "ˈba.ta"}, "BA-ta")]
+
+
+async def test_a_card_word_its_english_stresses_last_keeps_the_naming_prompt():
+    """akó 'I' is stressed last and open: the prompt stays, the reading only gains its stress."""
+    assert await _request_sent("ako", "I") == [({"ako": "ʔa.ˈko"}, "a-KO")]
+
+
+async def test_a_card_word_ending_in_a_stop_stressed_elsewhere_keeps_the_naming_prompt():
+    """unyâ is stressed last: the named syllable was measured (h0q3.39); the stop on the
+    prompt was not, so the stress keeps its lever."""
+    assert await _request_sent("unya") == [({"unya": "ʔun.ˈjaʔ"}, "un-YA")]
+
+
+async def test_a_card_word_ending_open_keeps_the_naming_prompt():
+    assert await _request_sent("asawa") == [({"asawa": "ʔa.ˈsa.wa"}, "a-SA-wa")]
+
+
 # ── a one-word take is also heard for its stress and its sounds (tunatale-h0q3.40, gma0 S3) ──
 
 
@@ -304,6 +376,9 @@ class _Heard:
     def __init__(self, verdicts: dict[str, tuple[float | None, list[Check]]]) -> None:
         self.verdicts = verdicts
         self.listened: list[tuple[str, str, str | None]] = []
+
+    def hears_stress_on(self, voice: str) -> bool:
+        return voice == "Kore"  # the card voice, where the stress check was measured
 
     def margin(self, audio: bytes, text: str) -> float | None:
         return self.verdicts[audio.decode()][0]
@@ -350,6 +425,31 @@ async def test_the_listener_hears_the_word_and_the_spelling_the_voice_was_asked_
     )
 
     assert checker.listened == [("take-1", "lamesa", "la-ME-sa")]
+
+
+@respx.mock
+async def test_a_voice_the_stress_check_was_not_measured_on_is_heard_for_its_sounds_only(tmp_path):
+    """Review of #510, F3 (owner, 2026-12-06: limit it to the measured voice). On Charon the
+    stress check caught 1 of 9 wrong takes and failed 3 of 15 right ones, so it is not asked
+    there; the voice is still told the syllable, and the sound check still runs."""
+    bodies = _recording_route()
+    checker = _Heard({"take-1": (None, [_SOUND_OK])})
+
+    await _gemini(take_checker=lambda locale: checker).synthesize(
+        "lamesa", "ceb-PH-CharonGemini", tmp_path / "w.mp3", stress_spelling="la-ME-sa"
+    )
+
+    assert checker.listened == [("take-1", "lamesa", None)]
+    assert "la-ME-sa" in bodies[0]["input"]["prompt"]
+
+
+def test_the_cebuano_stress_check_is_asked_only_on_the_voice_it_was_measured_on():
+    from app.audio.take_check import TakeChecker
+    from app.plugins.languages.ceb.take_check import take_check_config
+
+    checker = TakeChecker(take_check_config())
+
+    assert [v for v in ("Kore", "Charon", "Orus") if checker.hears_stress_on(v)] == ["Kore"]
 
 
 @respx.mock

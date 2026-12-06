@@ -91,6 +91,10 @@ class TakeCheckConfig:
     listener_factory: Callable[[str], object] | None = None
     # The language the listener hears, as ``model_language``.
     listener_language: str | None = None
+    # The voices (TTS voice names) whose stress the listener was measured on. On any
+    # other the stress is not asked, only the sound: a check measured on one voice
+    # told right from wrong no better than chance on two others (review of #510, F3).
+    stress_voices: frozenset[str] = frozenset()
     # How ``normalize`` writes a break between words. Set, it also asks whether
     # a take said one word twice (``TakeChecker.doubled``, tunatale-gma0), on the
     # same model pass as the consonant check; ``None`` asks no such question.
@@ -354,6 +358,10 @@ class LanguageConfig:
     # dictionary lists it under two, the card's sense picks one (tunatale-p5ua).
     # ``None`` (the default): the language has no dictionary to ask.
     card_word_stress_fn: Callable[[str, str], int | None] | None = None
+    # Whether a card's word ends in a glottal stop in the sense its English names, from
+    # the word and its English: bátà 'child', báta 'to endure' (review of #510, F2).
+    # ``None`` (the default): the language has no dictionary to ask.
+    card_word_final_stop_fn: Callable[[str, str], bool] | None = None
     # A word's place in the verb chart, from the word and its English: (chart row, the
     # affixes to mark, where it stands in words), or None (tunatale-h0q3.47). And a
     # card's back with a chart link on each row of its verb forms, written as TT serves
@@ -892,6 +900,12 @@ def card_word_stress(code: str, word: str, english: str) -> int | None:
     """The syllable a *code* card's *word* stresses in the sense *english* names, or None."""
     fn = _facet(code, "card_word_stress_fn", None)
     return fn(word, english) if fn is not None else None
+
+
+def card_word_final_stop(code: str, word: str, english: str) -> bool:
+    """Whether a *code* card's *word* ends in a glottal stop in the sense *english* names."""
+    fn = _facet(code, "card_word_final_stop_fn", None)
+    return fn(word, english) if fn is not None else False
 
 
 def parts_line(code: str, word: str, english: str = "") -> str | None:

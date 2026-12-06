@@ -84,7 +84,7 @@ _NEAR_MATCH_LIMIT = 20
 def _describe(path: Path, value: _SynthValue) -> str:
     """One key as a block of ``field<TAB>value`` lines — the shape this repo's
     reports already print, so it diffs and greps like the rest."""
-    text, voice_id, rate, phonemes, _speak_locale, enunciation, line, _stressed = value
+    text, voice_id, rate, phonemes, _speak_locale, enunciation, line, _stressed, spelling = value
     ipa, _phrase = resolve_ipa(text, phonemes, enunciation, line)
     return "\n".join(
         [
@@ -93,6 +93,7 @@ def _describe(path: Path, value: _SynthValue) -> str:
             f"voice\t{voice_id}",
             f"rate\t{rate}",
             f"ipa\t{ipa if ipa is not None else '(none)'}",
+            f"stress\t{spelling if spelling is not None else '(none)'}",
             f"cached\t{'yes' if path.exists() else 'no'}",
         ]
     )

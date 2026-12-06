@@ -344,3 +344,62 @@ def test_a_line_word_carries_no_stress():
 def test_a_whole_word_override_wins_over_the_stress():
     p = _stressed("mo", "a", "ko", stress=lambda w: 0, whole_word_ipa={"moako": "hand.ˈwritten"})
     assert p.plan_word("moako") == "hand.ˈwritten"
+
+
+# ---------------------------------------------------------------------------
+# The final glottal stop the plugin names (tunatale-h0q3.10 B2: the owner's
+# blind labels of 2026-12-06 heard it on 12 of 24 takes written into the
+# reading, against 4 of 24 for today's request)
+# ---------------------------------------------------------------------------
+
+
+def _stopped(*pieces: str, final_stop, stress=None, whole_word_ipa=None) -> SpelledPhonemePlanner:
+    return SpelledPhonemePlanner(
+        letter_ipa=_LETTER,
+        digraph_ipa=_DIGRAPH,
+        syllabify=lambda word: list(pieces),
+        syllable_break=".",
+        whole_word_ipa=whole_word_ipa,
+        stress=stress,
+        final_stop=final_stop,
+    )
+
+
+def test_a_whole_word_that_ends_in_a_stop_reads_with_one():
+    assert _stopped("mo", "a", "ko", final_stop=lambda w: True).plan_word("moako") == "mo.ʔa.koʔ"
+    assert _stopped("mo", "a", "ko", final_stop=lambda w: True, stress=lambda w: 0).plan_word("moako") == "ˈmo.ʔa.koʔ"
+
+
+def test_the_same_letters_without_the_stop_read_as_before():
+    assert _stopped("mo", "a", "ko", final_stop=lambda w: False).plan_word("moako") == "mo.ʔa.ko"
+    assert _stressed("mo", "a", "ko", stress=lambda w: None).plan_word("moako") == "mo.ʔa.ko"
+
+
+def test_a_piece_holding_the_last_syllable_ends_in_the_stop():
+    p = _stopped("mo", "a", "ko", final_stop=lambda w: True)
+    assert p.plan_chunk("moako", (1, 3)) == "ʔa.koʔ"
+    assert p.plan_chunk("moako", (2, 3)) == "ˈkoʔ"
+
+
+def test_a_piece_that_stops_before_the_last_syllable_has_none():
+    p = _stopped("mo", "a", "ko", final_stop=lambda w: True)
+    assert p.plan_chunk("moako", (0, 2)) == "mo.ʔa"
+    assert p.plan_chunk("moako", (1, 2)) == "ˈʔa"
+
+
+def test_the_stop_is_asked_about_the_bare_lowercase_whole_word():
+    seen: list[str] = []
+    _stopped("mo", "a", "ko", final_stop=lambda w: seen.append(w) or False).plan_chunk("Moako?", (2, 3))
+    assert seen == ["moako"]
+
+
+def test_a_line_word_gets_no_stop():
+    """Heard on lone words only (A2), so a line keeps the request chosen by ear, as for the stress."""
+    p = _stopped("mo", "a", "ko", final_stop=lambda w: True)
+    assert p.plan_line_word("moako") == "mo.ʔa.ko"
+    assert p.plan_line_word("moako", run_together=True) == "moʔako"
+
+
+def test_a_whole_word_override_is_returned_as_written():
+    p = _stopped("mo", "a", "ko", final_stop=lambda w: True, whole_word_ipa={"moako": "hand.written"})
+    assert p.plan_word("moako") == "hand.written"

@@ -60,6 +60,7 @@ class FakeTTS:
         phonemes=None,
         speak_locale=None,
         stressed=None,
+        stress_spelling=None,
     ) -> None:
         self.calls.append((text, voice_id, rate))
         self.locales.append(speak_locale)
@@ -106,6 +107,7 @@ class NotchedTTS(FakeTTS):
         phonemes=None,
         speak_locale=None,
         stressed=None,
+        stress_spelling=None,
     ) -> None:
         self.calls.append((text, voice_id, rate))
         n = int(0.100 * _RATE)

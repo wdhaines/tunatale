@@ -878,6 +878,7 @@ class TestRendererPassesUpos:
                 enunciation=None,
                 line=False,
                 stressed=None,
+                stress_spelling=None,
             ):
                 import io
                 import struct
