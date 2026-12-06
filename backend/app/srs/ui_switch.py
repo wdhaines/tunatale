@@ -8,7 +8,9 @@ band, or one that got there before and has not been reset since (the latch,
 - a cited word gates on its lemma's word card, unless the catalog marks it
   ``"gates": false`` (a function word, or a word read only as part of a phrase);
 - a word with a ``disambig_key`` gates on that sense card only (*basa* 'read',
-  never the deck's *basa* 'wet');
+  never the deck's *basa* 'wet'); a word with none gates on its plain card, and,
+  in a deck that keys plain words by part of speech (Norwegian ``nå|adverb``),
+  on any of its part-of-speech cards (tunatale-xqqz.9);
 - each of the entry's ``phrase_cards`` gates too (*sa dili pa* 'before').
 
 A label nothing gates never switches. Interpolated labels switch key by key, so
@@ -43,10 +45,14 @@ def label_gates(entry: dict) -> list[CardKey]:
     return gates
 
 
-def switched_keys(db: SRSDatabase, catalog: dict) -> set[str]:
-    """The catalog keys whose every gate is met; updates the latch as it reads."""
+def switched_keys(db: SRSDatabase, catalog: dict, *, pos_keyed: bool = False) -> set[str]:
+    """The catalog keys whose every gate is met; updates the latch as it reads.
+
+    *pos_keyed*: the language's deck keys plain words by part of speech
+    (``get_disambig_pos_keyed``), so a gate with no sense takes such a card too.
+    """
     gates = {key: label_gates(entry) for key, entry in catalog["messages"].items()}
-    cards = db.ui_word_cards({gate for key_gates in gates.values() for gate in key_gates})
+    cards = db.ui_word_cards({gate for key_gates in gates.values() for gate in key_gates}, pos_keyed=pos_keyed)
     counted = db.ui_counted_cards(card_id for ids in cards.values() for card_id in ids)
     met = {gate for gate, ids in cards.items() if any(i in counted for i in ids)}
     return {key for key, key_gates in gates.items() if key_gates and all(g in met for g in key_gates)}

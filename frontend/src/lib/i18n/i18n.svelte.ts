@@ -30,6 +30,10 @@ export function getLocale(): string {
 }
 
 export function setLocale(code: string): void {
+  // A switched set belongs to one language: until /switched answers for the new
+  // one, every key the old language switched would show the new language's text
+  // (tunatale-xqqz.9 F5). The layout preview ("all") is not a learner's set.
+  if (code !== locale && switched !== "all") switched = new Set();
   locale = code;
 }
 

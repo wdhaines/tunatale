@@ -161,6 +161,33 @@ describe("per-key switching (xqqz.2)", () => {
     expect(t(CANCEL)).toBe("Cancel");
   });
 
+  it("xqqz.9 F5: a locale change drops the old language's switched set", () => {
+    registerCatalog("ceb", cebMessages());
+    registerCatalog("sl", { "grade.again": "Znova" } as Partial<Record<MessageKey, string>>);
+    setLocale("ceb");
+    setSwitched(new Set<MessageKey>(["grade.again"]));
+    expect(t("grade.again")).toBe("Usab");
+    setLocale("sl");
+    expect(t("grade.again")).toBe("Again");
+  });
+
+  it("xqqz.9 F5: setting the same locale again keeps the switched set", () => {
+    registerCatalog("ceb", cebMessages());
+    setLocale("ceb");
+    setSwitched(new Set<MessageKey>(["grade.again"]));
+    setLocale("ceb");
+    expect(t("grade.again")).toBe("Usab");
+  });
+
+  it("xqqz.9 F5: the layout preview ('all') survives a locale change", () => {
+    registerCatalog("ceb", cebMessages());
+    registerCatalog("sl", slCatalog);
+    setLocale("ceb");
+    setSwitched("all");
+    setLocale("sl");
+    expect(t("cards.due" as MessageKey, { count: 101 })).toBe("101 karta zapade");
+  });
+
   it("a switched plural takes the target language's rule", () => {
     registerCatalog("sl", slCatalog);
     setLocale("sl");

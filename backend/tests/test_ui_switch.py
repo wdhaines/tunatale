@@ -321,6 +321,94 @@ class TestSenseCards:
         assert _switched(db, {"x.see": see}) == set()
 
 
+class TestPartOfSpeechKeys:
+    """xqqz.9: a deck that keys every plain word by part of speech (the Norwegian deck: nå|adverb).
+
+    The language says so (``disambig_pos_keyed``); then a gate with no sense also takes a
+    card keyed by one of the deck's part-of-speech labels. A sense gate stays exact, and a
+    language that keys senses (Cebuano kita|pronoun 'we') never takes a POS-named sense.
+    """
+
+    def test_a_pos_keyed_card_switches_its_label(self, db):
+        now = {"text": "nå", "words": [_word("nå", "nå")]}
+        _recognition(db, _card(db, "nå", disambig="adverb", lemma="nå"), SRSState.REVIEW, 30.0)
+        assert switched_keys(db, _catalog({"x.now": now}), pos_keyed=True) == {"x.now"}
+
+    def test_below_the_line_it_stays_english(self, db):
+        now = {"text": "nå", "words": [_word("nå", "nå")]}
+        _recognition(db, _card(db, "nå", disambig="adverb", lemma="nå"), SRSState.REVIEW, 3.0)
+        assert switched_keys(db, _catalog({"x.now": now}), pos_keyed=True) == set()
+
+    def test_any_of_a_words_pos_cards_counts(self, db):
+        """fange noun and fange verb are one word to a label that cites fange."""
+        catch = {"text": "Fange", "words": [_word("Fange", "fange")]}
+        _card(db, "fange", disambig="noun", lemma="fange")
+        _recognition(db, _card(db, "fange", disambig="verb", lemma="fange"), SRSState.REVIEW, 30.0)
+        assert switched_keys(db, _catalog({"x.catch": catch}), pos_keyed=True) == {"x.catch"}
+
+    def test_a_plain_card_still_counts(self, db):
+        word = {"text": "Ja", "words": [_word("Ja", "ja")]}
+        _recognition(db, _card(db, "ja"), SRSState.REVIEW, 30.0)
+        assert switched_keys(db, _catalog({"x.yes": word}), pos_keyed=True) == {"x.yes"}
+
+    def test_a_sense_gate_never_takes_a_pos_card(self, db):
+        _recognition(db, _card(db, "basa", disambig="verb", lemma="basa"), SRSState.REVIEW, 30.0)
+        assert switched_keys(db, _catalog({"readingToggle.read": READ}), pos_keyed=True) == set()
+
+    def test_a_key_that_is_no_part_of_speech_is_a_sense(self, db):
+        """Slovene keys senses by gloss (star 'old (≠young)'); a plain gate never takes one."""
+        old = {"text": "Star", "words": [_word("Star", "star")]}
+        _recognition(db, _card(db, "star", disambig="old (≠young)", lemma="star"), SRSState.REVIEW, 30.0)
+        assert switched_keys(db, _catalog({"x.old": old}), pos_keyed=True) == set()
+
+    def test_a_language_that_keys_senses_stays_exact(self, db):
+        """Cebuano kita|pronoun is the sense 'we': with pos_keyed off it never stands in for kita."""
+        see = {"text": "Kita", "words": [_word("Kita", "kita")]}
+        _recognition(db, _card(db, "kita", disambig="pronoun", translation="we"), SRSState.REVIEW, 30.0)
+        assert _switched(db, {"x.see": see}) == set()
+
+    def test_the_registry_says_which_languages_key_by_part_of_speech(self):
+        from app.languages import get_disambig_pos_keyed
+
+        assert get_disambig_pos_keyed("no") is True
+        assert get_disambig_pos_keyed("ceb") is False
+        assert get_disambig_pos_keyed("sl") is False
+        assert get_disambig_pos_keyed("xx") is False
+
+
+class TestNorwegianAndSloveneCatalogs:
+    """F3: function words never gate in no and sl either, except as a label's only word."""
+
+    @pytest.mark.parametrize(
+        ("code", "function_lemmas"),
+        [
+            ("no", {"av", "etter", "for", "før", "i", "og", "om", "på", "som", "til", "en", "det", "ikke"}),
+            ("sl", {"do", "na", "nad", "od", "pred", "v", "za", "čez", "in", "kot", "še", "ne"}),
+        ],
+    )
+    def test_function_words_are_marked(self, code, function_lemmas):
+        import json
+
+        from app.languages import get_ui_catalog_path
+
+        catalog = json.loads(get_ui_catalog_path(code).read_text(encoding="utf-8"))
+        for key, entry in catalog["messages"].items():
+            content = [w for w in entry["words"] if w["lemma"] not in function_lemmas]
+            for word in entry["words"]:
+                if word["lemma"] in function_lemmas and content:
+                    assert word.get("gates") is False, f"{code} {key}: {word['form']} gates"
+            assert label_gates(entry), f"{code} {key}: no word gates it"
+
+    def test_a_label_that_is_only_a_function_word_keeps_it(self):
+        import json
+
+        from app.languages import get_ui_catalog_path
+
+        catalog = json.loads(get_ui_catalog_path("no").read_text(encoding="utf-8"))
+        assert label_gates(catalog["messages"]["lessonPlayer.off"]) == [CardKey("av")]
+        assert label_gates(catalog["messages"]["grade.dueToday"]) == [CardKey("dag")]
+
+
 class TestCebuanoCatalog:
     """The shipped catalog carries the gating annotations xqqz.3 decided."""
 
@@ -363,7 +451,7 @@ def switch_app():
     from app.languages import get_language
     from app.storage.store import ContentStore
 
-    dbs = {code: SRSDatabase(":memory:") for code in ("ceb", "tl")}
+    dbs = {code: SRSDatabase(":memory:") for code in ("ceb", "tl", "no")}
     app.state.srs_dbs = dbs
     app.state.content_stores = {code: ContentStore(":memory:") for code in dbs}
     app.state.languages = {code: get_language(code) for code in dbs}
@@ -393,6 +481,18 @@ class TestRoute:
         assert resp.status_code == 200
         assert "confirmDialog.confirm" in resp.json()["keys"]
         assert resp.json()["keys"] == sorted(resp.json()["keys"])
+
+    async def test_norwegian_switches_on_a_pos_keyed_card(self, switch_app):
+        no_db = app.state.srs_dbs["no"]
+        unit = SyntacticUnit(
+            text="nå", translation="now", word_count=1, difficulty=1, source="test", disambig_key="adverb", lemma="nå"
+        )
+        no_db.add_collocation(unit, language_code="no")
+        with no_db._get_conn() as conn:
+            row_id = int(conn.execute("SELECT id FROM collocations WHERE text = 'nå'").fetchone()["id"])
+        _recognition(no_db, row_id, SRSState.REVIEW, 30.0)
+        resp = await _get_switched("no")
+        assert "gradePage.rangeNow" in resp.json()["keys"]
 
     async def test_a_language_with_no_catalog_switches_nothing(self, switch_app):
         resp = await _get_switched("tl")

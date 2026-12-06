@@ -441,6 +441,14 @@ class LanguageConfig:
     # ``None``: the sync's release phase adds nothing. See ``app.srs.ui_cards``
     # (tunatale-xqqz.4).
     ui_cards_path: Path | None = None
+    # Whether this language's deck keys its plain words by part of speech
+    # (``nå|adverb``, ``svar|noun``) rather than leaving them unkeyed. When it
+    # does, a UI label's gate with no sense also takes a card whose
+    # ``disambig_key`` is one of the deck profiles' part-of-speech labels
+    # (``app.cards.field_map.upos_for_disambig``). Off for a language whose keys
+    # name senses: Cebuano's ``kita|pronoun`` is the sense 'we', never the plain
+    # *kita*. See ``app.srs.ui_switch`` (tunatale-xqqz.9).
+    disambig_pos_keyed: bool = False
     # Breakdown variant that also reports which syllables of which word each
     # chunk is, so the renderer can cut it out of one whole-word render instead
     # of synthesizing the fragment alone. ``None`` (every language but Norwegian)
@@ -1228,6 +1236,11 @@ def get_ui_catalog_path(code: str) -> Path | None:
 def get_ui_cards_path(code: str) -> Path | None:
     """Return the path to the per-language UI-cards TSV, or ``None`` when the language registers none."""
     return _facet(code, "ui_cards_path", None)
+
+
+def get_disambig_pos_keyed(code: str) -> bool:
+    """Whether *code*'s deck keys plain words by part of speech (``False`` for an unknown code)."""
+    return _facet(code, "disambig_pos_keyed", False)
 
 
 def get_wordfreq_lang(code: str) -> str | None:

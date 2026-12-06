@@ -53,7 +53,8 @@
      "form": "od",
      "lemma": "od",
      "source": "anki",
-     "ref": "custom-study-require-one-or-more-of-these"
+     "ref": "custom-study-require-one-or-more-of-these",
+     "gates": false
     }
    ]
   },
@@ -439,7 +440,8 @@
      "form": "Ne",
      "lemma": "ne",
      "source": "anki",
-     "ref": "deck-config-disable-autoplay"
+     "ref": "deck-config-disable-autoplay",
+     "gates": false
     },
     {
      "form": "zapade",
@@ -495,7 +497,8 @@
      "form": "Ne",
      "lemma": "ne",
      "source": "anki",
-     "ref": "deck-config-disable-autoplay"
+     "ref": "deck-config-disable-autoplay",
+     "gates": false
     },
     {
      "form": "prezri",
@@ -534,7 +537,8 @@
      "form": "Ne",
      "lemma": "ne",
      "source": "anki",
-     "ref": "deck-config-disable-autoplay"
+     "ref": "deck-config-disable-autoplay",
+     "gates": false
     },
     {
      "form": "znam",
@@ -879,7 +883,8 @@
      "form": "kot",
      "lemma": "kot",
      "source": "anki",
-     "ref": "preferences-paste-clipboard-images-as-png"
+     "ref": "preferences-paste-clipboard-images-as-png",
+     "gates": false
     },
     {
      "form": "znano",
@@ -1111,7 +1116,8 @@
      "form": "Za",
      "lemma": "za",
      "source": "dictionary",
-     "ref": "sskj2: za"
+     "ref": "sskj2: za",
+     "gates": false
     },
     {
      "form": "danes",
@@ -1151,7 +1157,8 @@
      "form": "na",
      "lemma": "na",
      "source": "dictionary",
-     "ref": "sskj2: na"
+     "ref": "sskj2: na",
+     "gates": false
     },
     {
      "form": "lekcijo",
@@ -1342,7 +1349,8 @@
      "form": "Na",
      "lemma": "na",
      "source": "dictionary",
-     "ref": "sskj2: na"
+     "ref": "sskj2: na",
+     "gates": false
     },
     {
      "form": "vrsti",
@@ -1359,7 +1367,8 @@
      "form": "Na",
      "lemma": "na",
      "source": "dictionary",
-     "ref": "sskj2: na"
+     "ref": "sskj2: na",
+     "gates": false
     },
     {
      "form": "vrsti",
@@ -1466,7 +1475,8 @@
      "form": "in",
      "lemma": "in",
      "source": "anki",
-     "ref": "browsing-find-and-replace"
+     "ref": "browsing-find-and-replace",
+     "gates": false
     },
     {
      "form": "odgovori",
@@ -1573,7 +1583,8 @@
      "form": "Ne",
      "lemma": "ne",
      "source": "anki",
-     "ref": "profiles-profile-does-not-exist"
+     "ref": "profiles-profile-does-not-exist",
+     "gates": false
     },
     {
      "form": "najdem",
@@ -1602,7 +1613,8 @@
      "form": "V",
      "lemma": "v",
      "source": "dictionary",
-     "ref": "sskj2: v"
+     "ref": "sskj2: v",
+     "gates": false
     },
     {
      "form": "tej",
@@ -1636,7 +1648,8 @@
      "form": "Pred",
      "lemma": "pred",
      "source": "dictionary",
-     "ref": "sskj2: pred"
+     "ref": "sskj2: pred",
+     "gates": false
     },
     {
      "form": "naslednjim",
@@ -1678,7 +1691,8 @@
      "form": "še",
      "lemma": "še",
      "source": "anki",
-     "ref": "studying-no-cards-are-due-yet"
+     "ref": "studying-no-cards-are-due-yet",
+     "gates": false
     },
     {
      "form": "nič",
@@ -1888,7 +1902,8 @@
      "form": "Nad",
      "lemma": "nad",
      "source": "dictionary",
-     "ref": "sskj2: nad"
+     "ref": "sskj2: nad",
+     "gates": false
     },
     {
      "form": "omejitvijo",
@@ -2047,7 +2062,8 @@
      "form": "za",
      "lemma": "za",
      "source": "dictionary",
-     "ref": "sskj2: za"
+     "ref": "sskj2: za",
+     "gates": false
     },
     {
      "form": "predelano",
@@ -2131,7 +2147,8 @@
      "form": "še",
      "lemma": "še",
      "source": "mediawiki",
-     "ref": "createacct-reason-ph"
+     "ref": "createacct-reason-ph",
+     "gates": false
     },
     {
      "form": "vrstico",
@@ -2240,7 +2257,8 @@
      "form": "za",
      "lemma": "za",
      "source": "anki",
-     "ref": "fields-fields-for"
+     "ref": "fields-fields-for",
+     "gates": false
     },
     {
      "form": "cel",

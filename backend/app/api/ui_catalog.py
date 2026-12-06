@@ -14,7 +14,7 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 
 from app.api.models import UiCatalogResponse, UiSwitchedResponse
-from app.languages import get_ui_catalog_path
+from app.languages import get_disambig_pos_keyed, get_ui_catalog_path
 from app.srs.ui_switch import switched_keys
 
 router = APIRouter()
@@ -56,4 +56,6 @@ async def get_ui_switched(request: Request):
     path = get_ui_catalog_path(request.state.language_code)
     if path is None:
         return UiSwitchedResponse(keys=[])
-    return UiSwitchedResponse(keys=sorted(switched_keys(request.state.srs_db, _raw(path))))
+    code = request.state.language_code
+    keys = switched_keys(request.state.srs_db, _raw(path), pos_keyed=get_disambig_pos_keyed(code))
+    return UiSwitchedResponse(keys=sorted(keys))
