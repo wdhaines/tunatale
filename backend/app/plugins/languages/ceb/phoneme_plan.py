@@ -68,6 +68,15 @@ _LETTER_IPA = {
     "-": "ʔ",
     "'": "",
 }
+# A vowel under one of Wolff's marks is said as its vowel (tunatale-5555): the
+# mark is stress or a glottal stop, which the planner's stress and final_stop
+# read off the word (word_marks), and never a sound of its own. Without these
+# rows lamésa read /ˈlam.sa/ and kapé /ˈkap/.
+_LETTER_IPA |= {
+    unicodedata.normalize("NFC", vowel + mark): _LETTER_IPA[vowel] for vowel in "aeiou" for mark in "\u0300\u0301\u0302"
+}
+# The letters a syllable opens on a glottal stop with: every vowel, marked or not.
+_ONSET_VOWELS = "".join(c for c in _LETTER_IPA if unicodedata.normalize("NFD", c)[0] in "aeiou")
 _DIGRAPH_IPA = {"ng": "ŋ", "ts": "tʃ"}
 
 
@@ -156,6 +165,9 @@ def _sentence_forms(word: str, marked: str) -> list[str]:
 def word_marks(word: str, *, marked: str | None = None, english: str = "") -> list[str]:
     """*word*'s Handbook-marked forms, from the first source that has any (tunatale-h0q3.10).
 
+    0. *word* itself, when it carries a mark: a word spelled lamésa says which
+       syllable it stresses, and no other source may overrule its own spelling
+       (tunatale-5555).
     1. The lesson's own marked sentence *marked*, when it prints the word one way.
     2. The card's *english*, which picks the entry its Spelling field shows
        (``WolffLexicon.card_fields``), so audio and Spelling cannot disagree.
@@ -172,6 +184,8 @@ def word_marks(word: str, *, marked: str | None = None, english: str = "") -> li
 
     bare = _SENTENCE_WORD.search(word)
     word = bare.group() if bare else word
+    if any(c in _ALL_MARKS for c in unicodedata.normalize("NFD", word)):
+        return [unicodedata.normalize("NFC", word.lower())]
     if marked and (forms := _sentence_forms(word, marked)):
         return forms
     lexicon = load_lexicon()
@@ -283,6 +297,7 @@ def create_phoneme_planner() -> SpelledPhonemePlanner:
         letter_ipa=_LETTER_IPA,
         digraph_ipa=_DIGRAPH_IPA,
         syllabify=lambda word: syllabify_word(word, "ceb"),
+        onset_vowels=_ONSET_VOWELS,
         whole_word_ipa=_WHOLE_WORD_IPA,
         line_word_ipa=_LINE_WORD_IPA,
         syllable_break=_SYLLABLE_BREAK,

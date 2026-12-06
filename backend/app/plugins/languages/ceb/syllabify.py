@@ -34,12 +34,18 @@ from __future__ import annotations
 
 import gzip
 import re
+import unicodedata
 from functools import cache
 from pathlib import Path
 
 from app.generation.syllabify import syllabify as _syllabify
 
-_CEB_VOWELS = frozenset("aeiou")
+# A vowel under one of Wolff's marks is still its vowel (tunatale-5555): lamésa
+# is la|mé|sa, not lamé|sa. The acute and circumflex mark stress, the grave a
+# glottal stop; the phoneme planner reads them, the cut does not.
+_CEB_VOWELS = frozenset("aeiou") | frozenset(
+    unicodedata.normalize("NFC", v + mark) for v in "aeiou" for mark in "\u0300\u0301\u0302"
+)
 
 # Clusters that may open a syllable anywhere in the word: the ``ng`` digraph and
 # the loan clusters speakers pronounce as onsets.
@@ -168,8 +174,12 @@ def _by_phonotactics(text: str) -> list[str]:
 
 
 def syllabify_cebuano_word(word: str) -> list[str]:
-    """Split a Cebuano word into syllables using Cebuano phonotactics."""
-    text = word.lower().strip()
+    """Split a Cebuano word into syllables using Cebuano phonotactics.
+
+    Composed first, so a mark typed as a combining character sits on its vowel
+    rather than reading as a letter of its own.
+    """
+    text = unicodedata.normalize("NFC", word.lower().strip())
     pieces: list[str] = []
     start = 0
     for cut in _forced_cuts(text):
