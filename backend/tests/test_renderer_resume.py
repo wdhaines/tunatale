@@ -200,6 +200,7 @@ class _BlockingTTS:
         enunciation=None,
         line=False,
         stressed=None,
+        stress_spelling=None,
     ) -> None:
         self.started += 1
         if text == self._failing:

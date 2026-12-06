@@ -19,6 +19,7 @@ class MockTTSService:
         enunciation=None,
         line=False,
         stressed=None,
+        stress_spelling=None,
     ) -> None:
         output_path.write_bytes(b"fake audio")
 

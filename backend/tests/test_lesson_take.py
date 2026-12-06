@@ -51,7 +51,7 @@ def _instrument_paths(lesson: Lesson, cache_dir: Path) -> dict[tuple[str, str, b
     )
     out = {}
     for v in [*keys.azure_values, *keys.gemini_values]:
-        text, voice, rate, phonemes, locale, enunciation, _line, stressed = v
+        text, voice, rate, phonemes, locale, enunciation, _line, stressed, _spelling = v
         if provider_for(voice) == "gemini":
             path = gemini_cache_path(GeminiTTSService(cache_dir=cache_dir), v)
         else:

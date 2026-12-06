@@ -429,6 +429,10 @@ class TakeChecker:
                 )
         return self._model
 
+    def hears_stress_on(self, voice: str) -> bool:
+        """Whether a take by *voice* is asked its stress: only a voice it was measured on."""
+        return voice in self._config.stress_voices
+
     def margin(self, audio: bytes, text: str) -> float | None:
         """How well *audio* says *text*: below zero fails. ``None`` when nothing could be asked.
 

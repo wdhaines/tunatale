@@ -28,6 +28,7 @@ digraph-before-letter, the lone syllable's stress mark — is a core class
 
 from __future__ import annotations
 
+import re
 import unicodedata
 
 from app.audio.spelled_ipa import SpelledPhonemePlanner
@@ -129,26 +130,108 @@ def _stressed_letter(marked: str) -> int | None:
     return stressed[0] if len(stressed) == 1 else None
 
 
-def wolff_stress(word: str) -> int | None:
-    """The stressed syllable of *word* as Wolff prints it, or ``None``.
+# Every Handbook mark: the acute, the circumflex and the grave.
+_ALL_MARKS = frozenset("̀́̂")
+# The marks that put a glottal stop after their vowel: the grave alone, or the circumflex.
+# They sit on vowels only, so a form ends in a stop when its last character is one.
+_GLOTTAL_MARKS = frozenset("̀̂")
 
-    Read off his Handbook spelling laid onto the word's own letters
-    (``onto_card``). ``None`` when he lists the word under two stresses
-    (baláy, bálay: there is no telling which is meant) and when the word is
-    not in him. A spelling that says nothing is passed over rather than
-    counted against the others: one with no stress mark (dyos beside diyós),
-    and one whose letters are not the word's (aníyo beside ányo for anyo),
-    where an index into his letters would land on the wrong syllable. Without a
-    stress, the voice falls back on the penult, which is wrong for every
-    final-stressed word: lubóng and simbahán, as the owner heard them read
-    (2026-10-19); with this, the takes were "closer".
+_SENTENCE_WORD = re.compile(r"[^\W\d_]+(?:[-'][^\W\d_]+)*")
+
+
+def _sentence_forms(word: str, marked: str) -> list[str]:
+    """The marked spelling of *word* in the sentence *marked*, when it prints it one way.
+
+    A token counts only when its letters are the word's (únyang is not unya) and
+    it carries a mark: a plain spelling may be text nobody marked.
     """
-    from app.plugins.languages.ceb.wolff_cards import load_lexicon
-
-    found = {
-        s for s in (stressed_syllable(word, surface) for surface in load_lexicon().surfaces(word)) if s is not None
+    forms = {
+        unicodedata.normalize("NFC", token.lower())
+        for token in _SENTENCE_WORD.findall(marked)
+        if _letters(token) == _letters(word) and any(c in _ALL_MARKS for c in unicodedata.normalize("NFD", token))
     }
+    return list(forms) if len(forms) == 1 else []
+
+
+def word_marks(word: str, *, marked: str | None = None, english: str = "") -> list[str]:
+    """*word*'s Handbook-marked forms, from the first source that has any (tunatale-h0q3.10).
+
+    1. The lesson's own marked sentence *marked*, when it prints the word one way.
+    2. The card's *english*, which picks the entry its Spelling field shows
+       (``WolffLexicon.card_fields``), so audio and Spelling cannot disagree.
+    3. Every Handbook spelling the dictionary lists the word under, laid onto its
+       letters. Several when he lists it several ways: a reader decides whether
+       they agree on what it asks.
+    4. The suffix rule, for a word the dictionary does not list (``by_rule``).
+
+    The one source for a word's marks: the reading (:func:`wolff_stress`), the
+    card's naming prompt (:func:`card_word_stress`) and the final stop
+    (:func:`ends_in_glottal`) read them here.
+    """
+    from app.plugins.languages.ceb.wolff_cards import Miss, load_lexicon
+
+    bare = _SENTENCE_WORD.search(word)
+    word = bare.group() if bare else word
+    if marked and (forms := _sentence_forms(word, marked)):
+        return forms
+    lexicon = load_lexicon()
+    if english:
+        fields = lexicon.card_fields(word, english)
+        if not isinstance(fields, Miss) and fields.spelling:
+            return [fields.spelling]
+    if surfaces := lexicon.surfaces(word):
+        return list(dict.fromkeys(onto_card_form(word, s) for s in surfaces))
+    ruled = lexicon.by_rule(word, english)
+    return [ruled] if ruled else []
+
+
+def onto_card_form(word: str, surface: str) -> str:
+    """*surface*'s marks on *word*'s own letters (``wolff_cards.onto_card``), lower case."""
+    from app.plugins.languages.ceb.wolff_cards import onto_card
+
+    return unicodedata.normalize("NFC", onto_card(word.lower(), surface))
+
+
+def word_stress(word: str, *, marked: str | None = None, english: str = "") -> int | None:
+    """The syllable of *word* its marks stress (:func:`word_marks`), or ``None``.
+
+    ``None`` when its forms stress two syllables (baláy, bálay: there is no
+    telling which is meant) and when no source knows it. A form that says
+    nothing is passed over rather than counted against the others: one with no
+    stress mark (dyos beside diyós), and one whose letters are not the word's
+    (aníyo beside ányo for anyo), where an index into its letters would land on
+    the wrong syllable.
+    """
+    bare = _SENTENCE_WORD.search(word)
+    word = bare.group() if bare else word
+    stresses = (stressed_syllable(word, form) for form in word_marks(word, marked=marked, english=english))
+    found = {s for s in stresses if s is not None}
     return found.pop() if len(found) == 1 else None
+
+
+def ends_in_glottal(word: str, *, marked: str | None = None, english: str = "") -> bool:
+    """Whether *word* ends in a glottal stop: every one of its forms marks one on the last vowel.
+
+    Settled apart from the stress, because the two part ways: dílì and dilî
+    disagree on the stress and agree on the stop. A form whose letters are not
+    the word's is passed over, as for the stress.
+    """
+    bare = _SENTENCE_WORD.search(word)
+    word = bare.group() if bare else word
+    forms = [f for f in word_marks(word, marked=marked, english=english) if _letters(f) == _letters(word)]
+    return bool(forms) and all(unicodedata.normalize("NFD", f)[-1] in _GLOTTAL_MARKS for f in forms)
+
+
+def wolff_stress(word: str) -> int | None:
+    """The stressed syllable of *word* as Wolff prints it, or ``None``: the planner's reader.
+
+    The planner has no sentence and no English to give, so this is
+    :func:`word_stress` on the dictionary and the suffix rule. Without a stress,
+    the voice falls back on the penult, which is wrong for every final-stressed
+    word: lubóng and simbahán, as the owner heard them read (2026-10-19); with
+    this, the takes were "closer".
+    """
+    return word_stress(word)
 
 
 def stressed_syllable(word: str, surface: str) -> int | None:
@@ -168,16 +251,23 @@ def stressed_syllable(word: str, surface: str) -> int | None:
 
 
 def card_word_stress(word: str, english: str) -> int | None:
-    """The stressed syllable of a card's *word*, read from the Wolff entry its *english* settles.
+    """The stressed syllable of a card's *word*, with its *english* to settle the entry.
 
     A word Wolff lists under two stresses has none in :func:`wolff_stress` (dáli,
     dalî); a card knows which it means, because its English picks the entry its
     Spelling field shows (tunatale-p5ua: quick is dalî, said da-LI).
     """
-    from app.plugins.languages.ceb.wolff_cards import Miss, load_lexicon
+    return word_stress(word, english=english)
 
-    fields = load_lexicon().card_fields(word, english)
-    return None if isinstance(fields, Miss) else stressed_syllable(word, fields.spelling)
+
+def card_word_final_stop(word: str, english: str) -> bool:
+    """Whether a card's *word* ends in a glottal stop, with its *english* to settle the entry.
+
+    The planner's reading has no English, so a word Wolff lists with and without
+    the stop reads without it (bata: bátà 'child', báta 'to endure'); the card's
+    English picks the entry its Spelling field shows (review of #510, F2).
+    """
+    return ends_in_glottal(word, english=english)
 
 
 def create_phoneme_planner() -> SpelledPhonemePlanner:
@@ -197,4 +287,5 @@ def create_phoneme_planner() -> SpelledPhonemePlanner:
         line_word_ipa=_LINE_WORD_IPA,
         syllable_break=_SYLLABLE_BREAK,
         stress=wolff_stress,
+        final_stop=ends_in_glottal,
     )

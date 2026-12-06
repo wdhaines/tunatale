@@ -294,6 +294,7 @@ async def test_the_lesson_title_gets_the_narrators_english_gain(tmp_path):
         enunciation=None,
         line=False,
         stressed=None,
+        stress_spelling=None,
     ):
         output_path.write_bytes(_make_wav_bytes(duration_ms=200, marker=0.5 if text == "Title" else 0.0))
 
@@ -334,6 +335,7 @@ async def _locales(tmp_path, phrases: list[Phrase]) -> dict[str, str | None]:
         enunciation=None,
         line=False,
         stressed=None,
+        stress_spelling=None,
     ):
         seen[text] = speak_locale
         output_path.write_bytes(_make_wav_bytes())

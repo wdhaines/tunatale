@@ -54,6 +54,7 @@ class FakeTTS:
         enunciation=None,
         line=False,
         stressed=None,
+        stress_spelling=None,
     ) -> None:
         self.calls.append(text)
         output_path.write_bytes(_wav_bytes(_TTS_MS, marker=0.25))

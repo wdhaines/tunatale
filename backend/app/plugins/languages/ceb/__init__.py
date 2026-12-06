@@ -9,7 +9,7 @@ from app.languages import LanguageConfig, read_same_meaning, read_spelling_pairs
 from app.models.language import NARRATOR_VOICE, Language
 from app.plugins.languages.ceb.a1_morphology import CEBUANO_A1_MORPHOLOGY
 from app.plugins.languages.ceb.handbook_spelling import sound_key, strip_accents
-from app.plugins.languages.ceb.phoneme_plan import card_word_stress, create_phoneme_planner
+from app.plugins.languages.ceb.phoneme_plan import card_word_final_stop, card_word_stress, create_phoneme_planner
 from app.plugins.languages.ceb.preprocessor import CebuanoPreprocessor
 from app.plugins.languages.ceb.short_forms import short_form_line, short_form_pairs
 from app.plugins.languages.ceb.syllabify import syllabify_cebuano_word
@@ -211,6 +211,8 @@ register(
         prefix_fn=_wolff_prefix,
         # A card word's stress by its sense, when its reading has none (tunatale-p5ua).
         card_word_stress_fn=card_word_stress,
+        # ...and its final glottal stop by its sense (review of #510, F2).
+        card_word_final_stop_fn=card_word_final_stop,
         # The style guide's first job is keeping Tagalog OUT: close kin, and
         # dominant in training data (tunatale-u8nz.4). All three data files are
         # orchestrator-drafted and not yet native-checked (tunatale-u8nz.9).

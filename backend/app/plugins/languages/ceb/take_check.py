@@ -68,6 +68,11 @@ def needs_closure_screen(text: str) -> bool:
 # Weights: CC-BY-NC 4.0, about 3.9 GB, downloaded on the first one-word take.
 LISTENER_ID = "facebook/mms-1b-all"
 LISTENER_ADAPTER = "tgl"
+# The voices its stress check was measured on: the card voice (Part A's bars, in
+# ``app.audio.take_check``). Not the lesson voices: on the owner's 24 A3 labels it
+# caught 1 of 9 wrong takes on Charon and Orus and failed 3 of 15 right ones (review
+# of #510, F3); calibrating them is tunatale-h0q3.87.
+STRESS_VOICES = frozenset({"Kore"})
 CONSONANT_ADAPTER = "ceb"
 
 
@@ -85,5 +90,6 @@ def take_check_config() -> TakeCheckConfig:
         listener_id=LISTENER_ID,
         listener_factory=create_listener,
         listener_language=LISTENER_ADAPTER,
+        stress_voices=STRESS_VOICES,
         word_break=_WORD_BREAK,
     )

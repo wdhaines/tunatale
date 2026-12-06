@@ -54,7 +54,7 @@ OTHER = set(["Babay", "bus", "dyis", "hulagway", "iningles", "kagabii", "lamesa"
 
 
 def spelling(syllables: list[str], stressed: int | None) -> str | None:
-    """As ``pipeline._card_word_stress`` builds it: glottal hyphens stripped from each syllable."""
+    """As ``synth_plan.stress_spelling`` builds it: glottal hyphens stripped from each syllable."""
     if stressed is None or len(syllables) < 2:
         return None
     return "-".join(s.strip("-").upper() if i == stressed else s.strip("-").lower() for i, s in enumerate(syllables))

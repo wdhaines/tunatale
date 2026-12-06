@@ -60,6 +60,7 @@ def tts():
         enunciation=None,
         line=False,
         stressed=None,
+        stress_spelling=None,
     ):
         output_path.write_bytes(clip)
 

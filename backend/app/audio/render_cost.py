@@ -61,10 +61,18 @@ _GEMINI_ENUNCIATED_LENGTH_FACTOR = 2.1
 
 # The value carried for a key (``synth_plan.MemoKey``, the renderer's own dedupe
 # key): the same fields, phonemes in the dict form ``_cache_path`` /
-# ``_billable_body`` expect. The second-to-last field is ``SynthRequest.line``,
-# the last is ``SynthRequest.stressed``.
+# ``_billable_body`` expect. The last three are ``SynthRequest.line``,
+# ``.stressed`` and ``.stress_spelling``.
 _SynthValue = tuple[
-    str, str, str, Mapping[str, str] | None, str | None, Enunciation | None, bool, tuple[int, int] | None
+    str,
+    str,
+    str,
+    Mapping[str, str] | None,
+    str | None,
+    Enunciation | None,
+    bool,
+    tuple[int, int] | None,
+    str | None,
 ]
 
 
@@ -288,6 +296,7 @@ def collect_keys(
                         request.enunciation,
                         request.line,
                         request.stressed,
+                        request.stress_spelling,
                     ),
                 )
 
@@ -315,7 +324,17 @@ def collect_keys(
                     leg = keys.gemini_slicer if provider_for(phrase.voice_id) == "gemini" else keys.slicer
                     leg.setdefault(
                         skey,
-                        (phrase.source_word, phrase.voice_id, parent_rate, None, target_locale, None, False, None),
+                        (
+                            phrase.source_word,
+                            phrase.voice_id,
+                            parent_rate,
+                            None,
+                            target_locale,
+                            None,
+                            False,
+                            None,
+                            None,
+                        ),
                     )
 
     return keys
@@ -380,10 +399,17 @@ def gemini_cache_path(gemini: GeminiTTSService, value: _SynthValue) -> Path:
     The stress is dropped here for the same reason the ``speak_locale`` is: this
     provider accepts the argument and ignores it, so a span cannot change the
     file — passing it on would split one file into two.
+
+    A named syllable is the adapter's rule copied: kept for a word said on its
+    own, and then it REPLACES the reading in the file's name.
     """
-    text, voice_id, rate, phonemes, _speak_locale, enunciation, line, _stressed = value
+    text, voice_id, rate, phonemes, _speak_locale, enunciation, line, _stressed, spelling = value
     ipa, _phrase = resolve_ipa(text, phonemes, enunciation, line)
-    return gemini._cache_path(text, voice_id, rate, ipa, enunciates(enunciation))
+    enunciated = enunciates(enunciation)
+    stress = spelling if spelling is not None and not (enunciated or line) else None
+    if stress is not None:
+        ipa = None
+    return gemini._cache_path(text, voice_id, rate, ipa, enunciated, stress)
 
 
 def _leg_stats(keys: Mapping[object, _SynthValue], tts: AzureTTSService) -> LegStats:
@@ -395,7 +421,7 @@ def _leg_stats(keys: Mapping[object, _SynthValue], tts: AzureTTSService) -> LegS
     """
     hits = misses = 0
     billable = 0
-    for text, voice_id, rate, phonemes, speak_locale, enunciation, _line, stressed in keys.values():
+    for text, voice_id, rate, phonemes, speak_locale, enunciation, _line, stressed, _spelling in keys.values():
         if tts._cache_path(text, voice_id, rate, phonemes, speak_locale, enunciation, stressed).exists():
             hits += 1
         else:
@@ -427,7 +453,7 @@ def _gemini_leg_stats(keys: Mapping[object, _SynthValue], gemini: GeminiTTSServi
     # adapter's own key.
     files: set[Path] = set()
     for value in keys.values():
-        text, _voice_id, rate, _phonemes, _speak_locale, enunciation, _line, _stressed = value
+        text, _voice_id, rate, _phonemes, _speak_locale, enunciation, _line, _stressed, _spelling = value
         path = gemini_cache_path(gemini, value)
         if path in files:
             continue
@@ -547,6 +573,7 @@ def section_take(
                 request.enunciation,
                 request.line,
                 request.stressed,
+                request.stress_spelling,
             )
             path = gemini_cache_path(GeminiTTSService(cache_dir=cache_dir), value)
         else:

@@ -754,7 +754,7 @@ class GeminiTTSService:
         # One word said on its own is also heard for its stress and its sounds:
         # both were measured on single words, never on a line.
         one_word = text if not (enunciated or line) and len(text.split()) == 1 else None
-        audio = await self._checked(await draw(), text, language_code, draw, word=one_word, stress=stress)
+        audio = await self._checked(await draw(), text, language_code, draw, word=one_word, stress=stress, voice=name)
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_bytes(audio)
@@ -773,6 +773,7 @@ class GeminiTTSService:
         *,
         word: str | None = None,
         stress: str | None = None,
+        voice: str = "",
     ) -> bytes:
         """*audio*, or a fresh take of it when the language's take check fails it (tunatale-ve4p.29, h0q3.40).
 
@@ -780,7 +781,8 @@ class GeminiTTSService:
         fixed by drawing again, up to ``TAKE_CHECK_REROLLS`` times. Every take
         is asked whether it said a word twice (tunatale-gma0). A take of
         one *word* is also heard for its sounds, and for its stress when the
-        voice was told it (*stress*, "la-ME-sa"). Every re-draw is logged with
+        voice was told it (*stress*, "la-ME-sa") and the check was measured on
+        *voice* (``TakeChecker.hears_stress_on``). Every re-draw is logged with
         the checks the take failed, and so is giving up: the take that failed
         least is kept and cached (a failed consonant counts before any number of
         other failures, then the fewest failures, then the stress margin), and
@@ -791,9 +793,11 @@ class GeminiTTSService:
         if checker is None:
             return audio
 
+        heard_stress = stress if checker.hears_stress_on(voice) else None
+
         async def judge(take: bytes) -> _Verdict:
             margin = await asyncio.to_thread(checker.margin, take, text)
-            heard = await asyncio.to_thread(checker.listen, take, word, stress) if word is not None else []
+            heard = await asyncio.to_thread(checker.listen, take, word, heard_stress) if word is not None else []
             heard += await asyncio.to_thread(checker.doubled, take, text)
             return _Verdict(take, margin, checker.passes(margin), heard)
 
