@@ -74,7 +74,7 @@ def _insert(
 
 class TestMigrations:
     def test_current_version(self):
-        assert CURRENT_VERSION == 56
+        assert CURRENT_VERSION == 57
 
     def test_migrates_v42_to_v43_adds_base_collocation_id(self, tmp_path):
         """The link that stops a cloze-covered word reading as two words.
@@ -2370,7 +2370,7 @@ class TestMigrateV37ToV38:
     """Tests for v37→v38 (lesson_listens table + index)."""
 
     def test_current_version_bumped(self):
-        assert CURRENT_VERSION == 56
+        assert CURRENT_VERSION == 57
 
     def test_v37_to_v38_creates_lesson_listens_table_and_index(self):
         from app.srs.migrations import migrate_v37_to_v38
@@ -2440,7 +2440,7 @@ class TestMigrateV38ToV39:
     """Tests for v38→v39 (lesson_reviews table + index)."""
 
     def test_current_version_bumped(self):
-        assert CURRENT_VERSION == 56
+        assert CURRENT_VERSION == 57
 
     def test_v38_to_v39_creates_lesson_reviews_table_and_index(self):
         from app.srs.migrations import migrate_v38_to_v39
@@ -2476,19 +2476,8 @@ class TestMigrateV38ToV39:
         count = conn.execute("SELECT COUNT(*) FROM lesson_reviews").fetchone()[0]
         assert count == 0
 
-    def test_fresh_srs_database_has_lesson_reviews(self):
-        from app.srs.database import SRSDatabase
-
-        db = SRSDatabase(":memory:")
-        try:
-            tables = {r[0] for r in db._conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
-            assert "lesson_reviews" in tables
-            assert db._conn.execute("PRAGMA user_version").fetchone()[0] == CURRENT_VERSION
-        finally:
-            db.close()
-
     def test_v37_to_v39_migration_chain(self):
-        """Migrating from v37 → v39 creates both lesson_listens and lesson_reviews."""
+        """Migrating from v37 to the end keeps lesson_listens; lesson_reviews comes and goes (v57)."""
         conn = _make_v1_conn()
         _insert(conn, "banka")
         migrate(conn)
@@ -2499,7 +2488,7 @@ class TestMigrateV38ToV39:
 
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
         assert "lesson_listens" in tables
-        assert "lesson_reviews" in tables
+        assert "lesson_reviews" not in tables
         assert conn.execute("PRAGMA user_version").fetchone()[0] == CURRENT_VERSION
 
 
@@ -3104,3 +3093,61 @@ class TestMigrateV50ToV51AddsAnkiOrd:
         conn.execute("PRAGMA user_version = 50")
         migrate_v50_to_v51(conn)
         assert conn.execute("PRAGMA user_version").fetchone()[0] == 51
+
+
+class TestMigrateV56ToV57:
+    """v56→v57 drops the retired Mark-as-Listened tables (tunatale-5i1p.16).
+
+    ``pending_listen_grades`` held the popup's staged grades and ``lesson_reviews``
+    its "Check your work" completions. Owner, 2026-12-06: delete them; every live
+    DB held 0 staged rows.
+    """
+
+    RETIRED = {"pending_listen_grades", "lesson_reviews"}
+
+    def _at_v56(self):
+        from app.srs.migrations import _MIGRATIONS
+
+        conn = _make_v1_conn()
+        _insert(conn, "banka")
+        while (version := conn.execute("PRAGMA user_version").fetchone()[0]) < 56:
+            _MIGRATIONS[version](conn)
+        conn.commit()
+        return conn
+
+    def _tables(self, conn) -> set[str]:
+        return {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+
+    def test_v56_has_the_retired_tables(self):
+        """Control: the drop below is measured against a DB that has both tables."""
+        conn = self._at_v56()
+        assert self._tables(conn) >= self.RETIRED
+
+    def test_drops_both_tables_and_keeps_the_rest(self):
+        from app.srs.migrations import migrate_v56_to_v57
+
+        conn = self._at_v56()
+        conn.execute("INSERT INTO lesson_reviews (lesson_id, reviewed_at) VALUES ('l1', '2026-11-01T00:00:00+00:00')")
+        before = self._tables(conn)
+        migrate_v56_to_v57(conn)
+        assert self._tables(conn) == before - self.RETIRED
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 57
+        assert conn.execute("SELECT COUNT(*) FROM collocations").fetchone()[0] == 1
+
+    def test_idempotent(self):
+        from app.srs.migrations import migrate_v56_to_v57
+
+        conn = self._at_v56()
+        migrate_v56_to_v57(conn)
+        migrate_v56_to_v57(conn)
+        assert not self.RETIRED & self._tables(conn)
+
+    def test_fresh_database_has_neither(self):
+        from app.srs.database import SRSDatabase
+
+        db = SRSDatabase(":memory:")
+        try:
+            assert not self.RETIRED & self._tables(db._conn)
+            assert db._conn.execute("PRAGMA user_version").fetchone()[0] == CURRENT_VERSION
+        finally:
+            db.close()

@@ -236,7 +236,10 @@ def _setup_listen(db: SRSDatabase, line: str, monkeypatch) -> None:
     monkeypatch.setattr(srs_mod, "get_lemmatizer", lambda code: StubLemmatizer())
 
 
-async def test_listen_stages_the_main_card_for_a_variant_and_mints_no_second_card(monkeypatch):
+async def test_a_save_mints_no_second_card_for_a_variant(monkeypatch):
+    """The lesson says ``frem``, a listed variant of the deck's ``fram``: a Grade
+    Save must not mint a ``frem`` card (ported from the retired listen's test,
+    whose staging half retired with it in tunatale-5i1p.16)."""
     db = SRSDatabase(":memory:")
     cid = _card(db, "fram")
     item = db.get_collocation_by_id(cid)[1]
@@ -251,8 +254,7 @@ async def test_listen_stages_the_main_card_for_a_variant_and_mints_no_second_car
     _setup_listen(db, "frem", monkeypatch)
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-    assert resp.status_code == 200
-    assert resp.json()["staged"] == 1
+        resp = await client.post("/api/srs/content/lesson-1/grade", json={})
+    assert resp.status_code == 200, resp.text
     with db._get_conn() as conn:
         assert conn.execute("SELECT COUNT(*) FROM collocations WHERE text = 'frem'").fetchone()[0] == 0

@@ -1,4 +1,4 @@
-"""Item 4: listen-preview ordering by group + due_at, not by mastery.
+"""Item 4: the listen plan's ordering by group + due_at, not by mastery.
 
 The user-ratified order is:
   1. create (existing _rank_listen_candidates order — unchanged)
@@ -11,15 +11,12 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from httpx import ASGITransport, AsyncClient
-
 from app.main import app
 from app.models.lesson import Lesson, Phrase, Section, SectionType
 from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-
-PREVIEW_URL = "/api/srs/content/lesson-1/listen-preview"
+from tests._helpers.listen_plan import plan_view
 
 
 def _setup(phrases: list[str], language_code: str = "sl"):
@@ -72,11 +69,8 @@ def _seed_review(db, text: str, *, days_until_due: int = 5) -> None:
     db.update_collocation(item)
 
 
-async def _get_preview() -> dict:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.get(PREVIEW_URL)
-    assert resp.status_code == 200
-    return resp.json()
+def _get_preview() -> dict:
+    return plan_view("lesson-1")
 
 
 class TestGroupOrder:
@@ -94,7 +88,7 @@ class TestGroupOrder:
         _seed_review(db, "beta", days_until_due=0)
         _seed_review(db, "gamma", days_until_due=100)
 
-        preview = await _get_preview()
+        preview = _get_preview()
         texts_by_kind = [(c["kind"], c["grade_class"], c["text"]) for c in preview["candidates"]]
         # banka is create (kind=create), alpha is learning, beta is due, gamma is ahead
         grades = [g for _, g, _ in texts_by_kind]
@@ -116,6 +110,6 @@ class TestDueAtAscending:
         _seed_review(db, "alpha", days_until_due=0)
         _seed_review(db, "beta", days_until_due=-3)
 
-        preview = await _get_preview()
+        preview = _get_preview()
         due_texts = [c["text"] for c in preview["candidates"] if c["grade_class"] == "due"]
         assert due_texts == ["beta", "alpha"]

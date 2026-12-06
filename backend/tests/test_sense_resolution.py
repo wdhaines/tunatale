@@ -35,6 +35,7 @@ from app.srs.lemmatizer import LowercaseLemmatizer
 from app.srs.sense_match import sense_overlap
 from app.srs.transcript import choose_lemma_card, extract_transcript, resolve_lemma_card
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
+from tests._helpers.listen_plan import plan_view
 
 LANG = "no"
 
@@ -342,53 +343,16 @@ def _setup_listen(glosses: dict[str, str], keys: tuple[str, str] = ("noun", "tim
     return db, hall, time
 
 
-async def _preview_and_listen(db: SRSDatabase) -> tuple[set[int], set[int], list[dict]]:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        preview = await client.get("/api/srs/content/lesson-1/listen-preview")
-        listen = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-    assert preview.status_code == 200
-    assert listen.status_code == 200
-    candidates = preview.json()["candidates"]
-    shown = {c["item_id"] for c in candidates if c["item_id"] is not None}
-    staged = {p["collocation_id"] for p in db.get_pending_grades("lesson-1")}
-    return shown, staged, candidates
-
-
 class TestListenGradesTheSense:
-    async def test_the_gloss_names_the_card_a_listen_grades(self):
-        db, hall, time = _setup_listen({"gang": "time"})
-
-        shown, staged, _ = await _preview_and_listen(db)
-
-        assert time in shown and hall not in shown
-        assert time in staged and hall not in staged
-
-    async def test_a_surface_gloss_counts_as_evidence_for_its_lemma(self):
-        """A listen decides per lemma, from every gloss the lesson gave any of
-        its surfaces. (``En`` here is a surface whose own gloss is unrelated.)"""
-        db, hall, time = _setup_listen({"en": "one", "gang": "time (en gang til = once more)"})
-
-        _, staged, _ = await _preview_and_listen(db)
-
-        assert time in staged and hall not in staged
-
     async def test_a_gloss_matching_neither_grades_neither_and_creates_nothing(self):
-        db, hall, time = _setup_listen({"gang": "walkway"}, keys=("hall", "time"))
+        db, _hall, _time = _setup_listen({"gang": "walkway"}, keys=("hall", "time"))
         db.set_anki_state_cache("daily_new_cap", "10")
 
-        shown, staged, candidates = await _preview_and_listen(db)
+        candidates = plan_view("lesson-1")["candidates"]
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            resp = await client.post("/api/srs/content/lesson-1/grade", json={})
+        assert resp.status_code == 200
 
-        assert not ({hall, time} & shown), "the preview offered a card the lesson's gloss does not name"
-        assert not ({hall, time} & staged), "the listen graded a card it could not tell was the right sense"
         assert "gang" not in {c["text"] for c in candidates if c["kind"] == "create"}
         with db._get_conn() as conn:
             assert conn.execute("SELECT COUNT(*) FROM collocations WHERE text = 'gang'").fetchone()[0] == 2
-
-    async def test_without_glosses_the_old_card_is_graded(self):
-        """Regression guard: a lesson with no glosses resolves as before."""
-        db, hall, time = _setup_listen({})
-
-        shown, staged, _ = await _preview_and_listen(db)
-
-        assert hall in shown and time not in shown
-        assert hall in staged and time not in staged

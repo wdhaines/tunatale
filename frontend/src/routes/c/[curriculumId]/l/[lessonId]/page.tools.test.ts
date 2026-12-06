@@ -35,14 +35,12 @@ import { pipelineStore } from "#lib/stores/pipeline.svelte.js";
 import Page from "./+page.svelte";
 import { curriculum, lesson, audio, transcript, stubViewport } from "./page-test-helpers";
 
-const mockMarkAsListened = vi.mocked(api.markAsListened);
 const mockGetLessonAudio = vi.mocked(api.getLessonAudio);
 const mockGetTranscript = vi.mocked(api.getTranscript);
 const mockRegenerateDay = vi.mocked(api.regenerateDay);
 const mockReglossLesson = vi.mocked(api.reglossLesson);
 const mockGetStorySource = vi.mocked(api.getStorySource);
 const mockImportStory = vi.mocked(api.importStory);
-const mockFetchLessonReviewQueue = vi.mocked(api.fetchLessonReviewQueue);
 const mockDeleteCurriculumDay = vi.mocked(api.deleteCurriculumDay);
 
 beforeEach(() => {
@@ -59,8 +57,6 @@ beforeEach(() => {
   // Real listenedStore: clear entries + hydration latch so each test starts
   // "never listened" and hydrate()/seedListened() are free to re-fetch.
   listenedStore.reset();
-  mockMarkAsListened.mockReset();
-  mockFetchLessonReviewQueue.mockReset();
   // When load supplies no transcript the component fetches it on mount. Default
   // to a pending promise so null-transcript renders sit in the loading state
   // without injecting content; tests that care override this.

@@ -1,7 +1,6 @@
 """The affix drill card through the routes (tunatale-5i1p.6): the study mark mints it, the Grade plan lists it.
 
-Both ways of marking a lesson studied (``POST /listen`` and the Grade page's
-Save) go through ``_record_study_pass``, which mints the pattern's card once
+The Grade page's Save goes through ``_record_study_pass``, which mints the pattern's card once
 and schedules its speech after the response. The deck is
 ``test_api_grammar_lesson.py::deck``: a real pipeline builds the mo- / mi- drill
 lesson from the learner's understood roots (``inom, adto, uban`` there, plus
@@ -47,7 +46,7 @@ class _DownTTS:
         raise RuntimeError("TTS down")
 
 
-async def test_a_listen_mints_the_card_once_and_counts_it(deck, srs_db, caplog):  # noqa: F811
+async def test_a_save_mints_the_card_once_and_counts_it(deck, srs_db, caplog):  # noqa: F811
     store, pipeline, _ = deck
     for root in ("lakaw", "gawas"):
         _understand(srs_db, root)
@@ -56,15 +55,15 @@ async def test_a_listen_mints_the_card_once_and_counts_it(deck, srs_db, caplog):
     async with _client() as client:
         lesson_id = await _drill_lesson(store, srs_db, pipeline)
         with caplog.at_level(logging.WARNING):
-            first = await client.post("/api/srs/listen", json={"content_id": lesson_id})
-        again = await client.post("/api/srs/listen", json={"content_id": lesson_id})
+            first = await client.post(f"/api/srs/content/{lesson_id}/grade", json={})
+        again = await client.post(f"/api/srs/content/{lesson_id}/grade", json={"studied": True})
     await pipeline.shutdown()
 
     [row] = _affix_rows(srs_db)
     assert (row["text"], row["source"], row["state"]) == ("Molakaw ko ugma.", "user", "new")
-    # Counted with what the listen created: its contrast cards and this card.
+    # Counted with what the save created: its contrast cards and this card.
     assert first.json()["created"] == len(_contrast_rows(srs_db)) + 1
-    assert again.json()["created"] == 0  # the second study mints no second card
+    assert again.json()["created"] == 0  # the second save mints no second card
     # The speech ran after the response, through the app's TTS service, and failed open.
     assert f"DRILL_CARD_SYNTH_FAILED key={KEY}" in caplog.text
     assert _media_kinds(srs_db, row["id"]) == set()
@@ -110,7 +109,7 @@ async def test_the_grade_plan_lists_the_card_in_say_it_once_it_is_in_review(deck
     pipeline.start()
     async with _client() as client:
         lesson_id = await _drill_lesson(store, srs_db, pipeline)
-        await client.post("/api/srs/listen", json={"content_id": lesson_id})
+        await client.post(f"/api/srs/content/{lesson_id}/grade", json={})
         [row] = _affix_rows(srs_db)
         guid = srs_db.get_collocation_by_id(row["id"])[1].guid
         srs_db.update_direction(

@@ -23,9 +23,9 @@ from httpx import ASGITransport, AsyncClient
 from app.main import app
 from app.models.lesson import Lesson, Phrase, Section, SectionType
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
+from tests._helpers.listen_plan import plan_view
 
-PREVIEW_URL = "/api/srs/content/lesson-1/listen-preview"
-LISTEN_URL = "/api/srs/listen"
+GRADE_URL = "/api/srs/content/lesson-1/grade"
 
 
 def _setup_lesson(phrase_text: str, token_glosses: dict[str, str] | None = None):
@@ -59,11 +59,8 @@ def _setup_lesson(phrase_text: str, token_glosses: dict[str, str] | None = None)
     return db
 
 
-async def _preview() -> list[dict]:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.get(PREVIEW_URL)
-    assert resp.status_code == 200
-    return resp.json()["candidates"]
+def _preview() -> list[dict]:
+    return plan_view("lesson-1")["candidates"]
 
 
 def _creates(candidates: list[dict]) -> dict[str, str]:
@@ -75,7 +72,7 @@ class TestCreateRowGloss:
         """The gloss map keyed by lemma populates the create row."""
         _setup_lesson("Banka riba", token_glosses={"banka": "bank", "riba": "fish"})
 
-        assert _creates(await _preview()) == {"banka": "bank", "riba": "fish"}
+        assert _creates(_preview()) == {"banka": "bank", "riba": "fish"}
 
     async def test_create_row_falls_back_to_surface_key(self):
         """A gloss keyed by the surface as it appeared still resolves.
@@ -86,7 +83,7 @@ class TestCreateRowGloss:
         """
         _setup_lesson("Banka riba", token_glosses={"banka": "bank"})
 
-        creates = _creates(await _preview())
+        creates = _creates(_preview())
         assert creates["banka"] == "bank"
         assert creates["riba"] == "", "an unglossed lemma stays empty, not absent"
 
@@ -94,7 +91,7 @@ class TestCreateRowGloss:
         """A lesson generated before token_glosses existed must not 500."""
         _setup_lesson("Banka riba")
 
-        assert _creates(await _preview()) == {"banka": "", "riba": ""}
+        assert _creates(_preview()) == {"banka": "", "riba": ""}
 
     async def test_preview_gloss_equals_the_gloss_the_listen_stores(self):
         """The anti-drift property: preview shows what the commit will store.
@@ -104,17 +101,17 @@ class TestCreateRowGloss:
         other rather than against a hardcoded expectation.
         """
         db = _setup_lesson("Banka riba", token_glosses={"banka": "bank", "riba": "fish"})
-        previewed = _creates(await _preview())
+        previewed = _creates(_preview())
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.post(LISTEN_URL, json={"content_id": "lesson-1"})
+            resp = await client.post(GRADE_URL, json={})
         assert resp.status_code == 200
 
         for lemma, shown in previewed.items():
             item = db.get_collocation_by_lemma(lemma)
-            assert item is not None, f"{lemma} should have been created by the listen"
+            assert item is not None, f"{lemma} should have been created by the save"
             assert item.syntactic_unit.translation == shown, (
-                f"preview showed {shown!r} for {lemma!r} but the listen stored {item.syntactic_unit.translation!r}"
+                f"preview showed {shown!r} for {lemma!r} but the save stored {item.syntactic_unit.translation!r}"
             )
 
 
@@ -131,7 +128,7 @@ class TestGlossWarningBelongsToCreation:
         _setup_lesson("Banka riba")
 
         with caplog.at_level(logging.WARNING, logger="app.api.srs"):
-            await _preview()
+            _preview()
 
         assert [r for r in caplog.records if "empty translation" in r.message] == []
 
@@ -140,7 +137,7 @@ class TestGlossWarningBelongsToCreation:
 
         with caplog.at_level(logging.WARNING, logger="app.api.srs"):
             async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-                resp = await client.post(LISTEN_URL, json={"content_id": "lesson-1"})
+                resp = await client.post(GRADE_URL, json={})
             assert resp.status_code == 200
 
         warned = {r.args[0] for r in caplog.records if "empty translation" in r.message}

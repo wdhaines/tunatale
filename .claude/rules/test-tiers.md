@@ -83,7 +83,8 @@ The two seams this repo has today:
 
 ### Why "layout is a seam" is not a loophole
 
-**It is measured.** Against the invariant `listen-preview-layout.spec.ts` checks
+**It is measured.** (The spec named here was deleted with the listen popup in
+tunatale-5i1p.16; the measurement stands as the record.) Against the invariant `listen-preview-layout.spec.ts` checks
 (a grid's header cell and row cell sharing one left edge):
 
 ```

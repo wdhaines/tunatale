@@ -244,7 +244,7 @@ export function createReadingActions(opts: ReadingActionsOptions) {
     // direction through the review queue's own endpoint — the same
     // drill_feedback that writes the revlog row, marks the card dirty for the
     // sync push and advances the learning cutoff. Never a second grading path.
-    // `lesson_review` stays false: this is a real review and is charged like one.
+    // This is a real review and is charged like one.
     onProductionGrade: async (word: WordToken, rating: GradeRating) => {
       const itemId = word.srs_item_id;
       if (itemId == null || wordActionInFlight) return;

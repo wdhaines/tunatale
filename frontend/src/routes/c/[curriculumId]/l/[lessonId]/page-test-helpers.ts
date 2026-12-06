@@ -53,15 +53,10 @@ export function createApiMock() {
     importStory: vi.fn(),
     audioUrl: vi.fn((id: string) => `/api/audio/${id}`),
     audioZipUrl: vi.fn((lessonId: string) => `/api/audio/lesson/${lessonId}/zip`),
-    fetchLessonReviewQueue: vi.fn(),
-    markLessonReviewed: vi.fn(),
     // Real listenedStore's boundary — the store itself is unmocked.
     getListens: vi.fn(),
-    markAsListened: vi.fn(),
     importListens: vi.fn(),
     getLanguages: vi.fn(),
-    getListenPreview: vi.fn(),
-    commitPending: vi.fn(),
   };
 }
 

@@ -27,7 +27,7 @@ import { backendAvailable, BACKEND, readDialogue } from "./helpers";
  *  1. The vocabulary is INVENTED. E2E specs share one backend DB, and SRS items
  *     are keyed per lemma — seeding real Slovene words would hand other specs
  *     items in `learning` state that they never asked for.
- *  2. Words must be TRACKED (`POST /api/srs/listen`) and then promoted out of
+ *  2. Words must be TRACKED (a Grade Save, `POST /api/srs/content/{id}/grade`) and then promoted out of
  *     `new` (`POST /items/{id}/state {learning}`). In `new`, `showResetNew` is
  *     false, the popover has only three actions, and they fit one line — the
  *     seed would be vacuous for F-17.
@@ -104,11 +104,11 @@ async function seed(request: import("@playwright/test").APIRequestContext) {
 	if (!impRes.ok()) throw new Error(`story import failed: ${impRes.status()} ${await impRes.text()}`);
 	const lesson = await impRes.json();
 
-	const listenRes = await request.post(`${BACKEND}/api/srs/listen`, {
-		data: { content_id: lesson.id ?? lesson.lesson_id, word_ratings: {}, kp_ratings: {} },
+	const listenRes = await request.post(`${BACKEND}/api/srs/content/${lesson.id ?? lesson.lesson_id}/grade`, {
+		data: {},
 	});
 	if (!listenRes.ok())
-		throw new Error(`listen failed: ${listenRes.status()} ${await listenRes.text()}`);
+		throw new Error(`grade save failed: ${listenRes.status()} ${await listenRes.text()}`);
 
 	// Promote ONLY this spec's own items out of `new` — see seeding notes 1 and 2.
 	const itemsRes = await request.get(`${BACKEND}/api/srs/items?limit=10000`);

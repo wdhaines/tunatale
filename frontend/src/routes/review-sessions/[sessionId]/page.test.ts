@@ -62,8 +62,6 @@ vi.mock("#lib/api.js", () => ({
     getReviewSessionRenderStatus: vi.fn(),
     getTranscript: vi.fn(),
     submitDrill: vi.fn(),
-    fetchLessonReviewQueue: vi.fn(),
-    getListenPreview: vi.fn(),
     undoGrade: vi.fn(),
     createSRSItem: vi.fn(),
     createBaseCard: vi.fn(),
@@ -427,13 +425,11 @@ describe("the reader", () => {
     await vi.waitFor(() => expect(api.undoGrade).toHaveBeenCalledWith(42, "recognition"));
   });
 
-  it("offers the same listen flow a lesson does", async () => {
-    // Nothing about listening was ever day-scoped; the only thing that had made
-    // it look lesson-only was store.get_lesson(id) in five handlers.
+  it("offers the Grade action, the same as a lesson", async () => {
     mockSessionTranscript.mockResolvedValue(transcriptWithWord() as never);
     const { findByRole } = render(Page, { props: { data: data() } });
 
-    expect(await findByRole("button", { name: "Mark as Listened" })).toBeTruthy();
+    expect(await findByRole("link", { name: "Grade" })).toBeTruthy();
   });
 
   it("shows how much of the session is known", async () => {
@@ -449,41 +445,6 @@ describe("the reader", () => {
       expect(pcts[0].textContent).toContain("%");
       expect(pcts[1].textContent).toContain("%");
     });
-  });
-
-  it("sends Check your work back to the SESSION, not to a curriculum", async () => {
-    // /review used to take ?c= purely to rebuild a "back to lesson" url, which
-    // assumed the content lived under a curriculum. It takes a return PATH now.
-    mockSessionTranscript.mockResolvedValue(transcriptWithWord() as never);
-    vi.mocked(listenedStore.has).mockReturnValue(true);
-    vi.mocked(api.fetchLessonReviewQueue).mockResolvedValue({
-      queue: [{ id: 1 }],
-      has_unreviewed_listen: true,
-    } as never);
-
-    const { findByRole } = render(Page, { props: { data: data() } });
-
-    const link = await findByRole("link", { name: /Check your work/ });
-    expect(link.getAttribute("href")).toBe("/review?lesson=sess-1&back=/review-sessions/sess-1");
-  });
-
-  it("opens the same listen preview a lesson does, and commits back into it", async () => {
-    // Exercises the whole listen path on a session: the modal opens against the
-    // SESSION id, and finishing it re-reads the transcript through the shared
-    // content route. Both were lesson-only until get_readable_content landed.
-    mockSessionTranscript.mockResolvedValue(transcriptWithWord() as never);
-    vi.mocked(api.getListenPreview).mockResolvedValue({
-      candidates: [],
-      key_phrases: [],
-      daily_new_cap: 20,
-      introduced_today: 0,
-    } as never);
-
-    const { findByRole } = render(Page, { props: { data: data() } });
-    await fireEvent.click(await findByRole("button", { name: "Mark as Listened" }));
-
-    expect(await findByRole("dialog", { name: "Listen preview" })).toBeTruthy();
-    await vi.waitFor(() => expect(api.getListenPreview).toHaveBeenCalledWith("sess-1"));
   });
 
   it("has the Read/Listen toggle, and Listen hides the transcript", async () => {

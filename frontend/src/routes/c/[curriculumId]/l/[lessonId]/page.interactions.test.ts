@@ -50,20 +50,6 @@ import {
   openLessonsAt,
 } from "./page-test-helpers";
 
-const mockMarkAsListened = vi.mocked(api.markAsListened);
-const mockGetListens = vi.mocked(api.getListens);
-const mockGetListenPreview = vi.mocked(api.getListenPreview);
-
-/** Seed the real listenedStore as if `lessonId` had been listened to `count` times. */
-async function seedListened(lessonId: string, count: number) {
-  mockGetListens.mockResolvedValueOnce({
-    lessons: [
-      { lesson_id: lessonId, listen_count: count, last_listened_at: "2026-01-01T00:00:00Z" },
-    ],
-  });
-  await listenedStore.hydrate();
-}
-
 const mockRenderAudio = vi.mocked(api.renderAudio);
 const mockGetTranscript = vi.mocked(api.getTranscript);
 const mockSetSRSItemState = vi.mocked(api.setSRSItemState);
@@ -75,7 +61,6 @@ const mockSubmitDrill = vi.mocked(api.submitDrill);
 const mockIgnoreLemma = vi.mocked(api.ignoreLemma);
 const mockUnignoreLemma = vi.mocked(api.unignoreLemma);
 const mockRestoreKnown = vi.mocked(api.restoreKnown);
-const mockFetchLessonReviewQueue = vi.mocked(api.fetchLessonReviewQueue);
 
 beforeEach(() => {
   openLessonsOnDialogue();
@@ -90,10 +75,8 @@ beforeEach(() => {
   // bleed into the ungated regenStatus / follow-effect of an unrelated test.
   (pipelineStore as unknown as { status: unknown }).status = null;
   // Real listenedStore: clear entries + hydration latch so each test starts
-  // "never listened" and hydrate()/seedListened() are free to re-fetch.
+  // "never listened" and hydrate() is free to re-fetch.
   listenedStore.reset();
-  mockMarkAsListened.mockReset();
-  mockFetchLessonReviewQueue.mockReset();
   // When load supplies no transcript the component fetches it on mount. Default
   // to a pending promise so null-transcript renders sit in the loading state
   // without injecting content; tests that care override this.
@@ -126,22 +109,22 @@ describe("/c/[curriculumId]/l/[lessonId] page", () => {
     expect(backLink!.closest("h1, h2, h3, h4, h5, h6")).toBeNull();
   });
 
-  it("shows the key phrases on Read's Key phrases tab, with the listen card", async () => {
-    const { getByText, getByRole } = render(Page, {
+  it("shows the key phrases on Read's Key phrases tab, with the action row's Grade pill", async () => {
+    const { getByText, getByRole, container } = render(Page, {
       props: { data: { curriculum, lesson, audio: null, transcript } },
     });
     await fireEvent.click(getByRole("tab", { name: "Key phrases" }));
     expect(getByText("a coffee please")).toBeTruthy();
-    expect(getByText("Mark as Listened")).toBeTruthy();
+    expect(container.querySelector(".listen-actions .grade-link")).toBeTruthy();
   });
 
-  it("switches to Listen mode showing listen action", () => {
-    const { getByText, queryByText } = render(Page, {
+  it("switches to Listen mode showing the action row", () => {
+    const { getByText, queryByText, container } = render(Page, {
       props: { data: { curriculum, lesson, audio: null, transcript } },
     });
     fireEvent.click(getByText("Listen"));
     expect(queryByText("a coffee please")).toBeFalsy();
-    expect(getByText("Mark as Listened")).toBeTruthy();
+    expect(container.querySelector(".listen-actions .grade-link")).toBeTruthy();
   });
 
   it("comes back to Read on the tab it was on after a trip to Listen", async () => {
@@ -158,20 +141,21 @@ describe("/c/[curriculumId]/l/[lessonId] page", () => {
   it("defaults to Listen mode on a mobile viewport (no stored preference)", () => {
     localStorage.clear();
     stubViewport(true); // mobile → Listen is the primary task
-    const { getByText, queryByText } = render(Page, {
+    const { queryByText, container } = render(Page, {
       props: { data: { curriculum, lesson, audio: null, transcript } },
     });
-    expect(getByText("Mark as Listened")).toBeTruthy();
+    expect(container.querySelector(".listen-actions .grade-link")).toBeTruthy();
     expect(queryByText("a coffee please")).toBeFalsy();
   });
 
   it("honors a stored mode preference over the viewport default", () => {
     localStorage.setItem("lessonMode", "listen");
     stubViewport(false); // desktop would default to Read, but the stored pref wins
-    const { getByText } = render(Page, {
+    const { queryByText, container } = render(Page, {
       props: { data: { curriculum, lesson, audio: null, transcript } },
     });
-    expect(getByText("Mark as Listened")).toBeTruthy();
+    expect(container.querySelector(".listen-actions .grade-link")).toBeTruthy();
+    expect(queryByText("a coffee please")).toBeFalsy(); // Listen, not Read
   });
 
   it("shows LessonPlayer when audio is pre-loaded", () => {
@@ -310,123 +294,6 @@ describe("/c/[curriculumId]/l/[lessonId] page", () => {
 
     expect(container.querySelector(".transport-row")).toBeTruthy();
     expect(queryByText("Render Audio")).toBeFalsy();
-  });
-
-  it("calls markAsListened and refetches transcript via preview modal", async () => {
-    mockGetListenPreview.mockResolvedValue({
-      candidates: [
-        {
-          kind: "create",
-          text: "kava",
-          item_id: null,
-          grade_class: "create",
-          rating: "good",
-          translation: "",
-          progress: null,
-          well_known: false,
-          due_at: null,
-          will_create: true,
-          production_unpractised: false,
-        },
-      ],
-    });
-    mockMarkAsListened.mockResolvedValue({
-      status: "ok",
-      created: 1,
-      staged: 2,
-      applied: 0,
-      remaining_candidates: 0,
-      listen_count: 3,
-    });
-    mockGetTranscript.mockResolvedValue(transcript);
-    mockFetchLessonReviewQueue.mockResolvedValue({ queue: [], has_unreviewed_listen: false });
-
-    const { findByText, getByText } = render(Page, {
-      props: { data: { curriculum, lesson, audio, transcript } },
-    });
-    await fireEvent.click(getByText("Listen"));
-    const btn = await findByText("Mark as Listened");
-    await fireEvent.click(btn);
-
-    // Modal opens and fetches preview
-    const markBtn = await findByText(/Mark \d+ as listened/);
-    await fireEvent.click(markBtn);
-
-    await waitFor(() => {
-      // F7: a row left checked + "good" (the default) contributes nothing —
-      // the backend defaults an absent entry to "good".
-      expect(mockMarkAsListened).toHaveBeenCalledWith("l1", {
-        wordRatings: {},
-        createRatings: {},
-        kpRatings: {},
-        confirmedWords: [],
-        confirmedKps: [],
-        overCapWords: [],
-        overCapCreates: [],
-        overCapKps: [],
-      });
-      expect(mockGetTranscript).toHaveBeenCalledWith("l1");
-    });
-  });
-
-  it("refreshes queueStatsStore after mark-as-listened via preview modal", async () => {
-    mockGetListenPreview.mockResolvedValue({
-      candidates: [
-        {
-          kind: "create",
-          text: "kava",
-          item_id: null,
-          grade_class: "create",
-          rating: "good",
-          translation: "",
-          progress: null,
-          well_known: false,
-          due_at: null,
-          will_create: true,
-          production_unpractised: false,
-        },
-      ],
-    });
-    mockMarkAsListened.mockResolvedValue({
-      status: "ok",
-      created: 1,
-      staged: 2,
-      applied: 0,
-      remaining_candidates: 0,
-      listen_count: 3,
-    });
-    mockGetTranscript.mockResolvedValue(transcript);
-    mockFetchLessonReviewQueue.mockResolvedValue({ queue: [], has_unreviewed_listen: false });
-    mockQueueStatsRefresh.mockClear();
-
-    const { getByText, findByText } = render(Page, {
-      props: { data: { curriculum, lesson, audio, transcript } },
-    });
-    await fireEvent.click(getByText("Listen"));
-    const btn = await getByText("Mark as Listened");
-    await fireEvent.click(btn);
-
-    const markBtn = await findByText(/Mark \d+ as listened/);
-    await fireEvent.click(markBtn);
-
-    await waitFor(() => {
-      expect(mockQueueStatsRefresh).toHaveBeenCalled();
-    });
-  });
-
-  it("shows listened state when the lesson was already listened to", async () => {
-    await seedListened("l1", 1);
-    mockFetchLessonReviewQueue.mockResolvedValue({ queue: [], has_unreviewed_listen: false });
-    const { getByText } = render(Page, {
-      props: { data: { curriculum, lesson, audio, transcript } },
-    });
-    fireEvent.click(getByText("Listen"));
-    // has=true but no listenResult in this session → fullyAcquired is false,
-    // so the button says "Mark as Listened" (can listen again).
-    await waitFor(() => {
-      const btn = getByText("Mark as Listened");
-      expect(btn.classList.contains("listened")).toBe(true);
-    });
   });
 
   it("shows the plain transcript placeholder while the transcript is being fetched", () => {
@@ -640,423 +507,6 @@ describe("/c/[curriculumId]/l/[lessonId] page", () => {
     await fireEvent.click(getByText("Render Audio"));
 
     expect(await findByText("plain string error")).toBeTruthy();
-  });
-
-  it("shows error when markAsListened fails in preview modal", async () => {
-    mockGetListenPreview.mockResolvedValue({
-      candidates: [
-        {
-          kind: "create",
-          text: "kava",
-          item_id: null,
-          grade_class: "create",
-          rating: "good",
-          translation: "",
-          progress: null,
-          well_known: false,
-          due_at: null,
-          will_create: true,
-          production_unpractised: false,
-        },
-      ],
-    });
-    mockMarkAsListened.mockRejectedValue(new Error("commit failed"));
-
-    const { findByText, getByText } = render(Page, {
-      props: { data: { curriculum, lesson, audio, transcript } },
-    });
-    await fireEvent.click(getByText("Listen"));
-    await fireEvent.click(await findByText("Mark as Listened"));
-
-    const markBtn = await findByText(/Mark \d+ as listened/);
-    await fireEvent.click(markBtn);
-
-    expect(await findByText("commit failed")).toBeTruthy();
-  });
-
-  it("shows stringified error when markAsListened throws a non-Error", async () => {
-    mockGetListenPreview.mockResolvedValue({
-      candidates: [
-        {
-          kind: "create",
-          text: "kava",
-          item_id: null,
-          grade_class: "create",
-          rating: "good",
-          translation: "",
-          progress: null,
-          well_known: false,
-          due_at: null,
-          will_create: true,
-          production_unpractised: false,
-        },
-      ],
-    });
-    mockMarkAsListened.mockRejectedValue("plain commit error");
-
-    const { findByText, getByText } = render(Page, {
-      props: { data: { curriculum, lesson, audio, transcript } },
-    });
-    await fireEvent.click(getByText("Listen"));
-    await fireEvent.click(await findByText("Mark as Listened"));
-
-    const markBtn = await findByText(/Mark \d+ as listened/);
-    await fireEvent.click(markBtn);
-
-    expect(await findByText("plain commit error")).toBeTruthy();
-  });
-
-  it("shows listen confirmation with created/staged after commit via preview modal", async () => {
-    mockGetListenPreview.mockResolvedValue({
-      candidates: [
-        {
-          kind: "create",
-          text: "kava",
-          item_id: null,
-          grade_class: "create",
-          rating: "good",
-          translation: "",
-          progress: null,
-          well_known: false,
-          due_at: null,
-          will_create: true,
-          production_unpractised: false,
-        },
-        {
-          kind: "create",
-          text: "mleko",
-          item_id: null,
-          grade_class: "create",
-          rating: "good",
-          translation: "",
-          progress: null,
-          well_known: false,
-          due_at: null,
-          will_create: true,
-          production_unpractised: false,
-        },
-      ],
-    });
-    mockMarkAsListened.mockResolvedValue({
-      status: "ok",
-      created: 2,
-      staged: 1,
-      applied: 0,
-      remaining_candidates: 5,
-      listen_count: 3,
-    });
-    mockGetTranscript.mockResolvedValue(transcript);
-    mockFetchLessonReviewQueue.mockResolvedValue({ queue: [], has_unreviewed_listen: false });
-
-    const { findByText, getByText } = render(Page, {
-      props: { data: { curriculum, lesson, audio, transcript } },
-    });
-    await fireEvent.click(getByText("Listen"));
-    await fireEvent.click(await findByText("Mark as Listened"));
-
-    const markBtn = await findByText(/Mark \d+ as listened/);
-    await fireEvent.click(markBtn);
-
-    expect(await findByText(/2 new words added/)).toBeTruthy();
-    expect(await findByText(/1 ready to check/)).toBeTruthy();
-  });
-
-  it("reports graded and ready-to-check separately in the confirmation", async () => {
-    // A listen now splits two ways: grades the user confirmed in the preview
-    // are applied on the spot, and only the auto-graded remainder waits in
-    // "Check your work". Reporting just the staged count would look like the
-    // confirmed ones vanished.
-    mockGetListenPreview.mockResolvedValue({
-      candidates: [
-        {
-          kind: "word",
-          text: "prosim",
-          item_id: 42,
-          grade_class: "due",
-          rating: "good",
-          translation: "please",
-          progress: 0.3,
-          well_known: false,
-          due_at: null,
-          will_create: true,
-          production_unpractised: false,
-        },
-      ],
-    });
-    mockMarkAsListened.mockResolvedValue({
-      status: "ok",
-      created: 0,
-      staged: 2,
-      applied: 3,
-      remaining_candidates: 0,
-      listen_count: 1,
-    });
-    mockGetTranscript.mockResolvedValue(transcript);
-    mockFetchLessonReviewQueue.mockResolvedValue({ queue: [], has_unreviewed_listen: false });
-
-    const { findByText, getByText } = render(Page, {
-      props: { data: { curriculum, lesson, audio, transcript } },
-    });
-    await fireEvent.click(getByText("Listen"));
-    await fireEvent.click(await findByText("Mark as Listened"));
-    await fireEvent.click(await findByText(/Mark \d+ as listened/));
-
-    expect(await findByText(/3 graded/)).toBeTruthy();
-    expect(await findByText(/2 ready to check/)).toBeTruthy();
-  });
-
-  it("omits the graded clause when every grade was auto", async () => {
-    mockGetListenPreview.mockResolvedValue({
-      candidates: [
-        {
-          kind: "word",
-          text: "prosim",
-          item_id: 42,
-          grade_class: "due",
-          rating: "good",
-          translation: "please",
-          progress: 0.3,
-          well_known: false,
-          due_at: null,
-          will_create: true,
-          production_unpractised: false,
-        },
-      ],
-    });
-    mockMarkAsListened.mockResolvedValue({
-      status: "ok",
-      created: 0,
-      staged: 1,
-      applied: 0,
-      remaining_candidates: 0,
-      listen_count: 1,
-    });
-    mockGetTranscript.mockResolvedValue(transcript);
-    mockFetchLessonReviewQueue.mockResolvedValue({ queue: [], has_unreviewed_listen: false });
-
-    const { findByText, getByText, queryByText } = render(Page, {
-      props: { data: { curriculum, lesson, audio, transcript } },
-    });
-    await fireEvent.click(getByText("Listen"));
-    await fireEvent.click(await findByText("Mark as Listened"));
-    await fireEvent.click(await findByText(/Mark \d+ as listened/));
-
-    expect(await findByText(/1 ready to check/)).toBeTruthy();
-    expect(queryByText(/graded/)).toBeFalsy();
-  });
-
-  it("shows 'listen again to add more' in the confirmation after commit", async () => {
-    mockGetListenPreview.mockResolvedValue({
-      candidates: [
-        {
-          kind: "create",
-          text: "kava",
-          item_id: null,
-          grade_class: "create",
-          rating: "good",
-          translation: "",
-          progress: null,
-          well_known: false,
-          due_at: null,
-          will_create: true,
-          production_unpractised: false,
-        },
-      ],
-    });
-    mockMarkAsListened.mockResolvedValue({
-      status: "ok",
-      created: 0,
-      staged: 1,
-      applied: 0,
-      remaining_candidates: 3,
-      listen_count: 2,
-    });
-    mockGetTranscript.mockResolvedValue(transcript);
-    mockFetchLessonReviewQueue.mockResolvedValue({ queue: [], has_unreviewed_listen: false });
-
-    const { findByText, getByText } = render(Page, {
-      props: { data: { curriculum, lesson, audio, transcript } },
-    });
-    await fireEvent.click(getByText("Listen"));
-    await fireEvent.click(await findByText("Mark as Listened"));
-
-    const markBtn = await findByText(/Mark \d+ as listened/);
-    await fireEvent.click(markBtn);
-
-    expect(await findByText(/listen again to add more/i)).toBeTruthy();
-  });
-
-  it("drops the listen confirmation when navigating to another lesson", async () => {
-    // The confirmation reports what THIS listen did. SvelteKit reuses this
-    // component across lesson→lesson navigation, so a `listenResult` left
-    // standing follows the user to the next day and reports the previous
-    // lesson's counts as if they were this one's.
-    mockGetListenPreview.mockResolvedValue({
-      candidates: [
-        {
-          kind: "create",
-          text: "kava",
-          item_id: null,
-          grade_class: "create",
-          rating: "good",
-          translation: "",
-          progress: null,
-          well_known: false,
-          due_at: null,
-          will_create: true,
-          production_unpractised: false,
-        },
-      ],
-    });
-    mockMarkAsListened.mockResolvedValue({
-      status: "ok",
-      created: 0,
-      staged: 0,
-      applied: 1,
-      remaining_candidates: 10,
-      listen_count: 1,
-    });
-    mockGetTranscript.mockResolvedValue(transcript);
-    mockFetchLessonReviewQueue.mockResolvedValue({ queue: [], has_unreviewed_listen: false });
-
-    const { findByText, getByText, queryByText, rerender } = render(Page, {
-      props: { data: { curriculum, lesson, audio, transcript } },
-    });
-    await fireEvent.click(getByText("Listen"));
-    await fireEvent.click(await findByText("Mark as Listened"));
-    await fireEvent.click(await findByText(/Mark \d+ as listened/));
-
-    expect(await findByText(/1 graded/)).toBeTruthy();
-    expect(await findByText(/10 remaining — listen again to add more/)).toBeTruthy();
-
-    const lessonB = { ...lesson, id: "l2", title: "Day 2: Fish", day: 2 };
-    await rerender({ data: { curriculum, lesson: lessonB, audio, transcript } });
-
-    await waitFor(() => {
-      expect(queryByText(/graded/)).toBeFalsy();
-      expect(queryByText(/listen again to add more/i)).toBeFalsy();
-    });
-  });
-
-  it("re-fetches the queue on lesson→lesson nav instead of keeping the previous count", async () => {
-    // queueCount/hasUnreviewedListen are the other half of the same leak, with
-    // a second cause: both lessons are listened, so `isListened` stays true
-    // across the navigation and an effect keyed on it alone never re-runs.
-    mockGetListens.mockResolvedValueOnce({
-      lessons: [
-        { lesson_id: "l1", listen_count: 1, last_listened_at: "2026-01-01T00:00:00Z" },
-        { lesson_id: "l2", listen_count: 1, last_listened_at: "2026-01-01T00:00:00Z" },
-      ],
-    });
-    await listenedStore.hydrate();
-    mockGetTranscript.mockResolvedValue(transcript);
-    let resolveB!: (v: { queue: unknown[]; has_unreviewed_listen: boolean }) => void;
-    mockFetchLessonReviewQueue
-      .mockResolvedValueOnce({
-        queue: [{ id: 1 }, { id: 2 }, { id: 3 }] as never,
-        has_unreviewed_listen: true,
-      })
-      .mockReturnValueOnce(
-        new Promise((r) => {
-          resolveB = r as never;
-        }) as never,
-      );
-
-    const { findByText, queryByText, rerender } = render(Page, {
-      props: { data: { curriculum, lesson, audio, transcript } },
-    });
-    expect(await findByText(/review 3 words/)).toBeTruthy();
-
-    const lessonB = { ...lesson, id: "l2", title: "Day 2: Fish", day: 2 };
-    await rerender({ data: { curriculum, lesson: lessonB, audio, transcript } });
-
-    // In flight: lesson A's answer must be off screen already.
-    await waitFor(() => {
-      expect(queryByText(/review 3 words/)).toBeFalsy();
-    });
-    expect(mockFetchLessonReviewQueue).toHaveBeenCalledWith("l2");
-
-    resolveB({ queue: [{ id: 9 }], has_unreviewed_listen: true });
-    expect(await findByText(/review 1 word/)).toBeTruthy();
-  });
-
-  it("hides listen confirmation when error is set after commit via preview modal", async () => {
-    mockGetListenPreview.mockResolvedValue({
-      candidates: [
-        {
-          kind: "create",
-          text: "kava",
-          item_id: null,
-          grade_class: "create",
-          rating: "good",
-          translation: "",
-          progress: null,
-          well_known: false,
-          due_at: null,
-          will_create: true,
-          production_unpractised: false,
-        },
-      ],
-    });
-    mockMarkAsListened.mockResolvedValue({
-      status: "ok",
-      created: 1,
-      staged: 2,
-      applied: 0,
-      remaining_candidates: 0,
-      listen_count: 3,
-    });
-    // The transcript refresh after commit fails → error is set, which
-    // should suppress the confirmation that was set by the successful commit.
-    mockGetTranscript.mockRejectedValueOnce(new Error("refresh failed"));
-
-    const { queryByText, getByText, findByText } = render(Page, {
-      props: { data: { curriculum, lesson, audio, transcript } },
-    });
-    await fireEvent.click(getByText("Listen"));
-    await fireEvent.click(await findByText("Mark as Listened"));
-
-    const markBtn = await findByText(/Mark \d+ as listened/);
-    await fireEvent.click(markBtn);
-
-    await vi.waitFor(() => {
-      expect(queryByText(/new words added|reviewed|remaining/i)).toBeFalsy();
-    });
-  });
-
-  it("cancelling the preview modal closes it without setting a listen result banner", async () => {
-    mockGetListenPreview.mockResolvedValue({
-      candidates: [
-        {
-          kind: "create",
-          text: "kava",
-          item_id: null,
-          grade_class: "create",
-          rating: "good",
-          translation: "",
-          progress: null,
-          well_known: false,
-          due_at: null,
-          will_create: true,
-          production_unpractised: false,
-        },
-      ],
-    });
-
-    const { findByText, getByText, queryByText } = render(Page, {
-      props: { data: { curriculum, lesson, audio, transcript } },
-    });
-    await fireEvent.click(getByText("Listen"));
-    await fireEvent.click(await findByText("Mark as Listened"));
-
-    await findByText("kava");
-    await fireEvent.click(getByText("Cancel"));
-
-    await waitFor(() => {
-      expect(queryByText("kava")).toBeFalsy(); // modal closed
-    });
-    expect(mockMarkAsListened).not.toHaveBeenCalled();
-    expect(queryByText(/new words? added|ready to check|remaining/i)).toBeFalsy();
   });
 
   it("does not render per-section phrase counts (header is title-only)", () => {

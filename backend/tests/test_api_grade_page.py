@@ -4,14 +4,12 @@ Contract: .beads-tasks/briefs/design-grade-page-2026-11.md § Slice 2. The
 oracle's case names (G1-G11, S1-S2, C1-C3, X2) are kept on the tests below so
 an auditor can walk the table.
 
-The master oracle is differential: a recognition grade sent to ``POST /grade``
-must leave the database exactly as today's ``POST /listen`` does with the same
-grades confirmed and every other row skipped. Both routes call
-``_apply_grade_now``; the twin databases below are seeded identically, one per
-route, and compared column by column with only ids and grade instants masked.
+The master oracle was differential against ``POST /listen`` (twin databases,
+compared column by column). That route retired in tunatale-5i1p.16, after the
+differential had held from 5i1p.2 on; ``_apply_grade_now`` is now Grade's alone.
 
 Explicit grades only: a row the page did not send is untouched (no revlog row,
-no pending row, the direction row byte-identical). That retires the popup's
+the direction row byte-identical). That retires the popup's
 polarity, where an absent row meant "Good".
 """
 
@@ -27,16 +25,15 @@ from app.main import app
 from app.models.lesson import KeyPhraseInfo, Lesson, Phrase, Section, SectionType
 from app.models.srs_item import Direction, DirectionState, RevlogRow, SRSState
 from app.models.syntactic_unit import SyntacticUnit
-from app.srs.anki_mirror.queue_stats import build_live_load_balancer
-from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc, local_today_rollover
+from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
 from app.srs.database import SRSDatabase
 from app.storage.store import ContentStore
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
 from tests._helpers.lemmatizer import StubLemmatizer
+from tests._helpers.listen_plan import plan_view
 
 PLAN_URL = "/api/srs/content/lesson-1/grade-plan"
 GRADE_URL = "/api/srs/content/lesson-1/grade"
-LISTEN_URL = "/api/srs/listen"
 
 _SENTENCE = "hus bil katt hund bok"
 REC, PROD = Direction.RECOGNITION, Direction.PRODUCTION
@@ -508,13 +505,16 @@ def _review_by_id(db, cid: int, direction: Direction, *, due_in: int) -> None:
     )
 
 
+# ── Plan suggestions (from listen preview) ────────────────────────────────────
+
+
 class TestPlanSuggestions:
     async def test_untracked_words_are_suggested_with_the_listens_budget(self, srs_db):
         db = _install(srs_db)
         db.set_anki_state_cache("daily_new_cap", "2")
 
         plan = await _plan()
-        preview = (await _get("/api/srs/content/lesson-1/listen-preview")).json()
+        preview = plan_view("lesson-1")
 
         creates = [c for c in preview["candidates"] if c["kind"] == "create"]
         assert [(w["key"], w["text"], w["gloss"], w["will_create"]) for w in plan["suggestions"]["words"]] == [
@@ -580,34 +580,6 @@ class TestGradesApply:
         assert _direction_row(db, other, PROD) == other_before
         assert _revlog(db, other) == []
 
-    async def test_g4_a_card_in_the_plan_that_is_not_sent_is_untouched(self, srs_db):
-        db = _install(srs_db)
-        _card(db, "hus")
-        _card(db, "bil")
-        hus = _review(db, "hus", due_in=0)
-        bil = _review(db, "bil", due_in=1)
-        assert {c["item_id"] for c in (await _plan())["cards"]} == {hus, bil}
-        bil_before = _direction_row(db, bil, REC)
-
-        await _grade({"card_grades": [_g(hus, "good")]})
-
-        assert _revlog(db, bil) == []
-        assert _direction_row(db, bil, REC) == bil_before
-        assert _rows(db, "pending_listen_grades") == []
-
-    async def test_g4_a_save_with_no_grades_grades_nothing(self, srs_db):
-        db = _install(srs_db)
-        _card(db, "hus")
-        hus = _review(db, "hus", due_in=0)
-        before = _direction_row(db, hus, REC)
-
-        result = await _grade({"declined": [{"kind": "word", "key": w} for w in ("bil", "katt", "hund", "bok")]})
-
-        assert result["applied"] == 0
-        assert _revlog(db) == []
-        assert _direction_row(db, hus, REC) == before
-        assert _rows(db, "pending_listen_grades") == []
-
     async def test_g5_fifteen_grades_in_one_request_write_fifteen_revlog_rows(self, srs_db):
         words = [f"ord{i}" for i in range(15)]
         db = _install(srs_db, _lesson(" ".join(words)))
@@ -642,17 +614,6 @@ class TestGradesApply:
         await _grade({})
 
         assert _cutoff(db) == "2026-01-01T00:00:00+00:00"
-
-    async def test_g9_a_stale_pending_row_for_a_graded_card_is_cleared(self, srs_db):
-        db = _install(srs_db)
-        _card(db, "hus")
-        hus = _review(db, "hus", due_in=0)
-        db.stage_pending_grade("another-lesson", hus, "recognition", "good", "due")
-
-        await _grade({"card_grades": [_g(hus, "hard")]})
-
-        assert db.get_pending_grade(hus, "recognition") is None
-        assert [r["button_chosen"] for r in _revlog(db, hus)] == [2]
 
     async def test_g10_the_popovers_undo_is_refused_after_a_grade_page_grade(self, srs_db):
         db = _install(srs_db)
@@ -766,161 +727,21 @@ class TestGradesRefused:
 # ── Differential: POST /grade against today's POST /listen ────────────────
 
 
-def _twin(tmp_path, seed) -> tuple[SRSDatabase, SRSDatabase]:
-    """Two file databases seeded by the same function: one for each route."""
-    dbs = []
-    for name in ("old", "new"):
-        db = SRSDatabase(str(tmp_path / f"{name}.db"))
-        seed(db)
-        dbs.append(db)
-    return dbs[0], dbs[1]
-
-
 _MASKED = {"last_review", "last_review_time_ms"}
 
 
-def _state(db) -> dict:
-    directions = [
-        {k: v for k, v in row.items() if k not in _MASKED}
-        for row in _rows(db, "collocation_directions", "ORDER BY collocation_id, direction")
-    ]
-    revlog = [
-        {k: v for k, v in row.items() if k != "id"}
-        for row in _rows(db, "tt_revlog", "ORDER BY collocation_id, direction, id")
-    ]
-    return {
-        "directions": directions,
-        "revlog": revlog,
-        "pending": _rows(db, "pending_listen_grades"),
-        "cutoff_set": _cutoff(db) is not None,
-        "collocations": [r["text"] for r in _rows(db, "collocations", "ORDER BY id")],
-    }
-
-
-def _seed_mixed(db) -> None:
-    for w in ("hus", "bil", "katt", "hund", "bok"):
-        _card(db, w)
-    _review(db, "hus", due_in=0)
-    _review(db, "bil", due_in=2)
-    _review(db, "katt", due_in=2)
-    _review(db, "hund", due_in=-3)
-    _review(db, "bok", due_in=6)
-
-
-async def _old_listen(db, grades: dict[int, str]) -> None:
-    """Today's /listen with *grades* confirmed and every other row skipped."""
-    _install(db)
-    await _old_listen_in_place(grades)
-
-
-async def _old_listen_in_place(grades: dict[int, str]) -> None:
-    """``_old_listen`` against whatever lesson and database are installed."""
-    preview = (await _get("/api/srs/content/lesson-1/listen-preview")).json()
-    word_ratings = {str(c["item_id"]): "skip" for c in preview["candidates"] if c["item_id"] is not None}
-    word_ratings.update({str(i): r for i, r in grades.items()})
-    create_ratings = {c["lemma"]: "skip" for c in preview["candidates"] if c["kind"] == "create"}
-    resp = await _post(
-        LISTEN_URL,
-        {
-            "content_id": "lesson-1",
-            "word_ratings": word_ratings,
-            "create_ratings": create_ratings,
-            "confirmed_words": list(grades),
-        },
-    )
-    assert resp.status_code == 200, resp.text
-
-
 class TestDifferential:
-    async def test_recognition_grades_land_exactly_as_the_listens_confirmed_grades(self, tmp_path):
-        old, new = _twin(tmp_path, _seed_mixed)
-        ids = {w: old.get_collocation_id_by_guid(old.get_collocation(w).guid) for w in ("hus", "bil", "katt", "hund")}
-        grades = {ids["hus"]: "good", ids["bil"]: "hard", ids["katt"]: "easy", ids["hund"]: "again"}
+    async def test_c1_the_created_set_at_every_default(self, srs_db):
+        db = _install(srs_db)
+        db.set_anki_state_cache("daily_new_cap", "3")
+        _card(db, "hus")
+        _review(db, "hus", due_in=4)
 
-        await _old_listen(old, grades)
-        _install(new)
-        await _grade({"card_grades": [_g(i, r) for i, r in grades.items()], "studied": True})
-
-        old_state, new_state = _state(old), _state(new)
-        # Again puts hund in relearning: due_at is an instant, mask it, check the step.
-        for st in (old_state, new_state):
-            for row in st["directions"]:
-                if row["state"] == "relearning":
-                    row["due_at"] = "<instant>"
-        assert new_state == old_state
-        assert {r["review_kind"] for r in new_state["revlog"]} == {1, 3}
-
-    async def test_g7_grades_in_one_save_share_one_balancer_as_the_old_path_does(self, tmp_path):
-        """Each grade feeds the balancer the next one reads, exactly as the old path's shared balancer.
-
-        Eight identical, Anki-linked cards graded Good in one request: every one
-        lands inside the same fuzz window, so where the first lands moves the
-        later picks. A balancer that does not see the batch's earlier grades (one
-        built before the batch and copied per grade) puts them elsewhere; the old
-        /listen path is the reference. Proven red under that sabotage and under
-        no balancer at all. A balancer REBUILT per grade is not a fault: it
-        replays the session's TT grades from the database
-        (``get_load_balancer_session_replay``), so it equals the fed one.
-        """
-        words = [f"ord{i}" for i in range(8)]
-
-        def seed(db):
-            _install(db, _lesson(" ".join(words)))
-            for i, w in enumerate(words):
-                _card(db, w)
-                db.set_anki_ids(db.get_collocation(w).guid, 9000 + i, {REC: 90000 + i})
-                item = db.get_collocation(w)
-                db.update_direction(
-                    item.guid,
-                    REC,
-                    DirectionState(
-                        direction=REC,
-                        state=SRSState.REVIEW,
-                        due_at=due_at_rollover_utc(anki_today()),
-                        last_review=datetime.now(UTC) - timedelta(days=30),
-                        stability=30.0,
-                        difficulty=5.0,
-                        reps=5,
-                        anki_card_id=90000 + i,
-                    ),
-                )
-            db.set_anki_state_cache("load_balancer_enabled", "true")
-            # Without a synced col.crt the balancer is never built (None: pure fuzz),
-            # which is how the first version of this test passed whatever the route did.
-            crt = local_today_rollover(datetime.now(UTC)) - timedelta(days=400)
-            db.set_anki_state_cache("col_crt", str(int(crt.timestamp())))
-
-        old, new = _twin(tmp_path, seed)
-        ids = [old.get_collocation_id_by_guid(old.get_collocation(w).guid) for w in words]
-        assert build_live_load_balancer(new) is not None
-
-        _install(old, _lesson(" ".join(words)))
-        await _old_listen_in_place(dict.fromkeys(ids, "good"))
-        _install(new, _lesson(" ".join(words)))
-        await _grade({"card_grades": [_g(i, "good") for i in ids], "studied": True})
-
-        old_due = [_direction_row(old, i, REC)["due_at"] for i in ids]
-        assert [_direction_row(new, i, REC)["due_at"] for i in ids] == old_due
-        assert len(set(old_due)) > 1, "the eight grades must spread across the window, or nothing is tested"
-
-    async def test_c1_the_created_set_equals_the_old_routes_at_every_default(self, tmp_path):
-        def seed(db):
-            db.set_anki_state_cache("daily_new_cap", "3")
-            _card(db, "hus")
-            _review(db, "hus", due_in=4)
-
-        old, new = _twin(tmp_path, seed)
-        _install(old)
-        resp = await _post(LISTEN_URL, {"content_id": "lesson-1"})
-        assert resp.status_code == 200
-        _install(new)
         result = await _grade({})
 
-        created_old = [r["text"] for r in _rows(old, "collocations", "ORDER BY id")]
-        created_new = [r["text"] for r in _rows(new, "collocations", "ORDER BY id")]
-        assert created_new == created_old
+        created = [r["text"] for r in _rows(db, "collocations", "ORDER BY id")]
         # hus was created today, so it charges one of the three: two more are made.
-        assert len(created_new) == 3
+        assert len(created) == 3
         assert result["created"] == 2
 
 
@@ -1045,3 +866,95 @@ class TestContract:
         grade = schema["paths"]["/api/srs/content/{content_id}/grade"]["post"]
         for op in (plan, grade):
             assert "$ref" in op["responses"]["200"]["content"]["application/json"]["schema"]
+
+
+class TestExplicitGradesOnly:
+    """G4: a card the Save does not send is untouched (srs_grade's opening rule).
+
+    It retired the popup's polarity, where an absent row meant Good. Restored
+    from origin/main after the PR #512 review (F1), minus the retired
+    ``pending_listen_grades`` assertion; with the popup's rule put back into
+    ``grade_lesson`` both fail, and nothing else in the suite does.
+    """
+
+    async def test_g4_a_card_in_the_plan_that_is_not_sent_is_untouched(self, srs_db):
+        db = _install(srs_db)
+        _card(db, "hus")
+        _card(db, "bil")
+        hus = _review(db, "hus", due_in=0)
+        bil = _review(db, "bil", due_in=1)
+        assert {c["item_id"] for c in (await _plan())["cards"]} == {hus, bil}
+        bil_before = _direction_row(db, bil, REC)
+        await _grade({"card_grades": [_g(hus, "good")]})
+        assert _revlog(db, bil) == []
+        assert _direction_row(db, bil, REC) == bil_before
+
+    async def test_g4_a_save_with_no_grades_grades_nothing(self, srs_db):
+        db = _install(srs_db)
+        _card(db, "hus")
+        hus = _review(db, "hus", due_in=0)
+        before = _direction_row(db, hus, REC)
+        result = await _grade({"declined": [{"kind": "word", "key": w} for w in ("bil", "katt", "hund", "bok")]})
+        assert result["applied"] == 0
+        assert _revlog(db) == []
+        assert _direction_row(db, hus, REC) == before
+
+
+class TestOneBalancerPerSave:
+    """G7: each grade of a Save feeds the load balancer the next one reads.
+
+    Eight identical, Anki-linked cards graded Good in one Save all land inside
+    the same fuzz window, so where the first lands moves the later picks. The
+    oracle was the retired ``/listen``; since the PR #512 review (F2) it is the
+    same grades sent one at a time through ``POST .../feedback`` on a twin
+    database. Each of those calls rebuilds the balancer from the database, which
+    replays the session's TT grades (``get_load_balancer_session_replay``), so it
+    equals the shared one. Red with no balancer and with a per-grade copy of the
+    balancer built before the batch.
+    """
+
+    WORDS = [f"ord{i}" for i in range(8)]
+
+    def _seed(self, db):
+        from app.srs.anki_mirror.rollover import local_today_rollover
+
+        _install(db, _lesson(" ".join(self.WORDS)))
+        for i, w in enumerate(self.WORDS):
+            _card(db, w)
+            db.set_anki_ids(db.get_collocation(w).guid, 9000 + i, {REC: 90000 + i})
+            item = db.get_collocation(w)
+            db.update_direction(
+                item.guid,
+                REC,
+                DirectionState(
+                    direction=REC,
+                    state=SRSState.REVIEW,
+                    due_at=due_at_rollover_utc(anki_today()),
+                    last_review=datetime.now(UTC) - timedelta(days=30),
+                    stability=30.0,
+                    difficulty=5.0,
+                    reps=5,
+                    anki_card_id=90000 + i,
+                ),
+            )
+        db.set_anki_state_cache("load_balancer_enabled", "true")
+        crt = local_today_rollover(datetime.now(UTC)) - timedelta(days=400)
+        db.set_anki_state_cache("col_crt", str(int(crt.timestamp())))
+
+    async def test_g7_a_saves_batch_lands_as_the_same_grades_one_by_one(self, tmp_path):
+        from app.srs.anki_mirror.queue_stats import build_live_load_balancer
+
+        ref, new = SRSDatabase(str(tmp_path / "ref.db")), SRSDatabase(str(tmp_path / "new.db"))
+        self._seed(ref)
+        self._seed(new)
+        ids = [ref.get_collocation_id_by_guid(ref.get_collocation(w).guid) for w in self.WORDS]
+        assert build_live_load_balancer(new) is not None
+        _install(ref, _lesson(" ".join(self.WORDS)))
+        for i in ids:
+            r = await _post(f"/api/srs/items/{i}/direction/recognition/feedback", {"rating": "good"})
+            assert r.status_code == 200, r.text
+        _install(new, _lesson(" ".join(self.WORDS)))
+        await _grade({"card_grades": [_g(i, "good") for i in ids], "studied": True})
+        ref_due = [_direction_row(ref, i, REC)["due_at"] for i in ids]
+        assert len(set(ref_due)) > 1, "the eight grades must spread across the window, or nothing is tested"
+        assert [_direction_row(new, i, REC)["due_at"] for i in ids] == ref_due

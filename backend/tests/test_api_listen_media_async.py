@@ -1,4 +1,4 @@
-"""/listen must not fetch media on the request's critical path (tunatale-byw follow-up)."""
+"""The Grade save must not fetch media on the request's critical path (tunatale-byw follow-up)."""
 
 from __future__ import annotations
 
@@ -26,10 +26,10 @@ def _lesson() -> Lesson:
 
 class TestListenMediaIsOffTheCriticalPath:
     """A lesson's new words each cost a Pixabay round trip plus TTS, serially,
-    inside the POST /listen handler. That is the same shape that made peer-sync
+    inside the Grade save handler. That is the same shape that made peer-sync
     take 46-101s (tunatale-byw): an LLM/image/audio fetch per card, awaited while
     the user waits. tunatale-6xa moved the production-card fetches to a
-    BackgroundTask; this pins the same treatment for the /listen mint path.
+    BackgroundTask; this pins the same treatment for the save's mint path.
 
     THE ORACLE IS ORDERING, NOT PRESENCE. Media still gets created either way —
     Starlette runs background tasks inside the same ASGI cycle, so an
@@ -84,7 +84,7 @@ class TestListenMediaIsOffTheCriticalPath:
         monkeypatch.setattr(vocab_media_mod, "generate_vocab_media", _fake_vocab_media)
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.post("/api/srs/listen", json={"content_id": lesson_id})
+            resp = await client.post(f"/api/srs/content/{lesson_id}/grade", json={})
         assert resp.status_code == 200
         return seen
 
@@ -176,7 +176,7 @@ class TestListenMediaIsOffTheCriticalPath:
         monkeypatch.setattr(vocab_media_mod, "generate_vocab_media", _boom)
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.post("/api/srs/listen", json={"content_id": "lesson-async-3"})
+            resp = await client.post("/api/srs/content/lesson-async-3/grade", json={})
 
         # The request itself is unaffected — the failure happens after the response.
         assert resp.status_code == 200

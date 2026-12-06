@@ -26,9 +26,8 @@ freshly minted card has none, so kept rows would be replayed onto the new card a
 its first TT grade. They go to the capture file instead.
 
 ⚠️ Refuses (exit 2, nothing written on either side) on anything it was not built
-for: a line graded today, an unpushed grade or edit on either side, a staged
-listen grade, a note that is not a one-card Cloze note, rows sharing a note, a
-half-migrated line. Sync first, or wait for the 04:00 rollover.
+for: a line graded today, an unpushed grade or edit on either side, a note that
+is not a one-card Cloze note, rows sharing a note, a half-migrated line. Sync first, or wait for the 04:00 rollover.
 
 ⚠️ Runs against ``settings.tt_collection_path`` (TT's own mirror, which reaches
 AnkiWeb through peer-sync), NOT the desktop collection. A data-only change: graves
@@ -134,8 +133,6 @@ def _check_legacy_row(
         "SELECT 1 FROM tt_revlog WHERE collocation_id = ? AND id >= ? AND id < ?", (rid, start, end)
     ).fetchone():
         problems.append(f"{key}: graded today — run after the 04:00 rollover")
-    if tt_conn.execute("SELECT 1 FROM pending_listen_grades WHERE collocation_id = ?", (rid,)).fetchone():
-        problems.append(f"{key}: a staged listen grade — release it first")
     if note_id is None:
         problems.append(f"{key}: not linked to any note")
         return rp, problems

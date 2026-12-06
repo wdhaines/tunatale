@@ -85,9 +85,9 @@ test("review: a drill card shows its step and cue, then its answer", async ({ pa
   expect(imp.ok(), await imp.text()).toBe(true);
   const { id: lessonId } = await imp.json();
 
-  // The listen mints the lesson's card list.
-  const listen = await request.post(`${BACKEND}/api/srs/listen`, {
-    data: { content_id: lessonId },
+  // The Grade Save mints the lesson's card list (as the retired listen did).
+  const listen = await request.post(`${BACKEND}/api/srs/content/${lessonId}/grade`, {
+    data: {},
   });
   expect(listen.ok(), await listen.text()).toBe(true);
 
@@ -382,8 +382,8 @@ async function importExercises(
   });
   expect(imp.ok(), await imp.text()).toBe(true);
   const { id: lessonId } = await imp.json();
-  const listen = await request.post(`${BACKEND}/api/srs/listen`, {
-    data: { content_id: lessonId },
+  const listen = await request.post(`${BACKEND}/api/srs/content/${lessonId}/grade`, {
+    data: {},
   });
   expect(listen.ok(), await listen.text()).toBe(true);
 

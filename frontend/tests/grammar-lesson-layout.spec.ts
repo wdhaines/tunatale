@@ -96,7 +96,6 @@ const CONTRAST_ITEM = {
     ],
   },
   direction: "production",
-  pending_rating: null,
 };
 
 let seededCurriculumId: string | null = null;
@@ -305,80 +304,6 @@ for (const [name, width, height] of [
       expect(cells).toHaveLength(3);
       expect(cells[2].right).toBeLessThanOrEqual(width);
       for (const cell of cells) expect(cell.wordRight).toBeLessThanOrEqual(cell.right + 0.5);
-    }
-    expect(await overflowX(page)).toBe(0);
-  });
-
-  test(`the listen preview's affix cards on ${name}: columns line up and every control is on the screen`, async ({
-    page,
-    request,
-  }) => {
-    test.skip(!(await backendAvailable(request)), "Backend not available");
-    await page.setViewportSize({ width, height });
-    // No auto-commit: the modal has to stay open to be measured.
-    await page.addInitScript(() => localStorage.setItem("listenCountdown", "off"));
-    await stubGrammar(page);
-    await page.route("**/api/srs/content/*/listen-preview", (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ candidates: [], affix_cards: AFFIX_CARDS }),
-      }),
-    );
-    await page.goto(`/c/${await curriculumId(request)}`);
-    await page.getByTestId("day-1").click();
-    await page.getByRole("button", { name: "Mark as Listened" }).click();
-
-    const group = page.locator(".affix-group");
-    await expect(group.locator(".candidate.affix")).toHaveCount(4);
-
-    // Every rect in ONE evaluate: reading them a box per await races content
-    // that is still arriving.
-    const measured = await group.evaluate((el) => {
-      const left = (node: Element) => node.getBoundingClientRect().left;
-      const modal = el.closest(".modal")!.getBoundingClientRect();
-      const head = el.querySelectorAll(".list-head span");
-      return {
-        modal: { left: modal.left, right: modal.right },
-        headDue: left(head[1]),
-        headAdd: left(head[2]),
-        rows: [...el.querySelectorAll(".candidate.affix")].map((row) => {
-          const text = row.querySelector(".text")!.getBoundingClientRect();
-          const control = row.querySelector(".grade")!.getBoundingClientRect();
-          const buttons = [...row.querySelectorAll(".grade button")].map((button) => {
-            const b = button.getBoundingClientRect();
-            return { left: b.left, right: b.right, clipped: button.scrollWidth > button.clientWidth };
-          });
-          return {
-            row: row.getBoundingClientRect().right,
-            textLeft: text.left,
-            textRight: text.right,
-            due: left(row.querySelector(".day-cell")!),
-            control: { left: control.left, right: control.right },
-            buttons,
-          };
-        }),
-      };
-    });
-
-    for (const row of measured.rows) {
-      // The word and its control are inside the modal, and no label is cut off.
-      expect(row.textLeft).toBeGreaterThanOrEqual(measured.modal.left);
-      expect(row.textRight).toBeLessThanOrEqual(row.row + 0.5);
-      expect(row.control.right).toBeLessThanOrEqual(measured.modal.right);
-      expect(row.buttons).toHaveLength(2);
-      for (const button of row.buttons) {
-        expect(button.clipped).toBe(false);
-        expect(button.right).toBeLessThanOrEqual(row.control.right + 0.5);
-      }
-    }
-    // Where the columns sit side by side (the wide arm of the row grid), each
-    // cell starts on its header's left edge. Narrower, the control drops to
-    // its own line and only the Due column has a header to answer to.
-    const sideBySide = measured.rows.every((row) => row.control.left >= row.textRight - 0.5);
-    for (const row of measured.rows) {
-      expect(Math.abs(row.due - measured.headDue)).toBeLessThanOrEqual(0.5);
-      if (sideBySide) expect(Math.abs(row.control.left - measured.headAdd)).toBeLessThanOrEqual(0.5);
     }
     expect(await overflowX(page)).toBe(0);
   });

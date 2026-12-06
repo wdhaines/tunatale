@@ -450,13 +450,12 @@ it; verify it is still firing, then look for new edge cases.
     `anki_state_cache['daily_review_cap']` and `count_reviews_completed_today`. The
     daily unbury sweep fires on every relevant request — check
     `COUNT(*) WHERE state='buried'` against the siblings of today's grades.
-  - **There is no pending-grade exclusion** (Layer 81 is retired). A staged card
-    in `pending_listen_grades` that is due is counted and served exactly as Anki
-    does it, and grading it in the main flow applies a real grade and releases the
-    staging (`drill_feedback` clears the row unconditionally). A staged card also
-    charges the review budget. If a badge gap tempts you to add a pending clause,
-    don't — read Layer 81 in `docs/anki-parity-layers.md` and
-    `test_pending_grade_inclusion.py`, which pins the current contract.
+  - **There is no pending-grade exclusion** (Layer 81 is retired). Every due card
+    is counted and served exactly as Anki does it, and charges the review budget.
+    The staged listen grades Layer 81 once held out of the badge retired with Mark
+    as Listened (tunatale-5i1p.16; migration v57 dropped `pending_listen_grades`).
+    If a badge gap tempts you to add a TT-only clause, don't — read Layer 81 in
+    `docs/anki-parity-layers.md` first.
 
 **Queue head wrong (review state):**
 - **Check first:** divergence #3 (asymmetric rebuild cadence) if the heads have

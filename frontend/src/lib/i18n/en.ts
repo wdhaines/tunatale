@@ -185,63 +185,6 @@ export const en = {
   "imageEditModal.pixabayUnavailable": "Pixabay unavailable — try again shortly",
   "imageEditModal.fetchFailed": "Failed to fetch candidates",
 
-  // ListenPreviewModal.svelte
-  "listenPreview.ariaListenPreview": "Listen preview",
-  "listenPreview.title": "Words in this lesson",
-  "listenPreview.loading": "Loading...",
-  "listenPreview.autoGrading": "Grade All — auto-grading in {countdown} seconds",
-  "listenPreview.gradeAll": "Grade All",
-  "listenPreview.skipAll": "Skip All",
-  "listenPreview.noNewWords": "No new words to add.",
-  "listenPreview.new": "new",
-  "listenPreview.learning": "learning",
-  "listenPreview.today": "today",
-  "listenPreview.now": "now",
-  "listenPreview.later": "later",
-  "listenPreview.wellRecognized": "well recognized",
-  "listenPreview.proposedGradeFor": "Proposed grade for {text}",
-  "listenPreview.skip": "Skip",
-  "listenPreview.forText": "{label} for {text}",
-  "listenPreview.forTextAutoGraded": "{label} for {text} — auto-graded, tap to confirm",
-  "listenPreview.keyPhrase": "key phrase",
-  "listenPreview.revealGlossFor": "Reveal gloss for {text}",
-  "listenPreview.noGloss": "No gloss available",
-  "listenPreview.pastLimit": "+{count} past today's limit",
-  "listenPreview.colWord": "Word",
-  "listenPreview.colDue": "Due",
-  "listenPreview.colProposedGrade": "Proposed grade",
-  "listenPreview.wordsForSubsequent": { other: "{count} words for subsequent listens" },
-  "listenPreview.affixCards": "Affix cards",
-  "listenPreview.affixNewCards": { one: "{count} new card", other: "{count} new cards" },
-  "listenPreview.affixBeside": "{english} · beside {model}",
-  "listenPreview.colCardAsksFor": "Card asks for",
-  "listenPreview.colAdd": "Add to deck",
-  "listenPreview.add": "Add",
-  "listenPreview.addOrSkipFor": "Add or skip the card for {text}",
-  "listenPreview.addFor": "Add the card for {text}",
-  "listenPreview.skipFor": "Skip the card for {text}",
-  "listenPreview.learningWord": {
-    one: "{count} learning word",
-    other: "{count} learning words",
-  },
-  "listenPreview.wellRecognizedWord": {
-    one: "{count} well recognized word",
-    other: "{count} well recognized words",
-  },
-  "listenPreview.productionNotPractised":
-    "recognition solid — production is practised in the review queue",
-  "listenPreview.cancel": "Cancel",
-  "listenPreview.syncing": "Syncing...",
-  "listenPreview.markListened": "Mark as listened",
-  "listenPreview.markNListened": "Mark {count} as listened",
-  "listenPreview.ignore": "Ignore",
-  "listenPreview.ignoreFor": "Ignore {text}",
-  "listenPreview.ignoreError": "Couldn't ignore “{text}” — try again",
-  "listenPreview.ignored": "Ignored “{text}”",
-  "listenPreview.undo": "Undo",
-  "listenPreview.undoFor": "Undo ignore of {text}",
-  "listenPreview.undoError": "Couldn't undo ignore of “{text}” — try again",
-
   // ClozeSentenceModal.svelte
   "clozeModal.ariaDialog": "Cloze sentence",
   "clozeModal.title": "Cloze sentence — {text}",
@@ -496,13 +439,6 @@ export const en = {
   "settings.themeSystem": "System",
   "settings.themeLight": "Light",
   "settings.themeDark": "Dark",
-  "settings.listenPreview": "Listen preview",
-  "settings.listenPreviewDesc": "Auto-mark countdown before committing the preview.",
-  "settings.autoMarkAriaLabel": "Auto-mark countdown",
-  "settings.countdownOff": "Off",
-  "settings.countdown10s": "10s",
-  "settings.countdown30s": "30s",
-  "settings.countdown60s": "60s",
   "settings.downloads": "Downloads",
   "settings.downloadsDesc": "Cache lessons on wifi so they replay offline for free.",
   "settings.autoDownload": "Auto-download on wifi: ",
@@ -558,28 +494,16 @@ export const en = {
   "home.allReviewSessions": "All review sessions",
 
   // review/+page.svelte
-  "review.confirmCommitGrades": {
-    one: "Commit {count} provisional grade?",
-    other: "Commit {count} provisional grades?",
-  },
-  "review.checkYourWork": "Check your work",
   "review.pageTitle": "Review",
   "review.fsrsDefaults": " · FSRS: defaults",
   "review.loading": "Loading…",
   "review.doneForToday": "Done for today",
   "review.reviewedCount": "Reviewed: {count}",
-  "review.backToLesson": "Back to lesson",
   "review.home": "Home",
   "review.recognition": "Recognition",
   "review.production": "Production",
   "review.openInCardsTitle": "Open this card in the Cards viewer (new tab)",
   "review.cardDetails": "Card details ↗",
-  "review.preGradedCount": {
-    one: "{count} word pre-graded by your listen",
-    other: "{count} words pre-graded by your listen",
-  },
-  "review.accepting": "Accepting…",
-  "review.acceptAll": "Accept all",
 
   // routes/+layout.svelte
   "layout.navReview": "Review",
@@ -861,20 +785,6 @@ export const en = {
 
   // AudioDownloads.svelte
   "audioDownloads.downloadAll": "Download All Sections",
-
-  // ListenActions.svelte
-  "listenActions.markListened": "Mark as Listened",
-  "listenActions.checkWork": {
-    one: "Check your work — review {count} word",
-    other: "Check your work — review {count} words",
-  },
-  "listenActions.created": {
-    one: "{count} new word added",
-    other: "{count} new words added",
-  },
-  "listenActions.graded": "{count} graded",
-  "listenActions.readyToCheck": "{count} ready to check",
-  "listenActions.remaining": "· {count} remaining — listen again to add more",
 
   // LlmActivityLog.svelte and stores/llmActivity.svelte.ts
   "llmActivity.pipelineLine": "[pipeline] day {day}: {state} — {message}",

@@ -14,7 +14,7 @@ from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
 
 
 class TestListenClozeIntegration:
-    """Phase F: /listen as recognition-exposure event (Layer 1 redesign)."""
+    """Phase F: the Grade save as the recognition-exposure event (Layer 1 redesign)."""
 
     async def _setup_lesson(
         self,
@@ -49,30 +49,12 @@ class TestListenClozeIntegration:
         app.state.content_store = store
         return db
 
-    async def test_listen_response_keys_match_model(self):
-        """Key-set oracle for POST /api/srs/listen.
-
-        Written against the UNFILTERED handler output before `response_model=`
-        went on the route, so it fails if the model drops a live key. The
-        literal is the independent oracle; `set(json) == set(model_fields)`
-        alone would be circular once the flip is in.
-        """
-        from app.api.models import ListenResponse
-
-        await self._setup_lesson()
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert response.status_code == 200
-        expected = {"status", "staged", "applied", "created", "remaining_candidates", "listen_count"}
-        assert set(response.json().keys()) == expected
-        assert set(ListenResponse.model_fields) == expected
-
-    async def test_listen_creates_cloze_card_when_enabled(self):
+    async def test_save_creates_cloze_card_when_enabled(self):
         """Created cloze rows have state='new', reps=0, introduced_at IS NULL."""
 
         db = await self._setup_lesson()
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert response.status_code == 200
 
         item_kje = db.get_collocation_by_lemma("kje")
@@ -88,8 +70,8 @@ class TestListenClozeIntegration:
         assert item_je.syntactic_unit.card_type == "cloze"
         assert item_je.syntactic_unit.source_sentence == "Kje {{c1::je}} banka?"
 
-    async def test_listen_creates_no_cloze_for_biti_surface(self, monkeypatch):
-        """A biti surface (lemma "biti") is clozes-only — no base cloze created by /listen.
+    async def test_save_creates_no_cloze_for_biti_surface(self, monkeypatch):
+        """A biti surface (lemma "biti") is clozes-only — no base cloze created by the save.
         biti's per-person conjugation clozes are created by click, not auto.
         Regression: Phase 2b surface-blanking test now reflects the special-case."""
         import app.api.srs as srs_mod
@@ -101,7 +83,7 @@ class TestListenClozeIntegration:
 
         db = await self._setup_lesson(phrase_text="Sem doma.")
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert response.status_code == 200
 
         # No base cloze should be created for biti
@@ -115,9 +97,9 @@ class TestListenClozeIntegration:
             rows = conn.execute("SELECT * FROM collocations WHERE lemma = 'biti'").fetchall()
         assert len(rows) == 0
 
-    async def test_listen_skips_biti_via_pos_aux(self, monkeypatch):
+    async def test_save_skips_biti_via_pos_aux(self, monkeypatch):
         """A biti surface (ste → classla AUX) is a clozes-only verb — no base cloze
-        created by /listen. Without an analyzer 'ste' would fall through to
+        created by the save. Without an analyzer 'ste' would fall through to
         standalone vocab, but even with POS detection biti is skipped."""
         import app.api.srs as srs_mod
         from tests._helpers.lemmatizer import StubLemmatizer
@@ -129,7 +111,7 @@ class TestListenClozeIntegration:
 
         db = await self._setup_lesson(phrase_text="Zdravo kje ste")
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert response.status_code == 200
 
         # No base cloze for biti
@@ -141,7 +123,7 @@ class TestListenClozeIntegration:
         assert item_kje is not None
         assert item_kje.syntactic_unit.card_type == "cloze"
 
-    async def test_listen_creates_no_base_cloze_for_biti(self, monkeypatch):
+    async def test_save_creates_no_base_cloze_for_biti(self, monkeypatch):
         """A lesson with biti surfaces creates NO base cloze — only click-triggered
         conjugation clozes. Regression for the biti clozes-only special case."""
         import app.api.srs as srs_mod
@@ -158,7 +140,7 @@ class TestListenClozeIntegration:
 
         db = await self._setup_lesson(phrase_text="Sem doma, kje ste")
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert response.status_code == 200
 
         # biti should have NO base cloze (card_type='cloze', lemma='biti', empty disambig)
@@ -173,7 +155,7 @@ class TestListenClozeIntegration:
             kje_row = conn.execute("SELECT * FROM collocations WHERE lemma = 'kje'").fetchone()
         assert kje_row is not None
 
-    async def test_listen_cloze_audio_uses_surface_not_lemma(self, monkeypatch):
+    async def test_save_cloze_audio_uses_surface_not_lemma(self, monkeypatch):
         """The answer-word audio for a plain cloze is synthesized from the surface
         that was blanked, not the dictionary lemma. Uses a non-biti function word
         (biti is clozes-only and no longer creates a base cloze)."""
@@ -187,14 +169,14 @@ class TestListenClozeIntegration:
 
         await self._setup_lesson(phrase_text="Kje je banka?")
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            resp = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert resp.status_code == 200
 
         # Cloze for kje — audio uses the surface that appears in the sentence
         words = [call.args[3] for call in audio_mock.await_args_list]
         assert "Kje" in words
 
-    async def test_listen_existing_cloze_surface_keyed(self, monkeypatch):
+    async def test_save_existing_cloze_surface_keyed(self, monkeypatch):
         """A cloze card keyed by surface (not lemma) is found via the surface
         fallback and does not crash on re-query — the id is carried from the
         initial lookup rather than re-queried by lemma."""
@@ -226,7 +208,7 @@ class TestListenClozeIntegration:
         assert pre_id is not None
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert response.status_code == 200
 
         # No new card was created for the dictionary lemma (surface-keyed one was reused)
@@ -237,12 +219,12 @@ class TestListenClozeIntegration:
         call_ids = [call.args[1] for call in audio_mock.await_args_list]
         assert pre_id in call_ids
 
-    async def test_listen_creates_vocab_for_unknown_content_word(self):
+    async def test_save_creates_vocab_for_unknown_content_word(self):
         """Unknown content-word lemma → vocab row, state='new', both directions present."""
 
         db = await self._setup_lesson()
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert response.status_code == 200
 
         item = db.get_collocation_by_lemma("banka")
@@ -253,104 +235,8 @@ class TestListenClozeIntegration:
         assert item.directions[Direction.RECOGNITION].state == SRSState.NEW
         assert item.directions[Direction.RECOGNITION].reps == 0
 
-    async def test_listen_stages_recognition_when_learning(self):
-        """Pre-existing vocab with recognition state=LEARNING → stage, don't grade, production unchanged.
-
-        The learning row is opted in explicitly (F-5, 2026-08-04): a listen no
-        longer auto-stages a mid-acquisition card. The opt-in is incidental to
-        what this test is about — that staging does not GRADE, and that it
-        never touches the production direction.
-        """
-
-        db = await self._setup_lesson()
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-
-        # Force banka's recognition to LEARNING
-        banka = db.get_collocation_by_lemma("banka")
-        assert banka is not None
-        rec = banka.directions[Direction.RECOGNITION]
-        rec.state = SRSState.LEARNING
-        rec.reps = 1
-        db.update_collocation(banka)
-
-        rec_before = rec.reps
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post(
-                "/api/srs/listen",
-                json={
-                    "content_id": "lesson-1",
-                    "word_ratings": {str(db.get_collocation_id_by_guid(banka.guid)): "good"},
-                },
-            )
-        assert response.status_code == 200
-        data = response.json()
-
-        banka = db.get_collocation_by_lemma("banka")
-        rec = banka.directions[Direction.RECOGNITION]
-        assert rec.reps == rec_before  # reps unchanged — staging does not grade
-        assert data["staged"] == 1
-
-        prod = banka.directions.get(Direction.PRODUCTION)
-        if prod:
-            assert prod.reps == 0  # production never staged
-
-    async def test_listen_stages_recognition_when_review_first_time_today(self):
-        """Pre-existing vocab with rec state=REVIEW, last_review 2 days ago → stage, not grade."""
-        from datetime import timedelta
-
-        db = await self._setup_lesson()
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-
-        from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
-
-        banka = db.get_collocation_by_lemma("banka")
-        assert banka is not None
-        rec = banka.directions[Direction.RECOGNITION]
-        rec.state = SRSState.REVIEW
-        rec.last_review = datetime.now(UTC) - timedelta(days=2)
-        # Explicit due-today seed — the add_collocation default is a
-        # date.today() site (item #11) that flips this to "ahead" in the UTC
-        # [midnight, 4 AM) window. See the kp twin below for the full story.
-        rec.due_at = due_at_rollover_utc(anki_today())
-        rec.reps = 5
-        db.update_collocation(banka)
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert response.status_code == 200
-        data = response.json()
-
-        banka = db.get_collocation_by_lemma("banka")
-        assert banka.directions[Direction.RECOGNITION].reps == 5  # unchanged
-        assert data["staged"] == 1
-
-    async def test_listen_skips_recognition_when_review_already_today(self):
-        """Pre-existing vocab with rec state=REVIEW, last_review today → no grade."""
-
-        db = await self._setup_lesson()
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-
-        banka = db.get_collocation_by_lemma("banka")
-        assert banka is not None
-        rec = banka.directions[Direction.RECOGNITION]
-        rec.state = SRSState.REVIEW
-        rec.last_review = datetime.now(UTC)
-        rec.reps = 5
-        db.update_collocation(banka)
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert response.status_code == 200
-
-        banka = db.get_collocation_by_lemma("banka")
-        assert banka.directions[Direction.RECOGNITION].reps == 5  # unchanged
-
-    async def test_listen_creates_no_morphology_clozes_after_phase_4b(self):
-        """Phase 4b: /listen on a lesson with inflected A1 surfaces creates zero morphology clozes."""
+    async def test_save_creates_no_morphology_clozes_after_phase_4b(self):
+        """Phase 4b: the save on a lesson with inflected A1 surfaces creates zero morphology clozes."""
         from app.srs.database import SRSDatabase
         from app.storage.store import ContentStore
 
@@ -388,87 +274,16 @@ class TestListenClozeIntegration:
         app.state.content_store = store
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "phase-4b-1"})
+            response = await client.post("/api/srs/content/phase-4b-1/grade", json={})
         assert response.status_code == 200
 
         with db._get_conn() as conn:
             rows = conn.execute(
                 "SELECT COUNT(*) AS cnt FROM collocations WHERE card_type = 'cloze' AND disambig_key LIKE 'morph:%'",
             ).fetchall()
-        assert rows[0]["cnt"] == 0, "Phase 4b: /listen should create zero morphology clozes"
+        assert rows[0]["cnt"] == 0, "Phase 4b: the save should create zero morphology clozes"
 
-    async def test_listen_never_grades_production(self):
-        """Pre-existing vocab with production state=LEARNING → /listen does not touch production."""
-
-        db = await self._setup_lesson()
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-
-        banka = db.get_collocation_by_lemma("banka")
-        assert banka is not None
-        if Direction.PRODUCTION in banka.directions:
-            prod = banka.directions[Direction.PRODUCTION]
-            prod.state = SRSState.LEARNING
-            prod.reps = 3
-            db.update_collocation(banka)  # saves RECOGNITION, not production
-
-            # Directly update production in DB
-            db.update_direction(banka.guid, Direction.PRODUCTION, prod)
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert response.status_code == 200
-
-        banka = db.get_collocation_by_lemma("banka")
-        prod = banka.directions.get(Direction.PRODUCTION)
-        if prod:
-            assert prod.reps == 3  # unchanged
-            assert prod.state == SRSState.LEARNING  # unchanged
-
-    async def test_listen_never_grades_cloze(self):
-        """Pre-existing cloze row → /listen never grades it."""
-
-        db = await self._setup_lesson()
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-
-        kje = db.get_collocation_by_lemma("kje")
-        assert kje is not None
-        assert kje.syntactic_unit.card_type == "cloze"
-        prod = kje.directions[Direction.PRODUCTION]
-        prod.state = SRSState.LEARNING
-        prod.reps = 1
-        db.update_direction(kje.guid, Direction.PRODUCTION, prod)
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert response.status_code == 200
-
-        kje = db.get_collocation_by_lemma("kje")
-        prod = kje.directions[Direction.PRODUCTION]
-        assert prod.reps == 1  # unchanged
-        assert prod.state == SRSState.LEARNING  # unchanged
-
-    async def test_listen_skips_existing_new_state(self):
-        """Pre-existing vocab, recognition state=NEW → no grade."""
-
-        db = await self._setup_lesson()
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-
-        banka = db.get_collocation_by_lemma("banka")
-        assert banka is not None
-        # Already state=NEW after creation
-        rec_reps_before = banka.directions[Direction.RECOGNITION].reps
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert response.status_code == 200
-
-        banka = db.get_collocation_by_lemma("banka")
-        assert banka.directions[Direction.RECOGNITION].reps == rec_reps_before
-
-    async def test_listen_skips_cloze_and_non_slovene_content_still_created(self):
+    async def test_save_skips_cloze_and_non_slovene_content_still_created(self):
         """Non-Slovene lesson: content words created as vocab (no en function-word list)."""
 
         db = await self._setup_lesson(
@@ -476,7 +291,7 @@ class TestListenClozeIntegration:
             language_code="en",
         )
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert response.status_code == 200
 
         # English words are all "content" (no function-word list for en) → created as vocab
@@ -490,11 +305,11 @@ class TestListenClozeIntegration:
             for lemma in ("where", "is", "the", "bank")
         )
 
-    async def test_listen_cloze_returns_card_type_and_source_sentence_via_api(self):
+    async def test_save_cloze_returns_card_type_and_source_sentence_via_api(self):
         """Cloze items expose card_type and source_sentence via the items API."""
         await self._setup_lesson()
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            await client.post("/api/srs/content/lesson-1/grade", json={})
 
             response = await client.get("/api/srs/items", params={"limit": 50})
         assert response.status_code == 200
@@ -509,12 +324,12 @@ class TestListenClozeIntegration:
         assert banka is not None
         assert banka["card_type"] == "vocab"
 
-    async def test_listen_cloze_response_state_reflects_production_direction(self):
+    async def test_save_cloze_response_state_reflects_production_direction(self):
         """`_item_to_dict` for cloze items reads state from PRODUCTION."""
 
         db = await self._setup_lesson()
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            await client.post("/api/srs/content/lesson-1/grade", json={})
 
             item = db.get_collocation_by_lemma("kje")
             assert item is not None
@@ -529,7 +344,7 @@ class TestListenClozeIntegration:
         assert kje["state"] == "learning"
         assert kje["reps"] == 2
 
-    async def test_listen_no_longer_creates_key_phrase_cards(self):
+    async def test_save_no_longer_creates_key_phrase_cards(self):
         """Untracked key phrases are not created; only lemma cards are created."""
         from app.storage.store import ContentStore
 
@@ -544,7 +359,7 @@ class TestListenClozeIntegration:
         store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert response.status_code == 200
 
         assert db.get_collocation("dober dan") is None
@@ -557,166 +372,7 @@ class TestListenClozeIntegration:
 
     # ── Key-phrase auto-grade tests ──────────────────────────────────────
 
-    async def test_listen_stages_key_phrase_when_recognition_learning(self):
-        """Pre-existing KP with rec state=LEARNING → stage, production untouched.
-
-        Opted in via kp_ratings (F-5): the KP loop defers a learning row by
-        default, exactly like the word loop. What this test pins is that the
-        KP staging path does not grade.
-        """
-        from app.models.syntactic_unit import SyntacticUnit
-        from app.storage.store import ContentStore
-
-        db = await self._setup_lesson()
-        store: ContentStore = app.state.content_store
-        lesson = store.get_lesson("lesson-1")
-        lesson.key_phrases = [KeyPhraseInfo(phrase="dober dan", translation="good day")]
-        store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
-
-        unit = SyntacticUnit(text="dober dan", translation="good day", word_count=2, difficulty=1, source="test")
-        db.add_collocation(unit, language_code="sl")
-        item = db.get_collocation("dober dan")
-        assert item is not None
-        rec = item.directions[Direction.RECOGNITION]
-        rec.state = SRSState.LEARNING
-        rec.reps = 1
-        db.update_collocation(item)
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post(
-                "/api/srs/listen",
-                json={"content_id": "lesson-1", "kp_ratings": {"dober dan": "good"}},
-            )
-        assert response.status_code == 200
-        data = response.json()
-
-        item = db.get_collocation("dober dan")
-        rec = item.directions[Direction.RECOGNITION]
-        assert rec.reps == 1  # unchanged
-        assert data["staged"] == 1
-
-    async def test_listen_stages_key_phrase_when_review_first_time_today(self):
-        """Pre-existing KP with rec state=REVIEW, last_review 2 days ago → stage, not grade."""
-        from datetime import timedelta
-
-        from app.models.syntactic_unit import SyntacticUnit
-        from app.storage.store import ContentStore
-
-        db = await self._setup_lesson()
-        store: ContentStore = app.state.content_store
-        lesson = store.get_lesson("lesson-1")
-        lesson.key_phrases = [KeyPhraseInfo(phrase="dober dan", translation="good day")]
-        store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
-
-        from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
-
-        unit = SyntacticUnit(text="dober dan", translation="good day", word_count=2, difficulty=1, source="test")
-        db.add_collocation(unit, language_code="sl")
-        item = db.get_collocation("dober dan")
-        assert item is not None
-        rec = item.directions[Direction.RECOGNITION]
-        rec.state = SRSState.REVIEW
-        rec.last_review = datetime.now(UTC) - timedelta(days=2)
-        # Explicit due-today convention seed: add_collocation's DEFAULT due_at
-        # uses date.today() (item-#11 site), which lands "tomorrow" in the UTC
-        # [midnight, 4 AM) window — the kp would then classify "ahead", not
-        # "due", so this test would silently stop covering the "due" kp arm
-        # (the pre-staging twin of this bug went uncovered on the 02:17 UTC CI
-        # run, 2026-07-19).
-        rec.due_at = due_at_rollover_utc(anki_today())
-        rec.reps = 5
-        db.update_collocation(item)
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert response.status_code == 200
-        data = response.json()
-
-        item = db.get_collocation("dober dan")
-        assert item.directions[Direction.RECOGNITION].reps == 5  # unchanged
-        assert data["staged"] == 1
-
-    async def test_listen_skips_key_phrase_when_review_already_today(self):
-        """Pre-existing KP with rec state=REVIEW, last_review today → no grade."""
-
-        from app.models.syntactic_unit import SyntacticUnit
-        from app.storage.store import ContentStore
-
-        db = await self._setup_lesson()
-        store: ContentStore = app.state.content_store
-        lesson = store.get_lesson("lesson-1")
-        lesson.key_phrases = [KeyPhraseInfo(phrase="dober dan", translation="good day")]
-        store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
-
-        unit = SyntacticUnit(text="dober dan", translation="good day", word_count=2, difficulty=1, source="test")
-        db.add_collocation(unit, language_code="sl")
-        item = db.get_collocation("dober dan")
-        assert item is not None
-        rec = item.directions[Direction.RECOGNITION]
-        rec.state = SRSState.REVIEW
-        rec.last_review = datetime.now(UTC)
-        rec.reps = 5
-        db.update_collocation(item)
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert response.status_code == 200
-
-        item = db.get_collocation("dober dan")
-        assert item.directions[Direction.RECOGNITION].reps == 5  # unchanged
-
-    async def test_listen_skips_key_phrase_when_recognition_new(self):
-        """Pre-existing KP with rec state=NEW → no grade."""
-        from app.models.syntactic_unit import SyntacticUnit
-        from app.storage.store import ContentStore
-
-        db = await self._setup_lesson()
-        store: ContentStore = app.state.content_store
-        lesson = store.get_lesson("lesson-1")
-        lesson.key_phrases = [KeyPhraseInfo(phrase="dober dan", translation="good day")]
-        store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
-
-        unit = SyntacticUnit(text="dober dan", translation="good day", word_count=2, difficulty=1, source="test")
-        db.add_collocation(unit, language_code="sl")
-        item = db.get_collocation("dober dan")
-        assert item is not None
-        rec_reps_before = item.directions[Direction.RECOGNITION].reps
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert response.status_code == 200
-
-        item = db.get_collocation("dober dan")
-        assert item.directions[Direction.RECOGNITION].reps == rec_reps_before  # unchanged
-
-    async def test_listen_skips_key_phrase_when_recognition_known(self):
-        """Pre-existing KP with rec state=KNOWN → no grade."""
-        from app.models.syntactic_unit import SyntacticUnit
-        from app.storage.store import ContentStore
-
-        db = await self._setup_lesson()
-        store: ContentStore = app.state.content_store
-        lesson = store.get_lesson("lesson-1")
-        lesson.key_phrases = [KeyPhraseInfo(phrase="dober dan", translation="good day")]
-        store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
-
-        unit = SyntacticUnit(text="dober dan", translation="good day", word_count=2, difficulty=1, source="test")
-        db.add_collocation(unit, language_code="sl")
-        item = db.get_collocation("dober dan")
-        assert item is not None
-        rec = item.directions[Direction.RECOGNITION]
-        rec.state = SRSState.KNOWN
-        rec.reps = 3
-        db.update_collocation(item)
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert response.status_code == 200
-
-        item = db.get_collocation("dober dan")
-        assert item.directions[Direction.RECOGNITION].reps == 3  # unchanged
-
-    async def test_listen_creates_cloze_with_sentence_translation_from_metadata(self):
+    async def test_save_creates_cloze_with_sentence_translation_from_metadata(self):
         """New cloze uses sentence_translations from lesson.generation_metadata."""
         from app.storage.store import ContentStore
 
@@ -727,14 +383,14 @@ class TestListenClozeIntegration:
         store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            await client.post("/api/srs/content/lesson-1/grade", json={})
 
         item_kje = db.get_collocation_by_lemma("kje")
         assert item_kje is not None
         assert item_kje.syntactic_unit.source_sentence_translation == "Where is the bank?"
 
-    async def test_listen_creates_cloze_with_sentence_translation_from_translated_section(self):
-        """When metadata is missing, /listen falls back to deriving from TRANSLATED section."""
+    async def test_save_creates_cloze_with_sentence_translation_from_translated_section(self):
+        """When metadata is missing, the save falls back to deriving from TRANSLATED section."""
         from app.storage.store import ContentStore
 
         db = await self._setup_lesson()
@@ -754,19 +410,19 @@ class TestListenClozeIntegration:
         store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            await client.post("/api/srs/content/lesson-1/grade", json={})
 
         item_kje = db.get_collocation_by_lemma("kje")
         assert item_kje is not None
         assert item_kje.syntactic_unit.source_sentence_translation == "Where is the bank?"
 
-    async def test_listen_backfills_existing_cloze_sentence_translation(self):
+    async def test_save_backfills_existing_cloze_sentence_translation(self):
         """Existing cloze with empty sentence_translation gets populated and marked dirty."""
         from app.storage.store import ContentStore
 
         db = await self._setup_lesson()
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            await client.post("/api/srs/content/lesson-1/grade", json={})
 
         item_kje = db.get_collocation_by_lemma("kje")
         assert item_kje is not None
@@ -777,14 +433,14 @@ class TestListenClozeIntegration:
             conn.execute("UPDATE collocations SET anki_note_id = 9999 WHERE guid = ?", (item_kje.guid,))
             conn.commit()
 
-        # Re-load lesson with TRANSLATED section so /listen has source data
+        # Re-load lesson with TRANSLATED section so the save has source data
         store: ContentStore = app.state.content_store
         lesson = store.get_lesson("lesson-1")
         lesson.generation_metadata = {"sentence_translations": {"Kje je banka?": "Where is the bank?"}}
         store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={"studied": True})
         assert response.status_code == 200
 
         item_kje = db.get_collocation_by_lemma("kje")
@@ -798,7 +454,7 @@ class TestListenClozeIntegration:
         sentence, already in Anki (so a backfill marks it dirty for push)."""
         db = await self._setup_lesson()
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            await client.post("/api/srs/content/lesson-1/grade", json={})
         item = db.get_collocation_by_lemma("kje")
         assert item.syntactic_unit.card_type == "cloze"
         with db._get_conn() as conn:
@@ -810,13 +466,13 @@ class TestListenClozeIntegration:
             conn.commit()
         return db, item.guid
 
-    async def test_listen_never_backfills_a_cloze_with_another_sentences_translation(self):
+    async def test_save_never_backfills_a_cloze_with_another_sentences_translation(self):
         """The cloze's own sentence is not in this lesson → its translation stays empty.
 
         Regression (tunatale-u8nz.19, 2026-09-26): the backfill looked up the
         translation of the lesson's FIRST sentence containing the lemma. For a
         cloze on a frequent word (`sa`, `ang`, `mga` in Cebuano) that is almost
-        never the cloze's own sentence, so every listen stamped an unrelated
+        never the cloze's own sentence, so every save stamped an unrelated
         English line onto the card and marked it dirty for Anki.
         """
         from app.storage.store import ContentStore
@@ -828,14 +484,14 @@ class TestListenClozeIntegration:
         store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert response.status_code == 200
 
         item = db.get_collocation_by_lemma("kje")
         assert item.syntactic_unit.source_sentence_translation == ""
         assert "sentence_translation" not in (db.get_dirty_fields(guid) or "").split(",")
 
-    async def test_listen_backfills_a_cloze_from_its_own_sentence_not_the_first(self):
+    async def test_save_backfills_a_cloze_from_its_own_sentence_not_the_first(self):
         """The lemma's FIRST sentence in the lesson is a different one; the cloze
         gets the translation of the sentence it was made from."""
         from app.storage.store import ContentStore
@@ -855,14 +511,14 @@ class TestListenClozeIntegration:
         store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert response.status_code == 200
 
         item = db.get_collocation_by_lemma("kje")
         assert item.syntactic_unit.source_sentence_translation == "Hello, where are you?"
         assert "sentence_translation" in db.get_dirty_fields(guid).split(",")
 
-    async def test_listen_skips_key_phrase_when_cloze(self):
+    async def test_save_skips_key_phrase_when_cloze(self):
         """Key phrase existing as cloze (defensive) → skip, no crash."""
         from app.models.syntactic_unit import SyntacticUnit
         from app.storage.store import ContentStore
@@ -881,13 +537,13 @@ class TestListenClozeIntegration:
             conn.commit()
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert response.status_code == 200
 
         item = db.get_collocation("dober dan")
         assert item.syntactic_unit.card_type == "cloze"
 
-    async def test_listen_skips_key_phrase_without_recognition_direction(self):
+    async def test_save_skips_key_phrase_without_recognition_direction(self):
         """Key phrase existing without RECOGNITION direction (defensive) → skip, no crash."""
         from app.models.syntactic_unit import SyntacticUnit
         from app.storage.store import ContentStore
@@ -908,14 +564,14 @@ class TestListenClozeIntegration:
             conn.commit()
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert response.status_code == 200
 
-    async def test_listen_skips_existing_cloze_with_populated_sentence_translation(self):
+    async def test_save_skips_existing_cloze_with_populated_sentence_translation(self):
         """Existing cloze already has sentence_translation → no re-backfill, dirty_fields unchanged."""
         db = await self._setup_lesson()
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            await client.post("/api/srs/content/lesson-1/grade", json={})
 
         # Manually set sentence_translation to simulate already-backfilled state
         with db._get_conn() as conn:
@@ -926,7 +582,7 @@ class TestListenClozeIntegration:
         db.set_dirty_fields(item.guid, "")
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={"studied": True})
         assert response.status_code == 200
 
         item = db.get_collocation_by_lemma("kje")
@@ -936,78 +592,12 @@ class TestListenClozeIntegration:
 
     # ── Edge cases for _listen_grade_class ──
 
-    async def test_listen_skips_known_state(self):
-        """Pre-existing vocab, recognition state=KNOWN → skip (no grade)."""
-
-        db = await self._setup_lesson()
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-
-        banka = db.get_collocation_by_lemma("banka")
-        assert banka is not None
-        rec = banka.directions[Direction.RECOGNITION]
-        rec.state = SRSState.KNOWN
-        rec.reps = 3
-        db.update_collocation(banka)
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert response.status_code == 200
-
-        banka = db.get_collocation_by_lemma("banka")
-        assert banka.directions[Direction.RECOGNITION].reps == 3
-
-    async def test_listen_stages_review_with_no_last_review(self):
-        """REVIEW-state card with last_review=None → treated as "not graded today" and staged."""
-
-        db = await self._setup_lesson()
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-
-        banka = db.get_collocation_by_lemma("banka")
-        assert banka is not None
-        rec = banka.directions[Direction.RECOGNITION]
-        rec.state = SRSState.REVIEW
-        rec.last_review = None
-        rec.reps = 5
-        db.update_collocation(banka)
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert response.status_code == 200
-        data = response.json()
-
-        banka = db.get_collocation_by_lemma("banka")
-        assert banka.directions[Direction.RECOGNITION].reps == 5  # unchanged
-        assert data["staged"] == 1
-
-    async def test_listen_skips_review_with_suspended_state(self):
-        """SUSPENDED state → skip (not eligible for grade), covers fallthrough at line 238."""
-
-        db = await self._setup_lesson()
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-
-        banka = db.get_collocation_by_lemma("banka")
-        assert banka is not None
-        rec = banka.directions[Direction.RECOGNITION]
-        rec.state = SRSState.SUSPENDED
-        rec.reps = 3
-        db.update_collocation(banka)
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert response.status_code == 200
-
-        banka = db.get_collocation_by_lemma("banka")
-        assert banka.directions[Direction.RECOGNITION].reps == 3
-
-    async def test_listen_skips_vocab_without_recognition_direction(self):
-        """Line 314 via /listen: vocab card without RECOGNITION direction → skip (no crash)."""
+    async def test_save_skips_vocab_without_recognition_direction(self):
+        """Line 314 via the save: vocab card without RECOGNITION direction → skip (no crash)."""
 
         db = await self._setup_lesson(phrase_text="testword")
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            await client.post("/api/srs/content/lesson-1/grade", json={})
 
         with db._get_conn() as conn:
             conn.execute(
@@ -1016,10 +606,10 @@ class TestListenClozeIntegration:
             conn.commit()
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={"studied": True})
         assert response.status_code == 200
 
-    async def test_listen_existing_cloze_audio_uses_raw_sentence(self, monkeypatch):
+    async def test_save_existing_cloze_audio_uses_raw_sentence(self, monkeypatch):
         """Existing cloze audio backfill reads the raw sentence, not the pre-clozed
         source_sentence (which contains {{c1::…}} markup under Phase-2b)."""
         from datetime import date
@@ -1076,7 +666,7 @@ class TestListenClozeIntegration:
         store.save_lesson("lesson-a", "curriculum-1", 1, lesson)
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-a"})
+            response = await client.post("/api/srs/content/lesson-a/grade", json={})
         assert response.status_code == 200
 
         assert len(audio_mock.await_args_list) > 0
@@ -1085,81 +675,6 @@ class TestListenClozeIntegration:
             assert isinstance(sent, str), f"sentence arg is not str: {sent!r}"
             assert "{{c1" not in sent, f"sentence arg contains cloze markup: {sent!r}"
             assert sent == "Kje je banka?"
-
-    async def test_kp_arm_budget_skip(self):
-        """Pre-existing tracked KP card that is review-due today: budget exhausted
-        before the kp arm reaches it → kp card NOT graded and still in the
-        review-queue due bucket (key-phrase twin of the lemma-arm budget test).
-
-        Seeds due_at via the day-level convention (`due_at_rollover_utc`) —
-        REVIEW-state due_ats are date-encoded at 04:00 UTC in production, and
-        the listen/badge dueness boundary string-compares against a naive
-        local-date cutoff. An instant seed like `now - 1h` crosses the UTC
-        date line whenever local time is past 20:00 (UTC-4), classifying as
-        "ahead" and bypassing the budget — this test failed nightly in the
-        20:00→04:00 window until the 2026-07-18 seed fix.
-        """
-        from datetime import timedelta
-
-        from app.models.syntactic_unit import SyntacticUnit
-        from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
-        from app.storage.store import ContentStore
-
-        db = await self._setup_lesson()
-        store: ContentStore = app.state.content_store
-        lesson = store.get_lesson("lesson-1")
-        lesson.key_phrases = [KeyPhraseInfo(phrase="dober dan", translation="good day")]
-        store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
-
-        # Seed a lemma card that will consume the entire review budget first
-        lemma_unit = SyntacticUnit(text="banka", translation="bank", word_count=1, difficulty=1, source="test")
-        db.add_collocation(lemma_unit, language_code="sl")
-        banka = db.get_collocation("banka")
-        rec_banka = banka.directions[Direction.RECOGNITION]
-        rec_banka.state = SRSState.REVIEW
-        rec_banka.last_review = datetime.now(UTC) - timedelta(days=5)
-        rec_banka.due_at = due_at_rollover_utc(anki_today() - timedelta(days=1))
-        rec_banka.reps = 5
-        db.update_collocation(banka)
-
-        # Seed the KP card — also review-due today
-        kp_unit = SyntacticUnit(
-            text="dober dan",
-            translation="good day",
-            word_count=2,
-            difficulty=1,
-            source="test",
-        )
-        db.add_collocation(kp_unit, language_code="sl")
-        kp = db.get_collocation("dober dan")
-        rec_kp = kp.directions[Direction.RECOGNITION]
-        rec_kp.state = SRSState.REVIEW
-        rec_kp.last_review = datetime.now(UTC) - timedelta(days=5)
-        rec_kp.due_at = due_at_rollover_utc(anki_today() - timedelta(days=1))
-        rec_kp.reps = 5
-        db.update_collocation(kp)
-
-        # Budget = 1 → lemma arm takes the slot, kp arm skips
-        db.set_anki_state_cache("daily_new_cap", "0")
-        db.set_anki_state_cache("daily_review_cap", "1")
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert resp.status_code == 200
-
-        # kp card was NOT graded — reps and due_at unchanged
-        kp_after = db.get_collocation("dober dan")
-        rec_kp_after = kp_after.directions[Direction.RECOGNITION]
-        assert rec_kp_after.reps == 5
-        assert rec_kp_after.due_at < datetime.now(UTC)  # still due (not rescheduled)
-
-        # kp card still appears in the lesson review-queue due bucket
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            queue_resp = await client.get("/api/srs/content/lesson-1/review-queue")
-        assert queue_resp.status_code == 200
-        queue_data = queue_resp.json()
-        due_texts = [item["text"] for item in queue_data.get("queue", [])]
-        assert "dober dan" in due_texts
 
 
 class TestBumpGradeClock:
@@ -1506,3 +1021,68 @@ class TestListenWindowUsesAnkiRollover:
             "a card graded late the prior evening is still 'today' by Anki's "
             "4 AM rollover and must not be regraded before rollover"
         )
+
+
+async def test_save_repairs_an_existing_clozes_only_verb_cloze(monkeypatch):
+    """A Save repairs an existing Slovene *biti* conjugation cloze, as /listen did.
+
+    The plan skips a clozes-only lemma (it gets no base card), but its existing
+    conjugation cloze still gets the lesson's sentence translation (marked dirty,
+    so sync pushes it) and its missing sentence audio. PR #512 review F3: the
+    first version of the Save's repairs skipped the lemma before looking for it.
+    """
+    import app.api.srs as srs_mod
+    from app.srs.database import SRSDatabase
+    from app.storage.store import ContentStore
+
+    monkeypatch.setattr(
+        srs_mod,
+        "lemmatize_surfaces_in_context",
+        lambda surfaces, text, lemmatizer, language_code, db=None, model_version="": [
+            "biti" if s.lower() == "sem" else s.lower() for s in surfaces
+        ],
+    )
+    audio = AsyncMock()
+    monkeypatch.setattr(srs_mod, "synthesize_cloze_audios", audio)
+    lesson = Lesson(
+        title="Day 1",
+        language_code="sl",
+        key_phrases=[],
+        sections=[
+            Section(
+                section_type=SectionType.NATURAL_SPEED,
+                phrases=[Phrase(text="Sem doma.", voice_id="female-1", language_code="sl", role="female-1")],
+            )
+        ],
+    )
+    lesson.generation_metadata = {"sentence_translations": {"Sem doma.": "I am home."}}
+    db, store = SRSDatabase(":memory:"), ContentStore(":memory:")
+    store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
+    app.state.srs_db, app.state.content_store = db, store
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        made = await c.post(
+            "/api/srs/inflection-clozes",
+            json={
+                "surface": "sem",
+                "lemma": "biti",
+                "feature": "verb:1sg",
+                "sentence": "Sem doma.",
+                "language_code": "sl",
+            },
+        )
+        assert made.status_code == 200, made.text
+        cid = made.json()["id"]
+        # A cloze made without the lesson's context: no translation, no sentence audio.
+        with db._get_conn() as conn:
+            conn.execute("UPDATE collocations SET sentence_translation = '', anki_note_id = 9999 WHERE id = ?", (cid,))
+            conn.commit()
+        assert db.get_sentence_audio_filename(cid) is None
+        audio.reset_mock()
+
+        saved = await c.post("/api/srs/content/lesson-1/grade", json={})
+        assert saved.status_code == 200, saved.text
+
+    _, item, _ = db.get_collocation_by_id(cid)
+    assert item.syntactic_unit.source_sentence_translation == "I am home."
+    assert "sentence_translation" in db.get_dirty_fields(item.guid)
+    assert [call.args[1:3] for call in audio.call_args_list] == [(cid, "Sem doma.")]

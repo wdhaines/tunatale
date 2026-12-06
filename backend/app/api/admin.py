@@ -34,7 +34,7 @@ async def tts_cache_stats() -> dict:
 async def background_work_status(request: Request) -> dict:
     """Report background jobs still running after their request returned.
 
-    A sync's prestage and ``/listen``'s media fetches outlive the response by
+    A sync's prestage and a Grade Save's media fetches outlive the response by
     design (tunatale-rwkz.6). ``idle`` is the signal to wait on before measuring
     anything on the box; inferring it from log volume failed twice.
     """

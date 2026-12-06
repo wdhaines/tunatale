@@ -32,16 +32,12 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from httpx import ASGITransport, AsyncClient
-
 from app.main import app
 from app.models.lesson import KeyPhraseInfo, Lesson, Phrase, Section, SectionType
 from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-
-PREVIEW_URL = "/api/srs/content/lesson-1/listen-preview"
-LISTEN_URL = "/api/srs/listen"
+from tests._helpers.listen_plan import plan_view
 
 
 def _setup_lesson(phrase_text: str, key_phrases: list[KeyPhraseInfo]):
@@ -100,20 +96,6 @@ def _seed_review_due(db, text: str, *, days_overdue: int = 1) -> None:
     db.update_collocation(item)
 
 
-async def _preview() -> list[dict]:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.get(PREVIEW_URL)
-    assert resp.status_code == 200
-    return resp.json()["candidates"]
-
-
-async def _post_listen(payload: dict) -> dict:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.post(LISTEN_URL, json=payload)
-    assert resp.status_code == 200
-    return resp.json()
-
-
 def _rows(candidates: list[dict], text: str) -> list[dict]:
     return [c for c in candidates if c["text"] == text]
 
@@ -124,43 +106,10 @@ class TestPreviewDeduplication:
         db = _setup_lesson("Ampak derimot je bilo drugace", [KeyPhraseInfo(phrase="derimot", translation="however")])
         _seed_review_due(db, "derimot")
 
-        rows = _rows(await _preview(), "derimot")
+        rows = _rows(plan_view("lesson-1")["candidates"], "derimot")
 
         assert len(rows) == 1, f"expected one row for the shared card, got {[r['kind'] for r in rows]}"
         assert rows[0]["kind"] == "kp"
-
-    async def test_the_surviving_row_is_the_one_the_commit_will_act_on(self):
-        """Preview↔commit agreement, not just a tidier list.
-
-        The dropped row must be the one the commit ignores too, or the panel
-        stops describing what "Mark as listened" does — the 6a5c718 divergence
-        class.
-        """
-        db = _setup_lesson("Ampak derimot je bilo drugace", [KeyPhraseInfo(phrase="derimot", translation="however")])
-        _seed_review_due(db, "derimot")
-        coll_id = db.get_collocation_id_by_guid(db.get_collocation("derimot").guid)
-
-        # The word row is graded AND confirmed; the key-phrase row is left to its
-        # default "good". Pre-fix the word pass applies an immediate review, and
-        # the key-phrase pass then finds the card already reviewed today
-        # (`_listen_grade_class` -> None) and drops it — so the row the preview
-        # showed as a key phrase silently becomes a real review of a card the
-        # learner graded under a different label, and nothing reaches the
-        # pending bucket at all.
-        await _post_listen(
-            {
-                "content_id": "lesson-1",
-                "word_ratings": {str(coll_id): "again"},
-                "confirmed_words": [coll_id],
-            }
-        )
-
-        pending = [p for p in db.get_pending_grades("lesson-1") if p["collocation_id"] == coll_id]
-        assert len(pending) == 1
-        assert pending[0]["rating"] == "good", "the key-phrase row's grade is the one that lands"
-        assert db.get_collocation("derimot").directions[Direction.RECOGNITION].reps == 5, (
-            "the dropped word row must not also apply a review"
-        )
 
     async def test_multi_word_key_phrase_does_not_swallow_its_own_words(self):
         """THE CONTROL. Identity is the collocation id, not the text.
@@ -176,7 +125,7 @@ class TestPreviewDeduplication:
         _seed_review_due(db, "ta hensyn")
         _seed_review_due(db, "hensyn")
 
-        candidates = await _preview()
+        candidates = plan_view("lesson-1")["candidates"]
 
         assert [c["kind"] for c in _rows(candidates, "ta hensyn")] == ["kp"]
         assert [c["kind"] for c in _rows(candidates, "hensyn")] == ["word"]
@@ -190,6 +139,6 @@ class TestPreviewDeduplication:
         """
         _setup_lesson("Ampak derimot je bilo drugace", [KeyPhraseInfo(phrase="derimot", translation="however")])
 
-        rows = _rows(await _preview(), "derimot")
+        rows = _rows(plan_view("lesson-1")["candidates"], "derimot")
 
         assert [r["kind"] for r in rows] == ["create"]

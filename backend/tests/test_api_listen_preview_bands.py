@@ -18,7 +18,6 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from httpx import ASGITransport, AsyncClient
 
 from app.main import app
 from app.models.lesson import KeyPhraseInfo, Lesson, Phrase, Section, SectionType
@@ -27,10 +26,10 @@ from app.models.syntactic_unit import SyntacticUnit
 from app.srs.lemmatizer import TokenAnalysis
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
 from tests._helpers.lemmatizer import StubLemmatizer
+from tests._helpers.listen_plan import plan_view
 
 pytestmark = pytest.mark.anyio
 
-PREVIEW_URL = "/api/srs/content/lesson-no/listen-preview"
 SENTENCE = "Hund katt fisk hage"
 
 
@@ -105,11 +104,8 @@ def _drop_production(db, text: str) -> None:
         conn.commit()
 
 
-async def _rows() -> dict[str, dict]:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.get(PREVIEW_URL)
-    assert resp.status_code == 200
-    return {c["text"]: c for c in resp.json()["candidates"]}
+def _rows() -> dict[str, dict]:
+    return {c["text"]: c for c in plan_view("lesson-no")["candidates"]}
 
 
 def _sides(row: dict) -> tuple:
@@ -138,7 +134,7 @@ class TestPreviewRowsCarryBothSides:
         _add(db, "god dag", word_count=2)
         _set(db, "god dag", Direction.RECOGNITION, 10.0)
 
-        rows = await _rows()
+        rows = _rows()
 
         assert rows["hund"]["kind"] == "word"
         assert _sides(rows["hund"]) == ("months", 45.0, "days", 5.0)
@@ -177,7 +173,7 @@ class TestProductionUnpractised:
         _add(db, "hage")
         _set(db, "hage", Direction.RECOGNITION, 5.0, days_until_due=2)
 
-        rows = await _rows()
+        rows = _rows()
 
         assert rows["hund"]["deferred_reason"] == "known"
         assert rows["hund"]["production_unpractised"] is False
@@ -194,7 +190,7 @@ class TestProductionUnpractised:
         _set(db, "god dag", Direction.RECOGNITION, 200.0, days_until_due=200)
         _drop_production(db, "god dag")
 
-        rows = await _rows()
+        rows = _rows()
 
         assert rows["god dag"]["kind"] == "kp"
         assert rows["god dag"]["deferred_reason"] == "known"

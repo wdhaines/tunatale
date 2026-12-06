@@ -277,12 +277,10 @@ def _compute_live_main(db) -> list[tuple[int, SRSItem, str, Direction]]:
     due = _merge_by_retrievability_ascending(due_rec, due_prod, today, col_crt=col_crt, params=params)
     if bury_review:
         due = [t for t in due if _sib(t[0]) not in buried]
-    # F-14 (2026-08-05): a staged listen grade no longer filters its card out of
-    # `due`. It is provisional, not applied, so the card is genuinely still due —
-    # Anki counts and serves it, and now so does TT. Grading it here clears the
-    # pending row (`drill_feedback`), which is what makes the double-grade the
-    # old filter guarded against impossible. The card therefore also charges the
-    # review budget below, like any other due card.
+    # F-14 (2026-08-05): nothing TT-only filters a due card out of `due`. (A staged
+    # listen grade once did; staging retired with Mark as Listened, tunatale-5i1p.16.)
+    # Anki counts and serves every due card, and so does TT, and each charges the
+    # review budget below.
 
     # Layer 32: fetch the FULL per-direction new pool, not a quota-based overfetch.
     # The bug was that a small per-direction limit truncates one direction before

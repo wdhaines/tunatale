@@ -470,8 +470,8 @@ def choose_lemma_card(
     equally. The last two are reported as ``undecided``. A LONE card is never
     judged against the gloss — overlap can choose, it cannot convict.
 
-    THE one resolver for a lemma: the transcript and ``/listen`` both call it,
-    so the reader and a listen can never disagree about which card a word is.
+    THE one resolver for a lemma: the transcript and the lesson plan behind Grade both call
+    it, so the reader and a Save can never disagree about which card a word is.
 
     Given *language_code*, a listed spelling variant (``spelling_main``) looks
     under its main spelling first: a lesson's ``sein`` is the ``sen`` card, even
@@ -537,8 +537,8 @@ def resolve_via_inflection_index(
 ) -> tuple[int, SRSItem] | None:
     """First of *keys* the deck lists as an inflected form, hydrated.
 
-    Shared by the reader and ``/listen`` so both resolve identically — a word the
-    transcript shows as tracked must not be one ``/listen`` mints a card for (the
+    Shared by the reader and the lesson plan behind Grade so both resolve identically —
+    a word the transcript shows as tracked must not be one a Save mints a card for (the
     6a5c718 preview↔commit class).
 
     A key absent from *index* is the ordinary outcome (untracked, or ambiguous

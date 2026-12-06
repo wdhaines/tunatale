@@ -8,11 +8,11 @@ import { backendAvailable, BACKEND, readDialogue } from "./helpers";
  *
  * The invariants, both the user's:
  *   - Player expanded: English and Recall share one row in the sticky card.
- *   - Player collapsed: only Recall remains, ON the row with Mark as Listened
- *     and exactly as tall as that button ("make the chip the same height as
- *     the listen button in the collapsed mode"). At 320px one line of chip does
- *     not fit beside the button; the row must still be ONE row of equal height,
- *     not a wrapped chip under the button.
+ *   - Player collapsed: only Recall remains, ON the row with Grade
+ *     and exactly as tall as that pill ("make the chip the same height as
+ *     the Grade pill in the collapsed mode"). At 320px one line of chip does
+ *     not fit beside the pill; the row must still be ONE row of equal height,
+ *     not a wrapped chip under the pill.
  *   - Neither state widens the page.
  *
  * The audio response is stubbed: without a rendered player there is nothing to
@@ -165,7 +165,7 @@ for (const [name, width, height] of [
     const card = page.locator(".player-card");
     const english = card.getByTestId("reader-english-chip");
     const recall = card.getByTestId("reader-recall-chip");
-    const button = card.locator(".listen-btn");
+    const button = card.locator(".grade-link");
     // If this times out the audio stub stopped producing a player: do not
     // relax it, or the collapse half below measures a card with no toggle.
     await expect(card.locator(".collapse-toggle")).toBeVisible({ timeout: 15000 });

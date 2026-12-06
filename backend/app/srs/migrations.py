@@ -19,7 +19,7 @@ from app.storage.db_backup import snapshot_before_migration
 
 _logger = logging.getLogger(__name__)
 
-CURRENT_VERSION = 56
+CURRENT_VERSION = 57
 
 
 class SchemaTooNewError(RuntimeError):
@@ -1635,6 +1635,21 @@ def migrate_v55_to_v56(conn: sqlite3.Connection) -> None:
     _set_version(conn, 56)
 
 
+def migrate_v56_to_v57(conn: sqlite3.Connection) -> None:
+    """Drop the retired Mark-as-Listened tables (tunatale-5i1p.16).
+
+    ``pending_listen_grades`` held the listen popup's staged grades and
+    ``lesson_reviews`` its "Check your work" completions. Grade is now the only
+    way to mark a lesson studied, and nothing reads or writes either table. Owner,
+    2026-12-06: delete them (every live DB held 0 staged rows). TT-only: neither
+    was ever synced. ``tt_revlog.budget_neutral`` stays: rows written by Check
+    your work still carry it and the review counts still honour it.
+    """
+    conn.execute("DROP TABLE IF EXISTS pending_listen_grades")
+    conn.execute("DROP TABLE IF EXISTS lesson_reviews")
+    _set_version(conn, 57)
+
+
 def migrate_v43_to_v44(conn: sqlite3.Connection) -> None:
     """Record that a word's image search came back empty (``image_unavailable_at``).
 
@@ -1721,6 +1736,7 @@ _MIGRATIONS = {
     53: migrate_v53_to_v54,
     54: migrate_v54_to_v55,
     55: migrate_v55_to_v56,
+    56: migrate_v56_to_v57,
 }
 
 

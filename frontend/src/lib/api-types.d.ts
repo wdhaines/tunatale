@@ -15,7 +15,7 @@ export interface paths {
      * Background Work Status
      * @description Report background jobs still running after their request returned.
      *
-     *     A sync's prestage and ``/listen``'s media fetches outlive the response by
+     *     A sync's prestage and a Grade Save's media fetches outlive the response by
      *     design (tunatale-rwkz.6). ``idle`` is the signal to wait on before measuring
      *     anything on the box; inferring it from log volume failed twice.
      */
@@ -1110,8 +1110,8 @@ export interface paths {
      * @description Delete one session: its row and its audio, NOT its SRS review history.
      *
      *     User-decided 2026-09-13: the reviews really happened, their grades already
-     *     propagated into FSRS state and out to Anki, and unwinding ``lesson_reviews``
-     *     would diverge TT from Anki for no benefit. So this touches only
+     *     propagated into FSRS state and out to Anki, and unwinding them would
+     *     diverge TT from Anki for no benefit. So this touches only
      *     ``review_sessions`` (via ``store.delete_review_session``) and the files the
      *     store returns — the same rows-here-files-by-the-caller split
      *     :func:`app.api.curriculum.delete_day` uses, and an already-missing file is
@@ -1445,36 +1445,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/srs/content/{content_id}/commit-pending": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Commit Pending Grades
-     * @description Bulk "Sync it": release every staged grade for a lesson without reviewing it.
-     *
-     *     Applies each pending row at its provisional rating through the SAME path a
-     *     per-card release takes (``schedule`` → revlog → ``dirty_fsrs``), then clears
-     *     it. Afterwards these are ordinary dirty grades and the next normal "Sync to
-     *     AnkiWeb" pushes them — this endpoint deliberately does NOT sync by itself.
-     *
-     *     One shared balancer and a monotonic grade clock across the batch, exactly as
-     *     the pre-staging /listen grade loop had: ``tt_revlog.id`` is a millisecond PK
-     *     and ``append_revlog`` is INSERT OR IGNORE, so two grades in the same
-     *     millisecond would silently drop one.
-     */
-    post: operations["commit_pending_grades_api_srs_content__content_id__commit_pending_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/srs/content/{content_id}/grade": {
     parameters: {
       query?: never;
@@ -1528,143 +1498,6 @@ export interface paths {
     get: operations["get_grade_plan_api_srs_content__content_id__grade_plan_get"];
     put?: never;
     post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/srs/content/{content_id}/listen-preview": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Get Listen Preview
-     * @description Read-only classification of what a listen would stage for a lesson.
-     *
-     *     The ``create`` rows are every untracked lemma, flagged with ``will_create``
-     *     against the same per-listen introduction budget ``mark_lesson_listened``
-     *     uses (``resolve_daily_new_cap`` minus today's introductions and still-NEW
-     *     same-day creations): rows within budget are True (live), the over-budget
-     *     tail is False. Without the flag the preview and the commit disagree — a
-     *     same-day re-listen has ~0 budget left and would create nothing even though
-     *     the preview showed every untracked lemma as checked.
-     *
-     *     Creations do **not** get their own budget. ``_allocate_intro_pool`` ranks
-     *     them in ONE pool with the NEW-state rows, by corpus frequency across both
-     *     kinds (F-2), so a common untracked lemma can outrank a rarer card that is
-     *     already in the deck. Cards created earlier today are free and always live;
-     *     NEW-state key phrases lead the charged order and are never
-     *     frequency-ranked (a phrase is OOV, so ranking it would sink every key
-     *     phrase below every word).
-     *
-     *     Tracked word/kp candidates follow the creations, grouped (new → learning →
-     *     due → ahead) and then ordered by ``_tracked_sort_key``: ripening time for
-     *     the learning group, due DAY then mastery ascending (least-known first) for
-     *     the two review groups. Strictly read-only — no pending
-     *     writes, no card creation, no side effects beyond the
-     *     ``_analyze_lesson_words`` lemma-cache warm-up. The response informs the
-     *     frontend preview modal without committing anything.
-     *
-     *     Array order (frontend contract): create rows come first, in rank order,
-     *     live rows (``will_create`` True) before tail rows (``will_create`` False);
-     *     then the tracked rows sorted as today. Do not reorder or interleave. Live
-     *     creates stay a prefix of the create list even though the pool interleaves
-     *     the two kinds, because the live cut is a prefix of the ranked pool and the
-     *     creates keep their relative order inside it. The preview and commit agree
-     *     because both make the SAME ``_allocate_intro_pool`` call with the same
-     *     ``zipf`` callable (resolved once per request via ``zipf_for``), so the
-     *     first N live create rows are exactly what ``mark_lesson_listened`` will
-     *     create. Un-checking one does NOT promote the next-ranked tail row: a skip
-     *     consumes its slot server-side (``1535071``), which is why ``will_create``
-     *     is a static flag on the response rather than something the frontend
-     *     re-derives from the current ratings.
-     */
-    get: operations["get_listen_preview_api_srs_content__content_id__listen_preview_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/srs/content/{content_id}/review-queue": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Get Lesson Review Queue
-     * @description Lesson-scoped "Check your work" queue: exactly the listen's autograded cards.
-     *
-     *     Items share ``_queue_item_to_dict``'s shape with /review-queue; grading a
-     *     served item goes through the normal per-item feedback endpoint (an Again
-     *     on an auto-Good'ed card is an ordinary same-day lapse). Strictly
-     *     read-only w.r.t. parity state: no learning-cutoff advance, no
-     *     session_main_queue write, no unbury sweep, no queue-engine involvement —
-     *     the frozen main-queue order must survive this endpoint unchanged (pinned
-     *     by the parity-guard test).
-     *
-     *     Inclusion is now exactly this lesson's ``pending_listen_grades`` rows, so
-     *     the served queue and what "Sync it" (``commit-pending``) would release are
-     *     the same set by construction — they are read from the same query. Scoping
-     *     narrowed here 2026-07-27; the endpoint used to be a lesson-scoped *study*
-     *     queue (D6 buckets: learning, tracked NEW in D2 rank order, REVIEW
-     *     touched-today or due). After the confirmed/staged split that produced two
-     *     visible wrongs: cards the user had just confirmed in the preview came back
-     *     (applied immediately, so no pending row, but re-admitted by "touched
-     *     today" — the double-question the split existed to remove), and due *cloze*
-     *     cards appeared that a listen can never autograde, since staging is
-     *     RECOGNITION-only and cloze is production-only. Everything dropped stays
-     *     reachable from the main queue, which serves a due card whether or not it
-     *     has a pending row (the Layer 81 exclusion that once held staged cards back
-     *     is retired).
-     *
-     *     Consequences worth knowing: a NEW card CAN appear here (since 2026-08
-     *     ``_listen_grade_class`` returns ``"new"`` for a NEW-state direction, so a
-     *     listen stages carded-but-never-introduced words), but only up to the shared
-     *     introduction budget — releasing such a row *introduces* the card, spending
-     *     Anki's daily new-card allowance, so ``_allocate_intro_pool`` caps how
-     *     many a single listen can arm. A cloze still can never appear: staging is
-     *     RECOGNITION-only and cloze is production-only. Release by any path —
-     *     per-card grade, ``commit-pending``, or an Anki-side grade arriving via
-     *     ``sync_pull`` — clears the row, which is what drops the card from this
-     *     queue; no separate "graded since the arming listen" filter is needed.
-     */
-    get: operations["get_lesson_review_queue_api_srs_content__content_id__review_queue_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/srs/content/{content_id}/reviewed": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Mark Lesson Reviewed
-     * @description Record completion of a lesson-scoped 'Check your work' review.
-     *
-     *     Gates the lesson page's "Check your work" link to one-shot-per-listen:
-     *     a completed review clears the link until the next listen re-arms it
-     *     (has_unreviewed_listen on the review-queue response). TT-only; touches
-     *     no parity/FSRS state.
-     */
-    post: operations["mark_lesson_reviewed_api_srs_content__content_id__reviewed_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -2220,23 +2053,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/srs/listen": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Mark Lesson Listened */
-    post: operations["mark_lesson_listened_api_srs_listen_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/srs/listens": {
     parameters: {
       query?: never;
@@ -2780,16 +2596,6 @@ export interface components {
       /** Translation */
       translation: string;
     };
-    /**
-     * CommitPendingResponse
-     * @description Response of POST /lesson/{id}/commit-pending.
-     */
-    CommitPendingResponse: {
-      /** Applied */
-      applied: number;
-      /** Status */
-      status: string;
-    };
     /** CreateBaseCardRequest */
     CreateBaseCardRequest: {
       /** Language Code */
@@ -3164,11 +2970,6 @@ export interface components {
     };
     /** DrillRequest */
     DrillRequest: {
-      /**
-       * Lesson Review
-       * @default false
-       */
-      lesson_review: boolean;
       /** Rating */
       rating?: string | null;
       /** Signal */
@@ -3980,80 +3781,6 @@ export interface components {
       voice_id: string;
     };
     /**
-     * LessonQueueItemResponse
-     * @description A lesson "Check your work" item: a queue item plus the staged rating.
-     */
-    LessonQueueItemResponse: {
-      /** Anki Note Id */
-      anki_note_id: number | null;
-      /** Article */
-      article: string;
-      /** Audio Source */
-      audio_source: string | null;
-      /** Audio Url */
-      audio_url: string | null;
-      /** Card Type */
-      card_type: string;
-      /** Context Sentence */
-      context_sentence: string;
-      /** Difficulty */
-      difficulty: number;
-      /** Direction */
-      direction: string;
-      directions: components["schemas"]["ItemDirections"];
-      drill?: components["schemas"]["ItemDrill"] | null;
-      /** Due At */
-      due_at: string | null;
-      /** Extras */
-      extras: components["schemas"]["ItemExtra"][];
-      focus?: components["schemas"]["ItemFocus"] | null;
-      /** Grammar */
-      grammar: string;
-      /** Guid */
-      guid: string | null;
-      /** Id */
-      id: number;
-      /** Image Url */
-      image_url: string | null;
-      /** Language Code */
-      language_code: string;
-      /** Lapses */
-      lapses: number;
-      /** Last Review */
-      last_review: string | null;
-      /**
-       * Lesson Line
-       * @default false
-       */
-      lesson_line: boolean;
-      /** Note */
-      note: string;
-      paradigm?: components["schemas"]["ItemParadigm"] | null;
-      /** Pending Rating */
-      pending_rating: string;
-      /** Pos */
-      pos: string;
-      /** Reps */
-      reps: number;
-      sentence_note: components["schemas"]["SentenceNote"] | null;
-      /** Source Sentence */
-      source_sentence: string;
-      /** Source Sentence Translation */
-      source_sentence_translation: string;
-      /** Stability */
-      stability: number;
-      /** State */
-      state: string;
-      /** Text */
-      text: string;
-      /** Translation */
-      translation: string;
-      /** Word Audio Url */
-      word_audio_url: string | null;
-      /** Word Count */
-      word_count: number;
-    };
-    /**
      * LessonResponse
      * @description Response of GET /api/story/{lesson_id} and
      *     GET /api/curriculum/{curriculum_id}/days/{day}/lesson
@@ -4087,16 +3814,6 @@ export interface components {
       sections: components["schemas"]["LessonSection"][];
       /** Title */
       title: string;
-    };
-    /**
-     * LessonReviewQueueResponse
-     * @description Response of GET /api/srs/lesson/{lesson_id}/review-queue.
-     */
-    LessonReviewQueueResponse: {
-      /** Has Unreviewed Listen */
-      has_unreviewed_listen: boolean;
-      /** Queue */
-      queue: components["schemas"]["LessonQueueItemResponse"][];
     };
     /**
      * LessonSection
@@ -4166,160 +3883,6 @@ export interface components {
     ListReviewSessionsResponse: {
       /** Sessions */
       sessions: components["schemas"]["ReviewSessionSummary"][];
-    };
-    /**
-     * ListenPreviewCandidate
-     * @description One row of GET /lesson/{id}/listen-preview's response.
-     */
-    ListenPreviewCandidate: {
-      /** Deferred Reason */
-      deferred_reason?: ("known" | "learning") | null;
-      /** Due At */
-      due_at?: string | null;
-      /**
-       * Grade Class
-       * @enum {string}
-       */
-      grade_class: "create" | "new" | "learning" | "due" | "ahead";
-      /** Item Id */
-      item_id: number | null;
-      /**
-       * Kind
-       * @enum {string}
-       */
-      kind: "create" | "word" | "kp";
-      /** Lemma */
-      lemma?: string | null;
-      /** Produce Band */
-      produce_band?: string | null;
-      /** Produce Stability */
-      produce_stability?: number | null;
-      /**
-       * Production Unpractised
-       * @default false
-       */
-      production_unpractised: boolean;
-      /** Progress */
-      progress: number | null;
-      /**
-       * Rating
-       * @enum {string}
-       */
-      rating: "again" | "hard" | "good" | "easy" | "skip";
-      /** Text */
-      text: string;
-      /** Translation */
-      translation: string;
-      /** Understand Band */
-      understand_band?: string | null;
-      /** Understand Stability */
-      understand_stability?: number | null;
-      /**
-       * Well Known
-       * @default false
-       */
-      well_known: boolean;
-      /**
-       * Will Create
-       * @default true
-       */
-      will_create: boolean;
-    };
-    /**
-     * ListenPreviewResponse
-     * @description Response of GET /lesson/{id}/listen-preview.
-     */
-    ListenPreviewResponse: {
-      /**
-       * Affix Cards
-       * @default []
-       */
-      affix_cards: components["schemas"]["AffixCardPreview"][];
-      /** Candidates */
-      candidates: components["schemas"]["ListenPreviewCandidate"][];
-    };
-    /** ListenRequest */
-    ListenRequest: {
-      /**
-       * Confirmed Kps
-       * @default []
-       */
-      confirmed_kps: string[];
-      /**
-       * Confirmed Words
-       * @default []
-       */
-      confirmed_words: number[];
-      /** Content Id */
-      content_id: string;
-      /**
-       * Create Ratings
-       * @default {}
-       */
-      create_ratings: {
-        [key: string]: "again" | "hard" | "good" | "easy" | "skip";
-      };
-      /**
-       * Kp Ratings
-       * @default {}
-       */
-      kp_ratings: {
-        [key: string]: "again" | "hard" | "good" | "easy" | "skip";
-      };
-      /**
-       * Over Cap Affix Cards
-       * @default []
-       */
-      over_cap_affix_cards: string[];
-      /**
-       * Over Cap Creates
-       * @default []
-       */
-      over_cap_creates: string[];
-      /**
-       * Over Cap Kps
-       * @default []
-       */
-      over_cap_kps: string[];
-      /**
-       * Over Cap Words
-       * @default []
-       */
-      over_cap_words: number[];
-      /**
-       * Skipped Affix Cards
-       * @default []
-       */
-      skipped_affix_cards: string[];
-      /**
-       * Word Ratings
-       * @default {}
-       */
-      word_ratings: {
-        [key: string]: "again" | "hard" | "good" | "easy" | "skip";
-      };
-    };
-    /**
-     * ListenResponse
-     * @description Response of POST /api/srs/listen.
-     *
-     *     ``staged`` counts grades parked in the pending bucket for "Check your
-     *     work"; ``applied`` counts the ones the user confirmed by hand, which are
-     *     graded immediately. They are disjoint.
-     */
-    ListenResponse: {
-      /** Applied */
-      applied: number;
-      /** Created */
-      created: number;
-      /** Listen Count */
-      listen_count: number;
-      /** Remaining Candidates */
-      remaining_candidates: number;
-      /** Staged */
-      staged: number;
-      /** Status */
-      status: string;
     };
     /**
      * ListenedLesson
@@ -4417,14 +3980,6 @@ export interface components {
     LogoutResponse: {
       /** Status */
       status: string;
-    };
-    /**
-     * MarkLessonReviewedResponse
-     * @description Response of POST /api/srs/lesson/{lesson_id}/reviewed.
-     */
-    MarkLessonReviewedResponse: {
-      /** Ok */
-      ok: boolean;
     };
     /**
      * MeResponse
@@ -7827,37 +7382,6 @@ export interface operations {
       };
     };
   };
-  commit_pending_grades_api_srs_content__content_id__commit_pending_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        content_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["CommitPendingResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   grade_lesson_api_srs_content__content_id__grade_post: {
     parameters: {
       query?: never;
@@ -7913,99 +7437,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["GradePlanResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  get_listen_preview_api_srs_content__content_id__listen_preview_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        content_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ListenPreviewResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  get_lesson_review_queue_api_srs_content__content_id__review_queue_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        content_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["LessonReviewQueueResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  mark_lesson_reviewed_api_srs_content__content_id__reviewed_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        content_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["MarkLessonReviewedResponse"];
         };
       };
       /** @description Validation Error */
@@ -8997,39 +8428,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["UntrackItemResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  mark_lesson_listened_api_srs_listen_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["ListenRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ListenResponse"];
         };
       };
       /** @description Validation Error */

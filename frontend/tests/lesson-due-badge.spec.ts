@@ -15,7 +15,7 @@ test.beforeEach(async ({ request }) => {
 // And after: the two learning cards below outlive the test in the worker's
 // backend, and the next spec on it inherits them. On main 3437909e that was
 // lesson-navigation (its story prompt then named kavo and dan, a cassette miss)
-// and listen-preview-layout (a "learning" pill where it laid out "new").
+// and the lesson-header layout spec (a "learning" pill where it laid out "new").
 test.afterEach(async ({ request }) => {
 	if (await backendAvailable(request)) await resetSRSItems(request);
 });

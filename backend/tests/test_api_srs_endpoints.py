@@ -101,7 +101,7 @@ class TestSRSEndpoints:
 
         assert len(response.json()["new"]) == 10
 
-    async def test_listen_skips_phrases_with_wrong_language_code(self):
+    async def test_save_skips_phrases_with_wrong_language_code(self):
         """NATURAL_SPEED phrases whose language_code != lesson language_code are skipped."""
         from app.srs.database import SRSDatabase
         from app.storage.store import ContentStore
@@ -128,13 +128,13 @@ class TestSRSEndpoints:
         app.state.content_store = store
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-foreign"})
+            response = await client.post("/api/srs/content/lesson-foreign/grade", json={})
 
         assert response.status_code == 200
         # The English phrase should contribute 0 lemmas (registered = 0 lemmas + 0 key phrases)
         assert db.count_collocations() == 0
 
-    async def test_listen_same_lemma_in_multiple_phrases_dedup_sentence(self):
+    async def test_save_same_lemma_in_multiple_phrases_dedup_sentence(self):
         """When the same lemma appears in multiple NATURAL_SPEED phrases, only
         the first sentence is stored as source_sentence."""
         from app.srs.database import SRSDatabase
@@ -162,7 +162,7 @@ class TestSRSEndpoints:
         app.state.content_store = store
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
 
         assert response.status_code == 200
         # kje and je appear in both phrases, but only first sentence stored
@@ -170,42 +170,8 @@ class TestSRSEndpoints:
         assert kje is not None
         assert kje.syntactic_unit.source_sentence == "{{c1::Kje}} je banka?"
 
-    async def test_listen_registers_collocations(self):
-        from app.srs.database import SRSDatabase
-        from app.storage.store import ContentStore
-
-        lesson = Lesson(
-            title="Day 1",
-            language_code="sl",
-            sections=[
-                Section(
-                    section_type=SectionType.KEY_PHRASES,
-                    phrases=[Phrase(text="dober dan", voice_id="sl-SI-PetraNeural", language_code="sl")],
-                )
-            ],
-            key_phrases=[
-                KeyPhraseInfo(phrase="dober dan", translation="good day"),
-                KeyPhraseInfo(phrase="prosim kavo", translation="a coffee please"),
-            ],
-        )
-
-        db = SRSDatabase(":memory:")
-        store = ContentStore(":memory:")
-        store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
-        app.state.srs_db = db
-        app.state.content_store = store
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-
-        assert response.status_code == 200
-        data = response.json()
-        assert data["status"] == "ok"
-        assert data["staged"] == 0
-        assert db.count_collocations() == 0
-
-    async def test_listen_creates_collocations_with_source_llm_and_no_anki_link(self):
-        """Layer 34 spec: /listen creates individual-word collocations with
+    async def test_save_creates_collocations_with_source_llm_and_no_anki_link(self):
+        """Layer 34 spec: the save creates individual-word collocations with
         source='llm' and anki_note_id=NULL — guaranteeing the next
         sync_create_new picks them up and pushes them as proper Slovene
         Vocabulary notes.  Key phrases no longer create collocations."""
@@ -230,16 +196,15 @@ class TestSRSEndpoints:
         app.state.content_store = store
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-        assert response.status_code == 200
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
 
+        assert response.status_code == 200
         # Key phrases no longer create collocations
         with db._get_conn() as conn:
             kp_row = conn.execute(
                 "SELECT text, source, anki_note_id FROM collocations WHERE text='dober dan'"
             ).fetchone()
         assert kp_row is None
-
         # Individual-word lemma created with source='llm' and no Anki link
         with db._get_conn() as conn:
             lemma_row = conn.execute(
@@ -249,7 +214,7 @@ class TestSRSEndpoints:
         assert lemma_row["source"] == "llm"
         assert lemma_row["anki_note_id"] is None
 
-    async def test_listen_is_idempotent(self):
+    async def test_save_is_idempotent(self):
         from app.srs.database import SRSDatabase
         from app.storage.store import ContentStore
 
@@ -264,7 +229,6 @@ class TestSRSEndpoints:
             ],
             key_phrases=[KeyPhraseInfo(phrase="dober dan", translation="good day")],
         )
-
         db = SRSDatabase(":memory:")
         store = ContentStore(":memory:")
         store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
@@ -272,25 +236,13 @@ class TestSRSEndpoints:
         app.state.content_store = store
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            await client.post("/api/srs/content/lesson-1/grade", json={})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={"studied": True})
 
         assert response.status_code == 200
         assert db.count_collocations() == 0
 
-    async def test_listen_returns_404_for_missing_lesson(self):
-        from app.srs.database import SRSDatabase
-        from app.storage.store import ContentStore
-
-        app.state.srs_db = SRSDatabase(":memory:")
-        app.state.content_store = ContentStore(":memory:")
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "nonexistent"})
-
-        assert response.status_code == 404
-
-    async def test_listen_registers_all_l2_words(self):
+    async def test_save_registers_all_l2_words(self):
         from app.srs.database import SRSDatabase
         from app.storage.store import ContentStore
 
@@ -307,7 +259,6 @@ class TestSRSEndpoints:
             ],
             key_phrases=[],
         )
-
         db = SRSDatabase(":memory:")
         store = ContentStore(":memory:")
         store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
@@ -315,7 +266,7 @@ class TestSRSEndpoints:
         app.state.content_store = store
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
 
         assert response.status_code == 200
         data = response.json()
@@ -328,7 +279,7 @@ class TestSRSEndpoints:
         assert banka is not None
         assert banka.syntactic_unit.card_type == "vocab"
 
-    async def test_listen_surface_keyed_card_graded_not_duplicated(self, monkeypatch):
+    async def test_save_surface_keyed_card_not_duplicated(self, monkeypatch):
         """A token whose lemma has no card but whose surface matches an existing
         card (greeting 'dobrodošli' → lemma 'dobrodošel') grades the existing card
         instead of spawning a 'dobrodošel' duplicate."""
@@ -365,7 +316,6 @@ class TestSRSEndpoints:
         store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
         app.state.srs_db = db
         app.state.content_store = store
-
         import app.api.srs as srs_mod
 
         stub = StubLemmatizer()
@@ -374,13 +324,13 @@ class TestSRSEndpoints:
         monkeypatch.setattr(srs_mod, "get_lemmatizer", lambda code: stub)
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
 
         assert response.status_code == 200
         assert db.get_collocation_by_lemma("dobrodošel") is None
         assert db.get_collocation_by_lemma("dobrodošli") is not None
 
-    async def test_listen_key_phrases_translation_preserved(self):
+    async def test_save_key_phrases_translation_preserved(self):
         from app.srs.database import SRSDatabase
         from app.storage.store import ContentStore
 
@@ -390,7 +340,6 @@ class TestSRSEndpoints:
             sections=[],
             key_phrases=[KeyPhraseInfo(phrase="dober dan", translation="good day")],
         )
-
         db = SRSDatabase(":memory:")
         store = ContentStore(":memory:")
         store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
@@ -398,12 +347,12 @@ class TestSRSEndpoints:
         app.state.content_store = store
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            await client.post("/api/srs/content/lesson-1/grade", json={})
 
         item = db.get_collocation("dober dan")
         assert item is None
 
-    async def test_listen_lemma_auto_filled_on_single_word_collocation(self):
+    async def test_save_lemma_auto_filled_on_single_word_collocation(self):
         """Single-word collocations now auto-fill lemma = casefolded text,
         so get_collocation_by_lemma finds the pre-existing row and no duplicate is created."""
         from app.models.syntactic_unit import SyntacticUnit
@@ -421,7 +370,6 @@ class TestSRSEndpoints:
             ],
             key_phrases=[],
         )
-
         db = SRSDatabase(":memory:")
         # Pre-insert with text="banka" — lemma is auto-filled by add_collocation
         db.add_collocation(SyntacticUnit(text="banka", translation="bank", word_count=1, difficulty=1, source="corpus"))
@@ -431,15 +379,15 @@ class TestSRSEndpoints:
         app.state.content_store = store
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
 
         assert response.status_code == 200
         assert db.count_collocations() == 1
         # Lemma was auto-filled, so the pre-existing row is found
         assert db.get_collocation_by_lemma("banka") is not None
 
-    async def test_listen_auto_added_cards_have_null_anki_note_id(self):
-        """Listen-created lemma collocations have anki_note_id=NULL so
+    async def test_save_auto_added_cards_have_null_anki_note_id(self):
+        """Save-created lemma collocations have anki_note_id=NULL so
         sync_create_new will push them to Anki."""
         from app.srs.database import SRSDatabase
         from app.storage.store import ContentStore
@@ -458,7 +406,6 @@ class TestSRSEndpoints:
                 KeyPhraseInfo(phrase="prosim kavo", translation="a coffee please"),
             ],
         )
-
         db = SRSDatabase(":memory:")
         store = ContentStore(":memory:")
         store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
@@ -466,7 +413,7 @@ class TestSRSEndpoints:
         app.state.content_store = store
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
 
         assert response.status_code == 200
         items_without_anki = db.list_items_without_anki_note()
@@ -474,8 +421,8 @@ class TestSRSEndpoints:
         for _guid, item, _rid in items_without_anki:
             assert item.anki_note_id is None
 
-    async def test_listen_key_phrases_not_created_as_collocations(self):
-        """Key phrases no longer create collocations on first listen."""
+    async def test_save_key_phrases_not_created_as_collocations(self):
+        """Key phrases no longer create collocations on first save."""
         from app.srs.database import SRSDatabase
         from app.storage.store import ContentStore
 
@@ -485,7 +432,6 @@ class TestSRSEndpoints:
             sections=[],
             key_phrases=[KeyPhraseInfo(phrase="dober dan", translation="good day")],
         )
-
         db = SRSDatabase(":memory:")
         store = ContentStore(":memory:")
         store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
@@ -493,13 +439,13 @@ class TestSRSEndpoints:
         app.state.content_store = store
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            await client.post("/api/srs/content/lesson-1/grade", json={})
 
         item = db.get_collocation("dober dan")
         assert item is None
 
-    async def test_listen_key_phrases_do_not_duplicate_on_relisten(self):
-        """Second listen with same key_phrases does not create duplicate collocations."""
+    async def test_save_key_phrases_do_not_duplicate_on_resave(self):
+        """Second save with same key_phrases does not create duplicate collocations."""
         from app.srs.database import SRSDatabase
         from app.storage.store import ContentStore
 
@@ -512,7 +458,6 @@ class TestSRSEndpoints:
                 KeyPhraseInfo(phrase="prosim kavo", translation="a coffee please"),
             ],
         )
-
         db = SRSDatabase(":memory:")
         store = ContentStore(":memory:")
         store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
@@ -520,41 +465,12 @@ class TestSRSEndpoints:
         app.state.content_store = store
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            first = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
-            second = await client.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            first = await client.post("/api/srs/content/lesson-1/grade", json={})
+            second = await client.post("/api/srs/content/lesson-1/grade", json={"studied": True})
 
         assert first.status_code == 200
         assert second.status_code == 200
         assert db.count_collocations() == 0
-
-    async def test_listen_empty_word_ratings_does_not_crash(self):
-        """Explicitly verify that word_ratings={} (as sent by the frontend) works."""
-        from app.srs.database import SRSDatabase
-        from app.storage.store import ContentStore
-
-        lesson = Lesson(
-            title="Day 1",
-            language_code="sl",
-            sections=[],
-            key_phrases=[KeyPhraseInfo(phrase="dober dan", translation="good day")],
-        )
-
-        db = SRSDatabase(":memory:")
-        store = ContentStore(":memory:")
-        store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
-        app.state.srs_db = db
-        app.state.content_store = store
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post(
-                "/api/srs/listen",
-                json={"content_id": "lesson-1", "word_ratings": {}},
-            )
-
-        assert response.status_code == 200
-        data = response.json()
-        assert data["status"] == "ok"
-        assert data["staged"] == 0
 
 
 class TestDueNewItemShape:

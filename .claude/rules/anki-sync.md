@@ -235,7 +235,7 @@ you find yourself editing an entry point's body, stop and move the change into
 
 ## When building a new UI that adds cards
 
-Any UI that originates cards in TT (the `/listen` lesson flow, a future
+Any UI that originates cards in TT (the Grade page's Save, a future
 LingQ-style unknown-word marker, manual add forms, and so on) must write its rows
 in the shape `sync_create_new` expects, or sync will skip or mis-link them.
 
@@ -261,8 +261,10 @@ The contract:
   REVIEW-state latecomers are dropped, mirroring Anki excluding graduations from
   today's flow. If you need a card to land mid-session, it must be NEW.
 
-Canonical reference: the listen route (`app/api/srs.py::mark_lesson_listened`) and
-its tests in `tests/test_api_listen.py::TestListenClozeIntegration`. New UIs
+Canonical reference: the Grade page's Save (`app/api/srs_grade.py::grade_lesson`,
+which creates through `app/api/srs.py::_create_ranked_words`) and its tests in
+`tests/test_api_listen.py::TestListenClozeIntegration` (named for the retired
+`/listen`, whose creation path the Save inherited in tunatale-5i1p.16). New UIs
 should follow the same shape end to end (`SyntacticUnit` → `upsert_by_guid` →
 wait for the next sync → linked).
 

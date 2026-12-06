@@ -23,10 +23,7 @@ from app.models.lesson import Lesson, Phrase, Section, SectionType
 from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-
-PREVIEW_URL = "/api/srs/content/lesson-1/listen-preview"
-LISTEN_URL = "/api/srs/listen"
-COMMIT_URL = "/api/srs/content/lesson-1/commit-pending"
+from tests._helpers.listen_plan import plan_view
 
 
 def _setup_lesson(phrase_text: str, key_phrases=None):
@@ -75,20 +72,6 @@ def _set_new_cap(db, cap: int) -> None:
     db.set_anki_state_cache("daily_new_cap", str(cap))
 
 
-async def _preview() -> dict:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.get(PREVIEW_URL)
-    assert resp.status_code == 200
-    return resp.json()
-
-
-async def _post_listen(payload: dict) -> dict:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.post(LISTEN_URL, json=payload)
-    assert resp.status_code == 200
-    return resp.json()
-
-
 def _dir(state, *, due_at=None, last_review=None, reps=0):
     """A bare DirectionState for the classifier tests (`due_at` is NOT NULL)."""
     from app.models.srs_item import DirectionState
@@ -100,26 +83,6 @@ def _dir(state, *, due_at=None, last_review=None, reps=0):
         reps=reps,
         last_review=last_review,
     )
-
-
-def _pending_texts(db) -> set[str]:
-    """Texts of every collocation currently holding a staged listen grade."""
-    with db._get_conn() as conn:
-        rows = conn.execute(
-            """
-            SELECT c.text FROM pending_listen_grades p
-            JOIN collocations c ON c.id = p.collocation_id
-            """
-        ).fetchall()
-    return {r[0] for r in rows}
-
-
-def _coll_id(db, text: str) -> int:
-    """Collocation id for a tracked row's text — the /listen key domain."""
-    item = db.get_collocation(text)
-    cid = db.get_collocation_id_by_guid(item.guid)
-    assert cid is not None, text
-    return cid
 
 
 class TestGradeClass:
@@ -220,13 +183,29 @@ class TestCreatedInWindow:
         assert _created_in_window("not-a-timestamp", start, end) is False
 
 
+def _all_texts(db):
+    with db._get_conn() as conn:
+        return conn.execute("SELECT text FROM collocations").fetchall()
+
+
+class TestCreatedInWindowTimezoneAware:
+    def test_timezone_aware_stamp_is_respected(self):
+        """created_at is normally naive UTC, but an offset-carrying value must
+        be compared in UTC rather than reinterpreted as naive."""
+        from app.api.srs import _created_in_window, _listen_day_window
+
+        start, end, _ = _listen_day_window()
+        assert _created_in_window(datetime.now(UTC).isoformat(), start, end) is True
+        assert _created_in_window((datetime.now(UTC) - timedelta(days=3)).isoformat(), start, end) is False
+
+
 class TestPreviewSurfacesNewState:
     async def test_new_state_card_appears_as_word_row(self):
         db = _setup_lesson("Banka")
         _set_new_cap(db, 5)
         _seed_new_state(db, "banka", created_days_ago=3)
 
-        row = next(c for c in (await _preview())["candidates"] if c["text"] == "banka")
+        row = next(c for c in plan_view("lesson-1")["candidates"] if c["text"] == "banka")
         assert row["kind"] == "word"
         assert row["grade_class"] == "new"
         assert row["item_id"] is not None
@@ -239,135 +218,8 @@ class TestPreviewSurfacesNewState:
         _set_new_cap(db, 5)
         _seed_new_state(db, "banka", created_days_ago=3)
 
-        cands = (await _preview())["candidates"]
+        cands = plan_view("lesson-1")["candidates"]
         assert [c["grade_class"] for c in cands if c["text"] == "banka"] == ["new"]
-
-
-class TestPreviewCommitParity:
-    """The 6a5c718 bug class: preview and commit must offer the same set."""
-
-    async def test_previewed_new_state_row_is_staged_by_listen(self):
-        db = _setup_lesson("Banka")
-        _set_new_cap(db, 5)
-        _seed_new_state(db, "banka", created_days_ago=3)
-
-        offered = {c["text"] for c in (await _preview())["candidates"] if c["grade_class"] == "new"}
-        assert offered == {"banka"}
-
-        await _post_listen({"content_id": "lesson-1"})
-        assert _pending_texts(db) == {"banka"}
-
-    async def test_over_budget_new_state_row_is_not_staged(self):
-        """A row the preview pushed into the tail must not be staged."""
-        db = _setup_lesson("Banka riba")
-        _set_new_cap(db, 1)
-        _seed_new_state(db, "banka", created_days_ago=3)
-        _seed_new_state(db, "riba", created_days_ago=3)
-
-        cands = (await _preview())["candidates"]
-        live = {c["text"] for c in cands if c["grade_class"] == "new" and c["will_create"] is True}
-        tail = {c["text"] for c in cands if c["grade_class"] == "new" and c["will_create"] is False}
-        assert len(live) == 1
-        assert len(tail) == 1
-
-        await _post_listen({"content_id": "lesson-1"})
-        assert _pending_texts(db) == live
-
-
-class TestSharedIntroductionBudget:
-    async def test_budget_caps_live_rows_and_rest_go_to_tail(self):
-        db = _setup_lesson("Banka riba novo mesto")
-        _set_new_cap(db, 2)
-        for w in ("banka", "riba", "novo", "mesto"):
-            _seed_new_state(db, w, created_days_ago=3)
-
-        cands = [c for c in (await _preview())["candidates"] if c["grade_class"] == "new"]
-        assert len(cands) == 4
-        assert sum(1 for c in cands if c["will_create"] is True) == 2
-        assert sum(1 for c in cands if c["will_create"] is False) == 2
-
-        await _post_listen({"content_id": "lesson-1"})
-        assert _pending_texts(db) == {c["text"] for c in cands if c["will_create"] is True}
-
-    async def test_cards_created_today_are_free(self):
-        """A NEW card created earlier today already holds a slot via
-        count_new_created_today — charging it again double-counts it."""
-        db = _setup_lesson("Banka")
-        _set_new_cap(db, 1)
-        _seed_new_state(db, "banka")  # created today
-
-        row = next(c for c in (await _preview())["candidates"] if c["text"] == "banka")
-        assert row["grade_class"] == "new"
-        assert row["will_create"] is True
-
-        await _post_listen({"content_id": "lesson-1"})
-        assert _pending_texts(db) == {"banka"}
-
-    async def test_a_commoner_creation_candidate_now_outranks_a_new_state_row(self):
-        """⚠️ This test asserted the OPPOSITE until F-2 (2026-08-04).
-
-        It used to be `test_new_state_takes_precedence_over_creation`, pinning
-        "cards already in the deck get finished before more are added". The user
-        retired that rule: NEW-state rows and creation candidates now compete in
-        ONE pool ranked by corpus frequency, so a commoner untracked lemma takes
-        the slot from a rarer carded-but-never-introduced one.
-
-        The fixture had to change with it. The old one was "Banka riba", where
-        banka (zipf 4.39) is commoner than riba (4.14) — under one pool banka
-        wins on frequency, so the old assertions would still have passed while
-        testing nothing. `delo` (5.85) beats `banka` and makes the inversion
-        real.
-
-        Full coverage of the one-pool semantics is in
-        `test_api_listen_one_ranking_pool.py`; this stays here so a reader of
-        the shared-budget file is not left with a retired rule.
-        """
-        db = _setup_lesson("Banka delo")
-        _set_new_cap(db, 1)
-        _seed_new_state(db, "banka", created_days_ago=3)  # carded, NEW, zipf 4.39
-        # "delo" is untracked → a creation candidate, zipf 5.85, and it wins.
-
-        cands = (await _preview())["candidates"]
-        banka = next(c for c in cands if c["text"] == "banka")
-        delo = next(c for c in cands if c["text"] == "delo")
-        assert banka["grade_class"] == "new"
-        assert banka["will_create"] is False, "the rarer NEW-state row lost the slot"
-        assert delo["grade_class"] == "create"
-        assert delo["will_create"] is True
-
-        before = {r[0] for r in _all_texts(db)}
-        await _post_listen({"content_id": "lesson-1"})
-        assert {r[0] for r in _all_texts(db)} - before == {"delo"}, "the create landed, and only it"
-        assert _pending_texts(db) == set(), "the NEW-state row was in the tail, so nothing was staged"
-
-
-def _all_texts(db):
-    with db._get_conn() as conn:
-        return conn.execute("SELECT text FROM collocations").fetchall()
-
-
-class TestReleaseIntroduces:
-    async def test_releasing_a_new_state_grade_introduces_the_card(self):
-        from app.srs.anki_mirror.rollover import anki_today
-
-        db = _setup_lesson("Banka")
-        _set_new_cap(db, 5)
-        _seed_new_state(db, "banka", created_days_ago=3)
-
-        today = anki_today()
-        assert db.count_new_introduced_today(today) == 0
-
-        await _post_listen({"content_id": "lesson-1"})
-        assert _pending_texts(db) == {"banka"}
-
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.post(COMMIT_URL)
-        assert resp.status_code == 200
-
-        rec = db.get_collocation("banka").directions[Direction.RECOGNITION]
-        assert rec.state is not SRSState.NEW, "release must leave NEW"
-        assert rec.introduced_at is not None, "introduced_at must be stamped"
-        assert db.count_new_introduced_today(today) == 1
 
 
 class TestNoNewStateRegression:
@@ -395,103 +247,48 @@ class TestNoNewStateRegression:
         rec.due_at = due_at_rollover_utc(anki_today() - timedelta(days=1))
         db.update_collocation(riba)
 
-        by_text = {c["text"]: c for c in (await _preview())["candidates"]}
+        by_text = {c["text"]: c for c in plan_view("lesson-1")["candidates"]}
         assert by_text["banka"]["grade_class"] == "learning"
         assert by_text["riba"]["grade_class"] == "due"
         assert by_text["novo"]["grade_class"] == "create"
         assert not any(c["grade_class"] == "new" for c in by_text.values())
 
 
-class TestNewStateRatingPaths:
-    """The rating branches of the NEW-state staging loop."""
+class TestSharedIntroductionBudget:
+    async def test_a_commoner_creation_candidate_now_outranks_a_new_state_row(self):
+        """⚠️ This test asserted the OPPOSITE until F-2 (2026-08-04).
 
-    async def test_skip_rating_stages_nothing(self):
-        """A skipped NEW-state row consumes its allocated slot but is not staged.
+        It used to be `test_new_state_takes_precedence_over_creation`, pinning
+        "cards already in the deck get finished before more are added". The user
+        retired that rule: NEW-state rows and creation candidates now compete in
+        ONE pool ranked by corpus frequency, so a commoner untracked lemma takes
+        the slot from a rarer carded-but-never-introduced one.
 
-        Allocation is rating-independent (it has to be — the preview has no
-        ratings), so the skip decision lands at staging time.
+        The fixture had to change with it. The old one was "Banka riba", where
+        banka (zipf 4.39) is commoner than riba (4.14) — under one pool banka
+        wins on frequency, so the old assertions would still have passed while
+        testing nothing. `delo` (5.85) beats `banka` and makes the inversion
+        real.
+
+        Full coverage of the one-pool semantics is in
+        `test_api_listen_one_ranking_pool.py`; this stays here so a reader of
+        the shared-budget file is not left with a retired rule.
         """
-        db = _setup_lesson("Banka")
-        _set_new_cap(db, 5)
-        _seed_new_state(db, "banka", created_days_ago=3)
-
-        data = await _post_listen({"content_id": "lesson-1", "word_ratings": {str(_coll_id(db, "banka")): "skip"}})
-
-        assert _pending_texts(db) == set()
-        assert data["staged"] == 0
-
-    async def test_confirmed_new_state_word_is_applied_not_staged(self):
-        """A grade the user performed by hand is applied immediately."""
-        db = _setup_lesson("Banka")
-        _set_new_cap(db, 5)
-        _seed_new_state(db, "banka", created_days_ago=3)
-
-        data = await _post_listen(
-            {
-                "content_id": "lesson-1",
-                "word_ratings": {str(_coll_id(db, "banka")): "good"},
-                "confirmed_words": [_coll_id(db, "banka")],
-            }
-        )
-
-        assert _pending_texts(db) == set(), "a confirmed grade is applied, never staged"
-        assert data["staged"] == 0
-        rec = db.get_collocation("banka").directions[Direction.RECOGNITION]
-        assert rec.state is not SRSState.NEW, "applying the grade introduces the card"
-
-
-class TestNewStateKeyPhrase:
-    """A NEW-state key phrase draws on the same shared budget as words."""
-
-    async def test_new_state_key_phrase_is_offered_and_staged(self):
-        from app.models.lesson import KeyPhraseInfo
-
-        db = _setup_lesson(
-            "Banka",
-            key_phrases=[KeyPhraseInfo(phrase="dober dan", translation="good day")],
-        )
-        _set_new_cap(db, 5)
-        _seed_new_state(db, "dober dan", created_days_ago=3)
-
-        row = next(c for c in (await _preview())["candidates"] if c["text"] == "dober dan")
-        assert row["kind"] == "kp"
-        assert row["grade_class"] == "new"
-        assert row["will_create"] is True
-        assert row["due_at"] is None
-
-        await _post_listen({"content_id": "lesson-1"})
-        assert "dober dan" in _pending_texts(db)
-
-    async def test_over_budget_new_state_key_phrase_is_not_staged(self):
-        """Key phrases overflow into the same tail, not an unbudgeted path."""
-        from app.models.lesson import KeyPhraseInfo
-
-        db = _setup_lesson(
-            "Banka",
-            key_phrases=[
-                KeyPhraseInfo(phrase="dober dan", translation="good day"),
-                KeyPhraseInfo(phrase="lahko noc", translation="good night"),
-            ],
-        )
+        db = _setup_lesson("Banka delo")
         _set_new_cap(db, 1)
-        _seed_new_state(db, "dober dan", created_days_ago=3)
-        _seed_new_state(db, "lahko noc", created_days_ago=3)
+        _seed_new_state(db, "banka", created_days_ago=3)  # carded, NEW, zipf 4.39
+        # "delo" is untracked → a creation candidate, zipf 5.85, and it wins.
 
-        cands = [c for c in (await _preview())["candidates"] if c["grade_class"] == "new"]
-        live = {c["text"] for c in cands if c["will_create"] is True}
-        assert len(live) == 1
-        assert len([c for c in cands if c["will_create"] is False]) == 1
+        cands = plan_view("lesson-1")["candidates"]
+        banka = next(c for c in cands if c["text"] == "banka")
+        delo = next(c for c in cands if c["text"] == "delo")
+        assert banka["grade_class"] == "new"
+        assert banka["will_create"] is False, "the rarer NEW-state row lost the slot"
+        assert delo["grade_class"] == "create"
+        assert delo["will_create"] is True
 
-        await _post_listen({"content_id": "lesson-1"})
-        assert _pending_texts(db) == live
-
-
-class TestCreatedInWindowTimezoneAware:
-    def test_timezone_aware_stamp_is_respected(self):
-        """created_at is normally naive UTC, but an offset-carrying value must
-        be compared in UTC rather than reinterpreted as naive."""
-        from app.api.srs import _created_in_window, _listen_day_window
-
-        start, end, _ = _listen_day_window()
-        assert _created_in_window(datetime.now(UTC).isoformat(), start, end) is True
-        assert _created_in_window((datetime.now(UTC) - timedelta(days=3)).isoformat(), start, end) is False
+        before = {r[0] for r in _all_texts(db)}
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            resp = await client.post("/api/srs/content/lesson-1/grade", json={})
+        assert resp.status_code == 200
+        assert {r[0] for r in _all_texts(db)} - before == {"delo"}, "the create landed, and only it"

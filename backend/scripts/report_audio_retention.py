@@ -2,8 +2,8 @@
 """Lesson audio by LAST USE — the pruning instrument (tunatale-al6). READ-ONLY.
 
 Retention policy (docs/deployment.md § Disk and log hygiene): nothing is deleted
-now; if pruning is ever needed it goes by when a lesson was last listened to or
-reviewed, not by when it was rendered. This prints what that policy would see.
+now; if pruning is ever needed it goes by when a lesson was last listened to
+(studied), not by when it was rendered. This prints what that policy would see.
 
 Stdlib only and 3.12-compatible (catch one exception type per clause): scripts/
 is not in the api image and `uv run` inside the container is forbidden, so on
@@ -58,11 +58,12 @@ def collect(db_paths: list[Path], audio_dir: Path, now: datetime) -> Report:
         try:
             days = dict(conn.execute("SELECT id, day FROM lessons"))
             last: dict[str, datetime] = {}
-            for table, col in (("lesson_listens", "listened_at"), ("lesson_reviews", "reviewed_at")):
-                for lesson_id, ts in conn.execute(f"SELECT lesson_id, max({col}) FROM {table} GROUP BY lesson_id"):
-                    t = _parse(ts)
-                    if lesson_id not in last or t > last[lesson_id]:
-                        last[lesson_id] = t
+            # A Grade Save records a listen row; "Check your work" reviews retired
+            # with their table in tunatale-5i1p.16.
+            for lesson_id, ts in conn.execute(
+                "SELECT lesson_id, max(listened_at) FROM lesson_listens GROUP BY lesson_id"
+            ):
+                last[lesson_id] = _parse(ts)
             rows: dict[str, LessonAudio] = {}
             for lesson_id, file_path in conn.execute("SELECT lesson_id, file_path FROM audio_files"):
                 # Skipped, not counted and not reported missing: since
@@ -113,7 +114,7 @@ BUCKETS = ["<= 30 days", "31-90 days", "> 90 days", "never listened", "orphaned 
 
 def render(report: Report) -> str:
     mb = 1e6
-    out = ["Lesson audio by last use (listen or review). Read-only; nothing was deleted.", ""]
+    out = ["Lesson audio by last use (last listen). Read-only; nothing was deleted.", ""]
     out.append(f"{'last use':<24}{'lessons':>8}{'files':>7}{'MB':>9}")
     for b in BUCKETS:
         rows = [r for r in report.lessons if _bucket(r) == b]

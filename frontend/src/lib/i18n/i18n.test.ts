@@ -124,8 +124,6 @@ describe("per-key switching (xqqz.2)", () => {
     // A key the ceb catalog lacks: today's format() picked ceb's rule for the English text.
     expect(t("readOutline.keyPhrases", { count: 2 })).toBe("2 key phrases");
     // A key it has, not switched: English, by English rules.
-    expect(t("listenPreview.affixNewCards", { count: 2 })).toBe("2 new cards");
-    expect(t("listenPreview.affixNewCards", { count: 1 })).toBe("1 new card");
   });
 
   it("R2: an unswitched English plural keeps English rules under sl (101 key phrases)", () => {

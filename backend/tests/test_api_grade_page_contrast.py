@@ -13,6 +13,7 @@ from __future__ import annotations
 import pytest
 
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
+from tests._helpers.listen_plan import plan_view
 from tests.test_api_grammar_lesson import (  # noqa: F401
     _GIDALA,
     _GIINOM,
@@ -54,7 +55,7 @@ async def test_c3_a_save_adds_the_focus_cards_the_listen_would(deck, srs_db, cap
     pipeline.start()
     async with _client() as client:
         lesson_id = await _focus_lesson(store, srs_db, pipeline)
-        preview = (await client.get(f"/api/srs/content/{lesson_id}/listen-preview")).json()
+        preview = plan_view(lesson_id)
         plan = (await client.get(f"/api/srs/content/{lesson_id}/grade-plan")).json()
         saved = await client.post(f"/api/srs/content/{lesson_id}/grade", json=body)
     await pipeline.shutdown()

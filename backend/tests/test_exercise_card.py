@@ -645,10 +645,10 @@ class TestReviewPayload:
 
 
 class TestMintRoutes:
-    async def test_m2_the_listen_mints_the_exercises(self):
+    async def test_m2_the_save_mints_the_exercises(self):
         db = _install(_story())
         async with _client() as c:
-            resp = await c.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            resp = await c.post("/api/srs/content/lesson-1/grade", json={})
         assert resp.status_code == 200
         assert _keys(db) == EXPECTED_KEYS
 

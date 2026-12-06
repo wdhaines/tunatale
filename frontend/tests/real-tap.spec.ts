@@ -105,7 +105,7 @@ let phraseSeeded = false;
 
 /** Give `zurni kivot` a tracked multi-word card, so `build_phrase_index` paints
  *  the collocation span. 409 means an earlier run already made it (idempotent
- *  seeding) — the same body `listen-preview-layout.spec.ts` uses. */
+ *  seeding) — the same body the lesson layout specs use. */
 async function seedPhraseCard(request: import("@playwright/test").APIRequestContext) {
 	if (phraseSeeded) return;
 	const res = await request.post(`${BACKEND}/api/srs/items`, {

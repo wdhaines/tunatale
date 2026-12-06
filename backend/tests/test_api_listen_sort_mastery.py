@@ -17,7 +17,7 @@ The ratified key (user, 2026-08-04):
 
 Every test here seeds cards that TIE under the old key, so the old key returns
 lesson-appearance order and cannot pass by luck — the floor-shadow shape the
-brief warns about is a test with one card per day, which passes under both keys.
+brief warns against is a test with one card per day, which passes under both keys.
 """
 
 from __future__ import annotations
@@ -25,15 +25,12 @@ from __future__ import annotations
 import datetime
 from datetime import UTC, timedelta
 
-from httpx import ASGITransport, AsyncClient
-
 from app.main import app
 from app.models.lesson import Lesson, Phrase, Section, SectionType
 from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-
-PREVIEW_URL = "/api/srs/content/lesson-1/listen-preview"
+from tests._helpers.listen_plan import plan_view
 
 
 def _setup(phrases: list[str], language_code: str = "sl"):
@@ -94,11 +91,8 @@ def _seed_learning_at(db, text: str, *, due_at: datetime.datetime) -> None:
     db.update_collocation(item)
 
 
-async def _get_preview() -> dict:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.get(PREVIEW_URL)
-    assert resp.status_code == 200
-    return resp.json()
+def _get_preview() -> dict:
+    return plan_view("lesson-1")
 
 
 def _texts(preview: dict, grade_class: str) -> list[str]:
@@ -118,7 +112,7 @@ class TestDueGroupMasteryTieBreak:
         _seed_review(db, "beta", days_until_due=0, stability=2.0)
         _seed_review(db, "gamma", days_until_due=0, stability=30.0)
 
-        preview = await _get_preview()
+        preview = _get_preview()
         assert _texts(preview, "due") == ["beta", "gamma", "alpha"]
 
     async def test_progress_is_monotonically_non_decreasing_across_the_due_group(self):
@@ -130,7 +124,7 @@ class TestDueGroupMasteryTieBreak:
         _seed_review(db, "gamma", days_until_due=0, stability=45.0)
         _seed_review(db, "delta", days_until_due=0, stability=8.0)
 
-        preview = await _get_preview()
+        preview = _get_preview()
         progress = [c["progress"] for c in preview["candidates"] if c["grade_class"] == "due"]
         assert len(progress) == 4
         assert progress == sorted(progress)
@@ -145,7 +139,7 @@ class TestAheadGroupMasteryTieBreak:
         _seed_review(db, "beta", days_until_due=3, stability=2.0)
         _seed_review(db, "gamma", days_until_due=3, stability=30.0)
 
-        preview = await _get_preview()
+        preview = _get_preview()
         assert _texts(preview, "ahead") == ["beta", "gamma", "alpha"]
 
 
@@ -164,7 +158,7 @@ class TestDueDayStillOutranksMastery:
         _seed_review(db, "beta", days_until_due=2, stability=2.0)
         _seed_review(db, "gamma", days_until_due=3, stability=1.0)
 
-        preview = await _get_preview()
+        preview = _get_preview()
         assert _texts(preview, "ahead") == ["alpha", "beta", "gamma"]
 
 
@@ -185,5 +179,5 @@ class TestLearningGroupKeepsFullPrecision:
         _seed_learning_at(db, "alpha", due_at=datetime.datetime.combine(day, datetime.time(14, 20), tzinfo=UTC))
         _seed_learning_at(db, "beta", due_at=datetime.datetime.combine(day, datetime.time(9, 5), tzinfo=UTC))
 
-        preview = await _get_preview()
+        preview = _get_preview()
         assert _texts(preview, "learning") == ["beta", "alpha"]

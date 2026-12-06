@@ -24,11 +24,9 @@
 		variant?: 'card' | 'popover' | 'row';
 		/** `row` only: the grade chosen so far, null for none. */
 		selected?: GradeRating | null;
-		/** `card` only: a provisional grade, ringed rather than filled. */
-		suggested?: GradeRating | null;
 		disabled?: boolean;
 	}
-	let { onRate, variant = 'card', selected = null, suggested = null, disabled = false }: Props = $props();
+	let { onRate, variant = 'card', selected = null, disabled = false }: Props = $props();
 	const pressable = $derived(variant === 'row');
 </script>
 
@@ -37,7 +35,6 @@
 		<button
 			type="button"
 			class="grade-btn btn-{rating}"
-			class:suggested={suggested === rating}
 			aria-pressed={pressable ? selected === rating : undefined}
 			{disabled}
 			onclick={() => onRate(rating)}>{t(`grade.${rating}`)}</button
@@ -74,12 +71,6 @@
 	}
 	.grade-card .btn-easy {
 		background: var(--color-primary);
-	}
-	/* The listen preview's provisional grade — a subtle ring, not a color swap,
-	   so it reads as a suggestion rather than a state change. */
-	.grade-card .grade-btn.suggested {
-		outline: 2px solid var(--color-primary);
-		outline-offset: 2px;
 	}
 	@media (min-width: 641px) {
 		.grade-card .grade-btn {

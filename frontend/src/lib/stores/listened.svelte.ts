@@ -10,12 +10,11 @@
  *  - failed()        — boolean, true after the latest hydrate failed
  *  - lastListenedAt(lessonId) — string | null, the listen's own timestamp
  *    (server-written or browser-written; null = never listened)
- *  - markListened(lessonId, wordRatings?) — async: calls API + returns response
  *  - hydrate()       — async: server fetch + one-time localStorage migration
  *  - refresh()       — async: resets hydration latch + re-runs hydrate()
  *  - reset()         — sync: clears entries + hydration latch (test seam)
  */
-import { api, type ListenPayload, type ListenResponse } from "#lib/api.js";
+import { api } from "#lib/api.js";
 
 const LEGACY_LISTENED_KEY = "tunatale:listened-lessons";
 const LEGACY_HOME_KEY = "tunatale:home";
@@ -80,19 +79,6 @@ function createListenedStore() {
     /** The listen's own timestamp, or null for a lesson never listened to. */
     lastListenedAt(lessonId: string): string | null {
       return entries[lessonId]?.lastListenedAt ?? null;
-    },
-
-    /** Async: calls the listen API, updates local state, returns full response. */
-    async markListened(lessonId: string, payload: ListenPayload = {}): Promise<ListenResponse> {
-      const result = await api.markAsListened(lessonId, payload);
-      entries = {
-        ...entries,
-        [lessonId]: {
-          listenCount: result.listen_count,
-          lastListenedAt: new Date().toISOString(),
-        },
-      };
-      return result;
     },
 
     /** Public entry-point for layout onMount. */

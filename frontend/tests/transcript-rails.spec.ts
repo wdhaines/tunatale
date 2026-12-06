@@ -64,7 +64,7 @@ const STORY = {
 		{ word: "kmalu", translation: "soon" },
 		{ word: "vidiva", translation: "we see each other" },
 		{ word: "kavarni", translation: "at the café" },
-		// Full-glossed story: /api/srs/listen tracks every word, and a tracked
+		// Full-glossed story: a Grade Save tracks every word, and a tracked
 		// lemma without a gloss triggers an LLM lookup that misses the shared
 		// cassette (7 hits, reported as "e2e LLM cassette misses"). Every other
 		// listen-tracking spec glosses its full vocabulary for the same reason.
@@ -124,11 +124,11 @@ async function seed(request: import("@playwright/test").APIRequestContext) {
 	// Track every word (empty ratings) the way transcript-overflow.spec.ts does:
 	// untracked words carry null bands and paint NO rails, and a rail-less page
 	// would satisfy every geometry assertion vacuously.
-	const listenRes = await request.post(`${BACKEND}/api/srs/listen`, {
-		data: { content_id: lesson.id ?? lesson.lesson_id, word_ratings: {}, kp_ratings: {} },
+	const listenRes = await request.post(`${BACKEND}/api/srs/content/${lesson.id ?? lesson.lesson_id}/grade`, {
+		data: {},
 	});
 	if (!listenRes.ok())
-		throw new Error(`listen failed: ${listenRes.status()} ${await listenRes.text()}`);
+		throw new Error(`grade save failed: ${listenRes.status()} ${await listenRes.text()}`);
 
 	seeded = { curriculumId: curriculum.id, lessonId: lesson.id ?? lesson.lesson_id };
 	return seeded;

@@ -22,6 +22,5 @@ export const NEVER_SWITCH: ReadonlySet<MessageKey> = new Set<MessageKey>([
   "cards.confirmResetItem",
   "lessonPage.confirmRegenerate",
   "readingActions.confirmResetWord",
-  "review.confirmCommitGrades",
   "reviewSessions.confirmRewrite",
 ]);

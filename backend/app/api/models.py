@@ -9,116 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 # ── SRS models ──────────────────────────────────────────────────────────────
 
 
-class ListenRequest(BaseModel):
-    # `content_id`, not `lesson_id`: a review session is listened to exactly like
-    # a lesson and resolves through ContentStore.get_readable_content.
-    content_id: str
-    # ⚠️ TRACKED words are keyed by COLLOCATION ID, never by text (bd
-    # tunatale-og4d). Two surface forms of one lemma — `mappe` and `mappen`,
-    # whose Stanza lemma `mapp` fails NST and falls back to the surface — are
-    # two card KEYS for ONE card. Under the old text keys, confirming one left
-    # the other unconfirmed, and the twin was auto-rated into the pending bucket:
-    # the user was re-asked a card they had just reviewed. The id cannot collide.
-    #
-    # The type change is the migration: a stale client sending `{"mappe": ...}`
-    # fails int coercion and gets a 422 rather than silently losing every grade.
-    word_ratings: dict[int, Literal["again", "hard", "good", "easy", "skip"]] = {}  # collocation id → rating
-    # CREATE rows have no card yet, so the card key IS the only identity there
-    # is. Kept a separate field rather than a union so the two populations cannot
-    # be confused at a call site — the tracked maps are id-typed all the way down.
-    create_ratings: dict[str, Literal["again", "hard", "good", "easy", "skip"]] = {}  # card key → rating
-    kp_ratings: dict[str, Literal["again", "hard", "good", "easy", "skip"]] = {}  # key-phrase text → same domain
-    # Items the user actually graded in the preview, as opposed to ones the
-    # listen auto-rated. A confirmed grade is a review the user performed, so it
-    # is APPLIED immediately; everything else is staged into the pending bucket
-    # for "Check your work". Kept separate from the ratings maps because
-    # presence there is already overloaded — a well-known row must be listed for
-    # the backend to consider it at all, so "present" cannot also mean
-    # "reviewed".
-    confirmed_words: list[int] = []  # collocation ids the user graded by hand
-    confirmed_kps: list[str] = []  # key-phrase texts the user graded by hand
-    # Lemmas / key-phrase texts the user deliberately opted past the daily
-    # new-card cap in the preview. Kept separate from the ratings maps for the
-    # same reason `confirmed_words` is — presence there is overloaded. For a
-    # create row the polarity is INVERTED: absent from `word_ratings` means the
-    # backend's default "good", which CREATES the card, so presence cannot
-    # distinguish "opted in past the cap" from an ordinary live row.
-    over_cap_words: list[int] = []  # collocation ids (NEW-state tracked rows) opted past the cap
-    over_cap_creates: list[str] = []  # card keys of CREATE rows opted past the cap
-    over_cap_kps: list[str] = []  # key-phrase texts, same
-    # Contrast cards (tunatale-ve4p.6), named by the form the card asks for.
-    # A row is on unless it is listed in `skipped`; a row past the budget is
-    # added only when it is listed in `over_cap`. Two lists, not a ratings map:
-    # a contrast card is added or not, never graded.
-    skipped_affix_cards: list[str] = []
-    over_cap_affix_cards: list[str] = []
-
-
 class ImportListensRequest(BaseModel):
     lesson_ids: list[str]
-
-
-class ListenPreviewCandidate(BaseModel):
-    """One row of GET /lesson/{id}/listen-preview's response."""
-
-    kind: Literal["create", "word", "kp"]
-    text: str
-    # The key the ignore list is matched on, set on CREATE rows only (bd
-    # tunatale-qfoa). NOT the same as `text`: that is the card headword, and the
-    # two differ whenever the lemma is re-keyed (snømenn/snøm), so an ignore sent
-    # with `text` is stored and changes nothing. Tracked rows get None — the
-    # ignore list is creation-only and goes inert once a card exists.
-    lemma: str | None = None
-    item_id: int | None
-    grade_class: Literal["create", "new", "learning", "due", "ahead"]
-    rating: Literal["again", "hard", "good", "easy", "skip"]
-    translation: str
-    progress: float | None
-    # Why a listen defers this row instead of staging it by default: "known"
-    # (next review >= WELL_KNOWN_DUE_DAYS_AHEAD days out — bd tunatale-38z9,
-    # 2026-09-13) or "learning" (mid-acquisition — the
-    # step exists to test recall at a specific interval and a listen is not
-    # that test). Both render as a collapsed group, rated `skip` by default and
-    # stageable only by an explicit per-row grade.
-    #
-    # ONE field rather than a boolean per population on purpose. These rows
-    # invert the polarity of every other row — absent from `word_ratings` means
-    # *skip* here and *good* everywhere else — and a second ad-hoc copy of an
-    # inverted rule is how the third one gets written wrong. The next deferred
-    # category costs a value, not a code path.
-    deferred_reason: Literal["known", "learning"] | None = None
-    # DERIVED from `deferred_reason`, kept because existing clients read it.
-    # Never maintain the two in parallel: two fields that can disagree is the
-    # failure the single-field shape exists to prevent.
-    well_known: bool = False
-    # True only on a `deferred_reason == "known"` row whose PRODUCTION direction
-    # is absent or not itself well known. A listen defers on RECOGNITION, which
-    # says nothing about whether the word was ever practised the other way
-    # round; without this the row reads as "nothing left here" for a word the
-    # user cannot yet produce. So the preview says where production is actually
-    # practised — the review queue — rather than implying a listen covers it
-    # (bd tunatale-dvdm.2).
-    production_unpractised: bool = False
-    # True for every row this listen will actually act on; False for rows past
-    # the shared introduction budget, which the modal renders as a read-only
-    # "next listen" tail. Two populations can be False: create rows beyond the
-    # budget, and `grade_class="new"` rows (a NEW-state card whose introduction
-    # this listen cannot afford) — both spend the same allowance, so both
-    # overflow into the same tail.
-    # The default spares Python callers from restating it, but NOT the frontend:
-    # FastAPI emits the serialization schema, where a defaulted field is still
-    # `required`, so the generated TS type demands it and every candidate
-    # fixture must carry it.
-    will_create: bool = True
-    due_at: str | None = None
-    # Both sides of the row's card, exactly as the reader's WordToken carries
-    # them (bd tunatale-yh47.6): `direction_band` over recognition and
-    # production, stability only on a real strength band. A create row has no
-    # card, so both of its sides are "none".
-    understand_band: str | None = None
-    produce_band: str | None = None
-    understand_stability: float | None = None
-    produce_stability: float | None = None
 
 
 class AffixCardPreview(BaseModel):
@@ -136,30 +28,10 @@ class AffixCardPreview(BaseModel):
     will_create: bool
 
 
-class ListenPreviewResponse(BaseModel):
-    """Response of GET /lesson/{id}/listen-preview."""
-
-    candidates: list[ListenPreviewCandidate]
-    # Not candidates: these rows are added or skipped, never graded, so they
-    # share none of a candidate's grade fields.
-    affix_cards: list[AffixCardPreview] = []
-
-
-class CommitPendingResponse(BaseModel):
-    """Response of POST /lesson/{id}/commit-pending."""
-
-    status: str
-    applied: int
-
-
 class DrillRequest(BaseModel):
     rating: str | None = None
     signal: str | None = None
     time_ms: int = 0
-    # Set by the lesson "Check your work" review flow. When true, a re-grade of a
-    # card already reviewed today (e.g. the listen's auto-Good) updates FSRS state
-    # but does not re-charge the daily review budget. See drill_feedback.
-    lesson_review: bool = False
 
 
 class TranslateRequest(BaseModel):
@@ -328,7 +200,7 @@ class InflectionClozeRequest(BaseModel):
     sentence: str
     language_code: str
     # Optional lesson context: resolves the word gloss + sentence translation
-    # from the lesson's generation_metadata (mirrors /listen). Omitted by older
+    # from the lesson's generation_metadata (as a Grade Save does). Omitted by older
     # callers, in which case the cloze carries only its grammar hint.
     lesson_id: str = ""
     translation: str = ""
@@ -565,12 +437,6 @@ class SetClozeSentenceResponse(BaseModel):
 
     sentence: str
     translation: str
-
-
-class MarkLessonReviewedResponse(BaseModel):
-    """Response of POST /api/srs/lesson/{lesson_id}/reviewed."""
-
-    ok: bool
 
 
 class DeleteCurriculumResponse(BaseModel):
@@ -1251,17 +1117,13 @@ class NewCollocationsResponse(BaseModel):
 
 # ── Batch 6c: the two queue routes ───────────────────────────────────────────
 #
-# ``get_review_queue`` and ``get_lesson_review_queue`` both serialize through
-# ``srs.py::_queue_item_to_dict``, which is ``_item_to_dict``'s output plus
-# ``direction`` and ``word_audio_url`` — hence one item model composed from
-# SrsItemResponse rather than two near-duplicates. The lesson route then stamps
-# ``pending_rating`` onto each entry after the serializer returns, which is the
-# ONLY difference between the two element shapes.
+# ``get_review_queue`` serializes through ``srs.py::_queue_item_to_dict``, which
+# is ``_item_to_dict``'s output plus ``direction`` and ``word_audio_url``, so the
+# item model is composed from SrsItemResponse.
 #
 # The nested DirectionStateResponse omits ``left`` when None via its field's
 # ``exclude_if``; no route-level flag is needed. Pinned by the nested-direction
-# key-set assertions in ``test_api_srs.py::TestReviewQueueResponseShape`` and
-# ``test_api_lesson_review_queue.py``.
+# key-set assertions in ``test_api_srs.py::TestReviewQueueResponseShape``.
 
 
 class SentenceNote(BaseModel):
@@ -1311,23 +1173,10 @@ class AudioVerdictResponse(BaseModel):
     audio_source: str | None
 
 
-class LessonQueueItemResponse(QueueItemResponse):
-    """A lesson "Check your work" item: a queue item plus the staged rating."""
-
-    pending_rating: str
-
-
 class ReviewQueueResponse(BaseModel):
     """Response of GET /api/srs/review-queue."""
 
     queue: list[QueueItemResponse]
-
-
-class LessonReviewQueueResponse(BaseModel):
-    """Response of GET /api/srs/lesson/{lesson_id}/review-queue."""
-
-    queue: list[LessonQueueItemResponse]
-    has_unreviewed_listen: bool
 
 
 # ── Batch 6d: the image-item response ────────────────────────────────────────
@@ -1843,7 +1692,7 @@ class CreateCardResponse(BaseModel):
 
 # ── Batch 9: badge / sync surfaces + the conditional-key grade response ──────
 # Mechanically simple (single-return static literals) but load-bearing: these
-# sit on the review badge, the pending bucket and the Anki envelope, so a
+# sit on the review badge and the Anki envelope, so a
 # dropped key is a silently wrong number rather than a 500.
 
 
@@ -1865,22 +1714,6 @@ class QueueStatsResponse(BaseModel):
     daily_review_cap: int
     review_cap_source: str
     fsrs_source: str
-
-
-class ListenResponse(BaseModel):
-    """Response of POST /api/srs/listen.
-
-    ``staged`` counts grades parked in the pending bucket for "Check your
-    work"; ``applied`` counts the ones the user confirmed by hand, which are
-    graded immediately. They are disjoint.
-    """
-
-    status: str
-    staged: int
-    applied: int
-    created: int
-    remaining_candidates: int
-    listen_count: int
 
 
 class RefreshMediaResponse(BaseModel):

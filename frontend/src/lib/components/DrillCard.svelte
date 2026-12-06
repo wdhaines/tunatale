@@ -9,16 +9,11 @@
 	let {
 		item,
 		direction,
-		onRate,
-		pendingRating = null
+		onRate
 	}: {
 		item: SRSItemDetail;
 		direction: 'recognition' | 'production';
 		onRate: (rating: Rating, timeMs: number) => Promise<void>;
-		// The listen preview's provisional grade for this card, if any. Only the
-		// four gradeable ratings are meaningful here — "skip" (or no suggestion)
-		// means nothing is highlighted.
-		pendingRating?: Rating | null;
 	} = $props();
 
 	// The L2 headword shown to the learner: gender article prefixed (e.g. "en
@@ -339,7 +334,7 @@
 		</div>
 		{/if}
 		<div class="ratings">
-			<GradeButtons variant="card" suggested={pendingRating} onRate={rate} />
+			<GradeButtons variant="card" onRate={rate} />
 		</div>
 	{:else}
 		<div class="actions">

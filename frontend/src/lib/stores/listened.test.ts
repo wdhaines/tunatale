@@ -6,7 +6,6 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("#lib/api.js", () => ({
   api: {
     getListens: vi.fn(),
-    markAsListened: vi.fn(),
     importListens: vi.fn(),
     getLanguages: vi.fn(),
   },
@@ -243,54 +242,6 @@ describe("listenedStore", () => {
     });
   });
 
-  describe("markListened()", () => {
-    it("returns full ListenResponse and updates state", async () => {
-      const response = {
-        status: "ok",
-        created: 1,
-        staged: 2,
-        applied: 0,
-        remaining_candidates: 5,
-        listen_count: 4,
-      };
-      mockApi.markAsListened.mockResolvedValue(response);
-
-      const result = await listenedStore.markListened("l1");
-
-      expect(mockApi.markAsListened).toHaveBeenCalledWith("l1", {});
-      expect(result).toEqual(response);
-      expect(listenedStore.has("l1")).toBe(true);
-      expect(listenedStore.count("l1")).toBe(4);
-    });
-
-    it("passes word_ratings to API", async () => {
-      mockApi.markAsListened.mockResolvedValue({
-        status: "ok",
-        created: 0,
-        staged: 1,
-        applied: 0,
-        remaining_candidates: 0,
-        listen_count: 1,
-      });
-
-      await listenedStore.markListened("l1", { wordRatings: { 11: "hard" } });
-
-      // The store forwards the payload OBJECT through untouched — it adds no
-      // defaults of its own, which is why this pins the exact object identity
-      // rather than a normalised eight-argument tuple.
-      expect(mockApi.markAsListened).toHaveBeenCalledWith("l1", {
-        wordRatings: { 11: "hard" },
-      });
-    });
-
-    it("does not update state on API error", async () => {
-      mockApi.markAsListened.mockRejectedValue(new Error("Server error"));
-
-      await expect(listenedStore.markListened("l1")).rejects.toThrow("Server error");
-      expect(listenedStore.has("l1")).toBe(false);
-    });
-  });
-
   // Home picks which curriculum to lead with by its most recent listen
   // (bd tunatale-e6fq). The store already held the timestamp; this reads it.
   describe("lastListenedAt()", () => {
@@ -313,30 +264,6 @@ describe("listenedStore", () => {
 
       expect(listenedStore.lastListenedAt("l1")).toBe("2026-10-06T22:50:07.654582+00:00");
       expect(listenedStore.lastListenedAt("l2")).toBeNull();
-    });
-
-    it("moves to the moment of a listen made in this session", async () => {
-      mockApi.getListens.mockResolvedValue({
-        lessons: [
-          { lesson_id: "l1", listen_count: 1, last_listened_at: "2026-01-01T00:00:00+00:00" },
-        ],
-      });
-      await listenedStore.hydrate();
-      mockApi.markAsListened.mockResolvedValue({
-        status: "ok",
-        created: 0,
-        staged: 0,
-        applied: 0,
-        remaining_candidates: 0,
-        listen_count: 2,
-      });
-      const before = Date.now();
-
-      await listenedStore.markListened("l1");
-
-      const stamp = listenedStore.lastListenedAt("l1");
-      expect(stamp).not.toBe("2026-01-01T00:00:00+00:00");
-      expect(Date.parse(stamp as string)).toBeGreaterThanOrEqual(before);
     });
   });
 
@@ -421,17 +348,16 @@ describe("listenedStore", () => {
     });
 
     it("S3 is failed after getListens rejects and keeps existing entries", async () => {
-      mockApi.markAsListened.mockResolvedValueOnce({
-        status: "ok",
-        created: 1,
-        staged: 0,
-        applied: 0,
-        remaining_candidates: 0,
-        listen_count: 2,
+      // Seed the store with a lesson via a successful hydrate
+      mockApi.getListens.mockResolvedValueOnce({
+        lessons: [{ lesson_id: "l1", listen_count: 2, last_listened_at: "2026-01-01T00:00:00Z" }],
       });
-      await listenedStore.markListened("l1");
-      mockApi.getListens.mockRejectedValueOnce(new Error("Network error"));
       await listenedStore.hydrate();
+      expect(listenedStore.count("l1")).toBe(2);
+
+      // Now fail a hydrate - it should keep the existing entries
+      mockApi.getListens.mockRejectedValueOnce(new Error("Network error"));
+      await listenedStore.refresh();
       expect(listenedStore.loaded()).toBe(false);
       expect(listenedStore.failed()).toBe(true);
       expect(listenedStore.count("l1")).toBe(2);

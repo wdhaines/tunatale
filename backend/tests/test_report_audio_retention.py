@@ -24,7 +24,6 @@ def make_db(path, audio_dir):
         CREATE TABLE audio_files (id TEXT PRIMARY KEY, lesson_id TEXT, file_path TEXT, section_index INTEGER,
                                   section_type TEXT, created_at TEXT, cues_json TEXT);
         CREATE TABLE lesson_listens (id INTEGER PRIMARY KEY, lesson_id TEXT, listened_at TEXT, source TEXT);
-        CREATE TABLE lesson_reviews (id INTEGER PRIMARY KEY, lesson_id TEXT, reviewed_at TEXT);
         """
     )
     rows = [
@@ -50,8 +49,6 @@ def make_db(path, audio_dir):
         "INSERT INTO lesson_listens (lesson_id, listened_at, source) VALUES (?, ?, 'listen')",
         [("fresh", "2026-09-20T10:00:00+00:00"), ("stale", "2026-05-01T10:00:00+00:00")],
     )
-    # A review is a use too, and here it is the most recent one.
-    c.execute("INSERT INTO lesson_reviews (lesson_id, reviewed_at) VALUES ('stale', '2026-06-10T10:00:00+00:00')")
     c.commit()
     c.close()
 
@@ -65,10 +62,10 @@ def by_id(tmp_path):
     return report, {r.lesson_id: r for r in report.lessons}
 
 
-def test_last_use_is_the_latest_listen_or_review(tmp_path):
+def test_last_use_is_the_latest_listen(tmp_path):
     _, rows = by_id(tmp_path)
     assert rows["fresh"].days_since_use == 2
-    assert rows["stale"].days_since_use == 104  # the review on 06-10, not the listen on 05-01
+    assert rows["stale"].days_since_use == 144  # its latest listen, 05-01
     assert rows["unheard"].days_since_use is None
 
 

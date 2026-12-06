@@ -139,26 +139,32 @@ class TestCitations:
         assert wolff_errors(_load("ceb"), lexicon) == []
 
     def test_the_cebuano_catalog_is_the_reviewed_draft(self):
-        """Measured 2026-12-05: the xhigh third pass (submodule c94639f) carries 90 keys and 153 cited words."""
+        """Measured 2026-12-05: the xhigh third pass (submodule c94639f) carries 90 keys and 153 cited words.
+
+        Less the 12 listenPreview.* keys and review.backToLesson, which retired with
+        Mark as Listened (tunatale-5i1p.16): 77 keys, 127 words.
+        """
         cat = _load("ceb")
         assert cat["locale"] == "ceb"
-        assert len(cat["messages"]) == 90
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 153
+        assert len(cat["messages"]) == 77
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 127
 
     def test_the_norwegian_catalog_is_the_reviewed_draft(self):
-        """Measured 2026-12-05: the xhigh first pass (tunatale-xqqz.6) carries 145 keys and 232 cited words."""
+        """Measured 2026-12-05: the xhigh first pass (tunatale-xqqz.6) carries 145 keys and 232 cited words;
+        review.backToLesson retired with Mark as Listened (tunatale-5i1p.16): 144 and 229."""
         cat = _load("no")
         assert cat["locale"] == "nb"
-        assert len(cat["messages"]) == 145
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 232
+        assert len(cat["messages"]) == 144
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 229
         assert cat["messages"]["grade.again"]["text"] == "Igjen"
 
     def test_the_slovene_catalog_is_the_reviewed_draft(self):
-        """Measured 2026-12-05: the xhigh first pass (tunatale-xqqz.7) carries 144 keys and 247 cited words."""
+        """Measured 2026-12-05: the xhigh first pass (tunatale-xqqz.7) carries 144 keys and 247 cited words;
+        review.backToLesson retired with Mark as Listened (tunatale-5i1p.16): 143 and 244."""
         cat = _load("sl")
         assert cat["locale"] == "sl"
-        assert len(cat["messages"]) == 144
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 247
+        assert len(cat["messages"]) == 143
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 244
         assert cat["messages"]["grade.again"]["text"] == "Znova"
 
     def test_a_slovene_count_takes_singular_dual_plural_and_genitive_plural(self):

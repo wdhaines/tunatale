@@ -1,7 +1,7 @@
-"""A listen that mints a Norwegian noun gives it its gender article (tunatale-vvb6).
+"""A Grade save that mints a Norwegian noun gives it its gender article (tunatale-vvb6).
 
-The bead's oracle. `mark_lesson_listened` built its SyntacticUnit with no
-`article=` at all, so every noun a listen minted had a blank article; and on
+The bead's oracle. The save's mint path built its SyntacticUnit with no
+`article=` at all, so every noun a save minted had a blank article; and on
 prod the table lemmatizer tags no gender, so even click-to-add was blank. The
 stub below returns gender="" exactly as prod's TableLemmatizer does, which is
 what makes this test about PROD rather than about Stanza.
@@ -68,9 +68,9 @@ def _setup(monkeypatch, language_no):
     return db
 
 
-async def _listen() -> dict:
+async def _save() -> dict:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.post("/api/srs/listen", json={"content_id": "lesson-no"})
+        resp = await client.post("/api/srs/content/lesson-no/grade", json={})
     assert resp.status_code == 200
     return resp.json()
 
@@ -78,11 +78,11 @@ async def _listen() -> dict:
 async def test_minted_nouns_get_their_article_even_with_no_tagged_gender(monkeypatch, language_no):
     db = _setup(monkeypatch, language_no)
 
-    await _listen()
+    await _save()
 
     kake = db.get_collocation_by_lemma("kake")
     hus = db.get_collocation_by_lemma("hus")
-    assert kake is not None and hus is not None, "the listen should have minted both nouns"
+    assert kake is not None and hus is not None, "the save should have minted both nouns"
     assert kake.syntactic_unit.article == "ei/en"
     assert hus.syntactic_unit.article == "et"
 
@@ -90,8 +90,8 @@ async def test_minted_nouns_get_their_article_even_with_no_tagged_gender(monkeyp
 async def test_a_minted_verb_gets_no_article(monkeypatch, language_no):
     db = _setup(monkeypatch, language_no)
 
-    await _listen()
+    await _save()
 
     verb = db.get_collocation_by_lemma("kjøpe")
-    assert verb is not None, "the listen should have minted the verb"
+    assert verb is not None, "the save should have minted the verb"
     assert verb.syntactic_unit.article == ""

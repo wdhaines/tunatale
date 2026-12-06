@@ -419,7 +419,7 @@ class TestTranscriptEndpoint:
     async def test_transcript_includes_well_known(self):
         """Payload must carry well_known, or the dialogue and the mastery line
         cannot show a well-known word as known — the flag would stay trapped in
-        the listen-preview response where it started."""
+        the Grade page's lesson plan where it started."""
         from datetime import UTC, datetime
 
         from app.models.srs_item import Direction, SRSState

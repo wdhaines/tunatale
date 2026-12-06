@@ -8,17 +8,7 @@ import type { components } from "./api-types";
 // Alias generated types so every consumer imports from this module.
 // Drift between backend and frontend is caught by svelte-check when the
 // generated shape changes and a consumer uses a vanished field.
-export type ListenPreviewCandidate = components["schemas"]["ListenPreviewCandidate"];
-export type AffixCardPreview = components["schemas"]["AffixCardPreview"];
 export type FocusRun = components["schemas"]["FocusRun"];
-// `affix_cards` is optional HERE though the server always sends it: FastAPI
-// marks a defaulted response field required, and 172 preview fixtures across
-// 15 test files predate it. A lesson with no affix drill sends an empty list,
-// so "absent" and "empty" mean the same thing to the modal.
-export type ListenPreview = Omit<components["schemas"]["ListenPreviewResponse"], "affix_cards"> & {
-  affix_cards?: AffixCardPreview[];
-};
-export type CommitPendingResponse = components["schemas"]["CommitPendingResponse"];
 export type ImageItemResponse = components["schemas"]["ImageItemResponse"];
 export type AudioCandidate = components["schemas"]["AudioCandidateResponse"];
 export type AudioVerdict = components["schemas"]["AudioVerdictResponse"];
@@ -326,53 +316,8 @@ export type DayProgress = components["schemas"]["CurriculumProgressEntry"];
 /** What a day's lesson holds: its parts and the drills its story authored (tunatale-cs3p). */
 export type DayOutline = components["schemas"]["CurriculumDayOutline"];
 
-// Mirrors the backend's rating domain for /listen (app/api/models.py::ListenRequest).
-// "good" is the default a listen stages; "skip" means "stage nothing for this item".
-export type WordRating = "again" | "hard" | "good" | "easy" | "skip";
-/** The four ratings that grade a card ("skip" is a listen-preview choice, not a grade). */
-export type GradeRating = Exclude<WordRating, "skip">;
-
-/** The three populations a listen commits, each with its own identity domain.
- *
- * ⚠️ TRACKED rows are keyed by COLLOCATION ID, never by text (bd tunatale-og4d).
- * Two surface forms of one lemma — `mappe` and `mappen` — are two card keys for
- * ONE card, so a text key let the user confirm one and have the twin auto-rated
- * into "Check your work" behind them. CREATE rows have no card yet, so their
- * card key is the only identity available and they keep string keys.
- *
- * ⚠️ The dict halves are NOT distinguishable at compile time. JSON Schema cannot
- * say "object keys are integers", so `dict[int, …]` and `dict[str, …]` generate
- * the identical TypeScript type and swapping `wordRatings` for `createRatings`
- * type-checks. The backend rejects it at runtime with a 422 (pydantic fails the
- * int coercion) — loud, but runtime. The ARRAY halves are genuinely typed
- * (`number[]` vs `string[]`), which is why they are separate fields rather than
- * one list.
- *
- * An options object rather than positional arguments on purpose: this call had
- * eight positional parameters and several adjacent same-typed arrays, and it has
- * already shipped one silent wire bug (`lesson_id` after the field was renamed
- * `content_id`, which 422'd every Listen apply).
- */
-export interface ListenPayload {
-  /** Tracked words → rating, keyed by collocation id. */
-  wordRatings?: Record<number, WordRating>;
-  /** Rows a listen would MINT → rating, keyed by card key. */
-  createRatings?: Record<string, WordRating>;
-  /** Key phrases → rating, keyed by phrase text (a phrase is its own identity). */
-  kpRatings?: Record<string, WordRating>;
-  /** Collocation ids the user graded by hand — applied, never staged. */
-  confirmedWords?: number[];
-  confirmedKps?: string[];
-  /** NEW-state TRACKED rows opted past the daily new-card cap. */
-  overCapWords?: number[];
-  /** CREATE rows opted past the cap — card keys, since no card exists yet. */
-  overCapCreates?: string[];
-  overCapKps?: string[];
-  /** Contrast cards the learner turned off, named by the form each asks for. */
-  skippedAffixCards?: string[];
-  /** Contrast cards past the day's budget that the learner turned on. */
-  overCapAffixCards?: string[];
-}
+/** The four ratings that grade a card. */
+export type GradeRating = "again" | "hard" | "good" | "easy";
 
 export interface WordToken {
   surface: string;
@@ -494,8 +439,6 @@ export interface TranscriptData {
   key_phrases: KeyPhrase[];
   dialogue_lines: DialogueLine[];
 }
-
-export type ListenResponse = components["schemas"]["ListenResponse"];
 
 export interface LessonListenRecord {
   lesson_id: string;
@@ -672,7 +615,6 @@ export type LlmHealthStatus = components["schemas"]["LlmHealthResponse"];
 
 export interface ReviewQueueItem extends SRSItemDetail {
   direction: "recognition" | "production";
-  pending_rating: WordRating | null;
 }
 
 // ── Pipeline status ───────────────────────────────────────────────────
@@ -1239,9 +1181,8 @@ export class TunaTaleAPI {
   async submitDrill(
     itemId: number,
     direction: "recognition" | "production",
-    rating: WordRating,
+    rating: GradeRating,
     timeMs?: number,
-    lessonReview = false,
   ): Promise<{ new_due_at: string; new_state: string; left?: number }> {
     return changesCards(
       this.request(`/api/srs/items/${itemId}/direction/${direction}/feedback`, {
@@ -1250,7 +1191,6 @@ export class TunaTaleAPI {
         body: JSON.stringify({
           rating,
           time_ms: timeMs,
-          lesson_review: lessonReview,
         }),
       }),
     );
@@ -1341,61 +1281,6 @@ export class TunaTaleAPI {
     return this.request(path);
   }
 
-  async markAsListened(
-    // `contentId`, not `lessonId`: /api/srs/listen resolves a lesson OR a review
-    // session through ContentStore.get_readable_content.
-    contentId: string,
-    payload: ListenPayload = {},
-  ): Promise<ListenResponse> {
-    const {
-      wordRatings = {},
-      createRatings = {},
-      kpRatings = {},
-      confirmedWords = [],
-      confirmedKps = [],
-      overCapWords = [],
-      overCapCreates = [],
-      overCapKps = [],
-      skippedAffixCards = [],
-      overCapAffixCards = [],
-    } = payload;
-    // ⚠️ TYPED against the generated schema, not `Record<string, unknown>`.
-    // This shipped posting `lesson_id` after the backend renamed the field to
-    // `content_id`, so every Listen apply 422'd — on lessons as well as review
-    // sessions — and nothing caught it: an untyped body is invisible to
-    // svelte-check, and api.test.ts pinned the OLD field name, so the suite
-    // agreed with the bug. `check:api` only proves api-types.d.ts is in step
-    // with api-schema.json; it says nothing about whether a call site uses it.
-    // With the alias below, a stale request field is a compile error.
-    // `Partial<…> &` the one genuinely required field: openapi-typescript emits
-    // every DEFAULTED property as required (it generates one type for both
-    // directions, and a response always carries them), but this is a REQUEST —
-    // the backend defaults them, and over_cap_* are deliberately omitted below.
-    // Excess-property checking on the literal is what does the real work here,
-    // so a stale or misspelled field name is still a compile error.
-    const body: Partial<components["schemas"]["ListenRequest"]> &
-      Pick<components["schemas"]["ListenRequest"], "content_id"> = {
-      content_id: contentId,
-      word_ratings: wordRatings,
-      create_ratings: createRatings,
-      kp_ratings: kpRatings,
-      confirmed_words: confirmedWords,
-      confirmed_kps: confirmedKps,
-    };
-    // Empty arrays are omitted rather than always posted: the backend defaults
-    // both to [] anyway, and the untouched-list request is otherwise unchanged.
-    if (overCapWords.length > 0) body.over_cap_words = overCapWords;
-    if (overCapCreates.length > 0) body.over_cap_creates = overCapCreates;
-    if (overCapKps.length > 0) body.over_cap_kps = overCapKps;
-    if (skippedAffixCards.length > 0) body.skipped_affix_cards = skippedAffixCards;
-    if (overCapAffixCards.length > 0) body.over_cap_affix_cards = overCapAffixCards;
-    return this.request("/api/srs/listen", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-  }
-
   async getListens(): Promise<ListensResponse> {
     return this.request("/api/srs/listens");
   }
@@ -1418,18 +1303,6 @@ export class TunaTaleAPI {
         ...(languageCode ? { "X-TT-Language": languageCode } : {}),
       },
       body: JSON.stringify({ lesson_ids: lessonIds }),
-    });
-  }
-
-  async fetchLessonReviewQueue(
-    lessonId: string,
-  ): Promise<{ queue: ReviewQueueItem[]; has_unreviewed_listen: boolean }> {
-    return this.request(`/api/srs/content/${lessonId}/review-queue`);
-  }
-
-  async markLessonReviewed(lessonId: string): Promise<{ ok: boolean }> {
-    return this.request(`/api/srs/content/${lessonId}/reviewed`, {
-      method: "POST",
     });
   }
 
@@ -1479,18 +1352,6 @@ export class TunaTaleAPI {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ edits }),
     });
-  }
-
-  async getListenPreview(lessonId: string): Promise<ListenPreview> {
-    return this.request(`/api/srs/content/${lessonId}/listen-preview`);
-  }
-
-  async commitPending(lessonId: string): Promise<CommitPendingResponse> {
-    return changesCards(
-      this.request(`/api/srs/content/${lessonId}/commit-pending`, {
-        method: "POST",
-      }),
-    );
   }
 
   /** The transcript for a lesson OR a review session — one route resolves both

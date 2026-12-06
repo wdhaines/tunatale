@@ -64,12 +64,3 @@ class DbListensMixin:
         with self._get_conn() as conn:
             rows = conn.execute("SELECT lesson_id, listened_at FROM lesson_listens ORDER BY listened_at, id").fetchall()
         return [(r["lesson_id"], r["listened_at"]) for r in rows]
-
-    def latest_listen_at(self, lesson_id: str) -> str | None:
-        """Most recent listened_at ISO timestamp, or None if never listened."""
-        with self._get_conn() as conn:
-            row = conn.execute(
-                "SELECT MAX(listened_at) AS latest FROM lesson_listens WHERE lesson_id = ?",
-                (lesson_id,),
-            ).fetchone()
-        return row["latest"]

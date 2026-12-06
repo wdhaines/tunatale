@@ -24,7 +24,6 @@ vi.mock("$app/navigation", () => ({ goto: (...args: unknown[]) => mockGoto(...ar
 import { api } from "#lib/api.js";
 import { themeStore } from "#lib/stores/theme.svelte.js";
 import { prefetchPrefStore } from "#lib/stores/prefetchPref.svelte.js";
-import { listenCountdownPref } from "#lib/stores/listenCountdownPref.svelte.js";
 import { languageStore } from "#lib/stores/language.svelte.js";
 import { authStore } from "#lib/stores/auth.svelte.js";
 import Settings from "./+page.svelte";
@@ -101,18 +100,6 @@ describe("/settings", () => {
     const { queryByRole } = render(Settings);
     expect(queryByRole("heading", { name: "Language" })).toBeNull();
     expect(queryByRole("combobox", { name: /active language/i })).toBeNull();
-  });
-
-  it("selecting a countdown option updates the store and pressed state", async () => {
-    listenCountdownPref.set("off");
-    const { getByRole } = render(Settings);
-    expect(getByRole("button", { name: "Off" }).getAttribute("aria-pressed")).toBe("true");
-    expect(getByRole("button", { name: "30s" }).getAttribute("aria-pressed")).toBe("false");
-
-    await fireEvent.click(getByRole("button", { name: "30s" }));
-    expect(listenCountdownPref.value).toBe("30");
-    expect(getByRole("button", { name: "30s" }).getAttribute("aria-pressed")).toBe("true");
-    expect(getByRole("button", { name: "Off" }).getAttribute("aria-pressed")).toBe("false");
   });
 
   it("renders no Account section when the deployment has no login", () => {

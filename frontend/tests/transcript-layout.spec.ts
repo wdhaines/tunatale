@@ -4,7 +4,7 @@ import { backendAvailable, BACKEND, readDialogue } from "./helpers";
 /**
  * Layout guard for the Read transcript's speaker column, in a REAL browser.
  *
- * Same reason as lesson-header-layout.spec.ts and listen-preview-layout.spec.ts:
+ * Same reason as lesson-header-layout.spec.ts:
  * jsdom performs no layout, so the unit suite reports every element at 0×0. This
  * invariant is purely geometric — the DOM order (chip, then words) is identical
  * whether the chip sits above the line or beside it, so only a laid-out browser

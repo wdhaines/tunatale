@@ -192,15 +192,15 @@ class TestReviewPayload:
 
 
 # --------------------------------------------------------------------------
-# The mint routes: the listen and the import
+# The mint routes: the save and the import
 # --------------------------------------------------------------------------
 
 
 class TestMintRoutes:
-    async def test_the_listen_mints_the_drill_cards(self):
+    async def test_the_save_mints_the_drill_cards(self):
         db = _install(_drill_story())
         async with _client() as c:
-            resp = await c.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            resp = await c.post("/api/srs/content/lesson-1/grade", json={})
         assert resp.status_code == 200
         assert _keys(db) == EXPECTED_KEYS
         assert resp.json()["created"] == len(EXPECTED_KEYS)
@@ -208,7 +208,7 @@ class TestMintRoutes:
     async def test_a_minted_drill_card_surfaces_today_without_a_sync(self):
         db = _install(_drill_story())
         async with _client() as c:
-            await c.post("/api/srs/listen", json={"content_id": "lesson-1"})
+            await c.post("/api/srs/content/lesson-1/grade", json={})
             queue = (await c.get("/api/srs/review-queue")).json()["queue"]
         rows = {cid for _, _, cid in db.list_sibling_rows("sent:test-01:drill-1")}
         assert any(q["id"] in rows and q["state"] == "new" and q["drill"] is not None for q in queue)

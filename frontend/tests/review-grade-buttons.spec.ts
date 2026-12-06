@@ -60,7 +60,6 @@ function queueItem(direction: 'recognition' | 'production') {
 		grammar: LONG_GRAMMAR,
 		note: LONG_NOTE,
 		direction,
-		pending_rating: null,
 	};
 }
 

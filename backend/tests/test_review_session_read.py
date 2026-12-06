@@ -151,26 +151,45 @@ class TestDeletingOne:
         state and out to Anki — so deleting the session must not unwind them.
         Counts are read BEFORE and AFTER the delete in the same test, never
         hardcoded: the guard is "unchanged", not "still the number I seeded".
+        (Until tunatale-5i1p.16 it also counted the retired ``lesson_reviews``;
+        a revlog row is seeded now so "unchanged" is not 0 == 0.)
         """
+        from app.models.srs_item import Direction, RevlogRow
+        from app.models.syntactic_unit import SyntacticUnit
         from app.srs.database import SRSDatabase
 
         db = SRSDatabase(":memory:")
         app.state.srs_db = db
         stored.save_review_session("sess-1", "sl", "2026-09-02", _lesson())
-        db.record_review("sess-1")  # the same call mark_lesson_reviewed makes
-
+        db.add_collocation(
+            SyntacticUnit(text="banka", translation="bank", word_count=1, difficulty=1, source="test"),
+            language_code="sl",
+        )
+        cid = db.get_collocation_id_by_guid(db.get_collocation("banka").guid)
+        db.append_revlog(
+            RevlogRow(
+                id=1_700_000_000_000,
+                collocation_id=cid,
+                direction=Direction.RECOGNITION,
+                button_chosen=3,
+                interval=4,
+                last_interval=0,
+                factor=2500,
+                taken_millis=1000,
+                review_kind=0,
+                anki_card_id=None,
+            )
+        )
         with db._get_conn() as conn:
-            reviews_before = conn.execute("SELECT COUNT(*) FROM lesson_reviews").fetchone()[0]
             revlog_before = conn.execute("SELECT COUNT(*) FROM tt_revlog").fetchone()[0]
+        assert revlog_before == 1
 
         resp = await self._delete("sess-1")
 
         assert resp.status_code == 200
         assert stored.get_review_session("sess-1") is None
         with db._get_conn() as conn:
-            reviews_after = conn.execute("SELECT COUNT(*) FROM lesson_reviews").fetchone()[0]
             revlog_after = conn.execute("SELECT COUNT(*) FROM tt_revlog").fetchone()[0]
-        assert reviews_after == reviews_before
         assert revlog_after == revlog_before
 
     async def test_a_row_whose_file_is_already_missing_still_deletes_cleanly(self, stored, tmp_path, monkeypatch):

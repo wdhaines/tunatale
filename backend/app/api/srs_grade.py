@@ -1,22 +1,22 @@
 """The Grade page's backend: a lesson's grade plan, and a Save that applies an explicit grade set (tunatale-5i1p.2).
 
 Contract and oracle: ``.beads-tasks/briefs/design-grade-page-2026-11.md`` § Slice 2.
-Replaces the "Mark as Listened" popup's ``GET .../listen-preview`` and
-``POST /listen`` for the new page; those routes stay until the popup retires.
+Replaced the "Mark as Listened" popup's ``GET .../listen-preview`` and
+``POST /listen``; the popup and both routes retired in tunatale-5i1p.16, so this
+is the only way a lesson is marked studied.
 
 Explicit grades only. A row the page does not send is untouched: no revlog row,
-no pending row, its direction row unchanged. That retires the popup's polarity,
-where an absent row meant "Good" (``ListenPreviewModal.svelte::buildRatings``).
+its direction row unchanged. That retired the popup's polarity, where an absent
+row meant "Good".
 
-Every grade goes through ``_apply_grade_now``, the path the popup's
-hand-confirmed grades take, with one shared load balancer and a monotonic grade
-clock across the batch. A grade on a REVIEW card that is not due logs Anki's
+Every grade goes through ``_apply_grade_now``, with one shared load balancer and
+a monotonic grade clock across the batch. A grade on a REVIEW card that is not due logs Anki's
 review-ahead kind (3) and does not charge today's review limit (owner,
 2026-11-13: "Match Anki").
 
 What a Save adds (word suggestions, contrast cards) and the study mark (the
-lesson's own card list, one listen row) reuse the listen's own helpers, fed by
-the same ``_build_listen_plan`` read the preview makes, so a suggestion's
+lesson's own card list, one listen row) reuse the retired listen's helpers, fed
+by the same ``_build_listen_plan`` read the plan makes, so a suggestion's
 ``will_create`` and what the Save creates cannot drift (the 6a5c718 class).
 
 Sentence mining (tunatale-h0q3.66): the plan lists the lesson's lines
@@ -454,9 +454,6 @@ async def grade_lesson(
                 learn_steps=learn_steps,
                 relearn_steps=relearn_steps,
             )
-            # Any staged grade for this card is now stale: releasing it later
-            # would grade the same assessment twice. Not lesson-scoped.
-            db.clear_pending_grade(grade.item_id, dir_enum.value)
             applied += 1
         # A batch is one grade event: the cutoff advances once, to the last grade.
         advance_learning_cutoff(db, now)
@@ -498,14 +495,21 @@ async def grade_lesson(
     for lemma in declined["word"]:
         db.add_ignored_lemma(lesson.language_code, lemma)
 
+    # The repairs every listen made to the lesson's existing cards, which the Save
+    # took over when /listen retired (owner, 2026-12-06, tunatale-5i1p.16): an empty
+    # cloze sentence translation (marked dirty, so the next sync pushes it), missing
+    # cloze sentence audio, and a retry of a gloss an earlier creation left empty.
+    for guid, translation in plan.sentence_backfills:
+        db.set_sentence_translation_dirty(guid, translation)
+
     _schedule_listen_media(
         background_tasks,
         request,
         db,
         lesson,
         vocab=made.vocab,
-        clozes=made.clozes,
-        reglosses=made.reglosses,
+        clozes=[*plan.cloze_audio, *made.clozes],
+        reglosses=[*plan.reglosses, *made.reglosses],
         course=voiced,
         affix=affix,
     )

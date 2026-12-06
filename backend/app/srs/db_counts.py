@@ -127,13 +127,10 @@ class DbCountsMixin:
         Together these match Anki's deck-overview review count when both apps
         share the same data.
 
-        A staged listen grade does **not** exclude its card (F-14, 2026-08-05).
-        Layer 81 used to add a third, TT-only clause here, holding a pending
-        card out of the badge so the user could not grade it twice; that
-        rationale was already stale, because any real grade clears the pending
-        row unconditionally (``drill_feedback``). Retiring it removes the
-        divergence: a staged card that is due is counted, exactly as Anki counts
-        it, and grading it in the main flow releases the staging.
+        No TT-only clause excludes a due card (F-14, 2026-08-05): Layer 81 once
+        held a card with a staged listen grade out of the badge, which made TT's
+        count diverge from Anki's. Staging itself retired with Mark as Listened
+        (tunatale-5i1p.16).
         """
         start_iso, end_iso = _anki_day_bounds_utc(today)
         # Naive local-date cutoff string. Correct ONLY because REVIEW-state
@@ -189,9 +186,9 @@ class DbCountsMixin:
         """Count distinct collocations created inside today's Anki-day window
         that still have at least one NEW direction.
 
-        Input to the per-listen creation budget (staged listen): cards created
-        by an earlier listen today that nobody has graded yet keep charging the
-        budget, so a same-day re-listen creates ~0 more. A card introduced the
+        Input to the per-Save creation budget (Grade's New cards): cards created
+        by an earlier Save today that nobody has graded yet keep charging the
+        budget, so a same-day second Save creates ~0 more. A card introduced the
         same day it was created drops out here and charges the budget via
         ``count_new_introduced_today`` instead — never both.
 
@@ -243,10 +240,11 @@ class DbCountsMixin:
         interval, not the pre-grade one.
 
         ``budget_neutral = 0`` excludes the TT-only lesson "Check your work"
-        re-grade of a card the listen already reviewed today (see
-        ``has_counting_review_today`` and ``api.srs.drill_feedback``): the row
-        still replays through FSRS and syncs to Anki as an ordinary review, but it
-        must not charge the day's review budget twice for the same card. Anki
+        re-grade of a card the listen already reviewed that day. Check your work
+        retired with Mark as Listened (tunatale-5i1p.16), so nothing writes such
+        a row now, but rows written before still carry the flag: each still
+        replays through FSRS and syncs to Anki as an ordinary review, and must
+        not charge its day's review budget twice for the same card. Anki
         never emits a second same-day answer for one card, so this doesn't touch
         the row-counting parity pinned by ``test_counts_rows_not_distinct_cards``.
         """
@@ -265,34 +263,6 @@ class DbCountsMixin:
                 (start_ms, end_ms),
             ).fetchone()
             return row[0] if row else 0
-
-    def has_counting_review_today(self, collocation_id: int, direction: Direction, today: date) -> bool:
-        """True if (collocation_id, direction) already has a budget-charging review
-        row in today's 4am window — a row that ``count_reviews_completed_today``
-        counts (``review_kind IN (0,1,2) AND last_interval >= 1 AND budget_neutral=0``).
-
-        Guards the lesson "Check your work" re-grade: the re-grade is made
-        budget-neutral only when the day's review budget was already charged for
-        this card (e.g. the listen's auto-Good), so a genuine first review of the
-        day still counts.
-        """
-        start_iso, end_iso = _anki_day_bounds_utc(today)
-        start_ms = int(datetime.fromisoformat(start_iso).timestamp() * 1000)
-        end_ms = int(datetime.fromisoformat(end_iso).timestamp() * 1000)
-        with self._get_conn() as conn:
-            row = conn.execute(
-                """
-                SELECT 1 FROM tt_revlog
-                WHERE collocation_id = ? AND direction = ?
-                  AND id >= ? AND id < ?
-                  AND review_kind IN (0, 1, 2)
-                  AND last_interval >= 1
-                  AND budget_neutral = 0
-                LIMIT 1
-                """,
-                (collocation_id, direction.value, start_ms, end_ms),
-            ).fetchone()
-            return row is not None
 
     def count_interday_learning_due(self, today: date) -> int:
         """Count interday (re)learning directions due today — Anki's queue=3.
