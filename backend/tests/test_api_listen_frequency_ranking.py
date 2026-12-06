@@ -34,7 +34,7 @@ from httpx import ASGITransport, AsyncClient
 from app.main import app
 from app.models.lesson import Lesson, Phrase, Section, SectionType
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-from tests._helpers.listen_plan import plan_view
+from tests._helpers.listen_plan import suggested_words
 
 GRADE_URL = "/api/srs/content/lesson-1/grade"
 
@@ -97,10 +97,6 @@ def _setup(language_code: str = "sl"):
     return db
 
 
-def _get_preview() -> dict:
-    return plan_view("lesson-1")
-
-
 async def _post_grade(payload: dict) -> dict:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         resp = await client.post(GRADE_URL, json=payload)
@@ -117,8 +113,7 @@ class TestListenCreationRanksByFrequency:
         db = _setup()
         db.set_anki_state_cache("daily_new_cap", "4")
 
-        preview = _get_preview()
-        creates = [c["text"] for c in preview["candidates"] if c["kind"] == "create"]
+        creates = [w["text"] for w in await suggested_words("lesson-1")]
 
         assert creates == _BY_ZIPF
         assert creates != _BY_OCCURRENCE, "still ranking by in-lesson occurrence count"
@@ -154,8 +149,7 @@ class TestListenCreationRanksByFrequency:
         db = _setup()
         db.set_anki_state_cache("daily_new_cap", "2")
 
-        preview = _get_preview()
-        promised = {c["text"] for c in preview["candidates"] if c["kind"] == "create" and c["will_create"]}
+        promised = {w["text"] for w in await suggested_words("lesson-1") if w["will_create"]}
 
         await _post_grade({})
 

@@ -590,8 +590,6 @@ class TestListenClozeIntegration:
         dirty = db.get_dirty_fields(item.guid)
         assert dirty == ""  # not re-marked
 
-    # ── Edge cases for _listen_grade_class ──
-
     async def test_save_skips_vocab_without_recognition_direction(self):
         """Line 314 via the save: vocab card without RECOGNITION direction → skip (no crash)."""
 
@@ -694,263 +692,11 @@ class TestBumpGradeClock:
         assert seen == sorted(seen)
 
 
-class TestListenGradeClass:
-    """Direct unit tests for _listen_grade_class edge cases."""
-
-    def test_rec_is_none_returns_none(self):
-        from datetime import date as _date
-
-        from app.api.srs import _listen_grade_class
-        from app.srs.anki_mirror.rollover import anki_day_bounds_utc_dt, anki_today
-
-        today = anki_today()
-        today_start, today_end = anki_day_bounds_utc_dt(today)
-        end_of_day_utc = datetime.combine(_date.today(), time.max).isoformat()
-        assert _listen_grade_class(None, today_start, today_end, end_of_day_utc=end_of_day_utc) is None
-
-    def test_legacy_date_last_review_returns_due(self):
-        from datetime import date
-
-        from app.api.srs import _listen_grade_class
-        from app.models.srs_item import DirectionState
-        from app.srs.anki_mirror.rollover import anki_day_bounds_utc_dt, anki_today
-
-        today = anki_today()
-        today_start, today_end = anki_day_bounds_utc_dt(today)
-        end_of_day_utc = datetime.combine(date.today(), time.max).isoformat()
-        rec = DirectionState(
-            direction=Direction.RECOGNITION,
-            due_at=datetime.combine(date.today(), time(4, 0), tzinfo=UTC),
-            state=SRSState.REVIEW,
-            reps=5,
-            last_review=date(2026, 5, 1),
-        )
-        assert _listen_grade_class(rec, today_start, today_end, end_of_day_utc=end_of_day_utc) == "due"
-
-    def test_review_future_due_returns_ahead(self):
-        from datetime import date, timedelta
-
-        from app.api.srs import _listen_grade_class
-        from app.models.srs_item import DirectionState
-        from app.srs.anki_mirror.rollover import anki_day_bounds_utc_dt, anki_today
-
-        today = anki_today()
-        today_start, today_end = anki_day_bounds_utc_dt(today)
-        end_of_day_utc = datetime.combine(date.today(), time.max).isoformat()
-        rec = DirectionState(
-            direction=Direction.RECOGNITION,
-            due_at=datetime.combine(date.today() + timedelta(days=5), time(4, 0), tzinfo=UTC),
-            state=SRSState.REVIEW,
-            reps=5,
-            last_review=datetime.now(UTC) - timedelta(days=10),
-        )
-        assert _listen_grade_class(rec, today_start, today_end, end_of_day_utc=end_of_day_utc) == "ahead"
-
-    def test_review_due_today_returns_due(self):
-        from datetime import date, timedelta
-
-        from app.api.srs import _listen_grade_class
-        from app.models.srs_item import DirectionState
-        from app.srs.anki_mirror.rollover import anki_day_bounds_utc_dt, anki_today
-
-        today = anki_today()
-        today_start, today_end = anki_day_bounds_utc_dt(today)
-        end_of_day_utc = datetime.combine(date.today(), time.max).isoformat()
-        rec = DirectionState(
-            direction=Direction.RECOGNITION,
-            due_at=datetime.combine(date.today(), time(4, 0), tzinfo=UTC),
-            state=SRSState.REVIEW,
-            reps=5,
-            last_review=datetime.now(UTC) - timedelta(days=10),
-        )
-        assert _listen_grade_class(rec, today_start, today_end, end_of_day_utc=end_of_day_utc) == "due"
-
-    def test_review_already_graded_today_returns_none(self):
-        from datetime import date
-
-        from app.api.srs import _listen_grade_class
-        from app.models.srs_item import DirectionState
-        from app.srs.anki_mirror.rollover import anki_day_bounds_utc_dt, anki_today
-
-        today = anki_today()
-        today_start, today_end = anki_day_bounds_utc_dt(today)
-        end_of_day_utc = datetime.combine(date.today(), time.max).isoformat()
-        rec = DirectionState(
-            direction=Direction.RECOGNITION,
-            due_at=datetime.combine(date.today(), time(4, 0), tzinfo=UTC),
-            state=SRSState.REVIEW,
-            reps=5,
-            last_review=datetime.now(UTC),
-        )
-        assert _listen_grade_class(rec, today_start, today_end, end_of_day_utc=end_of_day_utc) is None
-
-    def test_learning_returns_learning(self):
-        from datetime import date
-
-        from app.api.srs import _listen_grade_class
-        from app.models.srs_item import DirectionState
-        from app.srs.anki_mirror.rollover import anki_day_bounds_utc_dt, anki_today
-
-        today = anki_today()
-        today_start, today_end = anki_day_bounds_utc_dt(today)
-        end_of_day_utc = datetime.combine(date.today(), time.max).isoformat()
-        rec = DirectionState(
-            direction=Direction.RECOGNITION,
-            due_at=datetime.combine(date.today(), time(4, 0), tzinfo=UTC),
-            state=SRSState.LEARNING,
-            reps=1,
-        )
-        assert _listen_grade_class(rec, today_start, today_end, end_of_day_utc=end_of_day_utc) == "learning"
-
-    def test_relearning_returns_learning(self):
-        from datetime import date
-
-        from app.api.srs import _listen_grade_class
-        from app.models.srs_item import DirectionState
-        from app.srs.anki_mirror.rollover import anki_day_bounds_utc_dt, anki_today
-
-        today = anki_today()
-        today_start, today_end = anki_day_bounds_utc_dt(today)
-        end_of_day_utc = datetime.combine(date.today(), time.max).isoformat()
-        rec = DirectionState(
-            direction=Direction.RECOGNITION,
-            due_at=datetime.combine(date.today(), time(4, 0), tzinfo=UTC),
-            state=SRSState.RELEARNING,
-            reps=3,
-        )
-        assert _listen_grade_class(rec, today_start, today_end, end_of_day_utc=end_of_day_utc) == "learning"
-
-    def test_review_overdue_returns_due(self):
-        from datetime import date, timedelta
-
-        from app.api.srs import _listen_grade_class
-        from app.models.srs_item import DirectionState
-        from app.srs.anki_mirror.rollover import anki_day_bounds_utc_dt, anki_today
-
-        today = anki_today()
-        today_start, today_end = anki_day_bounds_utc_dt(today)
-        end_of_day_utc = datetime.combine(date.today(), time.max).isoformat()
-        rec = DirectionState(
-            direction=Direction.RECOGNITION,
-            due_at=datetime.combine(date.today() - timedelta(days=7), time(4, 0), tzinfo=UTC),
-            state=SRSState.REVIEW,
-            reps=5,
-            last_review=datetime.now(UTC) - timedelta(days=10),
-        )
-        assert _listen_grade_class(rec, today_start, today_end, end_of_day_utc=end_of_day_utc) == "due"
-
-    def test_review_future_due_already_graded_today_returns_none(self):
-        """The once-per-day window applies to the ahead class too."""
-        from datetime import date, timedelta
-
-        from app.api.srs import _listen_grade_class
-        from app.models.srs_item import DirectionState
-        from app.srs.anki_mirror.rollover import anki_day_bounds_utc_dt, anki_today
-
-        today = anki_today()
-        today_start, today_end = anki_day_bounds_utc_dt(today)
-        end_of_day_utc = datetime.combine(date.today(), time.max).isoformat()
-        rec = DirectionState(
-            direction=Direction.RECOGNITION,
-            due_at=datetime.combine(date.today() + timedelta(days=5), time(4, 0), tzinfo=UTC),
-            state=SRSState.REVIEW,
-            reps=5,
-            last_review=datetime.now(UTC),
-        )
-        assert _listen_grade_class(rec, today_start, today_end, end_of_day_utc=end_of_day_utc) is None
-
-    def test_review_no_last_review_future_due_returns_ahead(self):
-        """last_review gates only the once-per-day window — a card never
-        graded locally (e.g. imported/synced) classifies by due_at, not
-        as due-by-default."""
-        from datetime import date, timedelta
-
-        from app.api.srs import _listen_grade_class
-        from app.models.srs_item import DirectionState
-        from app.srs.anki_mirror.rollover import anki_day_bounds_utc_dt, anki_today
-
-        today = anki_today()
-        today_start, today_end = anki_day_bounds_utc_dt(today)
-        end_of_day_utc = datetime.combine(date.today(), time.max).isoformat()
-        rec = DirectionState(
-            direction=Direction.RECOGNITION,
-            due_at=datetime.combine(date.today() + timedelta(days=5), time(4, 0), tzinfo=UTC),
-            state=SRSState.REVIEW,
-            reps=5,
-            last_review=None,
-        )
-        assert _listen_grade_class(rec, today_start, today_end, end_of_day_utc=end_of_day_utc) == "ahead"
-
-    def test_review_no_last_review_past_due_returns_due(self):
-        from datetime import date, timedelta
-
-        from app.api.srs import _listen_grade_class
-        from app.models.srs_item import DirectionState
-        from app.srs.anki_mirror.rollover import anki_day_bounds_utc_dt, anki_today
-
-        today = anki_today()
-        today_start, today_end = anki_day_bounds_utc_dt(today)
-        end_of_day_utc = datetime.combine(date.today(), time.max).isoformat()
-        rec = DirectionState(
-            direction=Direction.RECOGNITION,
-            due_at=datetime.combine(date.today() - timedelta(days=1), time(4, 0), tzinfo=UTC),
-            state=SRSState.REVIEW,
-            reps=5,
-            last_review=None,
-        )
-        assert _listen_grade_class(rec, today_start, today_end, end_of_day_utc=end_of_day_utc) == "due"
-
-    def test_review_null_due_at_returns_ahead(self):
-        """count_review_due_collocations does not count NULL due_at as due,
-        so the class boundary must not either."""
-        from datetime import date, timedelta
-
-        from app.api.srs import _listen_grade_class
-        from app.models.srs_item import DirectionState
-        from app.srs.anki_mirror.rollover import anki_day_bounds_utc_dt, anki_today
-
-        today = anki_today()
-        today_start, today_end = anki_day_bounds_utc_dt(today)
-        end_of_day_utc = datetime.combine(date.today(), time.max).isoformat()
-        rec = DirectionState(
-            direction=Direction.RECOGNITION,
-            due_at=None,
-            state=SRSState.REVIEW,
-            reps=5,
-            last_review=datetime.now(UTC) - timedelta(days=10),
-        )
-        assert _listen_grade_class(rec, today_start, today_end, end_of_day_utc=end_of_day_utc) == "ahead"
-
-    def test_new_state_returns_new(self):
-        """A NEW-state card is surfaced, not dropped (2026-08).
-
-        This used to assert ``None``: a carded-but-never-introduced lemma was
-        invisible to both the preview and the commit, so the lesson stats line
-        counted it as "new" while the preview showed no row for it at all.
-        Introduction is now offered, capped by the shared introduction budget.
-        """
-        from datetime import date
-
-        from app.api.srs import _listen_grade_class
-        from app.models.srs_item import DirectionState
-        from app.srs.anki_mirror.rollover import anki_day_bounds_utc_dt, anki_today
-
-        today = anki_today()
-        today_start, today_end = anki_day_bounds_utc_dt(today)
-        end_of_day_utc = datetime.combine(date.today(), time.max).isoformat()
-        rec = DirectionState(
-            direction=Direction.RECOGNITION,
-            due_at=datetime.combine(date.today(), time(4, 0), tzinfo=UTC),
-            state=SRSState.NEW,
-            reps=0,
-        )
-        assert _listen_grade_class(rec, today_start, today_end, end_of_day_utc=end_of_day_utc) == "new"
-
-
 class TestListenWindowUsesAnkiRollover:
-    """Regression (docs/master-cleanup-list-2026-07.md item 1): mark_lesson_listened's
-    grade-eligibility window must anchor on Anki's 4 AM local rollover, not local
-    midnight. A card graded late the previous evening is still within the SAME
+    """Regression (docs/master-cleanup-list-2026-07.md item 1): the Grade page's
+    grade-eligibility window (``srs_grade._grade_class``; the retired
+    ``mark_lesson_listened``'s until tunatale-5i1p.16) must anchor on Anki's 4 AM
+    local rollover, not local midnight. A card graded late the previous evening is still within the SAME
     active Anki day when `now` sits in [midnight, 4 AM) local — Anki's rollover
     hasn't happened yet — so it must still block a same-Anki-day regrade.
 
@@ -971,7 +717,7 @@ class TestListenWindowUsesAnkiRollover:
         It failed from Asia/Tokyo eastward, and neither gate could see it because
         both ran inside the passing band (EDT locally, UTC in CI).
         """
-        from app.api.srs import _listen_grade_class
+        from app.api.srs_grade import _grade_class, _Window
         from app.models.srs_item import DirectionState
         from app.srs.anki_mirror.rollover import anki_day_bounds_utc_dt, anki_today
 
@@ -1017,7 +763,8 @@ class TestListenWindowUsesAnkiRollover:
             reps=5,
             last_review=last_review,
         )
-        assert _listen_grade_class(rec, day_start, day_end, end_of_day_utc=end_of_day_utc) is None, (
+        window = _Window(day, day_start, day_end, end_of_day_utc, now.astimezone(UTC))
+        assert _grade_class(rec, window) == (None, "graded_today"), (
             "a card graded late the prior evening is still 'today' by Anki's "
             "4 AM rollover and must not be regraded before rollover"
         )

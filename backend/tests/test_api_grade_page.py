@@ -30,7 +30,6 @@ from app.srs.database import SRSDatabase
 from app.storage.store import ContentStore
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
 from tests._helpers.lemmatizer import StubLemmatizer
-from tests._helpers.listen_plan import plan_view
 
 PLAN_URL = "/api/srs/content/lesson-1/grade-plan"
 GRADE_URL = "/api/srs/content/lesson-1/grade"
@@ -370,6 +369,15 @@ class TestGradeClassNullDueAt:
 
         assert _grade_class(rec, _Window.read()) == (None, "no_due_date")
 
+    def test_no_due_date_is_not_due(self):
+        """``_review_is_due`` keeps ``count_review_due_collocations``' rule for its other callers
+        (the review-ahead kind, the plan's range filter): a NULL ``due_at`` is not counted as due."""
+        from app.api.srs import _listen_day_window, _review_is_due
+
+        rec = DirectionState(direction=REC, state=SRSState.REVIEW, due_at=None, last_review=None)
+
+        assert _review_is_due(rec, _listen_day_window()[2]) is False
+
 
 class TestPlanSentenceCards:
     """A lesson's own card list: its sentence cards are rows, production only, with line and span."""
@@ -505,7 +513,7 @@ def _review_by_id(db, cid: int, direction: Direction, *, due_in: int) -> None:
     )
 
 
-# ── Plan suggestions (from listen preview) ────────────────────────────────────
+# ── Plan suggestions ────────────────────────────────────
 
 
 class TestPlanSuggestions:
@@ -514,13 +522,16 @@ class TestPlanSuggestions:
         db.set_anki_state_cache("daily_new_cap", "2")
 
         plan = await _plan()
-        preview = plan_view("lesson-1")
 
-        creates = [c for c in preview["candidates"] if c["kind"] == "create"]
-        assert [(w["key"], w["text"], w["gloss"], w["will_create"]) for w in plan["suggestions"]["words"]] == [
-            (c["lemma"], c["text"], c["translation"], c["will_create"]) for c in creates
+        # Ranked commonest first (zipf), the budget's two live; read on main
+        # before tunatale-5i1p.19, where this test compared against the listen preview.
+        assert [(w["key"], w["will_create"]) for w in plan["suggestions"]["words"]] == [
+            ("bil", True),
+            ("hus", True),
+            ("bok", False),
+            ("hund", False),
+            ("katt", False),
         ]
-        assert sum(w["will_create"] for w in plan["suggestions"]["words"]) == 2
 
 
 # ── Applying a grade set ───────────────────────────────────────────────────

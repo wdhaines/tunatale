@@ -52,7 +52,7 @@ from app.main import app
 from app.models.lesson import Lesson, Phrase, Section, SectionType
 from app.models.syntactic_unit import SyntacticUnit
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-from tests._helpers.listen_plan import plan_view
+from tests._helpers.listen_plan import suggested_words
 
 GRADE_URL = "/api/srs/content/lesson-1/grade"
 
@@ -132,13 +132,14 @@ async def _post_grade(payload: dict) -> dict:
     return resp.json()
 
 
-def _live_texts(preview: dict) -> set[str]:
-    """Every row above the cut, both kinds — what the modal shows as checked."""
-    return {c["text"] for c in preview["candidates"] if c.get("will_create") is True}
+async def _live_creates() -> set[str]:
+    """The creations above the cut, as the Grade plan suggests them.
 
-
-def _tail_texts(preview: dict) -> set[str]:
-    return {c["text"] for c in preview["candidates"] if c.get("will_create") is False}
+    A NEW-state card is no suggestion (it has a card), so the one pool is read
+    through what it leaves the creations: a NEW-state row above the cut is a
+    create that is not.
+    """
+    return {w["key"] for w in await suggested_words("lesson-1") if w["will_create"]}
 
 
 def _created(db, lemmas: list[str]) -> set[str]:
@@ -168,75 +169,62 @@ class TestOnePoolAtTheApi:
         """
         db = _new_state_fixture(cap=1)
 
-        preview = plan_view("lesson-1")
-
-        assert _live_texts(preview) == {"delo"}
+        assert await _live_creates() == {"delo"}
         await _post_grade({})
         assert _created(db, _CREATES) == {"delo"}
 
-    async def test_both_kinds_appear_above_the_cut(self):
+    async def test_a_new_state_row_holds_its_slot_in_the_ranking(self):
         """The mirror risk: one pool must not starve NEW-state rows either.
 
         Budget 2 over the interleaved ranking → the top create AND the top
-        NEW-state row. An implementation that merely swapped the priority order
-        (creates first, then introductions) would put {delo, okno} here and fail.
+        NEW-state row (`voda`), so `okno` stays below the cut. An
+        implementation that swapped the priority order (creates first) or left
+        NEW-state rows out of the pool would make `okno` live.
         """
         db = _new_state_fixture(cap=2)
 
-        preview = plan_view("lesson-1")
-        live = _live_texts(preview)
-
-        assert live == {"delo", "voda"}
-        assert live & set(_CREATES), "creates starved"
-        assert live & set(_NEW_STATE), "NEW-state rows starved"
-
+        assert await _live_creates() == {"delo"}
         await _post_grade({})
         assert _created(db, _CREATES) == {"delo"}
 
-    async def test_preview_and_commit_agree_across_both_kinds(self):
-        """Preview↔commit parity, the 6a5c718 divergence class.
+    async def test_plan_and_save_agree(self):
+        """Plan↔Save parity, the 6a5c718 divergence class.
 
-        Asserting the SET the preview promised against what the commit actually
-        did, for the creation half — a count-only assertion passes while the
-        two sides rank differently, which is exactly what this guards.
+        Asserting the SET the plan promised against what the Save actually
+        did — a count-only assertion passes while the two sides rank
+        differently, which is exactly what this guards.
         """
         db = _new_state_fixture(cap=3)
 
-        preview = plan_view("lesson-1")
-        promised = _live_texts(preview)
-        assert promised == {"delo", "voda", "okno"}
-
+        promised = await _live_creates()
+        assert promised == {"delo", "okno"}
         await _post_grade({})
+        assert _created(db, _CREATES) == promised
 
-        assert _created(db, _CREATES) == promised & set(_CREATES)
+    async def test_every_create_is_disclosed(self):
+        """Every creation is returned in rank order; only the flag differs."""
+        _new_state_fixture(cap=1)
 
-    async def test_the_full_tail_is_still_disclosed(self):
-        """Every candidate of both kinds is returned; only the flag differs."""
-        _db = _new_state_fixture(cap=1)
+        assert [(w["key"], w["will_create"]) for w in await suggested_words("lesson-1")] == [
+            ("delo", True),
+            ("okno", False),
+        ]
 
-        preview = plan_view("lesson-1")
-
-        assert _live_texts(preview) | _tail_texts(preview) == set(_ALL)
-        assert _tail_texts(preview) == {"voda", "okno", "riba"}
-
-    async def test_a_card_created_today_is_still_free(self):
+    async def test_a_card_created_today_is_free(self):
         """Regression guard on the rule the one pool must not break.
 
-        `riba` is the RAREST lemma in the fixture, so under a pure ranking it
-        would be last and — at budget 0 — never live. Created today, it holds a
-        slot already subtracted from the budget, so it stays live regardless.
+        `voda` (rank 2) was created today, so it already holds a slot through
+        ``count_new_created_today`` and stays out of the pool: budget 3 − 1 = 2
+        goes to `delo` and `okno`. Charged again, `voda` would take `okno`'s slot.
         """
         db = _setup()
-        _set_new_cap(db, 0)
-        _seed_new_state(db, "riba", created_days_ago=0)  # created today → free
+        _set_new_cap(db, 3)
+        _seed_new_state(db, "voda", created_days_ago=0)  # created today → free
+        _seed_new_state(db, "riba")
 
-        preview = plan_view("lesson-1")
-
-        assert "riba" in _live_texts(preview)
-        assert _live_texts(preview) == {"riba"}, "nothing else may be live at zero budget"
-
+        assert await _live_creates() == {"delo", "okno"}
         await _post_grade({})
-        assert _created(db, _CREATES) == set(), "zero budget creates nothing"
+        assert _created(db, _CREATES) == {"delo", "okno"}
 
     async def test_a_new_state_key_phrase_leads_the_pool_despite_being_oov(self):
         """A phrase is OOV in wordfreq. Ranked in the pool it would sink below
@@ -247,9 +235,7 @@ class TestOnePoolAtTheApi:
         _set_new_cap(db, 1)
         _seed_new_state(db, "dober dan")
 
-        preview = plan_view("lesson-1")
-
-        assert _live_texts(preview) == {"dober dan"}
+        assert await _live_creates() == set()
         await _post_grade({})
         assert _created(db, _CREATES) == set()
 

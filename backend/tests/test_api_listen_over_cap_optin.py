@@ -23,7 +23,7 @@ from httpx import ASGITransport, AsyncClient
 from app.main import app
 from app.models.lesson import Lesson, Phrase, Section, SectionType
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-from tests._helpers.listen_plan import plan_view
+from tests._helpers.listen_plan import suggested_words
 
 GRADE_URL = "/api/srs/content/lesson-1/grade"
 
@@ -83,9 +83,9 @@ def _created(db, lemmas: list[str]) -> set[str]:
     return {lem for lem in lemmas if db.get_collocation_by_lemma(lem) is not None}
 
 
-def _create_split() -> tuple[list[str], list[str]]:
-    """(live, tail) create-row texts, in rank order, straight from the plan."""
-    creates = [c for c in plan_view("lesson-1")["candidates"] if c["kind"] == "create"]
+async def _create_split() -> tuple[list[str], list[str]]:
+    """(live, tail) suggested words, in rank order, from the Grade plan."""
+    creates = await suggested_words("lesson-1")
     return (
         [c["text"] for c in creates if c["will_create"]],
         [c["text"] for c in creates if not c["will_create"]],
@@ -106,7 +106,7 @@ class TestOverCapCreateRow:
         db = _setup()
         _set_cap(db, 2)
 
-        live, tail = _create_split()
+        live, tail = await _create_split()
         assert live == _EXPECTED_LIVE
         assert tail == _EXPECTED_TAIL
 
@@ -114,7 +114,7 @@ class TestOverCapCreateRow:
         db = _setup()
         _set_cap(db, 2)
 
-        _live, tail = _create_split()
+        _live, tail = await _create_split()
         assert tail[0] == "hotel"
 
         save = await _post_grade(_word_opt_ins("hotel"))
@@ -135,7 +135,7 @@ class TestOverCapCreateRow:
         db = _setup()
         _set_cap(db, 2)
 
-        _live, tail = _create_split()
+        _live, tail = await _create_split()
         assert tail[-1] == "kava", "the opt-in target must be the LAST tail row"
         assert tail.index("kava") == 2, "…and several ranks past the budget"
 

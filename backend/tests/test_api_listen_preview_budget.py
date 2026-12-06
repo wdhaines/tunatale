@@ -27,7 +27,7 @@ from app.models.lesson import Lesson, Phrase, Section, SectionType
 from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-from tests._helpers.listen_plan import plan_view
+from tests._helpers.listen_plan import card_texts, suggested_words
 
 GRADE_URL = "/api/srs/content/lesson-1/grade"
 
@@ -73,8 +73,9 @@ def _seed_review_due(db, text: str, *, days_overdue: int = 1) -> None:
     db.update_collocation(item)
 
 
-def _get_preview() -> dict:
-    return plan_view("lesson-1")
+async def _get_preview() -> list[dict]:
+    """The Grade plan's suggested words."""
+    return await suggested_words("lesson-1")
 
 
 async def _post_grade(payload: dict) -> dict:
@@ -84,18 +85,14 @@ async def _post_grade(payload: dict) -> dict:
     return resp.json()
 
 
-def _creates(preview: dict) -> list[dict]:
-    return [c for c in preview["candidates"] if c["kind"] == "create"]
-
-
-def _live(preview: dict) -> list[str]:
+def _live(preview: list[dict]) -> list[str]:
     """Texts of the create rows this listen would actually create."""
-    return [c["text"] for c in _creates(preview) if c["will_create"]]
+    return [c["text"] for c in preview if c["will_create"]]
 
 
-def _tail(preview: dict) -> list[str]:
+def _tail(preview: list[dict]) -> list[str]:
     """Texts of the disclosed-but-over-budget create rows."""
-    return [c["text"] for c in _creates(preview) if not c["will_create"]]
+    return [c["text"] for c in preview if not c["will_create"]]
 
 
 class TestPreviewMatchesListenCreation:
@@ -107,7 +104,7 @@ class TestPreviewMatchesListenCreation:
         db = _setup([" ".join(lemmas)])
         db.set_anki_state_cache("daily_new_cap", "2")
 
-        preview = _get_preview()
+        preview = await _get_preview()
         preview_live = set(_live(preview))
 
         save = await _post_grade({})
@@ -131,9 +128,9 @@ class TestPreviewDisclosesTheTail:
         db = _setup([" ".join(lemmas)])
         db.set_anki_state_cache("daily_new_cap", "3")
 
-        preview = _get_preview()
+        preview = await _get_preview()
 
-        assert len(_creates(preview)) == 5
+        assert len(preview) == 5
         assert len(_live(preview)) == 3
         assert len(_tail(preview)) == 2
 
@@ -144,8 +141,8 @@ class TestPreviewDisclosesTheTail:
         db = _setup(["hotel kava banka kava banka banka center mesto"])
         db.set_anki_state_cache("daily_new_cap", "2")
 
-        preview = _get_preview()
-        flags = [c["will_create"] for c in _creates(preview)]
+        preview = await _get_preview()
+        flags = [c["will_create"] for c in preview]
 
         assert flags == sorted(flags, reverse=True), f"live/tail rows interleaved: {flags}"
 
@@ -156,12 +153,11 @@ class TestPreviewBudgetExhausted:
         _seed_review_due(db, "riba")
         db.set_anki_state_cache("daily_new_cap", "0")
 
-        preview = _get_preview()
-        tracked = [c for c in preview["candidates"] if c["kind"] != "create"]
+        preview = await _get_preview()
 
         assert _live(preview) == []
         assert _tail(preview) == ["banka"], "a zero budget discloses the tail, it does not hide it"
-        assert any(c["text"] == "riba" for c in tracked)
+        assert "riba" in await card_texts("lesson-1"), "the tracked card is a Grade row, not a suggestion"
 
     async def test_same_day_relisten_flags_nothing_live(self):
         """Same-day-re-listen case: count_new_created_today already at cap."""
@@ -172,7 +168,7 @@ class TestPreviewBudgetExhausted:
         first = await _post_grade({})
         assert first["created"] == 1
 
-        preview = _get_preview()
+        preview = await _get_preview()
         assert _live(preview) == [], "budget already spent today by the first listen's creation"
         assert len(_tail(preview)) == 2, "the two lemmas it did not create are still disclosed"
 
@@ -191,7 +187,7 @@ class TestPreviewCreateOrder:
         db = _setup(["hotel kava banka kava banka banka"])
         db.set_anki_state_cache("daily_new_cap", "2")
 
-        preview = _get_preview()
+        preview = await _get_preview()
 
         assert _live(preview) == ["hotel", "banka"], f"expected ranked order, got {_live(preview)}"
         assert _tail(preview) == ["kava"]

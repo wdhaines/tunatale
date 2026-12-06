@@ -23,7 +23,7 @@ from app.models.lesson import Lesson, Phrase, Section, SectionType
 from app.srs.lemmatizer import TokenAnalysis
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
 from tests._helpers.lemmatizer import StubLemmatizer
-from tests._helpers.listen_plan import plan_view
+from tests._helpers.listen_plan import suggested_words
 
 pytestmark = pytest.mark.anyio
 
@@ -62,8 +62,8 @@ def _setup(monkeypatch, language_no):
     return db
 
 
-def _creates() -> list[dict]:
-    return [r for r in plan_view("lesson-no")["candidates"] if r["kind"] == "create"]
+async def _creates() -> list[dict]:
+    return await suggested_words("lesson-no")
 
 
 async def _ignore(lemma: str) -> None:
@@ -82,20 +82,20 @@ async def _save() -> dict:
 async def test_a_create_row_carries_the_lemma_the_ignore_list_matches(monkeypatch, language_no):
     _setup(monkeypatch, language_no)
 
-    (row,) = _creates()
+    (row,) = await _creates()
 
     assert row["text"] == "snømenn"  # the headword the card would use
-    assert row["lemma"] == "snøm"  # the key the ignore filter tests
+    assert row["key"] == "snøm"  # the key the ignore filter tests
 
 
-async def test_ignoring_by_the_rows_lemma_removes_it_from_preview_and_listen(monkeypatch, language_no):
-    """Preview and commit must agree (the 6a5c718 class): both skip it."""
+async def test_ignoring_by_the_rows_key_removes_it_from_the_plan_and_the_save(monkeypatch, language_no):
+    """The plan and the Save must agree (the 6a5c718 class): both skip it."""
     db = _setup(monkeypatch, language_no)
-    (row,) = _creates()
+    (row,) = await _creates()
 
-    await _ignore(row["lemma"])
+    await _ignore(row["key"])
 
-    assert _creates() == []
+    assert await _creates() == []
     save = await _save()
     assert save["created"] == 0
     assert db.get_collocation_by_lemma("snømenn") is None
@@ -105,25 +105,23 @@ async def test_ignoring_by_the_rows_text_would_not_work(monkeypatch, language_no
     """The control that makes the field necessary rather than decorative: the
     obvious client-side choice, the row's text, is silently ineffective here."""
     _setup(monkeypatch, language_no)
-    (row,) = _creates()
+    (row,) = await _creates()
 
     await _ignore(row["text"])
 
-    assert [r["text"] for r in _creates()] == ["snømenn"]
+    assert [r["text"] for r in await _creates()] == ["snømenn"]
 
 
-async def test_tracked_rows_carry_no_lemma(monkeypatch, language_no):
+async def test_a_carded_word_is_no_suggestion(monkeypatch, language_no):
     """The ignore list is creation-only: once a card exists the entry goes inert,
-    so only create rows get a key to ignore by."""
+    and the word is no longer a suggestion with a key to ignore by."""
     from app.models.syntactic_unit import SyntacticUnit
 
     db = _setup(monkeypatch, language_no)
+    assert await _creates(), "premise: the untracked word is suggested"
     db.add_collocation(
         SyntacticUnit(text="snømenn", translation="snowmen", word_count=1, difficulty=1, source="test"),
         language_code="no",
     )
-    body = plan_view("lesson-no")
 
-    tracked = [r for r in body["candidates"] if r["kind"] != "create"]
-    assert tracked, body
-    assert all(r["lemma"] is None for r in tracked)
+    assert await _creates() == []

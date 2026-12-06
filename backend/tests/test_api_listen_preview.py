@@ -1,12 +1,10 @@
-"""Guard tests for the listen plan (Stage 4, pending-bucket model).
+"""Guard tests for the lesson plan behind the Grade page (``srs.py::_build_listen_plan``).
 
-Contract: the plan behind a listen is a read-only classification of what a save
-would stage, ordered creations-first then tracked by mastery ascending. No side
-effects (the lemma-cache write is exempt). No budget concept — staging is
-budget-free.
-
-These tests define the API contract via ``tests._helpers.listen_plan.plan_view``,
-the same JSON the retired preview route returned.
+The plan offers the lesson's untracked words for creation and hands Grade the
+lesson's cards; Grade classifies each direction itself
+(``test_api_grade_page.py`` pins the classes, graded-today and the cloze rule).
+What is pinned here is what the plan lets through: which words are suggested,
+and which of a lesson's cards are never rows.
 """
 
 from __future__ import annotations
@@ -20,7 +18,7 @@ from app.models.lesson import KeyPhraseInfo, Lesson, Phrase, Section, SectionTyp
 from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-from tests._helpers.listen_plan import plan_view
+from tests._helpers.listen_plan import card_texts, suggested_words
 
 GRADE_URL = "/api/srs/content/lesson-1/grade"
 
@@ -97,123 +95,26 @@ class TestSkipRating:
         assert db.get_collocation_by_lemma("riba") is not None, "skip must not leak to other words"
 
 
-class TestListenPreview:
-    """Stage 4: the listen plan — read-only, ordered, no budget."""
+class TestLessonPlan:
+    """What the plan suggests, and which of the lesson's cards it never hands Grade as a row."""
 
-    async def test_preview_shape_and_ordering(self):
-        """Creations first, then tracked candidates with non-decreasing
-        progress; required keys present; grade_class correct."""
-        db = _setup_lesson("Banka riba novo")
-        # banka: learning; riba: overdue review; novo: untracked → creation.
-        unit = SyntacticUnit(text="banka", translation="bank", word_count=1, difficulty=1, source="test")
-        db.add_collocation(unit, language_code="sl")
-        banka = db.get_collocation("banka")
-        rec = banka.directions[Direction.RECOGNITION]
-        rec.state = SRSState.LEARNING
-        rec.reps = 1
-        db.update_collocation(banka)
-        _seed_review_due(db, "riba")
-
-        data = plan_view("lesson-1")
-
-        cands = data["candidates"]
-        assert cands, "no candidates returned"
-        for c in cands:
-            assert set(c) >= {"kind", "text", "grade_class", "rating", "translation"}
-
-        by_text = {c["text"]: c for c in cands}
-        assert by_text["novo"]["grade_class"] == "create"
-        assert by_text["banka"]["grade_class"] == "learning"
-        assert by_text["riba"]["grade_class"] == "due"
-
-        # Ordering: every creation before every tracked candidate; tracked
-        # tail sorted by group rank (learning < due < ahead) then due_at.
-        kinds = [c["grade_class"] for c in cands]
-        first_tracked = next(i for i, k in enumerate(kinds) if k != "create")
-        assert all(k == "create" for k in kinds[:first_tracked])
-        tracked_grades = [c["grade_class"] for c in cands[first_tracked:]]
-        group_order = {"learning": 0, "due": 1, "ahead": 2}
-        tracked_ranks = [group_order[g] for g in tracked_grades]
-        assert tracked_ranks == sorted(tracked_ranks)
-
-    async def test_preview_ahead_class_for_future_due(self):
-        """A card in REVIEW state with due_at in the future classifies as
-        'ahead' (would be staged but is not yet due)."""
-        from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
-
-        db = _setup_lesson("Banka riba")
-        unit = SyntacticUnit(text="banka", translation="bank", word_count=1, difficulty=1, source="test")
-        db.add_collocation(unit, language_code="sl")
-        banka = db.get_collocation("banka")
-        rec = banka.directions[Direction.RECOGNITION]
-        rec.state = SRSState.REVIEW
-        rec.last_review = datetime.now(UTC) - timedelta(days=5)
-        rec.due_at = due_at_rollover_utc(anki_today() + timedelta(days=2))
-        rec.reps = 5
-        db.update_collocation(banka)
-
-        cands = plan_view("lesson-1")["candidates"]
-        by_text = {c["text"]: c for c in cands}
-        assert by_text["banka"]["grade_class"] == "ahead"
-
-    async def test_preview_creates_first_for_untracked(self):
+    async def test_plan_creates_first_for_untracked(self):
         """Untracked lemmas in the lesson appear as kind='create' entries,
         even when there are tracked cards too."""
         db = _setup_lesson("Banka riba novo mesto")
         _seed_review_due(db, "banka")
         _seed_review_due(db, "riba")
 
-        cands = plan_view("lesson-1")["candidates"]
-        creates = [c for c in cands if c["kind"] == "create"]
-        assert len(creates) >= 2, "should have at least 2 creation candidates"
-        assert {c["text"] for c in creates} >= {"novo", "mesto"}
+        assert {w["text"] for w in await suggested_words("lesson-1")} == {"novo", "mesto"}
+        assert sorted(await card_texts("lesson-1")) == ["banka", "riba"]
 
-    async def test_preview_default_rating_is_good(self):
-        """Every candidate's default rating is 'good' when no override is
-        specified."""
-        db = _setup_lesson("Banka riba novo")
-        _seed_review_due(db, "banka")
-
-        for c in plan_view("lesson-1")["candidates"]:
-            assert c["rating"] == "good", f"candidate {c['text']} should default to 'good' rating"
-
-    async def test_preview_excludes_already_graded_today(self):
-        """A card already graded today (_listen_grade_class returns None) must
-        not appear as a candidate."""
-        db = _setup_lesson("Banka riba")
-        _seed_review_due(db, "banka")
-        # Grade banka today so _listen_grade_class returns None
-        item = db.get_collocation("banka")
-        rec = item.directions[Direction.RECOGNITION]
-        rec.last_review = datetime.now(UTC)
-        db.update_collocation(item)
-
-        cands = plan_view("lesson-1")["candidates"]
-        assert all(c["text"] != "banka" for c in cands), "already-graded card should be excluded"
-
-    async def test_preview_includes_key_phrases(self):
-        """Tracked key phrases appear as kind='kp' candidates with the
-        correct grade_class and translation."""
-        db = _setup_lesson("Banka riba", key_phrases=[KeyPhraseInfo(phrase="dober dan", translation="good day")])
-        _seed_review_due(db, "dober dan")
-
-        cands = plan_view("lesson-1")["candidates"]
-        by_text = {c["text"]: c for c in cands}
-        assert "dober dan" in by_text
-        kp_cand = by_text["dober dan"]
-        assert kp_cand["kind"] == "kp"
-        assert kp_cand["grade_class"] == "due"
-        assert kp_cand["rating"] == "good"
-        assert kp_cand["translation"] == "t-dober dan"  # seeded card's translation
-
-    async def test_preview_skips_untracked_key_phrases(self):
+    async def test_plan_skips_untracked_key_phrases(self):
         """Key phrases not in the DB are silently skipped (creation deferred)."""
         _setup_lesson("Banka riba", key_phrases=[KeyPhraseInfo(phrase="nasvidenje", translation="goodbye")])
 
-        cands = plan_view("lesson-1")["candidates"]
-        assert all(c["text"] != "nasvidenje" for c in cands), "untracked kp should not appear"
+        assert "nasvidenje" not in {w["text"] for w in await suggested_words("lesson-1")}, "a save never creates a kp"
 
-    async def test_preview_excludes_cloze_cards(self):
+    async def test_plan_excludes_cloze_cards(self):
         """Existing cloze cards (card_type='cloze') are excluded from the
         preview candidates — only vocab cards are staged."""
         db = _setup_lesson("Kje je banka?")
@@ -238,10 +139,10 @@ class TestListenPreview:
         rec.reps = 3
         db.update_collocation(item)
 
-        cands = plan_view("lesson-1")["candidates"]
-        assert all(c["text"] != "kje" for c in cands), "cloze card should be excluded from preview"
+        assert "kje" not in await card_texts("lesson-1"), "a function-word cloze is not a row"
+        assert "kje" not in {w["text"] for w in await suggested_words("lesson-1")}, "and has a card: no suggestion"
 
-    async def test_preview_excludes_cloze_key_phrases(self):
+    async def test_plan_excludes_cloze_key_phrases(self):
         """Key phrases with card_type='cloze' are excluded from preview."""
         db = _setup_lesson(
             "Banka riba",
@@ -265,25 +166,9 @@ class TestListenPreview:
         prod.reps = 3
         db.update_collocation(item)
 
-        cands = plan_view("lesson-1")["candidates"]
-        assert all(c["text"] != "kje je" for c in cands), "cloze KP should be excluded"
+        assert "kje je" not in await card_texts("lesson-1"), "a cloze key phrase is not a row"
 
-    async def test_preview_kp_already_graded_today_excluded(self):
-        """Key phrases already graded today are excluded (grade_class=None)."""
-        db = _setup_lesson(
-            "Banka riba",
-            key_phrases=[KeyPhraseInfo(phrase="dober dan", translation="good day")],
-        )
-        _seed_review_due(db, "dober dan")
-        item = db.get_collocation("dober dan")
-        rec = item.directions[Direction.RECOGNITION]
-        rec.last_review = datetime.now(UTC)
-        db.update_collocation(item)
-
-        cands = plan_view("lesson-1")["candidates"]
-        assert all(c["text"] != "dober dan" for c in cands), "already-graded KP should be excluded"
-
-    async def test_preview_kp_no_recognition_direction(self):
+    async def test_plan_kp_no_recognition_direction(self):
         """Key phrases with no recognition direction are excluded."""
         db = _setup_lesson(
             "Banka riba",
@@ -301,10 +186,9 @@ class TestListenPreview:
             )
             db._commit(conn)
 
-        cands = plan_view("lesson-1")["candidates"]
-        assert all(c["text"] != "hvala" for c in cands), "KP without recognition should be excluded"
+        assert "hvala" not in await card_texts("lesson-1"), "a NEW production card is not a row"
 
-    async def test_preview_skips_clozes_only_verb(self, monkeypatch):
+    async def test_plan_skips_clozes_only_verb(self, monkeypatch):
         """Clozes-only verbs (e.g. biti) are excluded from creation candidates."""
         import app.api.srs as srs_mod
 
@@ -317,25 +201,23 @@ class TestListenPreview:
         monkeypatch.setattr(srs_mod, "is_function_word_for", fake_is_func)
         monkeypatch.setattr(srs_mod, "is_clozes_only_verb", fake_is_clozes_only)
 
-        # Use a lesson where the lemmatizer would produce "biti" as a lemma.
-        # We monkeypatch _analyze_lesson_words to return "biti" directly.
-        def fake_analyze(lesson, db):
-            return srs_mod._LessonWords(
-                occurrences={"biti": 1},
-                first_sentence={"biti": "Sem doma."},
-                surfaces={"biti": {"sem"}},
-                first_surface={"biti": "sem"},
-                surface_upos={"sem": "AUX"},
-                phrase_cards={},
-            )
+        # The analysis a lemmatizer producing "biti" for "sem" would give, handed
+        # to the plan directly.
+        words = srs_mod._LessonWords(
+            occurrences={"biti": 1},
+            first_sentence={"biti": "Sem doma."},
+            surfaces={"biti": {"sem"}},
+            first_surface={"biti": "sem"},
+            surface_upos={"sem": "AUX"},
+            phrase_cards={},
+        )
+        db = _setup_lesson("Sem doma.")
+        store = app.state.content_store
+        plan = srs_mod._build_listen_plan(db, store, store.get_readable_content("lesson-1"), "lesson-1", words)
+        assert plan.creates == [], "clozes-only verb is never suggested"
+        assert plan.word_cards == {}
 
-        monkeypatch.setattr(srs_mod, "_analyze_lesson_words", fake_analyze)
-
-        _setup_lesson("Sem doma.")
-        cands = plan_view("lesson-1")["candidates"]
-        assert all(c["text"] != "biti" for c in cands), "clozes-only verb should be excluded"
-
-    async def test_preview_word_no_recognition_direction(self):
+    async def test_plan_word_no_recognition_direction(self):
         """Tracked vocab cards with no recognition direction are excluded."""
         db = _setup_lesson("Banka riba")
         _seed_review_due(db, "banka")
@@ -348,5 +230,5 @@ class TestListenPreview:
             )
             db._commit(conn)
 
-        cands = plan_view("lesson-1")["candidates"]
-        assert all(c["text"] != "banka" for c in cands), "word without recognition should be excluded"
+        assert "banka" not in await card_texts("lesson-1"), "a NEW production card is not a row"
+        assert "banka" not in {w["text"] for w in await suggested_words("lesson-1")}, "it has a card"

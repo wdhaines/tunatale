@@ -120,8 +120,8 @@ def _lesson_cards(db, lesson, plan: _ListenPlan, content_id: str) -> dict[int, _
     card (5i1p.4) is its own sibling group, read at the step its passed steps ask for (h0q3.73).
     A function-word cloze is not a row: the popup never graded one.
     """
-    cards: dict[int, _LessonCard] = {cid: _LessonCard(cid, "word", item) for cid, (_, item) in plan.word_cards.items()}
-    cards.update({cid: _LessonCard(cid, "phrase", item) for cid, (_, item) in plan.phrase_cards.items()})
+    cards: dict[int, _LessonCard] = {cid: _LessonCard(cid, "word", item) for cid, item in plan.word_cards.items()}
+    cards.update({cid: _LessonCard(cid, "phrase", item) for cid, item in plan.phrase_cards.items()})
     story = lesson.generation_metadata.get("story") or {}
     lines: dict[str, None] = {}
     for card in lesson_cards(story):
@@ -238,8 +238,7 @@ async def get_grade_plan(
         "suggestions": {
             "words": [
                 {"key": c["lemma"], "text": c["text"], "gloss": c["translation"], "will_create": c["will_create"]}
-                for c in plan.candidates
-                if c["kind"] == "create"
+                for c in plan.creates
             ],
             "contrast": plan.affix_cards,
             "drills": [_drill_suggestion(card, live) for card, live in drills],
