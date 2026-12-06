@@ -2,7 +2,12 @@
  * TunaTaleAPI client unit tests.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { TunaTaleAPI, setParkedHandler, setUnauthorizedHandler } from "./api";
+import {
+  TunaTaleAPI,
+  setCardStateChangedHandler,
+  setParkedHandler,
+  setUnauthorizedHandler,
+} from "./api";
 import { makeSRSItemDetail } from "../test/factories";
 
 const BASE = "http://test-backend";
@@ -3417,5 +3422,66 @@ describe("parked instance (tunatale-qyw0)", () => {
       vi.fn().mockResolvedValue(mockFailBody({ detail: "x", parked_at: LAPTOP }, 503)),
     );
     await expect(api.listCurricula()).rejects.toThrow();
+  });
+});
+
+describe("card-state hook (xqqz.4: labels recompute after a card changes)", () => {
+  let api: TunaTaleAPI;
+  const handler = vi.fn();
+
+  beforeEach(() => {
+    api = new TunaTaleAPI(BASE);
+    handler.mockClear();
+    setCardStateChangedHandler(handler);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setCardStateChangedHandler(null);
+  });
+
+  const changers: [string, (a: TunaTaleAPI) => Promise<unknown>][] = [
+    ["submitDrill", (a) => a.submitDrill(1, "recognition", "good")],
+    ["undoGrade", (a) => a.undoGrade(1, "recognition")],
+    ["saveGrades", (a) => a.saveGrades("c1", {})],
+    ["commitPending", (a) => a.commitPending("l1")],
+    ["peerSync", (a) => a.peerSync()],
+    ["resetSRSItem", (a) => a.resetSRSItem(1)],
+    ["suspendSRSItem", (a) => a.suspendSRSItem(1, true)],
+    ["restoreKnown", (a) => a.restoreKnown(1)],
+    ["setSRSItemState", (a) => a.setSRSItemState(1, "known")],
+    ["deleteSRSItem", (a) => a.deleteSRSItem(1)],
+    ["bulkDeleteSRSItems", (a) => a.bulkDeleteSRSItems([1, 2])],
+  ];
+
+  it.each(changers)("%s fires the hook after it succeeds", async (_name, call) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk({})));
+    await call(api);
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(changers)("%s does not fire it when it fails", async (_name, call) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockFail()));
+    await expect(call(api)).rejects.toThrow();
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("a dry-run sync changes nothing and does not fire it", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk({})));
+    await api.peerSync(true);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("a read does not fire it", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk({ keys: ["grade.good"] })));
+    const result = await api.getUiSwitched();
+    expect(fetch).toHaveBeenCalledWith(`${BASE}/api/ui-catalog/switched`);
+    expect(result.keys).toEqual(["grade.good"]);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("works with no hook set", async () => {
+    setCardStateChangedHandler(null);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk({})));
+    await expect(api.resetSRSItem(1)).resolves.toEqual({});
   });
 });

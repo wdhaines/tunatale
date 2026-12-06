@@ -1,0 +1,52 @@
+"""Which UI labels show the target language (tunatale-xqqz.4).
+
+Design: .beads-tasks/briefs/design-xqqz4-switch-rule-2026-12.md. A label switches
+when every word that gates it has an Understand card at or past the rail's weeks
+band, or one that got there before and has not been reset since (the latch,
+``db_ui_latch``). Its gates come from the catalog's own citations:
+
+- a cited word gates on its lemma's word card, unless the catalog marks it
+  ``"gates": false`` (a function word, or a word read only as part of a phrase);
+- a word with a ``disambig_key`` gates on that sense card only (*basa* 'read',
+  never the deck's *basa* 'wet');
+- each of the entry's ``phrase_cards`` gates too (*sa dili pa* 'before').
+
+A label nothing gates never switches. Interpolated labels switch key by key, so
+*Sabot: Weeks* can occur while *Mga semana* waits: that is expected.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, NamedTuple
+
+if TYPE_CHECKING:
+    from app.srs.database import SRSDatabase
+
+
+class CardKey(NamedTuple):
+    """The card a gate names: a casefolded lemma (or phrase) and the sense's disambig_key."""
+
+    lemma: str
+    disambig: str = ""
+
+
+def label_gates(entry: dict) -> list[CardKey]:
+    """The cards one catalog entry waits on, in citation order, then its phrase cards."""
+    gates: list[CardKey] = []
+    for word in entry["words"]:
+        if word.get("gates", True) is False:
+            continue
+        key = CardKey(word["lemma"].casefold(), word.get("disambig_key", ""))
+        if key not in gates:
+            gates.append(key)
+    gates.extend(CardKey(phrase.casefold()) for phrase in entry.get("phrase_cards", []))
+    return gates
+
+
+def switched_keys(db: SRSDatabase, catalog: dict) -> set[str]:
+    """The catalog keys whose every gate is met; updates the latch as it reads."""
+    gates = {key: label_gates(entry) for key, entry in catalog["messages"].items()}
+    cards = db.ui_word_cards({gate for key_gates in gates.values() for gate in key_gates})
+    counted = db.ui_counted_cards(card_id for ids in cards.values() for card_id in ids)
+    met = {gate for gate, ids in cards.items() if any(i in counted for i in ids)}
+    return {key for key, key_gates in gates.items() if key_gates and all(g in met for g in key_gates)}

@@ -13,8 +13,9 @@ from pathlib import Path
 
 from fastapi import APIRouter, Request
 
-from app.api.models import UiCatalogResponse
+from app.api.models import UiCatalogResponse, UiSwitchedResponse
 from app.languages import get_ui_catalog_path
+from app.srs.ui_switch import switched_keys
 
 router = APIRouter()
 
@@ -23,9 +24,15 @@ _EMPTY = UiCatalogResponse(locale="en", messages={})
 
 
 @cache
+def _raw(path: Path) -> dict:
+    """The catalog file at *path*, citations included, parsed once per process (it is static data)."""
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@cache
 def _load(path: Path) -> UiCatalogResponse:
-    """Parse the catalog at *path* once per process (it is a static data file)."""
-    raw = json.loads(path.read_text(encoding="utf-8"))
+    """The catalog's text only."""
+    raw = _raw(path)
     messages = {key: entry["text"] for key, entry in raw["messages"].items()}
     return UiCatalogResponse.model_validate({"locale": raw["locale"], "messages": messages})
 
@@ -35,3 +42,18 @@ async def get_ui_catalog(request: Request):
     """The active language's labels, or an empty catalog when it registers none."""
     path = get_ui_catalog_path(request.state.language_code)
     return _EMPTY if path is None else _load(path)
+
+
+@router.get("/api/ui-catalog/switched", response_model=UiSwitchedResponse)
+async def get_ui_switched(request: Request):
+    """The keys whose words the learner knows (tunatale-xqqz.4); none for a language with no catalog.
+
+    A read that writes: it records words that reached the switch line and forgets
+    those reset since (``ui_word_latch``), like ``unbury_if_needed`` on the queue reads.
+    The frontend calls it on init, after a sync, a grade, a reset or a delete, and
+    when the page is shown again.
+    """
+    path = get_ui_catalog_path(request.state.language_code)
+    if path is None:
+        return UiSwitchedResponse(keys=[])
+    return UiSwitchedResponse(keys=sorted(switched_keys(request.state.srs_db, _raw(path))))

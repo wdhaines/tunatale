@@ -6965,6 +6965,23 @@
         "title": "UiCatalogResponse",
         "type": "object"
       },
+      "UiSwitchedResponse": {
+        "description": "Response of GET /api/ui-catalog/switched: the label keys that show the target language now.\n\nSorted. Computed from TT's own SRS state (``app.srs.ui_switch``, tunatale-xqqz.4);\nthe frontend still keeps its never-switch keys English whatever this says.",
+        "properties": {
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Keys",
+            "type": "array"
+          }
+        },
+        "required": [
+          "keys"
+        ],
+        "title": "UiSwitchedResponse",
+        "type": "object"
+      },
       "UndoGradeResponse": {
         "description": "Response of POST /api/srs/items/{item_id}/direction/{direction}/undo.\n\n``restored_state`` is ``SRSState.value``; ``restored_due_at`` is an ISO-8601\ntimestamp \u2014 both already stringified by the handler.",
         "properties": {
@@ -12592,6 +12609,25 @@
           }
         },
         "summary": "Get Ui Catalog"
+      }
+    },
+    "/api/ui-catalog/switched": {
+      "get": {
+        "description": "The keys whose words the learner knows (tunatale-xqqz.4); none for a language with no catalog.\n\nA read that writes: it records words that reached the switch line and forgets\nthose reset since (``ui_word_latch``), like ``unbury_if_needed`` on the queue reads.\nThe frontend calls it on init, after a sync, a grade, a reset or a delete, and\nwhen the page is shown again.",
+        "operationId": "get_ui_switched_api_ui_catalog_switched_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiSwitchedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Ui Switched"
       }
     }
   }

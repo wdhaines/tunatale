@@ -97,6 +97,22 @@ export function setParkedHandler(handler: ((url: string) => void) | null): void 
   parkedHandler = handler;
 }
 
+// Fired after a request that may change a card's SRS state succeeds: a grade,
+// an undo, a sync, a reset, a suspend, a state change or a delete. The UI's
+// switched labels recompute from it (tunatale-xqqz.4, i18n/switchedLabels).
+let cardStateChangedHandler: (() => void) | null = null;
+
+/** Register (or clear, with `null`) the callback fired after a card-changing request succeeds. */
+export function setCardStateChangedHandler(handler: (() => void) | null): void {
+  cardStateChangedHandler = handler;
+}
+
+async function changesCards<T>(pending: Promise<T>): Promise<T> {
+  const result = await pending;
+  cardStateChangedHandler?.();
+  return result;
+}
+
 // `/api/auth/*` is excluded from the handler on purpose: 401 is an ORDINARY
 // answer there, not a session expiry. `login` answers 401 for a wrong password
 // — treating that as "session expired" would bounce the user off the very
@@ -144,6 +160,7 @@ export interface LanguageOption {
  */
 export type LanguagesResponse = components["schemas"]["LanguagesResponse"];
 export type UiCatalog = components["schemas"]["UiCatalogResponse"];
+export type UiSwitched = components["schemas"]["UiSwitchedResponse"];
 
 export interface DayPlan {
   /**
@@ -1226,15 +1243,17 @@ export class TunaTaleAPI {
     timeMs?: number,
     lessonReview = false,
   ): Promise<{ new_due_at: string; new_state: string; left?: number }> {
-    return this.request(`/api/srs/items/${itemId}/direction/${direction}/feedback`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        rating,
-        time_ms: timeMs,
-        lesson_review: lessonReview,
+    return changesCards(
+      this.request(`/api/srs/items/${itemId}/direction/${direction}/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rating,
+          time_ms: timeMs,
+          lesson_review: lessonReview,
+        }),
       }),
-    });
+    );
   }
 
   async undoGrade(
@@ -1245,9 +1264,11 @@ export class TunaTaleAPI {
     restored_state: string;
     restored_due_at: string;
   }> {
-    return this.request(`/api/srs/items/${itemId}/direction/${direction}/undo`, {
-      method: "POST",
-    });
+    return changesCards(
+      this.request(`/api/srs/items/${itemId}/direction/${direction}/undo`, {
+        method: "POST",
+      }),
+    );
   }
 
   async getSRSStats(): Promise<SRSStats> {
@@ -1434,11 +1455,13 @@ export class TunaTaleAPI {
   /** Save the Grade page. Explicit only: a card not named is untouched. A 409
    *  means the plan was stale (refetch it); the error carries `.status`. */
   async saveGrades(contentId: string, body: Partial<GradeRequest>): Promise<GradeResponse> {
-    return this.request(`/api/srs/content/${contentId}/grade`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    return changesCards(
+      this.request(`/api/srs/content/${contentId}/grade`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    );
   }
 
   /** Read's Cloze…: the lesson's lines, as Grade's New cards lists them (tunatale-h0q3.69). */
@@ -1463,9 +1486,11 @@ export class TunaTaleAPI {
   }
 
   async commitPending(lessonId: string): Promise<CommitPendingResponse> {
-    return this.request(`/api/srs/content/${lessonId}/commit-pending`, {
-      method: "POST",
-    });
+    return changesCards(
+      this.request(`/api/srs/content/${lessonId}/commit-pending`, {
+        method: "POST",
+      }),
+    );
   }
 
   /** The transcript for a lesson OR a review session — one route resolves both
@@ -1503,15 +1528,17 @@ export class TunaTaleAPI {
   }
 
   async deleteSRSItem(id: number): Promise<{ status: string }> {
-    return this.request(`/api/srs/items/${id}`, { method: "DELETE" });
+    return changesCards(this.request(`/api/srs/items/${id}`, { method: "DELETE" }));
   }
 
   async bulkDeleteSRSItems(ids: number[]): Promise<{ deleted: number }> {
-    return this.request("/api/srs/items/bulk-delete", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ids }),
-    });
+    return changesCards(
+      this.request("/api/srs/items/bulk-delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      }),
+    );
   }
 
   /** Offer a replacement cloze sentence, so a human can compare before deciding.
@@ -1541,7 +1568,7 @@ export class TunaTaleAPI {
   }
 
   async resetSRSItem(id: number): Promise<SRSItemDetail> {
-    return this.request(`/api/srs/items/${id}/reset`, { method: "POST" });
+    return changesCards(this.request(`/api/srs/items/${id}/reset`, { method: "POST" }));
   }
 
   async suspendSRSItem(
@@ -1549,25 +1576,31 @@ export class TunaTaleAPI {
     suspended: boolean,
     direction?: Direction,
   ): Promise<SRSItemDetail> {
-    return this.request(`/api/srs/items/${id}/suspend`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ suspended, ...(direction ? { direction } : {}) }),
-    });
+    return changesCards(
+      this.request(`/api/srs/items/${id}/suspend`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ suspended, ...(direction ? { direction } : {}) }),
+      }),
+    );
   }
 
   async restoreKnown(id: number): Promise<SRSItemDetail> {
-    return this.request(`/api/srs/items/${id}/restore-known`, {
-      method: "POST",
-    });
+    return changesCards(
+      this.request(`/api/srs/items/${id}/restore-known`, {
+        method: "POST",
+      }),
+    );
   }
 
   async setSRSItemState(id: number, state: string): Promise<SRSItemDetail> {
-    return this.request(`/api/srs/items/${id}/state`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ state }),
-    });
+    return changesCards(
+      this.request(`/api/srs/items/${id}/state`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state }),
+      }),
+    );
   }
 
   async translateTerm(text: string, language_code: string): Promise<{ translation: string }> {
@@ -1647,9 +1680,10 @@ export class TunaTaleAPI {
   }
 
   async peerSync(dryRun = false): Promise<PeerSyncResult> {
-    return this.request(`/api/anki/peer-sync?dry_run=${dryRun}`, {
+    const pending = this.request<PeerSyncResult>(`/api/anki/peer-sync?dry_run=${dryRun}`, {
       method: "POST",
     });
+    return dryRun ? pending : changesCards(pending);
   }
 
   /** The preset change the sync found and Anki did not reschedule, or null. */
@@ -1668,6 +1702,11 @@ export class TunaTaleAPI {
   /** The active language's UI labels (tunatale-xqqz.2); empty for a language with none. */
   async getUiCatalog(): Promise<UiCatalog> {
     return this.request("/api/ui-catalog");
+  }
+
+  /** The label keys whose words the learner knows (tunatale-xqqz.4). */
+  async getUiSwitched(): Promise<UiSwitched> {
+    return this.request("/api/ui-catalog/switched");
   }
 
   async fetchImageCandidates(id: number, query?: string): Promise<ImageCandidatesResponse> {

@@ -2554,6 +2554,31 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/ui-catalog/switched": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Ui Switched
+     * @description The keys whose words the learner knows (tunatale-xqqz.4); none for a language with no catalog.
+     *
+     *     A read that writes: it records words that reached the switch line and forgets
+     *     those reset since (``ui_word_latch``), like ``unbury_if_needed`` on the queue reads.
+     *     The frontend calls it on init, after a sync, a grade, a reset or a delete, and
+     *     when the page is shown again.
+     */
+    get: operations["get_ui_switched_api_ui_catalog_switched_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5622,6 +5647,17 @@ export interface components {
               [key: string]: string;
             };
       };
+    };
+    /**
+     * UiSwitchedResponse
+     * @description Response of GET /api/ui-catalog/switched: the label keys that show the target language now.
+     *
+     *     Sorted. Computed from TT's own SRS state (``app.srs.ui_switch``, tunatale-xqqz.4);
+     *     the frontend still keeps its never-switch keys English whatever this says.
+     */
+    UiSwitchedResponse: {
+      /** Keys */
+      keys: string[];
     };
     /**
      * UndoGradeResponse
@@ -9456,6 +9492,26 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["UiCatalogResponse"];
+        };
+      };
+    };
+  };
+  get_ui_switched_api_ui_catalog_switched_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UiSwitchedResponse"];
         };
       };
     };

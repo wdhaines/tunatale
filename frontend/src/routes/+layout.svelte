@@ -25,6 +25,8 @@
 	import PresetChangeBanner from '#lib/components/PresetChangeBanner.svelte';
 	import UiPreviewBanner from '#lib/components/UiPreviewBanner.svelte';
 	import { uiPreview } from '#lib/i18n/uiPreview.svelte.js';
+	import { startSwitchRefresh } from '#lib/i18n/switchedLabels.svelte.js';
+	import { startLabelReveal } from '#lib/i18n/labelReveal.js';
 	import { t } from '#lib/i18n/i18n.svelte.js';
 
 	let { children } = $props();
@@ -98,6 +100,10 @@
 		// `?ui-preview=all`: every label the language's catalog has, for the
 		// owner's layout check on a phone (tunatale-xqqz.2). Lasts the session.
 		uiPreview.init(window.location.search);
+		// Switched labels (tunatale-xqqz.4): recompute after card changes and on
+		// return to the page; a long-press on one shows its English.
+		const stopSwitchRefresh = startSwitchRefresh();
+		const stopLabelReveal = startLabelReveal();
 
 		// Every data request in the app funnels through api.ts, so one handler
 		// covers a session that dies mid-visit — including on pages whose only
@@ -111,6 +117,8 @@
 
 		return () => {
 			stopTouchTrace?.();
+			stopSwitchRefresh();
+			stopLabelReveal();
 			void flushClientLog();
 			setUnauthorizedHandler(null);
 			setParkedHandler(null);
@@ -520,6 +528,20 @@
 	   breaks the sticky `.global-nav` (and swallows programmatic scroll). `clip`
 	   clips without establishing a scrollport, so vertical page scroll and
 	   sticky positioning are unaffected. */
+	/* Long-press reveal of a switched label's English (i18n/labelReveal.ts). */
+	:global(.label-reveal) {
+		position: fixed;
+		transform: translate(-50%, calc(-100% - 6px));
+		background: #111827;
+		color: #f9fafb;
+		padding: 4px 8px;
+		border-radius: 4px;
+		font-size: 13px;
+		width: max-content;
+		max-width: min(280px, calc(100vw - 16px));
+		pointer-events: none;
+		z-index: 60;
+	}
 	:global(html) {
 		background: var(--color-bg);
 	}

@@ -1551,7 +1551,7 @@ Three classes:
   rebuilds a table. **Not reversible: the pre-migration snapshot IS the
   rollback.**
 
-36 of the 54 are additive, 4 are backfills, and 14 are destructive.
+37 of the 55 are additive, 4 are backfills, and 14 are destructive.
 
 | From → to | Class | What it does |
 |---|---|---|
@@ -1609,6 +1609,7 @@ Three classes:
 | v51 → v52 | Additive | Adds the `sentence_card_marks` table (`card_key` TEXT PRIMARY KEY, `created_at`): the lesson cards the learner turned off in Grade's New cards, which no mint makes again (tunatale-h0q3.66). TT-only, never synced. An older build ignores the table, and mints a turned-off card again at its next study pass |
 | v52 → v53 | Additive | Adds the `audio_reports` table: a card's word take the learner said sounds wrong on the Review card, what they heard wrong, the take drawn to replace it and their verdict (tunatale-n4hj). TT-only, never synced, no foreign key (the labels outlive the card). An older build ignores the table and offers no report button |
 | v53 → v54 | Additive | Adds `media.fingerprint` (TEXT, nullable): a picture's edge hash and colour thumbnail, so a LanGeek drawing another card already shows under other bytes is refused (tunatale-iiwm.15). **Deploy step:** run `uv run python scripts/prewarm_image_fingerprints.py --language <code> --db <url> --media-dir <media>` once per learner DB right after the migration, so no live path pays the first fill (measured on copies 2026-12-04: no 1,275 drawings in 79 s, ceb 641 in 40 s, users/2 ceb 468 in 29 s; a second run is a no-op). It exits 1 when any held drawing has no file under `--media-dir`, and leaves those rows unfilled for a rerun. Without it, the first LanGeek mint fills them in a worker thread, once (`''` for an unreadable file). An older build ignores the column and refuses exact bytes only, as before |
+| v54 → v55 | Additive | Adds the `ui_word_latch` table (`collocation_id` → `collocations` ON DELETE CASCADE, `reached_at`): the words whose Understand card reached the UI switch line, so their labels stay in the target language through a lapse (tunatale-xqqz.4). TT-only, never synced, written only by `GET /api/ui-catalog/switched`. An older build ignores the table and shows every label in English |
 
 `test_pre_migration_backup.py::TestReversibilityIsDocumented` fails if a new
 migration lands without a row here, so the table cannot silently fall behind

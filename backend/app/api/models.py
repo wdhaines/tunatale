@@ -2429,3 +2429,13 @@ class UiCatalogResponse(BaseModel):
 
     locale: str
     messages: dict[str, str | dict[str, str]]
+
+
+class UiSwitchedResponse(BaseModel):
+    """Response of GET /api/ui-catalog/switched: the label keys that show the target language now.
+
+    Sorted. Computed from TT's own SRS state (``app.srs.ui_switch``, tunatale-xqqz.4);
+    the frontend still keeps its never-switch keys English whatever this says.
+    """
+
+    keys: list[str]
