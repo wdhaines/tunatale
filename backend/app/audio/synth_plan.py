@@ -37,18 +37,28 @@ from app.audio.preprocessing.base import TextPreprocessor
 from app.generation.section_builder import _SENTENCE_PUNCTUATION
 from app.languages import (
     PhonemePlanner,
+    card_word_stress,
     get_ipa_for_drill_phrases,
     get_ipa_for_enunciated_lines,
     get_ipa_for_natural_lines,
     get_ipa_read_in_voice_locale,
+    get_syllabifier,
 )
 from app.models.lesson import Phrase, Section, SectionType
 
 # (text, voice_id, rate, phoneme mapping, speak locale, enunciation, line,
-# stress span) — none of the last four is an attribute of the text, and each
-# changes the audio.
+# stress span, named syllable) — none of the last five is an attribute of the
+# text, and each changes the audio.
 MemoKey = tuple[
-    str, str, str, tuple[tuple[str, str], ...] | None, str | None, Enunciation | None, bool, tuple[int, int] | None
+    str,
+    str,
+    str,
+    tuple[tuple[str, str], ...] | None,
+    str | None,
+    Enunciation | None,
+    bool,
+    tuple[int, int] | None,
+    str | None,
 ]
 
 # The sections whose steps are drill steps, read word by word whether a step is
@@ -90,6 +100,39 @@ def word_readings(text: str, planner: object | None) -> dict[str, str] | None:
     return {_bare_word(word): ipa for word, ipa in planned}
 
 
+def stress_spelling(word: str, language_code: str, readings: dict[str, str] | None, english: str = "") -> str | None:
+    """*word* in syllables with its stressed one in capitals ("sim-ba-HAN"), or ``None``.
+
+    Read off the word's own reading (its IPA marks one syllable ``ˈ``) and laid
+    over the language's written syllables, so the voice is told the syllable it
+    should stress in letters it can read (tunatale-h0q3.39). ``None`` for a
+    phrase, a single syllable, a reading with no stress or more than one, and
+    whenever the written and spoken syllables do not line up one to one: a
+    syllable named wrongly is worse than none. A reading with no stress takes the
+    one the card's *english* names in the language's dictionary (tunatale-p5ua:
+    dali is dáli or dalî, and quick is dalî). ``None`` also for a reading that ends in
+    a glottal stop on a next-to-last stress, whose reading is sent instead.
+    """
+    if readings is None or len(readings) != 1:
+        return None
+    spoken = next(iter(readings.values())).split(".")
+    stressed = [i for i, syllable in enumerate(spoken) if "ˈ" in syllable]
+    if not stressed and (by_sense := card_word_stress(language_code, word, english)) is not None:
+        stressed = [by_sense]
+    written = [syllable.strip("-") for syllable in get_syllabifier(language_code)(word)]
+    if len(spoken) < 2 or len(stressed) != 1 or len(written) != len(spoken) or not all(written):
+        return None
+    if spoken[-1].endswith("ʔ") and stressed[0] == len(spoken) - 2:
+        # The reading ends in a glottal stop and the stress is the next-to-last
+        # syllable, the voice's own default: the reading goes instead, because
+        # the prompt replaces it and the stop with it (tunatale-h0q3.10 B2, the
+        # owner's blind labels 2026-12-06: a stop on 9 of 18 such takes sent the
+        # reading, 3 of 18 sent the prompt). A stress elsewhere keeps the prompt,
+        # the lever measured for it (h0q3.39).
+        return None
+    return "-".join(s.upper() if i == stressed[0] else s.lower() for i, s in enumerate(written))
+
+
 @dataclass(frozen=True)
 class SynthRequest:
     """One phrase as the TTS is asked for it: the arguments of ``TTSService.synthesize``."""
@@ -104,6 +147,9 @@ class SynthRequest:
     # The span of *text* the narrator stresses, in the coordinates of the text
     # the voice actually receives (``plan_section`` re-finds the words there).
     stressed: tuple[int, int] | None = None
+    # A one-word step said with its stressed syllable named in words
+    # ("ki-NI"), which the adapter sends in place of the reading.
+    stress_spelling: str | None = None
 
     @property
     def key(self) -> MemoKey:
@@ -132,6 +178,7 @@ class SynthRequest:
         ``stressed`` is part of it for the same reason the enunciation is: the
         same words said with the focus marked and without are two clips, and
         whichever was submitted first would otherwise voice both.
+        ``stress_spelling`` likewise: a word named and unnamed are two clips.
         """
         return (
             self.text,
@@ -142,6 +189,7 @@ class SynthRequest:
             self.enunciation,
             self.line,
             self.stressed,
+            self.stress_spelling,
         )
 
 
@@ -323,6 +371,30 @@ def plan_section(
             raise ValueError(f"stressed words {words!r} are not in the text sent to the voice: {request_text!r}")
         return (start, start + len(words))
 
+    def _step_stress(phrase: Phrase, phonemes: Mapping[str, str] | None, read_as_line: bool) -> str | None:
+        """The named stress of a ONE-word drill step, or ``None`` (tunatale-h0q3.10 B3).
+
+        Only a stress off the next-to-last syllable is named. The owner's blind
+        labels on the lesson voices (A3, 2026-12-06): on last-syllable words the
+        named syllable was heard right 9 of 12 times and the reading 1 of 12;
+        on next-to-last words the reading 10 of 12 and the named syllable 6 of
+        12 (dinhi named DIN-hi came out din-HI). The owner's call: name it only
+        where the voice would not put it by itself. A step of several words, a
+        piece of a word and a line are never named: nothing has measured a
+        syllable named inside a phrase, and a piece has no stress of its own.
+        """
+        if read_as_line or phonemes is None or len(phonemes) != 1:
+            return None
+        if section.section_type not in _PHRASE_IPA_SECTIONS or phrase.language_code != language_code:
+            return None
+        if phrase.source_word is not None or phrase.syllable_span is not None:
+            return None
+        spelling = stress_spelling(next(iter(phonemes)), language_code, dict(phonemes))
+        if spelling is None:
+            return None
+        syllables = spelling.split("-")
+        return None if syllables[-2].isupper() else spelling
+
     requests: list[SynthRequest] = []
     for text, phrase, line, natural in zip(texts, section.phrases, lines, natural_lines, strict=True):
         phonemes = _phrase_phonemes(phrase, line, natural)
@@ -341,6 +413,7 @@ def plan_section(
                 # sent as plain text, and a plain request is not a line's.
                 line=natural is not None and phonemes is not None,
                 stressed=_stress_span(phrase, request_text),
+                stress_spelling=_step_stress(phrase, phonemes, line is not None or natural is not None),
             )
         )
     return requests

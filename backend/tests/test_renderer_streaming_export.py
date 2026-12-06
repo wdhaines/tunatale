@@ -113,6 +113,7 @@ def tts():
         enunciation=None,
         line=False,
         stressed=None,
+        stress_spelling=None,
     ):
         ms = next((v for k, v in _DURATIONS_MS.items() if k in text), 120)
         output_path.write_bytes(_wav_bytes(ms))

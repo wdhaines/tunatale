@@ -532,6 +532,7 @@ class LessonRenderer:
                             enunciation=request.enunciation,
                             line=request.line,
                             stressed=request.stressed,
+                            stress_spelling=request.stress_spelling,
                         )
                     )
                     entry = (canonical, task)

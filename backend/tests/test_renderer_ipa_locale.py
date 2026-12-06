@@ -68,6 +68,7 @@ async def _render(tmp_path, lesson: Lesson, planner, locale: str, section_idx: i
         enunciation=None,
         line=False,
         stressed=None,
+        stress_spelling=None,
     ):
         calls.append(
             {"text": text, "voice_id": voice_id, "phonemes": phonemes, "speak_locale": speak_locale, "line": line}

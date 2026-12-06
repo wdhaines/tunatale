@@ -108,6 +108,7 @@ class TestBoundaryRuleMovesBothPaths:
             enunciation=None,
             line=False,
             stressed=None,
+            stress_spelling=None,
         ):
             output_path.write_bytes(_clip(1000 if text == "T" else 500))
 

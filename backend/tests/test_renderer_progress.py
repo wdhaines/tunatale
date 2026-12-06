@@ -62,6 +62,7 @@ class FakeTTS:
         enunciation=None,
         line=False,
         stressed=None,
+        stress_spelling=None,
     ) -> None:
         self.requested.append(text)
         if text in self.blocked:
