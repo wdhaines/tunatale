@@ -2929,8 +2929,8 @@ with SRSDatabase(':memory:') as db:
 ```
 
 ```output
-MRO: SRSDatabase > DbCollocationsMixin > DbDirectionsMixin > DbQueueMixin > DbCountsMixin > DbRevlogMixin > DbSyncMixin > DbMediaMixin > DbKvCacheMixin > DbHistogramMixin > DbLemmaCacheMixin > DbListensMixin > DbPendingGradesMixin > DbReviewsMixin > DbIgnoredLemmasMixin > DbSentenceMarksMixin > DbAudioReportsMixin > DbSyncConflictsMixin > SRSDatabaseBase
-tables: anki_state_cache, audio_reports, cloze_sentence_cache, collocation_directions, collocation_tags, collocations, ignored_lemmas, image_query_cache, lemma_analysis_cache, lesson_listens, lesson_reviews, media, pending_listen_grades, sentence_card_marks, sync_conflicts, tt_revlog, violations
+MRO: SRSDatabase > DbCollocationsMixin > DbDirectionsMixin > DbQueueMixin > DbCountsMixin > DbRevlogMixin > DbSyncMixin > DbMediaMixin > DbKvCacheMixin > DbHistogramMixin > DbLemmaCacheMixin > DbListensMixin > DbPendingGradesMixin > DbReviewsMixin > DbIgnoredLemmasMixin > DbSentenceMarksMixin > DbAudioReportsMixin > DbSyncConflictsMixin > DbUiLatchMixin > SRSDatabaseBase
+tables: anki_state_cache, audio_reports, cloze_sentence_cache, collocation_directions, collocation_tags, collocations, ignored_lemmas, image_query_cache, lemma_analysis_cache, lesson_listens, lesson_reviews, media, pending_listen_grades, sentence_card_marks, sync_conflicts, tt_revlog, ui_word_latch, violations
 ```
 
 The package boundary matters more than the mixin split. `app/srs/anki_mirror/__init__.py` states it outright: if the "mirror Anki" strategy were ever dropped, that package and the `test_parity_*` goldens would go together. Each of its modules has exactly one import path (`app.srs.anki_mirror.<name>`); the older `app.srs.*` aliases were deleted so a second path cannot grow back unnoticed.
@@ -3380,7 +3380,7 @@ for n in range(43, 50):
 ```
 
 ```output
-22:CURRENT_VERSION = 54
+22:CURRENT_VERSION = 55
 migrate_v43_to_v44: Record that a word's image search came back empty (``image_unavailable_at``).
 migrate_v44_to_v45: LLM-written cloze sentences, cached per word (``cloze_sentence_cache``).
 migrate_v45_to_v46: Delete media rows whose collocation no longer exists.
@@ -3981,7 +3981,7 @@ print('RESET   :', ', '.join(sorted(u.TRANSFORM_TABLES)))
 ```
 
 ```output
-CLEARED : audio_files, audio_reports, curricula, lesson_listens, lesson_reviews, lessons, pending_listen_grades, review_sessions, sentence_card_marks, sync_conflicts, tt_revlog, violations
+CLEARED : audio_files, audio_reports, curricula, lesson_listens, lesson_reviews, lessons, pending_listen_grades, review_sessions, sentence_card_marks, sync_conflicts, tt_revlog, ui_word_latch, violations
 KEPT    : cloze_sentence_cache, collocation_tags, ignored_lemmas, image_query_cache, lemma_analysis_cache, media, sqlite_sequence
 RESET   : anki_state_cache, collocation_directions, collocations
 ```
@@ -4098,8 +4098,8 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
 ```
 
 ```output
-117 operations
- 10  (untagged)
+118 operations
+ 11  (untagged)
   3  admin
   3  anki
   6  audio
@@ -4274,6 +4274,7 @@ client POST        /api/client-log
 (untag GET         /api/reference
 (untag GET         /api/reference/verb-chart
 (untag GET         /api/ui-catalog
+(untag GET         /api/ui-catalog/switched
 ```
 
 Reading the families:
@@ -4694,6 +4695,9 @@ export function registerCatalog(
 export function t(key: MessageKey, params?: Params): string {
   const resolved = resolve(key);
   const out = resolved === undefined ? key : format(resolved.message, resolved.lang, params);
+  // A target-language label remembers its English for the long-press reveal.
+  if (resolved !== undefined && resolved.lang !== "en" && Object.hasOwn(en, key))
+    recordSwitched(out, format(en[key], "en", params));
   (globalThis as ObserverSlot)[OBSERVER]?.(key, out);
   return out;
 }
@@ -4701,7 +4705,9 @@ export function t(key: MessageKey, params?: Params): string {
 
 The observer slot is a test hook and is unset in production. The UI rot guard (`frontend/tests/ui-strings/`) uses it to record every message `t()` returns during a vitest test, watches the DOM, and fails the test when a visible string still holds a frontend source literal once those messages are removed. A static check (`frontend/tests/ui-strings-static.test.ts`) does the same for Svelte template text and requires `getLocale()` in every `toLocale*String`/`Intl` call. Only the brand is allowlisted (`frontend/tests/ui-strings-allowlist.txt`).
 
-The locale is `$state`, so templates re-render on `setLocale`. Today only `en` is registered; the machinery is groundwork for a UI that switches into the target language, and `MessageKey` (derived from the catalog) makes a misspelled key a compile error.
+The locale is `$state`, so templates re-render on `setLocale`, and `MessageKey` (derived from the catalog) makes a misspelled key a compile error.
+
+**Labels in the target language (tunatale-xqqz.4).** A language with a `ui_catalog.json` shows a label in its own words once the learner knows them. `GET /api/ui-catalog/switched` answers the keys to switch, computed by `app/srs/ui_switch.py` from the catalog's citations: each content word gates on its lemma's word card (a sense card by `disambig_key`, a phrase card by `phrase_cards`, a function word marked `"gates": false` never), and a label switches when every gate's Understand card is in the rail's weeks band or above (`mastery.direction_band`), or reached it before (`ui_word_latch`, cleared when the card is reset to NEW or deleted). The frontend asks again after any request that changes a card (`api.ts::setCardStateChangedHandler`) and when the page is shown again (`i18n/switchedLabels.svelte.ts`). Long-pressing a switched label shows its English and never presses it (`i18n/labelReveal.ts`); `t()` records each target string's English for that. The confirming step of an irreversible action stays English in every language (`i18n/neverSwitch.ts`, which a vitest scan holds to every `confirmDialog` message).
 
 ### 13.8 Toolchain and the coverage gate
 
@@ -5125,7 +5131,7 @@ ls frontend/tests/*.spec.ts | xargs -n1 basename | tr '\n' ' '; echo; grep -n "W
 ```
 
 ```output
-admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts grade-drill-suggestions.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts listen-preview-layout.spec.ts offline-audio.spec.ts phrase-drag.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts 
+admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts grade-drill-suggestions.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts label-reveal.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts listen-preview-layout.spec.ts offline-audio.spec.ts phrase-drag.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts 
 export const WORKER_COUNT = Number(process.env.E2E_WORKERS ?? 2);
 	const port = 8001 + 2 * i;
 	const frontendPort = 5174 + i;

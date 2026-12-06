@@ -19,7 +19,7 @@ from app.storage.db_backup import snapshot_before_migration
 
 _logger = logging.getLogger(__name__)
 
-CURRENT_VERSION = 54
+CURRENT_VERSION = 55
 
 
 class SchemaTooNewError(RuntimeError):
@@ -1598,6 +1598,25 @@ def migrate_v53_to_v54(conn: sqlite3.Connection) -> None:
     _set_version(conn, 54)
 
 
+def migrate_v54_to_v55(conn: sqlite3.Connection) -> None:
+    """Add ``ui_word_latch``: words whose Understand card reached the UI switch line (tunatale-xqqz.4).
+
+    A UI label switches to the target language when each of its words' recognition
+    cards sits in the rail's weeks band or above. Once a card has reached that line
+    its labels stay switched through a lapse (owner, 2026-12-05); only a reset (state
+    NEW) or deleting the card turns them back. This table remembers who reached it.
+    Written only by ``ui_switch.switched_keys`` (design-xqqz4 § Latch storage); a
+    trigger on ``collocation_directions`` was rejected because migrations rebuild that
+    table by DROP + RENAME, which would drop it silently. TT-only: never synced.
+    """
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS ui_word_latch ("
+        "collocation_id INTEGER PRIMARY KEY REFERENCES collocations(id) ON DELETE CASCADE, "
+        "reached_at TEXT NOT NULL)"
+    )
+    _set_version(conn, 55)
+
+
 def migrate_v43_to_v44(conn: sqlite3.Connection) -> None:
     """Record that a word's image search came back empty (``image_unavailable_at``).
 
@@ -1682,6 +1701,7 @@ _MIGRATIONS = {
     51: migrate_v51_to_v52,
     52: migrate_v52_to_v53,
     53: migrate_v53_to_v54,
+    54: migrate_v54_to_v55,
 }
 
 

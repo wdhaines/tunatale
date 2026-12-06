@@ -198,3 +198,31 @@ describe("setTranslateObserver (rot-guard hook, xqqz.5)", () => {
     expect(seen).toEqual([]);
   });
 });
+
+describe("never-switch keys (xqqz.4 S8)", () => {
+  const DELETE_ITEM = "cards.confirmDeleteItem" as MessageKey;
+  const CONFIRM_DELETE = "curriculum.confirmDelete" as MessageKey;
+  const OK = "confirmDialog.confirm" as MessageKey;
+  const catalog = {
+    [DELETE_ITEM]: "Papason kini?",
+    [CONFIRM_DELETE]: "Sigurado, papasa",
+    [OK]: "Sige",
+  } as Partial<Record<MessageKey, string>>;
+
+  it("stays English when its key is in the switched set", () => {
+    registerCatalog("ceb", catalog);
+    setLocale("ceb");
+    setSwitched(new Set([DELETE_ITEM, CONFIRM_DELETE, OK]));
+    expect(t(DELETE_ITEM)).toBe("Delete this item?");
+    expect(t(CONFIRM_DELETE)).toBe("Confirm delete");
+    expect(t(OK)).toBe("Sige");
+  });
+
+  it("stays English under ?ui-preview=all", () => {
+    registerCatalog("ceb", catalog);
+    setLocale("ceb");
+    setSwitched("all");
+    expect(t(DELETE_ITEM)).toBe("Delete this item?");
+    expect(t(OK)).toBe("Sige");
+  });
+});

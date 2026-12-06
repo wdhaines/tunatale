@@ -11,6 +11,7 @@ import {
   type MessageKey,
   type Message,
 } from "#lib/i18n/i18n.svelte.js";
+import { refreshSwitched } from "#lib/i18n/switchedLabels.svelte.js";
 
 function createLanguageStore() {
   let code = $state<string>("");
@@ -35,7 +36,10 @@ function createLanguageStore() {
       setLocale(catalog.locale);
     } catch {
       if (mine === catalogRequest) setLocale("en");
+      return;
     }
+    // Which of its labels this learner has earned (tunatale-xqqz.4).
+    await refreshSwitched();
   }
 
   async function set(next: string): Promise<void> {

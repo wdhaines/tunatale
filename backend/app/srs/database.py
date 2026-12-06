@@ -41,6 +41,7 @@ from app.srs.db_revlog import DbRevlogMixin as DbRevlogMixin
 from app.srs.db_sentence_marks import DbSentenceMarksMixin as DbSentenceMarksMixin
 from app.srs.db_sync import DbSyncMixin as DbSyncMixin
 from app.srs.db_sync_conflicts import DbSyncConflictsMixin as DbSyncConflictsMixin
+from app.srs.db_ui_latch import DbUiLatchMixin as DbUiLatchMixin
 
 
 class SRSDatabase(
@@ -61,6 +62,7 @@ class SRSDatabase(
     DbSentenceMarksMixin,
     DbAudioReportsMixin,
     DbSyncConflictsMixin,
+    DbUiLatchMixin,
     SRSDatabaseBase,
 ):
     """SQLite-backed SRS repository.

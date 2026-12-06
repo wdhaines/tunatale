@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("#lib/api.js", () => ({
   LANGUAGE_STORAGE_KEY: "tt-language",
-  api: { getLanguages: vi.fn(), getUiCatalog: vi.fn() },
+  api: { getLanguages: vi.fn(), getUiCatalog: vi.fn(), getUiSwitched: vi.fn() },
+  setCardStateChangedHandler: vi.fn(),
 }));
 
 import { api } from "#lib/api.js";
@@ -11,6 +12,7 @@ import { getLocale, setLocale, setSwitched, t } from "#lib/i18n/i18n.svelte.js";
 
 const mockGet = vi.mocked(api.getLanguages);
 const mockCatalog = vi.mocked(api.getUiCatalog);
+const mockSwitched = vi.mocked(api.getUiSwitched);
 const NO_CATALOG = { locale: "en", messages: {} };
 const TWO = {
   languages: [
@@ -26,6 +28,7 @@ describe("languageStore", () => {
     vi.clearAllMocks();
     localStorage.removeItem("tt-language");
     mockCatalog.mockResolvedValue(NO_CATALOG);
+    mockSwitched.mockResolvedValue({ keys: [] });
   });
   afterEach(() => {
     localStorage.removeItem("tt-language");
@@ -152,5 +155,47 @@ describe("languageStore", () => {
     mockGet.mockRejectedValue(new Error("down"));
     await languageStore.init();
     expect(mockCatalog).not.toHaveBeenCalled();
+  });
+});
+
+describe("languageStore and the switched labels (xqqz.4)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.removeItem("tt-language");
+  });
+  afterEach(() => {
+    localStorage.removeItem("tt-language");
+    setLocale("en");
+    setSwitched(new Set());
+  });
+
+  it("init loads the catalog, then the keys the learner has switched", async () => {
+    mockGet.mockResolvedValue({
+      languages: [{ code: "ceb", name: "Cebuano" }],
+      active: "ceb",
+      sync_available: true,
+    });
+    mockCatalog.mockResolvedValue({
+      locale: "ceb",
+      messages: { "grade.good": "Maayo", "grade.hard": "Lisod" },
+    });
+    mockSwitched.mockResolvedValue({ keys: ["grade.good"] });
+    await languageStore.init();
+    expect(t("grade.good")).toBe("Maayo");
+    expect(t("grade.hard")).toBe("Hard");
+  });
+
+  it("switching language asks again under the new language", async () => {
+    mockCatalog.mockResolvedValue({ locale: "ceb", messages: { "grade.good": "Maayo" } });
+    mockSwitched.mockResolvedValue({ keys: [] });
+    await languageStore.set("ceb");
+    expect(mockSwitched).toHaveBeenCalledTimes(1);
+    expect(t("grade.good")).toBe("Good");
+  });
+
+  it("a failed catalog asks for no switched keys", async () => {
+    mockCatalog.mockRejectedValue(new Error("down"));
+    await languageStore.set("ceb");
+    expect(mockSwitched).not.toHaveBeenCalled();
   });
 });

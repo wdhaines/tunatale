@@ -871,6 +871,7 @@
 				aria-expanded={passesOpen}
 				title={handsFreeChipTitle}
 				bind:this={handsFreeChip}
+				data-own-long-press
 				onclick={onHandsFreeClick}
 				onclickcapture={suppressClickAfterHandsFreeLongPress}
 				onpointerdown={onHandsFreePressStart}
