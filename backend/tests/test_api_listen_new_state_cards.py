@@ -164,6 +164,9 @@ class TestNoNewStateRegression:
         banka = db.get_collocation("banka")
         banka.directions[Direction.RECOGNITION].state = SRSState.LEARNING
         banka.directions[Direction.RECOGNITION].reps = 1
+        # A ripe step: an instant, not add_collocation's day-level default, which is
+        # not yet ripe at the 04:00 rollover hour (backend-hostile-hour, PR #513).
+        banka.directions[Direction.RECOGNITION].due_at = datetime.now(UTC) - timedelta(minutes=1)
         db.update_collocation(banka)
 
         unit2 = SyntacticUnit(text="riba", translation="fish", word_count=1, difficulty=1, source="test")
