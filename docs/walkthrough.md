@@ -496,7 +496,7 @@ print(textwrap.fill(', '.join(names), 100))
 ```
 
 ```output
-58 LanguageConfig fields:
+59 LanguageConfig fields:
 language, preprocessor_factory, deck_id, mint_deck_id, notetype_profiles, vocab_notetype, l2_scorer,
 lemmatizer_type, syllabifier_fn, morphology_profile, slow_word_fn, story_text_normalizer,
 definite_form_fn, lemma_plausible_fn, multiword_traps_fn, variant_separator, spelling_key_fn,
@@ -504,10 +504,10 @@ variant_pairs_fn, spelling_pairs_fn, same_meaning_fn, dictionary_fields_fn, shor
 dictionary_gloss_fn, parts_fn, card_word_stress_fn, chart_link_fn, chart_card_html_fn, prefix_fn,
 infinitive_marker, verb_headword_fn, gender_articles, noun_gender_fn, style_notes,
 function_words_path, numbers_path, spatial_path, pronouns_path, verb_chart_path, calendar_path,
-ui_catalog_path, ui_cards_path, breakdown_spans_fn, alignment, take_check, planner_example,
-wordfreq_lang, frequency_table_path, a1_morphology, lexicon_factory, phoneme_planner_factory,
-ipa_read_in_voice_locale, ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines,
-ipa_for_card_words, phrase_match_exact_form, lemma_table_path, built_data
+ui_catalog_path, ui_cards_path, disambig_pos_keyed, breakdown_spans_fn, alignment, take_check,
+planner_example, wordfreq_lang, frequency_table_path, a1_morphology, lexicon_factory,
+phoneme_planner_factory, ipa_read_in_voice_locale, ipa_for_drill_phrases, ipa_for_enunciated_lines,
+ipa_for_natural_lines, ipa_for_card_words, phrase_match_exact_form, lemma_table_path, built_data
 ```
 
 The nine fields added since the 2026-10-01 edition are all Cebuano's, and all are about a dictionary or a voice: `variant_pairs_fn` and `short_form_pairs_fn` (which spellings are one word, §3.9), `dictionary_fields_fn`, `dictionary_gloss_fn` and `parts_fn` (Wolff's dictionary on cards and in the reader, §3.9, §11.10), `take_check` (re-drawing a Gemini take that says a `t` as `p`, §7.3), and three IPA flags, `ipa_for_enunciated_lines`, `ipa_for_natural_lines` and `ipa_for_card_words`, that send a whole line or card word to the voice with its reading.
@@ -554,8 +554,8 @@ no  Norwegian  locale=nb-NO  lemmatizer=stanza  style=True
       slow_word_fn, definite_form_fn, lemma_plausible_fn, multiword_traps_fn, variant_separator,
       spelling_pairs_fn, same_meaning_fn, infinitive_marker, gender_articles, noun_gender_fn,
       function_words_path, numbers_path, spatial_path, pronouns_path, calendar_path, ui_catalog_path,
-      breakdown_spans_fn, alignment, planner_example, wordfreq_lang, a1_morphology, lexicon_factory,
-      phoneme_planner_factory, lemma_table_path, built_data
+      disambig_pos_keyed, breakdown_spans_fn, alignment, planner_example, wordfreq_lang,
+      a1_morphology, lexicon_factory, phoneme_planner_factory, lemma_table_path, built_data
 sl  Slovene    locale=sl-SI  lemmatizer=classla  style=True
       preprocessor_factory, deck_id, vocab_notetype, l2_scorer, syllabifier_fn, morphology_profile,
       function_words_path, numbers_path, spatial_path, pronouns_path, calendar_path, ui_catalog_path,

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from app.cards.field_map import upos_for_disambig
 from app.models.srs_item import SRSState
 from app.srs.db_base import _DIR_COLUMNS, direction_state_from_row
 from app.srs.mastery import direction_band
@@ -25,24 +26,32 @@ SWITCH_BANDS = frozenset({"weeks", "months", "solid"})
 class DbUiLatchMixin:
     """ui_word_latch accessors. Mixed into SRSDatabase."""
 
-    def ui_word_cards(self, keys: Iterable[tuple[str, str]]) -> dict[tuple[str, str], list[int]]:
+    def ui_word_cards(
+        self, keys: Iterable[tuple[str, str]], *, pos_keyed: bool = False
+    ) -> dict[tuple[str, str], list[int]]:
         """The vocab cards each ``(lemma, disambig_key)`` names, by id.
 
         A card is found by its lemma, or by its casefolded text when it has none (a
         phrase card such as *Way sapayan*). The disambig_key must match exactly, so a
         plain word never takes a sense card's place, nor a sense card a plain word's.
+        With *pos_keyed* (a deck that keys plain words by part of speech, as the
+        Norwegian deck's ``nå|adverb``), a gate with no sense also takes a card whose
+        key is a part-of-speech label; a sense gate stays exact (tunatale-xqqz.9).
         Clozes are not word cards: they have no Understand side.
         """
         found: dict[tuple[str, str], list[int]] = {}
         with self._get_conn() as conn:
             for lemma, disambig in keys:
                 rows = conn.execute(
-                    "SELECT id FROM collocations WHERE card_type = 'vocab' "
-                    "AND (lower(lemma) = ? OR ((lemma IS NULL OR lemma = '') AND lower(text) = ?)) "
-                    "AND COALESCE(disambig_key, '') = ? ORDER BY id",
-                    (lemma, lemma, disambig),
+                    "SELECT id, COALESCE(disambig_key, '') AS d FROM collocations WHERE card_type = 'vocab' "
+                    "AND (lower(lemma) = ? OR ((lemma IS NULL OR lemma = '') AND lower(text) = ?)) ORDER BY id",
+                    (lemma, lemma),
                 ).fetchall()
-                found[(lemma, disambig)] = [int(r["id"]) for r in rows]
+                found[(lemma, disambig)] = [
+                    int(r["id"])
+                    for r in rows
+                    if r["d"] == disambig or (pos_keyed and not disambig and upos_for_disambig(r["d"]) is not None)
+                ]
         return found
 
     def ui_counted_cards(self, card_ids: Iterable[int]) -> set[int]:

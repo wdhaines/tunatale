@@ -53,7 +53,8 @@
      "form": "av",
      "lemma": "av",
      "source": "anki",
-     "ref": "custom-study-require-one-or-more-of-these"
+     "ref": "custom-study-require-one-or-more-of-these",
+     "gates": false
     }
    ]
   },
@@ -70,7 +71,8 @@
      "form": "av",
      "lemma": "av",
      "source": "dictionary",
-     "ref": "bokmålsordboka: av"
+     "ref": "bokmålsordboka: av",
+     "gates": false
     }
    ]
   },
@@ -104,7 +106,8 @@
      "form": "på",
      "lemma": "på",
      "source": "anki",
-     "ref": "profiles-please-remove-the-folder-and"
+     "ref": "profiles-please-remove-the-folder-and",
+     "gates": false
     },
     {
      "form": "nytt",
@@ -451,7 +454,8 @@
      "form": "ikke",
      "lemma": "ikke",
      "source": "anki",
-     "ref": "profiles-profile-does-not-exist"
+     "ref": "profiles-profile-does-not-exist",
+     "gates": false
     }
    ]
   },
@@ -512,7 +516,8 @@
      "form": "Ikke",
      "lemma": "ikke",
      "source": "anki",
-     "ref": "profiles-profile-does-not-exist"
+     "ref": "profiles-profile-does-not-exist",
+     "gates": false
     },
     {
      "form": "ignorer",
@@ -551,7 +556,8 @@
      "form": "Ikke",
      "lemma": "ikke",
      "source": "anki",
-     "ref": "profiles-profile-does-not-exist"
+     "ref": "profiles-profile-does-not-exist",
+     "gates": false
     },
     {
      "form": "kjent",
@@ -634,7 +640,8 @@
      "form": "i",
      "lemma": "i",
      "source": "anki",
-     "ref": "browsing-today"
+     "ref": "browsing-today",
+     "gates": false
     },
     {
      "form": "dag",
@@ -654,7 +661,8 @@
      "form": "for",
      "lemma": "for",
      "source": "mediawiki",
-     "ref": "scarytranscludetoolong"
+     "ref": "scarytranscludetoolong",
+     "gates": false
     },
     {
      "form": "sent",
@@ -874,7 +882,8 @@
      "form": "Et",
      "lemma": "en",
      "source": "anki",
-     "ref": "card-template-rendering-back-side-problem"
+     "ref": "card-template-rendering-back-side-problem",
+     "gates": false
     },
     {
      "form": "halvt",
@@ -915,7 +924,8 @@
      "form": "som",
      "lemma": "som",
      "source": "anki",
-     "ref": "browsing-treat-input-as-regular-expression"
+     "ref": "browsing-treat-input-as-regular-expression",
+     "gates": false
     },
     {
      "form": "kjent",
@@ -1097,13 +1107,15 @@
      "form": "for",
      "lemma": "for",
      "source": "anki",
-     "ref": "fields-fields-for"
+     "ref": "fields-fields-for",
+     "gates": false
     },
     {
      "form": "i",
      "lemma": "i",
      "source": "anki",
-     "ref": "browsing-today"
+     "ref": "browsing-today",
+     "gates": false
     },
     {
      "form": "dag",
@@ -1137,7 +1149,8 @@
      "form": "til",
      "lemma": "til",
      "source": "anki",
-     "ref": "decks-limit-to"
+     "ref": "decks-limit-to",
+     "gates": false
     },
     {
      "form": "leksjonen",
@@ -1193,7 +1206,8 @@
      "form": "om",
      "lemma": "om",
      "source": "mediawiki",
-     "ref": "about"
+     "ref": "about",
+     "gates": false
     },
     {
      "form": "kortet",
@@ -1423,7 +1437,8 @@
      "form": "og",
      "lemma": "og",
      "source": "anki",
-     "ref": "browsing-find-and-replace"
+     "ref": "browsing-find-and-replace",
+     "gates": false
     },
     {
      "form": "svar",
@@ -1505,7 +1520,8 @@
      "form": "av",
      "lemma": "av",
      "source": "anki",
-     "ref": "custom-study-require-one-or-more-of-these"
+     "ref": "custom-study-require-one-or-more-of-these",
+     "gates": false
     }
    ]
   },
@@ -1522,7 +1538,8 @@
      "form": "ikke",
      "lemma": "ikke",
      "source": "anki",
-     "ref": "profiles-profile-does-not-exist"
+     "ref": "profiles-profile-does-not-exist",
+     "gates": false
     },
     {
      "form": "kursplanen",
@@ -1539,7 +1556,8 @@
      "form": "I",
      "lemma": "i",
      "source": "anki",
-     "ref": "browsing-in"
+     "ref": "browsing-in",
+     "gates": false
     },
     {
      "form": "denne",
@@ -1573,7 +1591,8 @@
      "form": "Før",
      "lemma": "før",
      "source": "anki",
-     "ref": "scheduling-show-new-cards-before-reviews"
+     "ref": "scheduling-show-new-cards-before-reviews",
+     "gates": false
     },
     {
      "form": "neste",
@@ -1708,7 +1727,8 @@
      "form": "det",
      "lemma": "det",
      "source": "anki",
-     "ref": "browsing-confirm-saved-search-overwrite"
+     "ref": "browsing-confirm-saved-search-overwrite",
+     "gates": false
     }
    ]
   },
@@ -1819,7 +1839,8 @@
      "form": "til",
      "lemma": "til",
      "source": "anki",
-     "ref": "actions-add"
+     "ref": "actions-add",
+     "gates": false
     }
    ]
   },
@@ -1954,7 +1975,8 @@
      "form": "som",
      "lemma": "som",
      "source": "anki",
-     "ref": "browsing-treat-input-as-regular-expression"
+     "ref": "browsing-treat-input-as-regular-expression",
+     "gates": false
     },
     {
      "form": "studert",
@@ -1978,7 +2000,8 @@
      "form": "av",
      "lemma": "av",
      "source": "anki",
-     "ref": "card-templates-off"
+     "ref": "card-templates-off",
+     "gates": false
     }
    ]
   },
@@ -2041,7 +2064,8 @@
      "form": "til",
      "lemma": "til",
      "source": "dictionary",
-     "ref": "bokmålsordboka: til"
+     "ref": "bokmålsordboka: til",
+     "gates": false
     }
    ]
   },
@@ -2106,7 +2130,8 @@
      "form": "for",
      "lemma": "for",
      "source": "anki",
-     "ref": "fields-fields-for"
+     "ref": "fields-fields-for",
+     "gates": false
     },
     {
      "form": "hele",
@@ -2135,7 +2160,8 @@
      "form": "det",
      "lemma": "det",
      "source": "anki",
-     "ref": "browsing-confirm-saved-search-overwrite"
+     "ref": "browsing-confirm-saved-search-overwrite",
+     "gates": false
     }
    ]
   },
@@ -2152,13 +2178,15 @@
      "form": "det",
      "lemma": "det",
      "source": "anki",
-     "ref": "browsing-confirm-saved-search-overwrite"
+     "ref": "browsing-confirm-saved-search-overwrite",
+     "gates": false
     },
     {
      "form": "av",
      "lemma": "av",
      "source": "anki",
-     "ref": "card-templates-off"
+     "ref": "card-templates-off",
+     "gates": false
     }
    ]
   }
