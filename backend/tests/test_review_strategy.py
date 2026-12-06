@@ -198,8 +198,8 @@ class TestKeyPhraseLength:
     * a bare word gives the KEY_PHRASES buildup nothing to build up to, which is
       the section's whole job; and
     * a single-word key phrase resolves to the same card as its own lemma row,
-      which is the duplicate the listen preview then had to dedupe
-      (``api/srs.py::_kp_claimed_collocation_ids``).
+      which is the duplicate the lesson plan then has to dedupe (the key-phrase
+      pass of ``api/srs.py::_build_listen_plan`` claims the card).
 
     The dedupe is the guarantee and stays regardless. This is the other half:
     stop manufacturing the collision in the first place. Scoped to REVIEW — a

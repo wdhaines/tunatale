@@ -35,7 +35,7 @@ from app.srs.lemmatizer import LowercaseLemmatizer
 from app.srs.sense_match import sense_overlap
 from app.srs.transcript import choose_lemma_card, extract_transcript, resolve_lemma_card
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-from tests._helpers.listen_plan import plan_view
+from tests._helpers.listen_plan import suggested_words
 
 LANG = "no"
 
@@ -348,11 +348,11 @@ class TestListenGradesTheSense:
         db, _hall, _time = _setup_listen({"gang": "walkway"}, keys=("hall", "time"))
         db.set_anki_state_cache("daily_new_cap", "10")
 
-        candidates = plan_view("lesson-1")["candidates"]
+        suggested = {w["text"] for w in await suggested_words("lesson-1")}
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             resp = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert resp.status_code == 200
 
-        assert "gang" not in {c["text"] for c in candidates if c["kind"] == "create"}
+        assert "gang" not in suggested
         with db._get_conn() as conn:
             assert conn.execute("SELECT COUNT(*) FROM collocations WHERE text = 'gang'").fetchone()[0] == 2

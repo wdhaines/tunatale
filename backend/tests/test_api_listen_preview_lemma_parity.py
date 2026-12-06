@@ -36,7 +36,7 @@ from app.models.syntactic_unit import SyntacticUnit
 from app.srs.lemmatizer import TokenAnalysis
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
 from tests._helpers.lemmatizer import StubLemmatizer
-from tests._helpers.listen_plan import plan_view
+from tests._helpers.listen_plan import grade_plan
 
 pytestmark = pytest.mark.anyio
 
@@ -96,8 +96,10 @@ def _setup(monkeypatch, language_no, *, seed_existing: bool):
     return db
 
 
-def _preview() -> dict:
-    return plan_view("lesson-no")
+async def _preview() -> dict:
+    """The Grade plan. The seeded cards are NEW, so a card the plan found is one
+    of the lesson's cards waiting to be introduced (``waiting_new``), not a row."""
+    return await grade_plan("lesson-no")
 
 
 class TestPreviewKeysOnTheSameLemmaAsCommit:
@@ -105,20 +107,17 @@ class TestPreviewKeysOnTheSameLemmaAsCommit:
         """`snøm` is not a word and no card would ever be keyed on it."""
         _setup(monkeypatch, language_no, seed_existing=False)
 
-        body = _preview()
+        body = await _preview()
 
-        assert not any(row["text"] == "snøm" for row in body["candidates"]), (
-            f"preview offered the truncated lemma: {body['candidates']}"
-        )
+        assert [w["text"] for w in body["suggestions"]["words"]] == ["snømenn"], "the truncated lemma was offered"
 
     async def test_a_create_row_shows_the_surface_the_card_would_use(self, monkeypatch, language_no):
         """With no existing card, the offered headword is the surface as it appeared."""
         _setup(monkeypatch, language_no, seed_existing=False)
 
-        body = _preview()
+        body = await _preview()
 
-        creates = [r for r in body["candidates"] if r["kind"] == "create"]
-        assert [r["text"] for r in creates] == ["snømenn"]
+        assert [w["text"] for w in body["suggestions"]["words"]] == ["snømenn"]
 
     async def test_an_existing_surface_card_is_found_not_re_offered(self, monkeypatch, language_no):
         """THE reported bug, and it is a LABEL bug, not a creation bug.
@@ -132,11 +131,10 @@ class TestPreviewKeysOnTheSameLemmaAsCommit:
         """
         _setup(monkeypatch, language_no, seed_existing=True)
 
-        body = _preview()
+        body = await _preview()
 
-        creates = [r for r in body["candidates"] if r["kind"] == "create"]
-        assert creates == [], f"an existing card was offered as new: {creates}"
-        assert any(r["text"] == "snømenn" for r in body["candidates"])
+        assert body["suggestions"]["words"] == [], "an existing card was offered as new"
+        assert body["waiting_new"] == 2, "the snømenn card is the lesson's, waiting in both directions"
 
 
 # ── A card stored under the rejected fragment (bd tunatale-706z) ─────────────
@@ -206,12 +204,10 @@ class TestPreviewFindsACardStoredUnderTheFragment:
         db, card_id = _setup_tired(monkeypatch, language_no, stored_lemma="trø")
         assert db.get_collocation_by_id(card_id)[1].syntactic_unit.lemma == "trø"  # the seed is what it claims
 
-        body = _preview()
+        body = await _preview()
 
-        creates = [r for r in body["candidates"] if r["kind"] == "create"]
-        assert creates == [], f"a tracked word was offered as a new card: {creates}"
-        rows = [r for r in body["candidates"] if r["item_id"] == card_id]
-        assert [r["text"] for r in rows] == ["trøtt"], body["candidates"]
+        assert body["suggestions"]["words"] == [], "a tracked word was offered as a new card"
+        assert body["waiting_new"] == len(db.get_collocation_by_id(card_id)[1].directions), "found as the lesson's"
 
     async def test_the_commit_creates_nothing_for_the_same_lesson(self, monkeypatch, language_no):
         """The other half of the parity claim: what the preview finds, the commit finds."""
@@ -226,18 +222,18 @@ class TestPreviewFindsACardStoredUnderTheFragment:
 
     async def test_a_surface_keyed_card_is_still_found(self, monkeypatch, language_no):
         """Regression guard: the row as the commit path writes it today."""
-        _db, card_id = _setup_tired(monkeypatch, language_no, stored_lemma="trøtt")
+        db, card_id = _setup_tired(monkeypatch, language_no, stored_lemma="trøtt")
 
-        body = _preview()
+        body = await _preview()
 
-        assert [r for r in body["candidates"] if r["kind"] == "create"] == []
-        assert [r["text"] for r in body["candidates"] if r["item_id"] == card_id] == ["trøtt"]
+        assert body["suggestions"]["words"] == []
+        assert body["waiting_new"] == len(db.get_collocation_by_id(card_id)[1].directions)
 
     async def test_no_card_is_still_a_create_row_named_for_the_surface(self, monkeypatch, language_no):
         """Regression guard: the fallback must not invent a card."""
         _setup_tired(monkeypatch, language_no, stored_lemma=None)
 
-        body = _preview()
+        body = await _preview()
 
-        creates = [r for r in body["candidates"] if r["kind"] == "create"]
-        assert [r["text"] for r in creates] == ["trøtt"]
+        assert [w["text"] for w in body["suggestions"]["words"]] == ["trøtt"]
+        assert body["waiting_new"] == 0

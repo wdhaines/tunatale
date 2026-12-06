@@ -1,15 +1,10 @@
-"""NEW-state cards surface in the listen preview (and commit) — 2026-08 brief.
+"""NEW-state cards in a lesson's plan — 2026-08 brief, and the Grade page since tunatale-5i1p.16.
 
-Before this change ``_listen_grade_class`` returned ``None`` for a NEW-state
-direction, so a carded-but-never-introduced lemma was dropped from BOTH the
-preview and the commit. The lesson stats line counted it as "new" while the
-preview showed no row of any kind — the two numbers visibly disagreed.
-
-The load-bearing part is the budget: releasing a staged grade on a NEW-state
-card *introduces* it, consuming Anki's daily new-card allowance. A lesson with
-40 NEW-state words must not introduce 40 cards in one listen. Introductions and
-creations therefore share ONE budget, with cards created earlier today free
-(they already hold a slot via ``count_new_created_today``).
+A carded-but-never-introduced lemma is not a suggestion (it has a card) and not
+a Grade row (the page grades, it does not introduce): it is counted in
+``waiting_new``. It still holds its place in the day's ONE introduction budget,
+ranked with the creations on corpus frequency, with cards created earlier today
+free (they already hold a slot via ``count_new_created_today``).
 """
 
 from __future__ import annotations
@@ -23,7 +18,7 @@ from app.models.lesson import Lesson, Phrase, Section, SectionType
 from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-from tests._helpers.listen_plan import plan_view
+from tests._helpers.listen_plan import grade_plan, suggested_words
 
 
 def _setup_lesson(phrase_text: str, key_phrases=None):
@@ -72,68 +67,13 @@ def _set_new_cap(db, cap: int) -> None:
     db.set_anki_state_cache("daily_new_cap", str(cap))
 
 
-def _dir(state, *, due_at=None, last_review=None, reps=0):
-    """A bare DirectionState for the classifier tests (`due_at` is NOT NULL)."""
+def test_review_ahead_kind_is_none_for_new_state():
+    """An introduction is not a review-ahead, so kind stays None."""
+    from app.api.srs import _review_ahead_kind
     from app.models.srs_item import DirectionState
 
-    return DirectionState(
-        direction=Direction.RECOGNITION,
-        due_at=due_at if due_at is not None else datetime.now(UTC),
-        state=state,
-        reps=reps,
-        last_review=last_review,
-    )
-
-
-class TestGradeClass:
-    """`_listen_grade_class` gains a "new" class; every other return is unchanged."""
-
-    def _window(self):
-        from app.api.srs import _listen_day_window
-
-        return _listen_day_window()
-
-    def _classify(self, rec):
-        from app.api.srs import _listen_grade_class
-
-        start, end, eod = self._window()
-        return _listen_grade_class(rec, start, end, end_of_day_utc=eod)
-
-    def test_new_state_classifies_as_new(self):
-        assert self._classify(_dir(SRSState.NEW)) == "new"
-
-    def test_learning_and_relearning_still_learning(self):
-        assert self._classify(_dir(SRSState.LEARNING)) == "learning"
-        assert self._classify(_dir(SRSState.RELEARNING)) == "learning"
-
-    def test_none_direction_still_none(self):
-        assert self._classify(None) is None
-
-    def test_review_due_and_ahead_unchanged(self):
-        from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
-
-        due = _dir(SRSState.REVIEW, reps=3, due_at=due_at_rollover_utc(anki_today() - timedelta(days=1)))
-        assert self._classify(due) == "due"
-
-        ahead = _dir(SRSState.REVIEW, reps=3, due_at=due_at_rollover_utc(anki_today() + timedelta(days=30)))
-        assert self._classify(ahead) == "ahead"
-
-    def test_graded_today_still_none(self):
-        from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
-
-        rec = _dir(
-            SRSState.REVIEW,
-            reps=3,
-            due_at=due_at_rollover_utc(anki_today() - timedelta(days=1)),
-            last_review=datetime.now(UTC),
-        )
-        assert self._classify(rec) is None
-
-    def test_review_ahead_kind_is_none_for_new_state(self):
-        """An introduction is not a review-ahead, so kind stays None."""
-        from app.api.srs import _review_ahead_kind
-
-        assert _review_ahead_kind(_dir(SRSState.NEW)) is None
+    rec = DirectionState(direction=Direction.RECOGNITION, due_at=datetime.now(UTC), state=SRSState.NEW, reps=0)
+    assert _review_ahead_kind(rec) is None
 
 
 # `TestBudgetAllocator` lived here and unit-tested `_allocate_new_state_budget`
@@ -176,7 +116,7 @@ class TestCreatedInWindow:
         assert _created_in_window(None, start, end) is False
 
     def test_unparseable_stamp_is_not_today(self):
-        """A legacy/garbage created_at must not 500 the preview."""
+        """A legacy/garbage created_at must not 500 the Grade plan."""
         from app.api.srs import _created_in_window
 
         start, end = self._window()
@@ -199,27 +139,16 @@ class TestCreatedInWindowTimezoneAware:
         assert _created_in_window((datetime.now(UTC) - timedelta(days=3)).isoformat(), start, end) is False
 
 
-class TestPreviewSurfacesNewState:
-    async def test_new_state_card_appears_as_word_row(self):
-        db = _setup_lesson("Banka")
+class TestANewStateCardIsWaitingNotSuggested:
+    async def test_it_is_counted_as_waiting_and_never_suggested(self):
+        db = _setup_lesson("Banka riba")
         _set_new_cap(db, 5)
         _seed_new_state(db, "banka", created_days_ago=3)
 
-        row = next(c for c in plan_view("lesson-1")["candidates"] if c["text"] == "banka")
-        assert row["kind"] == "word"
-        assert row["grade_class"] == "new"
-        assert row["item_id"] is not None
-        assert row["due_at"] is None
-        assert row["well_known"] is False
-
-    async def test_new_state_row_is_offered_not_created(self):
-        """It already has a card, so it must never be a "create" row."""
-        db = _setup_lesson("Banka")
-        _set_new_cap(db, 5)
-        _seed_new_state(db, "banka", created_days_ago=3)
-
-        cands = plan_view("lesson-1")["candidates"]
-        assert [c["grade_class"] for c in cands if c["text"] == "banka"] == ["new"]
+        plan = await grade_plan("lesson-1")
+        assert [w["key"] for w in plan["suggestions"]["words"]] == ["riba"], "banka has a card: no suggestion"
+        assert plan["cards"] == [], "a NEW card is not a Grade row"
+        assert plan["waiting_new"] == len(db.get_collocation("banka").directions)
 
 
 class TestNoNewStateRegression:
@@ -247,11 +176,11 @@ class TestNoNewStateRegression:
         rec.due_at = due_at_rollover_utc(anki_today() - timedelta(days=1))
         db.update_collocation(riba)
 
-        by_text = {c["text"]: c for c in plan_view("lesson-1")["candidates"]}
-        assert by_text["banka"]["grade_class"] == "learning"
-        assert by_text["riba"]["grade_class"] == "due"
-        assert by_text["novo"]["grade_class"] == "create"
-        assert not any(c["grade_class"] == "new" for c in by_text.values())
+        plan = await grade_plan("lesson-1")
+        by_text = {r["text"]: r["grade_class"] for r in plan["cards"] if r["direction"] == "recognition"}
+        assert by_text == {"banka": "learning", "riba": "due"}
+        assert [w["key"] for w in plan["suggestions"]["words"]] == ["novo"]
+        assert plan["waiting_new"] == 2, "only the two production directions are NEW"
 
 
 class TestSharedIntroductionBudget:
@@ -279,13 +208,9 @@ class TestSharedIntroductionBudget:
         _seed_new_state(db, "banka", created_days_ago=3)  # carded, NEW, zipf 4.39
         # "delo" is untracked → a creation candidate, zipf 5.85, and it wins.
 
-        cands = plan_view("lesson-1")["candidates"]
-        banka = next(c for c in cands if c["text"] == "banka")
-        delo = next(c for c in cands if c["text"] == "delo")
-        assert banka["grade_class"] == "new"
-        assert banka["will_create"] is False, "the rarer NEW-state row lost the slot"
-        assert delo["grade_class"] == "create"
-        assert delo["will_create"] is True
+        assert await suggested_words("lesson-1") == [
+            {"key": "delo", "text": "delo", "gloss": "", "will_create": True}
+        ], "the commoner creation takes the slot from the rarer NEW-state card"
 
         before = {r[0] for r in _all_texts(db)}
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:

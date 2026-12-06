@@ -10,7 +10,7 @@ import re
 from collections import Counter
 from collections.abc import Callable, Mapping
 from datetime import timedelta
-from typing import Literal, NamedTuple
+from typing import NamedTuple
 
 import anyio
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
@@ -116,7 +116,6 @@ from app.srs.gloss_verb_form import align_gloss_verb_form
 from app.srs.grade_undo import UndoNotAvailable, record_grade_snapshot, undo_last_grade
 from app.srs.lemmatizer import analyze_sentence_cached, get_lemmatizer, lemmatize_surfaces_in_context, model_version_for
 from app.srs.lesson_card_mint import attach_lesson_card_audio, lesson_card_rows, mint_lesson_cards
-from app.srs.mastery import is_well_known
 from app.srs.multiword import is_trapped_occurrence
 from app.srs.note_assembly import review_note
 from app.srs.sense_match import names_same_sense, sense_label
@@ -540,13 +539,13 @@ def _budget_after_pool(intro_budget: int, new_state_rows: list, live_new: list, 
 def _due_contrast_cards(
     db, store, lesson, content_id: str, *, intro_budget: int, new_state_rows: list, live_new: list, live_creates: list
 ) -> list[tuple[FocusCard, bool]]:
-    """The focus cards a listen of *lesson* offers, each with whether the budget reaches it.
+    """The focus cards a Save of *lesson* may add, each with whether the budget reaches it.
 
     A word pattern offers none (``grammar_lesson.contrast_cards``; tunatale-ve4p.36).
 
-    Called with the same arguments by the preview and by the commit, which is
-    what keeps a row's ``will_create`` and what the listen then does in step
-    (the 6a5c718 class). The cards draw on the SAME introduction budget as
+    Called once per plan by ``_build_listen_plan``, whose ``offered`` both the
+    Grade plan shows and the Save adds from, which is what keeps a row's
+    ``will_create`` and what the Save then does in step (the 6a5c718 class). The cards draw on the SAME introduction budget as
     everything else, after the pool has taken its share: what the pool charged
     is its live NEW-state rows that were not free (created today), plus its
     live creations.
@@ -746,7 +745,7 @@ def _resolve_gloss_translation(
     visible instead of shipping a blank card.
 
     The UPOS is derived here too (from *surface_upos*), never at a call site:
-    the create path and the listen preview must resolve the SAME gloss for the
+    the create path and the Grade plan's suggestion must resolve the SAME gloss for the
     SAME headword, and a VERB headword gets its gloss reduced to the bare
     dictionary form (``lyver`` → "is lying" but ``lyve`` → "lie") so the card's
     back cannot contradict its infinitive front. ``surface_upos=None`` (no
@@ -759,9 +758,9 @@ def _resolve_gloss_translation(
     aligner is the fallback when the map has no entry, so old lessons are
     repaired rather than passed through.
 
-    ``warn_on_missing=False`` for read-only callers. The listen preview resolves
+    ``warn_on_missing=False`` for read-only callers. The Grade plan resolves
     the same glosses to display them, but it creates nothing and re-runs every
-    time the modal opens — warning there would repeat indefinitely and claim a
+    time the page opens — warning there would repeat indefinitely and claim a
     card was created when none was.
 
     A listed pronoun's gloss is the pronoun table's, whatever surface it came
@@ -798,7 +797,7 @@ def _resolve_gloss_translation(
 
 
 def _listen_day_window() -> tuple[datetime.datetime, datetime.datetime, str]:
-    """The (today_start, today_end, end_of_day_utc) triple ``_listen_grade_class`` needs.
+    """Today's Anki day as ``(today_start, today_end, end_of_day_utc)``.
 
     Anki-day rollover, NOT local midnight (a card graded in [midnight, 4 AM) is
     still "today" for Anki until rollover). ``end_of_day_utc`` is a naive
@@ -807,47 +806,13 @@ def _listen_day_window() -> tuple[datetime.datetime, datetime.datetime, str]:
     lexicographic compare is a due-DATE <= today check in disguise, and it must
     stay identical to ``count_review_due_collocations``'.
 
-    Factored out because both callers of ``_listen_grade_class`` need it: /listen
-    when it stages, and ``drill_feedback`` when it re-classifies at release time.
-    Two hand-rolled copies of this window is how the two sides drift apart.
+    Read by the Grade page's classifier (``srs_grade._Window``), the plan's
+    created-today check and ``_review_ahead_kind``. Two hand-rolled copies of
+    this window is how two sides drift apart.
     """
     today = anki_today()
     today_start, today_end = anki_day_bounds_utc_dt(today)
     return today_start, today_end, datetime.datetime.combine(today, datetime.time.max).isoformat()
-
-
-def _listen_grade_class(
-    rec: DirectionState | None,
-    today_start: datetime.datetime,
-    today_end: datetime.datetime,
-    *,
-    end_of_day_utc: str,
-) -> str | None:
-    """Classify a recognition direction for /listen grading.
-
-    Returns one of ``"new"``, ``"learning"``, ``"due"``, ``"ahead"``, or
-    ``None`` (not eligible).  A NEW-state direction classifies as ``"new"``:
-    the card exists but has never been introduced, and hearing the word is
-    allowed to introduce it (subject to the shared introduction budget — see
-    ``_allocate_intro_pool``).  ``last_review`` gates ONLY the once-per-day window
-    (already-graded-today returns ``None`` for both due and ahead); a missing
-    or legacy non-datetime ``last_review`` means "not graded today" and falls
-    through to the dueness check.  The REVIEW-state dueness boundary matches
-    ``count_review_due_collocations`` (``due_at <= end_of_day_utc``; a NULL
-    ``due_at`` is not counted as due there, so it classifies as ``"ahead"``).
-    """
-    if rec is None:
-        return None
-    if rec.state == SRSState.NEW:
-        return "new"
-    if rec.state in (SRSState.LEARNING, SRSState.RELEARNING):
-        return "learning"
-    if rec.state != SRSState.REVIEW:
-        return None
-    lr = rec.last_review
-    if isinstance(lr, datetime.datetime) and today_start <= lr.astimezone(datetime.UTC) < today_end:
-        return None
-    return "due" if _review_is_due(rec, end_of_day_utc) else "ahead"
 
 
 def _review_is_due(rec: DirectionState, end_of_day_utc: str) -> bool:
@@ -860,99 +825,6 @@ def _review_is_due(rec: DirectionState, end_of_day_utc: str) -> bool:
         return False
     due_str = rec.due_at.isoformat() if isinstance(rec.due_at, datetime.datetime) else str(rec.due_at)
     return due_str <= end_of_day_utc
-
-
-def _listen_deferred_reason(
-    rec: DirectionState,
-    grade_cls: str,
-    today: datetime.date,
-) -> Literal["known", "learning"] | None:
-    """Why a listen defers this row instead of staging it by default.
-
-    Returns ``"known"``, ``"learning"``, or ``None``. A deferred row is still
-    fully visible in the preview — it is rated ``skip`` by default and staged
-    only when the client sends an explicit rating for it. That is the opt-in
-    the well-known population has always used; ``"learning"`` joins it under
-    the 2026-08-04 decision, because the learning step exists to test recall at
-    a specific interval and a listen is not that test (``hage`` was introduced
-    at 10:09, due at 10:20, and rated "good" by a listen in between).
-
-    ONE function, called by BOTH the preview (which stamps the reason) and both
-    commit loops (which skip on it). The preview and the commit disagreeing
-    about which rows a listen acts on is the ``6a5c718`` bug class; sharing the
-    predicate makes them agree by construction instead of by review. The
-    learning arm needs no stability clause — state alone decides. The ``"known"``
-    arm is a DUE-DATE horizon (``is_well_known``: next review >= 90 days out,
-    bd tunatale-38z9) and applies only while the card is not yet due: a due card
-    is always offered, however far out it was once scheduled. ``today`` is
-    passed in rather than read from the clock so the preview and both commit
-    loops cannot land on opposite sides of a rollover mid-request.
-    """
-    if grade_cls == "learning":
-        return "learning"
-    if grade_cls == "ahead" and is_well_known(rec, today):
-        return "known"
-    return None
-
-
-def _kp_claimed_collocation_ids(
-    db,
-    key_phrases: list[KeyPhraseInfo],
-    ignored: set[str],
-    today_start: datetime.datetime,
-    today_end: datetime.datetime,
-    end_of_day_utc: str,
-) -> set[int]:
-    """Collocation ids the key-phrase pass owns, so the word pass can stand down.
-
-    A single-word key phrase resolves to the SAME card as the lemma row for the
-    same word. That cannot happen in a curriculum lesson, whose key phrases are
-    multi-word (``spor i snøen``), and happens systematically in a review
-    session, whose key phrases are not phrases at all but individual vocabulary
-    items drawn from the deck (measured on the live ``no`` deck 2026-09-05:
-    ``dessuten`` and ``derimot`` each rendered twice, same ``item_id``, once as
-    ``kind: "word"`` and once as ``kind: "kp"``).
-
-    Two rows for one card is a duplicate on screen and a lost grade underneath:
-    the client sends them in separate maps (``word_ratings`` / ``kp_ratings``)
-    and both passes write one ``pending_listen_grades`` row, whose
-    ``ON CONFLICT … DO UPDATE`` makes the later write win silently — or, when
-    the word row is *confirmed*, applies a real review and leaves the key-phrase
-    pass to find the card already graded today and drop it. **The key-phrase row
-    survives**: it carries the better label and it is what a review session is
-    about.
-
-    Identity is the collocation id, NEVER the text — ``ta hensyn`` and
-    ``hensyn`` are two cards and must stay two rows.
-
-    Gated on exactly the conditions both key-phrase loops skip on, and on
-    nothing else. A key phrase that yields no row claims nothing, so the word
-    row survives; and the deferred/opt-in gate is deliberately absent, because
-    a deferred key phrase still RENDERS in the preview (inside its collapsed
-    group) and so still owns the card. Called once per plan by
-    ``_build_listen_plan``, which the Grade plan and the Grade Save both read
-    (the preview and ``/listen`` that also called it retired in tunatale-5i1p.16).
-    """
-    claimed: set[int] = set()
-    for kp in key_phrases:
-        if kp.phrase.lower() in ignored:
-            continue
-        item = db.get_collocation(kp.phrase)
-        if item is None:
-            continue
-        if item.syntactic_unit.card_type == "cloze":
-            continue
-        rec = item.directions.get(Direction.RECOGNITION)
-        if rec is None:
-            continue
-        if _listen_grade_class(rec, today_start, today_end, end_of_day_utc=end_of_day_utc) is None:
-            continue
-        kp_id = db.get_collocation_id_by_guid(item.guid)
-        # The row was just read back by guid, so its id exists — asserted rather
-        # than branched on, mirroring the commit loop's own `assert`.
-        assert kp_id is not None
-        claimed.add(kp_id)
-    return claimed
 
 
 def _review_ahead_kind(prev_dir: DirectionState) -> int | None:
@@ -990,7 +862,7 @@ def _created_in_window(
     ``collocations.created_at`` is SQLite ``datetime('now')`` format — UTC,
     space-separated, no timezone suffix — which ``fromisoformat`` accepts; a
     legacy or malformed value simply reads as "not today" rather than 500ing
-    the preview.
+    the Grade plan.
     """
     if not created_at:
         return False
@@ -1017,9 +889,11 @@ def _allocate_intro_pool[T](
     ``new_state_rows`` is ``(payload, created_today, text, is_key_phrase)`` in
     lesson order; ``creation_lemmas`` is the untracked lemmas.
 
-    Releasing a staged grade on a NEW-state card *introduces* it, so
-    introductions and creations draw on one budget — otherwise a lesson with 40
-    NEW-state words would introduce 40 cards in a single listen.
+    A NEW-state card is an introduction, so introductions and creations draw on
+    one budget — otherwise a lesson with 40 NEW-state words would leave a
+    creation no slot only by luck. (A listen introduced the live NEW-state rows
+    until tunatale-5i1p.16; the Grade page does not, but they keep their place in
+    the ranking, so the day's creations are the same ones.)
 
     **The two kinds compete on corpus frequency in a single ranked pool** (F-2,
     user decision 2026-08-04). The predecessor ``_allocate_new_state_budget``
@@ -1049,7 +923,7 @@ def _allocate_intro_pool[T](
     Ranking goes through ``_rank_listen_candidates`` rather than a second sort
     here, so the pool and the creation list cannot drift apart. Callers must
     pass the SAME ``zipf`` object to both call sites (resolve once per request
-    via ``zipf_for``) or preview and commit diverge — the 6a5c718 bug class.
+    via ``zipf_for``) or the suggestions and the Save diverge — the 6a5c718 bug class.
     """
     free = [row for row in new_state_rows if row[1]]
     charged_kps = [row for row in new_state_rows if not row[1] and row[3]]
@@ -1096,7 +970,7 @@ def _bump_grade_clock(last_ms: int) -> tuple[datetime.datetime, int]:
 def _rank_listen_candidates(
     key_phrases, lemmas, occurrences, *, zipf: Callable[[str], float] | None = None
 ) -> list[tuple[str, object]]:
-    """Rank untracked creation candidates for a staged listen (plan D2).
+    """Rank untracked creation candidates for a lesson's plan (plan D2).
 
     Key phrases first, in lesson order — they're the lesson's pedagogical
     core, never reordered by frequency. Then lemmas: when ``zipf`` is provided,
@@ -1256,9 +1130,9 @@ def _listen_key_phrases(lesson, words: _LessonWords, db) -> list[KeyPhraseInfo]:
     card only when the lesson happened to name it a key phrase, which on the
     live decks was never (0 of 75 Norwegian key phrases had a card, 2026-10-06).
 
-    Called once per plan by ``_build_listen_plan``, and its result is what
-    ``_kp_claimed_collocation_ids`` reads, so the two cannot disagree about which
-    phrases the lesson has (the 6a5c718 class).
+    Called once per plan by ``_build_listen_plan``, whose key-phrase pass both
+    lists the lesson's phrase cards and claims a card shared with a word row, so
+    the two cannot disagree about which phrases the lesson has (the 6a5c718 class).
 
     A matched card the lesson already names is not listed twice. Identity is
     the collocation id, never the text.
@@ -1311,7 +1185,7 @@ def _card_key_for_lemma(
 
     ⚠️ Called by the plan (``_build_listen_plan``) AND by the Save's create path
     (``_create_ranked_words``), so the two cannot disagree about a word's identity — the same "by construction rather
-    than by coincidence" the preview's gloss lookup already gets by reusing
+    than by coincidence" the plan's gloss lookup gets by reusing
     ``_resolve_gloss_translation``.
 
     bd tunatale-q5pl is what this extraction is for. The commit path had this
@@ -1382,9 +1256,9 @@ def _choose_card_for_lemma(
     """``_resolve_card_for_lemma``, also saying whether the card is a guess.
 
     ``undecided`` is ``choose_lemma_card``'s: the spelling has several cards and
-    the lesson's gloss singled out none. The word loops of the preview and the
-    commit both skip such a lemma — it is tracked, so it is not a creation
-    candidate, and it is not graded, because nothing says which card heard it.
+    the lesson's gloss singled out none. The plan's word loop skips such a
+    lemma: it is tracked, so it is not a creation candidate, and it is not a
+    Grade row, because nothing says which card the lesson means.
     """
     upos = _lemma_upos(surfaces, surface_upos)
     choice = choose_lemma_card(db, lemma, upos, gloss, language_code)
@@ -1417,20 +1291,18 @@ def _choose_card_for_card_key(
     gloss: str | None = None,
     language_code: str | None = None,
 ) -> LemmaCard:
-    """The preview's resolution: by *card_key*, then exactly as the commit resolves.
+    """The plan's resolution: by *card_key*, then by the lemmatizer's raw *lemma*.
 
-    The preview names a row by its card key and looks the card up on it (bd
-    tunatale-q5pl); ``mark_lesson_listened`` looks it up on the lemmatizer's raw
-    *lemma*. The two agree except for a card whose stored ``lemma`` IS the
-    rejected fragment (`text='trøtt'`, `lemma='trø'`): the key is the surface
-    `trøtt`, the lemma lookup on it misses, and the surface fallback skips a
-    surface equal to the key. The commit and the reader found that card and the
-    preview offered the word as a card to create (bd tunatale-706z).
+    The plan names a word by its card key and looks the card up on it (bd
+    tunatale-q5pl). That misses a card whose stored ``lemma`` IS the rejected
+    fragment (`text='trøtt'`, `lemma='trø'`): the key is the surface `trøtt`,
+    the lemma lookup on it misses, and the surface fallback skips a surface
+    equal to the key. The reader found that card while the plan offered the
+    word as a card to create (bd tunatale-706z).
 
-    Falling back to the commit's own call — same arguments, raw lemma — makes
-    the miss impossible by construction: the preview calls a word untracked only
-    when the commit would too. The key lookup stays first, so nothing that
-    resolved before resolves differently.
+    Falling back to the raw lemma — the lookup the reader makes — makes that
+    miss impossible by construction. The key lookup stays first, so nothing
+    that resolved before resolves differently.
     """
     args = (variant_index, inflection_index, surface_upos, gloss, language_code)
     choice = _choose_card_for_lemma(db, card_key, surfaces, *args)
@@ -1444,8 +1316,8 @@ def _lemma_gloss(lemma: str, surfaces: set[str], token_glosses: dict[str, str]) 
 
     A listen decides a lemma's sense once per lesson (per-occurrence resolution
     is bd tunatale-id1z), so it pools the evidence: ``gang`` glossed "time" and
-    ``gangen`` glossed "the time" both speak for the same card. Sorted, so the
-    preview and the commit read the same string.
+    ``gangen`` glossed "the time" both speak for the same card. Sorted, so
+    every caller reads the same string.
     """
     keys = [lemma, *sorted(s.lower() for s in surfaces if s.lower() != lemma)]
     return " ".join(g for key in keys if (g := token_glosses.get(key)))
@@ -1465,13 +1337,12 @@ def _lemmas_losing_a_shared_card(
     resolved: dict[str, tuple[int, SRSItem] | None],
     card_key_by_lemma: dict[str, str],
 ) -> set[str]:
-    """Which lemmas must NOT get a row, because another lemma owns the same card.
+    """Which lemmas the plan's word pass skips, because another lemma owns the same card.
 
-    ⚠️ Identity is the collocation id, NEVER the text. That sentence is already
-    in ``_claimed_by_key_phrases``' docstring, where it reconciles the WORD pass
-    against the KEY-PHRASE pass. Nothing reconciled the word pass against
-    **itself**, and two keys for one card is the same defect on a second axis
-    (bd ``tunatale-og4d``).
+    ⚠️ Identity is the collocation id, NEVER the text. The key-phrase pass
+    already claims by id against the word pass; two keys for one card is the
+    same defect on a second axis (bd ``tunatale-og4d``). A NEW card read twice
+    would spend two slots of the day's introduction budget.
 
     Two keys arise from a lemmatizer defect plus a fallback working as designed:
     Stanza over-strips ``mappen`` to ``mapp``, ``_card_key_for_lemma`` rejects
@@ -1481,16 +1352,14 @@ def _lemmas_losing_a_shared_card(
     ``tunatale-q5pl``) and is NOT the thing to remove.
 
     **The winner is the lemma whose card key equals the card's own stored
-    lemma** — the headword the deck itself uses — so the surviving row is named
-    with a real word rather than whichever surface the dialogue happened to use
-    first. When no key matches, first-in-candidate-order wins; ``resolved`` is
-    insertion-ordered by the caller's candidate order, which the preview and the
-    commit share.
+    lemma** — the headword the deck itself uses — so a NEW card is ranked on a
+    real word's frequency rather than on whichever surface the dialogue
+    happened to use first (owner, 2026-09-15, when it also named the listen
+    preview's row). When no key matches, first-in-candidate-order wins; ``resolved`` is
+    insertion-ordered by the caller's candidate order (the lesson's).
 
-    Pure function over an already-resolved map: the two call sites resolve by
-    different keys (the preview by card key, falling back to the commit's lemma
-    lookup — ``_choose_card_for_card_key``; the commit by lemma), so what is
-    shared here is the TIE-BREAK, which is the half that must not drift.
+    Pure function over an already-resolved map (``_build_listen_plan`` resolves
+    by card key, falling back to the lemma — ``_choose_card_for_card_key``).
     """
     sharers_by_card: dict[int, list[str]] = {}
     for lemma, res in resolved.items():
@@ -1787,55 +1656,27 @@ def _apply_grade_now(
     return now, last_grade_ms
 
 
-def _tracked_sort_key(c: dict) -> tuple[int, str, float]:
-    """Within-group order for the listen preview's tracked rows (F-4).
-
-    Group rank stays primary. The secondary key differs by group because the
-    two groups carry different information in ``due_at``:
-
-    * **learning / relearning** (rank 0) — ``due_at`` at FULL precision, the
-      ripening order. These cards come up in minutes and carry real sub-day
-      times, so truncating them to a day would order ripening cards by
-      something else entirely. Their mastery is uninformative anyway
-      (``component_mastery`` pins every in-steps component at a fixed floor).
-    * **due / ahead** (ranks 1 and 2) — the due DAY, then mastery ascending
-      (least-known first), which is what the docstring always promised and what
-      the red→green colour ramp is showing. Day-truncation costs nothing here
-      because a REVIEW ``due_at`` is date-encoded at 04:00 UTC already
-      (``rollover.py::due_at_rollover_utc``) — which is precisely why the old
-      ``(rank, due_at)`` key left all same-day cards EXACTLY tied and fell back
-      to lesson-appearance order, i.e. to no order at all.
-
-    NEW-state rows (rank -1) carry ``due_at: None`` and ``progress: None``, so
-    they all tie and the stable sort preserves the introduction pool's
-    frequency ranking (F-2). Do not give them a tie-break — the pool order is
-    the contract ``mark_lesson_listened`` mirrors.
-    """
-    rank = c["_group_rank"]
-    due = c["due_at"] or "￿"
-    if rank <= 0:
-        return (rank, due, 0.0)
-    progress = c["progress"]
-    return (rank, due[:10], progress if progress is not None else 0.0)
-
-
 class _ListenPlan(NamedTuple):
-    """What a listen of a lesson would act on, read once: the preview's rows and the pieces its writers reuse.
+    """What a Grade Save of a lesson would act on, read once: the plan's suggestions and the pieces the Save reuses.
 
     ``word_cards`` / ``phrase_cards`` are the lesson's tracked cards by id, kept
     BEFORE any grade-class filter (the Grade plan classifies every direction
-    itself): a word card is one the preview's resolution settles on (not a
-    dropped twin, not an undecided sense, not a cloze); a phrase card is a key
-    phrase or matched phrase card with a card that is not a cloze.
+    itself): a word card is one the word resolution settles on (not a dropped
+    twin, not an undecided sense, not a cloze); a phrase card is a key phrase or
+    matched phrase card with a card that is not a cloze.
     """
 
-    candidates: list[dict]
+    #: One row per untracked lemma a Save may card, in rank order:
+    #: ``{"lemma", "text", "translation", "will_create"}``. ``text`` is the
+    #: headword the card is made on (``_card_key_for_lemma``), ``lemma`` the
+    #: lemmatizer's key (bd tunatale-q5pl).
+    creates: list[dict]
     affix_cards: list[dict]
     ranked: list[str]
     live_creates: list[str]
     offered: list
-    word_cards: dict[int, tuple[str, SRSItem]]
-    phrase_cards: dict[int, tuple[str, SRSItem]]
+    word_cards: dict[int, SRSItem]
+    phrase_cards: dict[int, SRSItem]
     # How many of the lesson's suggested sentence blanks (its pattern's forms, design § 8) the day's
     # budget still reaches, after the pool and the contrast cards: Grade turns that many on.
     sentence_budget: int = 0
@@ -1853,13 +1694,28 @@ class _ListenPlan(NamedTuple):
     reglosses: tuple[tuple[int, str, str, str], ...] = ()
 
 
+def _is_unintroduced(item: SRSItem) -> bool:
+    """Whether *item*'s recognition card is NEW: an introduction, which spends the day's shared budget."""
+    rec = item.directions.get(Direction.RECOGNITION)
+    return rec is not None and rec.state == SRSState.NEW
+
+
 def _build_listen_plan(
     db, store, lesson, content_id: str, words: _LessonWords, indexes: _DeckIndexes | None = None
 ) -> _ListenPlan:
-    """The lesson's plan, shared by the Grade plan and the Grade Save (the listen preview's read until tunatale-5i1p.16).
+    """The lesson's plan, shared by the Grade plan and the Grade Save.
 
-    One computation for all three is what keeps a suggestion's ``will_create``
-    and what a Save then creates in step (the 6a5c718 class). Read-only.
+    One computation for both is what keeps a suggestion's ``will_create`` and
+    what a Save then creates in step (the 6a5c718 class). Read-only.
+
+    The day's introduction budget is shared by three kinds, ranked together in
+    ``_allocate_intro_pool``: the lesson's untracked lemmas (the creations), its
+    tracked cards still NEW (an introduction the Grade page does not offer, but
+    which still holds its place in the ranking, as it did when a listen
+    introduced it), and after them the contrast cards and the drill and sentence
+    suggestions. Only the NEW tracked cards are read here beyond what a Save
+    touches: every other tracked card is Grade's to classify
+    (``srs_grade._grade_class``).
     """
     listen_phrases = _listen_key_phrases(lesson, words, db)
     # An existing cloze is matched to THIS lesson by its own sentence, never by its
@@ -1878,71 +1734,74 @@ def _build_listen_plan(
     # Read here, above the word loop: the gloss is what picks among a spelling's
     # cards, and the create rows further down read the same map.
     token_glosses: dict[str, str] = (lesson.generation_metadata or {}).get("token_glosses", {})
-    # Same predicate mark_lesson_listened resolves, for the same reason: a
-    # truncated lemma must not be the name on a row the commit path would key
-    # somewhere else.
+    # The same predicate the Save's creation resolves (``_create_ranked_words``),
+    # so a truncated lemma is never the name of a card the Save keys elsewhere.
     lemma_plausible = get_lemma_plausible(lesson.language_code)
 
-    # Corpus-frequency ranker for creation candidates — mirrors
-    # mark_lesson_listened: the SAME callable must stamp `will_create` here and
-    # drive creation there, or preview↔commit diverge (the 6a5c718 bug class).
+    # Corpus-frequency ranker: the SAME callable stamps `will_create` here and
+    # orders `ranked`, which the Save creates from (the 6a5c718 class).
     zipf = zipf_for(lesson.language_code)
 
-    # Card-less ignore list — mirrored from mark_lesson_listened.
+    # The card-less ignore list.
     ignored = card_free_lemmas(db, lesson)
 
     today = anki_today()
-    today_start, today_end, end_of_day_utc = _listen_day_window()
+    today_start, today_end, _ = _listen_day_window()
 
     indexes = indexes or _DeckIndexes(db)
     variant_index = indexes.variants(lesson.language_code)
     inflection_index = indexes.inflections(lesson.language_code)
 
-    # Same call, same arguments as mark_lesson_listened — a single-word key
-    # phrase owns its card and the word pass below stands down for it.
-    kp_claimed_ids = _kp_claimed_collocation_ids(db, listen_phrases, ignored, today_start, today_end, end_of_day_utc)
-
-    from app.srs.mastery import band_stability, compute_mastery_progress, direction_band
-
-    def _sides(directions: dict) -> dict:
-        """The row's two sides, read the way the reader reads a word's rails."""
-        rec = directions.get(Direction.RECOGNITION)
-        prod = directions.get(Direction.PRODUCTION)
-        understand, produce = direction_band(rec), direction_band(prod)
-        return {
-            "understand_band": understand,
-            "produce_band": produce,
-            "understand_stability": band_stability(understand, rec),
-            "produce_stability": band_stability(produce, prod),
-        }
-
-    # NEW-state rows are introductions, so they sort with the creations that
-    # share their budget — ahead of "learning" (0). -1 is the create rank.
-    _GROUP_RANK = {"new": -1, "learning": 0, "due": 1, "ahead": 2}
-
-    candidates: list[dict] = []
     lemma_candidates: list[str] = []
-    word_cards: dict[int, tuple[str, SRSItem]] = {}
-    phrase_cards: dict[int, tuple[str, SRSItem]] = {}
+    word_cards: dict[int, SRSItem] = {}
+    phrase_cards: dict[int, SRSItem] = {}
     # lemma → the key a card is actually made on. Populated in the word loop so
     # the create rows below reuse the SAME decision (function-word status
     # included) instead of recomputing it with a guessed `is_func`.
     card_key_by_lemma: dict[str, str] = {}
-    # (row, created_today, ranking text, is_key_phrase) for every NEW-state
-    # candidate, in candidate order. Held back from `candidates` until the
-    # shared introduction budget is allocated below, which is what stamps their
-    # `will_create`.
-    new_state_rows: list[tuple[dict, bool, str, bool]] = []
+    # (collocation id, created_today, ranking text, is_key_phrase) for every
+    # NEW tracked card, the shape ``_allocate_intro_pool`` ranks.
+    new_state_rows: list[tuple[int, bool, str, bool]] = []
+
+    # ── Key phrases first: a phrase owns its card ───────────────────────
+    # A single-word key phrase resolves to the SAME card as the lemma row for
+    # the same word, which happens systematically in a review session, whose
+    # key phrases are deck words (measured on the live ``no`` deck 2026-09-05:
+    # ``dessuten`` and ``derimot``). The phrase keeps it, and the word loop
+    # below stands down for it, so one introduction is not charged twice.
+    # Identity is the collocation id, NEVER the text: ``ta hensyn`` and
+    # ``hensyn`` are two cards.
+    kp_new_ids: set[int] = set()
+    for kp in listen_phrases:
+        if kp.phrase.lower() in ignored:
+            continue
+        item = db.get_collocation(kp.phrase)
+        if item is None:
+            continue
+        if item.syntactic_unit.card_type == "cloze":
+            continue
+        kp_id = db.get_collocation_id_by_guid(item.guid)
+        phrase_cards[kp_id] = item
+        # A NEW key phrase is an introduction too and draws on the same budget
+        # (it leads the charged order, never frequency-ranked).
+        if _is_unintroduced(item):
+            kp_new_ids.add(kp_id)
+            new_state_rows.append(
+                (
+                    kp_id,
+                    _created_in_window(db.get_created_at_by_guid(item.guid), today_start, today_end),
+                    kp.phrase,
+                    True,
+                )
+            )
 
     # ── Two keys, one card: resolve first, then drop the losers ─────────
     # A pre-pass rather than a `seen_ids` guard inside the loop, because the
     # winner is not "whichever came first" — see _lemmas_losing_a_shared_card.
     # The resolution is repeated below rather than cached: these are indexed
-    # lookups on an in-process SQLite, and threading a cache through both call
-    # sites would couple the preview and the commit far more tightly than the
-    # tie-break they actually need to share.
-    _preview_resolved: dict[str, tuple[int, SRSItem] | None] = {}
-    _preview_card_keys: dict[str, str] = {}
+    # lookups on an in-process SQLite.
+    resolved: dict[str, tuple[int, SRSItem] | None] = {}
+    card_keys: dict[str, str] = {}
     for lemma in words.first_sentence:
         _is_func = is_function_word_for(
             lemma, words.surfaces.get(lemma, set()), lesson.language_code, words.surface_upos
@@ -1955,8 +1814,8 @@ def _build_listen_plan(
             is_func=_is_func,
             lemma_plausible=lemma_plausible,
         )
-        _preview_card_keys[lemma] = _key
-        _preview_resolved[lemma] = _choose_card_for_card_key(
+        card_keys[lemma] = _key
+        resolved[lemma] = _choose_card_for_card_key(
             db,
             lemma,
             _key,
@@ -1967,7 +1826,7 @@ def _build_listen_plan(
             _lemma_gloss(lemma, words.surfaces.get(lemma, set()), token_glosses),
             language_code=lesson.language_code,
         ).card
-    dropped_lemmas = _lemmas_losing_a_shared_card(_preview_resolved, _preview_card_keys)
+    dropped_lemmas = _lemmas_losing_a_shared_card(resolved, card_keys)
 
     def _collect_cloze_repairs(existing_id: int, existing: SRSItem, lemma: str) -> None:
         """An existing cloze whose own sentence is in this lesson: its empty translation and missing audio."""
@@ -1981,7 +1840,7 @@ def _build_listen_plan(
         if not db.get_sentence_audio_filename(existing_id):
             cloze_audio.append((existing_id, own, words.first_surface.get(lemma, lemma), lemma))
 
-    # ── Word-level candidates (tracked + untracked) ─────────────────────
+    # ── Words: tracked cards, and the untracked lemmas a Save may card ──
     for lemma in words.first_sentence:
         if lemma in dropped_lemmas:
             continue
@@ -2006,12 +1865,10 @@ def _build_listen_plan(
                 _collect_cloze_repairs(res[0], res[1], lemma)
             continue
 
-        # The identity a listen would card this word under. `lemma` stays the key
-        # for every LOOKUP below (glosses, surfaces, occurrences are all keyed on
-        # the lemmatizer's output); `card_key` is what the row is NAMED, and what
-        # a card is resolved and created on — exactly the split mark_lesson_listened
-        # makes. For a plausible lemma the two are the same string and nothing
-        # changes. bd tunatale-q5pl.
+        # The identity a Save would card this word under. `lemma` stays the key
+        # for every LOOKUP (glosses, surfaces, occurrences are all keyed on the
+        # lemmatizer's output); `card_key` is what a card is resolved and created
+        # on. For a plausible lemma the two are the same string. bd tunatale-q5pl.
         card_key = _card_key_for_lemma(
             lemma,
             words.first_surface.get(lemma, lemma),
@@ -2032,185 +1889,54 @@ def _build_listen_plan(
             language_code=lesson.language_code,
         )
         if res is None:
-            # Untracked → ranked/budget-truncated below, mirroring
-            # mark_lesson_listened exactly.
             # The card-less ignore list suppresses CREATION only, so the check
-            # belongs inside this branch — mark_lesson_listened applies it in
-            # the same place. Hoisting it above _resolve_card_for_lemma hides a
-            # carded ignored lemma from the preview while the commit still
-            # stages it: preview↔commit divergence, the 6a5c718 bug class.
+            # belongs inside this branch: hoisted above the resolution it would
+            # also hide a carded ignored lemma.
             if lemma.lower() in ignored:
                 continue
             lemma_candidates.append(lemma)
-        else:
-            existing_id, existing = res
-            if not sense_undecided and existing.syntactic_unit.card_type != "cloze":
-                word_cards[existing_id] = (card_key, existing)
-            # The repairs come BEFORE the key-phrase and sense checks below, as on
-            # the listen: a claimed or ambiguous card still gets its fixes.
-            if existing.syntactic_unit.card_type == "cloze":
-                _collect_cloze_repairs(existing_id, existing, lemma)
-            elif not existing.syntactic_unit.translation.strip() and not existing.syntactic_unit.extras:
-                # An earlier creation's gloss failed. The creation branch never
-                # runs again for a tracked row, so this is its only retry.
-                reglosses.append((existing_id, existing.guid, lemma, words.first_sentence.get(lemma, "")))
-            # Owned by the key-phrase pass below. Dropping the row here rather
-            # than after assembly matters: a NEW-state row spends a slot of the
-            # shared introduction budget, and budgeting a row that then vanishes
-            # would make the preview's own "N now / N later" split wrong.
-            if existing_id in kp_claimed_ids:
-                continue
-            # Several cards, and the lesson's gloss names none of them — the
-            # commit will not grade it, so the preview must not offer it.
-            if sense_undecided:
-                continue
-            if existing.syntactic_unit.card_type == "cloze":
-                continue
-            rec = existing.directions.get(Direction.RECOGNITION)
-            if rec is None:
-                continue
-            grade_cls = _listen_grade_class(rec, today_start, today_end, end_of_day_utc=end_of_day_utc)
-            if grade_cls is None:
-                continue
-            progress = compute_mastery_progress(existing.directions.values())
-            due_at_str = (
-                (rec.due_at.isoformat() if isinstance(rec.due_at, datetime.datetime) else str(rec.due_at))
-                if rec.due_at is not None
-                else None
+            continue
+        existing_id, existing = res
+        if not sense_undecided and existing.syntactic_unit.card_type != "cloze":
+            word_cards[existing_id] = existing
+        # The repairs come BEFORE the key-phrase and sense checks below: a
+        # claimed or ambiguous card still gets its fixes.
+        if existing.syntactic_unit.card_type == "cloze":
+            _collect_cloze_repairs(existing_id, existing, lemma)
+            continue
+        if not existing.syntactic_unit.translation.strip() and not existing.syntactic_unit.extras:
+            # An earlier creation's gloss failed. The creation branch never
+            # runs again for a tracked row, so this is its only retry.
+            reglosses.append((existing_id, existing.guid, lemma, words.first_sentence.get(lemma, "")))
+        # Owned by the key-phrase pass; and several cards with the lesson's
+        # gloss naming none of them is no introduction either.
+        if existing_id in kp_new_ids or sense_undecided or not _is_unintroduced(existing):
+            continue
+        new_state_rows.append(
+            (
+                existing_id,
+                _created_in_window(db.get_created_at_by_guid(existing.guid), today_start, today_end),
+                lemma,
+                False,
             )
-            # Why (if at all) a listen defers this row — the SAME predicate
-            # mark_lesson_listened skips on, so preview and commit cannot
-            # disagree about it. `well_known` is derived, never computed twice.
-            deferred = _listen_deferred_reason(rec, grade_cls, today)
-            row = {
-                "kind": "word",
-                "text": card_key,
-                "item_id": existing_id,
-                "grade_class": grade_cls,
-                "rating": "good",
-                "translation": existing.syntactic_unit.translation or "",
-                # A NEW-state card has no schedule yet: `progress: None` renders
-                # it in the unknown colour like a create row, rather than a
-                # misleading red-for-0%.
-                "progress": None if grade_cls == "new" else progress,
-                "deferred_reason": deferred,
-                "well_known": deferred == "known",
-                # `deferred` is about RECOGNITION; production is a separate
-                # direction with its own schedule, so "well known" here says
-                # nothing about whether the word can be produced.
-                "production_unpractised": deferred == "known"
-                and not is_well_known(existing.directions.get(Direction.PRODUCTION), today),
-                "due_at": None if grade_cls == "new" else due_at_str,
-                **_sides(existing.directions),
-                "_group_rank": _GROUP_RANK.get(grade_cls, 3),
-            }
-            if grade_cls == "new":
-                new_state_rows.append(
-                    (
-                        row,
-                        _created_in_window(db.get_created_at_by_guid(existing.guid), today_start, today_end),
-                        lemma,
-                        False,
-                    )
-                )
-            else:
-                candidates.append(row)
-
-    # ── Key phrase candidates (tracked only; creation deferred) ──────────
-    for kp in listen_phrases:
-        if kp.phrase.lower() in ignored:
-            continue
-        item = db.get_collocation(kp.phrase)
-        if item is None:
-            continue
-        if item.syntactic_unit.card_type == "cloze":
-            continue
-        kp_id = db.get_collocation_id_by_guid(item.guid)
-        phrase_cards[kp_id] = (kp.phrase, item)
-        rec = item.directions.get(Direction.RECOGNITION)
-        if rec is None:
-            continue
-        grade_cls = _listen_grade_class(rec, today_start, today_end, end_of_day_utc=end_of_day_utc)
-        if grade_cls is None:
-            continue
-        progress = compute_mastery_progress(item.directions.values())
-        due_at_str = (
-            (rec.due_at.isoformat() if isinstance(rec.due_at, datetime.datetime) else str(rec.due_at))
-            if rec.due_at is not None
-            else None
         )
-        deferred = _listen_deferred_reason(rec, grade_cls, today)
-        kp_row = {
-            "kind": "kp",
-            "text": kp.phrase,
-            "item_id": kp_id,
-            "grade_class": grade_cls,
-            "rating": "good",
-            "translation": item.syntactic_unit.translation or kp.translation or "",
-            "progress": None if grade_cls == "new" else progress,
-            "deferred_reason": deferred,
-            "well_known": deferred == "known",
-            # Same predicate as the word rows above, over the key phrase's own
-            # production direction.
-            "production_unpractised": deferred == "known"
-            and not is_well_known(item.directions.get(Direction.PRODUCTION), today),
-            "due_at": None if grade_cls == "new" else due_at_str,
-            **_sides(item.directions),
-            "_group_rank": _GROUP_RANK.get(grade_cls, 3),
-        }
-        # A NEW-state key phrase is an introduction too — it draws on the same
-        # budget as NEW-state words and creations. Leaving it out would let a
-        # lesson introduce key phrases without limit, and (worse) would stage
-        # in the commit a row the preview never budgeted.
-        if grade_cls == "new":
-            new_state_rows.append(
-                (
-                    kp_row,
-                    _created_in_window(db.get_created_at_by_guid(item.guid), today_start, today_end),
-                    kp.phrase,
-                    True,
-                )
-            )
-        else:
-            candidates.append(kp_row)
 
-    # ── Ranked, budget-truncated creation candidates (mirrors
-    # mark_lesson_listened's staged-creation loop exactly, D2/D3) ──────────
+    # ── ONE budget and one ranking pool (F-2): NEW tracked cards and
+    # creations compete on corpus frequency together ─────────────────────
     new_cap, _ = resolve_daily_new_cap(db)
     intro_budget = max(0, new_cap - db.count_new_introduced_today(today) - db.count_new_created_today(today))
-    # ONE budget AND one ranking pool: NEW-state rows and creation candidates
-    # compete on corpus frequency together (F-2). Same call, same arguments as
-    # mark_lesson_listened — that is what keeps preview and commit in step.
-    live_new, tail_new, ranked, live_creates = _allocate_intro_pool(
+    live_new, _tail_new, ranked, live_creates = _allocate_intro_pool(
         new_state_rows, lemma_candidates, intro_budget, zipf=zipf, occurrences=words.occurrences
     )
-    for _row in live_new:
-        _row["will_create"] = True
-    for _row in tail_new:
-        # Past the budget → the existing collapsed "N more — next listen" tail,
-        # the same mechanism over-budget creations already use.
-        _row["will_create"] = False
-    candidates.extend(live_new)
-    candidates.extend(tail_new)
     live_create_set = set(live_creates)
-    # A create row has no card yet, so there is no stored translation to read —
-    # the gloss comes from the lesson's own map, resolved through the SAME
-    # helper mark_lesson_listened uses when it creates the card. Reusing it (as
-    # opposed to a second lookup here) is what makes the previewed gloss and the
-    # stored gloss identical by construction rather than by coincidence.
+    # A create row has no card yet: its gloss comes from the lesson's own map,
+    # resolved through the SAME helper the Save uses when it creates the card,
+    # so the suggested gloss and the stored gloss are identical by construction.
     verb_base_glosses: dict[str, str] = (lesson.generation_metadata or {}).get("verb_base_glosses", {})
     creates = [
         {
-            "kind": "create",
-            # The headword a listen would actually mint, not the lemmatizer's raw
-            # output — the create row and the card it promises must agree.
-            # `lemma` stays the key for the gloss lookup below, exactly as
-            # mark_lesson_listened does it. bd tunatale-q5pl.
-            "text": card_key_by_lemma.get(lemma, lemma),
             "lemma": lemma,
-            "item_id": None,
-            "grade_class": "create",
-            "rating": "good",
+            "text": card_key_by_lemma.get(lemma, lemma),
             "translation": _resolve_gloss_translation(
                 lemma,
                 token_glosses,
@@ -2221,28 +1947,12 @@ def _build_listen_plan(
                 surface_upos=words.surface_upos,
                 verb_base_glosses=verb_base_glosses,
             ),
-            "progress": None,
-            # A create is the most-wanted row in the list; it is never deferred.
-            "deferred_reason": None,
-            "well_known": False,
-            "production_unpractised": False,
             "will_create": lemma in live_create_set,
-            "due_at": None,
-            **_sides({}),
-            "_group_rank": -1,
         }
         for lemma in ranked
     ]
 
-    # ── Ordering: creations first, then tracked by group, then per
-    # _tracked_sort_key within the group. Stable sort. ─────────────────────
-    tracked = candidates
-    tracked.sort(key=_tracked_sort_key)
-    # Strip internal sort key before returning
-    for c in creates + tracked:
-        c.pop("_group_rank", None)
-
-    # Same call, same arguments as mark_lesson_listened.
+    # Same call, same arguments as the Save's (``_add_contrast_cards`` reads ``offered``).
     offered = _due_contrast_cards(
         db,
         store,
@@ -2264,7 +1974,7 @@ def _build_listen_plan(
         for card, live in offered
     ]
     return _ListenPlan(
-        candidates=creates + tracked,
+        creates=creates,
         affix_cards=affix_cards,
         ranked=ranked,
         live_creates=live_creates,

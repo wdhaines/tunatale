@@ -17,8 +17,8 @@ The rule, decided with the user:
   one — which is what the reader's span already is (``match_spans`` is greedy
   longest-first).
 
-Every assertion is made twice, on the preview and on the commit: a row the
-preview does not show must not be staged, and the reverse (the 6a5c718 class).
+Assertions read both the Grade plan and the Save, so what the page shows and
+what a Save does cannot drift apart (the 6a5c718 class).
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-from tests._helpers.listen_plan import plan_view
+from tests._helpers.listen_plan import grade_plan, suggested_words
 
 
 def _setup_lesson(lines: list[str], key_phrases: list[KeyPhraseInfo] | None = None):
@@ -84,8 +84,8 @@ def _seed_review_due(db, text: str, translation: str) -> int:
     return coll_id
 
 
-def _preview_ids(candidates: list[dict]) -> set[int]:
-    return {c["item_id"] for c in candidates if c["item_id"] is not None}
+async def _grade_rows() -> list[dict]:
+    return (await grade_plan("lesson-1"))["cards"]
 
 
 async def _save(payload: dict | None = None) -> dict:
@@ -107,18 +107,13 @@ class TestWordInsideAPhraseCard:
         words = resp.json()["dialogue_lines"][0]["words"]
         assert [w["collocation_span_id"] for w in words] == [None, phrase_id, phrase_id, phrase_id]
 
-    async def test_the_preview_shows_the_phrase_row_and_not_the_word_row(self):
+    async def test_the_grade_page_shows_the_phrase_row_and_not_the_word_row(self):
         db = _setup_lesson(["Kom med en gang"])
-        gang_id = _seed_review_due(db, "gang", "hall")
+        _seed_review_due(db, "gang", "hall")
         phrase_id = _seed_review_due(db, "med en gang", "at once")
 
-        candidates = plan_view("lesson-1")["candidates"]
-
-        ids = _preview_ids(candidates)
-        assert phrase_id in ids
-        assert gang_id not in ids
-        row = next(c for c in candidates if c["item_id"] == phrase_id)
-        assert (row["kind"], row["text"], row["translation"]) == ("kp", "med en gang", "at once")
+        rows = [(r["item_id"], r["kind"], r["text"], r["gloss"]) for r in await _grade_rows()]
+        assert rows == [(phrase_id, "phrase", "med en gang", "at once")]
 
 
 class TestCreationInsideAPhraseCard:
@@ -127,10 +122,9 @@ class TestCreationInsideAPhraseCard:
         _seed_review_due(db, "med en gang", "at once")
         db.set_anki_state_cache("daily_new_cap", "10")
 
-        candidates = plan_view("lesson-1")["candidates"]
+        creates = {w["text"] for w in await suggested_words("lesson-1")}
         data = await _save()
 
-        creates = {c["text"] for c in candidates if c["kind"] == "create"}
         assert creates == {"kom"}, "only the word outside the phrase is a creation candidate"
         assert data["created"] == 1
         assert db.get_collocation("gang") is None
@@ -167,23 +161,25 @@ class TestANewPhraseCardIsNotIntroducedByAListen:
         phrase_id = self._seed_new_phrase(db, "til slutt")
         db.set_anki_state_cache("daily_new_cap", "1")
 
-        candidates = plan_view("lesson-1")["candidates"]
+        live = [w["key"] for w in await suggested_words("lesson-1") if w["will_create"]]
         data = await _save()
 
-        assert phrase_id not in _preview_ids(candidates)
-        # The one slot goes to a word, not to the phrase.
+        assert len(live) == 1, "the one slot goes to a word, not to the phrase"
+        assert phrase_id not in {r["item_id"] for r in await _grade_rows()}
         assert data["created"] == 1
         assert db.get_collocation("til slutt").directions[Direction.RECOGNITION].state == SRSState.NEW
 
     async def test_a_lessons_own_new_key_phrase_still_leads_the_budget(self):
         """THE CONTROL: the exclusion is for matched phrases only."""
         db = _setup_lesson(["Jeg kom til slutt"], [KeyPhraseInfo(phrase="til slutt", translation="finally")])
-        phrase_id = self._seed_new_phrase(db, "til slutt")
+        self._seed_new_phrase(db, "til slutt")
         db.set_anki_state_cache("daily_new_cap", "1")
 
-        candidates = plan_view("lesson-1")["candidates"]
+        live = [w["key"] for w in await suggested_words("lesson-1") if w["will_create"]]
         data = await _save()
 
-        row = next(c for c in candidates if c["item_id"] == phrase_id)
-        assert row["kind"] == "kp"
-        assert data["created"] == 0, "the key phrase took the one slot"
+        assert live == [], "the key phrase took the one slot"
+        assert data["created"] == 0
+        assert db.get_collocation("til slutt").directions[Direction.RECOGNITION].state == SRSState.NEW, (
+            "the slot is held, not spent: a Save does not introduce it"
+        )

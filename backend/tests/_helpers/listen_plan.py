@@ -1,48 +1,33 @@
-"""The lesson plan the Grade page reads, as the retired listen preview served it (tunatale-5i1p.16).
+"""The lesson plan the Grade page reads, through its route (tunatale-5i1p.19).
 
-``GET .../listen-preview`` retired with Mark as Listened, but the read behind it,
-``srs.py::_build_listen_plan``, still computes what Grade's New cards tab offers
-and what a Save creates. The preview's tests pinned that read through the route's
-JSON, which was exactly ``{"candidates": plan.candidates, "affix_cards":
-plan.affix_cards}``. ``plan_view`` returns the same two lists from the same calls,
-so those tests keep their oracles unchanged.
+The retired listen preview's tests pinned ``srs.py::_build_listen_plan`` through
+the preview's JSON. What of it survives is what ``GET .../grade-plan`` serves:
+the creation suggestions (``suggestions.words``), the contrast cards
+(``suggestions.contrast``), and which tracked cards are the lesson's (``cards``,
+one row per gradable direction, and ``waiting_new``). The preview's tracked-row
+fields (grade class, deferral, bands, sort order) retired with it.
 """
 
 from __future__ import annotations
 
-from fastapi.encoders import jsonable_encoder
+from httpx import ASGITransport, AsyncClient
 
-from app.api.srs import _analyze_lesson_words, _build_listen_plan
 from app.main import app
 
-# The retired ``ListenPreviewCandidate`` model's defaults: the route's JSON carried
-# every one of these on every row, filled in where the plan's dict left it out.
-_ROW_DEFAULTS = {
-    "lemma": None,
-    "deferred_reason": None,
-    "well_known": False,
-    "production_unpractised": False,
-    "will_create": True,
-    "due_at": None,
-    "understand_band": None,
-    "produce_band": None,
-    "understand_stability": None,
-    "produce_stability": None,
-}
+
+async def grade_plan(content_id: str = "lesson-1") -> dict:
+    """``GET /api/srs/content/{content_id}/grade-plan``'s JSON, over the app in ``app.state``."""
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get(f"/api/srs/content/{content_id}/grade-plan")
+    assert response.status_code == 200, response.text
+    return response.json()
 
 
-def plan_view(content_id: str = "lesson-1") -> dict:
-    """``{"candidates": [...], "affix_cards": [...]}`` for *content_id*, read from ``app.state``.
+async def suggested_words(content_id: str = "lesson-1") -> list[dict]:
+    """The plan's creation suggestions, in rank order: ``{"key", "text", "gloss", "will_create"}``."""
+    return (await grade_plan(content_id))["suggestions"]["words"]
 
-    The same two calls the preview route made, in the same order and with no
-    unbury pass (the Grade routes add one; the preview never did), encoded the
-    way the route encoded its response (dates as ISO strings, tuples as lists,
-    the response model's defaults filled in).
-    """
-    store, db = app.state.content_store, app.state.srs_db
-    lesson = store.get_readable_content(content_id)
-    assert lesson is not None, f"no readable content {content_id!r}"
-    words = _analyze_lesson_words(lesson, db)
-    plan = _build_listen_plan(db, store, lesson, content_id, words)
-    rows = [{**_ROW_DEFAULTS, **row} for row in plan.candidates]
-    return jsonable_encoder({"candidates": rows, "affix_cards": plan.affix_cards})
+
+async def card_texts(content_id: str = "lesson-1") -> list[str]:
+    """The text of every Grade row (a card shows once per gradable direction)."""
+    return [row["text"] for row in (await grade_plan(content_id))["cards"]]

@@ -31,7 +31,7 @@ from app.srs.contrast_card import contrast_card
 from app.storage.store import ContentStore
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
 from tests._helpers.lemmatizer import StubLemmatizer
-from tests._helpers.listen_plan import plan_view
+from tests._helpers.listen_plan import grade_plan
 from tests.test_pipeline import FakeRenderer, FakeStoryGenerator, wait_for_job
 
 _CID = "funeral"
@@ -411,9 +411,7 @@ _TWO_LEFT = "7"
 
 
 async def test_a_story_lesson_previews_no_affix_cards(deck):
-    preview = plan_view("wake-1")
-
-    assert preview["affix_cards"] == []
+    assert (await grade_plan("wake-1"))["suggestions"]["contrast"] == []
 
 
 async def test_the_preview_lists_the_focus_cards_by_their_sentences(deck, srs_db):
@@ -421,10 +419,10 @@ async def test_the_preview_lists_the_focus_cards_by_their_sentences(deck, srs_db
     pipeline.start()
     async with _client():
         lesson_id = await _focus_lesson(store, srs_db, pipeline)
-        preview = plan_view(lesson_id)
+        contrast = (await grade_plan(lesson_id))["suggestions"]["contrast"]
     await pipeline.shutdown()
 
-    assert preview["affix_cards"] == [
+    assert contrast == [
         {
             "form": "Giinom ko ang tubig.",
             "english": "I drank the water.",
@@ -451,10 +449,10 @@ async def test_the_preview_marks_the_cards_past_the_budget(deck, srs_db):
     pipeline.start()
     async with _client():
         lesson_id = await _focus_lesson(store, srs_db, pipeline)
-        preview = plan_view(lesson_id)
+        contrast = (await grade_plan(lesson_id))["suggestions"]["contrast"]
     await pipeline.shutdown()
 
-    assert [(row["form"], row["will_create"]) for row in preview["affix_cards"]] == [
+    assert [(row["form"], row["will_create"]) for row in contrast] == [
         (_GIINOM, True),
         (_GIKAON, True),
         (_GIDALA, False),
@@ -474,7 +472,7 @@ async def test_marking_a_word_pattern_lesson_listened_adds_no_pair_cards(deck, s
     pipeline.start()
     async with _client() as client:
         lesson_id = await _drill_lesson(store, srs_db, pipeline)
-        affix_cards = plan_view(lesson_id)["affix_cards"]
+        affix_cards = (await grade_plan(lesson_id))["suggestions"]["contrast"]
         cards_before = _cards(srs_db)
         listened = await client.post(f"/api/srs/content/{lesson_id}/grade", json={})
     await pipeline.shutdown()

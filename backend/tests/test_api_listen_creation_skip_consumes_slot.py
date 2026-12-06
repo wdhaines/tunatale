@@ -29,7 +29,7 @@ from httpx import ASGITransport, AsyncClient
 from app.main import app
 from app.models.lesson import Lesson, Phrase, Section, SectionType
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-from tests._helpers.listen_plan import plan_view
+from tests._helpers.listen_plan import suggested_words
 
 # ⚠️ RANKING FIXTURE UPDATED 2026-08-03 (bp-frequency-ranking-2026-07).
 # The behaviour under test — a skip CONSUMES its slot and promotes nothing — is
@@ -84,10 +84,6 @@ def _setup(language_code: str = "sl"):
     return db
 
 
-def _get_preview() -> dict:
-    return plan_view("lesson-1")
-
-
 async def _post_grade(payload: dict) -> dict:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         resp = await client.post(GRADE_URL, json=payload)
@@ -110,8 +106,7 @@ class TestSkipConsumesItsCreationSlot:
         db = _setup()
         db.set_anki_state_cache("daily_new_cap", "2")
 
-        preview = _get_preview()
-        creates = [c for c in preview["candidates"] if c["kind"] == "create"]
+        creates = await suggested_words("lesson-1")
 
         assert [c["text"] for c in creates] == _EXPECTED_RANK
         assert [c["text"] for c in creates if c["will_create"]] == ["mesto", "center"]

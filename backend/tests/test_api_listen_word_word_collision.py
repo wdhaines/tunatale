@@ -50,7 +50,7 @@ from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import BackField, SyntacticUnit
 from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-from tests._helpers.listen_plan import plan_view
+from tests._helpers.listen_plan import grade_plan
 
 
 def _noun_inflections(*forms: str) -> str:
@@ -87,8 +87,8 @@ def _setup_no_lesson(phrase_text: str):
     return db
 
 
-def _seed_review_card(db, text: str, translation: str, inflections_html: str) -> None:
-    """An imported-deck vocab card in REVIEW state, due yesterday."""
+def _seed_review_card(db, text: str, translation: str, inflections_html: str, *, new: bool = False) -> None:
+    """An imported-deck vocab card in REVIEW state, due yesterday; or *new*, never introduced (made a week ago)."""
     unit = SyntacticUnit(
         text=text,
         translation=translation,
@@ -100,6 +100,11 @@ def _seed_review_card(db, text: str, translation: str, inflections_html: str) ->
     )
     db.add_collocation(unit, language_code="no")
     item = db.get_collocation(text)
+    if new:
+        stamp = (datetime.now(UTC) - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S")
+        with db._get_conn() as conn:
+            conn.execute("UPDATE collocations SET created_at = ? WHERE guid = ?", (stamp, item.guid))
+        return
     rec = item.directions[Direction.RECOGNITION]
     rec.state = SRSState.REVIEW
     rec.last_review = datetime.now(UTC) - timedelta(days=5)
@@ -122,67 +127,56 @@ def _caps(db, *, new_cap: int = 0, review_cap: int = 10) -> None:
 BOTH_SURFACES = "Jeg fant en mappe og mappen var tom"
 
 
-class TestTwoSurfacesOfOneCardProduceOneRow:
+class TestTwoSurfacesOfOneCardAreOneCard:
     """The `mappe`/`mappen` incident, pinned end to end."""
 
-    async def test_preview_returns_one_row_per_card_not_one_per_surface(self):
+    async def test_the_grade_page_shows_the_card_once(self):
         """The visible half: the duplicated row on screen."""
         db = _setup_no_lesson(BOTH_SURFACES)
         _seed_review_card(db, "mappe", "folder", _noun_inflections("mappe", "mappen"))
         _caps(db)
         card_id = _id_of(db, "mappe")
 
-        candidates = plan_view("lesson-1")["candidates"]
+        rows = [r for r in (await grade_plan("lesson-1"))["cards"] if r["item_id"] == card_id]
+        assert [(r["text"], r["direction"]) for r in rows] == [("mappe", "recognition")]
 
-        rows = [c for c in candidates if c["item_id"] == card_id]
-        assert len(rows) == 1, f"one card produced {len(rows)} preview rows: {[r['text'] for r in rows]}"
+    async def test_a_new_card_under_two_surfaces_spends_one_introduction(self):
+        """The budget half. Read twice, a NEW card would be charged twice.
 
-    async def test_no_candidate_id_is_duplicated(self):
-        """The property, stated over the whole response rather than one card.
-
-        This is the assertion that survives a change of example: no tracked row
-        may share an ``item_id`` with any other tracked row, whatever the
-        lemmatizer did to the surfaces.
+        The cap is large enough that every candidate is live, so what the pool
+        charged is exactly what it leaves the sentence suggestions: one slot
+        for each creation and one for `mappe`.
         """
         db = _setup_no_lesson(BOTH_SURFACES)
-        _seed_review_card(db, "mappe", "folder", _noun_inflections("mappe", "mappen"))
-        _caps(db)
+        _seed_review_card(db, "mappe", "folder", _noun_inflections("mappe", "mappen"), new=True)
+        _caps(db, new_cap=20)
 
-        candidates = plan_view("lesson-1")["candidates"]
+        plan = await grade_plan("lesson-1")
+        words = plan["suggestions"]["words"]
+        assert all(w["will_create"] for w in words), "premise: the cap reaches every candidate"
+        assert not {"mappe", "mappen"} & {w["key"] for w in words}, "the card is not a suggestion"
+        assert plan["suggestions"]["sentence_budget"] == 20 - len(words) - 1
 
-        ids = [c["item_id"] for c in candidates if c["item_id"] is not None]
-        assert len(ids) == len(set(ids)), f"duplicated item_ids in preview: {sorted(ids)}"
 
-
-class TestTheSurvivingRowIsNamedWithARealWord:
+class TestTheStoredLemmaWins:
     """WHICH of the two keys wins — the user's explicit call, 2026-09-15.
 
-    ⚠️ The tests above do NOT discriminate this. In ``BOTH_SURFACES`` the bare
-    ``mappe`` appears before ``mappen``, so "first in candidate order" and "the
-    key matching the card's stored lemma" pick the same winner and a tie-break
-    implemented either way passes. This class inverts the sentence so the two
-    rules disagree, which is the only arrangement that can tell them apart.
-
-    The stored lemma must win even when it appears SECOND, because the surviving
-    row is the one the learner reads: ``mappe`` is the headword the deck itself
-    uses, and ``mappen`` is an inflected surface that only looks like a headword
-    because Stanza truncated the real lemma to ``mapp``.
+    With the sentence inverted, ``mappen`` is seen first, so "first in
+    candidate order" and "the key matching the card's stored lemma" disagree,
+    which is the only arrangement that can tell them apart. The stored lemma
+    must win: ``mappe`` is the headword the deck itself uses, and it is the
+    word whose frequency ranks the card in the day's introduction pool.
     """
 
-    #: `mappen` FIRST — so first-seen would name the row with the inflected form.
-    INVERTED = "Jeg fant mappen og en mappe var tom"
+    def test_the_stored_lemma_wins_even_when_it_appears_second(self):
+        from app.api.srs import _lemmas_losing_a_shared_card
+        from app.srs.database import SRSDatabase
 
-    async def test_the_stored_lemma_wins_even_when_it_appears_second(self):
-        db = _setup_no_lesson(self.INVERTED)
+        db = SRSDatabase(":memory:")
         _seed_review_card(db, "mappe", "folder", _noun_inflections("mappe", "mappen"))
-        _caps(db)
-        card_id = _id_of(db, "mappe")
+        card = (_id_of(db, "mappe"), db.get_collocation("mappe"))
+        resolved = {"mappen": card, "mappe": card}  # first-seen order: mappen
 
-        candidates = plan_view("lesson-1")["candidates"]
-
-        rows = [c for c in candidates if c["item_id"] == card_id]
-        assert len(rows) == 1, f"one card produced {len(rows)} rows: {[r['text'] for r in rows]}"
-        assert rows[0]["text"] == "mappe", (
-            f"the surviving row is named {rows[0]['text']!r}, the inflected surface — "
-            "first-seen won instead of the card's stored lemma"
-        )
+        assert _lemmas_losing_a_shared_card(resolved, {"mappen": "mappen", "mappe": "mappe"}) == {"mappen"}
+        # Control: with no key naming the stored lemma, first-seen wins.
+        assert _lemmas_losing_a_shared_card(resolved, {"mappen": "mappen", "mappe": "mapp"}) == {"mappe"}

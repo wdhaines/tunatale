@@ -23,7 +23,7 @@ from httpx import ASGITransport, AsyncClient
 from app.main import app
 from app.models.lesson import Lesson, Phrase, Section, SectionType
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-from tests._helpers.listen_plan import plan_view
+from tests._helpers.listen_plan import suggested_words
 
 GRADE_URL = "/api/srs/content/lesson-1/grade"
 
@@ -59,12 +59,9 @@ def _setup_lesson(phrase_text: str, token_glosses: dict[str, str] | None = None)
     return db
 
 
-def _preview() -> list[dict]:
-    return plan_view("lesson-1")["candidates"]
-
-
-def _creates(candidates: list[dict]) -> dict[str, str]:
-    return {c["text"]: c["translation"] for c in candidates if c["kind"] == "create"}
+async def _creates() -> dict[str, str]:
+    """Each suggested word's gloss, as the Grade plan shows it."""
+    return {w["text"]: w["gloss"] for w in await suggested_words("lesson-1")}
 
 
 class TestCreateRowGloss:
@@ -72,7 +69,7 @@ class TestCreateRowGloss:
         """The gloss map keyed by lemma populates the create row."""
         _setup_lesson("Banka riba", token_glosses={"banka": "bank", "riba": "fish"})
 
-        assert _creates(_preview()) == {"banka": "bank", "riba": "fish"}
+        assert await _creates() == {"banka": "bank", "riba": "fish"}
 
     async def test_create_row_falls_back_to_surface_key(self):
         """A gloss keyed by the surface as it appeared still resolves.
@@ -83,7 +80,7 @@ class TestCreateRowGloss:
         """
         _setup_lesson("Banka riba", token_glosses={"banka": "bank"})
 
-        creates = _creates(_preview())
+        creates = await _creates()
         assert creates["banka"] == "bank"
         assert creates["riba"] == "", "an unglossed lemma stays empty, not absent"
 
@@ -91,7 +88,7 @@ class TestCreateRowGloss:
         """A lesson generated before token_glosses existed must not 500."""
         _setup_lesson("Banka riba")
 
-        assert _creates(_preview()) == {"banka": "", "riba": ""}
+        assert await _creates() == {"banka": "", "riba": ""}
 
     async def test_preview_gloss_equals_the_gloss_the_listen_stores(self):
         """The anti-drift property: preview shows what the commit will store.
@@ -101,7 +98,7 @@ class TestCreateRowGloss:
         other rather than against a hardcoded expectation.
         """
         db = _setup_lesson("Banka riba", token_glosses={"banka": "bank", "riba": "fish"})
-        previewed = _creates(_preview())
+        previewed = await _creates()
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             resp = await client.post(GRADE_URL, json={})
@@ -128,7 +125,7 @@ class TestGlossWarningBelongsToCreation:
         _setup_lesson("Banka riba")
 
         with caplog.at_level(logging.WARNING, logger="app.api.srs"):
-            _preview()
+            await _creates()
 
         assert [r for r in caplog.records if "empty translation" in r.message] == []
 

@@ -138,7 +138,7 @@ class DbCountsMixin:
         # making the lexicographic compare a due-DATE <= today check. Do NOT
         # seed tests with instant-flavored due_ats (now-1h): past 20:00 local
         # (UTC-4) their UTC date exceeds `today` and they read as not-due.
-        # `_listen_grade_class` shares this exact boundary — keep them identical.
+        # `srs.py::_review_is_due` shares this exact boundary — keep them identical.
         end_of_day_utc = datetime.combine(today, time.max).isoformat()
         with self._get_conn() as conn:
             return conn.execute(
