@@ -274,3 +274,133 @@ class TestSkipAndOptInSurviveTheOnePool:
         await _post_grade({"over_cap": [{"kind": "word", "key": "okno"}]})
 
         assert "okno" in _created(db, _CREATES)
+
+
+class TestAllocateIntroPool:
+    """`_allocate_intro_pool` replaces `_allocate_new_state_budget`.
+
+    Signature: ``(new_state_rows, creation_lemmas, budget, *, zipf, occurrences)``
+    where each ``new_state_rows`` entry is
+    ``(payload, created_today, text, is_key_phrase)``.
+    Returns ``(live_new, tail_new, ranked_creates, live_creates)``.
+    """
+
+    def _call(self, rows, lemmas, budget, *, zipf=None, occurrences=None):
+        from app.api.srs import _allocate_intro_pool
+
+        return _allocate_intro_pool(
+            rows, lemmas, budget, zipf=zipf, occurrences=occurrences if occurrences is not None else {}
+        )
+
+    def test_one_pool_ranks_both_kinds_together(self):
+        """The headline. A create ranked above a NEW-state row takes the slot."""
+        zipf = {"common_create": 6.0, "rare_new": 2.0}.__getitem__
+        rows = [("NEW_ROW", False, "rare_new", False)]
+
+        live_new, tail_new, ranked, live_creates = self._call(rows, ["common_create"], 1, zipf=zipf)
+
+        assert live_creates == ["common_create"], "the commoner create must win the only slot"
+        assert live_new == []
+        assert tail_new == ["NEW_ROW"]
+        assert ranked == ["common_create"]
+
+    def test_a_commoner_new_state_row_still_beats_a_rarer_create(self):
+        """The mirror of the headline — the pool is symmetric, not create-biased."""
+        zipf = {"common_new": 6.0, "rare_create": 2.0}.__getitem__
+        rows = [("NEW_ROW", False, "common_new", False)]
+
+        live_new, tail_new, ranked, live_creates = self._call(rows, ["rare_create"], 1, zipf=zipf)
+
+        assert live_new == ["NEW_ROW"]
+        assert tail_new == []
+        assert live_creates == []
+        assert ranked == ["rare_create"], "the tail create is still disclosed, just not live"
+
+    def test_free_rows_cost_nothing_and_stay_live_at_zero_budget(self):
+        """ "Created today is free" survives the rewrite. A free row holds a slot
+        already counted by count_new_created_today; charging it double-counts."""
+        zipf = {"free_word": 0.0, "hot_create": 9.0}.__getitem__
+        rows = [("FREE", True, "free_word", False)]
+
+        live_new, tail_new, _ranked, live_creates = self._call(rows, ["hot_create"], 0, zipf=zipf)
+
+        assert live_new == ["FREE"], "a free row is live even at zero budget"
+        assert tail_new == []
+        assert live_creates == [], "and it did not consume the (empty) budget either"
+
+    def test_free_rows_do_not_displace_charged_rows_from_the_budget(self):
+        """A free row is live *in addition to* the budget, not out of it."""
+        zipf = {"free_word": 1.0, "charged_word": 2.0, "lem": 3.0}.__getitem__
+        rows = [("FREE", True, "free_word", False), ("CHARGED", False, "charged_word", False)]
+
+        live_new, tail_new, _ranked, live_creates = self._call(rows, ["lem"], 2, zipf=zipf)
+
+        assert set(live_new) == {"FREE", "CHARGED"}
+        assert tail_new == []
+        assert live_creates == ["lem"], "budget 2 covers the create and the charged row"
+
+    def test_key_phrases_are_charged_but_never_frequency_ranked(self):
+        """A phrase is OOV (zipf 0.0); ranking it in the pool would sink every
+        key phrase below every word and stop them being introduced at all."""
+        zipf = {"dober dan": 0.0, "hot": 9.0}.__getitem__
+        rows = [("KP", False, "dober dan", True)]
+
+        live_new, tail_new, _ranked, live_creates = self._call(rows, ["hot"], 1, zipf=zipf)
+
+        assert live_new == ["KP"], "the key phrase leads the charged order despite zipf 0.0"
+        assert tail_new == []
+        assert live_creates == []
+
+    def test_key_phrases_still_overflow_into_the_tail(self):
+        """Leading the order is not an unbudgeted path — they overflow like
+        anything else."""
+        zipf = {"a": 0.0, "b": 0.0}.__getitem__
+        rows = [("KP1", False, "a", True), ("KP2", False, "b", True)]
+
+        live_new, tail_new, _ranked, _live_creates = self._call(rows, [], 1, zipf=zipf)
+
+        assert live_new == ["KP1"]
+        assert tail_new == ["KP2"]
+
+    def test_occurrence_breaks_a_frequency_tie_across_kinds(self):
+        zipf = {"n": 4.0, "c": 4.0}.__getitem__
+        rows = [("NEW_ROW", False, "n", False)]
+
+        live_new, _tail, _ranked, live_creates = self._call(rows, ["c"], 1, zipf=zipf, occurrences={"n": 1, "c": 5})
+
+        assert live_creates == ["c"], "equal zipf → the more repeated lemma wins"
+        assert live_new == []
+
+    def test_zipf_none_falls_back_to_occurrence_across_both_kinds(self):
+        """The fallback arm for a language with no `wordfreq_lang`. It must rank
+        the SAME single pool, not revert to the old two-budget split."""
+        rows = [("NEW_ROW", False, "n", False)]
+
+        live_new, tail_new, _ranked, live_creates = self._call(rows, ["c"], 1, zipf=None, occurrences={"n": 1, "c": 5})
+
+        assert live_creates == ["c"]
+        assert live_new == []
+        assert tail_new == ["NEW_ROW"]
+
+    def test_every_create_is_disclosed_in_rank_order_live_or_not(self):
+        """`ranked_creates` is the full disclosure list the tail is drawn from."""
+        zipf = {"a": 1.0, "b": 5.0, "c": 3.0}.__getitem__
+
+        _live_new, _tail_new, ranked, live_creates = self._call([], ["a", "b", "c"], 1, zipf=zipf)
+
+        assert ranked == ["b", "c", "a"]
+        assert live_creates == ["b"]
+
+    def test_empty_inputs(self):
+        assert self._call([], [], 3) == ([], [], [], [])
+
+    def test_zero_budget_sends_every_charged_row_to_the_tail(self):
+        zipf = {"n": 5.0, "c": 6.0}.__getitem__
+        rows = [("NEW_ROW", False, "n", False)]
+
+        live_new, tail_new, ranked, live_creates = self._call(rows, ["c"], 0, zipf=zipf)
+
+        assert live_new == []
+        assert tail_new == ["NEW_ROW"]
+        assert live_creates == []
+        assert ranked == ["c"], "a zero budget still discloses the tail"

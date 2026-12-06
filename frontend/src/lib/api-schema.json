@@ -8871,7 +8871,7 @@
     },
     "/api/review-sessions/{session_id}": {
       "delete": {
-        "description": "Delete one session: its row and its audio, NOT its SRS review history.\n\nUser-decided 2026-09-13: the reviews really happened, their grades already\npropagated into FSRS state and out to Anki, and unwinding ``lesson_reviews``\nwould diverge TT from Anki for no benefit. So this touches only\n``review_sessions`` (via ``store.delete_review_session``) and the files the\nstore returns \u2014 the same rows-here-files-by-the-caller split\n:func:`app.api.curriculum.delete_day` uses, and an already-missing file is\nthe outcome we want, not a 500.\n\nNo planner-state or chat-event bookkeeping: a session has no curriculum day\nfor those to hang off.",
+        "description": "Delete one session: its row and its audio, NOT its SRS review history.\n\nUser-decided 2026-09-13: the reviews really happened, their grades already\npropagated into FSRS state and out to Anki, and unwinding them would\ndiverge TT from Anki for no benefit. So this touches only\n``review_sessions`` (via ``store.delete_review_session``) and the files the\nstore returns \u2014 the same rows-here-files-by-the-caller split\n:func:`app.api.curriculum.delete_day` uses, and an already-missing file is\nthe outcome we want, not a 500.\n\nNo planner-state or chat-event bookkeeping: a session has no curriculum day\nfor those to hang off.",
         "operationId": "delete_review_session_api_review_sessions__session_id__delete",
         "parameters": [
           {

@@ -1081,11 +1081,9 @@ def _bump_grade_clock(last_ms: int) -> tuple[datetime.datetime, int]:
     replay history and under-counting ``count_reviews_completed_today``.
     Anki never faces this (one answer per user interaction).
 
-    /listen was the original caller; under the pending-bucket model it stages
-    rather than grades, so this has NO app-side caller right now — only its own
-    unit test, which is why the coverage gate can't flag it. It is retained for
-    ``_apply_grade_now``, which a Grade Save calls once per grade: the
-    many-grades-in-one-request shape it was written for.
+    ``_apply_grade_now`` calls it once per grade of a Grade Save: the
+    many-grades-in-one-request shape it was written for (the retired /listen
+    was its first caller).
     """
     now = datetime.datetime.now(datetime.UTC)
     ms = int(now.timestamp() * 1000)
@@ -1971,6 +1969,18 @@ def _build_listen_plan(
         ).card
     dropped_lemmas = _lemmas_losing_a_shared_card(_preview_resolved, _preview_card_keys)
 
+    def _collect_cloze_repairs(existing_id: int, existing: SRSItem, lemma: str) -> None:
+        """An existing cloze whose own sentence is in this lesson: its empty translation and missing audio."""
+        own_key = normalize_sentence_key(existing.syntactic_unit.source_sentence)
+        own = own_sentence_index.get(own_key)
+        if own is None:
+            return
+        new_st = own_translation_index.get(own_key, "")
+        if new_st and not existing.syntactic_unit.source_sentence_translation:
+            sentence_backfills.append((existing.guid, new_st))
+        if not db.get_sentence_audio_filename(existing_id):
+            cloze_audio.append((existing_id, own, words.first_surface.get(lemma, lemma), lemma))
+
     # ── Word-level candidates (tracked + untracked) ─────────────────────
     for lemma in words.first_sentence:
         if lemma in dropped_lemmas:
@@ -1979,6 +1989,21 @@ def _build_listen_plan(
             lemma, words.surfaces.get(lemma, set()), lesson.language_code, words.surface_upos
         )
         if is_func and is_clozes_only_verb(lemma, lesson.language_code):
+            # No base card and no row, but its existing conjugation cloze still
+            # gets the repairs, as on /listen, which skipped such a lemma only
+            # when it had no card (PR #512 review F3).
+            res, _ = _choose_card_for_lemma(
+                db,
+                lemma,
+                words.surfaces.get(lemma, set()),
+                variant_index,
+                inflection_index,
+                words.surface_upos,
+                _lemma_gloss(lemma, words.surfaces.get(lemma, set()), token_glosses),
+                language_code=lesson.language_code,
+            )
+            if res is not None and res[1].syntactic_unit.card_type == "cloze":
+                _collect_cloze_repairs(res[0], res[1], lemma)
             continue
 
         # The identity a listen would card this word under. `lemma` stays the key
@@ -2024,14 +2049,7 @@ def _build_listen_plan(
             # The repairs come BEFORE the key-phrase and sense checks below, as on
             # the listen: a claimed or ambiguous card still gets its fixes.
             if existing.syntactic_unit.card_type == "cloze":
-                own_key = normalize_sentence_key(existing.syntactic_unit.source_sentence)
-                own = own_sentence_index.get(own_key)
-                if own is not None:
-                    new_st = own_translation_index.get(own_key, "")
-                    if new_st and not existing.syntactic_unit.source_sentence_translation:
-                        sentence_backfills.append((existing.guid, new_st))
-                    if not db.get_sentence_audio_filename(existing_id):
-                        cloze_audio.append((existing_id, own, words.first_surface.get(lemma, lemma), lemma))
+                _collect_cloze_repairs(existing_id, existing, lemma)
             elif not existing.syntactic_unit.translation.strip() and not existing.syntactic_unit.extras:
                 # An earlier creation's gloss failed. The creation branch never
                 # runs again for a tracked row, so this is its only retry.

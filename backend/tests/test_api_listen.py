@@ -1021,3 +1021,68 @@ class TestListenWindowUsesAnkiRollover:
             "a card graded late the prior evening is still 'today' by Anki's "
             "4 AM rollover and must not be regraded before rollover"
         )
+
+
+async def test_save_repairs_an_existing_clozes_only_verb_cloze(monkeypatch):
+    """A Save repairs an existing Slovene *biti* conjugation cloze, as /listen did.
+
+    The plan skips a clozes-only lemma (it gets no base card), but its existing
+    conjugation cloze still gets the lesson's sentence translation (marked dirty,
+    so sync pushes it) and its missing sentence audio. PR #512 review F3: the
+    first version of the Save's repairs skipped the lemma before looking for it.
+    """
+    import app.api.srs as srs_mod
+    from app.srs.database import SRSDatabase
+    from app.storage.store import ContentStore
+
+    monkeypatch.setattr(
+        srs_mod,
+        "lemmatize_surfaces_in_context",
+        lambda surfaces, text, lemmatizer, language_code, db=None, model_version="": [
+            "biti" if s.lower() == "sem" else s.lower() for s in surfaces
+        ],
+    )
+    audio = AsyncMock()
+    monkeypatch.setattr(srs_mod, "synthesize_cloze_audios", audio)
+    lesson = Lesson(
+        title="Day 1",
+        language_code="sl",
+        key_phrases=[],
+        sections=[
+            Section(
+                section_type=SectionType.NATURAL_SPEED,
+                phrases=[Phrase(text="Sem doma.", voice_id="female-1", language_code="sl", role="female-1")],
+            )
+        ],
+    )
+    lesson.generation_metadata = {"sentence_translations": {"Sem doma.": "I am home."}}
+    db, store = SRSDatabase(":memory:"), ContentStore(":memory:")
+    store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
+    app.state.srs_db, app.state.content_store = db, store
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        made = await c.post(
+            "/api/srs/inflection-clozes",
+            json={
+                "surface": "sem",
+                "lemma": "biti",
+                "feature": "verb:1sg",
+                "sentence": "Sem doma.",
+                "language_code": "sl",
+            },
+        )
+        assert made.status_code == 200, made.text
+        cid = made.json()["id"]
+        # A cloze made without the lesson's context: no translation, no sentence audio.
+        with db._get_conn() as conn:
+            conn.execute("UPDATE collocations SET sentence_translation = '', anki_note_id = 9999 WHERE id = ?", (cid,))
+            conn.commit()
+        assert db.get_sentence_audio_filename(cid) is None
+        audio.reset_mock()
+
+        saved = await c.post("/api/srs/content/lesson-1/grade", json={})
+        assert saved.status_code == 200, saved.text
+
+    _, item, _ = db.get_collocation_by_id(cid)
+    assert item.syntactic_unit.source_sentence_translation == "I am home."
+    assert "sentence_translation" in db.get_dirty_fields(item.guid)
+    assert [call.args[1:3] for call in audio.call_args_list] == [(cid, "Sem doma.")]

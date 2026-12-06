@@ -316,11 +316,8 @@ export type DayProgress = components["schemas"]["CurriculumProgressEntry"];
 /** What a day's lesson holds: its parts and the drills its story authored (tunatale-cs3p). */
 export type DayOutline = components["schemas"]["CurriculumDayOutline"];
 
-// Mirrors the backend's rating domain for /listen (app/api/models.py::ListenRequest).
-// "good" is the default a listen stages; "skip" means "stage nothing for this item".
-export type WordRating = "again" | "hard" | "good" | "easy" | "skip";
-/** The four ratings that grade a card ("skip" is not a grade). */
-export type GradeRating = Exclude<WordRating, "skip">;
+/** The four ratings that grade a card. */
+export type GradeRating = "again" | "hard" | "good" | "easy";
 
 export interface WordToken {
   surface: string;
@@ -1184,7 +1181,7 @@ export class TunaTaleAPI {
   async submitDrill(
     itemId: number,
     direction: "recognition" | "production",
-    rating: WordRating,
+    rating: GradeRating,
     timeMs?: number,
   ): Promise<{ new_due_at: string; new_state: string; left?: number }> {
     return changesCards(

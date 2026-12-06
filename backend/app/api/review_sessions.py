@@ -733,8 +733,8 @@ async def delete_review_session(session_id: str, request: Request):
     """Delete one session: its row and its audio, NOT its SRS review history.
 
     User-decided 2026-09-13: the reviews really happened, their grades already
-    propagated into FSRS state and out to Anki, and unwinding ``lesson_reviews``
-    would diverge TT from Anki for no benefit. So this touches only
+    propagated into FSRS state and out to Anki, and unwinding them would
+    diverge TT from Anki for no benefit. So this touches only
     ``review_sessions`` (via ``store.delete_review_session``) and the files the
     store returns — the same rows-here-files-by-the-caller split
     :func:`app.api.curriculum.delete_day` uses, and an already-missing file is
