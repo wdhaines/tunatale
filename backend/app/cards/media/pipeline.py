@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 import anyio
 
-from app.audio.synth_plan import stress_spelling, word_readings
+from app.audio.synth_plan import card_word_readings, stress_spelling, word_readings
 from app.languages import (
     card_surface_variants,
     get_ipa_for_card_words,
@@ -129,11 +129,15 @@ async def _langeek_image(
     return None
 
 
-def _card_word_readings(word: str, language_code: str) -> dict[str, str] | None:
-    """The reading a card's word is voiced with, for a language that asked for one."""
+def _card_word_readings(word: str, language_code: str, english: str) -> dict[str, str] | None:
+    """The reading a card's word is voiced with, for a language that asked for one.
+
+    Planned like a drill step's word, then given the stress and final stop the
+    card's *english* settles (:func:`card_word_readings`).
+    """
     if not get_ipa_for_card_words(language_code):
         return None
-    return word_readings(word, get_phoneme_planner(language_code))
+    return card_word_readings(word, language_code, word_readings(word, get_phoneme_planner(language_code)), english)
 
 
 async def fetch_card_media(
@@ -241,12 +245,12 @@ async def fetch_card_media(
         # Every non-FOUND outcome still falls back to TTS — the card must not be
         # blocked on a nice-to-have. audio_status is what keeps that fallback
         # from being silent.
-        readings = _card_word_readings(spoken, language_code)
+        readings = _card_word_readings(spoken, language_code, english)
         audio = await tts_fn(
             spoken,
             voice=voice,
             phonemes=readings,
-            stress_spelling=stress_spelling(spoken, language_code, readings, english),
+            stress_spelling=stress_spelling(spoken, language_code, readings),
         )
         if audio is not None:
             result.audio_source = "tts"

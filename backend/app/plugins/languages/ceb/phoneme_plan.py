@@ -260,6 +260,16 @@ def card_word_stress(word: str, english: str) -> int | None:
     return word_stress(word, english=english)
 
 
+def card_word_final_stop(word: str, english: str) -> bool:
+    """Whether a card's *word* ends in a glottal stop, with its *english* to settle the entry.
+
+    The planner's reading has no English, so a word Wolff lists with and without
+    the stop reads without it (bata: bátà 'child', báta 'to endure'); the card's
+    English picks the entry its Spelling field shows (review of #510, F2).
+    """
+    return ends_in_glottal(word, english=english)
+
+
 def create_phoneme_planner() -> SpelledPhonemePlanner:
     """Zero-arg factory registered on the plugin's ``LanguageConfig``.
 

@@ -37,6 +37,7 @@ from app.audio.preprocessing.base import TextPreprocessor
 from app.generation.section_builder import _SENTENCE_PUNCTUATION
 from app.languages import (
     PhonemePlanner,
+    card_word_final_stop,
     card_word_stress,
     get_ipa_for_drill_phrases,
     get_ipa_for_enunciated_lines,
@@ -100,35 +101,63 @@ def word_readings(text: str, planner: object | None) -> dict[str, str] | None:
     return {_bare_word(word): ipa for word, ipa in planned}
 
 
-def stress_spelling(word: str, language_code: str, readings: dict[str, str] | None, english: str = "") -> str | None:
+def card_word_readings(
+    word: str, language_code: str, readings: dict[str, str] | None, english: str
+) -> dict[str, str] | None:
+    """A card's *readings* of its one *word*, with what its *english* settles laid on.
+
+    The planner reads a word with no English, so a word the dictionary lists two
+    ways reads with neither's marks: dali is dáli or dalî and reads unstressed
+    (tunatale-p5ua), bata is bátà 'child' or báta 'to endure' and reads with no
+    stop (review of #510, F2). The card's English picks the entry its Spelling
+    field shows; the reading then carries that entry's stress and stop, so the
+    request (:func:`stress_spelling`) and the Spelling field cannot disagree.
+    A phrase, or a reading whose syllables do not line up with the written ones,
+    is returned as it came.
+    """
+    if readings is None or len(readings) != 1:
+        return readings
+    key, reading = next(iter(readings.items()))
+    spoken = reading.split(".")
+    by_sense = card_word_stress(language_code, word, english) if "ˈ" not in reading else None
+    if by_sense is not None and len(get_syllabifier(language_code)(word)) == len(spoken):
+        spoken[by_sense] = "ˈ" + spoken[by_sense]
+    if not spoken[-1].endswith("ʔ") and card_word_final_stop(language_code, word, english):
+        spoken[-1] += "ʔ"
+    return {key: ".".join(spoken)}
+
+
+def stress_spelling(word: str, language_code: str, readings: dict[str, str] | None) -> str | None:
     """*word* in syllables with its stressed one in capitals ("sim-ba-HAN"), or ``None``.
 
     Read off the word's own reading (its IPA marks one syllable ``ˈ``) and laid
     over the language's written syllables, so the voice is told the syllable it
-    should stress in letters it can read (tunatale-h0q3.39). ``None`` for a
-    phrase, a single syllable, a reading with no stress or more than one, and
-    whenever the written and spoken syllables do not line up one to one: a
-    syllable named wrongly is worse than none. A reading with no stress takes the
-    one the card's *english* names in the language's dictionary (tunatale-p5ua:
-    dali is dáli or dalî, and quick is dalî). ``None`` also for a reading that ends in
-    a glottal stop on a next-to-last stress, whose reading is sent instead.
+    should stress in letters it can read (tunatale-h0q3.39). A card's reading
+    already carries the stress its English names (:func:`card_word_readings`).
+    ``None`` for a phrase, a single syllable, a reading with no stress or more
+    than one, and whenever the written and spoken syllables do not line up one to
+    one: a syllable named wrongly is worse than none. ``None`` also for a reading
+    that ends in a glottal stop on a next-to-last stress, whose reading is sent
+    instead.
     """
     if readings is None or len(readings) != 1:
         return None
     spoken = next(iter(readings.values())).split(".")
     stressed = [i for i, syllable in enumerate(spoken) if "ˈ" in syllable]
-    if not stressed and (by_sense := card_word_stress(language_code, word, english)) is not None:
-        stressed = [by_sense]
     written = [syllable.strip("-") for syllable in get_syllabifier(language_code)(word)]
     if len(spoken) < 2 or len(stressed) != 1 or len(written) != len(spoken) or not all(written):
         return None
     if spoken[-1].endswith("ʔ") and stressed[0] == len(spoken) - 2:
         # The reading ends in a glottal stop and the stress is the next-to-last
         # syllable, the voice's own default: the reading goes instead, because
-        # the prompt replaces it and the stop with it (tunatale-h0q3.10 B2, the
-        # owner's blind labels 2026-12-06: a stop on 9 of 18 such takes sent the
-        # reading, 3 of 18 sent the prompt). A stress elsewhere keeps the prompt,
-        # the lever measured for it (h0q3.39).
+        # the prompt replaces it and the stop with it (tunatale-h0q3.10 B2). The
+        # owner's blind labels, 2026-12-06, on the five words stressed
+        # next-to-last that got the prompt (anha, dinha, nako, namo, ugma): the
+        # stop came through on 6 of 15 takes sent the reading, 2 of 15 sent the
+        # prompt. A stress elsewhere keeps the prompt, the lever measured for it
+        # (h0q3.39), though that gives up a stop: unyâ, stressed last, kept it on
+        # 3 of 3 takes sent the reading and 1 of 3 sent the prompt, and its stress
+        # under the reading was not labelled.
         return None
     return "-".join(s.upper() if i == stressed[0] else s.lower() for i, s in enumerate(written))
 

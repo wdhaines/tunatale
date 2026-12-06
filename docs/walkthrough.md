@@ -495,16 +495,16 @@ print(textwrap.fill(', '.join(names), 100))
 ```
 
 ```output
-57 LanguageConfig fields:
+58 LanguageConfig fields:
 language, preprocessor_factory, deck_id, mint_deck_id, notetype_profiles, vocab_notetype, l2_scorer,
 lemmatizer_type, syllabifier_fn, morphology_profile, slow_word_fn, story_text_normalizer,
 definite_form_fn, lemma_plausible_fn, multiword_traps_fn, variant_separator, spelling_key_fn,
 variant_pairs_fn, spelling_pairs_fn, same_meaning_fn, dictionary_fields_fn, short_form_pairs_fn,
-dictionary_gloss_fn, parts_fn, card_word_stress_fn, chart_link_fn, chart_card_html_fn, prefix_fn,
-infinitive_marker, verb_headword_fn, gender_articles, noun_gender_fn, style_notes,
-function_words_path, numbers_path, spatial_path, pronouns_path, verb_chart_path, calendar_path,
-ui_catalog_path, breakdown_spans_fn, alignment, take_check, planner_example, wordfreq_lang,
-frequency_table_path, a1_morphology, lexicon_factory, phoneme_planner_factory,
+dictionary_gloss_fn, parts_fn, card_word_stress_fn, card_word_final_stop_fn, chart_link_fn,
+chart_card_html_fn, prefix_fn, infinitive_marker, verb_headword_fn, gender_articles, noun_gender_fn,
+style_notes, function_words_path, numbers_path, spatial_path, pronouns_path, verb_chart_path,
+calendar_path, ui_catalog_path, breakdown_spans_fn, alignment, take_check, planner_example,
+wordfreq_lang, frequency_table_path, a1_morphology, lexicon_factory, phoneme_planner_factory,
 ipa_read_in_voice_locale, ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines,
 ipa_for_card_words, phrase_match_exact_form, lemma_table_path, built_data
 ```
@@ -542,9 +542,9 @@ ceb Cebuano    locale=ceb-PH  lemmatizer=table  style=True
       preprocessor_factory, deck_id, mint_deck_id, notetype_profiles, vocab_notetype, syllabifier_fn,
       variant_separator, spelling_key_fn, variant_pairs_fn, spelling_pairs_fn, same_meaning_fn,
       dictionary_fields_fn, short_form_pairs_fn, dictionary_gloss_fn, parts_fn, card_word_stress_fn,
-      chart_link_fn, chart_card_html_fn, prefix_fn, function_words_path, numbers_path, spatial_path,
-      pronouns_path, verb_chart_path, calendar_path, ui_catalog_path, take_check,
-      frequency_table_path, a1_morphology, phoneme_planner_factory, ipa_for_drill_phrases,
+      card_word_final_stop_fn, chart_link_fn, chart_card_html_fn, prefix_fn, function_words_path,
+      numbers_path, spatial_path, pronouns_path, verb_chart_path, calendar_path, ui_catalog_path,
+      take_check, frequency_table_path, a1_morphology, phoneme_planner_factory, ipa_for_drill_phrases,
       ipa_for_enunciated_lines, ipa_for_natural_lines, ipa_for_card_words, lemma_table_path
 en  English    locale=en-US  lemmatizer=lowercase  style=False
       (none: gloss language only)

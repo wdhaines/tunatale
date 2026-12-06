@@ -1915,6 +1915,9 @@ class _Checker:
     def listen(self, audio: bytes, word: str, stress_spelling: str | None = None) -> list:
         return []
 
+    def hears_stress_on(self, voice: str) -> bool:
+        return True
+
     def doubled(self, audio: bytes, text: str) -> list:
         return self.doubles.get(audio, [])
 
