@@ -7,8 +7,8 @@
 	import type { CacheStorageLike } from '#lib/sw/audio-cache.js';
 	import { prefetchPrefStore } from '#lib/stores/prefetchPref.svelte.js';
 	import { lessonPlayerPref, pillsForSection } from '#lib/stores/lessonPlayerPref.svelte.js';
-	import { handsFreePref } from '#lib/stores/handsFreePref.svelte.js';
-	import type { HandsFreeMode } from '#lib/stores/handsFreePref.svelte.js';
+	import { HANDS_FREE_PASSES, handsFreePassesPref, handsFreePref } from '#lib/stores/handsFreePref.svelte.js';
+	import type { HandsFreeMode, HandsFreePass } from '#lib/stores/handsFreePref.svelte.js';
 	import { playerCollapsedPref } from '#lib/stores/playerCollapsedPref.svelte.js';
 	import type { EnglishMode } from '#lib/stores/lessonPlayerPref.svelte.js';
 	import { createPlaybackController } from '#lib/playback/playbackController.svelte.js';
@@ -335,6 +335,111 @@
 		applyHandsFreeMode(next);
 		handsFreePref.set(next);
 	}
+
+	// --- Which passes hands-free plays (tunatale-i3ds) ---
+	// Long-press the chip (or right-click / the ContextMenu key) opens a small
+	// popover of three checkboxes; a tap still cycles the mode. The press
+	// handling is Tooltip.svelte's: the same 450 ms, the click a long-press
+	// would fire is swallowed, and Android's long-press contextmenu with it.
+	const PASS_LABELS: Record<HandsFreePass, MessageKey> = {
+		natural: 'lessonPlayer.speed.natural',
+		enunciated: 'lessonPlayer.speed.enunciatedTitle',
+		english: 'lessonPlayer.english.label'
+	};
+	const LONG_PRESS_MS = 450;
+	const MOVE_CANCEL_PX = 10;
+	let passesOpen = $state(false);
+	let handsFreeChip: HTMLButtonElement | undefined = $state();
+	let passesPopover: HTMLElement | undefined = $state();
+	let hfPressTimer: ReturnType<typeof setTimeout> | null = null;
+	let hfLongPressed = false;
+	let hfPressX = 0;
+	let hfPressY = 0;
+
+	// The controller reads the set only when it advances, so a change never
+	// interrupts the pass that is playing.
+	$effect(() => {
+		ctrl.setSkippedPasses(handsFreePassesPref.skippedSections);
+	});
+
+	let handsFreeChipTitle = $derived(
+		t('lessonPlayer.handsFree.title') +
+			(handsFreePassesPref.anyOff
+				? '\n' +
+					t('lessonPlayer.handsFree.passesOff', {
+						passes: handsFreePassesPref.off.map((p) => t(PASS_LABELS[p])).join(', ')
+					})
+				: '')
+	);
+
+	function onHandsFreePressStart(e: PointerEvent) {
+		if (e.button !== 0) return;
+		hfPressX = e.clientX;
+		hfPressY = e.clientY;
+		hfLongPressed = false;
+		hfPressTimer = setTimeout(() => {
+			hfPressTimer = null;
+			hfLongPressed = true;
+			passesOpen = true;
+		}, LONG_PRESS_MS);
+	}
+
+	function onHandsFreePressEnd() {
+		if (hfPressTimer !== null) {
+			clearTimeout(hfPressTimer);
+			hfPressTimer = null;
+		}
+	}
+
+	function onHandsFreePressMove(e: PointerEvent) {
+		if (hfPressTimer === null) return;
+		if (Math.abs(e.clientX - hfPressX) + Math.abs(e.clientY - hfPressY) > MOVE_CANCEL_PX) {
+			onHandsFreePressEnd();
+		}
+	}
+
+	function onHandsFreeContextMenu(e: Event) {
+		e.preventDefault();
+		passesOpen = true;
+	}
+
+	function suppressClickAfterHandsFreeLongPress(e: MouseEvent) {
+		if (hfLongPressed) {
+			e.stopPropagation();
+			e.preventDefault();
+			hfLongPressed = false;
+		}
+	}
+
+	function closePasses() {
+		passesOpen = false;
+		handsFreeChip?.focus();
+	}
+
+	function onPassToggle(pass: HandsFreePass, e: Event) {
+		const box = e.currentTarget as HTMLInputElement;
+		// Refused only for the last pass on, whose box is disabled anyway.
+		if (!handsFreePassesPref.setOn(pass, box.checked)) box.checked = true;
+	}
+
+	$effect(() => {
+		if (!passesOpen) return;
+		passesPopover?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus();
+		function onKey(e: KeyboardEvent) {
+			if (e.key === 'Escape') closePasses();
+		}
+		function onOutside(e: PointerEvent) {
+			const target = e.target as Node;
+			if (passesPopover?.contains(target) || handsFreeChip?.contains(target)) return;
+			closePasses();
+		}
+		document.addEventListener('keydown', onKey);
+		document.addEventListener('pointerdown', onOutside);
+		return () => {
+			document.removeEventListener('keydown', onKey);
+			document.removeEventListener('pointerdown', onOutside);
+		};
+	});
 
 	function onPhaseClick(p: Phase) {
 		phase = p;
@@ -762,15 +867,53 @@
 			<button
 				class="hands-free-toggle"
 				aria-pressed={handsFreeMode !== 'off'}
-				title={t('lessonPlayer.handsFree.title')}
+				aria-haspopup="dialog"
+				aria-expanded={passesOpen}
+				title={handsFreeChipTitle}
+				bind:this={handsFreeChip}
 				onclick={onHandsFreeClick}
+				onclickcapture={suppressClickAfterHandsFreeLongPress}
+				onpointerdown={onHandsFreePressStart}
+				onpointerup={onHandsFreePressEnd}
+				onpointercancel={onHandsFreePressEnd}
+				onpointerleave={onHandsFreePressEnd}
+				onpointermove={onHandsFreePressMove}
+				oncontextmenu={onHandsFreeContextMenu}
 			>
+				{#if handsFreePassesPref.anyOff}
+					<span class="passes-dot" aria-hidden="true"></span>
+				{/if}
 				<span class="chip-label">
 					<svg viewBox="0 0 16 16" width="0.85em" height="0.85em" style="vertical-align:-1px"><path d="M8 1.5a5.5 5.5 0 0 0-5.5 5.5v3.5a1.5 1.5 0 0 0 1.5 1.5h1v-4h-2V7a5 5 0 0 1 10 0v2h-2v4h1a1.5 1.5 0 0 0 1.5-1.5V7A5.5 5.5 0 0 0 8 1.5z" fill="currentColor"/></svg>
 					{t('lessonPlayer.handsFree.label')}
 				</span>
 				<span class="chip-value">{t(HANDS_FREE_LABELS[handsFreeMode])}</span>
 			</button>
+			{#if passesOpen}
+				<div
+					class="hands-free-passes"
+					role="dialog"
+					aria-label={t('lessonPlayer.handsFree.passesTitle')}
+					bind:this={passesPopover}
+				>
+					<div class="passes-title">{t('lessonPlayer.handsFree.passesTitle')}</div>
+					{#each HANDS_FREE_PASSES as pass (pass)}
+						<label class="passes-row">
+							<input
+								type="checkbox"
+								checked={handsFreePassesPref.isOn(pass)}
+								disabled={handsFreePassesPref.onlyOneOn && handsFreePassesPref.isOn(pass)}
+								onchange={(e) => onPassToggle(pass, e)}
+							/>
+							{t(PASS_LABELS[pass])}
+						</label>
+					{/each}
+					<p class="passes-note">{t('lessonPlayer.handsFree.passesAlways')}</p>
+					{#if handsFreePassesPref.onlyOneOn}
+						<p class="passes-note">{t('lessonPlayer.handsFree.passesOneOn')}</p>
+					{/if}
+				</div>
+			{/if}
 		</div>
 	{/if}
 
@@ -961,6 +1104,60 @@
 		cursor: pointer;
 		transition: border-color 0.15s ease, background 0.15s ease;
 	}
+	.hands-free-toggle {
+		position: relative;
+	}
+	/* A pass is off (i3ds). A dot, not text: "Repeat · 2/3" truncated to
+	   "Repe…" at 360 px, the dot keeps the chip row on one line. */
+	.passes-dot {
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--color-primary);
+	}
+	.hands-free-passes {
+		position: absolute;
+		top: calc(100% + 4px);
+		right: 0;
+		z-index: 20;
+		min-width: 13rem;
+		max-width: calc(100vw - 1rem);
+		padding: 0.6rem 0.75rem;
+		background: var(--color-surface, var(--color-bg, #fff));
+		color: var(--color-text);
+		border: 1px solid var(--color-border, #ddd);
+		border-radius: 10px;
+		box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+		text-align: left;
+	}
+	.passes-title {
+		font-weight: 600;
+		margin-bottom: 0.2rem;
+	}
+	.passes-row {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		min-height: 40px;
+		cursor: pointer;
+	}
+	.passes-row input {
+		width: 1.15rem;
+		height: 1.15rem;
+		accent-color: var(--color-primary);
+	}
+	.passes-row:has(input:disabled) {
+		cursor: default;
+		opacity: 0.7;
+	}
+	.passes-note {
+		margin: 0.3rem 0 0;
+		font-size: 0.8rem;
+		color: var(--color-muted);
+	}
 	.hands-free-toggle .chip-label {
 		display: inline-flex;
 		align-items: center;
@@ -1032,6 +1229,7 @@
 	   every tap on Speed reflowed the header. Values must therefore fit the
 	   share, not the other way round; the ellipsis is a backstop, not a layout. */
 	.controls-row {
+		position: relative;
 		--chip-cols: 4;
 		--chip-gap: 0.4rem;
 		--setting-chip-flex: 0 1 calc((100% - (var(--chip-cols) - 1) * var(--chip-gap)) / var(--chip-cols));

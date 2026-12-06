@@ -1,3 +1,5 @@
+import type { SectionType } from "#lib/sectionTypes.js";
+
 import { createLocalPref } from "./localPref.svelte";
 
 // Hands-free mode, persisted so it survives the navigation BETWEEN lessons.
@@ -77,4 +79,60 @@ export const handsFreePref = {
       return false;
     }
   },
+};
+
+// Which passes hands-free plays (tunatale-i3ds, the owner's design 2026-12-05):
+// long-press the Hands-free chip. Per device, like the mode above. The key holds
+// the passes that are OFF, so a missing key — every device before this shipped —
+// means all three on. Key phrases and the affix drill are not choices: they
+// always play.
+export type HandsFreePass = "natural" | "enunciated" | "english";
+
+export const HANDS_FREE_PASSES: readonly HandsFreePass[] = ["natural", "enunciated", "english"];
+
+// The controller's track for each pass. Enunciated is the one slow_speed track
+// at every Speed level; English is the EN step, whichever variant plays there.
+const PASS_SECTION = {
+  natural: "natural_speed",
+  enunciated: "slow_speed",
+  english: "translated",
+} as const satisfies Record<HandsFreePass, SectionType>;
+
+const passesPref = createLocalPref<readonly HandsFreePass[]>("handsFreePassesOff", {
+  parse: (raw) => {
+    const off = HANDS_FREE_PASSES.filter((p) => (raw ?? "").split(",").includes(p));
+    // All three off would leave hands-free nothing to play: read it as the default.
+    return off.length === HANDS_FREE_PASSES.length ? [] : off;
+  },
+  serialize: (off) => off.join(","),
+});
+
+export const handsFreePassesPref = {
+  /** The passes turned off, in HANDS_FREE_PASSES order. */
+  get off(): readonly HandsFreePass[] {
+    return passesPref.value;
+  },
+  get anyOff(): boolean {
+    return passesPref.value.length > 0;
+  },
+  get onlyOneOn(): boolean {
+    return passesPref.value.length === HANDS_FREE_PASSES.length - 1;
+  },
+  /** What the playback controller steps over (setSkippedPasses). */
+  get skippedSections(): SectionType[] {
+    return passesPref.value.map((p) => PASS_SECTION[p]);
+  },
+  isOn(pass: HandsFreePass): boolean {
+    return !passesPref.value.includes(pass);
+  },
+  /** Returns false, changing nothing, when it would turn the last pass off. */
+  setOn(pass: HandsFreePass, on: boolean): boolean {
+    const off = new Set(passesPref.value);
+    if (on) off.delete(pass);
+    else off.add(pass);
+    if (off.size === HANDS_FREE_PASSES.length) return false;
+    passesPref.set(HANDS_FREE_PASSES.filter((p) => off.has(p)));
+    return true;
+  },
+  init: passesPref.init,
 };
