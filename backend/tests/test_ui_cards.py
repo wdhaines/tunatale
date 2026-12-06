@@ -1,0 +1,330 @@
+"""UI label cards: the catalog's missing words, brought in a few a day (tunatale-xqqz.4, part 2).
+
+Owner decisions 12-05 (findings-xqqz3-ui-label-cards-2026-12.md): card every word the phone
+shows (27 notes), move the 6 base-list words that wait deep in the queue up, "a few a day"
+(3, design-xqqz4 § the card half), spread by the 625 rule with opposite pairs on different
+days. Cards go through the ordinary creation path, tagged, in the shared new-card budget.
+"""
+
+from __future__ import annotations
+
+import itertools
+import json
+from datetime import UTC, date, datetime, timedelta
+
+from app.common.guid import compute_guid
+from app.languages import get_ui_cards_path, get_ui_catalog_path
+from app.models.srs_item import Direction, DirectionState, SRSState
+from app.models.syntactic_unit import SyntacticUnit
+from app.plugins.anki_sync.sync import AnkiSync
+from app.plugins.anki_sync.sync_writer import OfflineWriter
+from app.srs import base_list
+from app.srs.database import SRSDatabase
+from app.srs.ui_cards import PER_DAY, UI_SOURCE, UI_TAG, UiCard, load_ui_cards, release_ui_cards
+from app.srs.ui_switch import CardKey, label_gates
+from tests._helpers.anki_sync_create_new import FakeReader, _make_dual_collection_conn
+
+LANG = "ceb"
+DAY = date(2026, 12, 7)
+OPPOSITES = [{"lisod", "sayon"}, {"pangutana", "tubag"}, {"padayon", "palong"}]
+
+
+def _cards() -> list[UiCard]:
+    return load_ui_cards(get_ui_cards_path(LANG))
+
+
+def _days(cards: list[UiCard]) -> list[list[UiCard]]:
+    return [cards[i : i + PER_DAY] for i in range(0, len(cards), PER_DAY)]
+
+
+def _serve_order(day: list[UiCard]) -> list[UiCard]:
+    """The order a day's cards reach the learner: each lands ahead of the one before it.
+
+    Moves land at release, adds at the mint later in the same sync, so the adds come
+    first, newest first. TestReleasePhase pins this against a real collection.
+    """
+    adds = [c for c in day if c.planned == "new"]
+    moves = [c for c in day if c.planned == "queued"]
+    return adds[::-1] + moves[::-1]
+
+
+class TestUiCardsData:
+    def test_the_plan_is_27_new_notes_and_6_moves(self):
+        cards = _cards()
+        assert sum(c.planned == "new" for c in cards) == 27
+        assert sorted(c.text for c in cards if c.planned == "queued") == [
+            "lisod",
+            "paminaw",
+            "pangutana",
+            "sayon",
+            "tibuok",
+            "tubag",
+        ]
+        assert len({c.key for c in cards}) == len(cards)
+
+    def test_only_cebuano_registers_a_list(self):
+        assert get_ui_cards_path("no") is None
+        assert get_ui_cards_path("sl") is None
+
+    def test_no_day_serves_two_neighbours_of_one_category(self):
+        for day in _days(_cards()):
+            served = _serve_order(day)
+            assert all(a.category != b.category for a, b in itertools.pairwise(served)), [c.text for c in served]
+
+    def test_opposite_pairs_land_on_different_days(self):
+        for day in _days(_cards()):
+            texts = {c.text for c in day}
+            assert all(len(pair & texts) < 2 for pair in OPPOSITES), texts
+
+    def test_within_a_day_adds_come_before_moves(self):
+        for day in _days(_cards()):
+            kinds = [c.planned for c in day]
+            assert kinds == sorted(kinds, key=lambda k: k != "new"), kinds
+
+    def test_every_card_gates_a_label_that_stays(self):
+        catalog = json.loads(get_ui_catalog_path(LANG).read_text(encoding="utf-8"))
+        gates = {
+            gate
+            for key, entry in catalog["messages"].items()
+            if not key.startswith("listenPreview.")  # retiring with Mark as Listened (5i1p.16)
+            for gate in label_gates(entry)
+        }
+        for card in _cards():
+            assert CardKey(card.text.casefold(), card.disambig) in gates, card
+
+    def test_words_the_phone_never_shows_get_no_card(self):
+        texts = {c.text for c in _cards()}
+        assert not texts & {"patingog", "bahin", "laktaw"}
+
+
+# ── the release, TT side ──────────────────────────────────────────────────────
+
+THREE = [
+    UiCard("usab", "", "again", "adv", "new"),
+    UiCard("human", "finished, done", "finished, done", "adj", "new"),
+    UiCard("lisod", "", "difficult", "adj", "queued"),
+    UiCard("sa dili pa", "", "before", "phrase", "new"),
+    UiCard("basa", "read", "read", "verb", "new"),
+]
+
+
+def _db() -> SRSDatabase:
+    return SRSDatabase(":memory:")
+
+
+def _base_word(db: SRSDatabase, text: str, english: str, rank: int = 400) -> None:
+    base_list.mint_base_words(
+        db, [base_list.BaseWord(rank, "adj", english, text, "reviewed")], language_code=LANG, list_name="625"
+    )
+
+
+def _item(db: SRSDatabase, text: str, disambig: str = ""):
+    return db.get_collocation_by_guid(compute_guid(text, LANG, disambig))
+
+
+def _id(db: SRSDatabase, text: str, disambig: str = "") -> int:
+    return db.get_collocation_id_by_guid(compute_guid(text, LANG, disambig))
+
+
+class TestRelease:
+    def test_first_day_adds_three_new_cards_on_the_ordinary_path(self):
+        db = _db()
+        out = release_ui_cards(db, THREE[:2] + THREE[3:], language_code=LANG, today=DAY)
+        assert out.added == ["usab|", "human|finished, done", "sa dili pa|"]
+        for text, disambig in [("usab", ""), ("human", "finished, done"), ("sa dili pa", "")]:
+            item = _item(db, text, disambig)
+            assert item.syntactic_unit.source == UI_SOURCE
+            assert item.anki_note_id is None
+            assert {d: ds.state for d, ds in item.directions.items()} == {
+                Direction.RECOGNITION: SRSState.NEW,
+                Direction.PRODUCTION: SRSState.NEW,
+            }
+        assert _item(db, "basa", "read") is None  # the fourth waits for tomorrow
+
+    def test_the_switch_rule_finds_each_card_by_its_lemma_or_phrase(self):
+        db = _db()
+        _base_word(db, "basa", "wet")  # the deck's basà: never the Read toggle's card
+        release_ui_cards(db, THREE[3:], language_code=LANG, today=DAY)
+        found = db.ui_word_cards([("sa dili pa", ""), ("basa", "read"), ("basa", "")])
+        assert found[("sa dili pa", "")] == [_id(db, "sa dili pa")]
+        assert found[("basa", "read")] == [_id(db, "basa", "read")]
+        assert found[("basa", "")] == [_id(db, "basa")]
+
+    def test_a_sense_card_starts_with_its_understand_side_live(self):
+        """ocv3 suspends a second sense's recognition; that would keep Read English forever."""
+        db = _db()
+        _base_word(db, "basa", "wet")
+        release_ui_cards(db, [THREE[4]], language_code=LANG, today=DAY)
+        assert _item(db, "basa", "read").directions[Direction.RECOGNITION].state == SRSState.NEW
+
+    def test_three_a_day_then_three_the_next(self):
+        db = _db()
+        cards = [UiCard(f"w{i}", "", f"e{i}", "noun", "new") for i in range(7)]
+        assert len(release_ui_cards(db, cards, language_code=LANG, today=DAY).added) == 3
+        assert release_ui_cards(db, cards, language_code=LANG, today=DAY).added == []
+        assert release_ui_cards(db, cards, language_code=LANG, today=DAY + timedelta(days=1)).added == [
+            "w3|",
+            "w4|",
+            "w5|",
+        ]
+
+    def test_a_waiting_base_list_card_is_moved_and_leaves_the_list(self):
+        db = _db()
+        _base_word(db, "lisod", "difficult")
+        out = release_ui_cards(db, [THREE[2]], language_code=LANG, today=DAY)
+        item = _item(db, "lisod")
+        assert out.moved == [_id(db, "lisod")]
+        # The list's --position owns only its own cards: this one keeps the front.
+        assert item.syntactic_unit.source == UI_SOURCE
+        words = [base_list.BaseWord(400, "adj", "difficult", "lisod", "reviewed")]
+        assert list(base_list._waiting_slots(db, words, LANG)) == []
+
+    def test_a_move_spends_the_days_budget(self):
+        db = _db()
+        _base_word(db, "lisod", "difficult")
+        out = release_ui_cards(db, THREE, language_code=LANG, today=DAY)
+        assert out.added == ["usab|", "human|finished, done"]
+        assert len(out.moved) == 1
+
+    def test_a_card_already_studied_is_left_alone_and_costs_nothing(self):
+        db = _db()
+        _base_word(db, "lisod", "difficult")
+        db.update_direction_by_id(
+            _id(db, "lisod"),
+            Direction.RECOGNITION,
+            DirectionState(
+                direction=Direction.RECOGNITION, state=SRSState.REVIEW, due_at=datetime.now(UTC), stability=3.0, reps=4
+            ),
+        )
+        dry = release_ui_cards(db, [THREE[2]], language_code=LANG, today=DAY, dry_run=True)
+        assert dry.present == ["lisod|"]
+        assert db.ui_cards_released() == {}
+        out = release_ui_cards(db, [THREE[2], *THREE[:2], THREE[3]], language_code=LANG, today=DAY)
+        assert out.present == ["lisod|"]
+        assert out.moved == []
+        assert out.added == ["usab|", "human|finished, done", "sa dili pa|"]
+        assert _item(db, "lisod").syntactic_unit.source == base_list.SOURCE
+        # Recorded: tomorrow does not look at it again.
+        assert release_ui_cards(db, [THREE[2]], language_code=LANG, today=DAY + timedelta(days=1)).present == []
+
+    def test_a_waiting_card_from_elsewhere_moves_but_keeps_its_source(self):
+        db = _db()
+        db.add_collocation(
+            SyntacticUnit(text="usab", translation="again", word_count=1, difficulty=1, source="user"), LANG
+        )
+        out = release_ui_cards(db, [THREE[0]], language_code=LANG, today=DAY)
+        assert out.moved == [_id(db, "usab")]
+        assert _item(db, "usab").syntactic_unit.source == "user"
+
+    def test_a_dry_run_writes_nothing(self):
+        db = _db()
+        _base_word(db, "lisod", "difficult")
+        out = release_ui_cards(db, THREE, language_code=LANG, today=DAY, dry_run=True)
+        assert out.added == ["usab|", "human|finished, done"]
+        assert _item(db, "usab") is None
+        assert _item(db, "lisod").syntactic_unit.source == base_list.SOURCE
+        assert release_ui_cards(db, THREE, language_code=LANG, today=DAY).added == ["usab|", "human|finished, done"]
+
+
+# ── the release phase against a collection ────────────────────────────────────
+
+
+def _link_waiting_card(db: SRSDatabase, conn, text: str, nid: int, due: int) -> int:
+    """A base-list word minted long ago: its note and both cards wait deep in the new queue."""
+    _base_word(db, text, "difficult")
+    conn.execute(
+        "INSERT INTO notes (id, guid, mid, mod, usn, tags, flds, sfld, csum, flags, data) "
+        "VALUES (?, ?, 1000001, 0, 0, ' tunatale ', ?, ?, 0, 0, '')",
+        (nid, f"g-{text}", text, text),
+    )
+    for ord_ in (0, 1):
+        conn.execute(
+            "INSERT INTO cards (id, nid, did, ord, mod, usn, type, queue, due, ivl, factor, reps, lapses, left,"
+            " odue, odid, flags, data) VALUES (?, ?, 12345, ?, 0, 0, 0, 0, ?, 0, 0, 0, 0, 0, 0, 0, 0, '')",
+            (nid * 10 + ord_, nid, ord_, due + ord_),
+        )
+    conn.commit()
+    item = _item(db, text)
+    db.set_anki_ids(item.guid, nid, {Direction.RECOGNITION: nid * 10, Direction.PRODUCTION: nid * 10 + 1})
+    return nid * 10
+
+
+def _sync(db: SRSDatabase, conn) -> AnkiSync:
+    return AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code=LANG)
+
+
+class TestReleasePhase:
+    async def test_a_day_reaches_the_learner_in_the_planned_serve_order(self):
+        db = _db()
+        conn = _make_dual_collection_conn()
+        conn.execute("UPDATE col SET usn = 77")
+        # Other waiting cards: the front is below them all.
+        lisod_card = _link_waiting_card(db, conn, "lisod", 501, due=1_000_800)
+        _link_waiting_card(db, conn, "tubag", 502, due=5)
+        sync = _sync(db, conn)
+
+        day = [THREE[0], THREE[1], THREE[2]]  # add, add, move
+        report = sync.release_ui_cards(cards=day)
+        assert len(report.moved) == 1
+        await sync.sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
+
+        rows = conn.execute(
+            "SELECT n.sfld, c.due FROM cards c JOIN notes n ON n.id = c.nid WHERE c.ord = 0 AND c.type = 0 ORDER BY c.due"
+        ).fetchall()
+        served = [r["sfld"] for r in rows]
+        assert served[:4] == [c.text for c in _serve_order(day)] + ["tubag"]
+
+        moved = conn.execute("SELECT due, usn, mod FROM cards WHERE id = ?", (lisod_card,)).fetchone()
+        assert moved["usn"] == -1 and moved["mod"] > 0
+        assert conn.execute("SELECT usn FROM col").fetchone()[0] == 77  # never col.usn (Layer 61)
+        # The production sibling keeps its place: it waits on recognition anyway.
+        assert conn.execute("SELECT due FROM cards WHERE id = ?", (lisod_card + 1,)).fetchone()[0] == 1_000_801
+        # TT's mirror follows at once, so TT serves the same order before the next pull.
+        assert _item(db, "lisod").directions[Direction.RECOGNITION].anki_due == moved["due"]
+
+        tags = {r["sfld"]: r["tags"].split() for r in conn.execute("SELECT sfld, tags FROM notes")}
+        assert UI_TAG in tags["usab"] and UI_TAG in tags["human"]
+        assert UI_TAG not in tags["tubag"]
+
+    async def test_the_registered_list_is_read_when_none_is_given(self):
+        db = _db()
+        conn = _make_dual_collection_conn()
+        report = _sync(db, conn).release_ui_cards()
+        assert report.added == [c.key for c in _cards()[:PER_DAY]]
+
+    async def test_a_language_with_no_list_releases_nothing(self):
+        db = SRSDatabase(":memory:")
+        conn = _make_dual_collection_conn()
+        sync = AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="no")
+        report = sync.release_ui_cards()
+        assert report.added == report.moved == report.present == []
+
+    async def test_a_dry_run_moves_nothing_in_the_collection(self):
+        db = _db()
+        conn = _make_dual_collection_conn()
+        card = _link_waiting_card(db, conn, "lisod", 501, due=1_000_800)
+        before = conn.execute("SELECT due, usn, mod FROM cards WHERE id = ?", (card,)).fetchone()
+        col_mod = conn.execute("SELECT mod FROM col").fetchone()[0]
+        _sync(db, conn).release_ui_cards(cards=[THREE[2]], dry_run=True)
+        assert tuple(conn.execute("SELECT due, usn, mod FROM cards WHERE id = ?", (card,)).fetchone()) == tuple(before)
+        assert conn.execute("SELECT mod FROM col").fetchone()[0] == col_mod
+
+    async def test_a_card_not_yet_minted_is_left_to_the_mint(self):
+        """Moved in TT but with no Anki card yet: the mint puts it at the front anyway."""
+        db = _db()
+        conn = _make_dual_collection_conn()
+        _base_word(db, "lisod", "difficult")
+        col_mod = conn.execute("SELECT mod FROM col").fetchone()[0]
+        report = _sync(db, conn).release_ui_cards(cards=[THREE[2]])
+        assert report.moved == [_id(db, "lisod")]
+        assert conn.execute("SELECT mod FROM col").fetchone()[0] == col_mod
+
+    async def test_a_card_anki_already_introduced_is_not_repositioned(self):
+        """`due` is a position only on a new card; on any other it is a schedule."""
+        db = _db()
+        conn = _make_dual_collection_conn()
+        card = _link_waiting_card(db, conn, "lisod", 501, due=1_000_800)
+        conn.execute("UPDATE cards SET type = 2, queue = 2, due = 140 WHERE id = ?", (card,))
+        conn.commit()
+        _sync(db, conn).release_ui_cards(cards=[THREE[2]])
+        assert conn.execute("SELECT due FROM cards WHERE id = ?", (card,)).fetchone()[0] == 140

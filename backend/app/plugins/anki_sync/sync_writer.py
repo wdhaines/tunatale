@@ -244,6 +244,22 @@ class OfflineWriter:
             )
         return nxt
 
+    def move_new_card_to_front(self, card_id: int) -> int | None:
+        """Give a still-new card the next FRONT position; return it, or ``None`` if the card is not new.
+
+        ``due`` is a queue position only on a new card (type 0); on any other it is a
+        schedule, and writing a position there would corrupt it. Dirty row, ``col.mod``
+        only (Layer 61). Used by the UI-cards release (tunatale-xqqz.4).
+        """
+        row = self._conn.execute("SELECT type FROM cards WHERE id = ?", (card_id,)).fetchone()
+        if row is None or row[0] != 0:
+            return None
+        due = self._next_front_position()
+        ts = int(_time.time())
+        self._conn.execute("UPDATE cards SET due = ?, mod = ?, usn = -1 WHERE id = ?", (due, ts, card_id))
+        self._bump_col(ts)
+        return due
+
     def _bump_col(self, ts: int) -> None:
         # Bump col.mod (so Anki sees the collection changed) but DO NOT touch col.usn.
         # col.usn is the sync ANCHOR — the server's last USN — not a per-row dirty flag.

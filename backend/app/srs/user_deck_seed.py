@@ -61,6 +61,7 @@ CLEAR_TABLES = frozenset(
         "sentence_card_marks",
         "audio_reports",  # the owner's labels on their own takes; a new learner starts with none
         "ui_word_latch",  # which words reached the UI switch line; a new learner has studied none
+        "ui_card_release",  # the UI cards' daily release; a new learner's starts from its first day
         "lesson_reviews",
         "pending_listen_grades",
         "review_sessions",
