@@ -19,7 +19,7 @@ from app.storage.db_backup import snapshot_before_migration
 
 _logger = logging.getLogger(__name__)
 
-CURRENT_VERSION = 55
+CURRENT_VERSION = 56
 
 
 class SchemaTooNewError(RuntimeError):
@@ -1617,6 +1617,24 @@ def migrate_v54_to_v55(conn: sqlite3.Connection) -> None:
     _set_version(conn, 55)
 
 
+def migrate_v55_to_v56(conn: sqlite3.Connection) -> None:
+    """Add ``ui_card_release``: which UI-label cards the daily step has brought in (tunatale-xqqz.4).
+
+    The words the UI labels need come in a few a day (owner, 2026-12-05: "a few a
+    day"), so the release phase must know which it has handled and how many it
+    handled today. One row per list entry (``card_key`` = ``text|disambig_key``):
+    ``released_on`` is the study day, ``action`` is ``added`` or ``moved`` (both
+    spend the day's budget) or ``present`` (the card was already studied, so nothing
+    was done and nothing spent). TT-only: never synced.
+    """
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS ui_card_release ("
+        "card_key TEXT PRIMARY KEY, released_on TEXT NOT NULL, "
+        "action TEXT NOT NULL CHECK (action IN ('added', 'moved', 'present')))"
+    )
+    _set_version(conn, 56)
+
+
 def migrate_v43_to_v44(conn: sqlite3.Connection) -> None:
     """Record that a word's image search came back empty (``image_unavailable_at``).
 
@@ -1702,6 +1720,7 @@ _MIGRATIONS = {
     52: migrate_v52_to_v53,
     53: migrate_v53_to_v54,
     54: migrate_v54_to_v55,
+    55: migrate_v55_to_v56,
 }
 
 

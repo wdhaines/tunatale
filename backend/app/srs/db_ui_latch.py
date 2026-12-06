@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from app.models.srs_item import SRSState
 from app.srs.db_base import _DIR_COLUMNS, direction_state_from_row
 from app.srs.mastery import direction_band
+from app.srs.ui_cards import UI_SOURCE
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -84,3 +85,37 @@ class DbUiLatchMixin:
             latched = {int(r[0]) for r in conn.execute("SELECT collocation_id FROM ui_word_latch").fetchall()}
             self._commit(conn)
         return {i for i in ids if i in live or i in latched}
+
+    # ── ui_card_release: the daily step that brings in the labels' cards ──────
+
+    def ui_cards_released(self) -> dict[str, tuple[str, str]]:
+        """``card_key -> (released_on, action)`` for every list entry the release phase has handled."""
+        with self._get_conn() as conn:
+            rows = conn.execute("SELECT card_key, released_on, action FROM ui_card_release").fetchall()
+        return {r["card_key"]: (r["released_on"], r["action"]) for r in rows}
+
+    def record_ui_release(
+        self, card_key: str, released_on: str, action: str, *, moved_id: int | None = None, leaves: str = ""
+    ) -> None:
+        """Record one handled entry; a move whose card came from the list *leaves* takes it out of that list.
+
+        Its source becomes ``ui-label``, so the list's ``--position`` (which owns only
+        its own cards, base_list module doc) no longer sends it back to its slot. A
+        card from anywhere else keeps its source.
+        """
+        with self._get_conn() as conn:
+            conn.execute(
+                "INSERT INTO ui_card_release (card_key, released_on, action) VALUES (?, ?, ?)",
+                (card_key, released_on, action),
+            )
+            if moved_id is not None:
+                conn.execute(
+                    "UPDATE collocations SET source = ? WHERE id = ? AND source = ?", (UI_SOURCE, moved_id, leaves)
+                )
+            self._commit(conn)
+
+    def mirror_anki_due(self, anki_card_id: int, due: int) -> None:
+        """Point TT's ``anki_due`` mirror at a position just written to the collection (as ``mirror_positions_to_tt``)."""
+        with self._get_conn() as conn:
+            conn.execute("UPDATE collocation_directions SET anki_due = ? WHERE anki_card_id = ?", (due, anki_card_id))
+            self._commit(conn)

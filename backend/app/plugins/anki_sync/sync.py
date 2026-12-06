@@ -370,6 +370,11 @@ async def run_full_sync(
     with _phase(timings, "orphans"):
         sync.detect_and_reset_orphans()
 
+    # Today's few UI-label cards (tunatale-xqqz.4): BEFORE the mint, so a word it
+    # adds is minted at the front in this same sync. Honours dry_run.
+    with _phase(timings, "ui_cards"):
+        sync.release_ui_cards(dry_run=dry_run)
+
     with _phase(timings, "create_new"):
         create_report = await sync.sync_create_new(
             # Minting may target a subdeck of the deck every other phase reads

@@ -429,6 +429,10 @@ class LanguageConfig:
     # language registers none: every label stays English. See ``app.api.ui_catalog``
     # and design-xqqz2-ui-catalogs-2026-12.md (tunatale-xqqz.2).
     ui_catalog_path: Path | None = None
+    # Path to the TSV of words the UI labels need as cards, in release order, or
+    # ``None``: the sync's release phase adds nothing. See ``app.srs.ui_cards``
+    # (tunatale-xqqz.4).
+    ui_cards_path: Path | None = None
     # Breakdown variant that also reports which syllables of which word each
     # chunk is, so the renderer can cut it out of one whole-word render instead
     # of synthesizing the fragment alone. ``None`` (every language but Norwegian)
@@ -1205,6 +1209,11 @@ def get_ui_catalog_path(code: str) -> Path | None:
     catalog and every label stays English.
     """
     return _facet(code, "ui_catalog_path", None)
+
+
+def get_ui_cards_path(code: str) -> Path | None:
+    """Return the path to the per-language UI-cards TSV, or ``None`` when the language registers none."""
+    return _facet(code, "ui_cards_path", None)
 
 
 def get_wordfreq_lang(code: str) -> str | None:

@@ -33,6 +33,7 @@ from app.languages import (
     cloze_answer_spelling,
     dictionary_note_fields,
     get_tts_voice,
+    get_ui_cards_path,
     get_vocab_notetype,
 )
 from app.llm.cloze_quality import UNJUDGED, carries_a_blank
@@ -80,6 +81,7 @@ from app.srs.lesson_cards import COURSE_SOURCE
 from app.srs.note_assembly import NO_ANSWER_TAKE, drill_note_parts, line_note_parts
 from app.srs.sentence_card import is_sentence_key, sentence_card
 from app.srs.sentence_note import PICTURE_MEDIA, cloze_numbers_in, cloze_ords
+from app.srs.ui_cards import UI_SOURCE, UI_TAG, UiCard, UiRelease, load_ui_cards, release_ui_cards
 
 # Logger name pinned to "app.anki.sync": BURY_TRACE assertions in
 # tests/test_anki_sync_pull.py (caplog.at_level(..., logger="app.anki.sync"))
@@ -2336,6 +2338,38 @@ class AnkiSync:
         _log.info("DRILL_ROTATION notes=%d dry_run=%s", rotated, dry_run)
         return rotated
 
+    def release_ui_cards(self, *, cards: list[UiCard] | None = None, dry_run: bool = False) -> UiRelease:
+        """Bring in today's few UI-label cards (tunatale-xqqz.4); a phase of its own, BEFORE the mint.
+
+        ``app.srs.ui_cards.release_ui_cards`` decides and writes TT's side: a word with
+        no card becomes a NEW row, which ``sync_create_new`` then mints at the front in
+        this same sync. A moved card's Understand side is written to the front here,
+        while it is still new in the collection (``due`` is a position only on a new
+        card), and TT's ``anki_due`` mirror follows at once. Its production sibling
+        keeps its place: it waits on recognition anyway (Layer 65). *cards* defaults
+        to the language's registered list; a language with none releases nothing.
+        """
+        if cards is None:
+            path = get_ui_cards_path(self._language_code)
+            cards = load_ui_cards(path) if path is not None else []
+        release = release_ui_cards(
+            self._db, cards, language_code=self._language_code, today=anki_today(), dry_run=dry_run
+        )
+        if dry_run:
+            return release
+        for collocation_id in release.moved:
+            _, item, _ = self._db.get_collocation_by_id(collocation_id)
+            card_id = item.directions[Direction.RECOGNITION].anki_card_id
+            if card_id is None:
+                continue  # not minted yet: the mint puts it at the front anyway
+            due = self._writer.move_new_card_to_front(card_id)
+            if due is not None:
+                self._db.mirror_anki_due(card_id, due)
+        _log.warning(
+            "UI_CARDS added=%d moved=%d present=%d", len(release.added), len(release.moved), len(release.present)
+        )
+        return release
+
     async def sync_create_new(
         self,
         *,
@@ -2708,7 +2742,7 @@ class AnkiSync:
                     deck_name,
                     model_name,
                     fields,
-                    ["tunatale"],
+                    ["tunatale", UI_TAG] if item.syntactic_unit.source == UI_SOURCE else ["tunatale"],
                     language_code=self._language_code,
                     course=item.syntactic_unit.source == COURSE_SOURCE,
                 )

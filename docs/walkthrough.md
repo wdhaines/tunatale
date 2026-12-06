@@ -169,6 +169,7 @@ The Sync button (`POST /api/anki/peer-sync`) brackets one reconcile between two 
 
 - **Pull leg.** Brings down what the learner did on their phone and desktop.
 - **Reconcile.** `run_full_sync` runs the one sequence of phases, in order:
+  - bring in today's few UI-label cards, the words a language's labels need before they can switch to it (Cebuano; 3 a study day, `app/srs/ui_cards.py`);
   - mint TT-created cards into the language's deck;
   - push TT's grades as revlog rows;
   - pull Anki's scheduling verbatim;
@@ -495,7 +496,7 @@ print(textwrap.fill(', '.join(names), 100))
 ```
 
 ```output
-57 LanguageConfig fields:
+58 LanguageConfig fields:
 language, preprocessor_factory, deck_id, mint_deck_id, notetype_profiles, vocab_notetype, l2_scorer,
 lemmatizer_type, syllabifier_fn, morphology_profile, slow_word_fn, story_text_normalizer,
 definite_form_fn, lemma_plausible_fn, multiword_traps_fn, variant_separator, spelling_key_fn,
@@ -503,8 +504,8 @@ variant_pairs_fn, spelling_pairs_fn, same_meaning_fn, dictionary_fields_fn, shor
 dictionary_gloss_fn, parts_fn, card_word_stress_fn, chart_link_fn, chart_card_html_fn, prefix_fn,
 infinitive_marker, verb_headword_fn, gender_articles, noun_gender_fn, style_notes,
 function_words_path, numbers_path, spatial_path, pronouns_path, verb_chart_path, calendar_path,
-ui_catalog_path, breakdown_spans_fn, alignment, take_check, planner_example, wordfreq_lang,
-frequency_table_path, a1_morphology, lexicon_factory, phoneme_planner_factory,
+ui_catalog_path, ui_cards_path, breakdown_spans_fn, alignment, take_check, planner_example,
+wordfreq_lang, frequency_table_path, a1_morphology, lexicon_factory, phoneme_planner_factory,
 ipa_read_in_voice_locale, ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines,
 ipa_for_card_words, phrase_match_exact_form, lemma_table_path, built_data
 ```
@@ -543,7 +544,7 @@ ceb Cebuano    locale=ceb-PH  lemmatizer=table  style=True
       variant_separator, spelling_key_fn, variant_pairs_fn, spelling_pairs_fn, same_meaning_fn,
       dictionary_fields_fn, short_form_pairs_fn, dictionary_gloss_fn, parts_fn, card_word_stress_fn,
       chart_link_fn, chart_card_html_fn, prefix_fn, function_words_path, numbers_path, spatial_path,
-      pronouns_path, verb_chart_path, calendar_path, ui_catalog_path, take_check,
+      pronouns_path, verb_chart_path, calendar_path, ui_catalog_path, ui_cards_path, take_check,
       frequency_table_path, a1_morphology, phoneme_planner_factory, ipa_for_drill_phrases,
       ipa_for_enunciated_lines, ipa_for_natural_lines, ipa_for_card_words, lemma_table_path
 en  English    locale=en-US  lemmatizer=lowercase  style=False
@@ -2930,7 +2931,7 @@ with SRSDatabase(':memory:') as db:
 
 ```output
 MRO: SRSDatabase > DbCollocationsMixin > DbDirectionsMixin > DbQueueMixin > DbCountsMixin > DbRevlogMixin > DbSyncMixin > DbMediaMixin > DbKvCacheMixin > DbHistogramMixin > DbLemmaCacheMixin > DbListensMixin > DbPendingGradesMixin > DbReviewsMixin > DbIgnoredLemmasMixin > DbSentenceMarksMixin > DbAudioReportsMixin > DbSyncConflictsMixin > DbUiLatchMixin > SRSDatabaseBase
-tables: anki_state_cache, audio_reports, cloze_sentence_cache, collocation_directions, collocation_tags, collocations, ignored_lemmas, image_query_cache, lemma_analysis_cache, lesson_listens, lesson_reviews, media, pending_listen_grades, sentence_card_marks, sync_conflicts, tt_revlog, ui_word_latch, violations
+tables: anki_state_cache, audio_reports, cloze_sentence_cache, collocation_directions, collocation_tags, collocations, ignored_lemmas, image_query_cache, lemma_analysis_cache, lesson_listens, lesson_reviews, media, pending_listen_grades, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
 ```
 
 The package boundary matters more than the mixin split. `app/srs/anki_mirror/__init__.py` states it outright: if the "mirror Anki" strategy were ever dropped, that package and the `test_parity_*` goldens would go together. Each of its modules has exactly one import path (`app.srs.anki_mirror.<name>`); the older `app.srs.*` aliases were deleted so a second path cannot grow back unnoticed.
@@ -3380,7 +3381,7 @@ for n in range(43, 50):
 ```
 
 ```output
-22:CURRENT_VERSION = 55
+22:CURRENT_VERSION = 56
 migrate_v43_to_v44: Record that a word's image search came back empty (``image_unavailable_at``).
 migrate_v44_to_v45: LLM-written cloze sentences, cached per word (``cloze_sentence_cache``).
 migrate_v45_to_v46: Delete media rows whose collocation no longer exists.
@@ -3526,27 +3527,28 @@ sed -n '/^async def run_full_sync/,/^class NoMintNotetypeError/p' backend/app/pl
      2	guid_collisions
      3	recognition_only
      4	orphans
-     5	create_new
-     6	push
-     7	pull
-     8	rotate_drills
-     9	promote
-    10	refresh_col_crt
-    11	refresh_daily_new_cap
-    12	refresh_daily_review_cap
-    13	refresh_desired_retention
-    14	refresh_fsrs_params
-    15	watch_fsrs_preset
-    16	refresh_fsrs_short_term_flag
-    17	refresh_maximum_review_interval
-    18	refresh_review_settings
-    19	refresh_learning_steps
-    20	refresh_load_balancer_enabled
-    21	refresh_new_cards_ignore_review_limit
-    22	refresh_easy_days
-    23	warn_if_multi_deck_preset
-    24	media_refresh
-    25	soak_log
+     5	ui_cards
+     6	create_new
+     7	push
+     8	pull
+     9	rotate_drills
+    10	promote
+    11	refresh_col_crt
+    12	refresh_daily_new_cap
+    13	refresh_daily_review_cap
+    14	refresh_desired_retention
+    15	refresh_fsrs_params
+    16	watch_fsrs_preset
+    17	refresh_fsrs_short_term_flag
+    18	refresh_maximum_review_interval
+    19	refresh_review_settings
+    20	refresh_learning_steps
+    21	refresh_load_balancer_enabled
+    22	refresh_new_cards_ignore_review_limit
+    23	refresh_easy_days
+    24	warn_if_multi_deck_preset
+    25	media_refresh
+    26	soak_log
 ```
 
 Reading it as a story:
@@ -3981,7 +3983,7 @@ print('RESET   :', ', '.join(sorted(u.TRANSFORM_TABLES)))
 ```
 
 ```output
-CLEARED : audio_files, audio_reports, curricula, lesson_listens, lesson_reviews, lessons, pending_listen_grades, review_sessions, sentence_card_marks, sync_conflicts, tt_revlog, ui_word_latch, violations
+CLEARED : audio_files, audio_reports, curricula, lesson_listens, lesson_reviews, lessons, pending_listen_grades, review_sessions, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
 KEPT    : cloze_sentence_cache, collocation_tags, ignored_lemmas, image_query_cache, lemma_analysis_cache, media, sqlite_sequence
 RESET   : anki_state_cache, collocation_directions, collocations
 ```

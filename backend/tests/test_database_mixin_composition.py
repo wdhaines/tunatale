@@ -156,4 +156,4 @@ def test_public_method_count_pinned() -> None:
     #  5i1p.13)
     # +get_audio_filenames (the Cards list's audio_url, which "Sounds wrong?" needs — d4h5)
     # +ui_word_cards, +ui_counted_cards (which UI labels switch, and the latch — xqqz.4)
-    assert count == 177
+    assert count == 180

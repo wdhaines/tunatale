@@ -1,0 +1,44 @@
+# The words the UI labels need as cards, in release order (tunatale-xqqz.4, part 2).
+# Released 3 per study day by the sync's release phase (app/srs/ui_cards.py). A word with no
+# card is added at the front of the new queue; a word whose Understand card still waits there
+# (the base list's lisod, sayon, ...) is moved to the front; any other card is left as it is.
+# Source: findings-xqqz3-ui-label-cards-2026-12 (27 notes and 6 moves; no patingog, laktaw, bahin).
+# Glosses: the catalog's Wolff citation for the label's sense (ui_catalog.json), shortened.
+# Order (owner 12-05, "don't clump them per 625 guidance"): by corpus frequency, then in days
+# of 3 with no two neighbours of one category in a day's serve order and the opposite pairs
+# (Lisod/Sayon, Pangutana/Tubag, Ipadayon/Palonga) on different days. Within a day the adds
+# come before the moves; `planned` is what the 12-05 deck held. tests/test_ui_cards.py holds both.
+text	disambig_key	english	category	planned
+usab		again	adv	new
+human	finished, done	finished, done	adj	new
+dugang		add	verb	new
+padayon		continue	verb	new
+tibuok		whole	adj	queued
+tubag		answer	noun	queued
+panimalay		home	noun	new
+lahi		different	adj	new
+lisod		difficult	adj	queued
+pulong		word	noun	new
+basa	read	read	verb	new
+sayon		easy	adj	queued
+ulahi		last	adj	new
+pangutana		question	noun	queued
+paminaw		listen	verb	queued
+subli		repeat	verb	new
+natural		natural, normal	adj	new
+grado		grade, rating	noun	new
+detalye		details	noun	new
+palong		turn off	verb	new
+tulin		speed	noun	new
+sigurado		sure	adj	new
+papas		erase	verb	new
+tudling		sentence	noun	new
+sumbanan		pattern, model	noun	new
+bansay		practice	verb	new
+kard		card	noun	new
+pasagad		ignore	verb	new
+liksiyon		lesson	noun	new
+sa dili pa		before	phrase	new
+kahulogan		meaning	noun	new
+pakita		show	verb	new
+dayalog		dialogue	noun	new
