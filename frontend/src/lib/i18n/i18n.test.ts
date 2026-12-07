@@ -14,6 +14,8 @@ import {
 } from "./i18n.svelte";
 
 const CANCEL = "transcript.cancel" as MessageKey;
+// A tool-screen key: no catalog carries it, so it is English under any switch (owner 2026-12-03).
+const SYNCING = "syncButton.syncing" as MessageKey;
 const HOLDS_DAYS = "masteryBands.holdsDays" as MessageKey;
 const HOLDS_MONTHS = "masteryBands.holdsMonths" as MessageKey;
 
@@ -156,7 +158,7 @@ describe("per-key switching (xqqz.2)", () => {
     setLocale("ceb");
     setSwitched("all");
     expect(t("grade.hard")).toBe("Lisod");
-    expect(t(CANCEL)).toBe("Cancel");
+    expect(t(SYNCING)).toBe("Syncing…");
   });
 
   it("xqqz.9 F5: a locale change drops the old language's switched set", () => {

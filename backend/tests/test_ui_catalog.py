@@ -28,9 +28,11 @@ PLUGINS = Path(__file__).resolve().parents[1] / "app" / "plugins" / "languages"
 # § 1: the lexical sources each language may cite. Cebuano cites Wolff's
 # dictionary only (grammar references for an inflected form go in form_note);
 # Norwegian and Slovene cite Anki's own translations, MediaWiki or a dictionary,
-# each with a `ref`.
+# each with a `ref`. Cebuano also takes "draft" (owner 2026-12-07, tunatale-xqqz.8: "We need a way
+# to get everything into Cebuano"): an Opus-drafted word no source backs, flagged as such, in an
+# entry marked `drafted`.
 ALLOWED_SOURCES = {
-    "ceb": {"wolff"},
+    "ceb": {"wolff", "draft"},
     "no": {"anki", "mediawiki", "dictionary"},
     "sl": {"anki", "mediawiki", "dictionary"},
 }
@@ -64,6 +66,11 @@ def source_errors(code: str, catalog: dict) -> list[str]:
                 errors.append(f"C5 {key}: a {word['source']} citation needs a ref")
             if not re.search(rf"(?<![\w-]){re.escape(word['form'].lower())}(?![\w-])", joined):
                 errors.append(f"C5 {key}: form {word['form']!r} not in text")
+            if word.get("source") == "draft":
+                if not entry.get("drafted"):
+                    errors.append(f"C5 {key}: a draft word in an entry not marked drafted")
+                if not word.get("lemma") or word.get("lemma_from") not in {"table", "surface", "root"}:
+                    errors.append(f"C5 {key}: draft word {word['form']!r} needs a lemma and lemma_from")
     return errors
 
 
@@ -80,6 +87,8 @@ def wolff_errors(catalog: dict, lexicon) -> list[str]:
     errors: list[str] = []
     for key, entry in catalog["messages"].items():
         for word in entry["words"]:
+            if word.get("source") == "draft":
+                continue
             recs = by_id.get(word["entry"])
             if not recs:
                 errors.append(f"C6 {key}: entry {word['entry']!r} not in the lexicon")
@@ -144,11 +153,14 @@ class TestCitations:
         Less the 12 listenPreview.* keys and review.backToLesson, which retired with
         Mark as Listened (tunatale-5i1p.16): 77 keys, 127 words. The fourth pass (tunatale-xqqz.8,
         2026-12-07, add_pass4.py in the tools folder) adds 23 short daily-screen labels: 100 keys, 180 words.
+        The fifth (owner 2026-12-07, "everything into Cebuano") drafts 359 of the other 364 (four read the same as English; one is a counter),
+        flagged `drafted`: 459 keys, 1564 words; a drafted word Wolff backs is cited, the rest are source "draft".
         """
         cat = _load("ceb")
         assert cat["locale"] == "ceb"
-        assert len(cat["messages"]) == 100
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 180
+        assert len(cat["messages"]) == 459
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1564
+        assert sum(bool(e.get("drafted")) for e in cat["messages"].values()) == 359
 
     def test_the_norwegian_catalog_is_the_reviewed_draft(self):
         """Measured 2026-12-05: the xhigh first pass (tunatale-xqqz.6) carries 145 keys and 232 cited words;
@@ -193,14 +205,14 @@ class TestCardLemmas:
     def test_a_short_pronoun_keys_on_its_own_card(self):
         """The deck carries ko 'I' and ka 'you (one person)' as cards of their own, and the
         reader resolves the short forms to them, so the catalog keys ko and ka, not ako and ikaw."""
-        short = [w for w in self._words() if w["entry"] in ("aku", "ikaw") and w["form"].lower() in ("ko", "ka")]
+        short = [w for w in self._words() if w.get("entry") in ("aku", "ikaw") and w["form"].lower() in ("ko", "ka")]
         assert short, "no short pronoun found: the filter is wrong"
         assert [w["lemma"] for w in short if w["lemma"] != w["form"].lower()] == []
 
     def test_a_pa_form_keys_on_its_own_card(self):
         """A pa- form is a card of its own in the deck (pakaon 'feed' beside kaon 'eat'), as
         Ipakita (pakita) and Ipadayon (padayon) were: Patingog is patingog, not tingog 'sound, voice'."""
-        pa_forms = [w for w in self._words() if w["label"] == "pa-"]
+        pa_forms = [w for w in self._words() if w.get("label") == "pa-"]
         assert len({w["form"] for w in pa_forms}) >= 3, "the pa- forms went missing: the filter is wrong"
         assert [w["lemma"] for w in pa_forms if not w["lemma"].startswith("pa")] == []
 
@@ -245,6 +257,21 @@ class TestCitationChecksDiscriminate:
         cat = self._ceb()
         cat["messages"]["grade.again"]["words"][0]["source"] = "llm"
         assert source_errors("ceb", cat) == ["C5 grade.again: source 'llm' not allowed for ceb"]
+
+    def test_c5_refuses_a_draft_word_in_an_entry_not_marked_drafted(self):
+        cat = self._ceb()
+        del cat["messages"]["cards.edit"]["drafted"]
+        assert source_errors("ceb", cat) == ["C5 cards.edit: a draft word in an entry not marked drafted"]
+
+    def test_c5_wants_a_draft_word_keyed(self):
+        cat = self._ceb()
+        del cat["messages"]["cards.edit"]["words"][0]["lemma_from"]
+        assert source_errors("ceb", cat) == ["C5 cards.edit: draft word 'Usba' needs a lemma and lemma_from"]
+
+    def test_c5_refuses_a_draft_word_outside_cebuano(self):
+        cat = copy.deepcopy(_load("no"))
+        cat["messages"]["grade.again"]["words"][0]["source"] = "draft"
+        assert "C5 grade.again: source 'draft' not allowed for no" in source_errors("no", cat)
 
     def test_c5_refuses_a_form_missing_from_the_text(self):
         cat = self._ceb()
