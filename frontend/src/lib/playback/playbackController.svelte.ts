@@ -271,6 +271,8 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   let rate = $state(1);
   let enunciationRate = 1;
   let handsFree = $state(false);
+  // The recording selectTrack last loaded. Plain: read only by the next selectTrack.
+  let activeAudioId: string | null = null;
   // The take_role track selectTrack resolves to (setRoleTrack). Plain: it is
   // read only when a track is selected.
   let roleTrack: { role: string | null; englishCue: boolean } = { role: null, englishCue: false };
@@ -865,9 +867,15 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     // fromStart bypasses both: advancing a hands-free pass must start at the
     // BEGINNING of the next track (at `ended` the current cue is the last
     // line, so position-preservation would land at the END of the next pass).
+    // An implicit "drill" ref is an item number in ONE recording: the affix
+    // drill and each take-a-role track count their items from 0, so carrying
+    // one into another track lands mid-track on an unrelated item (review of
+    // PR #520, R1). It is kept only when the same recording is reselected.
     let prevRef: CueRef | null = null;
     if (!fromStart) {
-      prevRef = seekRef ?? currentCue?.ref ?? null;
+      const implicit = currentCue?.ref ?? null;
+      const sameRecording = section.audio_id === activeAudioId;
+      prevRef = seekRef ?? (implicit?.kind === "drill" && !sameRecording ? null : implicit);
     }
 
     // Guard: prevent the browser's pause/emptied events from clobbering resume.
@@ -883,6 +891,7 @@ export function createPlaybackController(deps: Deps): PlaybackController {
 
     // Swap the audio source.
     audioEl.src = sectionUrlFn(section.audio_id);
+    activeAudioId = section.audio_id;
 
     // Swap the active cue list + rebuild derived state.
     const newCues = section.cues ?? null;

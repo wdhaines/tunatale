@@ -84,7 +84,7 @@ export const handsFreePref = {
 // Which passes hands-free plays (tunatale-i3ds, the owner's design 2026-12-05):
 // long-press the Hands-free chip. Per device, like the mode above. The key holds
 // the passes that are OFF, so a missing key — every device before this shipped —
-// means all three on. Key phrases and the affix drill are not choices: they
+// means every pass on. Key phrases and the affix drill are not choices: they
 // always play.
 // "role" is take-a-role, the last pass of a dialogue lesson (owner, 2026-12-06:
 // "after the English pass", and skippable like the others; tunatale-h0q3.88).
@@ -115,32 +115,54 @@ const passesPref = createLocalPref<readonly HandsFreePass[]>("handsFreePassesOff
   serialize: (off) => off.join(","),
 });
 
-export const handsFreePassesPref = {
-  /** The passes turned off, in HANDS_FREE_PASSES order. */
-  get off(): readonly HandsFreePass[] {
-    return passesPref.value;
-  },
-  get anyOff(): boolean {
-    return passesPref.value.length > 0;
-  },
-  get onlyOneOn(): boolean {
-    return passesPref.value.length === HANDS_FREE_PASSES.length - 1;
-  },
+/** The passes a lesson offers: the dialogue's three, and take-a-role where the lesson has it. */
+export function lessonPasses(hasRole: boolean): readonly HandsFreePass[] {
+  return hasRole ? HANDS_FREE_PASSES : HANDS_FREE_PASSES.filter((p) => p !== "role");
+}
+
+/** The device's pass choice as one lesson reads it: only the passes that lesson has. */
+export interface LessonPasses {
+  /** This lesson's passes that are off, in HANDS_FREE_PASSES order. */
+  readonly off: readonly HandsFreePass[];
+  readonly anyOff: boolean;
+  /** One of this lesson's passes is on and the rest are off: that one cannot be turned off. */
+  readonly onlyOneOn: boolean;
   /** What the playback controller steps over (setSkippedPasses). */
-  get skippedSections(): SectionType[] {
-    return passesPref.value.map((p) => PASS_SECTION[p]);
-  },
-  isOn(pass: HandsFreePass): boolean {
-    return !passesPref.value.includes(pass);
-  },
-  /** Returns false, changing nothing, when it would turn the last pass off. */
-  setOn(pass: HandsFreePass, on: boolean): boolean {
-    const off = new Set(passesPref.value);
-    if (on) off.delete(pass);
-    else off.add(pass);
-    if (off.size === HANDS_FREE_PASSES.length) return false;
-    passesPref.set(HANDS_FREE_PASSES.filter((p) => off.has(p)));
-    return true;
-  },
+  readonly skippedSections: SectionType[];
+  isOn(pass: HandsFreePass): boolean;
+  /** Returns false, changing nothing, when it would turn this lesson's last pass off. */
+  setOn(pass: HandsFreePass, on: boolean): boolean;
+}
+
+// The choice is per device and a lesson offers some of the passes, so "at least
+// one stays on" is counted over the passes THIS lesson has (the owner's call on
+// review R2 of PR #520, 2026-12-07): on a lesson without take-a-role, Take a
+// Role is not offered and cannot be the one pass left on. A device whose every
+// pass THIS lesson has is off (it kept only Take a Role, then opened another
+// lesson) plays them all here rather than nothing.
+function forLesson(available: readonly HandsFreePass[]): LessonPasses {
+  const stored = passesPref.value.filter((p) => available.includes(p));
+  const off = stored.length === available.length ? [] : stored;
+  return {
+    off,
+    anyOff: off.length > 0,
+    onlyOneOn: available.length - off.length === 1,
+    skippedSections: off.map((p) => PASS_SECTION[p]),
+    isOn: (pass) => !off.includes(pass),
+    setOn(pass, on) {
+      const next = new Set(passesPref.value);
+      if (on) next.delete(pass);
+      else next.add(pass);
+      // Shown as all on, the lesson's other passes are on: what the learner sees is what is stored.
+      for (const p of available) if (p !== pass && !off.includes(p)) next.delete(p);
+      if (available.every((p) => next.has(p))) return false;
+      passesPref.set(HANDS_FREE_PASSES.filter((p) => next.has(p)));
+      return true;
+    },
+  };
+}
+
+export const handsFreePassesPref = {
+  forLesson,
   init: passesPref.init,
 };

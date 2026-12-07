@@ -4451,7 +4451,9 @@ cd frontend/src/lib && sed -n '/^\tfunction resolveSectionType/,/^\t}/p' compone
 	function resolveSectionType(phase: Phase, enunLevel: string, engMode: EnglishMode): SectionType {
 		if (phase === 'key_phrases') return 'key_phrases';
 		if (phase === 'drill') return 'affix_drill';
-		if (phase === 'role') return 'take_role';
+		// Read never plays a take-a-role track: it has no Role tab to say so
+		// (review of PR #520, R4). The dialogue plays instead.
+		if (phase === 'role') return compact ? 'natural_speed' : 'take_role';
 		const natural = enunLevel === 'natural';
 		if (engMode === 'off') return natural ? 'natural_speed' : 'slow_speed';
 		if (engMode === 'l2_first') return natural ? 'translated' : 'slow_translated';

@@ -15,7 +15,11 @@ import { render, fireEvent } from "@testing-library/svelte";
 import { tick } from "svelte";
 
 import PillSyncHarness from "../../test/PillSyncHarness.svelte";
-import { handsFreePassesPref, handsFreePref } from "#lib/stores/handsFreePref.svelte.js";
+import {
+  HANDS_FREE_PASSES,
+  handsFreePassesPref,
+  handsFreePref,
+} from "#lib/stores/handsFreePref.svelte.js";
 import { takeRoleEnglishPref } from "#lib/stores/takeRoleEnglishPref.svelte.js";
 import { listenedStore as listened } from "#lib/stores/listened.svelte.js";
 import { isDrillOnly } from "#lib/lessonKind.js";
@@ -56,6 +60,16 @@ beforeAll(() => {
     this: HTMLAudioElement,
   ) {
     this.dispatchEvent(new Event("pause"));
+  });
+  Object.defineProperty(HTMLAudioElement.prototype, "currentTime", {
+    get() {
+      return (this as unknown as Record<string, number>).__tt_currentTime ?? 0;
+    },
+    set(v: number) {
+      (this as unknown as Record<string, number>).__tt_currentTime = v;
+      this.dispatchEvent(new Event("timeupdate"));
+    },
+    configurable: true,
   });
 });
 
@@ -102,6 +116,17 @@ function cue(
 }
 
 const line = { kind: "line", target_index: 0 } as const;
+
+// Four items three seconds apart, each its own "drill" ref: where a switch lands
+// is only visible on a track with more than one item (review R1).
+function items(sectionIndex: number, sectionType: string, text: string): Cue[] {
+  return [0, 1, 2, 3].map((k) => ({
+    ...cue(sectionIndex, sectionType, { kind: "drill", target_index: k }, `${text} ${k}`),
+    index: k,
+    start_ms: k * 3000,
+    end_ms: k * 3000 + 2500,
+  }));
+}
 const DIALOGUE = [
   "key_phrases",
   "natural_speed",
@@ -132,14 +157,7 @@ function lessonAudio({ roles = true, drill = true } = {}): LessonAudio {
           title: "Take a Role",
           role,
           english_cue: english,
-          cues: [
-            cue(
-              i,
-              "take_role",
-              { kind: "drill", target_index: 0 },
-              english ? "Good morning." : "Kumusta?",
-            ),
-          ],
+          cues: items(i, "take_role", english ? "Good morning." : "Kumusta?"),
         });
       }
     }
@@ -151,7 +169,7 @@ function lessonAudio({ roles = true, drill = true } = {}): LessonAudio {
       section_index: i,
       section_type: "affix_drill",
       title: "Drill",
-      cues: [cue(i, "affix_drill", { kind: "drill", target_index: 0 })],
+      cues: items(i, "affix_drill", "Milakaw."),
     });
   }
   return { audio_id: "a1", lesson_id: "l1", sections, cues: [cue(0, "key_phrases", line)] };
@@ -327,7 +345,7 @@ describe("Role tab (h0q3.88)", () => {
   });
 
   it("F5: the pass can be turned off like the others", async () => {
-    expect(handsFreePassesPref.setOn("role", false)).toBe(true);
+    expect(handsFreePassesPref.forLesson(HANDS_FREE_PASSES).setOn("role", false)).toBe(true);
     const m = mount();
     await tick();
     m.ctrl.setHandsFree(true);
@@ -336,6 +354,18 @@ describe("Role tab (h0q3.88)", () => {
     ended();
     await tick();
     expect(m.ctrl.activeSectionType).toBe("affix_drill");
+  });
+
+  it("R2: a lesson without take-a-role offers no Take a Role pass, and keeps one dialogue pass on", async () => {
+    localStorage.setItem("handsFreePassesOff", "natural,english");
+    handsFreePassesPref.init();
+    const m = mount(lessonAudio({ roles: false }));
+    await tick();
+    await fireEvent.contextMenu(m.container.querySelector(".hands-free-toggle")!);
+    await tick();
+    const rows = [...m.container.querySelectorAll<HTMLLabelElement>(".hands-free-passes label")];
+    expect(rows.map((l) => l.textContent!.trim())).toEqual(["Natural", "Enunciated", "English"]);
+    expect(rows[1].querySelector("input")!.disabled).toBe(true);
   });
 
   it("the passes popover lists take-a-role", async () => {
@@ -364,5 +394,109 @@ describe("F7: lesson kind", () => {
       sections: [{ type: "natural_speed" }, { type: "take_role" }, { type: "affix_drill" }],
     } as unknown as ReadableLesson;
     expect(isDrillOnly(lesson)).toBe(false);
+  });
+});
+
+// --- The review of PR #520 (findings-review-2026-12-07.md) --------------------
+
+/** Play from *seconds* into the track that is loaded, then let a swap's seek land. */
+async function at(seconds: number) {
+  el().dispatchEvent(new Event("loadedmetadata"));
+  el().currentTime = seconds;
+  await tick();
+}
+async function landed() {
+  el().dispatchEvent(new Event("loadedmetadata"));
+  await tick();
+  return el().currentTime;
+}
+
+describe("R1: a chip tap or a tab switch starts the new track at its beginning", () => {
+  it("the Role chip, mid-track, starts the next character's part from the start", async () => {
+    const m = mount();
+    await tick();
+    await fireEvent.click(m.tab("Role")!);
+    await at(6.5); // Juan's item 2
+    await fireEvent.click(m.roleChip()!);
+    expect(playing()).toBe("role-Maria-ceb");
+    expect(await landed()).toBe(0);
+  });
+
+  it("the English chip, mid-track, starts the English-cue track from the start", async () => {
+    const m = mount();
+    await tick();
+    await fireEvent.click(m.tab("Role")!);
+    await at(9.5);
+    await fireEvent.click(m.roleEnglishChip()!);
+    expect(playing()).toBe("role-Juan-en");
+    expect(await landed()).toBe(0);
+  });
+
+  it("Role to Drill and Drill to Role start at the beginning", async () => {
+    const m = mount();
+    await tick();
+    await fireEvent.click(m.tab("Role")!);
+    await at(9.5);
+    await fireEvent.click(m.tab("Drill")!);
+    expect(playing()).toBe("affix_drill");
+    expect(await landed()).toBe(0);
+    await at(9.5);
+    await fireEvent.click(m.tab("Role")!);
+    expect(playing()).toBe("role-Juan-ceb");
+    expect(await landed()).toBe(0);
+  });
+
+  it("control: reselecting the same recording keeps the place", async () => {
+    const m = mount();
+    await tick();
+    await fireEvent.click(m.tab("Role")!);
+    await at(6.5);
+    m.ctrl.selectTrack("take_role");
+    expect(await landed()).toBe(6);
+  });
+});
+
+describe("R3: a study count that arrives after mount", () => {
+  it("moves the track with the chip", async () => {
+    const m = mount();
+    await tick();
+    await fireEvent.click(m.tab("Role")!);
+    expect(playing()).toBe("role-Juan-ceb");
+    await studied(1);
+    await tick();
+    expect(m.roleChip()!.textContent).toContain("Maria");
+    expect(playing()).toBe("role-Maria-ceb");
+  });
+
+  it("leaves a character the learner tapped to alone", async () => {
+    const m = mount();
+    await tick();
+    await fireEvent.click(m.tab("Role")!);
+    await fireEvent.click(m.roleChip()!); // Maria, by hand
+    await studied(2);
+    await tick();
+    expect(m.roleChip()!.textContent).toContain("Maria");
+    expect(playing()).toBe("role-Maria-ceb");
+  });
+
+  it("off the Role tab, changes nothing that plays", async () => {
+    mount();
+    await tick();
+    const before = playing();
+    await studied(1);
+    await tick();
+    expect(playing()).toBe(before);
+  });
+});
+
+describe("R4: Read never plays a take-a-role track", () => {
+  it("switching to Read from the Role tab plays the dialogue", async () => {
+    const m = mount();
+    await tick();
+    await fireEvent.click(m.tab("Role")!);
+    expect(m.ctrl.activeSectionType).toBe("take_role");
+    await m.rerender({ compact: true });
+    await tick();
+    expect(m.ctrl.activeSectionType).toBe("natural_speed");
   });
 });

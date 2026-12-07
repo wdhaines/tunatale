@@ -7,7 +7,7 @@
 	import type { CacheStorageLike } from '#lib/sw/audio-cache.js';
 	import { prefetchPrefStore } from '#lib/stores/prefetchPref.svelte.js';
 	import { lessonPlayerPref, pillsForSection } from '#lib/stores/lessonPlayerPref.svelte.js';
-	import { HANDS_FREE_PASSES, handsFreePassesPref, handsFreePref } from '#lib/stores/handsFreePref.svelte.js';
+	import { handsFreePassesPref, handsFreePref, lessonPasses } from '#lib/stores/handsFreePref.svelte.js';
 	import type { HandsFreeMode, HandsFreePass } from '#lib/stores/handsFreePref.svelte.js';
 	import { playerCollapsedPref } from '#lib/stores/playerCollapsedPref.svelte.js';
 	import type { EnglishMode } from '#lib/stores/lessonPlayerPref.svelte.js';
@@ -127,21 +127,28 @@
 		)
 	];
 	const hasRole = roleOrder.length > 0;
-	let roleTaps = $state(0);
+	// The character a tap chose, for this sitting; null follows the rotation.
+	let rolePicked: string | null = $state(null);
 	let roleEnglishCue = $state(false);
 	const activeRole = $derived(
-		hasRole
-			? roleOrder[(listenedStore.count(init.audio.lesson_id) + roleTaps) % roleOrder.length]
-			: null
+		rolePicked ??
+			(hasRole ? roleOrder[listenedStore.count(init.audio.lesson_id) % roleOrder.length] : null)
 	);
 
-	// What selectTrack('take_role') plays, the hands-free advance included.
+	// What selectTrack('take_role') plays, the hands-free advance included. The
+	// study count can arrive after mount (the layout hydrates it), so a change of
+	// the default while a take-a-role track is loaded reselects it: the chip and
+	// the track must not name two characters (review of PR #520, R3).
 	$effect(() => {
-		ctrl.setRoleTrack(activeRole, roleEnglishCue);
+		const role = activeRole;
+		ctrl.setRoleTrack(role, untrack(() => roleEnglishCue));
+		// A tap selects its own track (onRoleClick); only a moved default reselects here.
+		if (untrack(() => rolePicked === null && ctrl.activeSectionType === 'take_role'))
+			untrack(() => applyTrack());
 	});
 
 	function onRoleClick() {
-		roleTaps += 1;
+		rolePicked = roleOrder[(roleOrder.indexOf(activeRole!) + 1) % roleOrder.length];
 		ctrl.setRoleTrack(activeRole, roleEnglishCue);
 		applyTrack();
 	}
@@ -200,7 +207,9 @@
 	function resolveSectionType(phase: Phase, enunLevel: string, engMode: EnglishMode): SectionType {
 		if (phase === 'key_phrases') return 'key_phrases';
 		if (phase === 'drill') return 'affix_drill';
-		if (phase === 'role') return 'take_role';
+		// Read never plays a take-a-role track: it has no Role tab to say so
+		// (review of PR #520, R4). The dialogue plays instead.
+		if (phase === 'role') return compact ? 'natural_speed' : 'take_role';
 		const natural = enunLevel === 'natural';
 		if (engMode === 'off') return natural ? 'natural_speed' : 'slow_speed';
 		if (engMode === 'l2_first') return natural ? 'translated' : 'slow_translated';
@@ -403,18 +412,23 @@
 	let hfPressX = 0;
 	let hfPressY = 0;
 
+	// The device's choice as this lesson reads it: Take a Role is offered only
+	// where the lesson has it, and "at least one on" counts this lesson's passes.
+	const lessonPassList = lessonPasses(hasRole);
+	const passes = $derived(handsFreePassesPref.forLesson(lessonPassList));
+
 	// The controller reads the set only when it advances, so a change never
 	// interrupts the pass that is playing.
 	$effect(() => {
-		ctrl.setSkippedPasses(handsFreePassesPref.skippedSections);
+		ctrl.setSkippedPasses(passes.skippedSections);
 	});
 
 	let handsFreeChipTitle = $derived(
 		t('lessonPlayer.handsFree.title') +
-			(handsFreePassesPref.anyOff
+			(passes.anyOff
 				? '\n' +
 					t('lessonPlayer.handsFree.passesOff', {
-						passes: handsFreePassesPref.off.map((p) => t(PASS_LABELS[p])).join(', ')
+						passes: passes.off.map((p) => t(PASS_LABELS[p])).join(', ')
 					})
 				: '')
 	);
@@ -466,7 +480,7 @@
 	function onPassToggle(pass: HandsFreePass, e: Event) {
 		const box = e.currentTarget as HTMLInputElement;
 		// Refused only for the last pass on, whose box is disabled anyway.
-		if (!handsFreePassesPref.setOn(pass, box.checked)) box.checked = true;
+		if (!passes.setOn(pass, box.checked)) box.checked = true;
 	}
 
 	$effect(() => {
@@ -963,7 +977,7 @@
 				onpointermove={onHandsFreePressMove}
 				oncontextmenu={onHandsFreeContextMenu}
 			>
-				{#if handsFreePassesPref.anyOff}
+				{#if passes.anyOff}
 					<span class="passes-dot" aria-hidden="true"></span>
 				{/if}
 				<span class="chip-label">
@@ -980,19 +994,19 @@
 					bind:this={passesPopover}
 				>
 					<div class="passes-title">{t('lessonPlayer.handsFree.passesTitle')}</div>
-					{#each HANDS_FREE_PASSES as pass (pass)}
+					{#each lessonPassList as pass (pass)}
 						<label class="passes-row">
 							<input
 								type="checkbox"
-								checked={handsFreePassesPref.isOn(pass)}
-								disabled={handsFreePassesPref.onlyOneOn && handsFreePassesPref.isOn(pass)}
+								checked={passes.isOn(pass)}
+								disabled={passes.onlyOneOn && passes.isOn(pass)}
 								onchange={(e) => onPassToggle(pass, e)}
 							/>
 							{t(PASS_LABELS[pass])}
 						</label>
 					{/each}
 					<p class="passes-note">{t('lessonPlayer.handsFree.passesAlways')}</p>
-					{#if handsFreePassesPref.onlyOneOn}
+					{#if passes.onlyOneOn}
 						<p class="passes-note">{t('lessonPlayer.handsFree.passesOneOn')}</p>
 					{/if}
 				</div>
