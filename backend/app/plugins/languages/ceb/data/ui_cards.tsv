@@ -22,6 +22,8 @@
 # a scratch copy of the live deck), by corpus frequency, placed as pass 7.
 # Review 12-07 (tunatale-hc0x): pass 7's dautan is the base list's daotan, so its row is a move, last in
 # its day (adds come first); galamiton 'device' gets the row its gate lacked (R5), placed as pass 7.
+# Review of PR #527 (N1): pass 5's limpiyo is the base list's limpyo (a verb there), so the same; days 28
+# and 29 reordered to keep their serve order mixed.
 text	disambig_key	english	category	planned
 usab		again	adv	new
 human	finished, done	finished, done	adj	new
@@ -107,12 +109,12 @@ tema		theme	noun	new
 haom		fit	verb	new
 imbis		instead of	adv	new
 ilis		replace	verb	new
-kanselar		cancel	verb	new
-limpiyo		clean	adj	new
-kat-on		learn	verb	new
 blangko		blank	adj	new
+kanselar		cancel	verb	new
+limpyo		clean	verb	queued
 marka		mark	verb	new
 berbo		verb	noun	new
+kat-on		learn	verb	new
 latas		across	verb	new
 sinugdan		beginning	noun	new
 guyod		drag, pull	verb	new

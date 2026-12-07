@@ -70,10 +70,11 @@ def citation_errors(catalog: dict, ocr: Path) -> list[str]:
     return errors
 
 
-# The guide's page footers: "78 Giya sa Ortograpiyang ..." on an even page, "Gabay sa Ortograpiyang ... 77"
-# on an odd one (the Filipino half's title). A numbered heading ("14.2. Ang Paggamit sa ...") opens a section.
+# The guide's page footers: even pages are Cebuano ("78 Giya sa Ortograpiyang ..."), odd pages the
+# Filipino parallel ("Gabay sa Ortograpiyang ... 77"). A numbered heading ("14.2. Ang Paggamit sa ...")
+# or a chapter line ("15 | KANUS-A GAMITON ...", review N3) opens a section.
 KWF_FOOTER = re.compile(r"^\s*(?:(\d{1,3})\s+\S+ sa Ortograpiyang\b.*|\S+ sa Ortograpiyang\b.*?\s(\d{1,3}))\s*$")
-KWF_HEADING = re.compile(r"^\s*(\d+(?:\.\d+)+)\.\s")
+KWF_HEADING = re.compile(r"^\s*(?:(\d+(?:\.\d+)+)\.\s|(\d+)\s*\|)")
 
 
 def kwf_places(kwf_text: str) -> list[tuple[int | None, str | None, str]]:
@@ -91,7 +92,7 @@ def kwf_places(kwf_text: str) -> list[tuple[int | None, str | None, str]]:
             lines = []
         elif heading:
             pieces.append((-1, section, lines))
-            lines, section = [line], heading.group(1)
+            lines, section = [line], heading.group(1) or heading.group(2)
         else:
             lines.append(line)
     pieces.append((None, section, lines))

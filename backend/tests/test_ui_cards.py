@@ -49,16 +49,18 @@ def _serve_order(day: list[UiCard]) -> list[UiCard]:
 
 
 class TestUiCardsData:
-    def test_the_plan_is_133_new_notes_and_7_moves(self):
+    def test_the_plan_is_132_new_notes_and_8_moves(self):
         """27 new notes on 12-05, pass 4's six, pass 5's 62, pass 6's three, pass 7's 26 and pass 8's nine (tunatale-xqqz.8/.10, owner 12-07).
 
         Review 12-07 (tunatale-hc0x): pass 7's dautan became a move of the base list's daotan (R1), and
-        galamiton 'device' got the row the owner's "add all 9" gives a cardless gate (R5).
+        galamiton 'device' got the row the owner's "add all 9" gives a cardless gate (R5). The review of
+        PR #527 found pass 5's limpiyo the same case as dautan: a move of the base list's limpyo (N1).
         """
         cards = _cards()
-        assert sum(c.planned == "new" for c in cards) == 133
+        assert sum(c.planned == "new" for c in cards) == 132
         assert sorted(c.text for c in cards if c.planned == "queued") == [
             "daotan",
+            "limpyo",
             "lisod",
             "paminaw",
             "pangutana",
@@ -94,23 +96,39 @@ class TestUiCardsData:
             assert CardKey(card.text.casefold(), card.disambig) in gates, card
 
     def test_no_row_respells_a_base_list_word(self):
-        """Review R1: row dautan would have minted a second 'bad' beside the deck's waiting daotan.
+        """Review R1 and N2: rows dautan and limpiyo would have minted a second 'bad' and 'clean' beside
+        the deck's waiting daotan and limpyo. A row must take the base list's spelling, so the release
+        moves the waiting card instead of adding a duplicate."""
+        assert _respelled(_cards()) == []
 
-        Folded (o->u, e->i, hyphen dropped), a row may match a base-list word only when it is spelled
-        the same; otherwise the release adds a duplicate instead of moving the waiting card.
-        """
-
-        def fold(word: str) -> str:
-            return word.casefold().replace("o", "u").replace("e", "i").replace("-", "")
-
-        tsv = get_ui_cards_path(LANG).with_name("base625.tsv").read_text(encoding="utf-8").splitlines()
-        base = {fold(w.text): w.text for w in base_list.load_base_list(tsv)}
-        respelled = [(c.text, base[fold(c.text)]) for c in _cards() if base.get(fold(c.text), c.text) != c.text]
-        assert respelled == []
+    def test_the_respelling_check_folds_spelling_and_not_case(self):
+        """Folded: o/u, e/i, iy/y, uw/w, hyphen, case. compute_guid casefolds, so a row 'agosto' moves
+        the base list's Agosto (card 454) and is no respelling; 'nobiyembre' would add a second November."""
+        planted = [
+            UiCard("agosto", "", "August", "noun", "queued"),
+            UiCard("nobiyembre", "", "November", "noun", "new"),
+        ]
+        assert _respelled(planted) == [("nobiyembre", "Nobyembre")]
 
     def test_words_the_phone_never_shows_get_no_card(self):
         texts = {c.text for c in _cards()}
         assert not texts & {"patingog", "bahin", "laktaw"}
+
+
+def _respell_fold(word: str) -> str:
+    word = word.casefold().replace("iy", "y").replace("uw", "w").replace("-", "")
+    return word.replace("o", "u").replace("e", "i")
+
+
+def _respelled(cards: list[UiCard]) -> list[tuple[str, str]]:
+    """Rows that fold onto a base-list word spelled differently (case aside)."""
+    tsv = get_ui_cards_path(LANG).with_name("base625.tsv").read_text(encoding="utf-8").splitlines()
+    base = {_respell_fold(w.text): w.text for w in base_list.load_base_list(tsv)}
+    return [
+        (c.text, base[_respell_fold(c.text)])
+        for c in cards
+        if _respell_fold(c.text) in base and base[_respell_fold(c.text)].casefold() != c.text.casefold()
+    ]
 
 
 # ── the release, TT side ──────────────────────────────────────────────────────
