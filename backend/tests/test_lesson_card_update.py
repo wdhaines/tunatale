@@ -575,7 +575,7 @@ class TestListenAttachesEveryLessonRow:
             assert db.get_sentence_audio_filename(whole) is None  # not rendered yet
 
             _write_takes(lesson, settings.tts_cache_dir)  # the render
-            resp = await client.post("/api/srs/content/lesson-1/grade", json={"studied": True})
+            resp = await client.post("/api/srs/content/lesson-1/grade", json={})
 
         assert resp.json()["created"] == 0
         name = db.get_sentence_audio_filename(whole)

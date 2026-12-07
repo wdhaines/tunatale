@@ -130,7 +130,7 @@ class TestSaveMintsTheSelection:
         await _save({"declined": [_ref(off)]})
 
         assert _drills(await _plan()) == []
-        await _save({"studied": True})
+        await _save()
         assert off not in _keys(db)
 
     async def test_after_the_study_mark_the_plan_names_none(self, srs_db):
@@ -180,7 +180,7 @@ class TestDrillCardsChargeTheBudget:
         assert _keys(db) == [EXPECTED_KEYS[0], EXPECTED_KEYS[1], EXPECTED_KEYS[4]]
 
     async def test_a_later_save_mints_a_waiting_drill_card_opted_in(self, srs_db):
-        """After the study mark, a card the budget left behind is made by a later Save, studied or not."""
+        """After the study mark, a card the budget left behind is made by a later Save."""
         db = _install(srs_db, cap=2)
         await _save()
         assert _keys(db) == EXPECTED_KEYS[:2]
@@ -188,15 +188,15 @@ class TestDrillCardsChargeTheBudget:
         result = await _save({"over_cap": [_ref(EXPECTED_KEYS[2])]})
 
         assert result["created"] == 1
-        assert result["recorded_study"] is False
+        assert result["listen_count"] == 2
         assert _keys(db) == EXPECTED_KEYS[:3]
         assert _drills(await _plan()) == [(k, False) for k in EXPECTED_KEYS[3:]]
 
-    async def test_a_later_studied_save_does_not_mint_the_waiting_cards_left_off(self, srs_db):
+    async def test_a_later_save_does_not_mint_the_waiting_cards_left_off(self, srs_db):
         db = _install(srs_db, cap=2)
         await _save()
 
-        result = await _save({"studied": True})
+        result = await _save()
 
-        assert result["recorded_study"] is True
+        assert result["created"] == 0
         assert _keys(db) == EXPECTED_KEYS[:2]

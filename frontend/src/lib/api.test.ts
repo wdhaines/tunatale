@@ -2793,11 +2793,10 @@ describe("image methods", () => {
   });
 
   it("saveGrades POSTs the explicit grade set as JSON", async () => {
-    const resp = { status: "ok", applied: 1, created: 0, recorded_study: true, listen_count: 1 };
+    const resp = { status: "ok", applied: 1, created: 0, listen_count: 1 };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk(resp)));
     const body = {
       card_grades: [{ item_id: 7, direction: "recognition" as const, rating: "good" as const }],
-      studied: false,
     };
 
     const result = await api.saveGrades("l1", body);

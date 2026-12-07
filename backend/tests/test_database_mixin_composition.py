@@ -148,4 +148,5 @@ def test_public_method_count_pinned() -> None:
     # -11 (tunatale-5i1p.16): the lesson_reviews and pending-listen-grades mixins,
     #  has_counting_review_today and latest_listen_at retired with Mark as Listened
     # +list_card_data_spoken (the Grade plan's line spellings — sdhu)
-    assert count == 170
+    # +last_listen_at (Grade's "Studied N times, last on <date>" line — h0q3.72)
+    assert count == 171

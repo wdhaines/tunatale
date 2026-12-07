@@ -98,7 +98,7 @@ class TestSave:
         db = _install(srs_db, _lesson("Hei!", story=_story()))
         _llm("")
         result = await _grade(_edit(on=[OG, BRA]))
-        assert result["status"] == "ok" and result["recorded_study"] is True
+        assert result["status"] == "ok" and result["listen_count"] == 1
         assert result["not_made"] == [{"line_key": L3, "start": 11, "end": 13, "word": "og"}]
         assert set(_blank_rows(db)) == {(0, 3), (5, 9), (14, 16)}
 
@@ -121,7 +121,7 @@ class TestSave:
     async def test_a_list_blank_turned_off_on_the_first_save_is_never_minted(self, srs_db):
         db = _install(srs_db, _lesson("Hei!", story=_story()))
         await _grade(_edit(off=[[5, 9]]))
-        await _grade({"studied": True})
+        await _grade({})
         assert set(_blank_rows(db)) == {(14, 16)}
         line = (await _plan())["suggestions"]["sentences"][2]
         assert line["tokens"][1]["state"] == "declined"
@@ -131,7 +131,7 @@ class TestSave:
         await _grade({})
         takk = _blank_rows(db)[(5, 9)]
         _reviewed(db, takk)
-        resp = await _post(GRADE_URL, {**_edit(on=[BRA], off=[[5, 9]]), "studied": True})
+        resp = await _post(GRADE_URL, _edit(on=[BRA], off=[[5, 9]]))
         assert resp.status_code == 409, resp.text
         assert resp.json()["detail"]["needs_confirm"] == ["sent:test-01:3:5-9"]
         assert set(_blank_rows(db)) == {(5, 9), (14, 16)}
@@ -173,12 +173,12 @@ class TestSave:
         db = _install(srs_db, _lesson("Hei!", story=_two_word_story()))
         await _grade({})
         _llm("and")
-        resp = await _post(GRADE_URL, {"studied": True, **_edit(on=[[11, 13]], off=[[5, 9]])})
+        resp = await _post(GRADE_URL, {**_edit(on=[[11, 13]], off=[[5, 9]])})
         assert resp.status_code == 422, resp.text
         assert set(_blank_rows(db)) == {(5, 9), (11, 16)}
         assert db.sentence_card_marks() == set()
         assert db.count_listens("lesson-1") == 1
-        control = await _post(GRADE_URL, {"studied": True, **_edit(on=[BRA], off=[[5, 9]])})
+        control = await _post(GRADE_URL, {**_edit(on=[BRA], off=[[5, 9]])})
         assert control.status_code == 200, control.text
 
     async def test_the_new_card_is_served_today_without_a_sync(self, srs_db):

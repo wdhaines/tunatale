@@ -103,9 +103,9 @@ def _setup(phrase_text: str, llm) -> object:
     return db
 
 
-async def _save(studied: bool = False) -> None:
+async def _save() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.post("/api/srs/content/lesson-1/grade", json={"studied": studied})
+        resp = await client.post("/api/srs/content/lesson-1/grade", json={})
     assert resp.status_code == 200
 
 
@@ -163,7 +163,7 @@ class TestRetryOnALaterListen:
         await _save()
         assert _translation(db, "ferskt") == "", "premise invalid — the first save glossed it"
 
-        await _save(studied=True)
+        await _save()
 
         assert _translation(db, "ferskt") == "fresh", "the retry never fired on the second save"
 
@@ -172,7 +172,7 @@ class TestRetryOnALaterListen:
         to get there."""
         db = _setup("Sporet er helt ferskt", _FakeLLM({"ferskt": "fresh"}, fail_first={"ferskt": 1}))
         await _save()
-        await _save(studied=True)
+        await _save()
 
         guid = db.get_collocation("ferskt").guid
         assert "translation" in db.get_dirty_fields(guid)
@@ -184,7 +184,7 @@ class TestRetryOnALaterListen:
         await _save()
         assert llm.calls_for("ferskt") == 1
 
-        await _save(studied=True)
+        await _save()
 
         # Per-word, not total: the other words in this line stay unglossed (the
         # double only answers for 'ferskt') and are legitimately retried, so a

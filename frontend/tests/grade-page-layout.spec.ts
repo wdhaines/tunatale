@@ -39,6 +39,7 @@ async function mockPlan(page: Page) {
 		route.fulfill({
 			json: {
 				studied: true,
+				last_studied_at: "2026-12-04T19:00:00+00:00",
 				listen_count: 2,
 				range_days: 3,
 				cards,

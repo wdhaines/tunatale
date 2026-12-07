@@ -72,7 +72,7 @@ from app.srs.anki_mirror.queue_stats import (
 )
 from app.srs.anki_mirror.rollover import anki_today
 from app.srs.drill_card import DrillCard, drill_card, is_drill_key
-from app.srs.lesson_card_mint import drill_suggestions, lesson_card_rows, mint_lesson_cards
+from app.srs.lesson_card_mint import drill_suggestions, lesson_card_rows
 from app.srs.lesson_cards import LessonCard, lesson_cards
 from app.srs.sentence_card import SENTENCE_KEY_PREFIX, SentenceCard, sentence_card
 from app.srs.sentence_lines import line_set, sentence_lines
@@ -231,6 +231,7 @@ async def get_grade_plan(
     return {
         "studied": db.has_listen(content_id),
         "listen_count": db.count_listens(content_id),
+        "last_studied_at": db.last_listen_at(content_id),
         "range_days": range_days,
         "cards": rows,
         "later": later,
@@ -499,12 +500,9 @@ async def grade_lesson(
         if card.unit.disambig_key not in declined["drill"] and (live or card.unit.disambig_key in over_cap["drill"])
     }
     left = frozenset(card.unit.disambig_key for card, _ in drills) - wanted
-    recorded = body.studied or not db.has_listen(content_id)
-    course, voiced, affix = (
-        _record_study_pass(db, request.state.content_store, lesson, content_id, skip=left)
-        if recorded
-        else _mint_waiting_drills(db, lesson, wanted)
-    )
+    # Every Save is a study pass (owner, 2026-12-06, tunatale-h0q3.72): the
+    # first marks the lesson studied, a later one counts it again.
+    course, voiced, affix = _record_study_pass(db, request.state.content_store, lesson, content_id, skip=left)
     made.vocab += [(cid, card.unit, card.unit.lemma) for cid, card in course if card.unit.card_type == "vocab"]
     mined, mined_voiced = _apply_sentence_rows(db, lesson, content_id, edits, glosses)
     if mined.made:
@@ -535,22 +533,9 @@ async def grade_lesson(
         "status": "ok",
         "applied": applied,
         "created": made.created + len(contrast) + len(course) + (affix is not None) + len(mined.made),
-        "recorded_study": recorded,
         "listen_count": db.count_listens(content_id),
         "not_made": mined.not_made,
     }
-
-
-def _mint_waiting_drills(db, lesson, wanted: set[str]) -> tuple[list, list, None]:
-    """A later Save's drill cards: the ones the budget left behind at the study mark, opted in since.
-
-    Returns what ``_record_study_pass`` does, without the listen row or the affix drill card.
-    """
-    if not wanted:
-        return [], [], None
-    story = lesson.generation_metadata["story"]
-    course = mint_lesson_cards(db, lesson.language_code, story, only=wanted)
-    return course, lesson_card_rows(db, story), None
 
 
 async def _plan_sentence_edits(request: Request, db, lesson, content_id: str, sentence_edits) -> tuple:

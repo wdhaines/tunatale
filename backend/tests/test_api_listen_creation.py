@@ -104,7 +104,7 @@ class TestListenStagedCreation:
         assert first["created"] == 2
         assert first["listen_count"] == 1
 
-        second = await self._save({"studied": True})
+        second = await self._save({})
         assert second["created"] == 0
         assert second["listen_count"] == 2
         assert db.count_collocations() == 2
@@ -140,7 +140,7 @@ class TestListenStagedCreation:
         first = await self._save()
         assert first["created"] == 2
 
-        second = await self._save({"studied": True})
+        second = await self._save({})
         assert second["created"] == 0
         assert second["listen_count"] == 2
 
@@ -160,7 +160,7 @@ class TestListenStagedCreation:
         lesson.generation_metadata = {"sentence_translations": {"Kje je banka?": "Where is the bank?"}}
         store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
 
-        data = await self._save({"studied": True})
+        data = await self._save({})
 
         assert data["created"] == 0
         kje = db.get_collocation_by_lemma("kje")

@@ -214,7 +214,7 @@ class TestS2Declined:
         assert not srs_db.list_sibling_rows("sent:lesson-1:2")
         after = sentence_lines(srs_db, store.get_lesson("lesson-1"), "lesson-1")
         assert _suggested(after) == []  # Molakaw is a card now, Moinom declined
-        await _post("/api/srs/content/lesson-1/grade", {"studied": True})
+        await _post("/api/srs/content/lesson-1/grade", {})
         assert not srs_db.list_sibling_rows("sent:lesson-1:2")  # the next Save does not mint it
 
     async def test_a_declined_suggestion_turned_on_by_hand_is_made_and_unmarked(self, srs_db):

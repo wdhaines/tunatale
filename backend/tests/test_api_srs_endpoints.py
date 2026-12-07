@@ -237,7 +237,7 @@ class TestSRSEndpoints:
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             await client.post("/api/srs/content/lesson-1/grade", json={})
-            response = await client.post("/api/srs/content/lesson-1/grade", json={"studied": True})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
 
         assert response.status_code == 200
         assert db.count_collocations() == 0
@@ -466,7 +466,7 @@ class TestSRSEndpoints:
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             first = await client.post("/api/srs/content/lesson-1/grade", json={})
-            second = await client.post("/api/srs/content/lesson-1/grade", json={"studied": True})
+            second = await client.post("/api/srs/content/lesson-1/grade", json={})
 
         assert first.status_code == 200
         assert second.status_code == 200

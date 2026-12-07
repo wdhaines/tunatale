@@ -38,6 +38,15 @@ class DbListensMixin:
             ).fetchone()
         return row[0]
 
+    def last_listen_at(self, lesson_id: str) -> str | None:
+        """The newest listen's ISO stamp for *lesson_id*, or None if it has none."""
+        with self._get_conn() as conn:
+            row = conn.execute(
+                "SELECT MAX(listened_at) FROM lesson_listens WHERE lesson_id = ?",
+                (lesson_id,),
+            ).fetchone()
+        return row[0]
+
     def get_listened_lessons(self) -> list[dict]:
         """Return one dict per distinct lesson_id, sorted by last_listened_at DESC.
 

@@ -721,8 +721,8 @@ export const en = {
     other: "{count} cards from this lesson are still new; card reviews introduce them.",
   },
   "gradePage.studiedAgain": {
-    one: "I studied it again (studied {count} time)",
-    other: "I studied it again (studied {count} times)",
+    one: "Studied {count} time, last on {date}. Saving counts as studying it again today.",
+    other: "Studied {count} times, last on {date}. Saving counts as studying it again today.",
   },
   "gradePage.grades": { one: "{count} grade", other: "{count} grades" },
   "gradePage.newCards": { one: "{count} new card", other: "{count} new cards" },

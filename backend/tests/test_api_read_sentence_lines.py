@@ -266,7 +266,7 @@ class TestR1SameEditSameDatabase:
 
     async def _after(self, make_db, via_read: bool) -> dict:
         db = _install(make_db(), _spoken_lesson())
-        await _grade({})  # studied: Grade's later Save records no study pass of its own
+        await _grade({})  # studied
         db.add_media(_blank_rows(db)[(5, 9)], "audio_tts_sentence", "line.mp3", "/m/line.mp3", "line.mp3", "0" * 64, 1)
         if via_read:
             assert (await _save(self.EDIT)).status_code == 200
@@ -275,7 +275,9 @@ class TestR1SameEditSameDatabase:
         return _snapshot(db)
 
     async def test_r1_read_and_grade_leave_identical_databases(self):
+        """Identical but for the study count: every Grade Save is a study pass, Read's POST never is (h0q3.72)."""
         read, grade = await self._after(_fresh_db, True), await self._after(_fresh_db, False)
+        assert (read.pop("listens"), grade.pop("listens")) == (1, 2)
         assert read == grade
         keys = {dict(row)["disambig_key"] for row in read["rows"]}
         assert "sent:test-01:3:0-3" in keys and "sent:test-01:3" in keys  # the edit did apply

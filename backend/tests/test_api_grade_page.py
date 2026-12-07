@@ -292,6 +292,13 @@ class TestPlanRows:
         plan = await _plan()
         assert (plan["studied"], plan["listen_count"]) == (True, 1)
 
+    async def test_last_studied_at_is_the_newest_listen(self, srs_db):
+        db = _install(srs_db)
+        assert (await _plan())["last_studied_at"] is None
+        db.record_listen("lesson-1", at=datetime(2026, 12, 4, 19, 0, tzinfo=UTC))
+        db.record_listen("lesson-1", at=datetime(2026, 12, 5, 20, 30, tzinfo=UTC))
+        assert (await _plan())["last_studied_at"] == "2026-12-05T20:30:00+00:00"
+
 
 class TestPlanEdges:
     async def test_a_line_row_that_is_not_a_sentence_card_is_skipped(self, srs_db):
@@ -836,14 +843,14 @@ class TestStudyMark:
 
         db = _install(srs_db, _lesson("Hei!", story=_story()))
 
-        result = await _grade({"studied": False})
+        result = await _grade({})
 
         assert db.count_listens("lesson-1") == 1
         assert result["listen_count"] == 1
-        assert result["recorded_study"] is True
         assert [k for k in _keys(db) if k.startswith("sent:")] == [k for k in _expected_keys() if k.startswith("sent:")]
 
-    async def test_s2_a_later_save_not_studied_adds_no_listen_and_no_rows(self, srs_db):
+    async def test_s2_every_later_save_counts_as_a_study_and_mints_nothing_new(self, srs_db):
+        """Owner 2026-12-06 (tunatale-h0q3.72, option B): no checkbox; a Save on a studied lesson is a study."""
         from tests.test_lesson_card_list import _story
         from tests.test_lesson_card_mint import _keys
 
@@ -851,20 +858,17 @@ class TestStudyMark:
         await _grade({})
         keys = _keys(db)
 
-        result = await _grade({"studied": False})
-
-        assert db.count_listens("lesson-1") == 1
-        assert result["recorded_study"] is False
-        assert _keys(db) == keys
-
-    async def test_s2_a_later_save_marked_studied_adds_a_listen(self, srs_db):
-        db = _install(srs_db)
-        await _grade({})
-
-        result = await _grade({"studied": True})
+        result = await _grade({})
 
         assert db.count_listens("lesson-1") == 2
-        assert (result["recorded_study"], result["listen_count"]) == (True, 2)
+        assert result["listen_count"] == 2
+        assert _keys(db) == keys
+
+    async def test_s2_the_retired_studied_flag_is_refused(self, srs_db):
+        _install(srs_db)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            resp = await client.post(GRADE_URL, json={"studied": True})
+        assert resp.status_code == 422
 
 
 # ── Contract ────────────────────────────────────────────────────────────────
@@ -965,7 +969,7 @@ class TestOneBalancerPerSave:
             r = await _post(f"/api/srs/items/{i}/direction/recognition/feedback", {"rating": "good"})
             assert r.status_code == 200, r.text
         _install(new, _lesson(" ".join(self.WORDS)))
-        await _grade({"card_grades": [_g(i, "good") for i in ids], "studied": True})
+        await _grade({"card_grades": [_g(i, "good") for i in ids]})
         ref_due = [_direction_row(ref, i, REC)["due_at"] for i in ids]
         assert len(set(ref_due)) > 1, "the eight grades must spread across the window, or nothing is tested"
         assert [_direction_row(new, i, REC)["due_at"] for i in ids] == ref_due

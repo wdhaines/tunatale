@@ -3186,6 +3186,8 @@ export interface components {
     GradePlanResponse: {
       /** Cards */
       cards: components["schemas"]["GradePlanCard"][];
+      /** Last Studied At */
+      last_studied_at: string | null;
       later: components["schemas"]["GradePlanLater"];
       /**
        * Line Spellings
@@ -3232,11 +3234,6 @@ export interface components {
        * @default []
        */
       sentence_edits: components["schemas"]["SentenceEdit"][];
-      /**
-       * Studied
-       * @default false
-       */
-      studied: boolean;
     };
     /**
      * GradeResponse
@@ -3254,8 +3251,6 @@ export interface components {
        * @default []
        */
       not_made: components["schemas"]["NotMadeBlank"][];
-      /** Recorded Study */
-      recorded_study: boolean;
       /** Status */
       status: string;
     };
