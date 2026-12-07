@@ -22,6 +22,7 @@ from app.audio.alignment import resample_to_model_rate
 from app.audio.cues import Cue, CueTiming, build_cue_manifest
 from app.audio.paths import resolve_audio_path
 from app.audio.ports import TTSExhausted
+from app.audio.render_cost import record_takes
 from app.audio.transcode import CODEC_EXT, encode_audio_stream
 from app.config import settings
 from app.generation.section_builder import SECTION_TITLES
@@ -217,6 +218,18 @@ async def render_lesson_audio(
         return await _render_lesson_audio(store, renderer, audio_dir, lesson_id, lesson, on_progress)
 
 
+def _store_takes(store: ContentStore, lesson_id: str, section_types=None) -> None:
+    """Where this render's card takes are (tunatale-5i1p.18), into the stored lesson as it is now,
+    so a card that mints later finds them whatever re-keys a step meanwhile. A review session is
+    not a lesson row and has no cards: nothing to record."""
+    stored = store.get_lesson(lesson_id)
+    if stored is None:
+        return
+    kw = {} if section_types is None else {"section_types": section_types}
+    record_takes(stored, cache_dir=settings.tts_cache_dir, **kw)
+    store.update_lesson_data(lesson_id, stored)
+
+
 async def _render_lesson_audio(
     store: ContentStore,
     renderer,
@@ -268,6 +281,8 @@ async def _render_lesson_audio(
 
     for fp in old_file_paths:
         Path(fp).unlink(missing_ok=True)
+
+    _store_takes(store, lesson_id)
 
     sections = [
         {
@@ -675,6 +690,7 @@ async def reassemble_lesson_audio(
     # take.
     for i in targets:
         resolve_audio_path(section_rows[i]["file_path"]).unlink(missing_ok=True)
+    _store_takes(store, lesson_id, section_types)
 
     return {
         "audio_id": new_full_id,

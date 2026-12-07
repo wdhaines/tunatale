@@ -17,7 +17,7 @@ import copy
 
 import pytest
 
-from app.audio.render_cost import section_take
+from app.audio.render_cost import record_takes, section_take
 from app.common.guid import compute_guid
 from app.generation.section_builder import build_story_drill_section
 from app.models.lesson import Lesson, SectionType
@@ -204,6 +204,47 @@ class TestAudio:
         assert path is not None and path.read_bytes() == f"De er der.|{NB_A}".encode()
         # control: the same text through the Natural Speed section is not there
         assert section_take(lesson, "De er der.", SectionType.NATURAL_SPEED, cache_dir=cache) is None
+
+    @staticmethod
+    def _rekeyed(lesson: Lesson, text: str) -> Lesson:
+        """*lesson* stored and read back, then *text* re-keyed (tunatale-5i1p.18): its rate is one
+        field of the synthesis key, as a planner change or a new request field is, so the plan no
+        longer names the clip the render made."""
+        lesson = Lesson.from_json(lesson.to_json())
+        for phrase in lesson.sections[0].phrases:
+            if phrase.text == text:
+                phrase.rate = "+7%"
+        return lesson
+
+    def test_a_take_recorded_at_render_is_found_after_a_rekey(self, dirs):
+        cache, _ = dirs
+        lesson = _drill_lesson(cache)
+        record_takes(lesson, cache_dir=cache)
+        path = section_take(self._rekeyed(lesson, "De er der."), "De er der.", SectionType.AFFIX_DRILL, cache_dir=cache)
+        assert path is not None and path.read_bytes() == f"De er der.|{NB_A}".encode()
+
+    def test_control_unrecorded_a_rekey_strands_the_take(self, dirs):
+        cache, _ = dirs
+        lesson = self._rekeyed(_drill_lesson(cache), "De er der.")
+        assert section_take(lesson, "De er der.", SectionType.AFFIX_DRILL, cache_dir=cache) is None
+
+    def test_recorded_takes_are_per_section_and_per_voice(self, dirs):
+        cache, _ = dirs
+        lesson = _drill_lesson(cache)
+        record_takes(lesson, cache_dir=cache)
+        lesson = self._rekeyed(lesson, "De er der.")
+        assert section_take(lesson, "De er der.", SectionType.NATURAL_SPEED, cache_dir=cache) is None
+        assert section_take(lesson, "De er der.", SectionType.AFFIX_DRILL, cache_dir=cache, voice_id=NB_B) is None
+        assert section_take(lesson, "De er der.", SectionType.AFFIX_DRILL, cache_dir=cache, voice_id=NB_A) is not None
+
+    def test_a_recorded_take_gone_from_the_cache_falls_back_to_the_plan(self, dirs):
+        cache, _ = dirs
+        lesson = _drill_lesson(cache)
+        record_takes(lesson, cache_dir=cache)
+        for entry in lesson.generation_metadata["takes"][SectionType.AFFIX_DRILL.value]:
+            entry[2] = "gone.mp3"
+        path = section_take(lesson, "De er der.", SectionType.AFFIX_DRILL, cache_dir=cache)
+        assert path is not None and path.read_bytes() == f"De er der.|{NB_A}".encode()
 
     def test_every_clip_of_a_rotating_drill_is_attached_from_its_take(self, dirs, language_no):
         cache, media = dirs

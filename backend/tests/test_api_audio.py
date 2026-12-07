@@ -554,11 +554,11 @@ class TestAudioEndpoints:
             sections=[
                 Section(
                     section_type=SectionType.NATURAL_SPEED,
-                    phrases=[Phrase(text="hvala", voice_id="v", language_code="sl")],
+                    phrases=[Phrase(text="hvala", voice_id="sl-SI-PetraNeural", language_code="sl")],
                 ),
                 Section(
                     section_type=SectionType.SLOW_SPEED,
-                    phrases=[Phrase(text="hva ... la", voice_id="v", language_code="sl")],
+                    phrases=[Phrase(text="hva ... la", voice_id="sl-SI-PetraNeural", language_code="sl")],
                 ),
             ],
         )
