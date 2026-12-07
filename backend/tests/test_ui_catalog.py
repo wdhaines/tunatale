@@ -285,6 +285,14 @@ class TestSloveneCardLemmas:
         assert lemmas["Stavki"] == {"stavek"}
 
 
+def _ui_card_rows() -> set[tuple[str, str]]:
+    """ui_cards.tsv's (text, disambig_key) rows, comments and the header row skipped (re-check note 2)."""
+    lines = (PLUGINS / "ceb" / "data" / "ui_cards.tsv").read_text(encoding="utf-8").splitlines()
+    rows = [line.split("\t") for line in lines if line and not line.startswith("#")]
+    assert rows[0][:2] == ["text", "disambig_key"], "ui_cards.tsv's header moved: the parse is wrong"
+    return {(r[0], r[1]) for r in rows[1:]}
+
+
 def _known_keys() -> set[str]:
     """Every key a Cebuano card can be filed under: a lemma-table lemma, a lexicon hb (marks
     stripped), or a ui_cards.tsv row (review F3, findings-review-2026-12-07-pr524)."""
@@ -292,9 +300,7 @@ def _known_keys() -> set[str]:
     with gzip.open(data / "cebuano_lemmas.tsv.gz", "rt", encoding="utf-8") as fh:
         keys = {line.split("\t")[2] for line in fh if not line.startswith("#")}
     keys |= {_strip(f["hb"]) for rec in load_lexicon().entries for f in rec["forms"] if f["hb"]}
-    rows = (data / "ui_cards.tsv").read_text(encoding="utf-8").splitlines()
-    keys |= {r.split("\t")[0] for r in rows if r and not r.startswith("#")}
-    return keys
+    return keys | {text for text, _ in _UI_ROWS}
 
 
 def _strip(s: str) -> str:
@@ -302,25 +308,33 @@ def _strip(s: str) -> str:
     return "".join(c for c in s if not unicodedata.combining(c))
 
 
-# Cited words that gate on a key no card has yet: each waits on a ui_cards.tsv row, which mints a
-# card in the owner's deck, so the row is the owner's call (tunatale-xqqz.10).
-KEYS_AWAITING_A_ROW = {"kurikulum", "nabigasyon", "pahiangay"}
+# Gates no card has yet: each waits on a ui_cards.tsv row, which mints a card in the owner's deck, so
+# the row is the owner's call (tunatale-xqqz.10). A sense gate is (lemma, disambig_key); usab|change
+# is Edit (Usba), beside the deck's usab 'again'.
+KEYS_AWAITING_A_ROW = {("kurikulum", ""), ("nabigasyon", ""), ("pahiangay", ""), ("usab", "change")}
 
 
-def key_errors(catalog: dict, known: set[str] | None = None) -> list[str]:
-    """C8: a cited word that gates names a card key TT knows, so its label can switch at all."""
-    known = _KNOWN if known is None else known
+def key_errors(catalog: dict) -> list[str]:
+    """C8: a cited word that gates names a card TT knows, so its label can switch at all.
+
+    A plain gate names a known key. A sense gate names a ui_cards.tsv row with its disambig_key,
+    since no table can mint a sense card (re-check note 1: usab|change had none)."""
     errors = []
     for key, entry in catalog["messages"].items():
         for word in entry["words"]:
             if word.get("source") == "draft" or word.get("gates") is False:
                 continue
-            lemma = word["lemma"].lower()
-            if lemma not in known and lemma not in KEYS_AWAITING_A_ROW:
+            gate = (word["lemma"].lower(), word.get("disambig_key", ""))
+            if gate in KEYS_AWAITING_A_ROW:
+                continue
+            if gate[1] and gate not in _UI_ROWS:
+                errors.append(f"C8 {key}: sense card {gate[0]}|{gate[1]} has no ui_cards row")
+            elif not gate[1] and gate[0] not in _KNOWN:
                 errors.append(f"C8 {key}: lemma {word['lemma']!r} is no key TT knows")
     return errors
 
 
+_UI_ROWS = _ui_card_rows()
 _KNOWN = _known_keys()
 
 
@@ -329,8 +343,21 @@ class TestKnownKeys:
         assert key_errors(_load("ceb")) == []
 
     def test_the_awaiting_rows_are_still_awaiting(self):
-        """An allowlisted key that gains a row or a table entry comes off the list."""
-        assert not KEYS_AWAITING_A_ROW & _KNOWN
+        """An allowlisted gate that gains a row or a table entry comes off the list."""
+        assert [g for g in KEYS_AWAITING_A_ROW if g in _UI_ROWS or (not g[1] and g[0] in _KNOWN)] == []
+
+    def test_the_header_row_is_no_key(self):
+        assert ("text", "disambig_key") not in _UI_ROWS
+
+    def test_a_sense_gate_needs_its_own_row(self):
+        cat = copy.deepcopy(_load("ceb"))
+        word = next(w for e in cat["messages"].values() for w in e["words"] if w.get("disambig_key") == "role")
+        word["disambig_key"] = "rol"
+        assert key_errors(cat) == [
+            f"C8 {k}: sense card papel|rol has no ui_cards row"
+            for k, e in cat["messages"].items()
+            if any(w.get("disambig_key") == "rol" for w in e["words"])
+        ]
 
 
 class TestCitationChecksDiscriminate:
