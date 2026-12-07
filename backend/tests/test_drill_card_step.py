@@ -62,6 +62,9 @@ AHEAD_AGAIN = (3, -600, 1)  # graded before it was due (the Grade page, Anki's f
 AHEAD_HARD = (3, 8, 2)
 AHEAD_GOOD = (3, 10, 3)
 AHEAD_EASY = (3, 20, 4)
+# A learning step whose due falls past Anki's next 04:00 cutoff: Anki logs it in DAYS (type 0, ivl 1), the
+# card stays in learning (queue 3), so the shape is GRADUATE_GOOD's with a 1-day interval (tunatale-w4i1).
+LEARN_GOOD_PAST_ROLLOVER = (0, 1, 3)
 
 
 def _rows() -> tuple[SRSDatabase, dict[str, int]]:
@@ -231,6 +234,55 @@ class TestTheRule:
         _shows(db, rows[SUB], 0)
         _history(db, rows[SUB], [REVIEW_GOOD])
         _shows(db, rows[SUB], 1)
+
+
+def _set_state(db: SRSDatabase, cid: int, state: str) -> None:
+    with db._get_conn() as conn:
+        conn.execute(
+            "UPDATE collocation_directions SET state = ? WHERE collocation_id = ? AND direction = 'production'",
+            (state, cid),
+        )
+
+
+class TestALearningStepPastTheRollover:
+    """tunatale-w4i1: a learning answer in days is not a pass while the card is still learning.
+
+    Anki writes a learning step that crosses its 04:00 cutoff as positive days (``maybe_as_days``),
+    the same sign a graduation has. What tells them apart is what the card did next: the next answer
+    is another learning one (kind 0), or, for the last answer, the card is still learning now.
+    Measured from Anki's own engine in ``test_parity_drill_card_note.py::test_p3``.
+    """
+
+    def test_the_last_answer_left_it_in_learning_stays_at_step_0(self):
+        db, rows = _rows()
+        _history(db, rows[SUB], [LEARN_GOOD_PAST_ROLLOVER])
+        _set_state(db, rows[SUB], "learning")
+        _shows(db, rows[SUB], 0)
+
+    def test_followed_by_another_learning_answer_it_was_not_a_pass(self):
+        db, rows = _rows()
+        _history(db, rows[SUB], [LEARN_AGAIN, LEARN_GOOD_PAST_ROLLOVER, LEARN_GOOD])
+        _set_state(db, rows[SUB], "learning")
+        _shows(db, rows[SUB], 0)
+
+    def test_graduating_after_it_moves_it_once(self):
+        db, rows = _rows()
+        _history(db, rows[SUB], [LEARN_GOOD_PAST_ROLLOVER, GRADUATE_GOOD])
+        _set_state(db, rows[SUB], "review")
+        _shows(db, rows[SUB], 1)
+
+    def test_control_a_one_day_graduation_is_a_pass(self):
+        """The same row, but the card is in review now: it graduated."""
+        db, rows = _rows()
+        _history(db, rows[SUB], [LEARN_GOOD_PAST_ROLLOVER])
+        _set_state(db, rows[SUB], "review")
+        _shows(db, rows[SUB], 1)
+
+    def test_control_a_graduation_followed_by_reviews_still_counts(self):
+        db, rows = _rows()
+        _history(db, rows[SUB], [LEARN_GOOD, (0, 1, 3), REVIEW_GOOD])
+        _set_state(db, rows[SUB], "review")
+        _shows(db, rows[SUB], 2)
 
 
 class TestNotAnswers:
