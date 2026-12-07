@@ -230,6 +230,50 @@ class TestRefresh:
         plan = plan_backfill(conn, CEBUANO_VOCAB, "ceb", refresh=True)
         assert 2 not in [u.note_id for u in plan.updates]
 
+    @pytest.mark.parametrize("old_also", ["short form: x; also: wala", "also: wala"])
+    def test_refresh_keeps_a_same_meaning_also_line(self, old_also):
+        """The Also field also carries the same-meaning pairing (tunatale-fau0.2, 'also: áwto'),
+        which the dictionary never gives: it writes 'short form: ...' / 'short for ...'. A
+        refresh replaces the dictionary's part and keeps that line (tunatale-fau0.6, the Anki
+        twin of hzkt's fix to backfill_dictionary_extras)."""
+        conn = _make_conn()
+        _note(conn, 10, Cebuano="dili", English="not", Also=old_also)
+        given = dictionary_note_fields("ceb", "dili", "not")["Also"]
+        assert given and "also: " not in given  # the premise: the dictionary's own line, no pairing
+
+        plan = plan_backfill(conn, CEBUANO_VOCAB, "ceb", refresh=True)
+        update = next(u for u in plan.updates if u.note_id == 10)
+        assert update.fields["Also"] == f"{given}; also: wala"
+        assert update.old["Also"] == old_also
+
+        apply_backfill(conn, plan, now_ms=NOW_MS)
+        assert _fields(conn, 10)["Also"] == f"{given}; also: wala"
+        # A second refresh finds nothing to do on the Also field.
+        again = plan_backfill(conn, CEBUANO_VOCAB, "ceb", refresh=True)
+        assert all("Also" not in u.fields for u in again.updates if u.note_id == 10)
+
+    def test_refresh_leaves_a_pairing_alone_when_the_dictionary_gives_no_also(self):
+        """A word the dictionary settles with no short form keeps its pairing as it is: the
+        merge applies only to a dictionary Also line (review of PR #521, T1: without that,
+        'also: áwto' became '; also: áwto' on 27 live notes)."""
+        conn = _make_conn()
+        found = dictionary_note_fields("ceb", "kotse", "car")
+        assert found and "Also" not in found  # the premise: settled, no short-form line
+        _note(conn, 10, Cebuano="kotse", English="car", Also="also: wala")
+
+        plan = plan_backfill(conn, CEBUANO_VOCAB, "ceb", refresh=True)
+        assert all("Also" not in u.fields for u in plan.updates if u.note_id == 10)
+        apply_backfill(conn, plan, now_ms=NOW_MS)
+        assert _fields(conn, 10)["Also"] == "also: wala"
+
+    def test_refresh_leaves_an_also_field_that_already_matches_with_its_pairing(self):
+        """Control: the dictionary's line followed by the pairing is already right."""
+        conn = _make_conn()
+        given = dictionary_note_fields("ceb", "dili", "not")["Also"]
+        _note(conn, 10, Cebuano="dili", English="not", Also=f"{given}; also: wala")
+        plan = plan_backfill(conn, CEBUANO_VOCAB, "ceb", refresh=True)
+        assert all("Also" not in u.fields for u in plan.updates if u.note_id == 10)
+
     def test_run_refresh_lists_each_change(self, tmp_path, capsys):
         db_path = _build_collection_file(tmp_path)
         run(language_code="ceb", anki_collection_path=db_path, anki_backup_dir=tmp_path / "1", apply=True)
