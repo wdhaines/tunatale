@@ -42,11 +42,11 @@ def _knows(*roots: str):
 
 # The brief's table: steps 2 to 6 are C (gawas) whichever A the lesson gives.
 _C_STEPS = (
-    ChainStep("gawas", "Migawas ko gahapon.", "I went out yesterday."),
-    ChainStep("kada adlaw", "Mogawas ko kada adlaw.", "I go out every day."),
-    ChainStep("unya", "Mogawas ko unya.", "I'll go out later."),
-    ChainStep("ganiha", "Migawas ko ganiha.", "I went out earlier today."),
-    ChainStep("wala", "Wala ko mogawas ganiha.", "I didn't go out earlier today."),
+    ChainStep("gawas", "Migawas ko gahapon.", "I went out yesterday.", "go out"),
+    ChainStep("kada adlaw", "Mogawas ko kada adlaw.", "I go out every day.", "every day"),
+    ChainStep("unya", "Mogawas ko unya.", "I'll go out later.", "later"),
+    ChainStep("ganiha", "Migawas ko ganiha.", "I went out earlier today.", "earlier today"),
+    ChainStep("wala", "Wala ko mogawas ganiha.", "I didn't go out earlier today.", "did not"),
 )
 
 
@@ -56,7 +56,7 @@ def test_c1_the_owners_chain_word_for_word():
     assert chain == PatternChain(
         model="Molakaw ko ugma.",
         english="I'll walk tomorrow.",
-        steps=(ChainStep("gahapon", "Milakaw ko gahapon.", "I walked yesterday."), *_C_STEPS),
+        steps=(ChainStep("gahapon", "Milakaw ko gahapon.", "I walked yesterday.", "yesterday"), *_C_STEPS),
     )
     assert len(chain.steps) == 6
 
@@ -65,7 +65,7 @@ def test_c2_root_a_is_the_first_chain_root_the_lesson_drilled():
     chain = pattern_chain(_MO_MI, _DAY_5, _knows("gawas"))
 
     assert chain.model == "Moanhi ko ugma."
-    assert chain.steps[0] == ChainStep("gahapon", "Mianhi ko gahapon.", "I came yesterday.")
+    assert chain.steps[0] == ChainStep("gahapon", "Mianhi ko gahapon.", "I came yesterday.", "yesterday")
     assert chain.steps[1:] == _C_STEPS
 
 
@@ -75,7 +75,7 @@ def test_c3_no_understood_card_only_root_takes_the_next_chain_root(caplog):
 
     # A is lakaw; the chain root after it is balik.
     assert chain.model == "Molakaw ko ugma."
-    assert chain.steps[1] == ChainStep("balik", "Mibalik ko gahapon.", "I returned yesterday.")
+    assert chain.steps[1] == ChainStep("balik", "Mibalik ko gahapon.", "I returned yesterday.", "return")
     assert chain.steps[-1].answer == "Wala ko mobalik ganiha."
     assert "DRILL_CARD_NO_NEW_ROOT pattern=mo-mi" in caplog.text
 
@@ -83,7 +83,7 @@ def test_c3_no_understood_card_only_root_takes_the_next_chain_root(caplog):
 def test_c3_the_second_card_only_root_stands_in_when_the_first_is_not_understood():
     chain = pattern_chain(_MO_MI, _DAY_3, _knows("abot"))
 
-    assert chain.steps[1] == ChainStep("abot", "Miabot ko gahapon.", "I arrived yesterday.")
+    assert chain.steps[1] == ChainStep("abot", "Miabot ko gahapon.", "I arrived yesterday.", "arrive")
 
 
 def test_c4_a_lesson_that_drilled_no_chain_root_has_no_chain(caplog):
@@ -103,12 +103,12 @@ def test_k1_the_maka_naka_chain_word_for_word():
         model="Makagawas ko ugma.",
         english="I can get out tomorrow.",
         steps=(
-            ChainStep("gahapon", "Nakagawas ko gahapon.", "I managed to get out yesterday."),
-            ChainStep("balik", "Nakabalik ko gahapon.", "I managed to come back yesterday."),
-            ChainStep("ganiha", "Nakabalik ko ganiha.", "I managed to come back earlier today."),
-            ChainStep("unya", "Makabalik ko unya.", "I can come back later."),
-            ChainStep("dili", "Dili ko makabalik unya.", "I can't come back later."),
-            ChainStep("gahapon", "Wala ko makabalik gahapon.", "I couldn't come back yesterday."),
+            ChainStep("gahapon", "Nakagawas ko gahapon.", "I managed to get out yesterday.", "yesterday"),
+            ChainStep("balik", "Nakabalik ko gahapon.", "I managed to come back yesterday.", "return"),
+            ChainStep("ganiha", "Nakabalik ko ganiha.", "I managed to come back earlier today.", "earlier today"),
+            ChainStep("unya", "Makabalik ko unya.", "I can come back later.", "later"),
+            ChainStep("dili", "Dili ko makabalik unya.", "I can't come back later.", "not (future)"),
+            ChainStep("gahapon", "Wala ko makabalik gahapon.", "I couldn't come back yesterday.", "yesterday"),
         ),
     )
 
@@ -125,7 +125,9 @@ def test_k3_the_first_understood_card_only_root_wins_not_the_first_row():
 
     assert chain is not None
     assert chain.steps[1].cue == "sakay"
-    assert chain.steps[-1] == ChainStep("gahapon", "Wala ko makasakay gahapon.", "I couldn't get a ride yesterday.")
+    assert chain.steps[-1] == ChainStep(
+        "gahapon", "Wala ko makasakay gahapon.", "I couldn't get a ride yesterday.", "yesterday"
+    )
 
 
 def test_k4_an_unreal_gloss_that_is_not_can_is_refused(tmp_path):

@@ -396,6 +396,15 @@ def test_a_story_with_valid_drills_validates():
             [{"kind": "substitution", "model": "a", "model_written": "", "steps": [{"cue": "a", "answer": "b"}]}],
             "drills[0].model_written must be a non-empty string",
         ),
+        # tunatale-h0q3.79: the prompt's English, shown on the back
+        (
+            [{"kind": "substitution", "model": "a", "model_english": "", "steps": [{"cue": "a", "answer": "b"}]}],
+            "drills[0].model_english must be a non-empty string",
+        ),
+        (
+            [{"kind": "true_false", "steps": [{"cue": "a", "answer": "b", "cue_english": ""}]}],
+            "drills[0].steps[0].cue_english must be a non-empty string",
+        ),
     ],
 )
 def test_malformed_drills_are_refused_by_name(drills, message):

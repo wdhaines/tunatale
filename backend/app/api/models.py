@@ -1021,6 +1021,11 @@ class ItemDrill(BaseModel):
     english: str
     before: str | None
     before_cue: str | None
+    #: The prompt's English (tunatale-h0q3.79), revealed with the answer's: ``before``'s and
+    #: ``before_cue``'s (None where the part is), and the cue's gloss ("" where none is authored).
+    before_english: str | None
+    before_cue_english: str | None
+    cue_english: str
     parts: list[DrillPart]
     choices: list[str]
     also: str

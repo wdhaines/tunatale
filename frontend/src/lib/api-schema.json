@@ -2379,6 +2379,28 @@
             ],
             "title": "Before Cue"
           },
+          "before_cue_english": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Cue English"
+          },
+          "before_english": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before English"
+          },
           "choices": {
             "items": {
               "type": "string"
@@ -2388,6 +2410,10 @@
           },
           "cue": {
             "title": "Cue",
+            "type": "string"
+          },
+          "cue_english": {
+            "title": "Cue English",
             "type": "string"
           },
           "english": {
@@ -2449,6 +2475,9 @@
           "english",
           "before",
           "before_cue",
+          "before_english",
+          "before_cue_english",
+          "cue_english",
           "parts",
           "choices",
           "also",

@@ -95,11 +95,12 @@ class PatternCard:
 
 @dataclass(frozen=True)
 class ChainStep:
-    """One step of an affix drill card: the cue shown, the sentence to say, and its English."""
+    """One step of an affix drill card: the cue shown, the sentence to say, its English, and the cue's gloss."""
 
     cue: str
     answer: str
     english: str
+    cue_english: str = ""  # the back's gloss of the cue (tunatale-h0q3.79)
 
 
 @dataclass(frozen=True)

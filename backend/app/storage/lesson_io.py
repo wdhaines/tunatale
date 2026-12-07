@@ -110,8 +110,9 @@ def validate_story(story: object, language: Language | None = None) -> None:
             raise ValueError(f"{path}.kind must be one of {', '.join(sorted(STORY_DRILL_KINDS))}")
         if kind == "substitution":
             _require(drill, path, ("model",))
-        if "model_written" in drill:
-            _require(drill, path, ("model_written",))
+        for field in ("model_written", "model_english"):
+            if field in drill:
+                _require(drill, path, (field,))
         if kind == "transformation" or "instruction" in drill:
             _require(drill, path, ("instruction",))
         for field in ("speaker", "answer_speaker"):
@@ -125,7 +126,11 @@ def validate_story(story: object, language: Language | None = None) -> None:
         for j, step in enumerate(steps):
             step_path = f"{path}.steps[{j}]"
             _require(step, step_path, ("cue", "answer"))
-            _require(step, step_path, tuple(f for f in ("cue_written", "answer_written", "english") if f in step))
+            _require(
+                step,
+                step_path,
+                tuple(f for f in ("cue_written", "answer_written", "english", "cue_english") if f in step),
+            )
 
     for i, drill in enumerate(drills):
         validate_drill(drill, f"drills[{i}]")

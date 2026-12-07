@@ -293,7 +293,7 @@ def _validate_sentence(
 # --------------------------------------------------------------------------
 
 _CLOZE_MARKS = ("{{", "}}", "::")
-_STEP_TEXTS = ("cue", "cue_written", "answer", "answer_written", "english", "also", "who")
+_STEP_TEXTS = ("cue", "cue_written", "answer", "answer_written", "english", "cue_english", "also", "who")
 
 
 def _no_cloze_marks(value: str, path: str) -> None:
@@ -328,7 +328,7 @@ def _hidden_pattern(answer: str) -> list[bool]:
 #: A picture is a file in the media dir, named in a URL as it is (review nit, tunatale-h0q3.86).
 _PLAIN_FILE_NAME = re.compile(r"[^/\\#?\s]+")
 #: An exercise's own texts beside its steps': each reaches the note or the card back.
-_EXERCISE_TEXTS = ("title", "grammar", "instruction", "model", "model_written")
+_EXERCISE_TEXTS = ("title", "grammar", "instruction", "model", "model_written", "model_english")
 
 
 def validate_exercises(exercises: object, validate_drill) -> None:

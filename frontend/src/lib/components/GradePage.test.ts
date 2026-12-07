@@ -315,6 +315,53 @@ describe("GradePage — Say it", () => {
     expect(row.querySelector(".english")?.textContent).toBe("They are here.");
   });
 
+  it("shows a drill's prompt English with the answer's English, only once it is shown", async () => {
+    // tunatale-h0q3.79 (owner, 2026-12-06): the sentence before, then the cue's gloss.
+    const drill = {
+      kind: "substitution" as const,
+      step: 6,
+      of: 6,
+      cue: "ganiha",
+      answer: "Migawas ko ganiha.",
+      english: "I went out earlier today.",
+      before: "Mogawas ko unya.",
+      before_cue: null,
+      answer_audio_url: null,
+      before_audio_url: null,
+      before_cue_audio_url: null,
+      ...NO_EXERCISE,
+      before_english: "I'll go out later.",
+      cue_english: "earlier today",
+      cue_audio_url: null,
+    };
+    getPlan.mockResolvedValue(
+      plan({
+        cards: [
+          word,
+          makeGradePlanCard({
+            item_id: 8,
+            kind: "drill",
+            direction: "production",
+            text: "Migawas ko ganiha.",
+            drill,
+          }),
+        ],
+      }),
+    );
+    const view = await ready();
+    await fireEvent.click(view.getByRole("tab", { name: /Say it/ }));
+    const row = rowOf("Migawas ko ganiha.");
+    expect(row.querySelector(".prompt-english")).toBeNull();
+    expect(row.textContent).not.toContain("earlier today");
+    await fireEvent.click(within(row).getByRole("button", { name: "Show the English" }));
+    expect([...row.querySelectorAll(".prompt-english > span")].map((p) => p.textContent)).toEqual([
+      "Mogawas ko unya.",
+      "I'll go out later.",
+      "+ ganiha",
+      "earlier today",
+    ]);
+  });
+
   it("a choice step: picture, who, choices, the sentence with gaps; the answer marked once shown", async () => {
     // tunatale-h0q3.83, as mocked (tt-grade): the gaps are elements, the hidden words stay hidden.
     getPlan.mockResolvedValue(

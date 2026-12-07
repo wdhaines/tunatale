@@ -74,6 +74,12 @@ export function gradeKey(card: Pick<GradePlanCard, "item_id" | "direction">): st
   return `${card.item_id}:${card.direction}`;
 }
 
+/** One part of a drill's prompt beside its English: "+ ganiha" | "earlier today". */
+export interface PromptEnglish {
+  text: string;
+  english: string;
+}
+
 /** A line split around what Say it hides: `hidden` is shown blurred until tapped. */
 export interface SayLine {
   /** Who says it (the transcript's role), when the line came from the transcript. */
@@ -86,6 +92,9 @@ export interface SayLine {
   /** A drill card's prompt above the line: the worked example (its cue and answer for a
    *  transformation, the sentence before for a substitution), then the new cue. */
   prompt: string[];
+  /** A drill's prompt in English (tunatale-h0q3.79), shown with the answer's English: one row
+   *  per part that has some, in the front's order, as the note's back draws them. */
+  promptEnglish: PromptEnglish[];
   /** An exercise's choice step (tunatale-h0q3.83), drawn in place of before/hidden/after. */
   choice: ChoiceLine | null;
 }
@@ -147,6 +156,7 @@ function lineFor(
       after: after ? ` ${after}` : "",
       english: card.gloss,
       prompt: [],
+      promptEnglish: [],
       choice: null,
     };
   }
@@ -167,6 +177,18 @@ export function drillFront(d: Drill): { before: string | null; cue: string } {
   if (d.kind === "transformation") cue = `${d.cue} → ?`;
   else if (d.kind === "substitution" && d.before != null) cue = `+ ${d.cue}`;
   return { before, cue };
+}
+
+/** A drill's prompt parts with their English, as `sentence_note._prompt_english` lists them:
+ * a worked pair's cue, the sentence before, then the cue ("+ cue" for a substitution). */
+export function drillPromptEnglish(d: Drill): PromptEnglish[] {
+  const cue = d.before != null && d.before_cue == null ? `+ ${d.cue}` : d.cue;
+  const parts: [string | null, string | null][] = [
+    [d.before_cue, d.before_cue_english],
+    [d.before, d.before_english],
+    [cue, d.cue_english],
+  ];
+  return parts.flatMap(([text, english]) => (text && english ? [{ text, english }] : []));
 }
 
 /** Another row's blank in the same line: where it sits, and the row that opens it. */
@@ -239,6 +261,7 @@ export function sayLine(
       after: "",
       english: d.english,
       prompt: d.cue ? [d.cue] : [],
+      promptEnglish: [],
       choice: { choices, parts, also, who, picture_url },
     };
   }
@@ -253,6 +276,7 @@ export function sayLine(
       after: "",
       english: d.english,
       prompt,
+      promptEnglish: drillPromptEnglish(d),
       choice: null,
     };
   }
@@ -266,6 +290,7 @@ export function sayLine(
       after: card.text.slice(end),
       english: card.gloss,
       prompt: card.cue ? [`${card.cue.speaker}: ${card.cue.text}`] : [],
+      promptEnglish: [],
       choice: null,
     };
   }
@@ -277,6 +302,7 @@ export function sayLine(
       after: "",
       english: card.gloss,
       prompt: [],
+      promptEnglish: [],
       choice: null,
     }
   );

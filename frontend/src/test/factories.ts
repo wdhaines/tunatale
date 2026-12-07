@@ -228,6 +228,11 @@ export const NO_EXERCISE = {
   who: "",
   where: "",
   picture_url: null as string | null,
+  // The prompt's English (tunatale-h0q3.79), none authored: not an exercise field, but every
+  // drill fixture spreads this, so they all carry it.
+  before_english: "" as string | null,
+  before_cue_english: null as string | null,
+  cue_english: "",
 };
 
 type ItemDrill = NonNullable<GradePlanCard["drill"]>;
@@ -255,6 +260,9 @@ export function makeChoiceDrill(overrides: Partial<ItemDrill> = {}): ItemDrill {
     who: "C → A",
     where: "Bok 1 · exercise IV, item 1 · grammar 1 A 2",
     picture_url: "/api/srs/media/ex-picture.png",
+    before_english: null,
+    before_cue_english: null,
+    cue_english: "",
     ...overrides,
   };
 }

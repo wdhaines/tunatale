@@ -249,12 +249,30 @@ def drill_note_fields(view: DrillView, *, media: dict[str, str], source: str) ->
         cue_audio,
         _sound(media.get(view.answer_media)),
         "",
-        _esc(view.english) + _where_line(view),
+        _esc(view.english) + _prompt_english(view) + _where_line(view),
         "",
         "",
         "",
         _esc(source),
     ]
+
+
+def _prompt_english(view: DrillView) -> str:
+    """The prompt's English under the answer's (tunatale-h0q3.79): one Cebuano | English row per part.
+
+    In the order the front says them: a worked pair's cue, the sentence before, then the
+    cue (``+ cue`` for a substitution, as the front writes it). A part with no English has
+    no row; none, and no block. The rows are the note's word-by-word grid (``.tt-glosses``),
+    so the notetype is unchanged. The back only: no front field reads this.
+    """
+    cue = f"+ {view.cue}" if view.before is not None and view.before_cue is None else view.cue
+    parts = ((view.before_cue, view.before_cue_english), (view.before, view.before_english), (cue, view.cue_english))
+    rows = "".join(
+        f'<div class="tt-w">{_esc(text)}</div><div class="tt-g">{_esc(english)}</div>'
+        for text, english in parts
+        if text and english
+    )
+    return f'<div class="tt-glosses">{rows}</div>' if rows else ""
 
 
 def _where_line(view: DrillView) -> str:
