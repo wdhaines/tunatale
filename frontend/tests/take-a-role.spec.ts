@@ -87,6 +87,11 @@ async function seed(request: APIRequestContext) {
 	return { curriculumId: curriculum.id as string, lessonId: (await imported.json()).id as string };
 }
 
+// Cues ten seconds apart: if the track is playing, a second between reading the
+// caption and checking it must not carry it onto the next line (CI, 2026-12-07,
+// when they were one second apart).
+const STEP_MS = 10_000;
+
 interface BuiltSection {
 	type: string;
 	phrases: { text: string; role: string; language_code: string }[];
@@ -105,8 +110,8 @@ async function stubAudio(page: Page, request: APIRequestContext, lessonId: strin
 			title: s.type === "take_role" ? "Take a Role" : s.type,
 			cues: s.phrases.map((p, k) => ({
 				index: k,
-				start_ms: k * 1000,
-				end_ms: k * 1000 + 900,
+				start_ms: k * STEP_MS,
+				end_ms: k * STEP_MS + 900,
 				section_index: i,
 				section_type: s.type,
 				phrase_index: k,
@@ -131,7 +136,8 @@ async function stubAudio(page: Page, request: APIRequestContext, lessonId: strin
 			json: { audio_id: `tr-full-${lessonId}`, lesson_id: lessonId, sections, cues: sections[0].cues },
 		}),
 	);
-	for (const s of sections) await serveWav(page, `**/api/audio/${s.audio_id}`, 30);
+	for (const s of sections)
+		await serveWav(page, `**/api/audio/${s.audio_id}`, ((s.cues as unknown[]).length * STEP_MS) / 1000 + 5);
 	return sections;
 }
 
@@ -176,8 +182,13 @@ test("Role tab: the rotation's character, a tap to the next, and English cues", 
 	expect(cue.text).toBe("How are you?");
 	// Step through the track by sentence to that cue.
 	const caption = page.locator(".current-line");
-	for (let i = 0; i < cues.length && (await caption.getAttribute("title")) !== cue.text; i++) {
+	// Each step waits for the caption to change before the next is read: read
+	// too early, the old title triggers one click too many (CI, 2026-12-07).
+	for (let i = 0; i < cues.length; i++) {
+		const now = (await caption.getAttribute("title")) ?? "";
+		if (now === cue.text) break;
 		await page.getByRole("button", { name: "Next sentence" }).click();
+		await expect(caption).not.toHaveAttribute("title", now);
 	}
 	await expect(caption).toHaveAttribute("title", "How are you?");
 	await page.screenshot({ path: "test-results/take-a-role-listen.png" });
