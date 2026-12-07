@@ -10,12 +10,15 @@ it still works — not a new behavior.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 from httpx import ASGITransport, AsyncClient
 
 from app.main import app
 from app.models.lesson import KeyPhraseInfo, Lesson, Phrase, Section, SectionType
 from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import SyntacticUnit
+from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
 from tests._helpers.listen_plan import card_texts, suggested_words
 
@@ -177,3 +180,30 @@ class TestIgnoredKeyPhrase:
         db.add_ignored_lemma("sl", "dober dan")
 
         assert await card_texts("lesson-1") == []
+
+
+# ── PR #512 review F11: a carded ignored lemma keeps its Grade row ──────────
+
+
+class TestCardedIgnoredLemma:
+    async def test_a_carded_ignored_lemma_is_still_shown_listed_and_the_ignore_list_only_stops_creation(self):
+        """The ignore list stops creation; it neither hides nor ungrades an existing card."""
+        db = _setup(["anna boris"])
+        db.add_collocation(
+            SyntacticUnit(text="anna", translation="t-anna", word_count=1, difficulty=1, source="test"),
+            language_code="sl",
+        )
+        item = db.get_collocation("anna")
+        rec = item.directions[Direction.RECOGNITION]
+        rec.state, rec.reps = SRSState.REVIEW, 5
+        rec.due_at = due_at_rollover_utc(anki_today() - timedelta(days=1))
+        rec.last_review = datetime.now(UTC) - timedelta(days=5)
+        db.update_collocation(item)
+        anna_id = db.get_collocation_id_by_guid(item.guid)
+        db.add_ignored_lemma("sl", "anna")
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            plan = (await client.get("/api/srs/content/lesson-1/grade-plan")).json()
+            assert anna_id in {r["item_id"] for r in plan["cards"]}, "the ignore list hid a carded word from Grade"
+            assert (await client.post("/api/srs/content/lesson-1/grade", json={})).status_code == 200
+        assert db.get_collocation_by_lemma("boris") is not None

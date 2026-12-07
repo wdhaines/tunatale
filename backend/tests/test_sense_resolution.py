@@ -356,3 +356,38 @@ class TestListenGradesTheSense:
         assert "gang" not in suggested
         with db._get_conn() as conn:
             assert conn.execute("SELECT COUNT(*) FROM collocations WHERE text = 'gang'").fetchone()[0] == 2
+
+
+# ── PR #512 review F7: the Grade page's rows resolve the same sense ─────────
+
+
+async def _rows() -> set[int]:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.get("/api/srs/content/lesson-1/grade-plan")
+    assert resp.status_code == 200, resp.text
+    return {r["item_id"] for r in resp.json()["cards"]}
+
+
+class TestGradeRowsResolveTheSense:
+    async def test_grade_rows_the_gloss_names_the_card(self):
+        """The gloss names which of a spelling's cards is the Grade row."""
+        _, hall, time = _setup_listen({"gang": "time"})
+        rows = await _rows()
+        assert time in rows and hall not in rows
+
+    async def test_grade_rows_a_surface_gloss_counts_as_evidence(self):
+        """A surface gloss in parentheses still counts as evidence for the row."""
+        _, hall, time = _setup_listen({"en": "one", "gang": "time (en gang til = once more)"})
+        rows = await _rows()
+        assert time in rows and hall not in rows
+
+    async def test_grade_rows_a_gloss_matching_neither_lists_neither(self):
+        """A gloss matching neither card lists neither of them."""
+        _, hall, time = _setup_listen({"gang": "walkway"}, keys=("hall", "time"))
+        assert not ({hall, time} & await _rows())
+
+    async def test_grade_rows_without_glosses_the_old_card(self):
+        """Without glosses, the class match's old card is the row."""
+        _, hall, time = _setup_listen({})
+        rows = await _rows()
+        assert hall in rows and time not in rows

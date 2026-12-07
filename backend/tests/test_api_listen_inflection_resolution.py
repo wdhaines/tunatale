@@ -205,3 +205,28 @@ class TestTheIndexIsASnapshot:
         index = {"ferskt": fersk_id, "heller": helle_id}
         assert resolve_via_inflection_index(db, index, "heller", "ferskt")[0] == helle_id
         assert resolve_via_inflection_index(db, index, "ferskt", "heller")[0] == fersk_id
+
+
+# ── PR #512 review F9: the Grade page's rows resolve an inflected surface ───
+
+
+async def _rows() -> set[int]:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.get("/api/srs/content/lesson-1/grade-plan")
+    assert resp.status_code == 200, resp.text
+    return {r["item_id"] for r in resp.json()["cards"]}
+
+
+class TestGradeRowsResolveTheInflection:
+    async def test_grade_lists_the_base_card_for_an_inflected_surface(self):
+        """An inflected surface lists the base card that teaches it."""
+        db = _setup_no_lesson("Sporet er helt ferskt")
+        _seed_card(db, "fersk", "fresh", FERSK_INFLECTIONS, review_due=True)
+        assert _id_of(db, "fersk") in await _rows(), "the inflected surface did not list its base card"
+
+    async def test_a_words_own_card_wins_over_another_cards_inflection_table(self):
+        """A word's own card wins over another card's inflection table."""
+        db = _setup_no_lesson("Jeg vil heller ga")
+        _seed_card(db, "helle", "to pour", _noun_inflections("heller", "helte"))
+        _seed_card(db, "heller", "rather", "", review_due=True)
+        assert _id_of(db, "heller") in await _rows(), "the surface's own card lost to another card's inflection table"

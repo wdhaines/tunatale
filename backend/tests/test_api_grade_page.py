@@ -969,3 +969,28 @@ class TestOneBalancerPerSave:
         ref_due = [_direction_row(ref, i, REC)["due_at"] for i in ids]
         assert len(set(ref_due)) > 1, "the eight grades must spread across the window, or nothing is tested"
         assert [_direction_row(new, i, REC)["due_at"] for i in ids] == ref_due
+
+
+# ── PR #512 review F10: a Save's grades are dirty for the next sync ─────────
+
+
+class TestSaveMarksGradesDirty:
+    async def test_a_saves_grades_are_dirty_for_the_next_sync(self, srs_db):
+        """A Save's grades are marked for the next Anki push (dirty_fsrs)."""
+        db = _install(srs_db)
+        _card(db, "hus")
+        _card(db, "bil")
+        hus = _review(db, "hus", due_in=0)
+        bil = _review(db, "bil", due_in=2)
+        with db._get_conn() as conn:
+            conn.execute("UPDATE collocation_directions SET dirty_fsrs = 0")
+        await _grade({"card_grades": [_g(hus, "hard"), _g(bil, "good")]})
+        with db._get_conn() as conn:
+            dirty = dict(
+                conn.execute(
+                    "SELECT collocation_id, dirty_fsrs FROM collocation_directions WHERE direction = ?",
+                    (REC.value,),
+                ).fetchall()
+            )
+        assert {hus: dirty[hus], bil: dirty[bil]} == {hus: 1, bil: 1}, dirty
+        assert [r["button_chosen"] for r in _revlog(db, hus)] == [2]

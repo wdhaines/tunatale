@@ -674,6 +674,27 @@ class TestListenClozeIntegration:
             assert "{{c1" not in sent, f"sentence arg contains cloze markup: {sent!r}"
             assert sent == "Kje je banka?"
 
+    # ── PR #512 review F8: reading the plan repairs nothing ──
+
+    async def test_reading_the_plan_repairs_nothing_and_the_save_does(self):
+        """GET grade-plan leaves a cloze's repairs to the Save, and the Save makes them."""
+        db, guid = await self._cloze_with_own_sentence("Zdravo, {{c1::kje}} ste")
+        store = app.state.content_store
+        lesson = store.get_lesson("lesson-1")
+        lesson.sections[0].phrases.append(
+            Phrase(text="Zdravo, kje ste?", voice_id="female-1", language_code="sl", role="female-1")
+        )
+        lesson.generation_metadata = {"sentence_translations": {"Zdravo, kje ste?": "Hello, where are you?"}}
+        store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            assert (await client.get("/api/srs/content/lesson-1/grade-plan")).status_code == 200
+            assert db.get_collocation_by_lemma("kje").syntactic_unit.source_sentence_translation == ""
+            assert db.get_dirty_fields(guid) == "", "reading the plan marked a card for the Anki push"
+            # Control: the fixture does need the repair, and the Save makes it.
+            assert (await client.post("/api/srs/content/lesson-1/grade", json={})).status_code == 200
+        assert db.get_collocation_by_lemma("kje").syntactic_unit.source_sentence_translation == "Hello, where are you?"
+
 
 class TestBumpGradeClock:
     """tt_revlog.id is a ms-epoch PK behind INSERT OR IGNORE — a multi-grade
