@@ -184,6 +184,35 @@ describe("sayLine", () => {
     ]);
   });
 
+  describe("draws the line in the spelling its sentence card shows (tunatale-sdhu)", () => {
+    const plain = "Nia mi dinhi. ¡Oo";
+    const marked = "Nîa mi dínhi. ¡Óo";
+
+    it("hides the card's spelling of the word in the card's spelling of the line", () => {
+      const line = sayLine(makeGradePlanCard({ item_id: 4 }), transcript, { [plain]: marked });
+      expect([line.before, line.hidden, line.after]).toEqual(["", "Nîa", " mi dínhi. ¡Óo"]);
+    });
+
+    it("keys the line by its sentence when the transcript sends one", () => {
+      const sent: TranscriptData = {
+        ...transcript,
+        dialogue_lines: transcript.dialogue_lines.map((l) => ({ ...l, sentence: `${l.role}!` })),
+      };
+      const line = sayLine(makeGradePlanCard({ item_id: 20, kind: "phrase" }), sent, {
+        "male-1!": marked,
+      });
+      expect([line.before, line.hidden, line.after]).toEqual(["Nîa ", "mi dínhi.", " ¡Óo"]);
+    });
+
+    it("keeps the lesson's spelling when the line has no card's, or its words do not line up", () => {
+      const none: Record<string, string>[] = [{}, { [plain]: "Nîa mi dínhi." }];
+      for (const spellings of none) {
+        const line = sayLine(makeGradePlanCard({ item_id: 4 }), transcript, spellings);
+        expect([line.before, line.hidden, line.after]).toEqual(["", "Nia", " mi dinhi. ¡Oo"]);
+      }
+    });
+  });
+
   it("hides a phrase card's whole span", () => {
     const line = sayLine(makeGradePlanCard({ item_id: 20, kind: "phrase" }), transcript);
     expect([line.before, line.hidden, line.after]).toEqual(["Nia ", "mi dinhi.", " ¡Oo"]);

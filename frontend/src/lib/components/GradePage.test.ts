@@ -237,6 +237,17 @@ describe("GradePage — Say it", () => {
     expect(row.textContent).toContain("is here");
   });
 
+  it("draws the line in its sentence card's spelling, Wolff's marks and all (tunatale-sdhu)", async () => {
+    getPlan.mockResolvedValue(plan({ line_spellings: { "Nia mi": "Nîa mi" } }));
+    const view = await ready();
+    await fireEvent.click(view.getByRole("tab", { name: /Say it/ }));
+    const row = rowOf("Nia");
+    const hidden = within(row).getByRole("button", { name: "Show the hidden word" });
+    await fireEvent.click(hidden);
+    expect(hidden.textContent).toBe("Nîa");
+    expect(row.textContent).not.toContain("Nia");
+  });
+
   it("blurs the English until it is tapped, without revealing the word", async () => {
     const view = await ready();
     await fireEvent.click(view.getByRole("tab", { name: /Say it/ }));

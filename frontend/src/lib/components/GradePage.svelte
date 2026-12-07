@@ -386,7 +386,7 @@
 						</div>
 					</div>
 				{:else}
-					{@const line = sayLine(card, transcript)}
+					{@const line = sayLine(card, transcript, plan.line_spellings)}
 					{@const englishShown = opened[key] || opened[`${key}:en`] || englishIsTheCue(line)}
 					<div class="row say-row" data-row-text={card.text}>
 						<div class="row-main">

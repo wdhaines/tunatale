@@ -1596,6 +1596,14 @@
           "later": {
             "$ref": "#/components/schemas/GradePlanLater"
           },
+          "line_spellings": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Line Spellings",
+            "type": "object"
+          },
           "listen_count": {
             "title": "Listen Count",
             "type": "integer"

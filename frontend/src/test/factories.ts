@@ -214,6 +214,7 @@ export function makeGradePlan(overrides: Partial<GradePlan> = {}): GradePlan {
     later: { recognition: 0, production: 0 },
     waiting_new: 0,
     suggestions: { words: [], contrast: [], drills: [], sentences: [], sentence_budget: 0 },
+    line_spellings: {},
     ...overrides,
   };
 }
