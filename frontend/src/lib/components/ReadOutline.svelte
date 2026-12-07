@@ -26,7 +26,7 @@
 
 	let { tabs, keyPhraseCount, dialogueLineCount, ruleDrill, onopen, below }: Props = $props();
 
-	const parts = $derived(tabs.filter((tab) => tab.kind !== 'outline' && tab.kind !== 'grade'));
+	const parts = $derived(tabs.filter((tab) => tab.kind !== 'outline'));
 </script>
 
 <h2 class="outline-title">{t('readTabs.outline')}</h2>

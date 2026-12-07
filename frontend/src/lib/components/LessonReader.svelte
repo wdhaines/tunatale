@@ -71,8 +71,6 @@
 		 * passes none: it keeps the global Read/Listen preference and one text.
 		 */
 		sideKey?: string | null;
-		/** The grade page, the tab bar's last tab. */
-		gradeHref?: string | null;
 	}
 
 	let {
@@ -90,8 +88,7 @@
 		headerBelow,
 		noAudio,
 		actions,
-		sideKey = null,
-		gradeHref = null
+		sideKey = null
 	}: Props = $props();
 
 	// A lesson that is only an affix drill (a grammar lesson) has nothing to
@@ -122,7 +119,7 @@
 	}
 
 	// Lazy: only read once there is a side to show tabs for.
-	const tabs = $derived(readTabs(content, lessonDrills(audio), gradeHref));
+	const tabs = $derived(readTabs(content, lessonDrills(audio)));
 	const tab = $derived<ReadTab | null>(side ? tabOrOutline(tabs, side.tab) : null);
 	function chooseTab(next: ReadTab) {
 		lessonSidePref.set(sideKey!, { ...side!, tab: next.id });
@@ -172,18 +169,14 @@
 	{#if tabbed && tab}
 		<div class="read-tabs" role="tablist" aria-label={t('readTabs.aria')}>
 			{#each tabs as item (item.id)}
-				{#if item.kind === 'grade'}
-					<a class="read-tab" href={item.href}>{item.label}</a>
-				{:else}
-					<button
-						type="button"
-						role="tab"
-						class="read-tab"
-						class:active={item.id === tab.id}
-						aria-selected={item.id === tab.id}
-						onclick={() => chooseTab(item)}
-					>{item.label}</button>
-				{/if}
+				<button
+					type="button"
+					role="tab"
+					class="read-tab"
+					class:active={item.id === tab.id}
+					aria-selected={item.id === tab.id}
+					onclick={() => chooseTab(item)}
+				>{item.label}</button>
 			{/each}
 		</div>
 	{/if}

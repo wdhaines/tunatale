@@ -4,7 +4,7 @@ import type { PlaybackController } from "#lib/playback/playbackController.svelte
 import { lessonDrills, readTabs, seekForTab, tabOrOutline } from "./readTabs.js";
 
 // The Read side's tab bar (tunatale-cs3p slice 3, the owner's Option A of
-// 2026-11-24): Outline, one tab per part of the lesson, then Grade. A practice
+// 2026-11-24): Outline, then one tab per part of the lesson (Grade is the button under the player, owner 2026-12-07). A practice
 // lesson's drills share ONE recording, so a drill tab is a cue range in it.
 
 let next = 0;
@@ -97,15 +97,14 @@ const practice = {
 } as unknown as ReadableLesson;
 
 describe("readTabs", () => {
-  it("gives a dialogue lesson Outline, Key phrases, Dialogue, then Grade (R2)", () => {
-    const tabs = readTabs(story, [], "/grade/l01a");
-    expect(tabs.map((t) => t.id)).toEqual(["outline", "key_phrases", "dialogue", "grade"]);
-    expect(tabs.at(-1)).toMatchObject({ kind: "grade", href: "/grade/l01a" });
+  it("gives a dialogue lesson Outline, Key phrases, Dialogue (R2)", () => {
+    const tabs = readTabs(story, []);
+    expect(tabs.map((t) => t.id)).toEqual(["outline", "key_phrases", "dialogue"]);
   });
 
   it("adds the closing drill of a story lesson as one Drill tab", () => {
     const withDrill = { ...story, drill: { roots: [] } } as unknown as ReadableLesson;
-    expect(readTabs(withDrill, [], null).map((t) => t.id)).toEqual([
+    expect(readTabs(withDrill, []).map((t) => t.id)).toEqual([
       "outline",
       "key_phrases",
       "dialogue",
@@ -115,17 +114,12 @@ describe("readTabs", () => {
 
   it("gives a practice lesson one tab per drill, numbered (R3)", () => {
     const drills = lessonDrills(practiceAudio());
-    const tabs = readTabs(practice, drills, "/grade/l01p1");
+    const tabs = readTabs(practice, drills);
     expect(tabs.map((t) => [t.id, t.label])).toEqual([
       ["outline", "Outline"],
       ["drill-1", "Drill 1"],
       ["drill-2", "Drill 2"],
-      ["grade", "Grade"],
     ]);
-  });
-
-  it("has no Grade tab where there is no grade page", () => {
-    expect(readTabs(story, [], null).map((t) => t.id)).not.toContain("grade");
   });
 
   it("leaves out Key phrases on a story lesson without any", () => {
@@ -134,12 +128,12 @@ describe("readTabs", () => {
       key_phrases: [],
       sections: [{ type: "natural_speed" }],
     } as unknown as ReadableLesson;
-    expect(readTabs(bare, [], null).map((t) => t.id)).toEqual(["outline", "dialogue"]);
+    expect(readTabs(bare, []).map((t) => t.id)).toEqual(["outline", "dialogue"]);
   });
 
   it("finds Key phrases from the lesson's sections when its list is empty", () => {
     const listless = { ...story, key_phrases: [] } as unknown as ReadableLesson;
-    expect(readTabs(listless, [], null).map((t) => t.id)).toContain("key_phrases");
+    expect(readTabs(listless, []).map((t) => t.id)).toContain("key_phrases");
   });
 });
 
@@ -160,10 +154,9 @@ describe("lessonDrills", () => {
 
 describe("tabOrOutline", () => {
   it("keeps a remembered tab the lesson still has, else falls back to Outline", () => {
-    const tabs = readTabs(practice, lessonDrills(practiceAudio()), null);
+    const tabs = readTabs(practice, lessonDrills(practiceAudio()));
     expect(tabOrOutline(tabs, "drill-2").id).toBe("drill-2");
     expect(tabOrOutline(tabs, "drill-9").id).toBe("outline");
-    expect(tabOrOutline(tabs, "grade").id).toBe("outline"); // a link, never a panel
   });
 });
 
@@ -178,7 +171,7 @@ function fakeController(active: string | null): PlaybackController {
 describe("seekForTab", () => {
   it("jumps a drill tab to that drill's opener within the drill recording", () => {
     const audio = practiceAudio();
-    const tabs = readTabs(practice, lessonDrills(audio), null);
+    const tabs = readTabs(practice, lessonDrills(audio));
     const ctrl = fakeController("affix_drill");
     seekForTab(tabs[2], ctrl, audio);
     expect(ctrl.seekToCue).toHaveBeenCalledWith(audio.sections[0].cues![5]);
@@ -187,7 +180,7 @@ describe("seekForTab", () => {
 
   it("switches to the drill recording at the opener from another track", () => {
     const audio = practiceAudio();
-    const tabs = readTabs(practice, lessonDrills(audio), null);
+    const tabs = readTabs(practice, lessonDrills(audio));
     const ctrl = fakeController(null);
     seekForTab(tabs[1], ctrl, audio);
     expect(ctrl.selectTrack).toHaveBeenCalledWith("affix_drill", {
@@ -198,7 +191,7 @@ describe("seekForTab", () => {
 
   it("selects the part's recording for Key phrases and Dialogue (R2)", () => {
     const audio = storyAudio();
-    const tabs = readTabs(story, [], null);
+    const tabs = readTabs(story, []);
     const ctrl = fakeController("natural_speed");
     seekForTab(tabs[1], ctrl, audio);
     expect(ctrl.selectTrack).toHaveBeenCalledWith("key_phrases");
@@ -217,7 +210,7 @@ describe("seekForTab", () => {
       cues: [cue("prompt", "x")],
     });
     const withDrill = { ...story, drill: { roots: [] } } as unknown as ReadableLesson;
-    const drillTab = readTabs(withDrill, [], null).at(-1)!;
+    const drillTab = readTabs(withDrill, []).at(-1)!;
     const elsewhere = fakeController("natural_speed");
     seekForTab(drillTab, elsewhere, audio);
     expect(elsewhere.selectTrack).toHaveBeenCalledWith("affix_drill");
@@ -229,19 +222,19 @@ describe("seekForTab", () => {
   it("leaves a dialogue variant already playing alone", () => {
     const audio = storyAudio();
     const ctrl = fakeController("slow_translated");
-    seekForTab(readTabs(story, [], null)[2], ctrl, audio);
+    seekForTab(readTabs(story, [])[2], ctrl, audio);
     expect(ctrl.selectTrack).not.toHaveBeenCalled();
   });
 
   it("does nothing for Outline, with no player, or on a lesson without per-section cues", () => {
     const audio = storyAudio();
     const ctrl = fakeController("natural_speed");
-    seekForTab(readTabs(story, [], null)[0], ctrl, audio);
-    seekForTab(readTabs(story, [], null)[1], null, audio);
+    seekForTab(readTabs(story, [])[0], ctrl, audio);
+    seekForTab(readTabs(story, [])[1], null, audio);
     const legacy = { ...audio, sections: audio.sections.map((s) => ({ ...s, cues: null })) };
-    seekForTab(readTabs(story, [], null)[1], ctrl, legacy);
+    seekForTab(readTabs(story, [])[1], ctrl, legacy);
     // and the full-track manifest is half of the player's test too
-    seekForTab(readTabs(story, [], null)[1], ctrl, { ...audio, cues: [] });
+    seekForTab(readTabs(story, [])[1], ctrl, { ...audio, cues: [] });
     expect(ctrl.selectTrack).not.toHaveBeenCalled();
     expect(ctrl.seekToCue).not.toHaveBeenCalled();
   });
@@ -253,7 +246,7 @@ describe("take-a-role leaves Read as it was (tunatale-h0q3.88, F6)", () => {
       ...story,
       sections: [...story.sections, { type: "take_role" }, { type: "take_role" }],
     } as unknown as ReadableLesson;
-    expect(readTabs(withRoles, [], "/grade/l01a")).toEqual(readTabs(story, [], "/grade/l01a"));
+    expect(readTabs(withRoles, [])).toEqual(readTabs(story, []));
 
     const audio = storyAudio();
     const roleTrack = {

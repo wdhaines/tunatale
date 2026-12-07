@@ -238,12 +238,14 @@ describe("R1: the side and tab a lesson opens on", () => {
 });
 
 describe("R2: a dialogue lesson's tabs", () => {
-  it("are Outline, Key phrases, Dialogue, then Grade, a link to the grade page", () => {
-    const { getAllByRole, getByRole } = renderLesson();
+  it("are Outline, Key phrases, Dialogue; Grade is the one button under the player", () => {
+    const { container, getAllByRole, getByRole } = renderLesson();
     expect(tabNames(getAllByRole)).toEqual(["Outline", "Key phrases", "Dialogue"]);
-    const grade = getByRole("tablist").querySelector("a")!;
-    expect(grade.textContent).toBe("Grade");
-    expect(grade.getAttribute("href")).toMatch(/^\/grade/);
+    expect(getByRole("tablist").querySelector("a")).toBeNull();
+    const grades = getAllByRole("link", { name: "Grade" });
+    expect(grades).toHaveLength(1);
+    expect(grades[0].closest(".listen-actions")).toBe(container.querySelector(".listen-actions"));
+    expect(grades[0].getAttribute("href")).toMatch(/^\/grade/);
   });
 
   it("each show their own part of the transcript", async () => {

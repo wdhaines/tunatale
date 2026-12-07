@@ -240,7 +240,6 @@ export const en = {
   "readTabs.dialogue": "Dialogue",
   "readTabs.drill": "Drill",
   "readTabs.drillN": "Drill {n}",
-  "readTabs.grade": "Grade",
   "readOutline.keyPhrases": { one: "{count} key phrase", other: "{count} key phrases" },
   "readOutline.dialogue": { one: "{count} line", other: "{count} lines" },
   "readOutline.drillHead": { one: "Drill {n} · {count} step", other: "Drill {n} · {count} steps" },
