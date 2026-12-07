@@ -18,7 +18,7 @@ from app.audio.gemini_tts import GeminiTTSService, enunciates, resolve_ipa
 from app.audio.ports import Enunciation
 from app.audio.preprocessing.base import TextPreprocessor
 from app.audio.slicer import PARENT_RATE
-from app.audio.synth_plan import MemoKey, plan_section
+from app.audio.synth_plan import MemoKey, SynthRequest, plan_section
 from app.audio.tts_router import provider_for
 from app.languages import (
     PhonemePlanner,
@@ -27,7 +27,7 @@ from app.languages import (
     get_slow_word,
     get_tts_locale,
 )
-from app.models.lesson import Lesson, SectionType
+from app.models.lesson import Lesson, Phrase, Section, SectionType
 
 # The Azure F0 tier's monthly allowance. Both the report's share line and the
 # reader's "is this affordable" judgement hang off this one literal.
@@ -533,6 +533,73 @@ def natural_take(lesson: Lesson, text: str, *, cache_dir: Path, voice_id: str | 
     return section_take(lesson, text, SectionType.NATURAL_SPEED, cache_dir=cache_dir, voice_id=voice_id)
 
 
+#: The sections whose takes a card plays (sentence cards, drill cards); a render records them.
+TAKE_SECTIONS = (SectionType.NATURAL_SPEED, SectionType.AFFIX_DRILL)
+
+
+def _take_path(request: SynthRequest, cache_dir: Path) -> Path:
+    """Where the adapter that owns *request*'s voice caches its clip."""
+    if provider_for(request.voice_id) == "gemini":
+        value: _SynthValue = (
+            request.text,
+            request.voice_id,
+            request.rate,
+            request.phonemes,
+            request.speak_locale,
+            request.enunciation,
+            request.line,
+            request.stressed,
+            request.stress_spelling,
+        )
+        return gemini_cache_path(GeminiTTSService(cache_dir=cache_dir), value)
+    return AzureTTSService(cache_dir=cache_dir)._cache_path(
+        request.text,
+        request.voice_id,
+        request.rate,
+        request.phonemes,
+        request.speak_locale,
+        request.enunciation,
+        request.stressed,
+    )
+
+
+def _planned_requests(lesson: Lesson, section: Section) -> list[tuple[Phrase, SynthRequest]]:
+    """Each target-language phrase of *section* with the request the running code plans for it."""
+    code = lesson.language_code
+    requests = plan_section(
+        section,
+        code,
+        preprocessor=get_preprocessor(code),
+        planner=get_phoneme_planner(code),
+        locale_for=get_tts_locale,
+        slow_word=get_slow_word(code),
+    )
+    return [
+        (phrase, request)
+        for phrase, request in zip(section.phrases, requests, strict=True)
+        if phrase.language_code == code
+    ]
+
+
+def record_takes(lesson: Lesson, *, cache_dir: Path, section_types: Collection[SectionType] = TAKE_SECTIONS) -> None:
+    """Write into *lesson* where each card-playable take of this render is (tunatale-5i1p.18).
+
+    ``generation_metadata["takes"]`` maps a section type to ``[text, voice_id, file]`` rows,
+    *file* relative to *cache_dir*: the clips the render that just ran asked for, planned by
+    the same code. :func:`section_take` reads them first, so a later change that re-keys a
+    step (a planner change, a prompt version) does not strand a take that is on disk.
+    Only *section_types* are rewritten (a partial re-render's); the others keep theirs.
+    """
+    takes = dict(lesson.generation_metadata.get("takes") or {})
+    for section in lesson.sections:
+        if section.section_type in TAKE_SECTIONS and section.section_type in section_types:
+            takes[section.section_type.value] = [
+                [phrase.text, phrase.voice_id, _take_path(request, cache_dir).relative_to(cache_dir).as_posix()]
+                for phrase, request in _planned_requests(lesson, section)
+            ]
+    lesson.generation_metadata["takes"] = takes
+
+
 def section_take(
     lesson: Lesson, text: str, section_type: SectionType, *, cache_dir: Path, voice_id: str | None = None
 ) -> Path | None:
@@ -540,7 +607,9 @@ def section_take(
 
     A sentence card's audio (tunatale-h0q3.42) is its Natural Speed take; a
     drill card's (tunatale-5i1p.4) its Drill section's. The card sounds like the lesson,
-    and the take is already paid for. The clip is addressed exactly as the cost
+    and the take is already paid for. First the take the render recorded
+    (:func:`record_takes`), then, for a lesson rendered before that existed or a
+    recorded file gone from the cache, the clip addressed exactly as the cost
     report addresses it, ``plan_section`` and the adapter's own ``_cache_path``
     (``gemini_cache_path`` for a Gemini voice), with the app renderer's
     resolvers (``estimate_render``'s: no slicer). ``None`` when the lesson never
@@ -551,40 +620,11 @@ def section_take(
     section = next((s for s in lesson.sections if s.section_type is section_type), None)
     if section is None:
         return None
-    code = lesson.language_code
-    requests = plan_section(
-        section,
-        code,
-        preprocessor=get_preprocessor(code),
-        planner=get_phoneme_planner(code),
-        locale_for=get_tts_locale,
-        slow_word=get_slow_word(code),
-    )
-    for phrase, request in zip(section.phrases, requests, strict=True):
-        if phrase.text != text or phrase.language_code != code or voice_id not in (None, phrase.voice_id):
-            continue
-        if provider_for(request.voice_id) == "gemini":
-            value: _SynthValue = (
-                request.text,
-                request.voice_id,
-                request.rate,
-                request.phonemes,
-                request.speak_locale,
-                request.enunciation,
-                request.line,
-                request.stressed,
-                request.stress_spelling,
-            )
-            path = gemini_cache_path(GeminiTTSService(cache_dir=cache_dir), value)
-        else:
-            path = AzureTTSService(cache_dir=cache_dir)._cache_path(
-                request.text,
-                request.voice_id,
-                request.rate,
-                request.phonemes,
-                request.speak_locale,
-                request.enunciation,
-                request.stressed,
-            )
-        return path if path.exists() else None
+    for said, voice, name in (lesson.generation_metadata.get("takes") or {}).get(section_type.value, []):
+        if said == text and voice_id in (None, voice) and (path := cache_dir / name).exists():
+            return path
+    for phrase, request in _planned_requests(lesson, section):
+        if phrase.text == text and voice_id in (None, phrase.voice_id):
+            path = _take_path(request, cache_dir)
+            return path if path.exists() else None
     return None

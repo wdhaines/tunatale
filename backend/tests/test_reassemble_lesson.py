@@ -1815,3 +1815,49 @@ class TestRenderLessonAudioUnlinksRecordedPaths:
             if r["file_path"] is None:
                 continue
             assert resolve_audio_path(r["file_path"]).exists(), "a new row does not reach a real file"
+
+
+class TestReassembleRecordsTakes:
+    """tunatale-5i1p.18: a partial re-render re-plans only its own sections, so it records
+    takes for exactly those; a section it did not render keeps the take its render recorded."""
+
+    async def _reassemble(self, tmp_path: Path, monkeypatch, targets: set[SectionType]) -> Lesson:
+        from app.audio.render_service import reassemble_lesson_audio
+
+        cache = tmp_path / "cache"
+        cache.mkdir(exist_ok=True)
+        monkeypatch.setattr("app.audio.render_service.settings.tts_cache_dir", cache)
+        store = ContentStore(":memory:")
+        lesson = _build_test_lesson()
+        for section in lesson.sections:  # a voice a render can route (the fixture's "v" is a stand-in)
+            for phrase in section.phrases:
+                phrase.voice_id = "sl-SI-PetraNeural" if phrase.voice_id == "v" else phrase.voice_id
+        lesson.generation_metadata["takes"] = {
+            SectionType.NATURAL_SPEED.value: [["Dober dan", "sl-SI-PetraNeural", "rendered.mp3"]]
+        }
+        store.save_lesson(lesson.title, "cur", 1, lesson)
+        audio_dir = tmp_path / "audio"
+        _populate_store(store, lesson, audio_dir, [2.0, 5.0, 8.0, 5.0])
+        await reassemble_lesson_audio(
+            store=store,
+            renderer=_make_fake_renderer(),
+            tts=_CountingTTS(),
+            audio_dir=audio_dir,
+            lesson_id=lesson.title,
+            lesson=lesson,
+            section_types=targets,
+        )
+        return store.get_lesson(lesson.title)
+
+    @pytest.mark.asyncio
+    async def test_a_re_rendered_section_records_its_new_takes(self, tmp_path: Path, monkeypatch) -> None:
+        stored = await self._reassemble(tmp_path, monkeypatch, {SectionType.NATURAL_SPEED})
+        [[text, voice, name]] = stored.generation_metadata["takes"][SectionType.NATURAL_SPEED.value]
+        assert (text, voice) == ("Dober dan", "sl-SI-PetraNeural") and name != "rendered.mp3"
+
+    @pytest.mark.asyncio
+    async def test_a_section_left_alone_keeps_its_recorded_takes(self, tmp_path: Path, monkeypatch) -> None:
+        stored = await self._reassemble(tmp_path, monkeypatch, {SectionType.SLOW_SPEED})
+        assert stored.generation_metadata["takes"][SectionType.NATURAL_SPEED.value] == [
+            ["Dober dan", "sl-SI-PetraNeural", "rendered.mp3"]
+        ]
