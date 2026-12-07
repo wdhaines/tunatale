@@ -94,17 +94,30 @@ class DbRevlogMixin:
         an answer: it changes the card's state and only skips the daily-budget charge, so a
         card graded in the queue and again on the Grade page moves on twice.
 
+        A learning answer (kind 0) in positive days did not always leave learning:
+        Anki writes a learning step whose due falls past its next 04:00 cutoff in days
+        too (``maybe_as_days``), and so a step of a day or more (tunatale-w4i1). It
+        passes only when the card left learning: the row after it is not another
+        learning answer, and, when it is the last row, the card is not (re)learning
+        now. (Anki files a day-learning card in queue 3, which TT reads as
+        relearning, hence both states.)
+
         Read from the log, never stored, so TT and a sync agree with nothing to keep
-        in step. Three known edges, accepted: a learning step of a day or more is
-        written by Anki as positive days and would count (no deck here has one:
-        Cebuano's steps are 1m 10m / 10m); a revlog row duplicated by a restore
+        in step. Two known edges, accepted: a revlog row duplicated by a restore
         would skip one step; and a step missed on one device and passed on another
         before they sync counts as passed.
         """
         with self._get_conn() as conn:
             return conn.execute(
-                "SELECT COUNT(*) FROM tt_revlog WHERE collocation_id = ? AND direction = ? "
-                "AND interval > 0 AND button_chosen BETWEEN 2 AND 4 AND review_kind != 2",
+                "SELECT COUNT(*) FROM tt_revlog r WHERE r.collocation_id = ? AND r.direction = ? "
+                "AND r.interval > 0 AND r.button_chosen BETWEEN 2 AND 4 AND r.review_kind != 2 "
+                "AND NOT (r.review_kind = 0 AND COALESCE("
+                "  (SELECT n.review_kind = 0 AND n.button_chosen > 0 FROM tt_revlog n"
+                "   WHERE n.collocation_id = r.collocation_id AND n.direction = r.direction AND n.id > r.id"
+                "   ORDER BY n.id LIMIT 1),"
+                "  (SELECT d.state IN ('learning', 'relearning') FROM collocation_directions d"
+                "   WHERE d.collocation_id = r.collocation_id AND d.direction = r.direction),"
+                "  0))",
                 (collocation_id, direction.value),
             ).fetchone()[0]
 

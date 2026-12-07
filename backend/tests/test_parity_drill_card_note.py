@@ -15,6 +15,10 @@ Then Anki is asked, through the pinned engine:
 
 Measured once by hand on 2026-11-13 (``briefs/tool-rotating-card-probe-2026-11.py``,
 case 1); this keeps it measured through TT's own code.
+
+P1 and P2 read Anki's sub-day encoding, so they run at local noon: a 10-minute step
+answered in the ten minutes before 04:00 is logged in days (tunatale-w4i1, red at
+03:52 and 03:56 UTC on 2026-12-05). P3 puts a step across the rollover on purpose.
 """
 
 from __future__ import annotations
@@ -31,6 +35,7 @@ from app.plugins.anki_sync.sync import AnkiSync, OfflineReader, OfflineWriter
 from app.srs.database import SRSDatabase
 from app.srs.lesson_card_mint import mint_lesson_cards
 from tests._helpers.anki_sync_create_new import FakeReader
+from tests._helpers.localtz import local_timezone, timezone_with_local_hour
 from tests.anki_oracle.harness_fixtures import run_oracle
 from tests.anki_oracle.synthetic_collection import SyntheticCollection
 from tests.test_drill_card import SUBSTITUTION
@@ -46,9 +51,32 @@ def _connect(path) -> sqlite3.Connection:
     return conn
 
 
+@pytest.fixture
+def noon():
+    """Local noon: no learning step of these tests reaches Anki's 04:00 cutoff."""
+    with local_timezone(timezone_with_local_hour(12)):
+        yield
+
+
+def _carry(path, reviewed: dict, revlog: list[dict], card_id: int) -> None:
+    """The oracle grades a throwaway copy, so carry its card row and new revlog rows into the
+    file as a phone's sync would."""
+    with _connect(path) as conn:
+        cols = ", ".join(f"{k} = ?" for k in reviewed)
+        conn.execute(
+            f"UPDATE cards SET {cols}, mod = mod + 1, usn = -1 WHERE id = ?",  # noqa: S608 - column names are the oracle's
+            (*reviewed.values(), card_id),
+        )
+        conn.executemany(
+            "INSERT OR IGNORE INTO revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) "
+            "VALUES (:id, :cid, -1, :ease, :ivl, :lastIvl, :factor, :time, :type)",
+            revlog,
+        )
+
+
 @pytest.mark.oracle
 async def test_p1_a_reviewed_drill_note_rotated_by_tt_is_one_anki_keeps(
-    synthetic_collection: SyntheticCollection, tmp_path
+    synthetic_collection: SyntheticCollection, tmp_path, noon
 ) -> None:
     synthetic_collection.learn_steps = (1.0, 10.0)  # the live decks' steps: Good on a new card is a learning answer
     synthetic_collection.save()
@@ -76,19 +104,7 @@ async def test_p1_a_reviewed_drill_note_rotated_by_tt_is_one_anki_keeps(
     # Anki's own sign convention, which the step count reads (5i1p.10): the learning
     # answer is negative seconds, the one that left the card in review positive days.
     assert [r["ivl"] < 0 for r in revlog] == [True, False], revlog
-    # The oracle grades a throwaway copy, so the review reaches the file as a phone's
-    # would through a sync: the card row and revlog Anki's own answers produced.
-    with _connect(synthetic_collection.path) as conn:
-        cols = ", ".join(f"{k} = ?" for k in reviewed)
-        conn.execute(
-            f"UPDATE cards SET {cols}, mod = mod + 1, usn = -1 WHERE id = ?",  # noqa: S608 - column names are the oracle's
-            (*reviewed.values(), card_id),
-        )
-        conn.executemany(
-            "INSERT INTO revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) "
-            "VALUES (:id, :cid, -1, :ease, :ivl, :lastIvl, :factor, :time, :type)",
-            revlog,
-        )
+    _carry(synthetic_collection.path, reviewed, revlog, card_id)
 
     with _connect(synthetic_collection.path) as conn:
         sync = AnkiSync(
@@ -127,7 +143,9 @@ async def test_p1_a_reviewed_drill_note_rotated_by_tt_is_one_anki_keeps(
 
 
 @pytest.mark.oracle
-def test_p2_the_step_count_reads_ankis_own_rows_for_a_missed_step(synthetic_collection: SyntheticCollection) -> None:
+def test_p2_the_step_count_reads_ankis_own_rows_for_a_missed_step(
+    synthetic_collection: SyntheticCollection, noon
+) -> None:
     """h0q3.73: what Anki's engine writes for a miss, its relearning and the passes around it.
 
     The rule rests on Anki's log telling a relearning's last answer (type 2) from a
@@ -179,3 +197,59 @@ def test_p2_the_step_count_reads_ankis_own_rows_for_a_missed_step(synthetic_coll
         )
         passed.append(db.count_steps_passed(cid))
     assert passed == [1, 1, 1, 2]
+
+
+@pytest.mark.oracle
+async def test_p3_a_learning_step_past_the_rollover_does_not_move_the_drill(
+    synthetic_collection: SyntheticCollection,
+) -> None:
+    """tunatale-w4i1: Anki logs a learning step that crosses its 04:00 cutoff in DAYS.
+
+    At local 03:xx a 120-minute step always crosses. Anki writes the Good as type 0 with a
+    positive ivl, the sign a graduation has, and keeps the card in (day) learning. TT pulls
+    it: the card is learning, the drill has passed no step, and the note does not rotate.
+    The graduating Good after it moves the drill once.
+    """
+    with local_timezone(timezone_with_local_hour(3)):
+        synthetic_collection.learn_steps = (1.0, 120.0)
+        synthetic_collection.save()
+        deck = synthetic_collection.deck_name
+        db = SRSDatabase(":memory:")
+        [(cid, _card)] = mint_lesson_cards(db, LANG, {"cards": CARDS, "drills": [SUBSTITUTION]})
+        with _connect(synthetic_collection.path) as conn:
+            assert add_sentence_notetype(conn, now_ms=NOW_MS) == "created"
+            await AnkiSync(
+                db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code=LANG
+            ).sync_create_new(deck_name=deck, model_name="unused")
+        card_id = db.get_collocation_by_id(cid)[1].directions[Direction.PRODUCTION].anki_card_id
+
+        def answer_good_and_pull() -> tuple[list[dict], int]:
+            raw = run_oracle(
+                synthetic_collection.path,
+                [
+                    {"op": "answer_card", "card_id": card_id, "rating": 3},
+                    {"op": "get_card_row", "card_id": card_id},
+                    {"op": "get_revlog", "card_id": card_id},
+                ],
+            ).raw()
+            row, log = raw["get_card_row_1"], sorted(raw["get_revlog_2"], key=lambda r: r["id"])
+            _carry(synthetic_collection.path, row, log, card_id)
+            with _connect(synthetic_collection.path) as conn:
+                sync = AnkiSync(
+                    db=db,
+                    _reader=OfflineReader(conn, deck, language_code=LANG),
+                    _writer=OfflineWriter(conn),
+                    language_code=LANG,
+                )
+                sync.sync_pull()
+                return [(r["type"], r["ivl"] > 0) for r in log], sync.rotate_drill_notes(), row["queue"]
+
+        log, rotated, queue = answer_good_and_pull()
+        assert (log, queue) == ([(0, True)], 3), "Anki: a learning answer in days, the card in day learning"
+        assert db.count_steps_passed(cid) == 0
+        assert rotated == 0
+
+        log, rotated, queue = answer_good_and_pull()
+        assert (log, queue) == ([(0, True), (0, True)], 2), "Anki: the second Good graduates the card"
+        assert db.count_steps_passed(cid) == 1
+        assert rotated == 1
