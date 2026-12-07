@@ -1438,6 +1438,10 @@
             "title": "Text",
             "type": "string"
           },
+          "turned_off": {
+            "title": "Turned Off",
+            "type": "boolean"
+          },
           "will_create": {
             "title": "Will Create",
             "type": "boolean"
@@ -1447,7 +1451,8 @@
           "key",
           "text",
           "gloss",
-          "will_create"
+          "will_create",
+          "turned_off"
         ],
         "title": "GradeDrillSuggestion",
         "type": "object"
