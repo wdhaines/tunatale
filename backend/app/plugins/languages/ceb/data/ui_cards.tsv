@@ -20,6 +20,10 @@
 # corpus frequency (hb spellings count 0), each in the first place that leaves every day's serve order mixed.
 # Pass 8 (owner 12-07, "add all 9"): the words pass 8's citations gate on that had no card (card check on
 # a scratch copy of the live deck), by corpus frequency, placed as pass 7.
+# Review 12-07 (tunatale-hc0x): pass 7's dautan is the base list's daotan, so its row is a move, last in
+# its day (adds come first); galamiton 'device' gets the row its gate lacked (R5), placed as pass 7.
+# Review of PR #527 (N1): pass 5's limpiyo is the base list's limpyo (a verb there), so the same; days 28
+# and 29 reordered to keep their serve order mixed.
 text	disambig_key	english	category	planned
 usab		again	adv	new
 human	finished, done	finished, done	adj	new
@@ -105,12 +109,12 @@ tema		theme	noun	new
 haom		fit	verb	new
 imbis		instead of	adv	new
 ilis		replace	verb	new
-kanselar		cancel	verb	new
-limpiyo		clean	adj	new
-kat-on		learn	verb	new
 blangko		blank	adj	new
+kanselar		cancel	verb	new
+limpyo		clean	verb	queued
 marka		mark	verb	new
 berbo		verb	noun	new
+kat-on		learn	verb	new
 latas		across	verb	new
 sinugdan		beginning	noun	new
 guyod		drag, pull	verb	new
@@ -130,8 +134,8 @@ labi		more, most	adv	new
 tala		entry, item	noun	new
 hinuon		instead, rather	adv	new
 pugong		hold back, control	verb	new
-dautan		bad	adj	new
 laraw		plan	noun	new
+daotan		bad	adj	queued
 rekomendar		recommend	verb	new
 dagway		appearance, looks	noun	new
 karga		load	verb	new
@@ -158,5 +162,6 @@ duot		press	verb	new
 ang-ang		level, grade	noun	new
 pulungan		phrase	noun	new
 hinungdanon		important	adj	new
+galamiton		device, equipment	noun	new
 suspender		suspend	verb	new
 riport		report	noun	new

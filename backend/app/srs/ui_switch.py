@@ -13,7 +13,8 @@ band, or one that got there before and has not been reset since (the latch,
   on any of its part-of-speech cards (tunatale-xqqz.9);
 - each of the entry's ``phrase_cards`` gates too (*sa dili pa* 'before').
 
-A label nothing gates never switches. Interpolated labels switch key by key, so
+A label nothing gates never switches, unless every word in it is a name or a loan
+(``switches_at_once``: no card to wait on, so it switches at once). Interpolated labels switch key by key, so
 *Sabot: Weeks* can occur while *Mga semana* waits: that is expected.
 """
 

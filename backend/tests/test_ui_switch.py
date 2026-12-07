@@ -9,6 +9,7 @@ deleted card turns it back; function words never gate. The rule reads TT state o
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -445,7 +446,13 @@ class TestCebuanoCatalog:
         gates = {key: label_gates(entry) for key, entry in catalog["messages"].items()}
         assert gates["gradePage.rangeDays"] == [CardKey("adlaw")]
         assert gates["drillForms.progressHeading"] == [CardKey("sunod"), CardKey("sumbanan"), CardKey("sa dili pa")]
-        function_lemmas = {"ang", "sa", "nga", "mga", "na", "pa", "ug"}
+        # The function-word policy itself, not a copy of xqqz.3's seven (review R3: o, og, para and ra
+        # gated 25 labels on cloze cards, which ui_word_cards never reads, so they could never switch).
+        policy = json.loads(
+            (Path(__file__).resolve().parents[1] / "app/plugins/languages/ceb/data/function_words.json").read_text()
+        )
+        function_lemmas = set(policy["include"])
+        assert {"ang", "sa", "nga", "mga", "na", "pa", "ug", "o", "og", "para", "ra"} <= function_lemmas
         for key, entry in catalog["messages"].items():
             for word in entry["words"]:
                 if word["lemma"] in function_lemmas:
@@ -453,8 +460,11 @@ class TestCebuanoCatalog:
                 if word.get("entry") == "ka_2":
                     assert word.get("gates") is False, f"{key}: linker ka gates"
             assert gates[key] or switches_at_once(entry), f"{key}: no word gates it"
-        # Pass 8 (owner 12-07): 14 labels of loans and names only (I-reset, Mga setting, Akawnt ...).
-        assert sum(switches_at_once(e) for e in catalog["messages"].values()) == 14
+        # Pass 8 (owner 12-07): 14 labels of loans and names only (I-reset, Mga setting, Akawnt ...);
+        # September and November left them (owner 12-07, review R4): Wolff has both, so all 12 months gate.
+        assert sum(switches_at_once(e) for e in catalog["messages"].values()) == 12
+        assert gates["reviewSessions.september"] == [CardKey("septiyembre")]
+        assert gates["reviewSessions.november"] == [CardKey("nobyembre")]
 
     def test_sense_words_carry_their_disambig_key(self):
         import json
