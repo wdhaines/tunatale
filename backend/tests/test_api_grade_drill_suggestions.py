@@ -83,6 +83,10 @@ def _drills(plan: dict) -> list[tuple[str, bool]]:
     return [(d["key"], d["will_create"]) for d in plan["suggestions"]["drills"]]
 
 
+def _offered(plan: dict) -> list[tuple[str, bool, bool]]:
+    return [(d["key"], d["will_create"], d["turned_off"]) for d in plan["suggestions"]["drills"]]
+
+
 def _ref(key: str) -> dict:
     return {"kind": "drill", "key": key}
 
@@ -123,16 +127,6 @@ class TestSaveMintsTheSelection:
         assert result["created"] == len(EXPECTED_KEYS) - len(off)
         assert _keys(db) == [k for k in EXPECTED_KEYS if k not in off]
 
-    async def test_a_card_turned_off_stays_off(self, srs_db):
-        """Off is remembered, as a word's is: not named again, and a later study pass does not mint it."""
-        db = _install(srs_db)
-        off = EXPECTED_KEYS[0]
-        await _save({"declined": [_ref(off)]})
-
-        assert _drills(await _plan()) == []
-        await _save()
-        assert off not in _keys(db)
-
     async def test_after_the_study_mark_the_plan_names_none(self, srs_db):
         _install(srs_db)
         assert _drills(await _plan())
@@ -140,6 +134,64 @@ class TestSaveMintsTheSelection:
         await _save()
 
         assert _drills(await _plan()) == []
+
+
+class TestATurnedOffDrillComesBack:
+    """Owner 2026-12-06 (tunatale-5i1p.17): "I'd like to be able to turn a drill card back on on the next grade."
+
+    Off is remembered (a not-wanted mark), so the next Grade shows the card OFF rather
+    than dropping it; turned on, the mark goes and the card is minted; left off, it stays
+    marked and is offered again. Off draws on no budget, so it shifts no other row.
+    """
+
+    async def test_r1_declined_comes_back_on_the_next_plan_shown_off(self, srs_db):
+        db = _install(srs_db)
+        off = EXPECTED_KEYS[0]
+        await _save({"declined": [_ref(off)]})
+
+        assert _offered(await _plan()) == [(off, False, True)]
+        assert off in db.sentence_card_marks()
+
+    async def test_r2_turned_back_on_clears_the_mark_and_mints_it(self, srs_db):
+        db = _install(srs_db)
+        off = EXPECTED_KEYS[0]
+        await _save({"declined": [_ref(off)]})
+
+        result = await _save({"over_cap": [_ref(off)]})
+
+        assert result["created"] == 1
+        assert off not in db.sentence_card_marks()
+        assert sorted(_keys(db)) == sorted(EXPECTED_KEYS)  # minted last, so last in creation order
+        assert _drills(await _plan()) == []
+
+    async def test_r3_left_off_stays_marked_unminted_and_offered_again(self, srs_db):
+        db = _install(srs_db)
+        off = EXPECTED_KEYS[0]
+        await _save({"declined": [_ref(off)]})
+
+        result = await _save()
+
+        assert result["created"] == 0
+        assert off in db.sentence_card_marks()
+        assert off not in _keys(db)
+        assert _offered(await _plan()) == [(off, False, True)]
+
+    async def test_r4_an_off_drill_shifts_no_other_rows_budget(self, srs_db):
+        """Budget 3: Save 1 turns the first drill off and mints the next two, leaving 1 for the rest.
+
+        The returning off drill sits first in list order; were it charged, the next
+        waiting drill would lose the one slot left.
+        """
+        _install(srs_db, cap=3)
+        await _save({"declined": [_ref(EXPECTED_KEYS[0])]})
+
+        plan = await _plan()
+
+        assert _offered(plan) == [
+            (EXPECTED_KEYS[0], False, True),
+            (EXPECTED_KEYS[3], True, False),
+            (EXPECTED_KEYS[4], False, False),
+        ]
 
 
 class TestDrillCardsChargeTheBudget:

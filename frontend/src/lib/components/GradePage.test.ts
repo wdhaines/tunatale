@@ -539,9 +539,27 @@ describe("GradePage — New cards", () => {
     words: [],
     contrast: [],
     drills: [
-      { key: "sent:w1p2:ex-1", text: "Nía kamí dínhi.", gloss: "We're here.", will_create: true },
-      { key: "sent:w1p2:ex-2", text: "Túa siyá.", gloss: "He's there.", will_create: true },
-      { key: "sent:w1p2:ex-3", text: "Ánhi ka.", gloss: "Come here.", will_create: false },
+      {
+        key: "sent:w1p2:ex-1",
+        text: "Nía kamí dínhi.",
+        gloss: "We're here.",
+        will_create: true,
+        turned_off: false,
+      },
+      {
+        key: "sent:w1p2:ex-2",
+        text: "Túa siyá.",
+        gloss: "He's there.",
+        will_create: true,
+        turned_off: false,
+      },
+      {
+        key: "sent:w1p2:ex-3",
+        text: "Ánhi ka.",
+        gloss: "Come here.",
+        will_create: false,
+        turned_off: false,
+      },
     ],
     sentences: [],
   };
@@ -572,6 +590,36 @@ describe("GradePage — New cards", () => {
         { kind: "drill", key: "sent:w1p2:ex-2" },
       ],
       over_cap: [{ kind: "drill", key: "sent:w1p2:ex-3" }],
+    });
+  });
+
+  it("a drill card turned off on an earlier Save comes back shown Off, and turning it on opts it in", async () => {
+    // Owner 2026-12-06 (tunatale-5i1p.17): turn a drill card back on at the next Grade.
+    const back = {
+      ...drills,
+      drills: [
+        {
+          key: "sent:w1p2:ex-4",
+          text: "Dínhi ra.",
+          gloss: "Just here.",
+          will_create: false,
+          turned_off: true,
+        },
+      ],
+    };
+    getPlan.mockResolvedValue(plan({ studied: true, listen_count: 1, suggestions: back }));
+    const view = await ready();
+    await fireEvent.click(view.getByRole("tab", { name: /New cards/ }));
+    const toggle = within(rowOf("Dínhi ra.")).getByRole("button");
+    expect(toggle.textContent).toBe("Off");
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    await fireEvent.click(toggle);
+    expect(toggle.textContent).toBe("Add ✓");
+    await fireEvent.click(view.getByRole("button", { name: /^Save/ }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0][1]).toMatchObject({
+      declined: [],
+      over_cap: [{ kind: "drill", key: "sent:w1p2:ex-4" }],
     });
   });
 

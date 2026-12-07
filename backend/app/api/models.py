@@ -2091,6 +2091,9 @@ class GradeDrillSuggestion(BaseModel):
     gloss: str  # its English
     # False past the day's new-card budget: minted only when named in `over_cap`.
     will_create: bool
+    # Turned off on an earlier Save (a not-wanted mark): shown off, never will_create, and
+    # minted only when named in `over_cap`, which clears the mark (tunatale-5i1p.17).
+    turned_off: bool
 
 
 class SentenceLineToken(BaseModel):

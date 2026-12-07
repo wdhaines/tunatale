@@ -138,21 +138,20 @@ def mint_lesson_cards(
     return minted
 
 
-def drill_suggestions(db, story: dict) -> list[LessonCard]:
-    """The list's drill cards a study pass would mint, in list order: Grade's drill suggestions (tunatale-5i1p.12).
+def drill_suggestions(db, story: dict) -> list[tuple[LessonCard, bool]]:
+    """The list's drill cards the deck lacks, in list order, each with whether it was turned off.
 
-    Read-only, and the same filter the mint applies to a drill card: not turned
-    off (a not-wanted mark) and not in the deck. A drill card the deck lacks is
-    never held (``_update_drill`` holds only a row it has), so the mint's hold
-    cannot disagree.
+    Grade's drill suggestions (tunatale-5i1p.12). A card turned off (a not-wanted
+    mark) is still named, flagged, so Grade can show it off and the learner can turn
+    it back on (owner, 2026-12-06, tunatale-5i1p.17); the mint skips it while the
+    mark stands. Read-only. A drill card the deck lacks is never held
+    (``_update_drill`` holds only a row it has), so the mint's hold cannot disagree.
     """
     marks = db.sentence_card_marks()
     return [
-        card
+        (card, card.unit.disambig_key in marks)
         for card in lesson_cards(story)
-        if drill_card(card.unit) is not None
-        and card.unit.disambig_key not in marks
-        and not db.get_collocation_ids_by_disambig_key(card.unit.disambig_key)
+        if drill_card(card.unit) is not None and not db.get_collocation_ids_by_disambig_key(card.unit.disambig_key)
     ]
 
 

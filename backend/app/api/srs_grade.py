@@ -242,9 +242,9 @@ async def get_grade_plan(
                 for c in plan.creates
             ],
             "contrast": plan.affix_cards,
-            "drills": [_drill_suggestion(card, live) for card, live in drills],
+            "drills": [_drill_suggestion(card, live, off) for card, live, off in drills],
             "sentences": [_line_dict(line) for line in sentence_lines(db, lesson, content_id)],
-            "sentence_budget": max(0, plan.sentence_budget - sum(live for _, live in drills)),
+            "sentence_budget": max(0, plan.sentence_budget - sum(live for _, live, _ in drills)),
         },
         "line_spellings": _line_spellings(db, lesson),
     }
@@ -268,22 +268,37 @@ def _line_spellings(db, lesson) -> dict[str, str]:
     return {line: next(iter(texts)) for line, texts in shown.items() if len(texts) == 1}
 
 
-def _drill_suggestion(card: LessonCard, live: bool) -> dict:
+def _drill_suggestion(card: LessonCard, live: bool, off: bool) -> dict:
     """A drill suggestion as the card opens: its first step's answer and English."""
     view = drill_card(card.unit).view(0)
-    return {"key": card.unit.disambig_key, "text": view.answer, "gloss": view.english, "will_create": live}
+    return {
+        "key": card.unit.disambig_key,
+        "text": view.answer,
+        "gloss": view.english,
+        "will_create": live,
+        "turned_off": off,
+    }
 
 
-def _drill_offers(db, lesson, plan: _ListenPlan) -> list[tuple[LessonCard, bool]]:
-    """The list's drill cards a Save may mint, each with whether the day's budget reaches it (tunatale-5i1p.12).
+def _drill_offers(db, lesson, plan: _ListenPlan) -> list[tuple[LessonCard, bool, bool]]:
+    """The list's drill cards a Save may mint: ``(card, live, turned_off)`` (tunatale-5i1p.12).
 
-    Called with the same arguments by the plan and the Save, so a row's
-    ``will_create`` and what the Save does stay in step. They draw on what the
-    words and the contrast cards leave (``plan.sentence_budget``); the pattern's
-    sentence blanks get what they leave in turn.
+    *live*: the day's budget reaches it. Called with the same arguments by the plan
+    and the Save, so a row's ``will_create`` and what the Save does stay in step.
+    They draw on what the words and the contrast cards leave (``plan.sentence_budget``);
+    the pattern's sentence blanks get what they leave in turn. A card turned off on
+    an earlier Save comes back flagged, never live: like a card past the budget, it
+    draws on the budget only once turned back on (``over_cap``), so an off row shifts
+    no other row's ``will_create`` (tunatale-5i1p.17).
     """
     story = lesson.generation_metadata.get("story") or {}
-    return [(card, i < plan.sentence_budget) for i, card in enumerate(drill_suggestions(db, story))]
+    offers: list[tuple[LessonCard, bool, bool]] = []
+    charged = 0
+    for card, off in drill_suggestions(db, story):
+        live = not off and charged < plan.sentence_budget
+        charged += not off
+        offers.append((card, live, off))
+    return offers
 
 
 def _token_dict(token) -> dict:
@@ -496,10 +511,14 @@ async def grade_lesson(
         db.add_sentence_card_mark(key)
     wanted = {
         card.unit.disambig_key
-        for card, live in drills
+        for card, live, _ in drills
         if card.unit.disambig_key not in declined["drill"] and (live or card.unit.disambig_key in over_cap["drill"])
     }
-    left = frozenset(card.unit.disambig_key for card, _ in drills) - wanted
+    # A card turned off on an earlier Save and turned back on now: its mark goes, so the mint makes it (5i1p.17).
+    for card, _, off in drills:
+        if off and card.unit.disambig_key in wanted:
+            db.remove_sentence_card_mark(card.unit.disambig_key)
+    left = frozenset(card.unit.disambig_key for card, _, _ in drills) - wanted
     # Every Save is a study pass (owner, 2026-12-06, tunatale-h0q3.72): the
     # first marks the lesson studied, a later one counts it again.
     course, voiced, affix = _record_study_pass(db, request.state.content_store, lesson, content_id, skip=left)

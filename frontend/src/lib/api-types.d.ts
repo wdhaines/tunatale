@@ -3129,6 +3129,8 @@ export interface components {
       key: string;
       /** Text */
       text: string;
+      /** Turned Off */
+      turned_off: boolean;
       /** Will Create */
       will_create: boolean;
     };

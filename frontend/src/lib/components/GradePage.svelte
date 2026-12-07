@@ -125,7 +125,15 @@
 	}
 
 	// ── New cards ──
-	type Suggestion = { kind: 'word' | 'contrast' | 'drill'; key: string; text: string; gloss: string; fits: boolean };
+	// wasOff: a drill card turned off on an earlier Save (tunatale-5i1p.17), shown Off, not Over budget.
+	type Suggestion = {
+		kind: 'word' | 'contrast' | 'drill';
+		key: string;
+		text: string;
+		gloss: string;
+		fits: boolean;
+		wasOff?: boolean;
+	};
 	const suggestions = $derived.by((): Suggestion[] => {
 		const s = plan?.suggestions;
 		if (!s) return [];
@@ -133,7 +141,14 @@
 			...s.words.map((w) => ({ kind: 'word' as const, key: w.key, text: w.text, gloss: w.gloss, fits: w.will_create })),
 			...s.contrast.map((c) => ({ kind: 'contrast' as const, key: c.form, text: c.form, gloss: c.english, fits: c.will_create })),
 			// The lesson's drill cards (tunatale-5i1p.12): minted by this Save unless turned off.
-			...s.drills.map((d) => ({ kind: 'drill' as const, key: d.key, text: d.text, gloss: d.gloss, fits: d.will_create }))
+			...s.drills.map((d) => ({
+				kind: 'drill' as const,
+				key: d.key,
+				text: d.text,
+				gloss: d.gloss,
+				fits: d.will_create,
+				wasOff: d.turned_off
+			}))
 		];
 	});
 	const sugKey = (s: Suggestion) => `${s.kind}:${s.key}`;
@@ -315,7 +330,7 @@
 									<span class="gloss">{s.gloss}</span>
 								</div>
 								<button class="toggle" aria-pressed={isOn(s)} onclick={() => toggle(s)}
-									>{isOn(s) ? t('gradePage.add') : s.fits ? t('gradePage.off') : t('gradePage.overBudget')}</button
+									>{isOn(s) ? t('gradePage.add') : s.fits || s.wasOff ? t('gradePage.off') : t('gradePage.overBudget')}</button
 								>
 							</div>
 						{/each}
