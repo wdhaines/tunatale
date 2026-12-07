@@ -344,7 +344,7 @@ class TestListenMints:
     async def test_a_second_save_mints_nothing_more(self):
         db = _install(_story())
         await _post("/api/srs/content/lesson-1/grade", {})
-        resp = await _post("/api/srs/content/lesson-1/grade", {"studied": True})
+        resp = await _post("/api/srs/content/lesson-1/grade", {})
         assert resp.json()["created"] == 0
         assert _keys(db) == _expected_keys()
 

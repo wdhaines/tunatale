@@ -10,7 +10,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api.js';
 	import type { GradePlan, GradePlanCard, GradeRating, GradeResponse, TranscriptData } from '#lib/api.js';
-	import { t } from '#lib/i18n/i18n.svelte.js';
+	import { getLocale, t } from '#lib/i18n/i18n.svelte.js';
 	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import { queueStatsStore } from '#lib/stores/queueStats.svelte.js';
 	import { gradeRangePref } from '#lib/stores/gradeRangePref.svelte.js';
@@ -64,7 +64,6 @@
 	let opened = $state<Record<string, boolean>>({});
 	/** Suggestions flipped from their default, by `kind:key`. */
 	let flipped = $state<Record<string, boolean>>({});
-	let studiedAgain = $state(false);
 	/** Each lesson line's cards as the learner has staged them, by line key; kept across a range change. */
 	let stages = $state<Record<string, LineStage>>({});
 	let showAllLines = $state(false);
@@ -172,16 +171,13 @@
 			cards: t('gradePage.newCards', { count: newOn })
 		})
 	);
-	// The first Save of a lesson is its study mark, so it is never empty.
-	const canSave = $derived(
-		plan !== null &&
-			!saving &&
-			(!plan.studied ||
-				cardGrades.length > 0 ||
-				newOn > 0 ||
-				declined.length > 0 ||
-				sentenceEdits.length > 0 ||
-				studiedAgain)
+	// Every Save is a study pass (owner, 2026-12-06, tunatale-h0q3.72), so one with nothing
+	// graded still counts the lesson studied again.
+	const canSave = $derived(plan !== null && !saving);
+	const lastStudied = $derived(
+		plan?.last_studied_at
+			? new Date(plan.last_studied_at).toLocaleDateString(getLocale(), { month: 'short', day: 'numeric' })
+			: ''
 	);
 
 	function savedText(r: GradeResponse, turnedOff: number): string {
@@ -190,8 +186,8 @@
 		if (r.created > 0) parts.push(t('gradePage.newCards', { count: r.created }));
 		// A turned-off word went on the ignore list: say so, or it vanishes silently.
 		if (turnedOff > 0) parts.push(t('gradePage.savedTurnedOff', { count: turnedOff }));
-		if (r.recorded_study) parts.push(t('gradePage.savedStudied'));
-		return parts.length ? `${t('gradePage.saved')}: ${parts.join(' · ')}` : t('gradePage.saved');
+		parts.push(t('gradePage.savedStudied'));
+		return `${t('gradePage.saved')}: ${parts.join(' · ')}`;
 	}
 
 	async function saveAll() {
@@ -205,14 +201,12 @@
 				card_grades: cardGrades,
 				declined,
 				over_cap: overCap,
-				studied: studiedAgain,
 				sentence_edits: sentenceEdits
 			});
 			grades = {};
 			opened = {};
 			flipped = {};
 			stages = {};
-			studiedAgain = false;
 			notice = savedText(result, turnedOff);
 			if (result.not_made.length > 0) {
 				notMade = t('gradePage.notMade', { words: result.not_made.map((b) => b.word).join(', ') });
@@ -467,10 +461,7 @@
 			<p class="hint">{t('gradePage.firstSaveStudies')}</p>
 		{/if}
 		{#if plan?.studied}
-			<label class="again">
-				<input type="checkbox" bind:checked={studiedAgain} />
-				{t('gradePage.studiedAgain', { count: plan.listen_count })}
-			</label>
+			<p class="hint">{t('gradePage.studiedAgain', { count: plan.listen_count, date: lastStudied })}</p>
 		{/if}
 		<button class="save" disabled={!canSave} onclick={saveAll}>{saving ? t('gradePage.saving') : saveLabel}</button>
 	</footer>
@@ -802,12 +793,6 @@
 	.hint {
 		margin: 0;
 		color: var(--color-muted);
-		font-size: 0.85rem;
-	}
-	.again {
-		display: flex;
-		gap: 0.5rem;
-		align-items: center;
 		font-size: 0.85rem;
 	}
 	.save {

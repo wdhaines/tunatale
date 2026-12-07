@@ -78,7 +78,6 @@ const ok = {
   status: "ok",
   applied: 0,
   created: 0,
-  recorded_study: true,
   listen_count: 1,
   not_made: [],
 };
@@ -529,7 +528,6 @@ describe("GradePage — New cards", () => {
         { kind: "contrast", key: "miadto" },
       ],
       over_cap: [{ kind: "word", key: "kuan" }],
-      studied: false,
       sentence_edits: [],
     });
     // A turned-off word goes on the ignore list, so the notice says so (Fable, PR #425).
@@ -605,7 +603,6 @@ describe("GradePage — Save", () => {
         ],
         declined: [],
         over_cap: [],
-        studied: false,
         sentence_edits: [],
       },
     ]);
@@ -627,39 +624,48 @@ describe("GradePage — Save", () => {
     expect(save.mock.calls[0][1].card_grades).toEqual([]);
   });
 
-  it("on a studied lesson, Save needs something to send, and can count another study pass", async () => {
-    getPlan.mockResolvedValue(plan({ studied: true, listen_count: 2 }));
-    save.mockResolvedValue({ ...ok, recorded_study: true, listen_count: 3 });
+  it("on a studied lesson, Save with nothing graded counts another study, and says so first", async () => {
+    // Owner 2026-12-06 (tunatale-h0q3.72, option B): no checkbox; every Save is a study.
+    getPlan.mockResolvedValue(
+      plan({ studied: true, listen_count: 2, last_studied_at: "2026-12-04T19:00:00+00:00" }),
+    );
+    save.mockResolvedValue({ ...ok, listen_count: 3 });
     const view = await ready();
+    expect(view.queryByRole("checkbox")).toBeNull();
+    const line = view.getByText(/^Studied 2 times, last on /);
+    expect(line.textContent).toContain("Saving counts as studying it again today.");
+    expect(line.textContent).toContain(
+      new Date("2026-12-04T19:00:00+00:00").toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+      }),
+    );
     const button = view.getByRole("button", { name: /^Save/ }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    expect(view.queryByText("Saving marks this lesson studied.")).toBeNull();
-    await fireEvent.click(view.getByLabelText("I studied it again (studied 2 times)"));
     expect(button.disabled).toBe(false);
     await fireEvent.click(button);
     await waitFor(() => expect(save).toHaveBeenCalled());
-    expect(save.mock.calls[0][1].studied).toBe(true);
+    expect(save.mock.calls[0][1]).not.toHaveProperty("studied");
+    expect(await view.findByText("Saved: counted as studied")).toBeTruthy();
+  });
+
+  it("the studied line names one study in the singular", async () => {
+    getPlan.mockResolvedValue(
+      plan({ studied: true, listen_count: 1, last_studied_at: "2026-12-04T19:00:00+00:00" }),
+    );
+    const view = await ready();
+    expect(view.getByText(/^Studied 1 time, last on /)).toBeTruthy();
   });
 
   it("an unstudied lesson can be saved with nothing graded: that is the study mark", async () => {
     save.mockResolvedValue({ ...ok, created: 3 });
     const view = await ready();
-    expect(view.queryByLabelText(/studied it again/)).toBeNull();
+    expect(view.queryByText(/^Studied \d/)).toBeNull();
     // Said before the tap, not only after it.
     expect(view.getByText("Saving marks this lesson studied.")).toBeTruthy();
     const button = view.getByRole("button", { name: /^Save/ }) as HTMLButtonElement;
     expect(button.disabled).toBe(false);
     await fireEvent.click(button);
     expect(await view.findByText("Saved: 3 new cards · counted as studied")).toBeTruthy();
-  });
-
-  it("a later Save that records nothing says only what it did", async () => {
-    getPlan.mockResolvedValue(plan({ studied: true, listen_count: 1 }));
-    save.mockResolvedValue({ ...ok, applied: 1, recorded_study: false });
-    const view = await ready();
-    await fireEvent.click(within(rowOf("búntag")).getByRole("button", { name: "Good" }));
-    await fireEvent.click(view.getByRole("button", { name: /^Save/ }));
-    expect(await view.findByText("Saved: 1 graded")).toBeTruthy();
   });
 
   it("a stale plan (409) refetches and keeps the grades still on screen", async () => {
@@ -703,15 +709,6 @@ describe("GradePage — Save", () => {
     const view = render(GradePage, { props: { contentId: "l1", title: "", backHref: "/" } });
     expect(view.getByRole("heading", { level: 1 }).textContent).toBe("Grade");
     expect(view.container.querySelector(".eyebrow")).toBeNull();
-  });
-
-  it("a Save that changed nothing countable just says Saved", async () => {
-    getPlan.mockResolvedValue(plan({ studied: true, listen_count: 1 }));
-    save.mockResolvedValue({ ...ok, recorded_study: false });
-    const view = await ready();
-    await fireEvent.click(within(rowOf("búntag")).getByRole("button", { name: "Good" }));
-    await fireEvent.click(view.getByRole("button", { name: /^Save/ }));
-    expect(await view.findByText("Saved")).toBeTruthy();
   });
 
   it("shows a failure that is not an Error as text", async () => {
@@ -869,15 +866,6 @@ describe("GradePage — New cards › Sentences (tunatale-h0q3.67)", () => {
       { line_key: "sent:test-01:3", on: [[11, 13]], off: [[5, 9]], confirm: false },
     ]);
     await waitFor(() => expect(view.getByRole("status").textContent).toContain("1 turned off"));
-  });
-
-  it("an edit alone makes a studied lesson's Save possible", async () => {
-    getPlan.mockResolvedValue(withLines([carded]));
-    const view = await openNew();
-    const saveButton = view.getByRole("button", { name: /^Save/ }) as HTMLButtonElement;
-    expect(saveButton.disabled).toBe(true);
-    await fireEvent.click(view.getByRole("button", { name: "takk" }));
-    expect(saveButton.disabled).toBe(false);
   });
 
   it("names the blanks the Save could not make, loudly", async () => {

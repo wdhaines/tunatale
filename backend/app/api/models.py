@@ -2158,6 +2158,8 @@ class GradePlanResponse(BaseModel):
 
     studied: bool
     listen_count: int
+    # The newest study pass's ISO stamp, or None before the first Save.
+    last_studied_at: str | None
     range_days: int | None
     cards: list[GradePlanCard]
     later: GradePlanLater
@@ -2212,9 +2214,6 @@ class GradeRequest(BaseModel):
     card_grades: list[CardGrade] = []
     declined: list[SuggestionKey] = []
     over_cap: list[SuggestionKey] = []
-    # The first Save of a lesson marks it studied whatever is sent; a later
-    # Save records another study pass only when this is true.
-    studied: bool = False
     sentence_edits: list[SentenceEdit] = []
 
 
@@ -2233,7 +2232,6 @@ class GradeResponse(BaseModel):
     status: str
     applied: int
     created: int
-    recorded_study: bool
     listen_count: int
     # A blank turned on that could not be made; the page names each one.
     not_made: list[NotMadeBlank] = []

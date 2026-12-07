@@ -571,7 +571,7 @@ async def test_listening_again_the_same_day_adds_nothing_more(deck, srs_db):
     async with _client() as client:
         lesson_id = await _focus_lesson(store, srs_db, pipeline)
         await client.post(f"/api/srs/content/{lesson_id}/grade", json={})
-        again = await client.post(f"/api/srs/content/{lesson_id}/grade", json={"studied": True})
+        again = await client.post(f"/api/srs/content/{lesson_id}/grade", json={})
     await pipeline.shutdown()
 
     assert again.json()["created"] == 0

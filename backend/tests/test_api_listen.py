@@ -440,7 +440,7 @@ class TestListenClozeIntegration:
         store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/content/lesson-1/grade", json={"studied": True})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert response.status_code == 200
 
         item_kje = db.get_collocation_by_lemma("kje")
@@ -582,7 +582,7 @@ class TestListenClozeIntegration:
         db.set_dirty_fields(item.guid, "")
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/content/lesson-1/grade", json={"studied": True})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert response.status_code == 200
 
         item = db.get_collocation_by_lemma("kje")
@@ -604,7 +604,7 @@ class TestListenClozeIntegration:
             conn.commit()
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/content/lesson-1/grade", json={"studied": True})
+            response = await client.post("/api/srs/content/lesson-1/grade", json={})
         assert response.status_code == 200
 
     async def test_save_existing_cloze_audio_uses_raw_sentence(self, monkeypatch):

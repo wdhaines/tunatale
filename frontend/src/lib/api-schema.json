@@ -1593,6 +1593,17 @@
             "title": "Cards",
             "type": "array"
           },
+          "last_studied_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Studied At"
+          },
           "later": {
             "$ref": "#/components/schemas/GradePlanLater"
           },
@@ -1634,6 +1645,7 @@
         "required": [
           "studied",
           "listen_count",
+          "last_studied_at",
           "range_days",
           "cards",
           "later",
@@ -1678,11 +1690,6 @@
             },
             "title": "Sentence Edits",
             "type": "array"
-          },
-          "studied": {
-            "default": false,
-            "title": "Studied",
-            "type": "boolean"
           }
         },
         "title": "GradeRequest",
@@ -1711,10 +1718,6 @@
             "title": "Not Made",
             "type": "array"
           },
-          "recorded_study": {
-            "title": "Recorded Study",
-            "type": "boolean"
-          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -1724,7 +1727,6 @@
           "status",
           "applied",
           "created",
-          "recorded_study",
           "listen_count"
         ],
         "title": "GradeResponse",

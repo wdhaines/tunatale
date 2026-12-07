@@ -56,7 +56,7 @@ async def test_a_save_mints_the_card_once_and_counts_it(deck, srs_db, caplog):  
         lesson_id = await _drill_lesson(store, srs_db, pipeline)
         with caplog.at_level(logging.WARNING):
             first = await client.post(f"/api/srs/content/{lesson_id}/grade", json={})
-        again = await client.post(f"/api/srs/content/{lesson_id}/grade", json={"studied": True})
+        again = await client.post(f"/api/srs/content/{lesson_id}/grade", json={})
     await pipeline.shutdown()
 
     [row] = _affix_rows(srs_db)

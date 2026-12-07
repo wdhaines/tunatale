@@ -1512,7 +1512,7 @@ class TestClozeTTSIntegration:
 
         # Second save should hit the existing cloze backfill path with failure
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.post("/api/srs/content/lesson-ct3/grade", json={"studied": True})
+            response = await client.post("/api/srs/content/lesson-ct3/grade", json={})
         assert response.status_code == 200
 
         # Cloze card should still exist
@@ -1571,7 +1571,7 @@ class TestClozeTTSIntegration:
         monkeypatch.setattr(srs_mod, "synthesize_cloze_audios", _count)
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            assert (await client.post("/api/srs/content/lesson-ct4/grade", json={"studied": True})).status_code == 200
+            assert (await client.post("/api/srs/content/lesson-ct4/grade", json={})).status_code == 200
 
         assert calls == []
 
