@@ -8,6 +8,8 @@
 # of 3 with no two neighbours of one category in a day's serve order and the opposite pairs
 # (Lisod/Sayon, Pangutana/Tubag, Ipadayon/Palonga) on different days. Within a day the adds
 # come before the moves; `planned` is what the 12-05 deck held. tests/test_ui_cards.py holds both.
+# Pass 4 (tunatale-xqqz.8, owner 12-07 "add all 6"): the six words pass 4's labels need, appended as
+# two more days so nothing already released moves; Siga (on) is a day after Palong (off).
 text	disambig_key	english	category	planned
 usab		again	adv	new
 human	finished, done	finished, done	adj	new
@@ -42,3 +44,9 @@ sa dili pa		before	phrase	new
 kahulogan		meaning	noun	new
 pakita		show	verb	new
 dayalog		dialogue	noun	new
+lungtad		last (a period of time)	verb	new
+pasado		passed (an exam)	adj	new
+siga		be on (lights)	verb	new
+papel	role	role	noun	new
+ungot		get stuck	verb	new
+hanap		blurred, hazy	adj	new

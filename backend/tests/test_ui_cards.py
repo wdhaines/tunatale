@@ -26,7 +26,7 @@ from tests._helpers.anki_sync_create_new import FakeReader, _make_dual_collectio
 
 LANG = "ceb"
 DAY = date(2026, 12, 7)
-OPPOSITES = [{"lisod", "sayon"}, {"pangutana", "tubag"}, {"padayon", "palong"}]
+OPPOSITES = [{"lisod", "sayon"}, {"pangutana", "tubag"}, {"padayon", "palong"}, {"siga", "palong"}]
 
 
 def _cards() -> list[UiCard]:
@@ -49,9 +49,10 @@ def _serve_order(day: list[UiCard]) -> list[UiCard]:
 
 
 class TestUiCardsData:
-    def test_the_plan_is_27_new_notes_and_6_moves(self):
+    def test_the_plan_is_33_new_notes_and_6_moves(self):
+        """27 new notes on 12-05, plus pass 4's six (tunatale-xqqz.8, owner 12-07)."""
         cards = _cards()
-        assert sum(c.planned == "new" for c in cards) == 27
+        assert sum(c.planned == "new" for c in cards) == 33
         assert sorted(c.text for c in cards if c.planned == "queued") == [
             "lisod",
             "paminaw",
