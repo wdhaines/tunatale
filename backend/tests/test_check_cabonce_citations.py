@@ -6,7 +6,7 @@ import json
 
 from scripts.check_cabonce_citations import citation_errors, entry_text, main
 
-PAGE = """PHRASE 728 PICK
+PAGE = """PHENOMENA 724 PHYSIC
 
 phrase, I. n. (a combination of words; a part of a sentence) hug-
 pong sa mga pulong; pamulong; prase (Span. frase).
@@ -15,8 +15,8 @@ phrasing, n. paagi sa pagsulti.
 """
 
 
-def _catalog(quote: str, headword: str = "phrase", page: int = 728) -> dict:
-    ref = {"page": page, "headword": headword, "quote": quote}
+def _catalog(quote: str, headword: str = "phrase", pdf_page: int = 728) -> dict:
+    ref = {"pdf_page": pdf_page, "headword": headword, "quote": quote}
     word = {"form": "hugpong", "lemma": "hugpong", "source": "cabonce", "ref": ref}
     return {"messages": {"k": {"text": "hugpong", "words": [word, {"form": "x", "source": "wolff"}]}}}
 
@@ -44,7 +44,7 @@ def test_a_missing_headword_fails(tmp_path):
 
 
 def test_a_missing_page_fails(tmp_path):
-    assert citation_errors(_catalog("hugpong", page=9), _ocr(tmp_path)) == ["k: page 9 not in the OCR"]
+    assert citation_errors(_catalog("hugpong", pdf_page=9), _ocr(tmp_path)) == ["k: page 9 not in the OCR"]
 
 
 def test_the_last_entry_on_a_page_runs_to_its_end():
@@ -66,3 +66,31 @@ def test_main_reports_counts_and_exit_status(tmp_path, capsys):
     assert "1 Cabonce citations, 0 wrong" in capsys.readouterr().out
     assert main(["--ocr", str(ocr), "--catalog", str(bad)]) == 1
     assert "FAIL k:" in capsys.readouterr().err
+
+
+# Review F5 (findings-review-2026-12-07-pr524): Cabonce often starts the next entry on the very
+# next line, with no blank line between. Measured: load p. 594 ran on into loadstone and loaf.
+TIGHT = """LITTER 590 LOAF
+
+load, I. n. (freight) lulan; karga (Span. carga); (weight) kabug’at.
+loadstone, n. bato-balani.
+loaf, I. n. (of bread) pan.
+"""
+
+
+def _tight(tmp_path):
+    (tmp_path / "p-0594.txt").write_text(TIGHT)
+    return tmp_path
+
+
+def test_an_entry_ends_where_the_next_line_starts_one(tmp_path):
+    assert citation_errors(_catalog("bato-balani", headword="load", pdf_page=594), _tight(tmp_path)) == [
+        "k: 'load' p. 594 does not say 'bato-balani'"
+    ]
+
+
+def test_a_quote_inside_a_tight_entry_still_passes(tmp_path):
+    cat = _catalog("karga", headword="load", pdf_page=594)
+    cat["messages"]["k"]["words"][0]["lemma"] = "karga"
+    assert citation_errors(cat, _tight(tmp_path)) == []
+    assert entry_text(TIGHT, "loadstone").strip() == "loadstone, n. bato-balani."

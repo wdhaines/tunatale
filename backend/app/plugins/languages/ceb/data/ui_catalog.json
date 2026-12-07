@@ -2297,13 +2297,8 @@
     {
      "form": "hugpong",
      "lemma": "hugpong",
-     "source": "cabonce",
-     "ref": {
-      "page": 728,
-      "headword": "phrase",
-      "quote": "hugpong sa mga pulong"
-     },
-     "form_note": "Cabonce's rendering is 'hugpong sa mga pulong'; the label shortens it to its head"
+     "source": "draft",
+     "lemma_from": "table"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -2850,7 +2845,7 @@
      "lemma": "teksto",
      "source": "cabonce",
      "ref": {
-      "page": 1005,
+      "pdf_page": 1005,
       "headword": "text",
       "quote": "teksto"
      }
@@ -2973,13 +2968,8 @@
     {
      "form": "hugpong",
      "lemma": "hugpong",
-     "source": "cabonce",
-     "ref": {
-      "page": 728,
-      "headword": "phrase",
-      "quote": "hugpong sa mga pulong"
-     },
-     "form_note": "Cabonce's rendering is 'hugpong sa mga pulong'; the label shortens it to its head"
+     "source": "draft",
+     "lemma_from": "table"
     },
     {
      "form": "natural",
@@ -3031,7 +3021,7 @@
     },
     {
      "form": "buton",
-     "lemma": "buton",
+     "lemma": "boton",
      "source": "wolff",
      "entry": "butun",
      "label": "butun",
@@ -3311,13 +3301,8 @@
     {
      "form": "hugpong",
      "lemma": "hugpong",
-     "source": "cabonce",
-     "ref": {
-      "page": 728,
-      "headword": "phrase",
-      "quote": "hugpong sa mga pulong"
-     },
-     "form_note": "Cabonce's rendering is 'hugpong sa mga pulong'; the label shortens it to its head"
+     "source": "draft",
+     "lemma_from": "table"
     },
     {
      "form": "ug",
@@ -3367,7 +3352,7 @@
    "words": [
     {
      "form": "Labing",
-     "lemma": "labing",
+     "lemma": "labi",
      "source": "wolff",
      "entry": "labi",
      "label": "labi",
@@ -3488,13 +3473,8 @@
     {
      "form": "hugpong",
      "lemma": "hugpong",
-     "source": "cabonce",
-     "ref": {
-      "page": 728,
-      "headword": "phrase",
-      "quote": "hugpong sa mga pulong"
-     },
-     "form_note": "Cabonce's rendering is 'hugpong sa mga pulong'; the label shortens it to its head"
+     "source": "draft",
+     "lemma_from": "table"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -3581,7 +3561,7 @@
      "lemma": "teksto",
      "source": "cabonce",
      "ref": {
-      "page": 1005,
+      "pdf_page": 1005,
       "headword": "text",
       "quote": "teksto"
      }
@@ -3639,13 +3619,8 @@
     {
      "form": "hugpong",
      "lemma": "hugpong",
-     "source": "cabonce",
-     "ref": {
-      "page": 728,
-      "headword": "phrase",
-      "quote": "hugpong sa mga pulong"
-     },
-     "form_note": "Cabonce's rendering is 'hugpong sa mga pulong'; the label shortens it to its head"
+     "source": "draft",
+     "lemma_from": "table"
     },
     {
      "form": "aron",
@@ -3895,7 +3870,7 @@
     },
     {
      "form": "riles",
-     "lemma": "riles",
+     "lemma": "rilis",
      "source": "wolff",
      "entry": "rilis_2",
      "label": "rilis",
@@ -4019,13 +3994,14 @@
     },
     {
      "form": "pay",
-     "lemma": "pay",
+     "lemma": "pa",
      "source": "wolff",
      "entry": "pa_1",
      "label": "pa",
      "sense": "1b1",
      "gloss": "not yet",
-     "form_note": "wala pay = walà pa + -y"
+     "form_note": "wala pay = walà pa + -y",
+     "gates": false
     },
     {
      "form": "kard",
@@ -4408,13 +4384,8 @@
     {
      "form": "hugpong",
      "lemma": "hugpong",
-     "source": "cabonce",
-     "ref": {
-      "page": 728,
-      "headword": "phrase",
-      "quote": "hugpong sa mga pulong"
-     },
-     "form_note": "Cabonce's rendering is 'hugpong sa mga pulong'; the label shortens it to its head"
+     "source": "draft",
+     "lemma_from": "table"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -4524,13 +4495,8 @@
     {
      "form": "hugpong",
      "lemma": "hugpong",
-     "source": "cabonce",
-     "ref": {
-      "page": 728,
-      "headword": "phrase",
-      "quote": "hugpong sa mga pulong"
-     },
-     "form_note": "Cabonce's rendering is 'hugpong sa mga pulong'; the label shortens it to its head"
+     "source": "draft",
+     "lemma_from": "table"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -4877,13 +4843,8 @@
     {
      "form": "hugpong",
      "lemma": "hugpong",
-     "source": "cabonce",
-     "ref": {
-      "page": 728,
-      "headword": "phrase",
-      "quote": "hugpong sa mga pulong"
-     },
-     "form_note": "Cabonce's rendering is 'hugpong sa mga pulong'; the label shortens it to its head"
+     "source": "draft",
+     "lemma_from": "table"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -4960,13 +4921,8 @@
     {
      "form": "hugpong",
      "lemma": "hugpong",
-     "source": "cabonce",
-     "ref": {
-      "page": 728,
-      "headword": "phrase",
-      "quote": "hugpong sa mga pulong"
-     },
-     "form_note": "Cabonce's rendering is 'hugpong sa mga pulong'; the label shortens it to its head"
+     "source": "draft",
+     "lemma_from": "table"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -5689,13 +5645,8 @@
     {
      "form": "hugpong",
      "lemma": "hugpong",
-     "source": "cabonce",
-     "ref": {
-      "page": 728,
-      "headword": "phrase",
-      "quote": "hugpong sa mga pulong"
-     },
-     "form_note": "Cabonce's rendering is 'hugpong sa mga pulong'; the label shortens it to its head"
+     "source": "draft",
+     "lemma_from": "table"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -5733,7 +5684,7 @@
      "lemma": "teksto",
      "source": "cabonce",
      "ref": {
-      "page": 1005,
+      "pdf_page": 1005,
       "headword": "text",
       "quote": "teksto"
      }
@@ -5968,13 +5919,8 @@
     {
      "form": "Hugpong",
      "lemma": "hugpong",
-     "source": "cabonce",
-     "ref": {
-      "page": 728,
-      "headword": "phrase",
-      "quote": "hugpong sa mga pulong"
-     },
-     "form_note": "Cabonce's rendering is 'hugpong sa mga pulong'; the label shortens it to its head"
+     "source": "draft",
+     "lemma_from": "table"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -7025,7 +6971,7 @@
     },
     {
      "form": "mahimong",
-     "lemma": "mahimo",
+     "lemma": "himo",
      "source": "wolff",
      "entry": "hímu",
      "label": "hímu",
@@ -7404,7 +7350,7 @@
    "words": [
     {
      "form": "Dautang",
-     "lemma": "daot",
+     "lemma": "dautan",
      "source": "wolff",
      "entry": "dáut",
      "label": "-an(→)",
@@ -7823,7 +7769,7 @@
    "words": [
     {
      "form": "Gitipigan",
-     "lemma": "gitipigan",
+     "lemma": "tipig",
      "source": "wolff",
      "entry": "tápig",
      "label": "tápig",
@@ -8321,7 +8267,7 @@
    "words": [
     {
      "form": "girekomenda",
-     "lemma": "girekomenda",
+     "lemma": "rekomendar",
      "source": "wolff",
      "entry": "rikumindǎr",
      "label": "rikumindǎr",
@@ -8415,12 +8361,13 @@
     },
     {
      "form": "usba",
-     "lemma": "usba",
+     "lemma": "usab",
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
      "sense": "3",
-     "gloss": "change, substitute with s.t. else"
+     "gloss": "change, substitute with s.t. else",
+     "disambig_key": "change"
     },
     {
      "form": "ang",
@@ -8480,7 +8427,7 @@
     },
     {
      "form": "tipigan",
-     "lemma": "tipigan",
+     "lemma": "tipig",
      "source": "wolff",
      "entry": "tápig",
      "label": "tápig",
@@ -8644,7 +8591,7 @@
     },
     {
      "form": "tipigan",
-     "lemma": "tipigan",
+     "lemma": "tipig",
      "source": "wolff",
      "entry": "tápig",
      "label": "tápig",
@@ -8689,7 +8636,7 @@
    "words": [
     {
      "form": "Nangutana",
-     "lemma": "kutana",
+     "lemma": "pangutana",
      "source": "wolff",
      "entry": "kutána",
      "label": "paN-",
@@ -9172,7 +9119,7 @@
     },
     {
      "form": "label",
-     "lemma": "label",
+     "lemma": "labil",
      "source": "wolff",
      "entry": "lábil",
      "label": "lábil",
@@ -9417,7 +9364,7 @@
      "lemma": "kurikulum",
      "source": "cabonce",
      "ref": {
-      "page": 247,
+      "pdf_page": 247,
       "headword": "curriculum",
       "quote": "kurikulum"
      }
@@ -9801,7 +9748,7 @@
      "lemma": "teksto",
      "source": "cabonce",
      "ref": {
-      "page": 1005,
+      "pdf_page": 1005,
       "headword": "text",
       "quote": "teksto"
      }
@@ -9897,7 +9844,7 @@
      "lemma": "karga",
      "source": "cabonce",
      "ref": {
-      "page": 594,
+      "pdf_page": 594,
       "headword": "load",
       "quote": "karga"
      },
@@ -10152,12 +10099,13 @@
    "words": [
     {
      "form": "Usba",
-     "lemma": "usba",
+     "lemma": "usab",
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
      "sense": "3",
-     "gloss": "change, substitute with s.t. else"
+     "gloss": "change, substitute with s.t. else",
+     "disambig_key": "change"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -10492,7 +10440,7 @@
      "lemma": "panagway",
      "source": "cabonce",
      "ref": {
-      "page": 63,
+      "pdf_page": 63,
       "headword": "appearance",
       "quote": "panagway"
      }
@@ -10690,7 +10638,7 @@
    "words": [
     {
      "form": "Tipigi",
-     "lemma": "tipigi",
+     "lemma": "tipig",
      "source": "wolff",
      "entry": "tápig",
      "label": "tápig",
@@ -10968,7 +10916,7 @@
     },
     {
      "form": "buton",
-     "lemma": "buton",
+     "lemma": "boton",
      "source": "wolff",
      "entry": "butun",
      "label": "butun",
@@ -11103,7 +11051,7 @@
      "lemma": "pahiangay",
      "source": "cabonce",
      "ref": {
-      "page": 37,
+      "pdf_page": 37,
       "headword": "adapt",
       "quote": "pahiangay"
      },
@@ -11206,7 +11154,7 @@
      "lemma": "pahiangay",
      "source": "cabonce",
      "ref": {
-      "page": 37,
+      "pdf_page": 37,
       "headword": "adapt",
       "quote": "pahiangay"
      },
@@ -11305,7 +11253,7 @@
      "lemma": "kurikulum",
      "source": "cabonce",
      "ref": {
-      "page": 247,
+      "pdf_page": 247,
       "headword": "curriculum",
       "quote": "kurikulum"
      }
@@ -11340,7 +11288,7 @@
      "lemma": "kurikulum",
      "source": "cabonce",
      "ref": {
-      "page": 247,
+      "pdf_page": 247,
       "headword": "curriculum",
       "quote": "kurikulum"
      }
@@ -11369,7 +11317,7 @@
    "words": [
     {
      "form": "pananglitan",
-     "lemma": "sanglit",
+     "lemma": "pananglit",
      "source": "wolff",
      "entry": "sanglit",
      "label": "paN-",
@@ -11510,7 +11458,7 @@
      "lemma": "karga",
      "source": "cabonce",
      "ref": {
-      "page": 594,
+      "pdf_page": 594,
       "headword": "load",
       "quote": "karga"
      },
@@ -11533,20 +11481,21 @@
     },
     {
      "form": "pay",
-     "lemma": "pay",
+     "lemma": "pa",
      "source": "wolff",
      "entry": "pa_1",
      "label": "pa",
      "sense": "1b1",
      "gloss": "not yet",
-     "form_note": "wala pay = walà pa + -y"
+     "form_note": "wala pay = walà pa + -y",
+     "gates": false
     },
     {
      "form": "kurikulum",
      "lemma": "kurikulum",
      "source": "cabonce",
      "ref": {
-      "page": 247,
+      "pdf_page": 247,
       "headword": "curriculum",
       "quote": "kurikulum"
      }
@@ -11592,7 +11541,7 @@
      "lemma": "kurikulum",
      "source": "cabonce",
      "ref": {
-      "page": 247,
+      "pdf_page": 247,
       "headword": "curriculum",
       "quote": "kurikulum"
      }
@@ -11612,7 +11561,7 @@
      "lemma": "ibabaw",
      "source": "cabonce",
      "ref": {
-      "page": 27,
+      "pdf_page": 27,
       "headword": "above",
       "quote": "ibabaw"
      }
@@ -11938,7 +11887,7 @@
      "lemma": "kurikulum",
      "source": "cabonce",
      "ref": {
-      "page": 247,
+      "pdf_page": 247,
       "headword": "curriculum",
       "quote": "kurikulum"
      }
@@ -12068,7 +12017,7 @@
     },
     {
      "form": "hinoon",
-     "lemma": "hinoon",
+     "lemma": "hinuon",
      "source": "wolff",
      "entry": "hinúun",
      "label": "hinúun",
@@ -12153,7 +12102,7 @@
     },
     {
      "form": "natipigan",
-     "lemma": "natipigan",
+     "lemma": "tipig",
      "source": "wolff",
      "entry": "tápig",
      "label": "tápig",
@@ -12439,7 +12388,7 @@
      "lemma": "kurikulum",
      "source": "cabonce",
      "ref": {
-      "page": 247,
+      "pdf_page": 247,
       "headword": "curriculum",
       "quote": "kurikulum"
      }
@@ -12461,13 +12410,14 @@
     },
     {
      "form": "pay",
-     "lemma": "pay",
+     "lemma": "pa",
      "source": "wolff",
      "entry": "pa_1",
      "label": "pa",
      "sense": "1b1",
      "gloss": "not yet",
-     "form_note": "wala pay = walà pa + -y"
+     "form_note": "wala pay = walà pa + -y",
+     "gates": false
     },
     {
      "form": "sesyon",
@@ -12797,7 +12747,7 @@
      "lemma": "karga",
      "source": "cabonce",
      "ref": {
-      "page": 594,
+      "pdf_page": 594,
       "headword": "load",
       "quote": "karga"
      },
@@ -13185,7 +13135,7 @@
      "lemma": "nabigasyon",
      "source": "cabonce",
      "ref": {
-      "page": 659,
+      "pdf_page": 659,
       "headword": "navigation",
       "quote": "nabigasyon"
      }
@@ -13450,7 +13400,7 @@
     },
     {
      "form": "sesyona",
-     "lemma": "sesyona",
+     "lemma": "sesyon",
      "source": "wolff",
      "entry": "sisyun",
      "label": "sisyun",
@@ -13629,7 +13579,7 @@
     },
     {
      "form": "mahimong",
-     "lemma": "mahimo",
+     "lemma": "himo",
      "source": "wolff",
      "entry": "hímu",
      "label": "hímu",
@@ -14087,7 +14037,7 @@
      "lemma": "kurikulum",
      "source": "cabonce",
      "ref": {
-      "page": 247,
+      "pdf_page": 247,
       "headword": "curriculum",
       "quote": "kurikulum"
      }
@@ -14444,7 +14394,7 @@
     },
     {
      "form": "sesyona",
-     "lemma": "sesyona",
+     "lemma": "sesyon",
      "source": "wolff",
      "entry": "sisyun",
      "label": "sisyun",
@@ -14681,7 +14631,7 @@
     },
     {
      "form": "mahimong",
-     "lemma": "mahimo",
+     "lemma": "himo",
      "source": "wolff",
      "entry": "hímu",
      "label": "hímu",
@@ -14942,13 +14892,8 @@
     {
      "form": "hugpong",
      "lemma": "hugpong",
-     "source": "cabonce",
-     "ref": {
-      "page": 728,
-      "headword": "phrase",
-      "quote": "hugpong sa mga pulong"
-     },
-     "form_note": "Cabonce's rendering is 'hugpong sa mga pulong'; the label shortens it to its head"
+     "source": "draft",
+     "lemma_from": "table"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -15094,13 +15039,14 @@
     },
     {
      "form": "pay",
-     "lemma": "pay",
+     "lemma": "pa",
      "source": "wolff",
      "entry": "pa_1",
      "label": "pa",
      "sense": "1b1",
      "gloss": "not yet",
-     "form_note": "wala pay = walà pa + -y"
+     "form_note": "wala pay = walà pa + -y",
+     "gates": false
     },
     {
      "form": "panid",
@@ -15241,7 +15187,7 @@
      "lemma": "karga",
      "source": "cabonce",
      "ref": {
-      "page": 594,
+      "pdf_page": 594,
       "headword": "load",
       "quote": "karga"
      },
@@ -15746,7 +15692,7 @@
      "lemma": "karga",
      "source": "cabonce",
      "ref": {
-      "page": 594,
+      "pdf_page": 594,
       "headword": "load",
       "quote": "karga"
      },
@@ -17190,7 +17136,8 @@
      "entry": "inig-",
      "label": "inig-",
      "sense": null,
-     "gloss": "when [so-and-so] happens"
+     "gloss": "when [so-and-so] happens",
+     "gates": false
     },
     {
      "form": "save",
@@ -17288,7 +17235,7 @@
     },
     {
      "form": "labing",
-     "lemma": "labing",
+     "lemma": "labi",
      "source": "wolff",
      "entry": "labi",
      "label": "labi",
