@@ -12,6 +12,7 @@ from __future__ import annotations
 import copy
 import json
 import re
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -31,8 +32,12 @@ PLUGINS = Path(__file__).resolve().parents[1] / "app" / "plugins" / "languages"
 # each with a `ref`. Cebuano also takes "draft" (owner 2026-12-07, tunatale-xqqz.8: "We need a way
 # to get everything into Cebuano"): an Opus-drafted word no source backs, flagged as such, in an
 # entry marked `drafted`.
+# Cebuano also cites Cabonce's English-Cebuano Visayan Dictionary (1983) (owner 2026-12-07,
+# tunatale-xqqz.10, "ref + local check"): the ref names the page, the English headword and the quoted
+# rendering. Its OCR lives only on the owner's laptop, so CI checks the ref's shape here and
+# backend/scripts/check_cabonce_citations.py checks each quote against the OCR locally.
 ALLOWED_SOURCES = {
-    "ceb": {"wolff", "draft"},
+    "ceb": {"wolff", "draft", "cabonce"},
     "no": {"anki", "mediawiki", "dictionary"},
     "sl": {"anki", "mediawiki", "dictionary"},
 }
@@ -51,6 +56,31 @@ def _texts(entry: dict) -> list[str]:
     return [text] if isinstance(text, str) else list(text.values())
 
 
+CABONCE_PAGES = 1140
+
+
+def _fold(s: str) -> str:
+    """Fold Cebuano spelling so Cabonce's 'daotan' meets TT's 'daut': accents, o/u, e/i, glottal marks."""
+    s = unicodedata.normalize("NFD", s.lower())
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    return re.sub(r"[q?\-'’]", "", s.replace("o", "u").replace("e", "i"))
+
+
+def _cabonce_errors(key: str, word: dict) -> list[str]:
+    ref = word.get("ref")
+    if not (
+        isinstance(ref, dict)
+        and isinstance(ref.get("page"), int)
+        and 1 <= ref["page"] <= CABONCE_PAGES
+        and ref.get("headword")
+        and ref.get("quote")
+    ):
+        return [f"C5 {key}: a cabonce citation needs a ref with page (1-{CABONCE_PAGES}), headword and quote"]
+    if _fold(word.get("lemma") or word["form"]) not in _fold(ref["quote"]):
+        return [f"C5 {key}: cabonce quote {ref['quote']!r} does not carry {word.get('lemma') or word['form']!r}"]
+    return []
+
+
 def source_errors(code: str, catalog: dict) -> list[str]:
     """C5: every word cites an allowed source, and every `form` occurs in its text."""
     errors: list[str] = []
@@ -64,6 +94,8 @@ def source_errors(code: str, catalog: dict) -> list[str]:
                 errors.append(f"C5 {key}: source {word.get('source')!r} not allowed for {code}")
             if word.get("source") in {"anki", "mediawiki", "dictionary"} and not word.get("ref"):
                 errors.append(f"C5 {key}: a {word['source']} citation needs a ref")
+            if word.get("source") == "cabonce":
+                errors.extend(_cabonce_errors(key, word))
             if not re.search(rf"(?<![\w-]){re.escape(word['form'].lower())}(?![\w-])", joined):
                 errors.append(f"C5 {key}: form {word['form']!r} not in text")
             if word.get("source") == "draft":
@@ -87,7 +119,7 @@ def wolff_errors(catalog: dict, lexicon) -> list[str]:
     errors: list[str] = []
     for key, entry in catalog["messages"].items():
         for word in entry["words"]:
-            if word.get("source") == "draft":
+            if word.get("source") in ("draft", "cabonce"):
                 continue
             recs = by_id.get(word["entry"])
             if not recs:
@@ -260,13 +292,13 @@ class TestCitationChecksDiscriminate:
 
     def test_c5_refuses_a_draft_word_in_an_entry_not_marked_drafted(self):
         cat = self._ceb()
-        del cat["messages"]["cards.edit"]["drafted"]
-        assert source_errors("ceb", cat) == ["C5 cards.edit: a draft word in an entry not marked drafted"]
+        del cat["messages"]["readCloze.save"]["drafted"]
+        assert source_errors("ceb", cat) == ["C5 readCloze.save: a draft word in an entry not marked drafted"]
 
     def test_c5_wants_a_draft_word_keyed(self):
         cat = self._ceb()
-        del cat["messages"]["cards.edit"]["words"][0]["lemma_from"]
-        assert source_errors("ceb", cat) == ["C5 cards.edit: draft word 'Usba' needs a lemma and lemma_from"]
+        del cat["messages"]["readCloze.save"]["words"][0]["lemma_from"]
+        assert source_errors("ceb", cat) == ["C5 readCloze.save: draft word 'I-save' needs a lemma and lemma_from"]
 
     def test_c5_refuses_a_draft_word_outside_cebuano(self):
         cat = copy.deepcopy(_load("no"))
@@ -288,6 +320,51 @@ class TestCitationChecksDiscriminate:
         assert source_errors("no", cat) == ["C5 grade.again: a anki citation needs a ref"]
         cat["messages"]["grade.again"]["words"][0]["ref"] = "studying-again"
         assert source_errors("no", cat) == []
+
+    @staticmethod
+    def _cabonce(ref) -> dict:
+        word = {"form": "hugpong", "lemma": "hugpong", "source": "cabonce", "ref": ref}
+        return {"messages": {"k": {"text": "Mga hugpong", "words": [word]}}}
+
+    def test_c5_accepts_a_cabonce_citation_with_a_full_ref(self):
+        ref = {"page": 728, "headword": "phrase", "quote": "hugpong sa mga pulong"}
+        assert source_errors("ceb", self._cabonce(ref)) == []
+
+    @pytest.mark.parametrize(
+        "ref",
+        [
+            None,
+            "p. 728",
+            {"headword": "phrase", "quote": "hugpong sa mga pulong"},
+            {"page": 0, "headword": "phrase", "quote": "hugpong sa mga pulong"},
+            {"page": 1141, "headword": "phrase", "quote": "hugpong sa mga pulong"},
+            {"page": 728, "headword": "", "quote": "hugpong sa mga pulong"},
+            {"page": 728, "headword": "phrase"},
+        ],
+    )
+    def test_c5_wants_page_headword_and_quote_on_a_cabonce_citation(self, ref):
+        assert source_errors("ceb", self._cabonce(ref)) == [
+            "C5 k: a cabonce citation needs a ref with page (1-1140), headword and quote"
+        ]
+
+    def test_c5_wants_the_cabonce_quote_to_carry_the_lemma(self):
+        """Spelling is folded (o/u, e/i, accents), so Cabonce's 'daotan' carries TT's 'daot'."""
+        ref = {"page": 728, "headword": "phrase", "quote": "pamulong"}
+        assert source_errors("ceb", self._cabonce(ref)) == ["C5 k: cabonce quote 'pamulong' does not carry 'hugpong'"]
+        cat = self._cabonce({"page": 87, "headword": "bad", "quote": "daotan"})
+        cat["messages"]["k"] = {
+            "text": "Dautang rekording",
+            "words": [{**cat["messages"]["k"]["words"][0], "form": "Dautang", "lemma": "daut"}],
+        }
+        assert source_errors("ceb", cat) == []
+
+    def test_c5_refuses_a_cabonce_citation_outside_cebuano(self):
+        cat = self._cabonce({"page": 728, "headword": "phrase", "quote": "hugpong sa mga pulong"})
+        assert "C5 k: source 'cabonce' not allowed for no" in source_errors("no", cat)
+
+    def test_c6_leaves_a_cabonce_word_to_the_local_check(self, lexicon):
+        cat = self._cabonce({"page": 728, "headword": "phrase", "quote": "hugpong sa mga pulong"})
+        assert wolff_errors(cat, lexicon) == []
 
     def test_c5_reads_every_plural_form(self):
         cat = {"messages": {"k": {"text": {"one": "{count} kard", "other": "{count} mga kard"}, "words": []}}}
