@@ -3,7 +3,8 @@
     uv run python scripts/check_cabonce_citations.py [--ocr DIR] [--kwf FILE]
 
 KWF 2022 (owner 2026-12-07, pass 8) is checked the same way: its quote must occur in the guide's
-text (~/Books/cebuano-refs/raw/kwf.txt), and a missing text fails like a missing OCR.
+text (~/Books/cebuano-refs/raw/kwf.txt) on the cited page and in the cited section, and a missing
+text fails like a missing OCR.
 
 Owner 2026-12-07 (tunatale-xqqz.10, "ref + local check"): a word may cite Cabonce's
 English-Cebuano Visayan Dictionary (1983) with a ref {pdf_page, headword, quote}. The OCR is not
@@ -69,17 +70,58 @@ def citation_errors(catalog: dict, ocr: Path) -> list[str]:
     return errors
 
 
+# The guide's page footers: "78 Giya sa Ortograpiyang ..." on an even page, "Gabay sa Ortograpiyang ... 77"
+# on an odd one (the Filipino half's title). A numbered heading ("14.2. Ang Paggamit sa ...") opens a section.
+KWF_FOOTER = re.compile(r"^\s*(?:(\d{1,3})\s+\S+ sa Ortograpiyang\b.*|\S+ sa Ortograpiyang\b.*?\s(\d{1,3}))\s*$")
+KWF_HEADING = re.compile(r"^\s*(\d+(?:\.\d+)+)\.\s")
+
+
+def kwf_places(kwf_text: str) -> list[tuple[int | None, str | None, str]]:
+    """The guide cut at every page footer and section heading: (page, section, folded text) pieces.
+
+    A page's lines precede its footer; a section runs on across footers until the next heading. Text
+    after the last footer has no page (None)."""
+    pieces: list[tuple[int | None, str | None, list[str]]] = []
+    lines: list[str] = []
+    section = None
+    for line in re.sub(r"-\n(?=[a-z])", "", kwf_text).splitlines():
+        footer, heading = KWF_FOOTER.match(line), KWF_HEADING.match(line)
+        if footer:
+            pieces.append((int(footer.group(1) or footer.group(2)), section, lines))
+            lines = []
+        elif heading:
+            pieces.append((-1, section, lines))
+            lines, section = [line], heading.group(1)
+        else:
+            lines.append(line)
+    pieces.append((None, section, lines))
+    # A heading cuts a page in two; the part before it takes the page of the footer that follows.
+    out, page = [], None
+    for pg, sec, body in reversed(pieces):
+        page = page if pg == -1 else pg
+        out.append((page, sec, fold("\n".join(body))))
+    return out[::-1]
+
+
 def kwf_errors(catalog: dict, kwf_text: str) -> list[str]:
-    """Each KWF quote occurs in the guide's text, spelling folded and line breaks joined."""
-    text = fold(re.sub(r"-\n(?=[a-z])", "", kwf_text))
+    """Each KWF quote occurs in the guide's text, spelling folded and line breaks joined, on the cited
+    page and in the cited section (review R6: the quote alone let p. 3 §1.1 pass)."""
+    places = kwf_places(kwf_text)
     errors = []
     for key, entry in catalog["messages"].items():
         for word in entry["words"]:
             if word.get("source") != "kwf":
                 continue
             ref = word["ref"]
-            if fold(ref["quote"]) not in text:
+            found = [(page, sec) for page, sec, text in places if fold(ref["quote"]) in text]
+            if not found:
                 errors.append(f"{key}: KWF p. {ref['page']} §{ref['section']} does not say {ref['quote']!r}")
+            elif (ref["page"], ref["section"]) not in found:
+                page, sec = found[0]
+                errors.append(
+                    f"{key}: KWF {ref['quote']!r} is on p. {page if page is not None else '?'} §{sec},"
+                    f" not p. {ref['page']} §{ref['section']}"
+                )
     return errors
 
 

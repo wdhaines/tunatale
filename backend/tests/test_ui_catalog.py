@@ -85,13 +85,28 @@ def _kwf_errors(key: str, word: dict) -> list[str]:
     ref = word.get("ref")
     if not (isinstance(ref, dict) and isinstance(ref.get("page"), int) and ref.get("section") and ref.get("quote")):
         return [f"C5 {key}: a kwf citation needs a ref with page, section and quote"]
-    if not re.search(rf"(?<![a-z]){re.escape(fold(word['lemma']))}", fold(ref["quote"])):
+    lemma = fold(word["lemma"])
+    tail = r"(?![a-z])" if len(lemma) <= 2 else ""  # as _cabonce_errors (review R6)
+    if not re.search(rf"(?<![a-z]){re.escape(lemma)}{tail}", fold(ref["quote"])):
         return [f"C5 {key}: kwf quote {ref['quote']!r} does not carry {word['lemma']!r}"]
     return []
 
 
+# A text token that is a unit symbol, not a word: Norwegian and Slovene write "om {count} d" (dag, dan).
+UNIT_SYMBOLS = {"no": {"d"}, "sl": {"d"}}
+
+
+def _uncited_tokens(code: str, entry: dict) -> list[str]:
+    """Words of the text no cited form covers (review R2: the help text kept 'Hugpong' after pass 8
+    dropped it from words[]). Placeholders and numbers are not words."""
+    forms = {w["form"].casefold() for w in entry["words"]} | UNIT_SYMBOLS.get(code, set())
+    tokens = (re.findall(r"\w[\w'’-]*", re.sub(r"\{[^}]*\}", " ", t)) for t in _texts(entry))
+    return list(dict.fromkeys(t for ts in tokens for t in ts if not t.isdigit() and t.casefold() not in forms))
+
+
 def source_errors(code: str, catalog: dict) -> list[str]:
-    """C5: every word cites an allowed source, and every `form` occurs in its text."""
+    """C5: every word cites an allowed source, every `form` occurs in its text, and every word of the
+    text is a cited form."""
     errors: list[str] = []
     allowed = ALLOWED_SOURCES.get(code, set())
     for key, entry in catalog["messages"].items():
@@ -117,6 +132,7 @@ def source_errors(code: str, catalog: dict) -> list[str]:
                     errors.append(f"C5 {key}: a draft word in an entry not marked drafted")
                 if not word.get("lemma") or word.get("lemma_from") not in {"table", "surface", "root"}:
                     errors.append(f"C5 {key}: draft word {word['form']!r} needs a lemma and lemma_from")
+        errors.extend(f"C5 {key}: text word {t!r} is not cited" for t in _uncited_tokens(code, entry))
     return errors
 
 
@@ -431,12 +447,46 @@ class TestCitationChecksDiscriminate:
     def test_c5_refuses_a_form_missing_from_the_text(self):
         cat = self._ceb()
         cat["messages"]["grade.again"]["text"] = "Balik"
-        assert source_errors("ceb", cat) == ["C5 grade.again: form 'Usab' not in text"]
+        assert source_errors("ceb", cat) == [
+            "C5 grade.again: form 'Usab' not in text",
+            "C5 grade.again: text word 'Balik' is not cited",
+        ]
 
     def test_c5_refuses_an_entry_with_no_cited_word(self):
         cat = self._ceb()
         cat["messages"]["grade.again"]["words"] = []
-        assert source_errors("ceb", cat) == ["C5 grade.again: no cited words"]
+        assert source_errors("ceb", cat) == [
+            "C5 grade.again: no cited words",
+            "C5 grade.again: text word 'Usab' is not cited",
+        ]
+
+    def test_c5_refuses_a_text_word_no_cited_form_covers(self):
+        """Review R2 (findings-review-2026-12-07-pr525-526): pass 8 renamed the phrase button Pulungan…
+        and dropped hugpong from words[], but the help text still said 'gamita ang Hugpong…'."""
+        cat = self._ceb()
+        entry = cat["messages"]["transcript.helpInstructions"]
+        entry["text"] = entry["text"].replace("gamita ang Pulungan…", "gamita ang Hugpong…")
+        assert source_errors("ceb", cat) == ["C5 transcript.helpInstructions: text word 'Hugpong' is not cited"]
+
+    def test_c5_reads_no_placeholder_or_number_as_a_word(self):
+        cat = self._ceb()
+        assert cat["messages"]["gradePage.rangeDays"]["text"] == "{count} ka adlaw"
+        cat["messages"]["gradePage.rangeDays"]["text"] = "{count} ka adlaw 10"
+        assert source_errors("ceb", cat) == []
+
+    def test_c5_lets_only_the_listed_unit_symbol_stand_uncited(self):
+        """Norwegian and Slovene write 'om {count} d' (dag, dan): a unit symbol, not a word to card."""
+        cat = copy.deepcopy(_load("no"))
+        assert cat["messages"]["grade.dueIn"]["text"]["other"] == "om {count} d"
+        cat["messages"]["grade.dueIn"]["text"]["other"] = "om {count} t"
+        assert source_errors("no", cat) == ["C5 grade.dueIn: text word 't' is not cited"]
+
+    def test_c5_wants_a_short_kwf_lemma_as_a_whole_word(self):
+        """The Cabonce check's short-lemma tail (review F6), now on KWF too (review R6): 'o' is in 'pulong'."""
+        cat = self._ceb()
+        word = next(w for w in cat["messages"]["tooltip.phrase"]["words"] if w["source"] == "kwf")
+        word["lemma"] = "pu"
+        assert source_errors("ceb", cat) == ["C5 tooltip.phrase: kwf quote 'mga pulong o pulungan' does not carry 'pu'"]
 
     def test_c5_wants_a_ref_on_an_anki_citation(self):
         cat = {"messages": {"grade.again": {"text": "Igjen", "words": [{"form": "Igjen", "source": "anki"}]}}}
@@ -447,7 +497,7 @@ class TestCitationChecksDiscriminate:
     @staticmethod
     def _cabonce(ref) -> dict:
         word = {"form": "hugpong", "lemma": "hugpong", "source": "cabonce", "ref": ref}
-        return {"messages": {"k": {"text": "Mga hugpong", "words": [word]}}}
+        return {"messages": {"k": {"text": "hugpong", "words": [word]}}}
 
     def test_c5_accepts_a_cabonce_citation_with_a_full_ref(self):
         ref = {"pdf_page": 728, "headword": "phrase", "quote": "hugpong sa mga pulong"}
@@ -476,7 +526,7 @@ class TestCitationChecksDiscriminate:
         assert source_errors("ceb", self._cabonce(ref)) == ["C5 k: cabonce quote 'pamulong' does not carry 'hugpong'"]
         cat = self._cabonce({"pdf_page": 87, "headword": "bad", "quote": "daotan"})
         cat["messages"]["k"] = {
-            "text": "Dautang rekording",
+            "text": "Dautang",
             "words": [{**cat["messages"]["k"]["words"][0], "form": "Dautang", "lemma": "daut"}],
         }
         assert source_errors("ceb", cat) == []
@@ -514,7 +564,7 @@ class TestCitationChecksDiscriminate:
 
     def test_c5_reads_every_plural_form(self):
         cat = {"messages": {"k": {"text": {"one": "{count} kard", "other": "{count} mga kard"}, "words": []}}}
-        cat["messages"]["k"]["words"] = [{"form": "mga", "source": "wolff"}]
+        cat["messages"]["k"]["words"] = [{"form": "kard", "source": "wolff"}, {"form": "mga", "source": "wolff"}]
         assert source_errors("ceb", cat) == []
 
     def test_c6_refuses_a_wrong_sense_number(self, lexicon):

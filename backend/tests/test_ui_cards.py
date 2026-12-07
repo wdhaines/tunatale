@@ -49,11 +49,16 @@ def _serve_order(day: list[UiCard]) -> list[UiCard]:
 
 
 class TestUiCardsData:
-    def test_the_plan_is_133_new_notes_and_6_moves(self):
-        """27 new notes on 12-05, pass 4's six, pass 5's 62, pass 6's three, pass 7's 26 and pass 8's nine (tunatale-xqqz.8/.10, owner 12-07)."""
+    def test_the_plan_is_133_new_notes_and_7_moves(self):
+        """27 new notes on 12-05, pass 4's six, pass 5's 62, pass 6's three, pass 7's 26 and pass 8's nine (tunatale-xqqz.8/.10, owner 12-07).
+
+        Review 12-07 (tunatale-hc0x): pass 7's dautan became a move of the base list's daotan (R1), and
+        galamiton 'device' got the row the owner's "add all 9" gives a cardless gate (R5).
+        """
         cards = _cards()
         assert sum(c.planned == "new" for c in cards) == 133
         assert sorted(c.text for c in cards if c.planned == "queued") == [
+            "daotan",
             "lisod",
             "paminaw",
             "pangutana",
@@ -87,6 +92,21 @@ class TestUiCardsData:
         gates = {gate for key, entry in catalog["messages"].items() for gate in label_gates(entry)}
         for card in _cards():
             assert CardKey(card.text.casefold(), card.disambig) in gates, card
+
+    def test_no_row_respells_a_base_list_word(self):
+        """Review R1: row dautan would have minted a second 'bad' beside the deck's waiting daotan.
+
+        Folded (o->u, e->i, hyphen dropped), a row may match a base-list word only when it is spelled
+        the same; otherwise the release adds a duplicate instead of moving the waiting card.
+        """
+
+        def fold(word: str) -> str:
+            return word.casefold().replace("o", "u").replace("e", "i").replace("-", "")
+
+        tsv = get_ui_cards_path(LANG).with_name("base625.tsv").read_text(encoding="utf-8").splitlines()
+        base = {fold(w.text): w.text for w in base_list.load_base_list(tsv)}
+        respelled = [(c.text, base[fold(c.text)]) for c in _cards() if base.get(fold(c.text), c.text) != c.text]
+        assert respelled == []
 
     def test_words_the_phone_never_shows_get_no_card(self):
         texts = {c.text for c in _cards()}

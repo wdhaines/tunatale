@@ -2393,7 +2393,8 @@
      "entry": "pára_1",
      "label": "pára",
      "sense": null,
-     "gloss": "for"
+     "gloss": "for",
+     "gates": false
     },
     {
      "form": "sunod",
@@ -2574,7 +2575,8 @@
      "label": "ug",
      "sense": "1",
      "gloss": "preceding non-specific goals",
-     "form_note": "og is the modern spelling of Wolff's ug"
+     "form_note": "og is the modern spelling of Wolff's ug",
+     "gates": false
     },
     {
      "form": "papel",
@@ -3638,7 +3640,7 @@
    "drafted": "opus-2026-12-07"
   },
   "transcript.helpInstructions": {
-   "text": "Kablita o itudlo ang pulong/pulungan aron maablihan ang popover niini — didto ang paggrado ug tanang ubang buhat. Alt+itudlo ang pulungan para sa matag pulong niini. Guyora latas sa mga pulong, o gamita ang Hugpong… sa popover sa pulong, aron makahimo og kard sa pulungan.",
+   "text": "Kablita o itudlo ang pulong/pulungan aron maablihan ang popover niini — didto ang paggrado ug tanang ubang buhat. Alt+itudlo ang pulungan para sa matag pulong niini. Guyora latas sa mga pulong, o gamita ang Pulungan… sa popover sa pulong, aron makahimo og kard sa pulungan.",
    "words": [
     {
      "form": "Kablita",
@@ -3658,7 +3660,8 @@
      "entry": "u_1",
      "label": "u",
      "sense": null,
-     "gloss": "or"
+     "gloss": "or",
+     "gates": false
     },
     {
      "form": "itudlo",
@@ -3808,7 +3811,8 @@
      "entry": "pára_1",
      "label": "pára",
      "sense": null,
-     "gloss": "for"
+     "gloss": "for",
+     "gates": false
     },
     {
      "form": "sa",
@@ -3889,7 +3893,8 @@
      "label": "ug",
      "sense": "1",
      "gloss": "preceding non-specific goals",
-     "form_note": "og is the modern spelling of Wolff's ug"
+     "form_note": "og is the modern spelling of Wolff's ug",
+     "gates": false
     },
     {
      "form": "kard",
@@ -6611,7 +6616,8 @@
      "entry": "pára_1",
      "label": "pára",
      "sense": null,
-     "gloss": "for"
+     "gloss": "for",
+     "gates": false
     },
     {
      "form": "sa",
@@ -7196,7 +7202,8 @@
      "entry": "u_1",
      "label": "u",
      "sense": null,
-     "gloss": "or"
+     "gloss": "or",
+     "gates": false
     },
     {
      "form": "tingog",
@@ -7535,17 +7542,17 @@
    "drafted": "opus-2026-12-07"
   },
   "soundsWrong.label.bad_recording": {
-   "text": "Dautang rekording",
+   "text": "Daotang rekording",
    "words": [
     {
-     "form": "Dautang",
-     "lemma": "dautan",
+     "form": "Daotang",
+     "lemma": "daotan",
      "source": "wolff",
      "entry": "dáut",
      "label": "-an(→)",
      "sense": null,
      "gloss": "bad in character or effect",
-     "form_note": "dautan + -ng; Cabonce, English-Cebuano Visayan Dictionary (1983) p. 87, bad (defective; faulty): 'daotan'"
+     "form_note": "daotan + -ng, spelled per the lexicon's hb (dàót) and the base list's daotan, whose card it gates on (review R1); Cabonce, English-Cebuano Visayan Dictionary (1983) p. 87, bad (defective; faulty): 'daotan'"
     },
     {
      "form": "rekording",
@@ -7607,7 +7614,8 @@
      "label": "ug",
      "sense": "1",
      "gloss": "preceding non-specific goals",
-     "form_note": "og is the modern spelling of Wolff's ug"
+     "form_note": "og is the modern spelling of Wolff's ug",
+     "gates": false
     },
     {
      "form": "bag-ong",
@@ -7747,7 +7755,8 @@
      "label": "ug",
      "sense": "1",
      "gloss": "preceding non-specific goals",
-     "form_note": "og is the modern spelling of Wolff's ug"
+     "form_note": "og is the modern spelling of Wolff's ug",
+     "gates": false
     },
     {
      "form": "bag-ong",
@@ -7802,7 +7811,8 @@
      "entry": "pára_1",
      "label": "pára",
      "sense": null,
-     "gloss": "for"
+     "gloss": "for",
+     "gates": false
     },
     {
      "form": "sa",
@@ -8263,7 +8273,8 @@
      "entry": "pára_1",
      "label": "pára",
      "sense": null,
-     "gloss": "for"
+     "gloss": "for",
+     "gates": false
     },
     {
      "form": "niining",
@@ -8546,7 +8557,8 @@
      "entry": "u_1",
      "label": "u",
      "sense": null,
-     "gloss": "or"
+     "gloss": "or",
+     "gates": false
     },
     {
      "form": "usba",
@@ -8734,7 +8746,8 @@
      "entry": "pára_1",
      "label": "pára",
      "sense": null,
-     "gloss": "for"
+     "gloss": "for",
+     "gates": false
     },
     {
      "form": "bisan",
@@ -8854,7 +8867,8 @@
      "label": "ug",
      "sense": "1",
      "gloss": "preceding non-specific goals",
-     "form_note": "og is the modern spelling of Wolff's ug"
+     "form_note": "og is the modern spelling of Wolff's ug",
+     "gates": false
     },
     {
      "form": "lain",
@@ -8890,7 +8904,8 @@
      "label": "ug",
      "sense": "1",
      "gloss": "preceding non-specific goals",
-     "form_note": "og is the modern spelling of Wolff's ug"
+     "form_note": "og is the modern spelling of Wolff's ug",
+     "gates": false
     },
     {
      "form": "tudling",
@@ -8982,7 +8997,8 @@
      "entry": "ra",
      "label": "ra",
      "sense": "1",
-     "gloss": "only [predicate] and nothing else"
+     "gloss": "only [predicate] and nothing else",
+     "gates": false
     },
     {
      "form": "ang",
@@ -10222,7 +10238,8 @@
      "entry": "pára_1",
      "label": "pára",
      "sense": null,
-     "gloss": "for"
+     "gloss": "for",
+     "gates": false
     },
     {
      "form": "sa",
@@ -10685,7 +10702,8 @@
      "label": "ug",
      "sense": "1",
      "gloss": "preceding non-specific goals",
-     "form_note": "og is the modern spelling of Wolff's ug"
+     "form_note": "og is the modern spelling of Wolff's ug",
+     "gates": false
     },
     {
      "form": "tema",
@@ -10704,7 +10722,8 @@
      "entry": "u_1",
      "label": "u",
      "sense": null,
-     "gloss": "or"
+     "gloss": "or",
+     "gates": false
     },
     {
      "form": "sunda",
@@ -10760,8 +10779,7 @@
      "label": "-l-un(→), -in-un(→)",
      "sense": null,
      "gloss": "utensils, equipment",
-     "form_note": "Cabonce device (apparatus): 'galamiton'",
-     "gates": false
+     "form_note": "Cabonce device (apparatus): 'galamiton'; gates on its ui_cards row (review R5, the owner's 'add all 9' for a cardless gate)"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -11330,7 +11348,8 @@
      "label": "ug",
      "sense": "1",
      "gloss": "preceding non-specific goals",
-     "form_note": "og is the modern spelling of Wolff's ug"
+     "form_note": "og is the modern spelling of Wolff's ug",
+     "gates": false
     },
     {
      "form": "pinulongan",
@@ -11499,7 +11518,8 @@
      "label": "ug",
      "sense": "1",
      "gloss": "preceding non-specific goals",
-     "form_note": "og is the modern spelling of Wolff's ug"
+     "form_note": "og is the modern spelling of Wolff's ug",
+     "gates": false
     },
     {
      "form": "kurikulum",
@@ -11559,7 +11579,8 @@
      "label": "ug",
      "sense": "1",
      "gloss": "preceding non-specific goals",
-     "form_note": "og is the modern spelling of Wolff's ug"
+     "form_note": "og is the modern spelling of Wolff's ug",
+     "gates": false
     },
     {
      "form": "kape",
@@ -12364,7 +12385,8 @@
      "entry": "pára_1",
      "label": "pára",
      "sense": null,
-     "gloss": "for"
+     "gloss": "for",
+     "gates": false
     },
     {
      "form": "pinulongan",
@@ -13259,8 +13281,12 @@
     {
      "form": "Septiyembre",
      "lemma": "septiyembre",
-     "source": "loan",
-     "gates": false
+     "source": "wolff",
+     "entry": "Siptimbri",
+     "label": "Siptimbri",
+     "sense": null,
+     "gloss": "September",
+     "form_note": "Wolff's Sipt. entry spells it Siptiyimbri ('abbreviation for Siptiyimbri, September'), which the converter writes Septiyémbre; the headword Siptimbri it would leave Siptímbri. Gates on the deck's base-list card septiyembre (owner 12-07, review R4)"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -13282,13 +13308,17 @@
    "drafted": "opus-2026-12-07"
   },
   "reviewSessions.november": {
-   "text": "Nobiyembre",
+   "text": "Nobyembre",
    "words": [
     {
-     "form": "Nobiyembre",
-     "lemma": "nobiyembre",
-     "source": "loan",
-     "gates": false
+     "form": "Nobyembre",
+     "lemma": "nobyembre",
+     "source": "wolff",
+     "entry": "nubyimbri",
+     "label": "nubyimbri",
+     "sense": null,
+     "gloss": "November",
+     "form_note": "the converter writes nubyimbri as nobyémbre; gates on the deck's base-list card nobyembre (owner 12-07, review R4)"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -13913,7 +13943,8 @@
      "entry": "pára_1",
      "label": "pára",
      "sense": null,
-     "gloss": "for"
+     "gloss": "for",
+     "gates": false
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -14415,7 +14446,8 @@
      "entry": "ra",
      "label": "ra",
      "sense": "1",
-     "gloss": "only [predicate] and nothing else"
+     "gloss": "only [predicate] and nothing else",
+     "gates": false
     },
     {
      "form": "himoon",
@@ -15321,7 +15353,8 @@
      "entry": "pára_1",
      "label": "pára",
      "sense": null,
-     "gloss": "for"
+     "gloss": "for",
+     "gates": false
     },
     {
      "form": "niining",
@@ -15395,7 +15428,8 @@
      "entry": "pára_1",
      "label": "pára",
      "sense": null,
-     "gloss": "for"
+     "gloss": "for",
+     "gates": false
     },
     {
      "form": "niining",
@@ -16528,7 +16562,8 @@
      "label": "ug",
      "sense": "1",
      "gloss": "preceding non-specific goals",
-     "form_note": "og is the modern spelling of Wolff's ug"
+     "form_note": "og is the modern spelling of Wolff's ug",
+     "gates": false
     },
     {
      "form": "ka",

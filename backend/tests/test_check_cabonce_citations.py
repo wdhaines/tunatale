@@ -62,11 +62,21 @@ def test_main_fails_loudly_without_the_kwf_text(tmp_path, capsys):
 
 
 # KWF 2022 (pass 8): a kwf quote is checked against the guide's text, spelling folded.
-KWF = """14.2. Ang Paggamit sa “Ug”
+# The guide's layout, as in raw/kwf.txt: a page ends at its footer, "Gabay ... 77" on an odd page and
+# "78 Giya ..." on an even one, and a numbered heading opens a section that runs across pages.
+KWF = """14.1. Ang Paggamit sa “Og”
+Ang “og” usa ka panumbok.
+                Gabay sa Ortograpiyang Sinugbuánong Binisayâ (Sebwano)   77
+14 | KANUS-A ANG “UG” ug
+     KANUS-A ANG “OG”
+14.2. Ang Paggamit sa “Ug”
 Ang ug gamiton isip usa ka panugtong lamang; katugbang
 sa Iningles nga and at sa Filipino nga at; gamiton kini nga
 pangdugtong sa mga pulong o pulungan nga samag batadilan-
 ong matang.
+
+78 Giya sa Ortograpiyang Sinugbuánong Binisayâ (Sebwano)
+14.3. Ang Uban Pa
 """
 
 
@@ -76,8 +86,8 @@ def _kwf(tmp_path):
     return path
 
 
-def _kwf_catalog(quote: str) -> dict:
-    ref = {"page": 78, "section": "14.2", "quote": quote}
+def _kwf_catalog(quote: str, page: int = 78, section: str = "14.2") -> dict:
+    ref = {"page": page, "section": section, "quote": quote}
     word = {"form": "pulungan", "lemma": "pulungan", "source": "kwf", "ref": ref}
     return {"messages": {"k": {"text": "pulungan", "words": [word, {"form": "x", "source": "wolff"}]}}}
 
@@ -89,6 +99,26 @@ def test_a_kwf_quote_in_the_text_passes():
 def test_a_kwf_quote_not_in_the_text_fails():
     assert kwf_errors(_kwf_catalog("hugpong sa mga pulong"), KWF) == [
         "k: KWF p. 78 §14.2 does not say 'hugpong sa mga pulong'"
+    ]
+
+
+# Review R6 (findings-review-2026-12-07-pr525-526): the check read only the quote, so p. 3 §1.1 passed.
+def test_a_kwf_quote_on_another_page_fails():
+    assert kwf_errors(_kwf_catalog("mga pulong o pulungan", page=3), KWF) == [
+        "k: KWF 'mga pulong o pulungan' is on p. 78 §14.2, not p. 3 §14.2"
+    ]
+
+
+def test_a_kwf_quote_in_another_section_fails():
+    assert kwf_errors(_kwf_catalog("mga pulong o pulungan", section="14.1"), KWF) == [
+        "k: KWF 'mga pulong o pulungan' is on p. 78 §14.2, not p. 78 §14.1"
+    ]
+
+
+def test_a_section_runs_on_across_a_page_footer():
+    assert kwf_errors(_kwf_catalog("usa ka panumbok", page=77, section="14.1"), KWF) == []
+    assert kwf_errors(_kwf_catalog("ang uban pa", page=78, section="14.3"), KWF) == [
+        "k: KWF 'ang uban pa' is on p. ? §14.3, not p. 78 §14.3"
     ]
 
 
