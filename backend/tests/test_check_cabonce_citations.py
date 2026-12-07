@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from scripts.check_cabonce_citations import citation_errors, entry_text, main
+from scripts.check_cabonce_citations import citation_errors, entry_text, kwf_errors, main
 
 PAGE = """PHENOMENA 724 PHYSIC
 
@@ -52,8 +52,44 @@ def test_the_last_entry_on_a_page_runs_to_its_end():
 
 
 def test_main_fails_loudly_without_the_ocr(tmp_path, capsys):
-    assert main(["--ocr", str(tmp_path / "absent")]) == 1
+    assert main(["--ocr", str(tmp_path / "absent"), "--kwf", str(_kwf(tmp_path))]) == 1
     assert "cannot run here" in capsys.readouterr().err
+
+
+def test_main_fails_loudly_without_the_kwf_text(tmp_path, capsys):
+    assert main(["--ocr", str(_ocr(tmp_path)), "--kwf", str(tmp_path / "absent.txt")]) == 1
+    assert "cannot run here" in capsys.readouterr().err
+
+
+# KWF 2022 (pass 8): a kwf quote is checked against the guide's text, spelling folded.
+KWF = """14.2. Ang Paggamit sa “Ug”
+Ang ug gamiton isip usa ka panugtong lamang; katugbang
+sa Iningles nga and at sa Filipino nga at; gamiton kini nga
+pangdugtong sa mga pulong o pulungan nga samag batadilan-
+ong matang.
+"""
+
+
+def _kwf(tmp_path):
+    path = tmp_path / "kwf.txt"
+    path.write_text(KWF)
+    return path
+
+
+def _kwf_catalog(quote: str) -> dict:
+    ref = {"page": 78, "section": "14.2", "quote": quote}
+    word = {"form": "pulungan", "lemma": "pulungan", "source": "kwf", "ref": ref}
+    return {"messages": {"k": {"text": "pulungan", "words": [word, {"form": "x", "source": "wolff"}]}}}
+
+
+def test_a_kwf_quote_in_the_text_passes():
+    assert kwf_errors(_kwf_catalog("mga pulong o pulúngan"), KWF) == []
+
+
+def test_a_kwf_quote_not_in_the_text_fails():
+    assert kwf_errors(_kwf_catalog("hugpong sa mga pulong"), KWF) == [
+        "k: KWF p. 78 §14.2 does not say 'hugpong sa mga pulong'"
+    ]
 
 
 def test_main_reports_counts_and_exit_status(tmp_path, capsys):
@@ -62,9 +98,10 @@ def test_main_reports_counts_and_exit_status(tmp_path, capsys):
     good, bad = tmp_path / "good.json", tmp_path / "bad.json"
     good.write_text(json.dumps(_catalog("hugpong sa mga pulong")))
     bad.write_text(json.dumps(_catalog("paagi")))
-    assert main(["--ocr", str(ocr), "--catalog", str(good)]) == 0
-    assert "1 Cabonce citations, 0 wrong" in capsys.readouterr().out
-    assert main(["--ocr", str(ocr), "--catalog", str(bad)]) == 1
+    kwf = _kwf(tmp_path)
+    assert main(["--ocr", str(ocr), "--kwf", str(kwf), "--catalog", str(good)]) == 0
+    assert "1 Cabonce citations, 0 KWF citations, 0 wrong" in capsys.readouterr().out
+    assert main(["--ocr", str(ocr), "--kwf", str(kwf), "--catalog", str(bad)]) == 1
     assert "FAIL k:" in capsys.readouterr().err
 
 

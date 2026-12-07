@@ -39,7 +39,7 @@ PLUGINS = Path(__file__).resolve().parents[1] / "app" / "plugins" / "languages"
 # rendering (`pdf_page` is the PDF's page; the printed page is 4 lower). Its OCR lives only on the owner's laptop, so CI checks the ref's shape here and
 # backend/scripts/check_cabonce_citations.py checks each quote against the OCR locally.
 ALLOWED_SOURCES = {
-    "ceb": {"wolff", "draft", "cabonce"},
+    "ceb": {"wolff", "draft", "cabonce", "kwf", "name", "loan"},
     "no": {"anki", "mediawiki", "dictionary"},
     "sl": {"anki", "mediawiki", "dictionary"},
 }
@@ -80,6 +80,16 @@ def _cabonce_errors(key: str, word: dict) -> list[str]:
     return []
 
 
+def _kwf_errors(key: str, word: dict) -> list[str]:
+    """KWF 2022 (the orthography guide): ref {page: printed page, section, quote}; the quote carries the lemma."""
+    ref = word.get("ref")
+    if not (isinstance(ref, dict) and isinstance(ref.get("page"), int) and ref.get("section") and ref.get("quote")):
+        return [f"C5 {key}: a kwf citation needs a ref with page, section and quote"]
+    if not re.search(rf"(?<![a-z]){re.escape(fold(word['lemma']))}", fold(ref["quote"])):
+        return [f"C5 {key}: kwf quote {ref['quote']!r} does not carry {word['lemma']!r}"]
+    return []
+
+
 def source_errors(code: str, catalog: dict) -> list[str]:
     """C5: every word cites an allowed source, and every `form` occurs in its text."""
     errors: list[str] = []
@@ -95,6 +105,11 @@ def source_errors(code: str, catalog: dict) -> list[str]:
                 errors.append(f"C5 {key}: a {word['source']} citation needs a ref")
             if word.get("source") == "cabonce":
                 errors.extend(_cabonce_errors(key, word))
+            if word.get("source") == "kwf":
+                errors.extend(_kwf_errors(key, word))
+            # Owner 12-07: a name (Anki, CEFR) or an app loan (sync, tab) has no card, so it never gates.
+            if word.get("source") in {"name", "loan"} and word.get("gates") is not False:
+                errors.append(f"C5 {key}: a {word['source']} word never gates")
             if not re.search(rf"(?<![\w-]){re.escape(word['form'].lower())}(?![\w-])", joined):
                 errors.append(f"C5 {key}: form {word['form']!r} not in text")
             if word.get("source") == "draft":
@@ -118,7 +133,7 @@ def wolff_errors(catalog: dict, lexicon) -> list[str]:
     errors: list[str] = []
     for key, entry in catalog["messages"].items():
         for word in entry["words"]:
-            if word.get("source") in ("draft", "cabonce"):
+            if word.get("source") != "wolff":
                 continue
             recs = by_id.get(word["entry"])
             if not recs:
@@ -194,6 +209,11 @@ class TestCitations:
         assert len(cat["messages"]) == 459
         assert sum(len(e["words"]) for e in cat["messages"].values()) == 1566
         assert sum(bool(e.get("drafted")) for e in cat["messages"].values()) == 359
+
+    def test_no_cebuano_word_is_left_unsourced(self):
+        """Pass 8 (owner 12-07, the decision page): every word is cited, a name, or a loan."""
+        cat = _load("ceb")
+        assert [w["form"] for e in cat["messages"].values() for w in e["words"] if w["source"] == "draft"] == []
 
     def test_the_norwegian_catalog_is_the_reviewed_draft(self):
         """Measured 2026-12-05: the xhigh first pass (tunatale-xqqz.6) carries 145 keys and 232 cited words;
@@ -361,15 +381,47 @@ class TestCitationChecksDiscriminate:
         cat["messages"]["grade.again"]["words"][0]["source"] = "llm"
         assert source_errors("ceb", cat) == ["C5 grade.again: source 'llm' not allowed for ceb"]
 
+    def _plant_draft(self, cat: dict) -> dict:
+        """No draft word is left (pass 8), so a drill makes its own: readCloze.save's word, uncited."""
+        word = cat["messages"]["readCloze.save"]["words"][0]
+        word.update(source="draft", lemma_from="surface")
+        return word
+
     def test_c5_refuses_a_draft_word_in_an_entry_not_marked_drafted(self):
         cat = self._ceb()
+        self._plant_draft(cat)
         del cat["messages"]["readCloze.save"]["drafted"]
         assert source_errors("ceb", cat) == ["C5 readCloze.save: a draft word in an entry not marked drafted"]
 
     def test_c5_wants_a_draft_word_keyed(self):
         cat = self._ceb()
-        del cat["messages"]["readCloze.save"]["words"][0]["lemma_from"]
-        assert source_errors("ceb", cat) == ["C5 readCloze.save: draft word 'I-save' needs a lemma and lemma_from"]
+        word = self._plant_draft(cat)
+        del word["lemma_from"]
+        assert source_errors("ceb", cat) == [
+            f"C5 readCloze.save: draft word {word['form']!r} needs a lemma and lemma_from"
+        ]
+
+    def test_c5_refuses_a_name_or_loan_that_gates(self):
+        """A name or a loan has no card to wait on, so one that gates would hold its label in English forever."""
+        for source in ("name", "loan"):
+            cat = self._ceb()
+            word = next(w for w in cat["messages"]["cards.synced"]["words"] if w["source"] == source)
+            del word["gates"]
+            assert source_errors("ceb", cat) == [f"C5 cards.synced: a {source} word never gates"], source
+
+    def test_c5_wants_a_kwf_ref_with_page_section_and_quote(self):
+        cat = self._ceb()
+        word = next(w for w in cat["messages"]["tooltip.phrase"]["words"] if w["source"] == "kwf")
+        del word["ref"]["section"]
+        assert source_errors("ceb", cat) == [
+            "C5 tooltip.phrase: a kwf citation needs a ref with page, section and quote"
+        ]
+
+    def test_c5_wants_the_kwf_quote_to_carry_the_lemma(self):
+        cat = self._ceb()
+        word = next(w for w in cat["messages"]["tooltip.phrase"]["words"] if w["source"] == "kwf")
+        word["ref"]["quote"] = "mga pulong"
+        assert source_errors("ceb", cat) == ["C5 tooltip.phrase: kwf quote 'mga pulong' does not carry 'pulungan'"]
 
     def test_c5_refuses_a_draft_word_outside_cebuano(self):
         cat = copy.deepcopy(_load("no"))

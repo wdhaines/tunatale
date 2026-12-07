@@ -49,10 +49,10 @@ def _serve_order(day: list[UiCard]) -> list[UiCard]:
 
 
 class TestUiCardsData:
-    def test_the_plan_is_124_new_notes_and_6_moves(self):
-        """27 new notes on 12-05, pass 4's six, pass 5's 62, pass 6's three and pass 7's 26 (tunatale-xqqz.8/.10, owner 12-07)."""
+    def test_the_plan_is_133_new_notes_and_6_moves(self):
+        """27 new notes on 12-05, pass 4's six, pass 5's 62, pass 6's three, pass 7's 26 and pass 8's nine (tunatale-xqqz.8/.10, owner 12-07)."""
         cards = _cards()
-        assert sum(c.planned == "new" for c in cards) == 124
+        assert sum(c.planned == "new" for c in cards) == 133
         assert sorted(c.text for c in cards if c.planned == "queued") == [
             "lisod",
             "paminaw",

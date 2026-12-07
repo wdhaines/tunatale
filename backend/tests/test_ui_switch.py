@@ -17,7 +17,7 @@ from app.main import app
 from app.models.srs_item import Direction, DirectionState, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.database import SRSDatabase
-from app.srs.ui_switch import CardKey, label_gates, switched_keys
+from app.srs.ui_switch import CardKey, label_gates, switched_keys, switches_at_once
 
 LANG = "ceb"
 
@@ -184,6 +184,30 @@ class TestFunctionWords:
     def test_a_label_of_function_words_only_never_switches(self, db):
         only = {"text": "ug", "words": [_word("ug", "ug", gates=False)]}
         assert _switched(db, {"x.only": only}) == set()
+
+
+class TestLoansAndNames:
+    """Owner 12-07 (pass 8): a name or an app loan never blocks a label, so a label of loans, names and
+    function words has nothing to wait on and shows in Cebuano from the first day."""
+
+    LOAN = {"form": "setting", "lemma": "setting", "source": "loan", "gates": False}
+    NAME = {"form": "AnkiWeb", "lemma": "ankiweb", "source": "name", "gates": False}
+
+    def test_a_label_of_loans_switches_at_once(self, db):
+        settings = {"text": "Mga setting", "words": [_word("Mga", "mga", gates=False), self.LOAN]}
+        assert _switched(db, {"settings.heading": settings}) == {"settings.heading"}
+
+    def test_a_label_of_a_name_switches_at_once(self, db):
+        assert _switched(db, {"x.name": {"text": "AnkiWeb", "words": [self.NAME]}}) == {"x.name"}
+
+    def test_a_loan_beside_a_content_word_still_waits_for_its_card(self, db):
+        synced = {
+            "text": "Na-sync sa AnkiWeb",
+            "words": [self.LOAN, self.NAME, _word("sa", "sa", gates=False), _word("Natipig", "tipig")],
+        }
+        assert _switched(db, {"cards.synced": synced}) == set()
+        _recognition(db, _card(db, "tipig"), SRSState.REVIEW, 20.0)
+        assert _switched(db, {"cards.synced": synced}) == {"cards.synced"}
 
 
 class TestPhraseCard:
@@ -397,7 +421,7 @@ class TestNorwegianAndSloveneCatalogs:
             for word in entry["words"]:
                 if word["lemma"] in function_lemmas and content:
                     assert word.get("gates") is False, f"{code} {key}: {word['form']} gates"
-            assert label_gates(entry), f"{code} {key}: no word gates it"
+            assert label_gates(entry) or switches_at_once(entry), f"{code} {key}: no word gates it"
 
     def test_a_label_that_is_only_a_function_word_keeps_it(self):
         import json
@@ -428,7 +452,9 @@ class TestCebuanoCatalog:
                     assert word.get("gates") is False, f"{key}: {word['form']} gates"
                 if word.get("entry") == "ka_2":
                     assert word.get("gates") is False, f"{key}: linker ka gates"
-            assert gates[key], f"{key}: no word gates it"
+            assert gates[key] or switches_at_once(entry), f"{key}: no word gates it"
+        # Pass 8 (owner 12-07): 14 labels of loans and names only (I-reset, Mga setting, Akawnt ...).
+        assert sum(switches_at_once(e) for e in catalog["messages"].values()) == 14
 
     def test_sense_words_carry_their_disambig_key(self):
         import json

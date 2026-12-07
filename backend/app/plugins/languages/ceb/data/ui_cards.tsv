@@ -18,6 +18,8 @@
 # Pass 7 (owner 12-07, "add all 26"): the sourced words the labels gate on that had no card after the
 # rewording (card check on a scratch copy of the live deck; patingog and laktaw stay out, as above). By
 # corpus frequency (hb spellings count 0), each in the first place that leaves every day's serve order mixed.
+# Pass 8 (owner 12-07, "add all 9"): the words pass 8's citations gate on that had no card (card check on
+# a scratch copy of the live deck), by corpus frequency, placed as pass 7.
 text	disambig_key	english	category	planned
 usab		again	adv	new
 human	finished, done	finished, done	adj	new
@@ -149,3 +151,12 @@ boton		button	noun	new
 paila		introduce, make known	verb	new
 labil		label	noun	new
 rilis		rails, tracks	noun	new
+minos		less, few	adj	new
+order		order	verb	new
+rekord		record	noun	new
+duot		press	verb	new
+ang-ang		level, grade	noun	new
+pulungan		phrase	noun	new
+hinungdanon		important	adj	new
+suspender		suspend	verb	new
+riport		report	noun	new
