@@ -54,6 +54,31 @@ def _require_known_speaker(speaker: str, language: Language) -> None:
         )
 
 
+def _validate_take_role(take_role: object, scenes: list) -> None:
+    """The take-a-role switch (tunatale-h0q3.12): one authored English instruction per speaking character.
+
+    The narrator says it before that character's tracks, so it is written by the
+    author (only they know how a marked name is said in English and which
+    pronoun fits), and a character with no line has nothing for the learner to say.
+    """
+    if not isinstance(take_role, dict):
+        raise ValueError("take_role must be an object")
+    instructions = take_role.get("instructions")
+    if not isinstance(instructions, dict):
+        raise ValueError("take_role.instructions must be an object")
+    if not scenes:
+        raise ValueError("take_role needs scenes: there is no dialogue to take a role in")
+    speaking = list(dict.fromkeys(line["character"] for scene in scenes for line in scene.get("lines", [])))
+    for character in speaking:
+        if character not in instructions:
+            raise ValueError(f"take_role.instructions has no instruction for {character!r}, who speaks")
+    for character, instruction in instructions.items():
+        if character not in speaking:
+            raise ValueError(f"take_role.instructions.{character} names a character with no line")
+        if not isinstance(instruction, str) or not instruction.strip():
+            raise ValueError(f"take_role.instructions.{character} must be a non-empty string")
+
+
 def validate_story(story: object, language: Language | None = None) -> None:
     """Reject malformed Story JSON with a clear message (not a deep KeyError).
 
@@ -99,6 +124,10 @@ def validate_story(story: object, language: Language | None = None) -> None:
             _require(line, f"scenes[{i}].lines[{j}]", ("speaker", "text", "translation"))
             if known is not None:
                 _require_known_speaker(line["speaker"], language)
+            if "character" in line or "take_role" in story:
+                _require(line, f"scenes[{i}].lines[{j}]", ("character",))
+    if "take_role" in story:
+        _validate_take_role(story["take_role"], scenes)
     drills = story.get("drills", [])
     if not isinstance(drills, list):
         raise ValueError("drills must be a list")

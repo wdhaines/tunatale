@@ -65,7 +65,7 @@ function enunciatedLevel(current: string | undefined): string {
 // is never a place it is told to open (see LessonPlayer::persistSelection), so
 // the stored type does not learn the word.
 type Pills = {
-  phase?: PlayerPhase | "drill";
+  phase?: PlayerPhase | "drill" | "role";
   enunciation?: string;
   english?: EnglishMode;
 };
@@ -92,6 +92,8 @@ const PILLS_FOR_SECTION: Record<SectionType, (current: string | undefined) => Pi
   }),
   // Speed and English are not the drill's to set: it has one track.
   affix_drill: () => ({ phase: "drill" }),
+  // Nor the Role tab's: its character and English are its own chips.
+  take_role: () => ({ phase: "role" }),
 };
 
 // The tokens come off the wire, so an unrecognised type (or none) is still

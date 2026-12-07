@@ -1675,6 +1675,9 @@ class RenderAudioSection(BaseModel):
     section_index: int
     section_type: str
     title: str
+    # A Take a Role section's character and cue form (tunatale-h0q3.12); None on every other section.
+    role: str | None = None
+    english_cue: bool | None = None
 
 
 class RenderAudioResponse(BaseModel):

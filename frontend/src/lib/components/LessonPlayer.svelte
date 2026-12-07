@@ -7,13 +7,15 @@
 	import type { CacheStorageLike } from '#lib/sw/audio-cache.js';
 	import { prefetchPrefStore } from '#lib/stores/prefetchPref.svelte.js';
 	import { lessonPlayerPref, pillsForSection } from '#lib/stores/lessonPlayerPref.svelte.js';
-	import { HANDS_FREE_PASSES, handsFreePassesPref, handsFreePref } from '#lib/stores/handsFreePref.svelte.js';
+	import { handsFreePassesPref, handsFreePref, lessonPasses } from '#lib/stores/handsFreePref.svelte.js';
 	import type { HandsFreeMode, HandsFreePass } from '#lib/stores/handsFreePref.svelte.js';
 	import { playerCollapsedPref } from '#lib/stores/playerCollapsedPref.svelte.js';
 	import type { EnglishMode } from '#lib/stores/lessonPlayerPref.svelte.js';
 	import { createPlaybackController } from '#lib/playback/playbackController.svelte.js';
 	import type { PlaybackController } from '#lib/playback/playbackController.svelte.js';
 	import { captionBlurPref } from '#lib/stores/captionBlurPref.svelte.js';
+	import { takeRoleEnglishPref } from '#lib/stores/takeRoleEnglishPref.svelte.js';
+	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import { splitCaption, activeChunkIndex } from '#lib/captionChunks.js';
 	import { sectionLineParts, shownText } from '#lib/playback/sectionLine.js';
 	import type { SectionType } from '#lib/sectionTypes.js';
@@ -109,9 +111,58 @@
 	const hasDrill = sectionTypes.has('affix_drill');
 	const drillOnly = hasDrill && sectionTypes.size === 1;
 
+	// --- Take a Role (tunatale-h0q3.88) ---
+	// One take_role track per (character, cue form), in the backend's rotation
+	// order: most lines first. Which character plays is the lesson's study count
+	// mod the number of characters, so each study of the lesson takes the next
+	// part (owner, 2026-12-06); a tap on the Role chip moves on for this sitting
+	// and is not remembered. The English chip picks the cue form and is its own
+	// preference (takeRoleEnglishPref).
+	const roleOrder = [
+		...new Set(
+			init.audio.sections
+				.filter((s) => s.section_type === 'take_role' && s.role)
+				.sort((a, b) => a.section_index - b.section_index)
+				.map((s) => s.role as string)
+		)
+	];
+	const hasRole = roleOrder.length > 0;
+	// The character a tap chose, for this sitting; null follows the rotation.
+	let rolePicked: string | null = $state(null);
+	let roleEnglishCue = $state(false);
+	const activeRole = $derived(
+		rolePicked ??
+			(hasRole ? roleOrder[listenedStore.count(init.audio.lesson_id) % roleOrder.length] : null)
+	);
+
+	// What selectTrack('take_role') plays, the hands-free advance included. The
+	// study count can arrive after mount (the layout hydrates it), so a change of
+	// the default while a take-a-role track is loaded reselects it: the chip and
+	// the track must not name two characters (review of PR #520, R3).
+	$effect(() => {
+		const role = activeRole;
+		ctrl.setRoleTrack(role, untrack(() => roleEnglishCue));
+		// A tap selects its own track (onRoleClick); only a moved default reselects here.
+		if (untrack(() => rolePicked === null && ctrl.activeSectionType === 'take_role'))
+			untrack(() => applyTrack());
+	});
+
+	function onRoleClick() {
+		rolePicked = roleOrder[(roleOrder.indexOf(activeRole!) + 1) % roleOrder.length];
+		ctrl.setRoleTrack(activeRole, roleEnglishCue);
+		applyTrack();
+	}
+
+	function onRoleEnglishClick() {
+		roleEnglishCue = !roleEnglishCue;
+		takeRoleEnglishPref.set(roleEnglishCue ? 'before' : 'off');
+		ctrl.setRoleTrack(activeRole, roleEnglishCue);
+		applyTrack();
+	}
+
 	// --- Phase / Enunciation / English state ---
 
-	const PHASES = ['key_phrases', 'dialogue', 'drill'] as const;
+	const PHASES = ['key_phrases', 'dialogue', 'drill', 'role'] as const;
 	type Phase = (typeof PHASES)[number];
 
 	interface EnunciationOption {
@@ -156,6 +207,9 @@
 	function resolveSectionType(phase: Phase, enunLevel: string, engMode: EnglishMode): SectionType {
 		if (phase === 'key_phrases') return 'key_phrases';
 		if (phase === 'drill') return 'affix_drill';
+		// Read never plays a take-a-role track: it has no Role tab to say so
+		// (review of PR #520, R4). The dialogue plays instead.
+		if (phase === 'role') return compact ? 'natural_speed' : 'take_role';
 		const natural = enunLevel === 'natural';
 		if (engMode === 'off') return natural ? 'natural_speed' : 'slow_speed';
 		if (engMode === 'l2_first') return natural ? 'translated' : 'slow_translated';
@@ -293,12 +347,13 @@
 			: firstSectionType();
 	}
 
-	// The drill is never REMEMBERED as where to open. Most lessons have none, so
-	// a stored "drill" would open the next one on its first section instead of
-	// where the learner listens; the phase already in storage is kept.
+	// The drill and the Role tab are never REMEMBERED as where to open. Most
+	// lessons have neither, so a stored one would open the next lesson on its
+	// first section instead of where the learner listens; the phase already in
+	// storage is kept.
 	function persistSelection() {
 		lessonPlayerPref.set({
-			phase: phase === 'drill' ? lessonPlayerPref.selection.phase : phase,
+			phase: phase === 'drill' || phase === 'role' ? lessonPlayerPref.selection.phase : phase,
 			enunciation: enunLevel,
 			english: englishMode
 		});
@@ -344,7 +399,8 @@
 	const PASS_LABELS: Record<HandsFreePass, MessageKey> = {
 		natural: 'lessonPlayer.speed.natural',
 		enunciated: 'lessonPlayer.speed.enunciatedTitle',
-		english: 'lessonPlayer.english.label'
+		english: 'lessonPlayer.english.label',
+		role: 'lessonPlayer.role.pass'
 	};
 	const LONG_PRESS_MS = 450;
 	const MOVE_CANCEL_PX = 10;
@@ -356,18 +412,23 @@
 	let hfPressX = 0;
 	let hfPressY = 0;
 
+	// The device's choice as this lesson reads it: Take a Role is offered only
+	// where the lesson has it, and "at least one on" counts this lesson's passes.
+	const lessonPassList = lessonPasses(hasRole);
+	const passes = $derived(handsFreePassesPref.forLesson(lessonPassList));
+
 	// The controller reads the set only when it advances, so a change never
 	// interrupts the pass that is playing.
 	$effect(() => {
-		ctrl.setSkippedPasses(handsFreePassesPref.skippedSections);
+		ctrl.setSkippedPasses(passes.skippedSections);
 	});
 
 	let handsFreeChipTitle = $derived(
 		t('lessonPlayer.handsFree.title') +
-			(handsFreePassesPref.anyOff
+			(passes.anyOff
 				? '\n' +
 					t('lessonPlayer.handsFree.passesOff', {
-						passes: handsFreePassesPref.off.map((p) => t(PASS_LABELS[p])).join(', ')
+						passes: passes.off.map((p) => t(PASS_LABELS[p])).join(', ')
 					})
 				: '')
 	);
@@ -419,7 +480,7 @@
 	function onPassToggle(pass: HandsFreePass, e: Event) {
 		const box = e.currentTarget as HTMLInputElement;
 		// Refused only for the last pass on, whose box is disabled anyway.
-		if (!handsFreePassesPref.setOn(pass, box.checked)) box.checked = true;
+		if (!passes.setOn(pass, box.checked)) box.checked = true;
 	}
 
 	$effect(() => {
@@ -565,7 +626,7 @@
 	// --- Prefetch section URLs ---
 
 	function computePrefetchUrls(
-		sections: { audio_id: string; section_type: string }[],
+		sections: { audio_id: string; section_type: string; role?: string | null; english_cue?: boolean | null }[],
 		fullAudioId: string,
 		trackMode: boolean,
 		phase: Phase,
@@ -576,7 +637,15 @@
 		if (!trackMode) {
 			return [api.audioUrl(fullAudioId)];
 		}
-		const byType = new Map(sections.map((s) => [s.section_type, s.audio_id]));
+		const byType = new Map(
+			sections
+				.filter(
+					(s) =>
+						s.section_type !== 'take_role' ||
+						(s.role === activeRole && !!s.english_cue === roleEnglishCue)
+				)
+				.map((s) => [s.section_type, s.audio_id])
+		);
 		const currentType = resolveSectionType(phase, enunLevel, englishMode);
 		const currentUrl = currentType ? byType.get(currentType) : undefined;
 		// Resolved section missing. This used to prefetch the full track, because
@@ -614,6 +683,9 @@
 		// back to the full track any more, there being no full track
 		// (tunatale-guzo.3).
 		if (trackMode) {
+			takeRoleEnglishPref.init();
+			roleEnglishCue = takeRoleEnglishPref.englishCue;
+			ctrl.setRoleTrack(activeRole, roleEnglishCue);
 			lessonPlayerPref.init();
 			const sel = lessonPlayerPref.selection;
 			phase = sel.phase;
@@ -714,6 +786,13 @@
 					class:active={phase === 'drill'}
 					onclick={() => onPhaseClick('drill')}
 				>{t('lessonPlayer.drill')}</button>
+			{/if}
+			{#if hasRole}
+				<button
+					class="phase-btn"
+					class:active={phase === 'role'}
+					onclick={() => onPhaseClick('role')}
+				>{t('lessonPlayer.role')}</button>
 			{/if}
 		</div>
 	{/if}
@@ -831,7 +910,24 @@
 		     the phase row above owns the segmented look. Each chip toggles on its
 		     own; the accent (.active) marks a non-default value. -->
 		<div class="controls-row">
-			{#if trackMode && hasAllSections}
+			{#if trackMode && phase === 'role'}
+				<SettingChip
+					class="role-btn"
+					active={false}
+					onclick={onRoleClick}
+					title={t('lessonPlayer.role.title')}
+					label={t('lessonPlayer.role')}
+					value={activeRole ?? ''}
+				/>
+				<SettingChip
+					class="role-english-btn"
+					active={roleEnglishCue}
+					onclick={onRoleEnglishClick}
+					title={t('lessonPlayer.role.englishTitle')}
+					label={t('lessonPlayer.english.label')}
+					value={t(roleEnglishCue ? 'lessonPlayer.english.before' : 'lessonPlayer.off')}
+				/>
+			{:else if trackMode && hasAllSections}
 				<SettingChip
 					class="enunciation-btn"
 					active={enunLevel !== 'natural'}
@@ -881,7 +977,7 @@
 				onpointermove={onHandsFreePressMove}
 				oncontextmenu={onHandsFreeContextMenu}
 			>
-				{#if handsFreePassesPref.anyOff}
+				{#if passes.anyOff}
 					<span class="passes-dot" aria-hidden="true"></span>
 				{/if}
 				<span class="chip-label">
@@ -898,19 +994,19 @@
 					bind:this={passesPopover}
 				>
 					<div class="passes-title">{t('lessonPlayer.handsFree.passesTitle')}</div>
-					{#each HANDS_FREE_PASSES as pass (pass)}
+					{#each lessonPassList as pass (pass)}
 						<label class="passes-row">
 							<input
 								type="checkbox"
-								checked={handsFreePassesPref.isOn(pass)}
-								disabled={handsFreePassesPref.onlyOneOn && handsFreePassesPref.isOn(pass)}
+								checked={passes.isOn(pass)}
+								disabled={passes.onlyOneOn && passes.isOn(pass)}
 								onchange={(e) => onPassToggle(pass, e)}
 							/>
 							{t(PASS_LABELS[pass])}
 						</label>
 					{/each}
 					<p class="passes-note">{t('lessonPlayer.handsFree.passesAlways')}</p>
-					{#if handsFreePassesPref.onlyOneOn}
+					{#if passes.onlyOneOn}
 						<p class="passes-note">{t('lessonPlayer.handsFree.passesOneOn')}</p>
 					{/if}
 				</div>

@@ -7,13 +7,23 @@ transform that raw data into the four structured Lesson sections deterministical
 from __future__ import annotations
 
 import logging
+from collections import Counter
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from app.generation.buildup_rules import BuildupRules, reshape_breakdown
 from app.generation.syllabify import syllabify_word
 from app.languages import get_breakdown_spans, get_prefix_fn
 from app.models.breakdown import BreakdownChunk
-from app.models.lesson import DRILL_PROMPT_ROLE, Phrase, Section, SectionType
+from app.models.lesson import (
+    DRILL_PROMPT_ROLE,
+    TAKE_ROLE_ANSWER,
+    TAKE_ROLE_ANSWER_NEXT,
+    TAKE_ROLE_CONTEXT,
+    Phrase,
+    Section,
+    SectionType,
+)
 
 if TYPE_CHECKING:
     # The drill script builds its forms up with this module's breakdown, so the
@@ -44,6 +54,7 @@ SECTION_TITLES: dict[SectionType, str] = {
     # The player's Drill track: it holds a story's authored drills as well as
     # an affix drill, so it is titled for both (tunatale-h0q3.3).
     SectionType.AFFIX_DRILL: "Drill",
+    SectionType.TAKE_ROLE: "Take a Role",
 }
 
 # What the narrator says to open an affix drill. Kept apart from the track's
@@ -650,3 +661,106 @@ def build_story_drill_section(
             phrases.append(Phrase(text=step["cue"], voice_id=cue_voice, language_code=l2_code, role=DRILL_PROMPT_ROLE))
             phrases.append(Phrase(text=step["answer"], voice_id=answer_voice, language_code=l2_code, role="answer"))
     return Section(section_type=SectionType.AFFIX_DRILL, phrases=phrases)
+
+
+def take_role_characters(scenes: list[Scene]) -> list[str]:
+    """Each line's ``character``, in dialogue order, over the lines the dialogue sections keep.
+
+    The same lines :func:`_build_translated_phrases` keeps for a translated
+    section: a scene with a label, a line with a speaker, a text and a
+    translation. A kept line with no character is refused, never guessed from
+    its voice (a lesson file lends one character's voice to another).
+    """
+    characters: list[str] = []
+    for scene in scenes:
+        if not isinstance(scene, dict) or not scene.get("label"):
+            continue
+        for line in scene.get("lines", []):
+            if not isinstance(line, dict) or not all(line.get(k) for k in ("speaker", "text", "translation")):
+                continue
+            character = line.get("character")
+            if not isinstance(character, str) or not character.strip():
+                raise ValueError(f"take_role needs a character on every line; none on {line!r}")
+            characters.append(character)
+    return characters
+
+
+def take_role_order(characters: list[str]) -> list[str]:
+    """The characters by how many lines they say, most first; a tie goes to who speaks first (owner, 12-06)."""
+    counts = Counter(characters)
+    return sorted(dict.fromkeys(characters), key=lambda c: -counts[c])
+
+
+def build_take_role_sections(
+    scenes: list[Scene],
+    natural: Section,
+    english_before: Section,
+    instructions: dict[str, str],
+    l2_code: str,
+) -> list[Section]:
+    """The TAKE_ROLE sections of a story: per character, its Cebuano-cue then its English-cue track.
+
+    Every phrase but the title and the instruction is a COPY of a phrase of
+    *natural* (a scene label, a line) or of *english_before* (the English of a
+    line), with only its ``role`` changed: the synth plan ignores the role, so
+    each is the very clip the dialogue sections already render (finding 3 of
+    the 11-13 brief). A scene the character never speaks in is left out of
+    their tracks (owner, 12-06).
+
+    Cebuano cues: the line before the learner's is the prompt (the scene label,
+    when the learner's line opens the scene); the learner's line is an answer,
+    or an answer_next when another of theirs follows; any other line is
+    context. English cues: before each of the learner's lines its English is
+    the prompt; every other line is context and the label is narration.
+    """
+    narrator = natural.phrases[0].voice_id
+    grouped: list[tuple[Phrase, list[Phrase]]] = []
+    for phrase in natural.phrases[1:]:
+        if phrase.language_code == l2_code:
+            grouped[-1][1].append(phrase)
+        else:
+            grouped.append((phrase, []))
+    english = [
+        cue
+        for cue, after in zip(english_before.phrases[1:], english_before.phrases[2:], strict=False)
+        if cue.language_code != l2_code and after.language_code == l2_code
+    ]
+    characters = take_role_characters(scenes)
+    line_count = sum(len(lines) for _, lines in grouped)
+    if not (line_count == len(english) == len(characters)):
+        # The natural section keeps a line with no translation that the others
+        # drop; the door check refuses such a line in a take-a-role story.
+        raise ValueError(
+            f"take_role needs every line whole: {line_count} lines, {len(english)} translations, "
+            f"{len(characters)} characters"
+        )
+
+    title = Phrase(text=SECTION_TITLES[SectionType.TAKE_ROLE], voice_id=narrator, language_code="en", role="narrator")
+    sections: list[Section] = []
+    for learner in take_role_order(characters):
+        instruction = Phrase(text=instructions[learner], voice_id=narrator, language_code="en", role="narrator")
+        for english_cue in (False, True):
+            phrases = [title, instruction]
+            first = 0
+            for label, lines in grouped:
+                who = characters[first : first + len(lines)]
+                cues = english[first : first + len(lines)]
+                first += len(lines)
+                if learner not in who:
+                    continue
+                opens = who[0] == learner and not english_cue
+                phrases.append(replace(label, role=DRILL_PROMPT_ROLE if opens else "narrator"))
+                for i, line in enumerate(lines):
+                    mine = who[i] == learner
+                    next_mine = i + 1 < len(lines) and who[i + 1] == learner
+                    if english_cue:
+                        if mine:
+                            phrases.append(replace(cues[i], role=DRILL_PROMPT_ROLE))
+                        role = TAKE_ROLE_ANSWER if mine else TAKE_ROLE_CONTEXT
+                    elif mine:
+                        role = TAKE_ROLE_ANSWER_NEXT if next_mine else TAKE_ROLE_ANSWER
+                    else:
+                        role = DRILL_PROMPT_ROLE if next_mine else TAKE_ROLE_CONTEXT
+                    phrases.append(replace(line, role=role))
+            sections.append(Section(SectionType.TAKE_ROLE, phrases=phrases, role=learner, english_cue=english_cue))
+    return sections

@@ -4508,6 +4508,10 @@ export interface components {
     RenderAudioSection: {
       /** Audio Id */
       audio_id: string;
+      /** English Cue */
+      english_cue?: boolean | null;
+      /** Role */
+      role?: string | null;
       /** Section Index */
       section_index: number;
       /** Section Type */

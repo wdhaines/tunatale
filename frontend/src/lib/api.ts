@@ -456,6 +456,9 @@ export interface SectionAudio {
   section_type: string;
   title: string;
   cues?: Cue[] | null;
+  // A take_role section's character and cue form (tunatale-h0q3.12); absent on every other section.
+  role?: string | null;
+  english_cue?: boolean | null;
 }
 
 export interface CueRef {

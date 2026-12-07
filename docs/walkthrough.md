@@ -921,7 +921,7 @@ A `Phrase` is one thing to synthesize: `text`, `voice_id`, `language_code` (the 
 
 A drill step also uses two more fields. `role` names what the step is (`narrator`, `model`, `answer`, or `DRILL_PROMPT_ROLE`, `"prompt"`, which tells the pause calculator to wait for the learner's answer rather than for the next line), and `stressed` is a `(start, stop)` span of the English the narrator says with weight on it: the object-focus drill is cued only by which noun is meant, "HE ate fish" against "he ate THE FISH" (§6.12). `stressed` is `None` on every target-language line. A `Lesson` carries a `kind`, `thematic` (a story) or `grammar` (an affix drill and nothing else), the same two values as `CurriculumDay.kind`, so whatever holds a lesson knows which it is without finding its day.
 
-`SectionType` has eight members, and the Pimsleur design is visible in their names: one drill section, then the dialogue at natural speed, then slow ("enunciated") and bilingual variants in both orders, and last the drill section (`affix_drill`), which holds a story's own authored `drills` and the affix drill, neither of them a retelling of the story. The narrator announces each section by its display title, which lives in `app/generation/section_builder.py::SECTION_TITLES` rather than on the enum, because it is spoken content and changes with listening tests (the slow pass is now "Enunciated" because it is the same line with a pause after each word, not a rate change). The drill section is the exception: its display title is "Drill", and the affix drill opens with its own spoken `AFFIX_DRILL_TITLE` ("Affix Drill"), an authored drill block with `STORY_DRILL_TITLE` ("Drill").
+`SectionType` has nine members, and the Pimsleur design is visible in their names: one drill section, then the dialogue at natural speed, then slow ("enunciated") and bilingual variants in both orders, and last the drill section (`affix_drill`), which holds a story's own authored `drills` and the affix drill, neither of them a retelling of the story. `take_role` is the learner playing one character of the dialogue, built only when an authored story carries `take_role` (tunatale-h0q3.12): one section per (character, cue form), sitting between the dialogue and the drill, told apart by the `Section`'s own `role` (the character) and `english_cue` fields, which `to_json` leaves out at their defaults. Its lines are copies of the Natural Speed and English Before phrases with only their `role` changed (`answer`, `answer_next`, `context`, or the prompt), so a render adds no dialogue clip, only the title and the authored instruction. The narrator announces each section by its display title, which lives in `app/generation/section_builder.py::SECTION_TITLES` rather than on the enum, because it is spoken content and changes with listening tests (the slow pass is now "Enunciated" because it is the same line with a pause after each word, not a rate change). The drill section is the exception: its display title is "Drill", and the affix drill opens with its own spoken `AFFIX_DRILL_TITLE` ("Affix Drill"), an authored drill block with `STORY_DRILL_TITLE` ("Drill").
 
 ```bash
 cd backend && uv run python -c "
@@ -941,6 +941,7 @@ SLOW_TRANSLATED      slow_translated      'Enunciated, English After'
 EN_TRANSLATED        en_translated        'English Before'
 SLOW_EN_TRANSLATED   slow_en_translated   'Enunciated, English Before'
 AFFIX_DRILL          affix_drill          'Drill'
+TAKE_ROLE            take_role            'Take a Role'
 ```
 
 Persistence is JSON: `Lesson.to_json()` / `from_json()` round-trip through a string stored in the lesson row (§6). The one wrinkle is that JSON has no tuples, so `syllable_span` goes out as a list and `_phrase_from_dict` restores the tuple on the way back, which is what keeps `Phrase` equality exact after a reload. `from_json` defaults `narrator_voice` for blobs that predate the field, and a stored lesson pins a *resolved* `voice_id` per phrase, so changing a language's voice map affects only lessons generated afterwards. Titles are normalised on construction (§4.4).
@@ -1591,7 +1592,7 @@ prompt budget (tokens): 3904
 `story.py::build_lesson_from_story` is the single Story-JSON-to-`Lesson` function. Generation, manual import (`lesson_io.import_lesson` and the API import routes), regloss and review-session import all call it, so authored and generated lessons have an identical shape. In order, it:
 
 - applies the language's `story_text_normalizer` once, on a deep copy, to target-language text only (Tagalog joins the U+2011 affix hyphen in "mag‑kape" so it reads "magkape"); English fields are never touched;
-- builds the seven sections (§6.7) and the `KeyPhraseInfo` list;
+- builds the seven sections (§6.7), plus the Take a Role tracks when the story carries `take_role`, and the `KeyPhraseInfo` list;
 - builds a **sentence-aware surface-to-lemma map** from the real dialogue (`glossing.py::dialogue_surface_lemmas`) so a gloss for "hotel" is keyed to the noun, not whatever a POS-blind lookup guessed;
 - derives `token_glosses` (surface key keeps the conjugated meaning, lemma key is the generic fallback), lets a curated `fixed_gloss` override the model for grammatical function words (Cebuano `og` came back "and"), and a separate verb-only `verb_base_glosses` map so the transcript's in-context gloss stays apart from the card back;
 - measures **review coverage** (`review_coverage.py::review_word_usage`): single words match on tokens *and* lemmas, never substrings ("kava" written as "kavo" counts; "dan" inside "danes" does not), multi-word collocations by phrase search, deliberately under-counting inflected ones. The result lands in `review_requested` / `review_used` and is logged at INFO, not WARNING: at NATURAL pressure skipping is a correct answer, so the ratio is the product, not an alarm.
@@ -1707,7 +1708,7 @@ natural_speed ['Natural Speed', 'At a cafe', 'Jeg venter på flyplassen']
 slow_speed ['Enunciated', 'At a cafe', 'Jeg venter på flyplassen']
 (('jeg',), ('venter',), ('på',), ('fly', 'plassen'))
 <prosody rate="+0%">jeg<break time="450ms"/> venter<break time="450ms"/> på<break time="450ms"/> fly<break time="150ms"/>plassen</prosody>
-{'key_phrases': 'Key Phrases', 'natural_speed': 'Natural Speed', 'slow_speed': 'Enunciated', 'translated': 'English After', 'slow_translated': 'Enunciated, English After', 'en_translated': 'English Before', 'slow_en_translated': 'Enunciated, English Before', 'affix_drill': 'Drill'}
+{'key_phrases': 'Key Phrases', 'natural_speed': 'Natural Speed', 'slow_speed': 'Enunciated', 'translated': 'English After', 'slow_translated': 'Enunciated, English After', 'en_translated': 'English Before', 'slow_en_translated': 'Enunciated, English Before', 'affix_drill': 'Drill', 'take_role': 'Take a Role'}
 ```
 
 **Key phrases and breakdown.** The Pimsleur backward buildup is built by `build_key_phrases_section`: L2 phrase, English, then a sequence of progressively longer fragments from the end of the phrase back to the whole. `build_word_breakdown_spans` returns `BreakdownChunk(text, source_word, span)` records. A language that registers a `breakdown_spans_fn` (Norwegian, with its compound handling, §3) supplies its own; everyone else gets `_generic_breakdown_spans`, which syllabifies through the registry and guards each word with a **losslessness check**: provenance (`source_word`, `syllable_span`) is attached only when the syllables rejoin the word exactly, so a slicer (§7) can cut chunks from one whole-word render instead of asking the voice for a fragment it would misread. A `None` span always means "synthesize `text`". The plain-text sequence of `build_word_breakdown` is, by invariant, identical to the spans version, since the audio cue manifest is built from the plain one and any divergence would desynchronise every cue.
@@ -2347,7 +2348,7 @@ section_2  start= 161000 dur= 30000
 boundaries: 3
 ```
 
-**Pauses** (`pause_calculator.py::NaturalPauseCalculator`) are the learner's thinking and repeating time. A KEY_PHRASES line in the target language pauses for the clip's own duration (floor 500 ms) so the learner can say it back; slow-speed and slow-translated target-language lines pause 600 ms; everything else, and every English line, pauses 500 ms. The affix drill (§6.12) is the exception on both counts: a form pauses for its own length with a 1 s floor, and a *prompt* (`role == DRILL_PROMPT_ROLE`) pauses 2 s to think plus the length of the answer that follows it, which is why `get_phrase_pause` takes the role and the next clip's duration. The table below shows a prompt-less drill line. Sections are separated by 3 s:
+**Pauses** (`pause_calculator.py::NaturalPauseCalculator`) are the learner's thinking and repeating time. A KEY_PHRASES line in the target language pauses for the clip's own duration (floor 500 ms) so the learner can say it back; slow-speed and slow-translated target-language lines pause 600 ms; everything else, and every English line, pauses 500 ms. The affix drill (§6.12) is the exception on both counts: a form pauses for its own length with a 1 s floor, and a *prompt* (`role == DRILL_PROMPT_ROLE`) pauses 2 s to think plus the length of the answer that follows it, which is why `get_phrase_pause` takes the role and the next clip's duration. Take a Role reads the role too: a prompt waits 2 s plus the learner's line after it, the learner's line waits its own length (floor 1 s), an `answer_next` (the learner's line with another of theirs after it) waits that plus 2 s plus the next line, and a `context` line 500 ms. The table below shows a prompt-less drill line and a context line. Sections are separated by 3 s:
 
 ```bash
 cd backend && uv run python -c "
@@ -2371,6 +2372,7 @@ slow_translated                 600      500
 en_translated                   500      500
 slow_en_translated              600      500
 affix_drill                    2500      500
+take_role                       500      500
 section boundary 3000 ms
 ```
 
@@ -4404,7 +4406,7 @@ export function createLocalPref<T>(key: string, opts: LocalPrefOptions<T>): Loca
     value = next;
     if (typeof localStorage === "undefined") return;
     try {
-22
+23
 ```
 
 `createLocalPref` exists because each preference store had separately re-spelled three needs: a self-init on first read (a deep component like `LessonPlayer` mounts before the layout's `onMount` seeds anything), tolerance of blocked localStorage (private mode throws on get *and* set; a preference must never break the thing it is attached to), and a safe no-window default. The key and stored string format stay the caller's, because users already have those values on disk. Theme and language are deliberately not built on it: they act on the value, so they need to know when it is applied.
@@ -4425,6 +4427,7 @@ export const SECTION_TYPES = [
   "slow_translated",
   "slow_en_translated",
   "affix_drill",
+  "take_role",
 ] as const;
 
 export type SectionType = (typeof SECTION_TYPES)[number];
@@ -4448,6 +4451,9 @@ cd frontend/src/lib && sed -n '/^\tfunction resolveSectionType/,/^\t}/p' compone
 	function resolveSectionType(phase: Phase, enunLevel: string, engMode: EnglishMode): SectionType {
 		if (phase === 'key_phrases') return 'key_phrases';
 		if (phase === 'drill') return 'affix_drill';
+		// Read never plays a take-a-role track: it has no Role tab to say so
+		// (review of PR #520, R4). The dialogue plays instead.
+		if (phase === 'role') return compact ? 'natural_speed' : 'take_role';
 		const natural = enunLevel === 'natural';
 		if (engMode === 'off') return natural ? 'natural_speed' : 'slow_speed';
 		if (engMode === 'l2_first') return natural ? 'translated' : 'slow_translated';
@@ -4467,6 +4473,9 @@ export const HANDS_FREE_SEQUENCE = [
   "natural_speed",
   "slow_speed",
   "translated",
+  // Take-a-role follows the English pass (owner, 2026-12-06, tunatale-h0q3.88):
+  // the learner says one character's lines, in the role setRoleTrack chose.
+  "take_role",
   // The affix drill closes a lesson that has one: it asks for forms the
   // passes above have just been using.
   "affix_drill",
@@ -4479,11 +4488,12 @@ const SEQUENCE_STEP: ReadonlyMap<string, number> = new Map([
   ["slow_translated", 3],
   ["en_translated", 3],
   ["slow_en_translated", 3],
-  ["affix_drill", 4],
+  ["take_role", 4],
+  ["affix_drill", 5],
 ]);
 ```
 
-Every English variant is the single "EN" step, so the Section ▶ button from any of them hands off to what comes next, and the affix drill closes a run on a lesson that has one, because it asks for forms the passes before it have just been using. The chip is three-state (Off, On, Repeat) and the rules are:
+Every English variant is the single "EN" step, so the Section ▶ button from any of them hands off to what comes next. Take a Role follows it, playing the character and cue form the Role tab would open on (the lesson's study count mod its characters, and the remembered English choice), and the affix drill closes a run on a lesson that has one, because it asks for forms the passes before it have just been using. The chip is three-state (Off, On, Repeat) and the rules are:
 
 - A run completes at the end of the last pass the lesson actually has (passes are found over the sections present, because `selectTrack` is a no-op on a missing section and a blind `idx + 1` would loop one track forever).
 - `onHandsFreeEnd` reports the fact and stops; what comes next is the *page's* question. The lesson page's `onSequenceEnd` re-reads the curriculum progress map (a failed mount fetch or a newly generated day would otherwise end the run as if this were the last day), arms a one-shot baton in `sessionStorage` through `handsFreePref.armHandoff()`, and navigates to the next day; the arriving page consumes the baton and starts playing at Key Phrases. Review sessions use `reading/nextReviewSession.ts::nextSessionAfter`, which orders by date with an id tiebreak so a run cannot bounce between two sessions sharing a day.
@@ -5000,7 +5010,7 @@ ls frontend/tests/*.spec.ts | xargs -n1 basename | tr '\n' ' '; echo; grep -n "W
 ```
 
 ```output
-admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts grade-drill-suggestions.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts label-reveal.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts offline-audio.spec.ts phrase-drag.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts 
+admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts grade-drill-suggestions.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts label-reveal.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts offline-audio.spec.ts phrase-drag.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts take-a-role.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts 
 export const WORKER_COUNT = Number(process.env.E2E_WORKERS ?? 2);
 	const port = 8001 + 2 * i;
 	const frontendPort = 5174 + i;

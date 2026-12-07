@@ -69,7 +69,11 @@ _PHRASE_IPA_SECTIONS = frozenset({SectionType.KEY_PHRASES, SectionType.AFFIX_DRI
 
 # The sections that say a target-language line whole, at natural speed: the
 # Enunciated sections' counterparts (``enunciation.ENUNCIATED_SECTIONS``).
-_NATURAL_LINE_SECTIONS = frozenset({SectionType.NATURAL_SPEED, SectionType.TRANSLATED, SectionType.EN_TRANSLATED})
+# A Take a Role section's lines are Natural Speed's own (tunatale-h0q3.12):
+# planned the same, they are the same clips.
+_NATURAL_LINE_SECTIONS = frozenset(
+    {SectionType.NATURAL_SPEED, SectionType.TRANSLATED, SectionType.EN_TRANSLATED, SectionType.TAKE_ROLE}
+)
 
 # Leading/trailing characters that are not part of a word ("bing?" -> "bing").
 _WORD_EDGES = re.compile(r"^\W+|\W+$")

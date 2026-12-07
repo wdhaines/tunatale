@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-import { handsFreePassesPref, handsFreePref } from "./handsFreePref.svelte";
+import {
+  HANDS_FREE_PASSES,
+  handsFreePassesPref,
+  handsFreePref,
+  lessonPasses,
+} from "./handsFreePref.svelte";
 
 beforeEach(() => {
   localStorage.clear();
@@ -119,21 +124,23 @@ describe("handsFreePref handoff baton", () => {
 });
 
 // tunatale-i3ds: which passes hands-free plays, per device. Stored as the passes
-// that are OFF, so a device that never opened the popover has all three on.
+// that are OFF, so a device that never opened the popover has every pass on.
 
 function seeded(raw: string | null) {
   localStorage.clear();
   if (raw === null) localStorage.removeItem("handsFreePassesOff");
   else localStorage.setItem("handsFreePassesOff", raw);
   handsFreePassesPref.init();
-  return handsFreePassesPref;
+  return handsFreePassesPref.forLesson(HANDS_FREE_PASSES);
 }
 
 describe("handsFreePassesPref", () => {
-  it("a missing key means all three on", () => {
+  it("a missing key means every pass on", () => {
     const p = seeded(null);
     expect(p.off).toEqual([]);
-    expect(p.isOn("natural") && p.isOn("enunciated") && p.isOn("english")).toBe(true);
+    expect(p.isOn("natural") && p.isOn("enunciated") && p.isOn("english") && p.isOn("role")).toBe(
+      true,
+    );
     expect(p.anyOff).toBe(false);
     expect(p.skippedSections).toEqual([]);
   });
@@ -153,8 +160,12 @@ describe("handsFreePassesPref", () => {
     expect(p.skippedSections).toEqual(["translated"]);
   });
 
-  it("a value that would turn all three off reads as all on", () => {
-    expect(seeded("natural,enunciated,english").off).toEqual([]);
+  it("a value that would turn every pass off reads as all on", () => {
+    expect(seeded("natural,enunciated,english,role").off).toEqual([]);
+  });
+
+  it("Take a Role maps to the take_role track (tunatale-h0q3.88)", () => {
+    expect(seeded("role").skippedSections).toEqual(["take_role"]);
   });
 
   it("Natural maps to the natural_speed track", () => {
@@ -162,21 +173,69 @@ describe("handsFreePassesPref", () => {
   });
 
   it("setOn writes through as the off-list and survives a re-init", () => {
-    const p = seeded(null);
-    expect(p.setOn("enunciated", false)).toBe(true);
+    expect(seeded(null).setOn("enunciated", false)).toBe(true);
     expect(localStorage.getItem("handsFreePassesOff")).toBe("enunciated");
-    p.setOn("english", false);
-    p.init();
-    expect(p.off).toEqual(["enunciated", "english"]);
-    p.setOn("enunciated", true);
+    handsFreePassesPref.forLesson(HANDS_FREE_PASSES).setOn("english", false);
+    handsFreePassesPref.init();
+    expect(handsFreePassesPref.forLesson(HANDS_FREE_PASSES).off).toEqual(["enunciated", "english"]);
+    handsFreePassesPref.forLesson(HANDS_FREE_PASSES).setOn("enunciated", true);
     expect(localStorage.getItem("handsFreePassesOff")).toBe("english");
   });
 
   it("turning off the last pass that is on is refused", () => {
-    const p = seeded("natural,english");
+    const p = seeded("natural,english,role");
     expect(p.onlyOneOn).toBe(true);
     expect(p.setOn("enunciated", false)).toBe(false);
     expect(p.isOn("enunciated")).toBe(true);
+    expect(localStorage.getItem("handsFreePassesOff")).toBe("natural,english,role");
+  });
+});
+
+// Review R2 of PR #520, the owner's call 2026-12-07: the guard counts the passes
+// the LESSON has. Take a Role is offered only on a take-a-role lesson.
+describe("handsFreePassesPref, per lesson", () => {
+  const dialogue = lessonPasses(false);
+
+  it("a lesson without take-a-role offers the three dialogue passes", () => {
+    expect(dialogue).toEqual(["natural", "enunciated", "english"]);
+    expect(lessonPasses(true)).toEqual(HANDS_FREE_PASSES);
+  });
+
+  it("on such a lesson the last dialogue pass cannot be turned off, whatever Take a Role is", () => {
+    seeded("natural,english");
+    const p = handsFreePassesPref.forLesson(dialogue);
+    expect(p.onlyOneOn).toBe(true);
+    expect(p.setOn("enunciated", false)).toBe(false);
     expect(localStorage.getItem("handsFreePassesOff")).toBe("natural,english");
+  });
+
+  it("Take a Role off is kept but not counted where the lesson has no take-a-role", () => {
+    seeded("role,english");
+    const p = handsFreePassesPref.forLesson(dialogue);
+    expect(p.off).toEqual(["english"]);
+    expect(p.skippedSections).toEqual(["translated"]);
+    expect(p.setOn("natural", false)).toBe(true);
+    expect(localStorage.getItem("handsFreePassesOff")).toBe("natural,english,role");
+  });
+
+  it("a device that kept only Take a Role plays every dialogue pass on a lesson without it", () => {
+    seeded("natural,enunciated,english");
+    expect(handsFreePassesPref.forLesson(HANDS_FREE_PASSES).skippedSections).toEqual([
+      "natural_speed",
+      "slow_speed",
+      "translated",
+    ]);
+    const p = handsFreePassesPref.forLesson(dialogue);
+    expect(p.off).toEqual([]);
+    expect(p.skippedSections).toEqual([]);
+    expect(p.anyOff).toBe(false);
+    expect(dialogue.every((pass) => p.isOn(pass))).toBe(true);
+  });
+
+  it("there, unticking one pass leaves the other two on, as shown", () => {
+    seeded("natural,enunciated,english");
+    expect(handsFreePassesPref.forLesson(dialogue).setOn("enunciated", false)).toBe(true);
+    expect(localStorage.getItem("handsFreePassesOff")).toBe("enunciated");
+    expect(handsFreePassesPref.forLesson(dialogue).off).toEqual(["enunciated"]);
   });
 });

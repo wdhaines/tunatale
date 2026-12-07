@@ -20,10 +20,10 @@ from app.api.models import (
     RenderEstimateResponse,
 )
 from app.audio.paths import resolve_audio_path
-from app.audio.render_service import render_lesson_audio
+from app.audio.render_service import render_lesson_audio, take_role_fields
 from app.audio.transcode import EXT_MEDIA_TYPE
 from app.generation.section_builder import SECTION_TITLES
-from app.models.lesson import SectionType, lesson_story, story_drill_spellings
+from app.models.lesson import Lesson, Section, SectionType, lesson_story, story_drill_spellings
 
 router = APIRouter(prefix="/api/audio", tags=["audio"])
 
@@ -145,6 +145,14 @@ def _with_spellings(cues: list[dict], spellings: dict[str, str]) -> list[dict]:
     ]
 
 
+def _stored_section(lesson: Lesson | None, index: int, section_type: str) -> Section | None:
+    """The lesson's section at *index*, if it is still the one this audio row was rendered from."""
+    sections = lesson.sections if lesson is not None else []
+    if index < len(sections) and sections[index].section_type.value == section_type:
+        return sections[index]
+    return None
+
+
 @router.get("/lesson/{lesson_id}", status_code=200, response_model=GetLessonAudioResponse)
 async def get_lesson_audio(lesson_id: str, request: Request):
     """Return the audio file list for a lesson (full + sections) without re-rendering."""
@@ -174,6 +182,7 @@ async def get_lesson_audio(lesson_id: str, request: Request):
                 "section_type": section_type_str,
                 "title": title,
                 "cues": section_cues,
+                **take_role_fields(_stored_section(lesson, r["section_index"], section_type_str)),
             }
         )
 

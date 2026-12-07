@@ -31,12 +31,16 @@ from app.languages import (
     get_tts_voice_gain_db,
 )
 from app.models.language import Language
-from app.models.lesson import DRILL_PROMPT_ROLE, Lesson, Section, SectionType
+from app.models.lesson import DRILL_PROMPT_ROLE, TAKE_ROLE_ANSWER_NEXT, Lesson, Section, SectionType
 
 if TYPE_CHECKING:
     from app.config import Settings
 
 logger = logging.getLogger(__name__)
+
+# The roles whose pause holds the length of the clip after them
+# (``NaturalPauseCalculator.get_phrase_pause``'s ``next_duration_s``).
+_PACED_BY_NEXT = frozenset({DRILL_PROMPT_ROLE, TAKE_ROLE_ANSWER_NEXT})
 
 
 def _report_nowhere(done: int, total: int) -> None:
@@ -407,11 +411,12 @@ class LessonRenderer:
             pace_audio = phrase_audio
             if pace_files is not None and pace_files[i] != phrase_files[i]:
                 pace_audio = read(pace_files[i])
-            # A drill prompt is the one phrase paced by the clip AFTER it: the
-            # gap is the learner's turn, and how long that takes is the length
-            # of the answer. Read from the pace file, like every other pause.
+            # A drill prompt is paced by the clip AFTER it: the gap is the
+            # learner's turn, and how long that takes is the length of the
+            # answer. So is a take-a-role answer that another of the learner's
+            # lines follows. Read from the pace file, like every other pause.
             next_duration_s = None
-            if phrase.role == DRILL_PROMPT_ROLE and i + 1 < len(section.phrases):
+            if phrase.role in _PACED_BY_NEXT and i + 1 < len(section.phrases):
                 next_duration_s = read((pace_files or phrase_files)[i + 1]).duration_ms / 1000.0
             pause_ms = calc.get_phrase_pause(
                 audio_duration_s=pace_audio.duration_ms / 1000.0,
