@@ -14,7 +14,9 @@ scheduler spaces the PATTERN, not one sentence:
   sentence before is the model (step 0) or the previous step's answer; for a
   transformation drill it is one worked pair, the previous step's cue and
   answer (step 0 takes the last pair); a true/false statement stands alone.
-  **Back:** the answer, and English only where the lesson gives a step one.
+  **Back:** the answer, and English only where the lesson gives a step one; then the
+  prompt's English where authored (tunatale-h0q3.79): the sentence before (the model's
+  ``model_english``, or the previous step's ``english``), and the cue's ``cue_english``.
 * **A question-and-answer drill does not rotate:** it makes one card per step,
   the question as the cue, keyed ``sent:<set>:drill-<n>:<k>`` (k counts from
   1, as n does). Its view is always its own step.
@@ -152,6 +154,9 @@ class DrillStep:
     item: int = 0  # an exercise step's item number in its book; 0 = none
     also: str = ""  # a second answer the book's key accepts
     who: str = ""  # who speaks to whom, as the book's picture says it ("C → A")
+    # The cue's English, for the back only (tunatale-h0q3.79): a substitution cue's gloss
+    # ("earlier today"), a transformation's sentence to change, a question's English.
+    cue_english: str = ""
 
     @property
     def cue_shown(self) -> str:
@@ -165,7 +170,9 @@ class DrillStep:
 _STEP_FIELDS = tuple(DrillStep.__dataclass_fields__)
 #: Fields an exercise added (tunatale-h0q3.45): left out when empty, as a spelling is, so every stored drill
 #: row serialises byte for byte as before they existed.
-_OPTIONAL = frozenset({"item", "also", "who", "exercise", "title", "grammar", "choices", "picture"})
+_OPTIONAL = frozenset(
+    {"item", "also", "who", "exercise", "title", "grammar", "choices", "picture", "cue_english", "model_english"}
+)
 
 
 def _without_unwritten(pairs: list[tuple[str, object]]) -> dict:
@@ -196,6 +203,11 @@ class DrillView:
     where: str = ""  # "Wolff 1 · exercise IV, item 1 · grammar 1 A 2"
     picture: str = ""  # a media file name
     rotates: bool = True  # False for a question-and-answer step card: one card per step, no step to count
+    # The prompt's English, for the back only (tunatale-h0q3.79): "" where none is authored,
+    # None where the part itself is (``before``, ``before_cue``).
+    before_english: str | None = None
+    before_cue_english: str | None = None
+    cue_english: str = ""
 
 
 @dataclass(frozen=True)
@@ -213,6 +225,7 @@ class DrillCard:
     grammar: str = ""  # the grammar section it practises, "1 A 2"
     choices: tuple[str, ...] = ()
     picture: str = ""
+    model_english: str = ""  # the model sentence's English, the back of step 1 (tunatale-h0q3.79)
 
     @property
     def key(self) -> str:
@@ -250,16 +263,19 @@ class DrillCard:
         """The step a card shows after *passed* steps passed."""
         s = self.step_at(passed)
         this = self.steps[s]
-        before = before_cue = before_media = before_cue_media = None
+        before = before_cue = before_media = before_cue_media = before_english = before_cue_english = None
         if self.step is None and self.kind == "substitution":
             if s == 0:
                 before, before_media = self.model_written or self.model, MODEL_MEDIA
+                before_english = self.model_english
             else:
                 before, before_media = self.steps[s - 1].answer_shown, answer_media(s - 1)
+                before_english = self.steps[s - 1].english
         elif self.step is None and self.kind == "transformation":
             p = (s - 1) % len(self.steps)
             before_cue, before_cue_media = self.steps[p].cue_shown, cue_media(p)
             before, before_media = self.steps[p].answer_shown, answer_media(p)
+            before_cue_english, before_english = self.steps[p].cue_english, self.steps[p].english
         choice = self.kind == CHOICE
         return DrillView(
             step=s,
@@ -281,6 +297,9 @@ class DrillCard:
             where=self._where(this) if self.exercise else "",
             picture=self.picture,
             rotates=self.step is None,
+            before_english=before_english,
+            before_cue_english=before_cue_english,
+            cue_english=this.cue_english,
         )
 
     def words(self) -> set[str]:
@@ -332,6 +351,7 @@ class DrillCard:
                 grammar=d.get("grammar", ""),
                 choices=tuple(d.get("choices", ())),
                 picture=d.get("picture", ""),
+                model_english=d.get("model_english", ""),
             )
         except ValueError, TypeError, KeyError:
             return None
@@ -371,6 +391,7 @@ def drill_cards(card_set: str, n: int, drill: dict, *, exercise: bool = False) -
         grammar=drill.get("grammar", "") if exercise else "",
         choices=tuple(drill.get("choices", ())) if exercise else (),
         picture=drill.get("picture", "") if exercise else "",
+        model_english=drill.get("model_english", ""),
     )
     if kind in PER_STEP_KINDS:
         return [DrillCard(**{**base.__dict__, "step": k}) for k in range(len(steps))]

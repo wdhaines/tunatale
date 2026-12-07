@@ -324,6 +324,19 @@ def pattern_roots(pattern: AffixPattern) -> tuple[str, ...]:
 # Left out on purpose: "Dili ko {mo} ugma." is good Cebuano, but it would grade dili against
 # wala, which is not this pattern.
 _ROOT_CUE = None
+# The back's gloss of each cue a frame swaps in (tunatale-h0q3.79; owner 12-06: "+ ganiha" gets
+# "earlier today"). Wolff's dictionary: gahápun "yesterday"; unyà "at a later time"; ganíha
+# "before, at a previous time" (worded as the frames word it); káda "each, every"; walà "preceding
+# verbs: did not"; dílì "no, not (negates ... future verbs)". A root cue is glossed with the
+# root's own English from the gloss table.
+_CUE_GLOSSES: dict[str, str] = {
+    "gahapon": "yesterday",
+    "unya": "later",
+    "ganiha": "earlier today",
+    "kada adlaw": "every day",
+    "wala": "did not",
+    "dili": "not (future)",
+}
 _CHAINS: dict[str, tuple[tuple[str, str, str | None], ...]] = {
     "mo-mi": (
         ("{unreal} ko ugma.", "I'll {root} tomorrow.", ""),
@@ -436,6 +449,8 @@ def pattern_chain(
     for frame, english, cue in frames[1:]:
         if cue is _ROOT_CUE:
             cue_root, worded = c
-            cue = cue_root
-        steps.append(ChainStep(cue, *_say(frame, english, worded)))
+            cue, gloss = cue_root, worded[1][0]
+        else:
+            gloss = _CUE_GLOSSES[cue]
+        steps.append(ChainStep(cue, *_say(frame, english, worded), cue_english=gloss))
     return PatternChain(model=model, english=model_english, steps=tuple(steps))

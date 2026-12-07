@@ -80,13 +80,15 @@ def test_the_card_is_the_owners_chain_as_a_substitution_drill(owner):  # noqa: F
 
     assert (card.key, card.kind, card.model, card.text) == (KEY, "substitution", "Molakaw ko ugma.", "Molakaw ko ugma.")
     assert card.steps == (
-        DrillStep("gahapon", "Milakaw ko gahapon.", "I walked yesterday."),
-        DrillStep("gawas", "Migawas ko gahapon.", "I went out yesterday."),
-        DrillStep("kada adlaw", "Mogawas ko kada adlaw.", "I go out every day."),
-        DrillStep("unya", "Mogawas ko unya.", "I'll go out later."),
-        DrillStep("ganiha", "Migawas ko ganiha.", "I went out earlier today."),
-        DrillStep("wala", "Wala ko mogawas ganiha.", "I didn't go out earlier today."),
+        DrillStep("gahapon", "Milakaw ko gahapon.", "I walked yesterday.", cue_english="yesterday"),
+        DrillStep("gawas", "Migawas ko gahapon.", "I went out yesterday.", cue_english="go out"),
+        DrillStep("kada adlaw", "Mogawas ko kada adlaw.", "I go out every day.", cue_english="every day"),
+        DrillStep("unya", "Mogawas ko unya.", "I'll go out later.", cue_english="later"),
+        DrillStep("ganiha", "Migawas ko ganiha.", "I went out earlier today.", cue_english="earlier today"),
+        DrillStep("wala", "Wala ko mogawas ganiha.", "I didn't go out earlier today.", cue_english="did not"),
     )
+    # tunatale-h0q3.79: the back translates the prompt, the model sentence on step 1
+    assert card.model_english == "I'll walk tomorrow."
 
 
 def test_c5_a_card_only_root_some_listened_drill_records_is_skipped(owner):  # noqa: F811
@@ -97,7 +99,7 @@ def test_c5_a_card_only_root_some_listened_drill_records_is_skipped(owner):  # n
 
     card = affix_drill_card(db, store, _drill_lesson(_DAY_3))
 
-    assert card.steps[1] == DrillStep("abot", "Miabot ko gahapon.", "I arrived yesterday.")
+    assert card.steps[1] == DrillStep("abot", "Miabot ko gahapon.", "I arrived yesterday.", cue_english="arrive")
 
 
 def test_c5_control_an_unlistened_drill_that_records_it_does_not_skip_it(owner):  # noqa: F811
@@ -414,3 +416,22 @@ def test_a_pattern_with_no_chain_reads_no_listened_lesson(owner):  # noqa: F811
     _learn(db, "gawas")
     assert affix_drill_card(db, _CountingStore(), _drill_lesson(_DAY_3)) is not None
     assert reads == ["wake-1"]
+
+
+def test_h0q3_79_every_maka_naka_step_glosses_its_cue(owner):  # noqa: F811
+    """The back glosses the cue too (owner 12-06): dili is the potential's own negative."""
+    db, store = owner
+    _learn(db, "balik")
+
+    card = affix_drill_card(db, store, _drill_lesson(["gawas", "sulod"], pattern="maka-naka"))
+
+    assert card.model_english
+    assert [(s.cue, s.cue_english) for s in card.steps] == [
+        ("gahapon", "yesterday"),
+        (card.steps[1].cue, card.steps[1].cue_english),
+        ("ganiha", "earlier today"),
+        ("unya", "later"),
+        ("dili", "not (future)"),
+        ("gahapon", "yesterday"),
+    ]
+    assert all(s.cue_english for s in card.steps)

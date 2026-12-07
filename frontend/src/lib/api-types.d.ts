@@ -3559,10 +3559,16 @@ export interface components {
       before: string | null;
       /** Before Cue */
       before_cue: string | null;
+      /** Before Cue English */
+      before_cue_english: string | null;
+      /** Before English */
+      before_english: string | null;
       /** Choices */
       choices: string[];
       /** Cue */
       cue: string;
+      /** Cue English */
+      cue_english: string;
       /** English */
       english: string;
       /**

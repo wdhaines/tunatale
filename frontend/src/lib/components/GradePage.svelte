@@ -453,6 +453,14 @@
 									onclick={() => open(`${key}:en`)}>{englishShown ? line.english : VEIL}</button
 								>
 							{/if}
+							{#if englishShown && line.promptEnglish.length > 0}
+								<!-- A drill's prompt in English (tunatale-h0q3.79), as the note's back lists it. -->
+								<span class="prompt-english"
+									>{#each line.promptEnglish as p, i (i)}<span class="w">{p.text}</span><span
+											class="g">{p.english}</span
+										>{/each}</span
+								>
+							{/if}
 						</div>
 						<span class="due" class:over={due.over}>{due.label}</span>
 						{#if opened[key]}
@@ -711,6 +719,16 @@
 		color: var(--color-primary);
 		text-shadow: none;
 		font-weight: 650;
+	}
+	.prompt-english {
+		display: grid;
+		grid-template-columns: max-content minmax(0, 1fr);
+		column-gap: 0.75rem;
+		font-size: 0.8rem;
+		color: var(--color-muted);
+	}
+	.prompt-english .w {
+		font-weight: 600;
 	}
 	.english {
 		display: block;

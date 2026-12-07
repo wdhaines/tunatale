@@ -159,6 +159,7 @@ describe("sayLine", () => {
       after: " mi dinhi. ¡Oo",
       english: "is here",
       prompt: [],
+      promptEnglish: [],
       choice: null,
     });
   });
@@ -228,6 +229,7 @@ describe("sayLine", () => {
         after: "",
         english: "beer",
         prompt: [],
+        promptEnglish: [],
         choice: null,
       });
     }
@@ -342,6 +344,75 @@ describe("sayLine", () => {
       null,
     );
     expect(qa.prompt).toEqual(["Asa ka?"]);
+  });
+
+  it("carries a drill's prompt English as rows in the front's order, none where none is authored", () => {
+    // tunatale-h0q3.79 (owner, 2026-12-06): the sentence before and the cue's gloss, as the note's back.
+    const base = {
+      step: 1,
+      of: 6,
+      answer: "Migawas ko ganiha.",
+      english: "I went out earlier today.",
+      answer_audio_url: null,
+      before_audio_url: null,
+      before_cue_audio_url: null,
+      ...NO_EXERCISE,
+      cue_audio_url: null,
+    };
+    const sub = sayLine(
+      makeGradePlanCard({
+        kind: "drill",
+        drill: {
+          ...base,
+          kind: "substitution",
+          cue: "ganiha",
+          before: "Mogawas ko unya.",
+          before_cue: null,
+          before_english: "I'll go out later.",
+          cue_english: "earlier today",
+        },
+      }),
+      null,
+    );
+    expect(sub.promptEnglish).toEqual([
+      { text: "Mogawas ko unya.", english: "I'll go out later." },
+      { text: "+ ganiha", english: "earlier today" },
+    ]);
+
+    const pair = sayLine(
+      makeGradePlanCard({
+        kind: "drill",
+        drill: {
+          ...base,
+          kind: "transformation",
+          cue: "Hun er her.",
+          before: "Hvor er han?",
+          before_cue: "Han er der.",
+          before_english: "Where is he?",
+          before_cue_english: "He is there.",
+          cue_english: "She is here.",
+        },
+      }),
+      null,
+    );
+    expect(pair.promptEnglish).toEqual([
+      { text: "Han er der.", english: "He is there." },
+      { text: "Hvor er han?", english: "Where is he?" },
+      { text: "Hun er her.", english: "She is here." },
+    ]);
+
+    const none = sayLine(
+      makeGradePlanCard({
+        kind: "drill",
+        drill: { ...base, kind: "substitution", cue: "x", before: "y", before_cue: null },
+      }),
+      null,
+    );
+    expect(none.promptEnglish).toEqual([]);
+    expect(sayLine(makeGradePlanCard({ text: "dínhi" }), null).promptEnglish).toEqual([]);
+    expect(
+      sayLine(makeGradePlanCard({ kind: "drill", drill: makeChoiceDrill() }), null).promptEnglish,
+    ).toEqual([]);
   });
 
   it("a choice step carries its choices, its parts and its picture; the answer stays the hidden part", () => {

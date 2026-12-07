@@ -104,7 +104,10 @@ def affix_drill_card(db, store, lesson: Lesson) -> DrillCard | None:
         drill=_DRILL,
         kind="substitution",
         model=chain.model,
-        steps=tuple(DrillStep(step.cue, step.answer, step.english) for step in chain.steps),
+        model_english=chain.english,
+        steps=tuple(
+            DrillStep(step.cue, step.answer, step.english, cue_english=step.cue_english) for step in chain.steps
+        ),
     )
 
 
