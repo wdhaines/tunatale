@@ -10,6 +10,9 @@
 # come before the moves; `planned` is what the 12-05 deck held. tests/test_ui_cards.py holds both.
 # Pass 4 (tunatale-xqqz.8, owner 12-07 "add all 6"): the six words pass 4's labels need, appended as
 # two more days so nothing already released moves; Siga (on) is a day after Palong (off).
+# Pass 5 (owner 12-07, "add the 87 Wolff-cited words"): the Wolff-cited words the drafted labels gate on
+# that had no card: 87 measured, 24 already listed above and patingog left out (no card, as above), so 62
+# rows, by corpus frequency, every 3-row day alternating categories. Backs: short English for Wolff's sense.
 text	disambig_key	english	category	planned
 usab		again	adv	new
 human	finished, done	finished, done	adj	new
@@ -50,3 +53,65 @@ siga		be on (lights)	verb	new
 papel	role	role	noun	new
 ungot		get stuck	verb	new
 hanap		blurred, hazy	adj	new
+bisan		even	adv	new
+hitabo		happen	verb	new
+lain		other, different	adj	new
+aduna		there is, have	verb	new
+isip		as (in the role of)	noun	new
+atol		at the time of; due	verb	new
+anaa		be there, is in	verb	new
+matag		every	adj	new
+gihapon		still	adv	new
+hisgot		talk about	verb	new
+sukad		since	adv	new
+susi		look into, check	verb	new
+busa		so, therefore	adv	new
+kahimtang		situation, state	noun	new
+kaniadto		formerly, before	adv	new
+labaw		more than, over	verb	new
+sobra		too much, excess	adj	new
+sugyot		suggest	verb	new
+tago		hide	verb	new
+sayop		mistake	noun	new
+hukom		verdict, judgment	verb	new
+hinumdom		remember	verb	new
+matang		kind, type	noun	new
+hapit		almost	adv	new
+pakyas		fail	verb	new
+kulang		lacking	adj	new
+tandi		compare	verb	new
+kausaban		change	noun	new
+tangtang		remove	verb	new
+linya		line	noun	new
+sistema		system	noun	new
+sulay		try	verb	new
+karaan		very old	adj	new
+limot		forget	verb	new
+kasaysayan		history	noun	new
+bawi		take back	verb	new
+uswag		progress	verb	new
+lista		list	noun	new
+bali		turn over	verb	new
+porma		form	noun	new
+kopya		copy	verb	new
+tema		theme	noun	new
+haom		fit	verb	new
+imbis		instead of	adv	new
+ilis		replace	verb	new
+kanselar		cancel	verb	new
+limpiyo		clean	adj	new
+kat-on		learn	verb	new
+blangko		blank	adj	new
+marka		mark	verb	new
+berbo		verb	noun	new
+latas		across	verb	new
+sinugdan		beginning	noun	new
+guyod		drag, pull	verb	new
+hubad		translate	verb	new
+repaso		review, rehearse	noun	new
+lukso		jump	verb	new
+literatura		literature	noun	new
+literal		literal	adj	new
+letra		letter (of the alphabet)	noun	new
+tinago		hidden	adj	new
+tsart		chart	noun	new
