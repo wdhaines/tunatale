@@ -2165,6 +2165,9 @@ class GradePlanResponse(BaseModel):
     # reviews introduce them, Grade does not.
     waiting_new: int
     suggestions: GradeSuggestions
+    # A lesson line (as the transcript has it) -> the text its sentence card shows,
+    # for the Say it list to draw the card's spelling (tunatale-sdhu).
+    line_spellings: dict[str, str] = {}
 
 
 class DueCountsResponse(BaseModel):

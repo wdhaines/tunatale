@@ -245,7 +245,26 @@ async def get_grade_plan(
             "sentences": [_line_dict(line) for line in sentence_lines(db, lesson, content_id)],
             "sentence_budget": max(0, plan.sentence_budget - sum(live for _, live in drills)),
         },
+        "line_spellings": _line_spellings(db, lesson),
     }
+
+
+def _line_spellings(db, lesson) -> dict[str, str]:
+    """Each of the lesson's lines a sentence card spells, mapped to the card's text (tunatale-sdhu).
+
+    The Say it list draws a word's line from the transcript, which is the
+    lesson's spelling ("Kini si Mister Gamelo."); the line's card may show
+    another ("Kiní si Místir Gamélo.", Wolff's marks). A card keeps the lesson's
+    text as ``spoken``, so a line maps to the one text its cards show. A line
+    spelled two ways by its cards is left out: neither is *the* card's.
+    """
+    spoken = sorted({phrase.text for section in lesson.sections for phrase in section.phrases})
+    shown: dict[str, set[str]] = {}
+    for raw in db.list_card_data_spoken(SENTENCE_KEY_PREFIX, spoken):
+        card = SentenceCard.from_json(raw)
+        if card is not None:
+            shown.setdefault(card.spoken, set()).add(card.text)
+    return {line: next(iter(texts)) for line, texts in shown.items() if len(texts) == 1}
 
 
 def _drill_suggestion(card: LessonCard, live: bool) -> dict:

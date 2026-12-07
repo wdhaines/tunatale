@@ -719,6 +719,22 @@ class DbSyncMixin:
             ).fetchall()
             return [(row["guid"], self._row_to_item(conn, row), row["id"]) for row in rows]
 
+    def list_card_data_spoken(self, prefix: str, spoken: list[str]) -> list[str]:
+        """The ``card_data`` of every row keyed under *prefix* whose card says one of the *spoken* lines.
+
+        A sentence card's JSON keeps the lesson's text for its line as ``spoken``
+        (``SentenceCard``); the Grade plan reads the cards that spell its lines
+        (tunatale-sdhu). A prefix, not LIKE, as in :meth:`list_sibling_groups`.
+        """
+        marks = ", ".join("?" * len(spoken))  # none is a valid ``IN ()``: no rows
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                "SELECT card_data FROM collocations WHERE substr(disambig_key, 1, ?) = ? "
+                f"AND json_valid(card_data) AND json_extract(card_data, '$.spoken') IN ({marks}) ORDER BY id",
+                (len(prefix), prefix, *spoken),
+            ).fetchall()
+            return [r[0] for r in rows]
+
     def list_sibling_groups(self, prefix: str) -> list[str]:
         """Every sibling group whose name starts with *prefix*, in the order its first row was added.
 

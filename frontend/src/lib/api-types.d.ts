@@ -3187,6 +3187,13 @@ export interface components {
       /** Cards */
       cards: components["schemas"]["GradePlanCard"][];
       later: components["schemas"]["GradePlanLater"];
+      /**
+       * Line Spellings
+       * @default {}
+       */
+      line_spellings: {
+        [key: string]: string;
+      };
       /** Listen Count */
       listen_count: number;
       /** Range Days */

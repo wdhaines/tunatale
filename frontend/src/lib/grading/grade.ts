@@ -108,29 +108,42 @@ function joinWords(words: WordToken[]): string {
   return words.map(surface).join(" ");
 }
 
+/** A line's words as its sentence card spells them (*spelled*, the plan's ``line_spellings``),
+ * word for word; as the transcript has them when no card spells the line, or the card's
+ * words do not line up one to one with the transcript's (tunatale-sdhu). */
+function spelledWords(words: WordToken[], spelled: string | undefined): string[] {
+  const shown = spelled?.split(" ");
+  return shown?.length === words.length ? shown : words.map(surface);
+}
+
 /**
  * The line a word or phrase card sits in: the first transcript line carrying
  * its card id, with that word (or the phrase's whole span) hidden. Null when
  * no line carries it (a card made from elsewhere); the page then shows the
  * card's own text hidden under its gloss.
  */
-function lineFor(card: GradePlanCard, transcript: TranscriptData | null): SayLine | null {
+function lineFor(
+  card: GradePlanCard,
+  transcript: TranscriptData | null,
+  spellings: Record<string, string>,
+): SayLine | null {
   const carries = (w: WordToken) =>
     w.srs_item_id === card.item_id || w.collocation_span_id === card.item_id;
   for (const line of transcript?.dialogue_lines ?? []) {
     const first = line.words.findIndex(carries);
     if (first < 0) continue;
+    const words = spelledWords(line.words, spellings[line.sentence ?? joinWords(line.words)]);
     // The first contiguous run only: a phrase's span is one run, and a word
     // that occurs twice in its line hides once, not everything between the two
     // ("Nia mi dinhi kay nia ...", Fable F2 on PR #425).
     let last = first;
     while (last + 1 < line.words.length && carries(line.words[last + 1])) last += 1;
-    const before = joinWords(line.words.slice(0, first));
-    const after = joinWords(line.words.slice(last + 1));
+    const before = words.slice(0, first).join(" ");
+    const after = words.slice(last + 1).join(" ");
     return {
       role: line.role,
       before: before ? `${before} ` : "",
-      hidden: joinWords(line.words.slice(first, last + 1)),
+      hidden: words.slice(first, last + 1).join(" "),
       after: after ? ` ${after}` : "",
       english: card.gloss,
       prompt: [],
@@ -211,7 +224,11 @@ export function veilSiblings(
   return parts.filter((p) => p.text !== "");
 }
 
-export function sayLine(card: GradePlanCard, transcript: TranscriptData | null): SayLine {
+export function sayLine(
+  card: GradePlanCard,
+  transcript: TranscriptData | null,
+  spellings: Record<string, string> = {},
+): SayLine {
   if (card.drill?.kind === "choice") {
     const d = card.drill;
     const { choices, parts, also, who, picture_url } = d;
@@ -253,7 +270,7 @@ export function sayLine(card: GradePlanCard, transcript: TranscriptData | null):
     };
   }
   return (
-    lineFor(card, transcript) ?? {
+    lineFor(card, transcript, spellings) ?? {
       role: null,
       before: "",
       hidden: card.text,

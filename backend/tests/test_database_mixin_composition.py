@@ -147,4 +147,5 @@ def test_public_method_count_pinned() -> None:
     # +ui_word_cards, +ui_counted_cards (which UI labels switch, and the latch — xqqz.4)
     # -11 (tunatale-5i1p.16): the lesson_reviews and pending-listen-grades mixins,
     #  has_counting_review_today and latest_listen_at retired with Mark as Listened
-    assert count == 169
+    # +list_card_data_spoken (the Grade plan's line spellings — sdhu)
+    assert count == 170
