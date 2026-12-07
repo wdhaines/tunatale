@@ -2339,8 +2339,12 @@
     {
      "form": "imong",
      "lemma": "imo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "ímu",
+     "sense": "1",
+     "gloss": "preposed gen.",
+     "form_note": "ímu + linker -ng"
     },
     {
      "form": "mga",
@@ -2372,9 +2376,11 @@
     {
      "form": "para",
      "lemma": "para",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "pára_1",
+     "label": "pára",
+     "sense": null,
+     "gloss": "for"
     },
     {
      "form": "sunod",
@@ -2399,8 +2405,11 @@
     {
      "form": "karakter",
      "lemma": "karakter",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "karaktir_1",
+     "label": "karaktir",
+     "sense": null,
+     "gloss": "character in fiction"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -2431,8 +2440,12 @@
     {
      "form": "imong",
      "lemma": "imo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "ímu",
+     "sense": "1",
+     "gloss": "preposed gen.",
+     "form_note": "ímu + linker -ng"
     },
     {
      "form": "mga",
@@ -2458,8 +2471,12 @@
     {
      "form": "pinaagi",
      "lemma": "agi",
-     "source": "draft",
-     "lemma_from": "root"
+     "source": "wolff",
+     "entry": "ági",
+     "label": "ági",
+     "sense": null,
+     "gloss": "by way of, as an expression of",
+     "form_note": "Wolff: 'pinaági sa yáwi, by means of a key'"
     },
     {
      "form": "sa",
@@ -2474,8 +2491,12 @@
     {
      "form": "ilang",
      "lemma": "ila",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "sila",
+     "label": "íla, iláha",
+     "sense": null,
+     "gloss": "preposed gen.: their, by them",
+     "form_note": "ila + linker -ng"
     },
     {
      "form": "Iningles",
@@ -2535,9 +2556,12 @@
     {
      "form": "og",
      "lemma": "og",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "ug",
+     "label": "ug",
+     "sense": "1",
+     "gloss": "preceding non-specific goals",
+     "form_note": "og is the modern spelling of Wolff's ug"
     },
     {
      "form": "papel",
@@ -2622,8 +2646,12 @@
     {
      "form": "Abante",
      "lemma": "abante",
-     "source": "draft",
-     "lemma_from": "root"
+     "source": "wolff",
+     "entry": "abanti",
+     "label": "abanti",
+     "sense": "1",
+     "gloss": "forward, ahead",
+     "form_note": "Cabonce, English-Cebuano Visayan Dictionary (1983) p. 420, forward (interj.): 'abante (Span. avante)'"
     },
     {
      "form": "10s",
@@ -2815,8 +2843,12 @@
     {
      "form": "Teksto",
      "lemma": "teksto",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 1005,
+      "headword": "text",
+      "quote": "teksto"
+     }
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -2989,9 +3021,12 @@
     },
     {
      "form": "buton",
-     "lemma": "buton",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "boton",
+     "source": "wolff",
+     "entry": "butun",
+     "label": "butun",
+     "sense": null,
+     "gloss": "button of a switch"
     },
     {
      "form": "sa",
@@ -3156,8 +3191,11 @@
     {
      "form": "aron",
      "lemma": "aron",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "arun_1",
+     "label": "arun",
+     "sense": null,
+     "gloss": "in order to"
     },
     {
      "form": "mopili",
@@ -3314,9 +3352,13 @@
    "words": [
     {
      "form": "Labing",
-     "lemma": "labing",
-     "source": "draft",
-     "lemma_from": "table"
+     "lemma": "labi",
+     "source": "wolff",
+     "entry": "labi",
+     "label": "labi",
+     "sense": null,
+     "gloss": "more, most",
+     "form_note": "labing menos 'at least': Cabonce, English-Cebuano Visayan Dictionary (1983) p. 578, least: 'sa labing gamay, or minos'"
     },
     {
      "form": "menos",
@@ -3346,9 +3388,12 @@
     },
     {
      "form": "magpabilin",
-     "lemma": "bilin",
-     "source": "draft",
-     "lemma_from": "root"
+     "lemma": "pabilin",
+     "source": "wolff",
+     "entry": "bílin",
+     "label": "pa-",
+     "sense": "2",
+     "gloss": "remain in the same way"
     },
     {
      "form": "nga",
@@ -3514,8 +3559,12 @@
     {
      "form": "teksto",
      "lemma": "teksto",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 1005,
+      "headword": "text",
+      "quote": "teksto"
+     }
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -3532,9 +3581,11 @@
     {
      "form": "o",
      "lemma": "o",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "u_1",
+     "label": "u",
+     "sense": null,
+     "gloss": "or"
     },
     {
      "form": "itudlo",
@@ -3574,8 +3625,11 @@
     {
      "form": "aron",
      "lemma": "aron",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "arun_1",
+     "label": "arun",
+     "sense": null,
+     "gloss": "in order to"
     },
     {
      "form": "maablihan",
@@ -3674,9 +3728,11 @@
     {
      "form": "para",
      "lemma": "para",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "pára_1",
+     "label": "pára",
+     "sense": null,
+     "gloss": "for"
     },
     {
      "form": "sa",
@@ -3752,9 +3808,12 @@
     {
      "form": "og",
      "lemma": "og",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "ug",
+     "label": "ug",
+     "sense": "1",
+     "gloss": "preceding non-specific goals",
+     "form_note": "og is the modern spelling of Wolff's ug"
     },
     {
      "form": "kard",
@@ -3811,9 +3870,13 @@
     },
     {
      "form": "riles",
-     "lemma": "riles",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "rilis",
+     "source": "wolff",
+     "entry": "rilis_2",
+     "label": "rilis",
+     "sense": "1",
+     "gloss": "railway tracks",
+     "form_note": "the rails are the app's own metaphor"
     },
     {
      "form": "sabot",
@@ -3899,8 +3962,11 @@
     {
      "form": "Gilaktawan",
      "lemma": "laktaw",
-     "source": "draft",
-     "lemma_from": "root"
+     "source": "wolff",
+     "entry": "laktaw",
+     "label": "laktaw",
+     "sense": null,
+     "gloss": "miss, skip over"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -3928,9 +3994,14 @@
     },
     {
      "form": "pay",
-     "lemma": "pay",
-     "source": "draft",
-     "lemma_from": "table"
+     "lemma": "pa",
+     "source": "wolff",
+     "entry": "pa_1",
+     "label": "pa",
+     "sense": "1b1",
+     "gloss": "not yet",
+     "form_note": "wala pay = walà pa + -y",
+     "gates": false
     },
     {
      "form": "kard",
@@ -4174,8 +4245,11 @@
     {
      "form": "kinahanglan",
      "lemma": "kinahanglan",
-     "source": "draft",
-     "lemma_from": "root"
+     "source": "wolff",
+     "entry": "kinahángan",
+     "label": "kinahángan",
+     "sense": null,
+     "gloss": "should, must, it is necessary"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -4363,14 +4437,20 @@
     {
      "form": "abuhon",
      "lemma": "abuhon",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "abu",
+     "label": "abuhun",
+     "sense": null,
+     "gloss": "ash-colored"
     },
     {
      "form": "iya",
      "lemma": "iya",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "íya",
+     "label": "íya",
+     "sense": null,
+     "gloss": "be his, hers"
     },
     {
      "form": "na",
@@ -4659,8 +4739,11 @@
     {
      "form": "aron",
      "lemma": "aron",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "arun_1",
+     "label": "arun",
+     "sense": null,
+     "gloss": "in order to"
     },
     {
      "form": "susihon",
@@ -4727,8 +4810,12 @@
     {
      "form": "Laraw",
      "lemma": "laraw",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "láraw",
+     "label": "láraw",
+     "sense": null,
+     "gloss": "plan, plot",
+     "form_note": "Cabonce, English-Cebuano Visayan Dictionary (1983) p. 695, outline (plan; sketch): 'laraw'"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -5595,8 +5682,12 @@
     {
      "form": "teksto",
      "lemma": "teksto",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 1005,
+      "headword": "text",
+      "quote": "teksto"
+     }
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -5662,8 +5753,11 @@
     {
      "form": "aron",
      "lemma": "aron",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "arun_1",
+     "label": "arun",
+     "sense": null,
+     "gloss": "in order to"
     },
     {
      "form": "ipakita",
@@ -6151,8 +6245,11 @@
     {
      "form": "aron",
      "lemma": "aron",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "arun_1",
+     "label": "arun",
+     "sense": null,
+     "gloss": "in order to"
     },
     {
      "form": "balihon",
@@ -6280,8 +6377,11 @@
     {
      "form": "nimo",
      "lemma": "nimo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "nímu",
+     "sense": "1",
+     "gloss": "gen. form"
     },
     {
      "form": "madungog",
@@ -6332,9 +6432,11 @@
     {
      "form": "para",
      "lemma": "para",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "pára_1",
+     "label": "pára",
+     "sense": null,
+     "gloss": "for"
     },
     {
      "form": "sa",
@@ -6396,8 +6498,11 @@
     {
      "form": "nimo",
      "lemma": "nimo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "nímu",
+     "sense": "1",
+     "gloss": "gen. form"
     },
     {
      "form": "ang",
@@ -6699,8 +6804,12 @@
     {
      "form": "imong",
      "lemma": "imo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "ímu",
+     "sense": "1",
+     "gloss": "preposed gen.",
+     "form_note": "ímu + linker -ng"
     },
     {
      "form": "nadungog",
@@ -6746,8 +6855,11 @@
     {
      "form": "kinahanglan",
      "lemma": "kinahanglan",
-     "source": "draft",
-     "lemma_from": "root"
+     "source": "wolff",
+     "entry": "kinahángan",
+     "label": "kinahángan",
+     "sense": null,
+     "gloss": "should, must, it is necessary"
     },
     {
      "form": "tanan",
@@ -6859,9 +6971,12 @@
     },
     {
      "form": "mahimong",
-     "lemma": "mahimo",
-     "source": "draft",
-     "lemma_from": "table"
+     "lemma": "himo",
+     "source": "wolff",
+     "entry": "hímu",
+     "label": "hímu",
+     "sense": null,
+     "gloss": "be possible"
     },
     {
      "form": "gikan",
@@ -6896,9 +7011,11 @@
     {
      "form": "o",
      "lemma": "o",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "u_1",
+     "label": "u",
+     "sense": null,
+     "gloss": "or"
     },
     {
      "form": "tingog",
@@ -7062,8 +7179,11 @@
     {
      "form": "kinahanglan",
      "lemma": "kinahanglan",
-     "source": "draft",
-     "lemma_from": "root"
+     "source": "wolff",
+     "entry": "kinahángan",
+     "label": "kinahángan",
+     "sense": null,
+     "gloss": "should, must, it is necessary"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -7170,8 +7290,12 @@
     {
      "form": "Morag",
      "lemma": "mura",
-     "source": "draft",
-     "lemma_from": "root"
+     "source": "wolff",
+     "entry": "mau",
+     "label": "mau",
+     "sense": "4a",
+     "gloss": "it seems",
+     "form_note": "Wolff: 'mura = mau ra'; 'Mu rag láin nà, It seems to be a different one'"
     },
     {
      "form": "Iningles",
@@ -7226,9 +7350,13 @@
    "words": [
     {
      "form": "Dautang",
-     "lemma": "daot",
-     "source": "draft",
-     "lemma_from": "root"
+     "lemma": "dautan",
+     "source": "wolff",
+     "entry": "dáut",
+     "label": "-an(→)",
+     "sense": null,
+     "gloss": "bad in character or effect",
+     "form_note": "dautan + -ng; Cabonce, English-Cebuano Visayan Dictionary (1983) p. 87, bad (defective; faulty): 'daotan'"
     },
     {
      "form": "rekording",
@@ -7282,9 +7410,12 @@
     {
      "form": "og",
      "lemma": "og",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "ug",
+     "label": "ug",
+     "sense": "1",
+     "gloss": "preceding non-specific goals",
+     "form_note": "og is the modern spelling of Wolff's ug"
     },
     {
      "form": "bag-ong",
@@ -7420,9 +7551,12 @@
     {
      "form": "og",
      "lemma": "og",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "ug",
+     "label": "ug",
+     "sense": "1",
+     "gloss": "preceding non-specific goals",
+     "form_note": "og is the modern spelling of Wolff's ug"
     },
     {
      "form": "bag-ong",
@@ -7473,9 +7607,11 @@
     {
      "form": "para",
      "lemma": "para",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "pára_1",
+     "label": "pára",
+     "sense": null,
+     "gloss": "for"
     },
     {
      "form": "sa",
@@ -7633,9 +7769,13 @@
    "words": [
     {
      "form": "Gitipigan",
-     "lemma": "gitipigan",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     },
     {
      "form": "isip",
@@ -7681,8 +7821,12 @@
     {
      "form": "imong",
      "lemma": "imo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "ímu",
+     "sense": "1",
+     "gloss": "preposed gen.",
+     "form_note": "ímu + linker -ng"
     },
     {
      "form": "gi-report",
@@ -7924,9 +8068,11 @@
     {
      "form": "para",
      "lemma": "para",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "pára_1",
+     "label": "pára",
+     "sense": null,
+     "gloss": "for"
     },
     {
      "form": "niining",
@@ -8121,9 +8267,12 @@
    "words": [
     {
      "form": "girekomenda",
-     "lemma": "girekomenda",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "rekomendar",
+     "source": "wolff",
+     "entry": "rikumindǎr",
+     "label": "rikumindǎr",
+     "sense": null,
+     "gloss": "recommend s.o. or s.t."
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -8204,15 +8353,21 @@
     {
      "form": "o",
      "lemma": "o",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "u_1",
+     "label": "u",
+     "sense": null,
+     "gloss": "or"
     },
     {
      "form": "usba",
-     "lemma": "usba",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "usab",
+     "source": "wolff",
+     "entry": "usab",
+     "label": "usab",
+     "sense": "3",
+     "gloss": "change, substitute with s.t. else",
+     "disambig_key": "change"
     },
     {
      "form": "ang",
@@ -8272,9 +8427,13 @@
     },
     {
      "form": "tipigan",
-     "lemma": "tipigan",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -8285,8 +8444,11 @@
     {
      "form": "Kinahanglan",
      "lemma": "kinahanglan",
-     "source": "draft",
-     "lemma_from": "root"
+     "source": "wolff",
+     "entry": "kinahángan",
+     "label": "kinahángan",
+     "sense": null,
+     "gloss": "should, must, it is necessary"
     },
     {
      "form": "adunay",
@@ -8379,9 +8541,11 @@
     {
      "form": "para",
      "lemma": "para",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "pára_1",
+     "label": "pára",
+     "sense": null,
+     "gloss": "for"
     },
     {
      "form": "bisan",
@@ -8418,14 +8582,22 @@
     {
      "form": "imong",
      "lemma": "imo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "ímu",
+     "sense": "1",
+     "gloss": "preposed gen.",
+     "form_note": "ímu + linker -ng"
     },
     {
      "form": "tipigan",
-     "lemma": "tipigan",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     },
     {
      "form": "ma-update",
@@ -8464,9 +8636,12 @@
    "words": [
     {
      "form": "Nangutana",
-     "lemma": "kutana",
-     "source": "draft",
-     "lemma_from": "table"
+     "lemma": "pangutana",
+     "source": "wolff",
+     "entry": "kutána",
+     "label": "paN-",
+     "sense": null,
+     "gloss": "ask a question, inquire about"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -8487,9 +8662,12 @@
     {
      "form": "og",
      "lemma": "og",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "ug",
+     "label": "ug",
+     "sense": "1",
+     "gloss": "preceding non-specific goals",
+     "form_note": "og is the modern spelling of Wolff's ug"
     },
     {
      "form": "lain",
@@ -8520,9 +8698,12 @@
     {
      "form": "og",
      "lemma": "og",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "ug",
+     "label": "ug",
+     "sense": "1",
+     "gloss": "preceding non-specific goals",
+     "form_note": "og is the modern spelling of Wolff's ug"
     },
     {
      "form": "tudling",
@@ -8606,9 +8787,11 @@
     {
      "form": "ra",
      "lemma": "ra",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "ra",
+     "label": "ra",
+     "sense": "1",
+     "gloss": "only [predicate] and nothing else"
     },
     {
      "form": "ang",
@@ -8936,10 +9119,12 @@
     },
     {
      "form": "label",
-     "lemma": "label",
-     "source": "draft",
-     "lemma_from": "surface",
-     "gates": false
+     "lemma": "labil",
+     "source": "wolff",
+     "entry": "lábil",
+     "label": "lábil",
+     "sense": null,
+     "gloss": "label, a mark put on s.t. for identification"
     },
     {
      "form": "sa",
@@ -8960,8 +9145,11 @@
     {
      "form": "Pinulongan",
      "lemma": "pinulongan",
-     "source": "draft",
-     "lemma_from": "root"
+     "source": "wolff",
+     "entry": "púlung",
+     "label": "-in-an(→)",
+     "sense": "1",
+     "gloss": "language, way of speech"
     },
     {
      "form": "karon",
@@ -9174,8 +9362,12 @@
     {
      "form": "kurikulum",
      "lemma": "kurikulum",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 247,
+      "headword": "curriculum",
+      "quote": "kurikulum"
+     }
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -9554,8 +9746,12 @@
     {
      "form": "teksto",
      "lemma": "teksto",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 1005,
+      "headword": "text",
+      "quote": "teksto"
+     }
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -9646,8 +9842,13 @@
     {
      "form": "Nagkarga",
      "lemma": "karga",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 594,
+      "headword": "load",
+      "quote": "karga"
+     },
+     "form_note": "Cabonce load v.t. '-karga'; loading data is the English sense carried over"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -9805,9 +10006,11 @@
     {
      "form": "para",
      "lemma": "para",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "pára_1",
+     "label": "pára",
+     "sense": null,
+     "gloss": "for"
     },
     {
      "form": "sa",
@@ -9896,9 +10099,13 @@
    "words": [
     {
      "form": "Usba",
-     "lemma": "usba",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "usab",
+     "source": "wolff",
+     "entry": "usab",
+     "label": "usab",
+     "sense": "3",
+     "gloss": "change, substitute with s.t. else",
+     "disambig_key": "change"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -10231,8 +10438,12 @@
     {
      "form": "Panagway",
      "lemma": "panagway",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 63,
+      "headword": "appearance",
+      "quote": "panagway"
+     }
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -10253,9 +10464,12 @@
     {
      "form": "og",
      "lemma": "og",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "ug",
+     "label": "ug",
+     "sense": "1",
+     "gloss": "preceding non-specific goals",
+     "form_note": "og is the modern spelling of Wolff's ug"
     },
     {
      "form": "tema",
@@ -10270,9 +10484,11 @@
     {
      "form": "o",
      "lemma": "o",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "u_1",
+     "label": "u",
+     "sense": null,
+     "gloss": "or"
     },
     {
      "form": "sunda",
@@ -10313,8 +10529,12 @@
     {
      "form": "imong",
      "lemma": "imo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "ímu",
+     "sense": "1",
+     "gloss": "preposed gen.",
+     "form_note": "ímu + linker -ng"
     },
     {
      "form": "device",
@@ -10418,9 +10638,13 @@
    "words": [
     {
      "form": "Tipigi",
-     "lemma": "tipigi",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     },
     {
      "form": "ang",
@@ -10472,8 +10696,11 @@
     {
      "form": "aron",
      "lemma": "aron",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "arun_1",
+     "label": "arun",
+     "sense": null,
+     "gloss": "in order to"
     },
     {
      "form": "mapatingog",
@@ -10689,9 +10916,12 @@
     },
     {
      "form": "buton",
-     "lemma": "buton",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "boton",
+     "source": "wolff",
+     "entry": "butun",
+     "label": "butun",
+     "sense": null,
+     "gloss": "button of a switch"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -10818,9 +11048,14 @@
     },
     {
      "form": "gipahiangay",
-     "lemma": "gipahiangay",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "pahiangay",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 37,
+      "headword": "adapt",
+      "quote": "pahiangay"
+     },
+     "form_note": "Cabonce adapt (make fit or suitable): '-pahiangay'"
     },
     {
      "form": "sa",
@@ -10835,8 +11070,12 @@
     {
      "form": "imong",
      "lemma": "imo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "ímu",
+     "sense": "1",
+     "gloss": "preposed gen.",
+     "form_note": "ímu + linker -ng"
     },
     {
      "form": "nahibal-an",
@@ -10867,15 +11106,21 @@
     {
      "form": "og",
      "lemma": "og",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "ug",
+     "label": "ug",
+     "sense": "1",
+     "gloss": "preceding non-specific goals",
+     "form_note": "og is the modern spelling of Wolff's ug"
     },
     {
      "form": "pinulongan",
      "lemma": "pinulongan",
-     "source": "draft",
-     "lemma_from": "root"
+     "source": "wolff",
+     "entry": "púlung",
+     "label": "-in-an(→)",
+     "sense": "1",
+     "gloss": "language, way of speech"
     },
     {
      "form": "gamit",
@@ -10906,9 +11151,14 @@
     },
     {
      "form": "gipahiangay",
-     "lemma": "gipahiangay",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "pahiangay",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 37,
+      "headword": "adapt",
+      "quote": "pahiangay"
+     },
+     "form_note": "Cabonce adapt (make fit or suitable): '-pahiangay'"
     },
     {
      "form": "sa",
@@ -10923,8 +11173,12 @@
     {
      "form": "imong",
      "lemma": "imo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "ímu",
+     "sense": "1",
+     "gloss": "preposed gen.",
+     "form_note": "ímu + linker -ng"
     },
     {
      "form": "nahibal-an",
@@ -10997,8 +11251,12 @@
     {
      "form": "kurikulum",
      "lemma": "kurikulum",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 247,
+      "headword": "curriculum",
+      "quote": "kurikulum"
+     }
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -11018,15 +11276,22 @@
     {
      "form": "og",
      "lemma": "og",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "ug",
+     "label": "ug",
+     "sense": "1",
+     "gloss": "preceding non-specific goals",
+     "form_note": "og is the modern spelling of Wolff's ug"
     },
     {
      "form": "kurikulum",
      "lemma": "kurikulum",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 247,
+      "headword": "curriculum",
+      "quote": "kurikulum"
+     }
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -11052,9 +11317,12 @@
    "words": [
     {
      "form": "pananglitan",
-     "lemma": "sanglit",
-     "source": "draft",
-     "lemma_from": "root"
+     "lemma": "pananglit",
+     "source": "wolff",
+     "entry": "sanglit",
+     "label": "paN-",
+     "sense": "a",
+     "gloss": "for example"
     },
     {
      "form": "pag-order",
@@ -11065,9 +11333,12 @@
     {
      "form": "og",
      "lemma": "og",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "ug",
+     "label": "ug",
+     "sense": "1",
+     "gloss": "preceding non-specific goals",
+     "form_note": "og is the modern spelling of Wolff's ug"
     },
     {
      "form": "kape",
@@ -11185,8 +11456,13 @@
     {
      "form": "Nagkarga",
      "lemma": "karga",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 594,
+      "headword": "load",
+      "quote": "karga"
+     },
+     "form_note": "Cabonce load v.t. '-karga'; loading data is the English sense carried over"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -11205,15 +11481,24 @@
     },
     {
      "form": "pay",
-     "lemma": "pay",
-     "source": "draft",
-     "lemma_from": "table"
+     "lemma": "pa",
+     "source": "wolff",
+     "entry": "pa_1",
+     "label": "pa",
+     "sense": "1b1",
+     "gloss": "not yet",
+     "form_note": "wala pay = walà pa + -y",
+     "gates": false
     },
     {
      "form": "kurikulum",
      "lemma": "kurikulum",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 247,
+      "headword": "curriculum",
+      "quote": "kurikulum"
+     }
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -11254,8 +11539,12 @@
     {
      "form": "kurikulum",
      "lemma": "kurikulum",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 247,
+      "headword": "curriculum",
+      "quote": "kurikulum"
+     }
     },
     {
      "form": "sa",
@@ -11270,14 +11559,21 @@
     {
      "form": "ibabaw",
      "lemma": "ibabaw",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 27,
+      "headword": "above",
+      "quote": "ibabaw"
+     }
     },
     {
      "form": "aron",
      "lemma": "aron",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "arun_1",
+     "label": "arun",
+     "sense": null,
+     "gloss": "in order to"
     },
     {
      "form": "mahimo",
@@ -11292,8 +11588,12 @@
     {
      "form": "imong",
      "lemma": "imo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "ímu",
+     "sense": "1",
+     "gloss": "preposed gen.",
+     "form_note": "ímu + linker -ng"
     },
     {
      "form": "una",
@@ -11393,8 +11693,12 @@
     {
      "form": "imong",
      "lemma": "imo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "ímu",
+     "sense": "1",
+     "gloss": "preposed gen.",
+     "form_note": "ímu + linker -ng"
     },
     {
      "form": "pag-uswag",
@@ -11581,8 +11885,12 @@
     {
      "form": "kurikulum",
      "lemma": "kurikulum",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 247,
+      "headword": "curriculum",
+      "quote": "kurikulum"
+     }
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -11604,8 +11912,11 @@
     {
      "form": "sesyon",
      "lemma": "sesyon",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "sisyun",
+     "label": "sisyun",
+     "sense": null,
+     "gloss": "session"
     },
     {
      "form": "sa",
@@ -11662,8 +11973,11 @@
     {
      "form": "sesyon",
      "lemma": "sesyon",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "sisyun",
+     "label": "sisyun",
+     "sense": null,
+     "gloss": "session"
     },
     {
      "form": "sa",
@@ -11703,9 +12017,12 @@
     },
     {
      "form": "hinoon",
-     "lemma": "hinoon",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "hinuon",
+     "source": "wolff",
+     "entry": "hinúun",
+     "label": "hinúun",
+     "sense": "1",
+     "gloss": "instead, however, rather"
     },
     {
      "form": "sa",
@@ -11785,9 +12102,13 @@
     },
     {
      "form": "natipigan",
-     "lemma": "natipigan",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     },
     {
      "form": "niining",
@@ -11809,15 +12130,20 @@
     {
      "form": "para",
      "lemma": "para",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "pára_1",
+     "label": "pára",
+     "sense": null,
+     "gloss": "for"
     },
     {
      "form": "pinulongan",
      "lemma": "pinulongan",
-     "source": "draft",
-     "lemma_from": "root"
+     "source": "wolff",
+     "entry": "púlung",
+     "label": "-in-an(→)",
+     "sense": "1",
+     "gloss": "language, way of speech"
     },
     {
      "form": "Kopyaha",
@@ -11875,8 +12201,12 @@
     {
      "form": "imong",
      "lemma": "imo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "ímu",
+     "sense": "1",
+     "gloss": "preposed gen.",
+     "form_note": "ímu + linker -ng"
     },
     {
      "form": "istorya",
@@ -11978,8 +12308,11 @@
     {
      "form": "nimo",
      "lemma": "nimo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "nímu",
+     "sense": "1",
+     "gloss": "gen. form"
     },
     {
      "form": "makalimtan",
@@ -12003,8 +12336,12 @@
     {
      "form": "nimong",
      "lemma": "nimo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "nímu",
+     "sense": "1",
+     "gloss": "gen. form",
+     "form_note": "nímu + linker -ng"
     },
     {
      "form": "natun-an",
@@ -12049,8 +12386,12 @@
     {
      "form": "kurikulum",
      "lemma": "kurikulum",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 247,
+      "headword": "curriculum",
+      "quote": "kurikulum"
+     }
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -12069,15 +12410,23 @@
     },
     {
      "form": "pay",
-     "lemma": "pay",
-     "source": "draft",
-     "lemma_from": "table"
+     "lemma": "pa",
+     "source": "wolff",
+     "entry": "pa_1",
+     "label": "pa",
+     "sense": "1b1",
+     "gloss": "not yet",
+     "form_note": "wala pay = walà pa + -y",
+     "gates": false
     },
     {
      "form": "sesyon",
      "lemma": "sesyon",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "sisyun",
+     "label": "sisyun",
+     "sense": null,
+     "gloss": "session"
     },
     {
      "form": "sa",
@@ -12185,8 +12534,12 @@
     {
      "form": "imong",
      "lemma": "imo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "ímu",
+     "sense": "1",
+     "gloss": "preposed gen.",
+     "form_note": "ímu + linker -ng"
     },
     {
      "form": "makalimtan",
@@ -12296,8 +12649,11 @@
     {
      "form": "pinulongan",
      "lemma": "pinulongan",
-     "source": "draft",
-     "lemma_from": "root"
+     "source": "wolff",
+     "entry": "púlung",
+     "label": "-in-an(→)",
+     "sense": "1",
+     "gloss": "language, way of speech"
     },
     {
      "form": "karong",
@@ -12338,8 +12694,11 @@
     {
      "form": "sesyon",
      "lemma": "sesyon",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "sisyun",
+     "label": "sisyun",
+     "sense": null,
+     "gloss": "session"
     },
     {
      "form": "sa",
@@ -12386,8 +12745,13 @@
     {
      "form": "Nagkarga",
      "lemma": "karga",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 594,
+      "headword": "load",
+      "quote": "karga"
+     },
+     "form_note": "Cabonce load v.t. '-karga'; loading data is the English sense carried over"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -12734,8 +13098,11 @@
     {
      "form": "sesyon",
      "lemma": "sesyon",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "sisyun",
+     "label": "sisyun",
+     "sense": null,
+     "gloss": "session"
     },
     {
      "form": "sa",
@@ -12766,8 +13133,12 @@
     {
      "form": "Nabigasyon",
      "lemma": "nabigasyon",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 659,
+      "headword": "navigation",
+      "quote": "nabigasyon"
+     }
     },
     {
      "form": "sa",
@@ -12782,8 +13153,11 @@
     {
      "form": "sesyon",
      "lemma": "sesyon",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "sisyun",
+     "label": "sisyun",
+     "sense": null,
+     "gloss": "session"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -12805,8 +13179,11 @@
     {
      "form": "sesyon",
      "lemma": "sesyon",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "sisyun",
+     "label": "sisyun",
+     "sense": null,
+     "gloss": "session"
     },
     {
      "form": "sa",
@@ -12939,8 +13316,12 @@
     {
      "form": "imong",
      "lemma": "imo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "ímu",
+     "sense": "1",
+     "gloss": "preposed gen.",
+     "form_note": "ímu + linker -ng"
     },
     {
      "form": "makalimtan",
@@ -13019,15 +13400,22 @@
     },
     {
      "form": "sesyona",
-     "lemma": "sesyona",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "sesyon",
+     "source": "wolff",
+     "entry": "sisyun",
+     "label": "sisyun",
+     "sense": null,
+     "gloss": "session",
+     "form_note": "sesyon + demonstrative -a (niining sesyona)"
     },
     {
      "form": "Magpabilin",
-     "lemma": "bilin",
-     "source": "draft",
-     "lemma_from": "root"
+     "lemma": "pabilin",
+     "source": "wolff",
+     "entry": "bílin",
+     "label": "pa-",
+     "sense": "2",
+     "gloss": "remain in the same way"
     },
     {
      "form": "petsa",
@@ -13191,9 +13579,12 @@
     },
     {
      "form": "mahimong",
-     "lemma": "mahimo",
-     "source": "draft",
-     "lemma_from": "table"
+     "lemma": "himo",
+     "source": "wolff",
+     "entry": "hímu",
+     "label": "hímu",
+     "sense": null,
+     "gloss": "be possible"
     },
     {
      "form": "lahi",
@@ -13289,9 +13680,11 @@
     {
      "form": "para",
      "lemma": "para",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "pára_1",
+     "label": "pára",
+     "sense": null,
+     "gloss": "for"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -13461,8 +13854,11 @@
     {
      "form": "sesyon",
      "lemma": "sesyon",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "sisyun",
+     "label": "sisyun",
+     "sense": null,
+     "gloss": "session"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -13493,8 +13889,11 @@
     {
      "form": "sesyon",
      "lemma": "sesyon",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "sisyun",
+     "label": "sisyun",
+     "sense": null,
+     "gloss": "session"
     },
     {
      "form": "sa",
@@ -13558,8 +13957,12 @@
     {
      "form": "nimong",
      "lemma": "nimo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "nímu",
+     "sense": "1",
+     "gloss": "gen. form",
+     "form_note": "nímu + linker -ng"
     },
     {
      "form": "deck",
@@ -13632,8 +14035,12 @@
     {
      "form": "kurikulum",
      "lemma": "kurikulum",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 247,
+      "headword": "curriculum",
+      "quote": "kurikulum"
+     }
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -13706,9 +14113,12 @@
    "words": [
     {
      "form": "Magpabilin",
-     "lemma": "bilin",
-     "source": "draft",
-     "lemma_from": "root"
+     "lemma": "pabilin",
+     "source": "wolff",
+     "entry": "bílin",
+     "label": "pa-",
+     "sense": "2",
+     "gloss": "remain in the same way"
     },
     {
      "form": "ang",
@@ -13773,9 +14183,11 @@
     {
      "form": "ra",
      "lemma": "ra",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "ra",
+     "label": "ra",
+     "sense": "1",
+     "gloss": "only [predicate] and nothing else"
     },
     {
      "form": "himoon",
@@ -13982,9 +14394,13 @@
     },
     {
      "form": "sesyona",
-     "lemma": "sesyona",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "sesyon",
+     "source": "wolff",
+     "entry": "sisyun",
+     "label": "sisyun",
+     "sense": null,
+     "gloss": "session",
+     "form_note": "sesyon + demonstrative -a (niining sesyona)"
     },
     {
      "form": "gamit",
@@ -14014,9 +14430,12 @@
     },
     {
      "form": "magpabilin",
-     "lemma": "bilin",
-     "source": "draft",
-     "lemma_from": "root"
+     "lemma": "pabilin",
+     "source": "wolff",
+     "entry": "bílin",
+     "label": "pa-",
+     "sense": "2",
+     "gloss": "remain in the same way"
     },
     {
      "form": "petsa",
@@ -14212,9 +14631,12 @@
     },
     {
      "form": "mahimong",
-     "lemma": "mahimo",
-     "source": "draft",
-     "lemma_from": "table"
+     "lemma": "himo",
+     "source": "wolff",
+     "entry": "hímu",
+     "label": "hímu",
+     "sense": null,
+     "gloss": "be possible"
     },
     {
      "form": "lahi",
@@ -14239,8 +14661,11 @@
     {
      "form": "miaging",
      "lemma": "agi",
-     "source": "draft",
-     "lemma_from": "root"
+     "source": "wolff",
+     "entry": "ági",
+     "label": "ági",
+     "sense": "2",
+     "gloss": "for time to go by"
     },
     {
      "form": "higayon",
@@ -14254,9 +14679,12 @@
     },
     {
      "form": "Magpabilin",
-     "lemma": "bilin",
-     "source": "draft",
-     "lemma_from": "root"
+     "lemma": "pabilin",
+     "source": "wolff",
+     "entry": "bílin",
+     "label": "pa-",
+     "sense": "2",
+     "gloss": "remain in the same way"
     },
     {
      "form": "kard",
@@ -14372,8 +14800,12 @@
     {
      "form": "imong",
      "lemma": "imo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "ímu",
+     "sense": "1",
+     "gloss": "preposed gen.",
+     "form_note": "ímu + linker -ng"
     },
     {
      "form": "pag-uswag",
@@ -14607,9 +15039,14 @@
     },
     {
      "form": "pay",
-     "lemma": "pay",
-     "source": "draft",
-     "lemma_from": "table"
+     "lemma": "pa",
+     "source": "wolff",
+     "entry": "pa_1",
+     "label": "pa",
+     "sense": "1b1",
+     "gloss": "not yet",
+     "form_note": "wala pay = walà pa + -y",
+     "gates": false
     },
     {
      "form": "panid",
@@ -14640,9 +15077,11 @@
     {
      "form": "para",
      "lemma": "para",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "pára_1",
+     "label": "pára",
+     "sense": null,
+     "gloss": "for"
     },
     {
      "form": "niining",
@@ -14657,8 +15096,11 @@
     {
      "form": "pinulongan",
      "lemma": "pinulongan",
-     "source": "draft",
-     "lemma_from": "root"
+     "source": "wolff",
+     "entry": "púlung",
+     "label": "-in-an(→)",
+     "sense": "1",
+     "gloss": "language, way of speech"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -14709,9 +15151,11 @@
     {
      "form": "para",
      "lemma": "para",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "pára_1",
+     "label": "pára",
+     "sense": null,
+     "gloss": "for"
     },
     {
      "form": "niining",
@@ -14726,8 +15170,11 @@
     {
      "form": "pinulongan",
      "lemma": "pinulongan",
-     "source": "draft",
-     "lemma_from": "root"
+     "source": "wolff",
+     "entry": "púlung",
+     "label": "-in-an(→)",
+     "sense": "1",
+     "gloss": "language, way of speech"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -14738,8 +15185,13 @@
     {
      "form": "Nagkarga",
      "lemma": "karga",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 594,
+      "headword": "load",
+      "quote": "karga"
+     },
+     "form_note": "Cabonce load v.t. '-karga'; loading data is the English sense carried over"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -15238,8 +15690,13 @@
     {
      "form": "Nagkarga",
      "lemma": "karga",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 594,
+      "headword": "load",
+      "quote": "karga"
+     },
+     "form_note": "Cabonce load v.t. '-karga'; loading data is the English sense carried over"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -15359,8 +15816,11 @@
     {
      "form": "aron",
      "lemma": "aron",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "arun_1",
+     "label": "arun",
+     "sense": null,
+     "gloss": "in order to"
     },
     {
      "form": "makita",
@@ -15652,8 +16112,11 @@
     {
      "form": "badyet",
      "lemma": "badyet",
-     "source": "draft",
-     "lemma_from": "root"
+     "source": "wolff",
+     "entry": "badyit_1",
+     "label": "badyit",
+     "sense": null,
+     "gloss": "budget"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -15746,9 +16209,13 @@
     },
     {
      "form": "ipaila",
-     "lemma": "ila",
-     "source": "draft",
-     "lemma_from": "root"
+     "lemma": "paila",
+     "source": "wolff",
+     "entry": "ila_1",
+     "label": "pa-",
+     "sense": "1",
+     "gloss": "make s.t. known, introduce oneself as s.o.",
+     "form_note": "Cabonce, English-Cebuano Visayan Dictionary (1983) p. 544, introduce: '-pailaila'"
     },
     {
      "form": "kini",
@@ -15802,9 +16269,12 @@
     {
      "form": "og",
      "lemma": "og",
-     "source": "draft",
-     "lemma_from": "table",
-     "gates": false
+     "source": "wolff",
+     "entry": "ug",
+     "label": "ug",
+     "sense": "1",
+     "gloss": "preceding non-specific goals",
+     "form_note": "og is the modern spelling of Wolff's ug"
     },
     {
      "form": "ka",
@@ -16321,8 +16791,11 @@
     {
      "form": "aron",
      "lemma": "aron",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "wolff",
+     "entry": "arun_1",
+     "label": "arun",
+     "sense": null,
+     "gloss": "in order to"
     },
     {
      "form": "himoon",
@@ -16659,8 +17132,12 @@
     {
      "form": "inig",
      "lemma": "inig",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "wolff",
+     "entry": "inig-",
+     "label": "inig-",
+     "sense": null,
+     "gloss": "when [so-and-so] happens",
+     "gates": false
     },
     {
      "form": "save",
@@ -16749,15 +17226,22 @@
     },
     {
      "form": "magpabilin",
-     "lemma": "bilin",
-     "source": "draft",
-     "lemma_from": "root"
+     "lemma": "pabilin",
+     "source": "wolff",
+     "entry": "bílin",
+     "label": "pa-",
+     "sense": "2",
+     "gloss": "remain in the same way"
     },
     {
      "form": "labing",
-     "lemma": "labing",
-     "source": "draft",
-     "lemma_from": "table"
+     "lemma": "labi",
+     "source": "wolff",
+     "entry": "labi",
+     "label": "labi",
+     "sense": null,
+     "gloss": "more, most",
+     "form_note": "labing menos 'at least': Cabonce, English-Cebuano Visayan Dictionary (1983) p. 578, least: 'sa labing gamay, or minos'"
     },
     {
      "form": "menos",

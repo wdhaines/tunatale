@@ -10,8 +10,10 @@ where en.ts and Intl.PluralRules live: frontend/src/lib/i18n/catalogs.test.ts.
 from __future__ import annotations
 
 import copy
+import gzip
 import json
 import re
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -22,6 +24,7 @@ from app.main import app
 from app.plugins.languages.ceb.wolff_cards import load_lexicon
 from app.srs.database import SRSDatabase
 from app.storage.store import ContentStore
+from scripts.check_cabonce_citations import fold
 
 PLUGINS = Path(__file__).resolve().parents[1] / "app" / "plugins" / "languages"
 
@@ -31,8 +34,12 @@ PLUGINS = Path(__file__).resolve().parents[1] / "app" / "plugins" / "languages"
 # each with a `ref`. Cebuano also takes "draft" (owner 2026-12-07, tunatale-xqqz.8: "We need a way
 # to get everything into Cebuano"): an Opus-drafted word no source backs, flagged as such, in an
 # entry marked `drafted`.
+# Cebuano also cites Cabonce's English-Cebuano Visayan Dictionary (1983) (owner 2026-12-07,
+# tunatale-xqqz.10, "ref + local check"): the ref names the page, the English headword and the quoted
+# rendering (`pdf_page` is the PDF's page; the printed page is 4 lower). Its OCR lives only on the owner's laptop, so CI checks the ref's shape here and
+# backend/scripts/check_cabonce_citations.py checks each quote against the OCR locally.
 ALLOWED_SOURCES = {
-    "ceb": {"wolff", "draft"},
+    "ceb": {"wolff", "draft", "cabonce"},
     "no": {"anki", "mediawiki", "dictionary"},
     "sl": {"anki", "mediawiki", "dictionary"},
 }
@@ -51,6 +58,28 @@ def _texts(entry: dict) -> list[str]:
     return [text] if isinstance(text, str) else list(text.values())
 
 
+CABONCE_PAGES = 1140
+
+
+def _cabonce_errors(key: str, word: dict) -> list[str]:
+    ref = word.get("ref")
+    if not (
+        isinstance(ref, dict)
+        and isinstance(ref.get("pdf_page"), int)
+        and 1 <= ref["pdf_page"] <= CABONCE_PAGES
+        and ref.get("headword")
+        and ref.get("quote")
+    ):
+        return [f"C5 {key}: a cabonce citation needs a ref with pdf_page (1-{CABONCE_PAGES}), headword and quote"]
+    lemma = fold(word.get("lemma") or word["form"])
+    # At a word start (review F6: a bare substring passed 'o' against any quote); a lemma of two
+    # letters or fewer must be a whole word. 'daut' still carries in 'daotan', 'pahiangay' in '-pahiangay'.
+    tail = r"(?![a-z])" if len(lemma) <= 2 else ""
+    if not re.search(rf"(?<![a-z]){re.escape(lemma)}{tail}", fold(ref["quote"])):
+        return [f"C5 {key}: cabonce quote {ref['quote']!r} does not carry {word.get('lemma') or word['form']!r}"]
+    return []
+
+
 def source_errors(code: str, catalog: dict) -> list[str]:
     """C5: every word cites an allowed source, and every `form` occurs in its text."""
     errors: list[str] = []
@@ -64,6 +93,8 @@ def source_errors(code: str, catalog: dict) -> list[str]:
                 errors.append(f"C5 {key}: source {word.get('source')!r} not allowed for {code}")
             if word.get("source") in {"anki", "mediawiki", "dictionary"} and not word.get("ref"):
                 errors.append(f"C5 {key}: a {word['source']} citation needs a ref")
+            if word.get("source") == "cabonce":
+                errors.extend(_cabonce_errors(key, word))
             if not re.search(rf"(?<![\w-]){re.escape(word['form'].lower())}(?![\w-])", joined):
                 errors.append(f"C5 {key}: form {word['form']!r} not in text")
             if word.get("source") == "draft":
@@ -87,7 +118,7 @@ def wolff_errors(catalog: dict, lexicon) -> list[str]:
     errors: list[str] = []
     for key, entry in catalog["messages"].items():
         for word in entry["words"]:
-            if word.get("source") == "draft":
+            if word.get("source") in ("draft", "cabonce"):
                 continue
             recs = by_id.get(word["entry"])
             if not recs:
@@ -209,6 +240,13 @@ class TestCardLemmas:
         assert short, "no short pronoun found: the filter is wrong"
         assert [w["lemma"] for w in short if w["lemma"] != w["form"].lower()] == []
 
+    def test_a_pan_form_keys_on_its_own_stem(self):
+        """Review F2: Wolff's sanglit is 'since'; its paN- form panánglit is 'for example'. A paN- form
+        keys on its own stem, as Pangitaa (pangita) and Pangutan-on (pangutana) do."""
+        pan_forms = [w for w in self._words() if w.get("label") == "paN-"]
+        assert pan_forms, "no paN- form found: the filter is wrong"
+        assert [w["lemma"] for w in pan_forms if not w["lemma"].startswith("pa")] == []
+
     def test_a_pa_form_keys_on_its_own_card(self):
         """A pa- form is a card of its own in the deck (pakaon 'feed' beside kaon 'eat'), as
         Ipakita (pakita) and Ipadayon (padayon) were: Patingog is patingog, not tingog 'sound, voice'."""
@@ -247,6 +285,81 @@ class TestSloveneCardLemmas:
         assert lemmas["Stavki"] == {"stavek"}
 
 
+def _ui_card_rows() -> set[tuple[str, str]]:
+    """ui_cards.tsv's (text, disambig_key) rows, comments and the header row skipped (re-check note 2)."""
+    lines = (PLUGINS / "ceb" / "data" / "ui_cards.tsv").read_text(encoding="utf-8").splitlines()
+    rows = [line.split("\t") for line in lines if line and not line.startswith("#")]
+    assert rows[0][:2] == ["text", "disambig_key"], "ui_cards.tsv's header moved: the parse is wrong"
+    return {(r[0], r[1]) for r in rows[1:]}
+
+
+def _known_keys() -> set[str]:
+    """Every key a Cebuano card can be filed under: a lemma-table lemma, a lexicon hb (marks
+    stripped), or a ui_cards.tsv row (review F3, findings-review-2026-12-07-pr524)."""
+    data = PLUGINS / "ceb" / "data"
+    with gzip.open(data / "cebuano_lemmas.tsv.gz", "rt", encoding="utf-8") as fh:
+        keys = {line.split("\t")[2] for line in fh if not line.startswith("#")}
+    keys |= {_strip(f["hb"]) for rec in load_lexicon().entries for f in rec["forms"] if f["hb"]}
+    return keys | {text for text, _ in _UI_ROWS}
+
+
+def _strip(s: str) -> str:
+    s = unicodedata.normalize("NFD", s.lower())
+    return "".join(c for c in s if not unicodedata.combining(c))
+
+
+# Gates no card has yet: each waits on a ui_cards.tsv row, which mints a card in the owner's deck, so
+# the row is the owner's call (tunatale-xqqz.10). A sense gate is (lemma, disambig_key); usab|change
+# is Edit (Usba), beside the deck's usab 'again'.
+KEYS_AWAITING_A_ROW = {("kurikulum", ""), ("nabigasyon", ""), ("pahiangay", ""), ("usab", "change")}
+
+
+def key_errors(catalog: dict) -> list[str]:
+    """C8: a cited word that gates names a card TT knows, so its label can switch at all.
+
+    A plain gate names a known key. A sense gate names a ui_cards.tsv row with its disambig_key,
+    since no table can mint a sense card (re-check note 1: usab|change had none)."""
+    errors = []
+    for key, entry in catalog["messages"].items():
+        for word in entry["words"]:
+            if word.get("source") == "draft" or word.get("gates") is False:
+                continue
+            gate = (word["lemma"].lower(), word.get("disambig_key", ""))
+            if gate in KEYS_AWAITING_A_ROW:
+                continue
+            if gate[1] and gate not in _UI_ROWS:
+                errors.append(f"C8 {key}: sense card {gate[0]}|{gate[1]} has no ui_cards row")
+            elif not gate[1] and gate[0] not in _KNOWN:
+                errors.append(f"C8 {key}: lemma {word['lemma']!r} is no key TT knows")
+    return errors
+
+
+_UI_ROWS = _ui_card_rows()
+_KNOWN = _known_keys()
+
+
+class TestKnownKeys:
+    def test_every_gating_lemma_is_a_known_key(self):
+        assert key_errors(_load("ceb")) == []
+
+    def test_the_awaiting_rows_are_still_awaiting(self):
+        """An allowlisted gate that gains a row or a table entry comes off the list."""
+        assert [g for g in KEYS_AWAITING_A_ROW if g in _UI_ROWS or (not g[1] and g[0] in _KNOWN)] == []
+
+    def test_the_header_row_is_no_key(self):
+        assert ("text", "disambig_key") not in _UI_ROWS
+
+    def test_a_sense_gate_needs_its_own_row(self):
+        cat = copy.deepcopy(_load("ceb"))
+        word = next(w for e in cat["messages"].values() for w in e["words"] if w.get("disambig_key") == "role")
+        word["disambig_key"] = "rol"
+        assert key_errors(cat) == [
+            f"C8 {k}: sense card papel|rol has no ui_cards row"
+            for k, e in cat["messages"].items()
+            if any(w.get("disambig_key") == "rol" for w in e["words"])
+        ]
+
+
 class TestCitationChecksDiscriminate:
     """Sabotage drills: each plants one fault in a copy and asserts the fault is what fails."""
 
@@ -260,13 +373,13 @@ class TestCitationChecksDiscriminate:
 
     def test_c5_refuses_a_draft_word_in_an_entry_not_marked_drafted(self):
         cat = self._ceb()
-        del cat["messages"]["cards.edit"]["drafted"]
-        assert source_errors("ceb", cat) == ["C5 cards.edit: a draft word in an entry not marked drafted"]
+        del cat["messages"]["readCloze.save"]["drafted"]
+        assert source_errors("ceb", cat) == ["C5 readCloze.save: a draft word in an entry not marked drafted"]
 
     def test_c5_wants_a_draft_word_keyed(self):
         cat = self._ceb()
-        del cat["messages"]["cards.edit"]["words"][0]["lemma_from"]
-        assert source_errors("ceb", cat) == ["C5 cards.edit: draft word 'Usba' needs a lemma and lemma_from"]
+        del cat["messages"]["readCloze.save"]["words"][0]["lemma_from"]
+        assert source_errors("ceb", cat) == ["C5 readCloze.save: draft word 'I-save' needs a lemma and lemma_from"]
 
     def test_c5_refuses_a_draft_word_outside_cebuano(self):
         cat = copy.deepcopy(_load("no"))
@@ -288,6 +401,74 @@ class TestCitationChecksDiscriminate:
         assert source_errors("no", cat) == ["C5 grade.again: a anki citation needs a ref"]
         cat["messages"]["grade.again"]["words"][0]["ref"] = "studying-again"
         assert source_errors("no", cat) == []
+
+    @staticmethod
+    def _cabonce(ref) -> dict:
+        word = {"form": "hugpong", "lemma": "hugpong", "source": "cabonce", "ref": ref}
+        return {"messages": {"k": {"text": "Mga hugpong", "words": [word]}}}
+
+    def test_c5_accepts_a_cabonce_citation_with_a_full_ref(self):
+        ref = {"pdf_page": 728, "headword": "phrase", "quote": "hugpong sa mga pulong"}
+        assert source_errors("ceb", self._cabonce(ref)) == []
+
+    @pytest.mark.parametrize(
+        "ref",
+        [
+            None,
+            "p. 728",
+            {"headword": "phrase", "quote": "hugpong sa mga pulong"},
+            {"pdf_page": 0, "headword": "phrase", "quote": "hugpong sa mga pulong"},
+            {"pdf_page": 1141, "headword": "phrase", "quote": "hugpong sa mga pulong"},
+            {"pdf_page": 728, "headword": "", "quote": "hugpong sa mga pulong"},
+            {"pdf_page": 728, "headword": "phrase"},
+        ],
+    )
+    def test_c5_wants_page_headword_and_quote_on_a_cabonce_citation(self, ref):
+        assert source_errors("ceb", self._cabonce(ref)) == [
+            "C5 k: a cabonce citation needs a ref with pdf_page (1-1140), headword and quote"
+        ]
+
+    def test_c5_wants_the_cabonce_quote_to_carry_the_lemma(self):
+        """Spelling is folded (o/u, e/i, accents), so Cabonce's 'daotan' carries TT's 'daot'."""
+        ref = {"pdf_page": 728, "headword": "phrase", "quote": "pamulong"}
+        assert source_errors("ceb", self._cabonce(ref)) == ["C5 k: cabonce quote 'pamulong' does not carry 'hugpong'"]
+        cat = self._cabonce({"pdf_page": 87, "headword": "bad", "quote": "daotan"})
+        cat["messages"]["k"] = {
+            "text": "Dautang rekording",
+            "words": [{**cat["messages"]["k"]["words"][0], "form": "Dautang", "lemma": "daut"}],
+        }
+        assert source_errors("ceb", cat) == []
+
+    def test_c5_wants_the_lemma_at_a_word_start_in_the_quote(self):
+        """Review F6: a bare substring test passed lemma 'o' against any quote (fold makes o u)."""
+        cat = self._cabonce({"pdf_page": 728, "headword": "phrase", "quote": "hugpong sa mga pulong"})
+        cat["messages"]["k"]["words"][0]["lemma"] = "o"
+        assert source_errors("ceb", cat) == ["C5 k: cabonce quote 'hugpong sa mga pulong' does not carry 'o'"]
+        cat["messages"]["k"]["words"][0]["lemma"] = "pong"
+        assert source_errors("ceb", cat) == ["C5 k: cabonce quote 'hugpong sa mga pulong' does not carry 'pong'"]
+        cat["messages"]["k"]["words"][0]["lemma"] = "pulong"
+        assert source_errors("ceb", cat) == []
+
+    def test_c8_refuses_a_lemma_no_card_is_filed_under(self):
+        cat = self._ceb()
+        word = next(w for w in cat["messages"]["grade.again"]["words"] if w["form"] == "Usab")
+        word["lemma"] = "tipigi"
+        assert key_errors(cat) == ["C8 grade.again: lemma 'tipigi' is no key TT knows"]
+
+    def test_c8_skips_draft_and_non_gating_words(self):
+        cat = self._ceb()
+        word = next(w for w in cat["messages"]["grade.again"]["words"] if w["form"] == "Usab")
+        word["gates"] = False
+        word["lemma"] = "tipigi"
+        assert key_errors(cat) == []
+
+    def test_c5_refuses_a_cabonce_citation_outside_cebuano(self):
+        cat = self._cabonce({"pdf_page": 728, "headword": "phrase", "quote": "hugpong sa mga pulong"})
+        assert "C5 k: source 'cabonce' not allowed for no" in source_errors("no", cat)
+
+    def test_c6_leaves_a_cabonce_word_to_the_local_check(self, lexicon):
+        cat = self._cabonce({"pdf_page": 728, "headword": "phrase", "quote": "hugpong sa mga pulong"})
+        assert wolff_errors(cat, lexicon) == []
 
     def test_c5_reads_every_plural_form(self):
         cat = {"messages": {"k": {"text": {"one": "{count} kard", "other": "{count} mga kard"}, "words": []}}}
