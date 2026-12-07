@@ -467,7 +467,7 @@ export const en = {
   "home.newCurriculum": "+ New curriculum",
   "home.planHeading": "Plan a curriculum",
   "home.topicLabel": "Topic",
-  "home.topicPlaceholder": "e.g. ordering coffee in Ljubljana",
+  "home.topicPlaceholder": "e.g. ordering coffee at a café",
   "home.cefrLabel": "CEFR Level",
   "home.starting": "Starting…",
   "home.startPlanning": "Start planning",

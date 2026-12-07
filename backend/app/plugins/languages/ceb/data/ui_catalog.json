@@ -2275,7 +2275,7 @@
    ]
   },
   "lessonPlayer.keyPhrases": {
-   "text": "Mga yawing hugpong",
+   "text": "Mga hinungdanong pulungan",
    "words": [
     {
      "form": "Mga",
@@ -2289,16 +2289,24 @@
      "gates": false
     },
     {
-     "form": "yawing",
-     "lemma": "yawi",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "hinungdanong",
+     "lemma": "hinungdanon",
+     "source": "wolff",
+     "entry": "tungud",
+     "label": "hinungdánun, mahinungdánun",
+     "sense": null,
+     "gloss": "important"
     },
     {
-     "form": "hugpong",
-     "lemma": "hugpong",
-     "source": "draft",
-     "lemma_from": "table"
+     "form": "pulungan",
+     "lemma": "pulungan",
+     "source": "kwf",
+     "ref": {
+      "page": 78,
+      "section": "14.2",
+      "quote": "mga pulong o pulungan"
+     },
+     "form_note": "KWF 2022 §14.2: ug joins 'mga pulong o pulungan' (Filipino: 'mga salita o parirala')"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -2638,9 +2646,13 @@
     },
     {
      "form": "10s",
-     "lemma": "10s",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "segundo",
+     "source": "wolff",
+     "entry": "sigundu",
+     "label": "sigundu",
+     "sense": "2",
+     "gloss": "second, one-sixtieth of a minute",
+     "form_note": "s = segundo (owner 12-07); CLDR ceb spells it out"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -2660,9 +2672,13 @@
     },
     {
      "form": "10s",
-     "lemma": "10s",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "segundo",
+     "source": "wolff",
+     "entry": "sigundu",
+     "label": "sigundu",
+     "sense": "2",
+     "gloss": "second, one-sixtieth of a minute",
+     "form_note": "s = segundo (owner 12-07); CLDR ceb spells it out"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -2863,9 +2879,13 @@
    "words": [
     {
      "form": "Way",
-     "lemma": "way",
-     "source": "draft",
-     "lemma_from": "table"
+     "lemma": "wala",
+     "source": "wolff",
+     "entry": "walà",
+     "label": "walà",
+     "sense": null,
+     "gloss": "no, not",
+     "form_note": "way = walay (walâ + -y), keyed on the host"
     },
     {
      "form": "hikap",
@@ -2881,7 +2901,7 @@
    "drafted": "opus-2026-12-07"
   },
   "lessonPlayer.handsFree.title": {
-   "text": "Patingogon ang liksiyon sunod-sunod nga walay hikap — mga yawing hugpong, natural, klaro, unya Iningles human. Ang ⏮ ⏭ nga boton sa headphone / sakyanan molakang matag tudling ug ang ⏪ ⏩ matag bahin. Ang Subli mopatingog pag-usab niining liksiyona imbes nga mopadayon. Dugaya pagpindot aron mopili sa mga agi.",
+   "text": "Patingogon ang liksiyon sunod-sunod nga walay hikap — mga hinungdanong pulungan, natural, klaro, unya Iningles human. Ang ⏮ ⏭ nga boton sa headphone / sakyanan molakang matag tudling ug ang ⏪ ⏩ matag bahin. Ang Subli mopatingog pag-usab niining liksiyona imbes nga mopadayon. Dugaya pagduot aron mopili sa mga agi.",
    "words": [
     {
      "form": "Patingogon",
@@ -2965,16 +2985,24 @@
      "gates": false
     },
     {
-     "form": "yawing",
-     "lemma": "yawi",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "hinungdanong",
+     "lemma": "hinungdanon",
+     "source": "wolff",
+     "entry": "tungud",
+     "label": "hinungdánun, mahinungdánun",
+     "sense": null,
+     "gloss": "important"
     },
     {
-     "form": "hugpong",
-     "lemma": "hugpong",
-     "source": "draft",
-     "lemma_from": "table"
+     "form": "pulungan",
+     "lemma": "pulungan",
+     "source": "kwf",
+     "ref": {
+      "page": 78,
+      "section": "14.2",
+      "quote": "mga pulong o pulungan"
+     },
+     "form_note": "KWF 2022 §14.2: ug joins 'mga pulong o pulungan' (Filipino: 'mga salita o parirala')"
     },
     {
      "form": "natural",
@@ -3046,8 +3074,7 @@
     {
      "form": "headphone",
      "lemma": "headphone",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     },
     {
@@ -3188,10 +3215,14 @@
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'long time'"
     },
     {
-     "form": "pagpindot",
-     "lemma": "pindot",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "pagduot",
+     "lemma": "duot",
+     "source": "wolff",
+     "entry": "duut",
+     "label": "duut",
+     "sense": "2",
+     "gloss": "press down on s.t.",
+     "form_note": "Cabonce press: '-duút'"
     },
     {
      "form": "aron",
@@ -3215,8 +3246,13 @@
     {
      "form": "agi",
      "lemma": "agi",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 711,
+      "headword": "pass",
+      "quote": "agi"
+     },
+     "form_note": "Cabonce pass v.i. (go by): '-agi'; a pass through a lesson extends it"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -3256,9 +3292,13 @@
     },
     {
      "form": "way",
-     "lemma": "way",
-     "source": "draft",
-     "lemma_from": "table"
+     "lemma": "wala",
+     "source": "wolff",
+     "entry": "walà",
+     "label": "walà",
+     "sense": null,
+     "gloss": "no, not",
+     "form_note": "way = walay (walâ + -y), keyed on the host"
     },
     {
      "form": "hikap",
@@ -3274,7 +3314,7 @@
    "drafted": "opus-2026-12-07"
   },
   "lessonPlayer.handsFree.passesAlways": {
-   "text": "Ang mga yawing hugpong ug ang bansay kanunay motingog.",
+   "text": "Ang mga hinungdanong pulungan ug ang bansay kanunay motingog.",
    "words": [
     {
      "form": "Ang",
@@ -3298,16 +3338,24 @@
      "gates": false
     },
     {
-     "form": "yawing",
-     "lemma": "yawi",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "hinungdanong",
+     "lemma": "hinungdanon",
+     "source": "wolff",
+     "entry": "tungud",
+     "label": "hinungdánun, mahinungdánun",
+     "sense": null,
+     "gloss": "important"
     },
     {
-     "form": "hugpong",
-     "lemma": "hugpong",
-     "source": "draft",
-     "lemma_from": "table"
+     "form": "pulungan",
+     "lemma": "pulungan",
+     "source": "kwf",
+     "ref": {
+      "page": 78,
+      "section": "14.2",
+      "quote": "mga pulong o pulungan"
+     },
+     "form_note": "KWF 2022 §14.2: ug joins 'mga pulong o pulungan' (Filipino: 'mga salita o parirala')"
     },
     {
      "form": "ug",
@@ -3367,9 +3415,12 @@
     },
     {
      "form": "menos",
-     "lemma": "menos",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "minos",
+     "source": "wolff",
+     "entry": "mínus",
+     "label": "mínus",
+     "sense": "1",
+     "gloss": "few, less in quantity"
     },
     {
      "form": "usa",
@@ -3456,7 +3507,7 @@
    "drafted": "opus-2026-12-07"
   },
   "transcript.keyPhrases": {
-   "text": "Mga yawing hugpong",
+   "text": "Mga hinungdanong pulungan",
    "words": [
     {
      "form": "Mga",
@@ -3470,16 +3521,24 @@
      "gates": false
     },
     {
-     "form": "yawing",
-     "lemma": "yawi",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "hinungdanong",
+     "lemma": "hinungdanon",
+     "source": "wolff",
+     "entry": "tungud",
+     "label": "hinungdánun, mahinungdánun",
+     "sense": null,
+     "gloss": "important"
     },
     {
-     "form": "hugpong",
-     "lemma": "hugpong",
-     "source": "draft",
-     "lemma_from": "table"
+     "form": "pulungan",
+     "lemma": "pulungan",
+     "source": "kwf",
+     "ref": {
+      "page": 78,
+      "section": "14.2",
+      "quote": "mga pulong o pulungan"
+     },
+     "form_note": "KWF 2022 §14.2: ug joins 'mga pulong o pulungan' (Filipino: 'mga salita o parirala')"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -3504,9 +3563,13 @@
    "words": [
     {
      "form": "T",
-     "lemma": "tigsaysay",
-     "source": "draft",
-     "lemma_from": "table"
+     "lemma": "saysay",
+     "source": "wolff",
+     "entry": "saysay",
+     "label": "saysay",
+     "sense": null,
+     "gloss": "narrate, relate",
+     "form_note": "T = tigsaysay; Cabonce narrator: 'tagsaysay'"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -3575,7 +3638,7 @@
    "drafted": "opus-2026-12-07"
   },
   "transcript.helpInstructions": {
-   "text": "Kablita o itudlo ang pulong/hugpong aron maablihan ang popover niini — didto ang paggrado ug tanang ubang buhat. Alt+itudlo ang hugpong para sa matag pulong niini. Guyora latas sa mga pulong, o gamita ang Hugpong… sa popover sa pulong, aron makahimo og kard sa hugpong.",
+   "text": "Kablita o itudlo ang pulong/pulungan aron maablihan ang popover niini — didto ang paggrado ug tanang ubang buhat. Alt+itudlo ang pulungan para sa matag pulong niini. Guyora latas sa mga pulong, o gamita ang Hugpong… sa popover sa pulong, aron makahimo og kard sa pulungan.",
    "words": [
     {
      "form": "Kablita",
@@ -3627,10 +3690,15 @@
      "gloss": "word"
     },
     {
-     "form": "hugpong",
-     "lemma": "hugpong",
-     "source": "draft",
-     "lemma_from": "table"
+     "form": "pulungan",
+     "lemma": "pulungan",
+     "source": "kwf",
+     "ref": {
+      "page": 78,
+      "section": "14.2",
+      "quote": "mga pulong o pulungan"
+     },
+     "form_note": "KWF 2022 §14.2: ug joins 'mga pulong o pulungan' (Filipino: 'mga salita o parirala')"
     },
     {
      "form": "aron",
@@ -3654,8 +3722,7 @@
     {
      "form": "popover",
      "lemma": "popover",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     },
     {
@@ -3731,8 +3798,7 @@
     {
      "form": "Alt",
      "lemma": "alt",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "name",
      "gates": false
     },
     {
@@ -4177,8 +4243,8 @@
     {
      "form": "koneksiyon",
      "lemma": "koneksiyon",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     },
     {
      "form": "ug",
@@ -4300,8 +4366,7 @@
     {
      "form": "AI",
      "lemma": "ai",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "name",
      "gates": false
     }
    ],
@@ -4344,7 +4409,7 @@
    "drafted": "opus-2026-12-07"
   },
   "transcript.tapLastWord": {
-   "text": "Kablita ang katapusang pulong sa hugpong.",
+   "text": "Kablita ang katapusang pulong sa pulungan.",
    "words": [
     {
      "form": "Kablita",
@@ -4397,16 +4462,21 @@
      "gates": false
     },
     {
-     "form": "hugpong",
-     "lemma": "hugpong",
-     "source": "draft",
-     "lemma_from": "table"
+     "form": "pulungan",
+     "lemma": "pulungan",
+     "source": "kwf",
+     "ref": {
+      "page": 78,
+      "section": "14.2",
+      "quote": "mga pulong o pulungan"
+     },
+     "form_note": "KWF 2022 §14.2: ug joins 'mga pulong o pulungan' (Filipino: 'mga salita o parirala')"
     }
    ],
    "drafted": "opus-2026-12-07"
   },
   "transcript.greyedWordsTaken": {
-   "text": "Ang mga pulong nga abuhon iya na sa usa ka hugpong.",
+   "text": "Ang mga pulong nga abuhon iya na sa usa ka pulungan.",
    "words": [
     {
      "form": "Ang",
@@ -4508,10 +4578,15 @@
      "gates": false
     },
     {
-     "form": "hugpong",
-     "lemma": "hugpong",
-     "source": "draft",
-     "lemma_from": "table"
+     "form": "pulungan",
+     "lemma": "pulungan",
+     "source": "kwf",
+     "ref": {
+      "page": 78,
+      "section": "14.2",
+      "quote": "mga pulong o pulungan"
+     },
+     "form_note": "KWF 2022 §14.2: ug joins 'mga pulong o pulungan' (Filipino: 'mga salita o parirala')"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -4855,7 +4930,7 @@
    "drafted": "opus-2026-12-07"
   },
   "readTabs.keyPhrases": {
-   "text": "Mga yawing hugpong",
+   "text": "Mga hinungdanong pulungan",
    "words": [
     {
      "form": "Mga",
@@ -4869,16 +4944,24 @@
      "gates": false
     },
     {
-     "form": "yawing",
-     "lemma": "yawi",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "hinungdanong",
+     "lemma": "hinungdanon",
+     "source": "wolff",
+     "entry": "tungud",
+     "label": "hinungdánun, mahinungdánun",
+     "sense": null,
+     "gloss": "important"
     },
     {
-     "form": "hugpong",
-     "lemma": "hugpong",
-     "source": "draft",
-     "lemma_from": "table"
+     "form": "pulungan",
+     "lemma": "pulungan",
+     "source": "kwf",
+     "ref": {
+      "page": 78,
+      "section": "14.2",
+      "quote": "mga pulong o pulungan"
+     },
+     "form_note": "KWF 2022 §14.2: ug joins 'mga pulong o pulungan' (Filipino: 'mga salita o parirala')"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -4932,8 +5015,8 @@
   },
   "readOutline.keyPhrases": {
    "text": {
-    "one": "{count} ka yawing hugpong",
-    "other": "{count} ka yawing hugpong"
+    "one": "{count} ka hinungdanong pulungan",
+    "other": "{count} ka hinungdanong pulungan"
    },
    "words": [
     {
@@ -4947,16 +5030,24 @@
      "gates": false
     },
     {
-     "form": "yawing",
-     "lemma": "yawi",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "hinungdanong",
+     "lemma": "hinungdanon",
+     "source": "wolff",
+     "entry": "tungud",
+     "label": "hinungdánun, mahinungdánun",
+     "sense": null,
+     "gloss": "important"
     },
     {
-     "form": "hugpong",
-     "lemma": "hugpong",
-     "source": "draft",
-     "lemma_from": "table"
+     "form": "pulungan",
+     "lemma": "pulungan",
+     "source": "kwf",
+     "ref": {
+      "page": 78,
+      "section": "14.2",
+      "quote": "mga pulong o pulungan"
+     },
+     "form_note": "KWF 2022 §14.2: ug joins 'mga pulong o pulungan' (Filipino: 'mga salita o parirala')"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -5240,25 +5331,33 @@
    "drafted": "opus-2026-12-07"
   },
   "readCloze.save": {
-   "text": "I-save",
+   "text": "Tipigi",
    "words": [
     {
-     "form": "I-save",
-     "lemma": "i-save",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "Tipigi",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     }
    ],
    "drafted": "opus-2026-12-07"
   },
   "readCloze.saving": {
-   "text": "Nag-save…",
+   "text": "Nagtipig…",
    "words": [
     {
-     "form": "Nag-save",
-     "lemma": "nag-save",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "Nagtipig",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -5281,15 +5380,19 @@
   },
   "readCloze.saved": {
    "text": {
-    "one": "Na-save: {count} ka bag-ong kard",
-    "other": "Na-save: {count} ka bag-ong kard"
+    "one": "Natipig: {count} ka bag-ong kard",
+    "other": "Natipig: {count} ka bag-ong kard"
    },
    "words": [
     {
-     "form": "Na-save",
-     "lemma": "na-save",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "Natipig",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     },
     {
      "form": "ka",
@@ -5325,19 +5428,23 @@
    "drafted": "opus-2026-12-07"
   },
   "readCloze.savedNoNew": {
-   "text": "Na-save",
+   "text": "Natipig",
    "words": [
     {
-     "form": "Na-save",
-     "lemma": "na-save",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "Natipig",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     }
    ],
    "drafted": "opus-2026-12-07"
   },
   "readCloze.refused": {
-   "text": "Wala ma-save: {reason}",
+   "text": "Wala matipig: {reason}",
    "words": [
     {
      "form": "Wala",
@@ -5349,10 +5456,14 @@
      "gloss": "no, not"
     },
     {
-     "form": "ma-save",
-     "lemma": "ma-save",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "matipig",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -5414,8 +5525,7 @@
     {
      "form": "player",
      "lemma": "player",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     }
    ],
@@ -5478,8 +5588,7 @@
     {
      "form": "player",
      "lemma": "player",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     }
    ],
@@ -5673,7 +5782,7 @@
    "drafted": "opus-2026-12-07"
   },
   "transcriptPlaceholder.keyPhrases": {
-   "text": "Mga yawing hugpong",
+   "text": "Mga hinungdanong pulungan",
    "words": [
     {
      "form": "Mga",
@@ -5687,16 +5796,24 @@
      "gates": false
     },
     {
-     "form": "yawing",
-     "lemma": "yawi",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "hinungdanong",
+     "lemma": "hinungdanon",
+     "source": "wolff",
+     "entry": "tungud",
+     "label": "hinungdánun, mahinungdánun",
+     "sense": null,
+     "gloss": "important"
     },
     {
-     "form": "hugpong",
-     "lemma": "hugpong",
-     "source": "draft",
-     "lemma_from": "table"
+     "form": "pulungan",
+     "lemma": "pulungan",
+     "source": "kwf",
+     "ref": {
+      "page": 78,
+      "section": "14.2",
+      "quote": "mga pulong o pulungan"
+     },
+     "form_note": "KWF 2022 §14.2: ug joins 'mga pulong o pulungan' (Filipino: 'mga salita o parirala')"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -5969,13 +6086,18 @@
    "drafted": "opus-2026-12-07"
   },
   "tooltip.phrase": {
-   "text": "Hugpong…",
+   "text": "Pulungan…",
    "words": [
     {
-     "form": "Hugpong",
-     "lemma": "hugpong",
-     "source": "draft",
-     "lemma_from": "table"
+     "form": "Pulungan",
+     "lemma": "pulungan",
+     "source": "kwf",
+     "ref": {
+      "page": 78,
+      "section": "14.2",
+      "quote": "mga pulong o pulungan"
+     },
+     "form_note": "KWF 2022 §14.2: ug joins 'mga pulong o pulungan' (Filipino: 'mga salita o parirala')"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -6091,8 +6213,8 @@
     {
      "form": "I-reset",
      "lemma": "i-reset",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -6130,8 +6252,8 @@
     {
      "form": "I-reset",
      "lemma": "i-reset",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     },
     {
      "form": "kining",
@@ -6195,8 +6317,7 @@
     {
      "form": "Anki",
      "lemma": "anki",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "name",
      "gates": false
     },
     {
@@ -6293,8 +6414,7 @@
     {
      "form": "Space",
      "lemma": "space",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "name",
      "gates": false
     },
     {
@@ -6816,8 +6936,7 @@
     {
      "form": "app",
      "lemma": "app",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     },
     {
@@ -6978,9 +7097,12 @@
     },
     {
      "form": "nag-rekord",
-     "lemma": "nag-rekord",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "rekord",
+     "source": "wolff",
+     "entry": "ríkurd",
+     "label": "ríkurd",
+     "sense": "1",
+     "gloss": "record, official account of s.t."
     },
     {
      "form": "niini",
@@ -7005,8 +7127,7 @@
     {
      "form": "Forvo",
      "lemma": "forvo",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "name",
      "gates": false
     },
     {
@@ -7090,8 +7211,7 @@
     {
      "form": "app",
      "lemma": "app",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     }
    ],
@@ -7254,7 +7374,7 @@
    "drafted": "opus-2026-12-07"
   },
   "soundsWrong.label.stress": {
-   "text": "Sayop nga diin",
+   "text": "Sayop nga gibug-aton",
    "words": [
     {
      "form": "Sayop",
@@ -7278,10 +7398,14 @@
      "gates": false
     },
     {
-     "form": "diin",
-     "lemma": "diin",
-     "source": "draft",
-     "lemma_from": "table"
+     "form": "gibug-aton",
+     "lemma": "gibug-aton",
+     "source": "wolff",
+     "entry": "bug-at",
+     "label": "ka-un(→), gi-un(→)",
+     "sense": "1",
+     "gloss": "weight",
+     "form_note": "Cabonce stress: '-pabug'at'"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -7425,9 +7549,12 @@
     },
     {
      "form": "rekording",
-     "lemma": "rekording",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "rekord",
+     "source": "wolff",
+     "entry": "ríkurd",
+     "label": "ríkurd",
+     "sense": "1",
+     "gloss": "record, official account of s.t."
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -7557,8 +7684,7 @@
     {
      "form": "app",
      "lemma": "app",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     }
    ],
@@ -7753,8 +7879,7 @@
     {
      "form": "Forvo",
      "lemma": "forvo",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "name",
      "gates": false
     }
    ],
@@ -7786,8 +7911,7 @@
     {
      "form": "app",
      "lemma": "app",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     },
     {
@@ -7830,7 +7954,7 @@
    "drafted": "opus-2026-12-07"
   },
   "soundsWrong.oldNote": {
-   "text": "Gitipigan isip ang kuha nga imong gi-report",
+   "text": "Gitipigan isip ang kuha nga imong gireport",
    "words": [
     {
      "form": "Gitipigan",
@@ -7894,10 +8018,13 @@
      "form_note": "ímu + linker -ng"
     },
     {
-     "form": "gi-report",
-     "lemma": "gi-report",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "gireport",
+     "lemma": "riport",
+     "source": "wolff",
+     "entry": "ripurt",
+     "label": "ripurt",
+     "sense": "2",
+     "gloss": "official report"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -8126,8 +8253,7 @@
     {
      "form": "Forvo",
      "lemma": "forvo",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "name",
      "gates": false
     },
     {
@@ -8240,8 +8366,7 @@
     {
      "form": "cloze",
      "lemma": "cloze",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     }
    ],
@@ -8273,8 +8398,7 @@
     {
      "form": "cloze",
      "lemma": "cloze",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     }
    ],
@@ -8667,14 +8791,13 @@
     {
      "form": "ma-update",
      "lemma": "ma-update",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     },
     {
      "form": "Anki",
      "lemma": "anki",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "name",
      "gates": false
     },
     {
@@ -8689,8 +8812,7 @@
     {
      "form": "sync",
      "lemma": "sync",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     }
    ],
@@ -8799,13 +8921,17 @@
    "drafted": "opus-2026-12-07"
   },
   "clozeModal.saving": {
-   "text": "Nag-save…",
+   "text": "Nagtipig…",
    "words": [
     {
-     "form": "Nag-save",
-     "lemma": "nag-save",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "Nagtipig",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -8958,8 +9084,8 @@
     {
      "form": "modelo",
      "lemma": "modelo",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "loan",
+     "gates": false
     },
     {
      "form": "niining",
@@ -9262,9 +9388,12 @@
    "words": [
     {
      "form": "Gisuspinde",
-     "lemma": "gisuspinde",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "suspender",
+     "source": "wolff",
+     "entry": "suspindǐr",
+     "label": "suspindǐr",
+     "sense": "2",
+     "gloss": "cause an action or practice to cease"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -9357,8 +9486,7 @@
     {
      "form": "TunaTale",
      "lemma": "tunatale",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "name",
      "gates": false
     }
    ],
@@ -9370,8 +9498,8 @@
     {
      "form": "I-download",
      "lemma": "i-download",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     },
     {
      "form": "ang",
@@ -9500,8 +9628,8 @@
     {
      "form": "Na-sync",
      "lemma": "na-sync",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     },
     {
      "form": "sa",
@@ -9516,8 +9644,7 @@
     {
      "form": "AnkiWeb",
      "lemma": "ankiweb",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "name",
      "gates": false
     }
    ],
@@ -9763,9 +9890,12 @@
    "words": [
     {
      "form": "gisuspinde",
-     "lemma": "gisuspinde",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "suspender",
+     "source": "wolff",
+     "entry": "suspindǐr",
+     "label": "suspindǐr",
+     "sense": "2",
+     "gloss": "cause an action or practice to cease"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -9812,8 +9942,8 @@
     {
      "form": "I-refresh",
      "lemma": "i-refresh",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -9958,13 +10088,17 @@
    "drafted": "opus-2026-12-07"
   },
   "cards.save": {
-   "text": "I-save",
+   "text": "Tipigi",
    "words": [
     {
-     "form": "I-save",
-     "lemma": "i-save",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "Tipigi",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -10165,8 +10299,7 @@
     {
      "form": "cloze",
      "lemma": "cloze",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     }
    ],
@@ -10194,8 +10327,8 @@
     {
      "form": "I-reset",
      "lemma": "i-reset",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -10225,9 +10358,12 @@
     },
     {
      "form": "suspindiha",
-     "lemma": "suspindiha",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "suspender",
+     "source": "wolff",
+     "entry": "suspindǐr",
+     "label": "suspindǐr",
+     "sense": "2",
+     "gloss": "cause an action or practice to cease"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -10237,9 +10373,12 @@
    "words": [
     {
      "form": "Suspindiha",
-     "lemma": "suspindiha",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "suspender",
+     "source": "wolff",
+     "entry": "suspindǐr",
+     "label": "suspindǐr",
+     "sense": "2",
+     "gloss": "cause an action or practice to cease"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -10339,8 +10478,8 @@
     {
      "form": "I-reset",
      "lemma": "i-reset",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     },
     {
      "form": "kini",
@@ -10384,8 +10523,7 @@
     {
      "form": "Anki",
      "lemma": "anki",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "name",
      "gates": false
     },
     {
@@ -10504,8 +10642,8 @@
     {
      "form": "setting",
      "lemma": "setting",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -10527,7 +10665,7 @@
    "drafted": "opus-2026-12-07"
   },
   "settings.appearanceDesc": {
-   "text": "Pili og tema, o sunda ang setting sa imong device.",
+   "text": "Pili og tema, o sunda ang setting sa imong galamiton.",
    "words": [
     {
      "form": "Pili",
@@ -10591,8 +10729,8 @@
     {
      "form": "setting",
      "lemma": "setting",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     },
     {
      "form": "sa",
@@ -10615,10 +10753,14 @@
      "form_note": "ímu + linker -ng"
     },
     {
-     "form": "device",
-     "lemma": "device",
-     "source": "draft",
-     "lemma_from": "surface",
+     "form": "galamiton",
+     "lemma": "galamiton",
+     "source": "wolff",
+     "entry": "gámit",
+     "label": "-l-un(→), -in-un(→)",
+     "sense": null,
+     "gloss": "utensils, equipment",
+     "form_note": "Cabonce device (apparatus): 'galamiton'",
      "gates": false
     }
    ],
@@ -10705,8 +10847,8 @@
     {
      "form": "download",
      "lemma": "download",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -10767,8 +10909,7 @@
     {
      "form": "wifi",
      "lemma": "wifi",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     },
     {
@@ -10803,8 +10944,7 @@
     {
      "form": "offline",
      "lemma": "offline",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     },
     {
@@ -10837,14 +10977,14 @@
     {
      "form": "Awtomatikong",
      "lemma": "awtomatikong",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     },
     {
      "form": "download",
      "lemma": "download",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     },
     {
      "form": "sa",
@@ -10859,8 +10999,7 @@
     {
      "form": "wifi",
      "lemma": "wifi",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     }
    ],
@@ -10903,8 +11042,8 @@
     {
      "form": "Akawnt",
      "lemma": "akawnt",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -10915,14 +11054,13 @@
     {
      "form": "Naka-sign",
      "lemma": "naka-sign",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     },
     {
      "form": "in",
      "lemma": "in",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     },
     {
@@ -10960,8 +11098,7 @@
     {
      "form": "Log",
      "lemma": "log",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     },
     {
@@ -10977,8 +11114,7 @@
     {
      "form": "media",
      "lemma": "media",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     },
     {
@@ -11042,9 +11178,12 @@
     },
     {
      "form": "na-rekord",
-     "lemma": "na-rekord",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "rekord",
+     "source": "wolff",
+     "entry": "ríkurd",
+     "label": "ríkurd",
+     "sense": "1",
+     "gloss": "record, official account of s.t."
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -11123,8 +11262,7 @@
     {
      "form": "AI",
      "lemma": "ai",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "name",
      "gates": false
     },
     {
@@ -11226,8 +11364,7 @@
     {
      "form": "AI",
      "lemma": "ai",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "name",
      "gates": false
     },
     {
@@ -11394,7 +11531,7 @@
    "drafted": "opus-2026-12-07"
   },
   "home.topicPlaceholder": {
-   "text": "pananglitan, pag-order og kape sa Ljubljana",
+   "text": "pananglitan, pag-order og kape sa Sugbo",
    "words": [
     {
      "form": "pananglitan",
@@ -11407,9 +11544,12 @@
     },
     {
      "form": "pag-order",
-     "lemma": "pag-order",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "order",
+     "source": "wolff",
+     "entry": "urdir",
+     "label": "urdir",
+     "sense": "2",
+     "gloss": "order s.t. in a restaurant or cafe"
     },
     {
      "form": "og",
@@ -11442,23 +11582,29 @@
      "gates": false
     },
     {
-     "form": "Ljubljana",
-     "lemma": "ljubljana",
-     "source": "draft",
-     "lemma_from": "surface",
+     "form": "Sugbo",
+     "lemma": "sugbo",
+     "source": "wolff",
+     "entry": "Sugbu_1",
+     "label": "Sugbu",
+     "sense": null,
+     "gloss": "name of the island of Cebu",
      "gates": false
     }
    ],
    "drafted": "opus-2026-12-07"
   },
   "home.cefrLabel": {
-   "text": "Lebel sa CEFR",
+   "text": "Ang-ang sa CEFR",
    "words": [
     {
-     "form": "Lebel",
-     "lemma": "libil",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "Ang-ang",
+     "lemma": "ang-ang",
+     "source": "wolff",
+     "entry": "ang-ang",
+     "label": "ang-ang",
+     "sense": "2",
+     "gloss": "grade or year of a course"
     },
     {
      "form": "sa",
@@ -11473,8 +11619,7 @@
     {
      "form": "CEFR",
      "lemma": "cefr",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "name",
      "gates": false
     }
    ],
@@ -11744,7 +11889,7 @@
    "drafted": "opus-2026-12-07"
   },
   "home.listensFailed": {
-   "text": "Wala ma-load ang imong pag-uswag sa pagpaminaw.",
+   "text": "Wala makarga ang imong pag-uswag sa pagpaminaw.",
    "words": [
     {
      "form": "Wala",
@@ -11756,10 +11901,15 @@
      "gloss": "no, not"
     },
     {
-     "form": "ma-load",
-     "lemma": "ma-load",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "makarga",
+     "lemma": "karga",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 594,
+      "headword": "load",
+      "quote": "karga"
+     },
+     "form_note": "Cabonce load v.t. '-karga'; loading data is the English sense carried over"
     },
     {
      "form": "ang",
@@ -12204,8 +12354,7 @@
     {
      "form": "browser",
      "lemma": "browser",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     },
     {
@@ -12259,8 +12408,7 @@
     {
      "form": "prompt",
      "lemma": "prompt",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     },
     {
@@ -12276,8 +12424,8 @@
     {
      "form": "i-import",
      "lemma": "i-import",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     },
     {
      "form": "imong",
@@ -12920,8 +13068,7 @@
     {
      "form": "tab",
      "lemma": "tab",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     }
    ],
@@ -12949,8 +13096,8 @@
     {
      "form": "Reperensiya",
      "lemma": "reperensiya",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -12972,8 +13119,8 @@
     {
      "form": "setting",
      "lemma": "setting",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -13112,8 +13259,8 @@
     {
      "form": "Septiyembre",
      "lemma": "septiyembre",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "loan",
+     "gates": false
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -13140,8 +13287,8 @@
     {
      "form": "Nobiyembre",
      "lemma": "nobiyembre",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "loan",
+     "gates": false
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -14049,8 +14196,7 @@
     {
      "form": "deck",
      "lemma": "deck",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     },
     {
@@ -14497,8 +14643,7 @@
     {
      "form": "prompt",
      "lemma": "prompt",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     },
     {
@@ -14852,7 +14997,7 @@
    "drafted": "opus-2026-12-07"
   },
   "curriculum.progressFailed": {
-   "text": "Wala ma-load ang imong pag-uswag sa pagpaminaw, busa natago ang Sunod.",
+   "text": "Wala makarga ang imong pag-uswag sa pagpaminaw, busa natago ang Sunod.",
    "words": [
     {
      "form": "Wala",
@@ -14864,10 +15009,15 @@
      "gloss": "no, not"
     },
     {
-     "form": "ma-load",
-     "lemma": "ma-load",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "makarga",
+     "lemma": "karga",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 594,
+      "headword": "load",
+      "quote": "karga"
+     },
+     "form_note": "Cabonce load v.t. '-karga'; loading data is the English sense carried over"
     },
     {
      "form": "ang",
@@ -14952,7 +15102,7 @@
    "drafted": "opus-2026-12-07"
   },
   "curriculum.part.key_phrases": {
-   "text": "Mga yawing hugpong",
+   "text": "Mga hinungdanong pulungan",
    "words": [
     {
      "form": "Mga",
@@ -14966,16 +15116,24 @@
      "gates": false
     },
     {
-     "form": "yawing",
-     "lemma": "yawi",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "hinungdanong",
+     "lemma": "hinungdanon",
+     "source": "wolff",
+     "entry": "tungud",
+     "label": "hinungdánun, mahinungdánun",
+     "sense": null,
+     "gloss": "important"
     },
     {
-     "form": "hugpong",
-     "lemma": "hugpong",
-     "source": "draft",
-     "lemma_from": "table"
+     "form": "pulungan",
+     "lemma": "pulungan",
+     "source": "kwf",
+     "ref": {
+      "page": 78,
+      "section": "14.2",
+      "quote": "mga pulong o pulungan"
+     },
+     "form_note": "KWF 2022 §14.2: ug joins 'mga pulong o pulungan' (Filipino: 'mga salita o parirala')"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -15101,8 +15259,8 @@
     {
      "form": "Reperensiya",
      "lemma": "reperensiya",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -15153,8 +15311,8 @@
     {
      "form": "reperensiya",
      "lemma": "reperensiya",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     },
     {
      "form": "para",
@@ -15372,8 +15530,7 @@
     {
      "form": "trigger",
      "lemma": "trigger",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     }
    ],
@@ -15508,8 +15665,8 @@
     {
      "form": "Aspekto",
      "lemma": "aspekto",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -15540,8 +15697,8 @@
     {
      "form": "perpektibo",
      "lemma": "perpektibo",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -16349,8 +16506,8 @@
   },
   "gradePage.studiedAgain": {
    "text": {
-    "one": "Gitun-an og {count} ka higayon, katapusan sa {date}. Ang pag-save ihap nga pagtuon pag-usab karong adlawa.",
-    "other": "Gitun-an og {count} ka higayon, katapusan sa {date}. Ang pag-save ihap nga pagtuon pag-usab karong adlawa."
+    "one": "Gitun-an og {count} ka higayon, katapusan sa {date}. Ang pagtipig ihap nga pagtuon pag-usab karong adlawa.",
+    "other": "Gitun-an og {count} ka higayon, katapusan sa {date}. Ang pagtipig ihap nga pagtuon pag-usab karong adlawa."
    },
    "words": [
     {
@@ -16424,10 +16581,14 @@
      "gates": false
     },
     {
-     "form": "pag-save",
-     "lemma": "pag-save",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "pagtipig",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     },
     {
      "form": "ihap",
@@ -16494,37 +16655,49 @@
    "drafted": "opus-2026-12-07"
   },
   "gradePage.save": {
-   "text": "I-save · {grades} · {cards}",
+   "text": "Tipigi · {grades} · {cards}",
    "words": [
     {
-     "form": "I-save",
-     "lemma": "i-save",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "Tipigi",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     }
    ],
    "drafted": "opus-2026-12-07"
   },
   "gradePage.saving": {
-   "text": "Nag-save…",
+   "text": "Nagtipig…",
    "words": [
     {
-     "form": "Nag-save",
-     "lemma": "nag-save",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "Nagtipig",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     }
    ],
    "drafted": "opus-2026-12-07"
   },
   "gradePage.saved": {
-   "text": "Na-save",
+   "text": "Natipig",
    "words": [
     {
-     "form": "Na-save",
-     "lemma": "na-save",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "Natipig",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -16619,7 +16792,7 @@
    "drafted": "opus-2026-12-07"
   },
   "gradePage.firstSaveStudies": {
-   "text": "Ang pag-save magmarka niining liksiyona nga natun-an.",
+   "text": "Ang pagtipig magmarka niining liksiyona nga natun-an.",
    "words": [
     {
      "form": "Ang",
@@ -16632,10 +16805,14 @@
      "gates": false
     },
     {
-     "form": "pag-save",
-     "lemma": "pag-save",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "pagtipig",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     },
     {
      "form": "magmarka",
@@ -16692,7 +16869,7 @@
    "drafted": "opus-2026-12-07"
   },
   "gradePage.stale": {
-   "text": "Adunay mga kard nga nausab sukad ning panid na-load. Gi-refresh ang lista; susiha kini ug i-save pag-usab.",
+   "text": "Adunay mga kard nga nausab sukad ning panid nakarga. Gi-refresh ang lista; susiha kini ug tipigi pag-usab.",
    "words": [
     {
      "form": "Adunay",
@@ -16777,16 +16954,21 @@
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'page'"
     },
     {
-     "form": "na-load",
-     "lemma": "na-load",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "nakarga",
+     "lemma": "karga",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 594,
+      "headword": "load",
+      "quote": "karga"
+     },
+     "form_note": "Cabonce load v.t. '-karga'; loading data is the English sense carried over"
     },
     {
      "form": "Gi-refresh",
      "lemma": "gi-refresh",
-     "source": "draft",
-     "lemma_from": "surface"
+     "source": "loan",
+     "gates": false
     },
     {
      "form": "ang",
@@ -16839,10 +17021,14 @@
      "gates": false
     },
     {
-     "form": "i-save",
-     "lemma": "i-save",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "tipigi",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     },
     {
      "form": "pag-usab",
@@ -17011,7 +17197,7 @@
    "drafted": "opus-2026-12-07"
   },
   "gradePage.sentenceRefused": {
-   "text": "Wala ma-save ang kausaban sa tudling, ug wala usab ang uban: {reason}",
+   "text": "Wala matipig ang kausaban sa tudling, ug wala usab ang uban: {reason}",
    "words": [
     {
      "form": "Wala",
@@ -17023,10 +17209,14 @@
      "gloss": "no, not"
     },
     {
-     "form": "ma-save",
-     "lemma": "ma-save",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "matipig",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     },
     {
      "form": "ang",
@@ -17100,7 +17290,7 @@
    "drafted": "opus-2026-12-07"
   },
   "gradePage.notMade": {
-   "text": "Wala mahimo, walay nakit-ang kahulogan: {words}. Na-save ang tanan nga uban.",
+   "text": "Wala mahimo, walay nakit-ang kahulogan: {words}. Natipig ang tanan nga uban.",
    "words": [
     {
      "form": "Wala",
@@ -17151,10 +17341,14 @@
      "gloss": "meaning"
     },
     {
-     "form": "Na-save",
-     "lemma": "na-save",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "Natipig",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     },
     {
      "form": "ang",
@@ -17200,7 +17394,7 @@
    "drafted": "opus-2026-12-07"
   },
   "sentenceLine.glossAtSave": {
-   "text": "isulat ang kahulogan inig save",
+   "text": "isulat ang kahulogan inig tipig",
    "words": [
     {
      "form": "isulat",
@@ -17242,10 +17436,14 @@
      "gates": false
     },
     {
-     "form": "save",
-     "lemma": "save",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "tipig",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -17276,8 +17474,7 @@
     {
      "form": "Anki",
      "lemma": "anki",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "name",
      "gates": false
     },
     {
@@ -17293,8 +17490,8 @@
     {
      "form": "nota",
      "lemma": "nota",
-     "source": "draft",
-     "lemma_from": "table"
+     "source": "loan",
+     "gates": false
     },
     {
      "form": "niining",
@@ -17347,9 +17544,12 @@
     },
     {
      "form": "menos",
-     "lemma": "menos",
-     "source": "draft",
-     "lemma_from": "surface"
+     "lemma": "minos",
+     "source": "wolff",
+     "entry": "mínus",
+     "label": "mínus",
+     "sense": "1",
+     "gloss": "few, less in quantity"
     },
     {
      "form": "usa",
@@ -17519,8 +17719,7 @@
     {
      "form": "sync",
      "lemma": "sync",
-     "source": "draft",
-     "lemma_from": "surface",
+     "source": "loan",
      "gates": false
     }
    ],
@@ -17698,15 +17897,19 @@
   },
   "grade.dueLate": {
    "text": {
-    "one": "{count}d nga ulahi",
-    "other": "{count}d nga ulahi"
+    "one": "{count}a nga ulahi",
+    "other": "{count}a nga ulahi"
    },
    "words": [
     {
-     "form": "d",
-     "lemma": "d",
-     "source": "draft",
-     "lemma_from": "surface",
+     "form": "a",
+     "lemma": "adlaw",
+     "source": "wolff",
+     "entry": "adlaw",
+     "label": "adlaw",
+     "sense": "2",
+     "gloss": "day",
+     "form_note": "abbreviation of adlaw (owner 12-07); no source abbreviates it",
      "gates": false
     },
     {
@@ -17760,8 +17963,8 @@
   },
   "grade.dueIn": {
    "text": {
-    "one": "sulod sa {count}d",
-    "other": "sulod sa {count}d"
+    "one": "sulod sa {count}a",
+    "other": "sulod sa {count}a"
    },
    "words": [
     {
@@ -17785,10 +17988,14 @@
      "gates": false
     },
     {
-     "form": "d",
-     "lemma": "d",
-     "source": "draft",
-     "lemma_from": "surface",
+     "form": "a",
+     "lemma": "adlaw",
+     "source": "wolff",
+     "entry": "adlaw",
+     "label": "adlaw",
+     "sense": "2",
+     "gloss": "day",
+     "form_note": "abbreviation of adlaw (owner 12-07); no source abbreviates it",
      "gates": false
     }
    ],

@@ -35,8 +35,8 @@ test('start curriculum plan flow', async ({ page, request, backendURL }) => {
 	// page is interactive and the disclosure click won't be dropped pre-hydration.
 	await expect(page.locator('.review-badge')).toBeVisible({ timeout: 10000 });
 	await page.getByRole('button', { name: '+ New curriculum' }).click();
-	await expect(page.getByPlaceholder('e.g. ordering coffee in Ljubljana')).toBeVisible();
-	await page.getByPlaceholder('e.g. ordering coffee in Ljubljana').fill('ordering coffee');
+	await expect(page.getByPlaceholder('e.g. ordering coffee at a café')).toBeVisible();
+	await page.getByPlaceholder('e.g. ordering coffee at a café').fill('ordering coffee');
 	await expect(page.getByRole('button', { name: 'Start planning' })).toBeEnabled();
 	await page.getByRole('button', { name: 'Start planning' }).click();
 

@@ -1,6 +1,9 @@
-"""Check every Cabonce citation in the Cebuano UI catalog against the dictionary's OCR (local only).
+"""Check every Cabonce and KWF citation in the Cebuano UI catalog against its source text (local only).
 
-    uv run python scripts/check_cabonce_citations.py [--ocr DIR]
+    uv run python scripts/check_cabonce_citations.py [--ocr DIR] [--kwf FILE]
+
+KWF 2022 (owner 2026-12-07, pass 8) is checked the same way: its quote must occur in the guide's
+text (~/Books/cebuano-refs/raw/kwf.txt), and a missing text fails like a missing OCR.
 
 Owner 2026-12-07 (tunatale-xqqz.10, "ref + local check"): a word may cite Cabonce's
 English-Cebuano Visayan Dictionary (1983) with a ref {pdf_page, headword, quote}. The OCR is not
@@ -20,6 +23,8 @@ import unicodedata
 from pathlib import Path
 
 DEFAULT_OCR = Path.home() / "Books/cebuano-refs/raw/cabonce-ocr"
+# KWF 2022, Giya sa Ortograpiyang Sinugbuánong Binisayâ, as text (pass 8: pulungan 'phrase', §14.2).
+DEFAULT_KWF = Path.home() / "Books/cebuano-refs/raw/kwf.txt"
 CATALOG = Path(__file__).resolve().parents[1] / "app/plugins/languages/ceb/data/ui_catalog.json"
 POS = r"(?:I+\.\s*)?(?:n|v|adj|adv|prep|conj|pron|interj)\b"
 # A line that starts an entry: "loadstone, n." or "load, I. n.". Cabonce often starts one on the very
@@ -64,20 +69,39 @@ def citation_errors(catalog: dict, ocr: Path) -> list[str]:
     return errors
 
 
+def kwf_errors(catalog: dict, kwf_text: str) -> list[str]:
+    """Each KWF quote occurs in the guide's text, spelling folded and line breaks joined."""
+    text = fold(re.sub(r"-\n(?=[a-z])", "", kwf_text))
+    errors = []
+    for key, entry in catalog["messages"].items():
+        for word in entry["words"]:
+            if word.get("source") != "kwf":
+                continue
+            ref = word["ref"]
+            if fold(ref["quote"]) not in text:
+                errors.append(f"{key}: KWF p. {ref['page']} §{ref['section']} does not say {ref['quote']!r}")
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--ocr", type=Path, default=DEFAULT_OCR)
+    ap.add_argument("--kwf", type=Path, default=DEFAULT_KWF)
     ap.add_argument("--catalog", type=Path, default=CATALOG)
     args = ap.parse_args(argv)
     if not args.ocr.is_dir():
         print(f"FAIL: no Cabonce OCR at {args.ocr}; this check cannot run here", file=sys.stderr)
         return 1
+    if not args.kwf.is_file():
+        print(f"FAIL: no KWF text at {args.kwf}; this check cannot run here", file=sys.stderr)
+        return 1
     catalog = json.loads(args.catalog.read_text(encoding="utf-8"))
-    errors = citation_errors(catalog, args.ocr)
+    errors = citation_errors(catalog, args.ocr) + kwf_errors(catalog, args.kwf.read_text(errors="replace"))
     for e in errors:
         print(f"FAIL {e}", file=sys.stderr)
     n = sum(w.get("source") == "cabonce" for e in catalog["messages"].values() for w in e["words"])
-    print(f"{n} Cabonce citations, {len(errors)} wrong")
+    k = sum(w.get("source") == "kwf" for e in catalog["messages"].values() for w in e["words"])
+    print(f"{n} Cabonce citations, {k} KWF citations, {len(errors)} wrong")
     return 1 if errors else 0
 
 
