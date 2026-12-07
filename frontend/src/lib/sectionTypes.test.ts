@@ -15,6 +15,7 @@ describe("SECTION_TYPES", () => {
       "slow_translated",
       "slow_en_translated",
       "affix_drill",
+      "take_role",
     ]);
   });
 

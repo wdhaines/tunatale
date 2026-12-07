@@ -427,7 +427,16 @@ class TestAudioEndpoints:
         assert response.status_code == 200
         data = response.json()
         assert set(data.keys()) == {"audio_id", "lesson_id", "sections", "cues"}
-        assert set(data["sections"][0].keys()) == {"audio_id", "section_index", "section_type", "title"}
+        assert set(data["sections"][0].keys()) == {
+            "audio_id",
+            "section_index",
+            "section_type",
+            "title",
+            "role",
+            "english_cue",
+        }
+        # Set on a take_role section only (tunatale-h0q3.12).
+        assert {(s["role"], s["english_cue"]) for s in data["sections"]} == {(None, None)}
         assert set(data["cues"][0].keys()) == {
             "index",
             "start_ms",
@@ -446,7 +455,14 @@ class TestAudioEndpoints:
         assert set(data["cues"][0]["ref"].keys()) == {"kind"}
         assert set(data["cues"][1]["ref"].keys()) == {"kind", "target_index"}
         assert set(RenderAudioResponse.model_fields) == {"audio_id", "lesson_id", "sections", "cues"}
-        assert set(RenderAudioSection.model_fields) == {"audio_id", "section_index", "section_type", "title"}
+        assert set(RenderAudioSection.model_fields) == {
+            "audio_id",
+            "section_index",
+            "section_type",
+            "title",
+            "role",
+            "english_cue",
+        }
         assert set(RenderSectionCue.model_fields) == {
             "index",
             "start_ms",

@@ -4610,6 +4610,28 @@
             "title": "Audio Id",
             "type": "string"
           },
+          "english_cue": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "English Cue"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
           "section_index": {
             "title": "Section Index",
             "type": "integer"

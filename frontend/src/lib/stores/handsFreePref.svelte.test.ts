@@ -119,7 +119,7 @@ describe("handsFreePref handoff baton", () => {
 });
 
 // tunatale-i3ds: which passes hands-free plays, per device. Stored as the passes
-// that are OFF, so a device that never opened the popover has all three on.
+// that are OFF, so a device that never opened the popover has every pass on.
 
 function seeded(raw: string | null) {
   localStorage.clear();
@@ -130,10 +130,12 @@ function seeded(raw: string | null) {
 }
 
 describe("handsFreePassesPref", () => {
-  it("a missing key means all three on", () => {
+  it("a missing key means every pass on", () => {
     const p = seeded(null);
     expect(p.off).toEqual([]);
-    expect(p.isOn("natural") && p.isOn("enunciated") && p.isOn("english")).toBe(true);
+    expect(p.isOn("natural") && p.isOn("enunciated") && p.isOn("english") && p.isOn("role")).toBe(
+      true,
+    );
     expect(p.anyOff).toBe(false);
     expect(p.skippedSections).toEqual([]);
   });
@@ -153,8 +155,16 @@ describe("handsFreePassesPref", () => {
     expect(p.skippedSections).toEqual(["translated"]);
   });
 
-  it("a value that would turn all three off reads as all on", () => {
-    expect(seeded("natural,enunciated,english").off).toEqual([]);
+  it("a value that would turn every pass off reads as all on", () => {
+    expect(seeded("natural,enunciated,english,role").off).toEqual([]);
+  });
+
+  it("a device that turned off the three dialogue passes before take-a-role existed keeps them off", () => {
+    expect(seeded("natural,enunciated,english").off).toEqual(["natural", "enunciated", "english"]);
+  });
+
+  it("Take a Role maps to the take_role track (tunatale-h0q3.88)", () => {
+    expect(seeded("role").skippedSections).toEqual(["take_role"]);
   });
 
   it("Natural maps to the natural_speed track", () => {
@@ -173,10 +183,10 @@ describe("handsFreePassesPref", () => {
   });
 
   it("turning off the last pass that is on is refused", () => {
-    const p = seeded("natural,english");
+    const p = seeded("natural,english,role");
     expect(p.onlyOneOn).toBe(true);
     expect(p.setOn("enunciated", false)).toBe(false);
     expect(p.isOn("enunciated")).toBe(true);
-    expect(localStorage.getItem("handsFreePassesOff")).toBe("natural,english");
+    expect(localStorage.getItem("handsFreePassesOff")).toBe("natural,english,role");
   });
 });

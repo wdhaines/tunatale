@@ -27,6 +27,7 @@ from app.generation.section_builder import (
     build_slow_speed_section,
     build_slow_translated_section,
     build_story_drill_section,
+    build_take_role_sections,
     build_translated_section,
 )
 from app.generation.story_pattern import named_pattern, pattern_block, pattern_for_day
@@ -596,6 +597,14 @@ def build_lesson_from_story(data: dict, language: Language, *, review_words: Seq
                 scenes, language.tts_voice_map, narrator_voice, language.code, en_voice_map=language.tts_en_voice_map
             ),
         ]
+
+    # The learner's turn at each character (tunatale-h0q3.12): after the
+    # dialogue, before any drill. Built only when the story asks for it.
+    take_role = data.get("take_role")
+    if take_role and sections:
+        sections.extend(
+            build_take_role_sections(scenes, sections[1], sections[5], take_role["instructions"], language.code)
+        )
 
     # A story may author its own drills (tunatale-h0q3.3). They ride in ONE
     # AFFIX_DRILL section, after the dialogue sections, because that is the

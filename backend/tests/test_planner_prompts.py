@@ -712,6 +712,10 @@ def test_the_planner_prompt_names_every_section_a_lesson_has():
     prompt = build_planner_system_prompt("ceb")
     assert "4-section" not in prompt
     assert "seven-section" in prompt
+    # Take a Role is built only from an authored story's ``take_role``
+    # (tunatale-h0q3.12): no planned or generated lesson has one, so the
+    # planner is not told about it, and its prompt (every planner cassette's
+    # key) stays as it was.
     for section in SectionType:
-        if section is not SectionType.AFFIX_DRILL:
+        if section not in (SectionType.AFFIX_DRILL, SectionType.TAKE_ROLE):
             assert section.name in prompt

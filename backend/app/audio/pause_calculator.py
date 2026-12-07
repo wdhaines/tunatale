@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from app.models.lesson import DRILL_PROMPT_ROLE, SectionType
+from app.models.lesson import (
+    DRILL_PROMPT_ROLE,
+    TAKE_ROLE_ANSWER,
+    TAKE_ROLE_ANSWER_NEXT,
+    SectionType,
+)
 
 _BASE_PHRASE_PAUSE_MS = 500  # prototype's silence_between_phrases (0.5 s)
 _SLOW_SPEED_FACTOR = 1.2
@@ -51,7 +56,14 @@ class NaturalPauseCalculator:
         - Affix Drill + L2: audio-duration-based (1:1), floor 1 s.
         - Affix Drill + the narrator's other English: base 500 ms.
 
-        `role` and `next_duration_s` are read by the Affix Drill alone.
+        - Take a Role (tunatale-h0q3.12), by the line's role:
+          a prompt (the line or English before the learner's), 2 s plus the
+          learner's line after it; the learner's line, its own length, floor
+          1 s; the learner's line with another of theirs after it, that room
+          plus 2 s plus the next line; anything else (context, narration),
+          base 500 ms.
+
+        `role` and `next_duration_s` are read by the Affix Drill and Take a Role alone.
 
         `word_count` is retained for backward compatibility with the renderer
         call site and is currently unused.
@@ -65,6 +77,16 @@ class NaturalPauseCalculator:
                 return _DRILL_THINK_MS + int((next_duration_s or 0.0) * 1000)
             if is_l2:
                 return max(_DRILL_REPEAT_FLOOR_MS, int(audio_duration_s * 1000))
+            return _BASE_PHRASE_PAUSE_MS
+
+        if section_type == SectionType.TAKE_ROLE:
+            said = max(_DRILL_REPEAT_FLOOR_MS, int(audio_duration_s * 1000))
+            if role == DRILL_PROMPT_ROLE:
+                return _DRILL_THINK_MS + int((next_duration_s or 0.0) * 1000)
+            if role == TAKE_ROLE_ANSWER_NEXT:
+                return said + _DRILL_THINK_MS + int((next_duration_s or 0.0) * 1000)
+            if role == TAKE_ROLE_ANSWER:
+                return said
             return _BASE_PHRASE_PAUSE_MS
 
         if section_type == SectionType.KEY_PHRASES and is_l2:

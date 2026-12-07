@@ -86,9 +86,16 @@ export const handsFreePref = {
 // the passes that are OFF, so a missing key — every device before this shipped —
 // means all three on. Key phrases and the affix drill are not choices: they
 // always play.
-export type HandsFreePass = "natural" | "enunciated" | "english";
+// "role" is take-a-role, the last pass of a dialogue lesson (owner, 2026-12-06:
+// "after the English pass", and skippable like the others; tunatale-h0q3.88).
+export type HandsFreePass = "natural" | "enunciated" | "english" | "role";
 
-export const HANDS_FREE_PASSES: readonly HandsFreePass[] = ["natural", "enunciated", "english"];
+export const HANDS_FREE_PASSES: readonly HandsFreePass[] = [
+  "natural",
+  "enunciated",
+  "english",
+  "role",
+];
 
 // The controller's track for each pass. Enunciated is the one slow_speed track
 // at every Speed level; English is the EN step, whichever variant plays there.
@@ -96,12 +103,13 @@ const PASS_SECTION = {
   natural: "natural_speed",
   enunciated: "slow_speed",
   english: "translated",
+  role: "take_role",
 } as const satisfies Record<HandsFreePass, SectionType>;
 
 const passesPref = createLocalPref<readonly HandsFreePass[]>("handsFreePassesOff", {
   parse: (raw) => {
     const off = HANDS_FREE_PASSES.filter((p) => (raw ?? "").split(",").includes(p));
-    // All three off would leave hands-free nothing to play: read it as the default.
+    // Every pass off would leave hands-free nothing to play: read it as the default.
     return off.length === HANDS_FREE_PASSES.length ? [] : off;
   },
   serialize: (off) => off.join(","),

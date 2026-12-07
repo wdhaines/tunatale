@@ -269,7 +269,7 @@ describe("Hands-free chip: choosing the passes (i3ds)", () => {
   });
 
   it("the last pass left on is disabled, with 'At least one stays on.'", async () => {
-    localStorage.setItem(OFF_KEY, "natural,english");
+    localStorage.setItem(OFF_KEY, "natural,english,role");
     handsFreePassesPref.init();
     const m = mount();
     await tick();
@@ -281,7 +281,7 @@ describe("Hands-free chip: choosing the passes (i3ds)", () => {
   });
 
   it("a change event that would turn the last pass off is refused, and the box snaps back", async () => {
-    localStorage.setItem(OFF_KEY, "natural,english");
+    localStorage.setItem(OFF_KEY, "natural,english,role");
     handsFreePassesPref.init();
     const m = mount();
     await tick();
@@ -290,7 +290,7 @@ describe("Hands-free chip: choosing the passes (i3ds)", () => {
     last.checked = false;
     await fireEvent.change(last);
     expect(last.checked).toBe(true);
-    expect(localStorage.getItem(OFF_KEY)).toBe("natural,english");
+    expect(localStorage.getItem(OFF_KEY)).toBe("natural,english,role");
   });
 
   it("the dot shows iff a pass is off, and the chip's title names it", async () => {

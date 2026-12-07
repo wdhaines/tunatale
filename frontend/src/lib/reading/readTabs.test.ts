@@ -246,3 +246,27 @@ describe("seekForTab", () => {
     expect(ctrl.seekToCue).not.toHaveBeenCalled();
   });
 });
+
+describe("take-a-role leaves Read as it was (tunatale-h0q3.88, F6)", () => {
+  it("a lesson's take_role sections add no tab and change no drill", () => {
+    const withRoles = {
+      ...story,
+      sections: [...story.sections, { type: "take_role" }, { type: "take_role" }],
+    } as unknown as ReadableLesson;
+    expect(readTabs(withRoles, [], "/grade/l01a")).toEqual(readTabs(story, [], "/grade/l01a"));
+
+    const audio = storyAudio();
+    const roleTrack = {
+      audio_id: "r",
+      section_index: 2,
+      section_type: "take_role",
+      title: "Take a Role",
+      role: "Juan",
+      english_cue: false,
+      cues: [cue("drill", "Kumusta ka?", "ceb", 2, "take_role")],
+    };
+    expect(lessonDrills({ ...audio, sections: [...audio.sections, roleTrack] })).toEqual(
+      lessonDrills(audio),
+    );
+  });
+});

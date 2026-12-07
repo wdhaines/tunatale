@@ -20,6 +20,9 @@
 // of it, and `_en_` (or the `en_` prefix) marks the English-first ordering.
 // `affix_drill` is the one section not made from the story: a rule-built drill
 // on one affix pattern, where a prompt is followed by a pause for the answer.
+// `take_role` is the learner playing one character of the dialogue: a lesson has
+// one such section per (character, cue form), told apart by the section's own
+// `role` and `english_cue`, never by this token.
 
 export const SECTION_TYPES = [
   "key_phrases",
@@ -30,6 +33,7 @@ export const SECTION_TYPES = [
   "slow_translated",
   "slow_en_translated",
   "affix_drill",
+  "take_role",
 ] as const;
 
 export type SectionType = (typeof SECTION_TYPES)[number];

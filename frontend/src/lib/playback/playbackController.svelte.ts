@@ -23,6 +23,9 @@ export const HANDS_FREE_SEQUENCE = [
   "natural_speed",
   "slow_speed",
   "translated",
+  // Take-a-role follows the English pass (owner, 2026-12-06, tunatale-h0q3.88):
+  // the learner says one character's lines, in the role setRoleTrack chose.
+  "take_role",
   // The affix drill closes a lesson that has one: it asks for forms the
   // passes above have just been using.
   "affix_drill",
@@ -42,6 +45,7 @@ export const SKIPPABLE_PASSES = [
   "natural_speed",
   "slow_speed",
   "translated",
+  "take_role",
 ] as const satisfies readonly SectionType[];
 
 const SEQUENCE_STEP: ReadonlyMap<string, number> = new Map([
@@ -52,7 +56,8 @@ const SEQUENCE_STEP: ReadonlyMap<string, number> = new Map([
   ["slow_translated", 3],
   ["en_translated", 3],
   ["slow_en_translated", 3],
-  ["affix_drill", 4],
+  ["take_role", 4],
+  ["affix_drill", 5],
 ]);
 
 // Art for the lock screen / car head unit. One entry, shared by BOTH
@@ -101,6 +106,13 @@ export interface PlaybackController {
   repeatCue(): void;
   toggleRepeatLatch(): void;
   selectTrack(sectionType: string, seekRef?: CueRef | null, fromStart?: boolean): void;
+  /**
+   * Which take_role track `selectTrack("take_role")` plays: the character's,
+   * cued by the line before (englishCue false) or by its English (true). Every
+   * route to that type reads it, the hands-free advance included. Selecting
+   * nothing: the caller reselects when the change should be heard now.
+   */
+  setRoleTrack(role: string | null, englishCue: boolean): void;
   findPlayableCue(ref: CueRef): Cue | null;
   playRef(ref: CueRef): void;
   setRate(rate: number): void;
@@ -259,6 +271,9 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   let rate = $state(1);
   let enunciationRate = 1;
   let handsFree = $state(false);
+  // The take_role track selectTrack resolves to (setRoleTrack). Plain: it is
+  // read only when a track is selected.
+  let roleTrack: { role: string | null; englishCue: boolean } = { role: null, englishCue: false };
   // Plain, not $state: nothing renders from it, it is only read on an advance.
   let skippedPasses: ReadonlySet<SectionType> = new Set();
   // Repeat lesson: where a hands-free run would complete, loop back to this
@@ -842,7 +857,7 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     fromStart = false,
   ): void {
     cancelRepeatLatch("selectTrack");
-    const section = audioSections.find((s) => s.section_type === sectionType);
+    const section = sectionFor(sectionType);
     if (!section) return;
 
     // Where to land in the new track: an explicit seekRef (a transcript ▶ tap)
@@ -898,6 +913,17 @@ export function createPlaybackController(deps: Deps): PlaybackController {
       pendingSeek = 0;
     }
     // The seek is applied inside the loadedmetadata handler.
+  }
+
+  // The section a type plays. Every type but take_role has one; a lesson has a
+  // take_role section per (character, cue form), and plays the one setRoleTrack
+  // chose, or its first when that one is missing.
+  function sectionFor(sectionType: string) {
+    const ofType = audioSections.filter((s) => s.section_type === sectionType);
+    return (
+      ofType.find((s) => s.role === roleTrack.role && !!s.english_cue === roleTrack.englishCue) ??
+      ofType[0]
+    );
   }
 
   // The canonical section a transcript ref plays from: key phrases from the
@@ -1178,6 +1204,9 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     },
     setRepeatLesson(v: boolean) {
       repeatLesson = v;
+    },
+    setRoleTrack(role: string | null, englishCue: boolean) {
+      roleTrack = { role, englishCue };
     },
     setSkippedPasses(passes: readonly SectionType[]) {
       skippedPasses = new Set(

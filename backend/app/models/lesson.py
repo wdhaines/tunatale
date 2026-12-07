@@ -58,6 +58,13 @@ class SectionType(Enum):
     that authors its own ``drills`` gets them in the same section type
     (``section_builder.build_story_drill_section``) — same player phase, and
     the same cue and pause rules.
+
+    TAKE_ROLE is the learner playing one character of the dialogue
+    (tunatale-h0q3.12): one section per (character, cue form), built when the
+    story carries ``take_role`` (``section_builder.build_take_role_sections``).
+    The section's ``role`` names the character and ``english_cue`` the cue form.
+    Its lines are copies of the Natural Speed and English Before phrases, so a
+    render adds no clip of the dialogue.
     """
 
     KEY_PHRASES = "key_phrases"
@@ -68,12 +75,22 @@ class SectionType(Enum):
     EN_TRANSLATED = "en_translated"
     SLOW_EN_TRANSLATED = "slow_en_translated"
     AFFIX_DRILL = "affix_drill"
+    TAKE_ROLE = "take_role"
 
 
 # The ``Phrase.role`` of a drill line that asks the learner for a form. It is
 # what tells the pause calculator to wait for an answer rather than for the next
 # line: a prompt and the narrator's other English are otherwise the same phrase.
 DRILL_PROMPT_ROLE = "prompt"
+
+# The other roles of a TAKE_ROLE section's lines (tunatale-h0q3.12). A line of
+# the learner's character is an ANSWER: the learner says it into the pause
+# after it. ANSWER_NEXT is the learner's line that another of theirs follows,
+# so the pause holds room to say it and then to find the next. CONTEXT is a
+# line of another character that cues nothing: it is heard, then the next.
+TAKE_ROLE_ANSWER = "answer"
+TAKE_ROLE_ANSWER_NEXT = "answer_next"
+TAKE_ROLE_CONTEXT = "context"
 
 
 @dataclass
@@ -102,6 +119,12 @@ class Section:
 
     section_type: SectionType
     phrases: list[Phrase] = field(default_factory=list)
+    # A TAKE_ROLE section's character, and whether its cues are English
+    # (``True``) or the line before (``False``). Unset on every other section,
+    # and left out of the stored form at these defaults, so a lesson without
+    # take-a-role is stored byte for byte as it was before them.
+    role: str | None = None
+    english_cue: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.section_type, SectionType):
@@ -217,6 +240,8 @@ class Lesson:
             "sections": [
                 {
                     "section_type": s.section_type.value,
+                    **({"role": s.role} if s.role is not None else {}),
+                    **({"english_cue": True} if s.english_cue else {}),
                     "phrases": [
                         {
                             "text": p.text,
@@ -247,6 +272,8 @@ class Lesson:
             Section(
                 section_type=SectionType(s["section_type"]),
                 phrases=[_phrase_from_dict(p) for p in s["phrases"]],
+                role=s.get("role"),
+                english_cue=bool(s.get("english_cue", False)),
             )
             for s in data.get("sections", [])
         ]
@@ -274,6 +301,9 @@ _OUTLINE_PART = {
     SectionType.EN_TRANSLATED: "dialogue",
     SectionType.SLOW_EN_TRANSLATED: "dialogue",
     SectionType.AFFIX_DRILL: "drill",
+    # The learner's turn in the dialogue they already have: the row shows the
+    # dialogue, not a seventh recording of it.
+    SectionType.TAKE_ROLE: "dialogue",
 }
 
 

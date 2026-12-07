@@ -1,0 +1,184 @@
+/**
+ * Take-a-role on the real Listen screen (tunatale-h0q3.88, design row J1).
+ *
+ * The story is imported through the real backend, so the TAKE_ROLE sections are
+ * the real builder's: which characters, in what order, and each track's phrases
+ * and roles. Only the audio is stood in for (e2e has no TTS): the lesson-audio
+ * route answers with one row per built section, its cues the section's own
+ * phrases a second apart, and every recording is silence.
+ */
+import type { APIRequestContext, Page } from "@playwright/test";
+import { test, expect } from "./fixtures";
+import { BACKEND, backendAvailable, serveWav } from "./helpers";
+
+test.use({
+	viewport: { width: 412, height: 915 },
+	serviceWorkers: "block",
+	launchOptions: { args: ["--autoplay-policy=no-user-gesture-required", "--mute-audio"] },
+});
+
+const INSTRUCTIONS: Record<string, string> = {
+	Juan: "Take Juan's part. Say his lines.",
+	Maria: "Take Maria's part. Say her lines.",
+	Pedro: "Take Pedro's part. Say his line.",
+};
+
+// Juan has 3 lines, Maria 2, Pedro 1 (in Juan's voice): the rotation is Juan, Maria, Pedro.
+const STORY = {
+	title: "At the door",
+	key_phrases: [{ phrase: "dober dan", translation: "good day" }],
+	scenes: [
+		{
+			label: "At the door",
+			lines: [
+				{ speaker: "male-1", character: "Juan", text: "Dober dan.", translation: "Good day." },
+				{ speaker: "female-1", character: "Maria", text: "Kako si?", translation: "How are you?" },
+				{ speaker: "male-1", character: "Juan", text: "Dobro.", translation: "Fine." },
+			],
+		},
+		{
+			label: "Later",
+			lines: [
+				{ speaker: "female-1", character: "Maria", text: "Grem domov.", translation: "I'm going home." },
+				{ speaker: "male-1", character: "Juan", text: "Adijo.", translation: "Bye." },
+				{ speaker: "male-1", character: "Pedro", text: "Hvala.", translation: "Thanks." },
+			],
+		},
+	],
+	// Every word glossed, so the import asks the LLM for none.
+	dialogue_glosses: [
+		["dober", "good"],
+		["dan", "day"],
+		["kako", "how"],
+		["si", "you are"],
+		["dobro", "fine"],
+		["grem", "I go"],
+		["domov", "home"],
+		["adijo", "bye"],
+		["hvala", "thanks"],
+	].map(([word, translation]) => ({ word, translation })),
+	take_role: { instructions: INSTRUCTIONS },
+};
+
+async function seed(request: APIRequestContext) {
+	const curriculum = await (
+		await request.post(`${BACKEND}/api/curriculum/import`, {
+			data: {
+				topic: "take-a-role-e2e",
+				language_code: "sl",
+				cefr_level: "A2",
+				days: [
+					{
+						day: 1,
+						title: "Day 1",
+						focus: "take-a-role-e2e",
+						collocations: ["dober dan"],
+						learning_objective: "greet",
+						story_guidance: "A greeting at the door",
+					},
+				],
+			},
+		})
+	).json();
+	const imported = await request.post(`${BACKEND}/api/story/import`, {
+		data: { curriculum_id: curriculum.id, day: 1, story: STORY },
+	});
+	expect(imported.ok(), await imported.text()).toBe(true);
+	return { curriculumId: curriculum.id as string, lessonId: (await imported.json()).id as string };
+}
+
+interface BuiltSection {
+	type: string;
+	phrases: { text: string; role: string; language_code: string }[];
+}
+
+/** Lesson audio made from the lesson the backend built: one row per section, as a render writes them. */
+async function stubAudio(page: Page, request: APIRequestContext, lessonId: string) {
+	const lesson = await (await request.get(`${BACKEND}/api/story/${lessonId}`)).json();
+	const built: BuiltSection[] = lesson.sections;
+	const seen = new Set<string>();
+	const sections = built.map((s, i) => {
+		const row: Record<string, unknown> = {
+			audio_id: `tr-${i}`,
+			section_index: i,
+			section_type: s.type,
+			title: s.type === "take_role" ? "Take a Role" : s.type,
+			cues: s.phrases.map((p, k) => ({
+				index: k,
+				start_ms: k * 1000,
+				end_ms: k * 1000 + 900,
+				section_index: i,
+				section_type: s.type,
+				phrase_index: k,
+				role: p.role,
+				language_code: p.language_code,
+				text: p.text,
+				ref: p.role === "narrator" ? { kind: "narration" } : { kind: "drill", target_index: k },
+			})),
+		};
+		if (s.type === "take_role") {
+			// The narrator's instruction names the character; the builder writes a
+			// character's Cebuano-cue track first, then its English-cue track.
+			const role = Object.keys(INSTRUCTIONS).find((c) => INSTRUCTIONS[c] === s.phrases[1].text)!;
+			row.role = role;
+			row.english_cue = seen.has(role);
+			seen.add(role);
+		}
+		return row;
+	});
+	await page.route(`**/api/audio/lesson/${lessonId}`, (route) =>
+		route.fulfill({
+			json: { audio_id: `tr-full-${lessonId}`, lesson_id: lessonId, sections, cues: sections[0].cues },
+		}),
+	);
+	for (const s of sections) await serveWav(page, `**/api/audio/${s.audio_id}`, 30);
+	return sections;
+}
+
+test.beforeEach(async ({ request }) => {
+	test.skip(!(await backendAvailable(request)), "Backend not available");
+});
+
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
+test("Role tab: the rotation's character, a tap to the next, and English cues", async ({ page, request }) => {
+	const { curriculumId, lessonId } = await seed(request);
+	const sections = await stubAudio(page, request, lessonId);
+	// The real builder made six take-a-role tracks in rotation order.
+	expect(sections.filter((s) => s.section_type === "take_role").map((s) => [s.role, s.english_cue])).toEqual([
+		["Juan", false],
+		["Juan", true],
+		["Maria", false],
+		["Maria", true],
+		["Pedro", false],
+		["Pedro", true],
+	]);
+
+	await page.goto(`/c/${curriculumId}/l/${lessonId}`);
+	await page.getByRole("button", { name: "Listen", exact: true }).click();
+	await page.getByRole("button", { name: "Role", exact: true }).click();
+
+	const roleChip = page.locator(".role-btn");
+	await expect(roleChip).toContainText("Juan"); // never studied: the most lines first
+	await roleChip.click();
+	await expect(roleChip).toContainText("Maria");
+
+	const english = page.locator(".role-english-btn");
+	await expect(english).toContainText("Off");
+	await english.click();
+	await expect(english).toContainText("Before");
+
+	// Maria's English-cue track: title, instruction, label, Juan's line, then the
+	// English of Maria's first line as its cue.
+	const maria = sections.find((s) => s.role === "Maria" && s.english_cue)!;
+	const cues = maria.cues as { text: string; start_ms: number; role: string; language_code: string }[];
+	const cue = cues.find((c) => c.role === "prompt" && c.language_code === "en")!;
+	expect(cue.text).toBe("How are you?");
+	// Step through the track by sentence to that cue.
+	const caption = page.locator(".current-line");
+	for (let i = 0; i < cues.length && (await caption.getAttribute("title")) !== cue.text; i++) {
+		await page.getByRole("button", { name: "Next sentence" }).click();
+	}
+	await expect(caption).toHaveAttribute("title", "How are you?");
+	await page.screenshot({ path: "test-results/take-a-role-listen.png" });
+});

@@ -26,7 +26,7 @@ from app.audio.render_cost import record_takes
 from app.audio.transcode import CODEC_EXT, encode_audio_stream
 from app.config import settings
 from app.generation.section_builder import SECTION_TITLES
-from app.models.lesson import SectionType
+from app.models.lesson import Section, SectionType
 from app.storage.store import ContentStore
 
 logger = logging.getLogger(__name__)
@@ -190,6 +190,16 @@ def _render_gate() -> asyncio.Semaphore:
     return gate
 
 
+def take_role_fields(section: Section | None) -> dict:
+    """What the player needs to pick a Take a Role track: its character and cue form (tunatale-h0q3.12).
+
+    Empty for every other section, and for a section the stored lesson no longer has.
+    """
+    if section is None or section.section_type is not SectionType.TAKE_ROLE:
+        return {}
+    return {"role": section.role, "english_cue": section.english_cue}
+
+
 async def render_lesson_audio(
     store: ContentStore,
     renderer,
@@ -290,6 +300,7 @@ async def _render_lesson_audio(
             "section_index": i,
             "section_type": section.section_type.value,
             "title": SECTION_TITLES.get(section.section_type, section.section_type.value),
+            **take_role_fields(section),
         }
         for i, (sid, section) in enumerate(zip(section_ids, lesson.sections, strict=True))
     ]

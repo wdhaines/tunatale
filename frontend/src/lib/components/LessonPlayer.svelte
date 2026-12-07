@@ -14,6 +14,8 @@
 	import { createPlaybackController } from '#lib/playback/playbackController.svelte.js';
 	import type { PlaybackController } from '#lib/playback/playbackController.svelte.js';
 	import { captionBlurPref } from '#lib/stores/captionBlurPref.svelte.js';
+	import { takeRoleEnglishPref } from '#lib/stores/takeRoleEnglishPref.svelte.js';
+	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import { splitCaption, activeChunkIndex } from '#lib/captionChunks.js';
 	import { sectionLineParts, shownText } from '#lib/playback/sectionLine.js';
 	import type { SectionType } from '#lib/sectionTypes.js';
@@ -109,9 +111,51 @@
 	const hasDrill = sectionTypes.has('affix_drill');
 	const drillOnly = hasDrill && sectionTypes.size === 1;
 
+	// --- Take a Role (tunatale-h0q3.88) ---
+	// One take_role track per (character, cue form), in the backend's rotation
+	// order: most lines first. Which character plays is the lesson's study count
+	// mod the number of characters, so each study of the lesson takes the next
+	// part (owner, 2026-12-06); a tap on the Role chip moves on for this sitting
+	// and is not remembered. The English chip picks the cue form and is its own
+	// preference (takeRoleEnglishPref).
+	const roleOrder = [
+		...new Set(
+			init.audio.sections
+				.filter((s) => s.section_type === 'take_role' && s.role)
+				.sort((a, b) => a.section_index - b.section_index)
+				.map((s) => s.role as string)
+		)
+	];
+	const hasRole = roleOrder.length > 0;
+	let roleTaps = $state(0);
+	let roleEnglishCue = $state(false);
+	const activeRole = $derived(
+		hasRole
+			? roleOrder[(listenedStore.count(init.audio.lesson_id) + roleTaps) % roleOrder.length]
+			: null
+	);
+
+	// What selectTrack('take_role') plays, the hands-free advance included.
+	$effect(() => {
+		ctrl.setRoleTrack(activeRole, roleEnglishCue);
+	});
+
+	function onRoleClick() {
+		roleTaps += 1;
+		ctrl.setRoleTrack(activeRole, roleEnglishCue);
+		applyTrack();
+	}
+
+	function onRoleEnglishClick() {
+		roleEnglishCue = !roleEnglishCue;
+		takeRoleEnglishPref.set(roleEnglishCue ? 'before' : 'off');
+		ctrl.setRoleTrack(activeRole, roleEnglishCue);
+		applyTrack();
+	}
+
 	// --- Phase / Enunciation / English state ---
 
-	const PHASES = ['key_phrases', 'dialogue', 'drill'] as const;
+	const PHASES = ['key_phrases', 'dialogue', 'drill', 'role'] as const;
 	type Phase = (typeof PHASES)[number];
 
 	interface EnunciationOption {
@@ -156,6 +200,7 @@
 	function resolveSectionType(phase: Phase, enunLevel: string, engMode: EnglishMode): SectionType {
 		if (phase === 'key_phrases') return 'key_phrases';
 		if (phase === 'drill') return 'affix_drill';
+		if (phase === 'role') return 'take_role';
 		const natural = enunLevel === 'natural';
 		if (engMode === 'off') return natural ? 'natural_speed' : 'slow_speed';
 		if (engMode === 'l2_first') return natural ? 'translated' : 'slow_translated';
@@ -293,12 +338,13 @@
 			: firstSectionType();
 	}
 
-	// The drill is never REMEMBERED as where to open. Most lessons have none, so
-	// a stored "drill" would open the next one on its first section instead of
-	// where the learner listens; the phase already in storage is kept.
+	// The drill and the Role tab are never REMEMBERED as where to open. Most
+	// lessons have neither, so a stored one would open the next lesson on its
+	// first section instead of where the learner listens; the phase already in
+	// storage is kept.
 	function persistSelection() {
 		lessonPlayerPref.set({
-			phase: phase === 'drill' ? lessonPlayerPref.selection.phase : phase,
+			phase: phase === 'drill' || phase === 'role' ? lessonPlayerPref.selection.phase : phase,
 			enunciation: enunLevel,
 			english: englishMode
 		});
@@ -344,7 +390,8 @@
 	const PASS_LABELS: Record<HandsFreePass, MessageKey> = {
 		natural: 'lessonPlayer.speed.natural',
 		enunciated: 'lessonPlayer.speed.enunciatedTitle',
-		english: 'lessonPlayer.english.label'
+		english: 'lessonPlayer.english.label',
+		role: 'lessonPlayer.role.pass'
 	};
 	const LONG_PRESS_MS = 450;
 	const MOVE_CANCEL_PX = 10;
@@ -565,7 +612,7 @@
 	// --- Prefetch section URLs ---
 
 	function computePrefetchUrls(
-		sections: { audio_id: string; section_type: string }[],
+		sections: { audio_id: string; section_type: string; role?: string | null; english_cue?: boolean | null }[],
 		fullAudioId: string,
 		trackMode: boolean,
 		phase: Phase,
@@ -576,7 +623,15 @@
 		if (!trackMode) {
 			return [api.audioUrl(fullAudioId)];
 		}
-		const byType = new Map(sections.map((s) => [s.section_type, s.audio_id]));
+		const byType = new Map(
+			sections
+				.filter(
+					(s) =>
+						s.section_type !== 'take_role' ||
+						(s.role === activeRole && !!s.english_cue === roleEnglishCue)
+				)
+				.map((s) => [s.section_type, s.audio_id])
+		);
 		const currentType = resolveSectionType(phase, enunLevel, englishMode);
 		const currentUrl = currentType ? byType.get(currentType) : undefined;
 		// Resolved section missing. This used to prefetch the full track, because
@@ -614,6 +669,9 @@
 		// back to the full track any more, there being no full track
 		// (tunatale-guzo.3).
 		if (trackMode) {
+			takeRoleEnglishPref.init();
+			roleEnglishCue = takeRoleEnglishPref.englishCue;
+			ctrl.setRoleTrack(activeRole, roleEnglishCue);
 			lessonPlayerPref.init();
 			const sel = lessonPlayerPref.selection;
 			phase = sel.phase;
@@ -714,6 +772,13 @@
 					class:active={phase === 'drill'}
 					onclick={() => onPhaseClick('drill')}
 				>{t('lessonPlayer.drill')}</button>
+			{/if}
+			{#if hasRole}
+				<button
+					class="phase-btn"
+					class:active={phase === 'role'}
+					onclick={() => onPhaseClick('role')}
+				>{t('lessonPlayer.role')}</button>
 			{/if}
 		</div>
 	{/if}
@@ -831,7 +896,24 @@
 		     the phase row above owns the segmented look. Each chip toggles on its
 		     own; the accent (.active) marks a non-default value. -->
 		<div class="controls-row">
-			{#if trackMode && hasAllSections}
+			{#if trackMode && phase === 'role'}
+				<SettingChip
+					class="role-btn"
+					active={false}
+					onclick={onRoleClick}
+					title={t('lessonPlayer.role.title')}
+					label={t('lessonPlayer.role')}
+					value={activeRole ?? ''}
+				/>
+				<SettingChip
+					class="role-english-btn"
+					active={roleEnglishCue}
+					onclick={onRoleEnglishClick}
+					title={t('lessonPlayer.role.englishTitle')}
+					label={t('lessonPlayer.english.label')}
+					value={t(roleEnglishCue ? 'lessonPlayer.english.before' : 'lessonPlayer.off')}
+				/>
+			{:else if trackMode && hasAllSections}
 				<SettingChip
 					class="enunciation-btn"
 					active={enunLevel !== 'natural'}
