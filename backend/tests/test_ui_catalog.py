@@ -142,12 +142,13 @@ class TestCitations:
         """Measured 2026-12-05: the xhigh third pass (submodule c94639f) carries 90 keys and 153 cited words.
 
         Less the 12 listenPreview.* keys and review.backToLesson, which retired with
-        Mark as Listened (tunatale-5i1p.16): 77 keys, 127 words.
+        Mark as Listened (tunatale-5i1p.16): 77 keys, 127 words. The fourth pass (tunatale-xqqz.8,
+        2026-12-07, add_pass4.py in the tools folder) adds 23 short daily-screen labels: 100 keys, 180 words.
         """
         cat = _load("ceb")
         assert cat["locale"] == "ceb"
-        assert len(cat["messages"]) == 77
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 127
+        assert len(cat["messages"]) == 100
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 180
 
     def test_the_norwegian_catalog_is_the_reviewed_draft(self):
         """Measured 2026-12-05: the xhigh first pass (tunatale-xqqz.6) carries 145 keys and 232 cited words;

@@ -1624,6 +1624,655 @@
      "gloss": "sentence"
     }
    ]
+  },
+  "lessonPlayer.captions.visible": {
+   "text": "Kita",
+   "words": [
+    {
+     "form": "Kita",
+     "lemma": "kita",
+     "source": "wolff",
+     "entry": "kítà",
+     "label": "kítà",
+     "sense": null,
+     "gloss": "visible",
+     "form_note": "kítà a 'visible', the root of the deck's kita 'see' card; the pronoun kitá 'we' is carded apart (disambig 'pronoun')"
+    }
+   ]
+  },
+  "lessonPlayer.captions.blurred": {
+   "text": "Hanap",
+   "words": [
+    {
+     "form": "Hanap",
+     "lemma": "hanap",
+     "source": "wolff",
+     "entry": "hanap",
+     "label": "hanap",
+     "sense": "1",
+     "gloss": "hazy, difficult to discern"
+    }
+   ]
+  },
+  "lessonPlayer.on": {
+   "text": "Siga",
+   "words": [
+    {
+     "form": "Siga",
+     "lemma": "siga",
+     "source": "wolff",
+     "entry": "síga_1",
+     "label": "síga",
+     "sense": "1a",
+     "gloss": "for the lights to be on"
+    }
+   ]
+  },
+  "lessonPlayer.off": {
+   "text": "Palong",
+   "words": [
+    {
+     "form": "Palong",
+     "lemma": "palong",
+     "source": "wolff",
+     "entry": "pálung",
+     "label": "pálung",
+     "sense": "1",
+     "gloss": "turn off a light",
+     "form_note": "the dictionary form, as one-word labels are (Palonga, the -a imperative, is sentenceLine.turnOff)"
+    }
+   ]
+  },
+  "gradePage.off": {
+   "text": "Palong",
+   "words": [
+    {
+     "form": "Palong",
+     "lemma": "palong",
+     "source": "wolff",
+     "entry": "pálung",
+     "label": "pálung",
+     "sense": "1",
+     "gloss": "turn off a light",
+     "form_note": "the dictionary form, as one-word labels are (Palonga, the -a imperative, is sentenceLine.turnOff)"
+    }
+   ]
+  },
+  "lessonPlayer.role": {
+   "text": "Papel",
+   "words": [
+    {
+     "form": "Papel",
+     "lemma": "papel",
+     "source": "wolff",
+     "entry": "papil",
+     "label": "papil",
+     "sense": "2",
+     "gloss": "role",
+     "disambig_key": "role",
+     "form_note": "a sense card, as basa 'read' is: the deck's papel card teaches 'paper'"
+    }
+   ]
+  },
+  "masteryBands.holdsLessThanDay": {
+   "text": "molungtad < 1 ka adlaw",
+   "words": [
+    {
+     "form": "molungtad",
+     "lemma": "lungtad",
+     "source": "wolff",
+     "entry": "lungtad",
+     "label": "lungtad",
+     "sense": "1",
+     "gloss": "last for a period of time",
+     "form_note": "mo-: the volitional future of an A verb; the sense's class [A2; b(1)] takes it ('will last')"
+    },
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun",
+     "gates": false
+    },
+    {
+     "form": "adlaw",
+     "lemma": "adlaw",
+     "source": "wolff",
+     "entry": "adlaw",
+     "label": "adlaw",
+     "sense": "2",
+     "gloss": "day"
+    }
+   ]
+  },
+  "masteryBands.holdsDays": {
+   "text": {
+    "one": "molungtad ~{count} ka adlaw",
+    "other": "molungtad ~{count} ka adlaw"
+   },
+   "words": [
+    {
+     "form": "molungtad",
+     "lemma": "lungtad",
+     "source": "wolff",
+     "entry": "lungtad",
+     "label": "lungtad",
+     "sense": "1",
+     "gloss": "last for a period of time",
+     "form_note": "mo-: the volitional future of an A verb; the sense's class [A2; b(1)] takes it ('will last')"
+    },
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun",
+     "gates": false
+    },
+    {
+     "form": "adlaw",
+     "lemma": "adlaw",
+     "source": "wolff",
+     "entry": "adlaw",
+     "label": "adlaw",
+     "sense": "2",
+     "gloss": "day"
+    }
+   ]
+  },
+  "masteryBands.holdsWeeks": {
+   "text": {
+    "one": "molungtad ~{count} ka semana",
+    "other": "molungtad ~{count} ka semana"
+   },
+   "words": [
+    {
+     "form": "molungtad",
+     "lemma": "lungtad",
+     "source": "wolff",
+     "entry": "lungtad",
+     "label": "lungtad",
+     "sense": "1",
+     "gloss": "last for a period of time",
+     "form_note": "mo-: the volitional future of an A verb; the sense's class [A2; b(1)] takes it ('will last')"
+    },
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun",
+     "gates": false
+    },
+    {
+     "form": "semana",
+     "lemma": "semana",
+     "source": "wolff",
+     "entry": "simána",
+     "label": "simána",
+     "sense": null,
+     "gloss": "week"
+    }
+   ]
+  },
+  "masteryBands.holdsMonths": {
+   "text": {
+    "one": "molungtad ~{count} ka bulan",
+    "other": "molungtad ~{count} ka bulan"
+   },
+   "words": [
+    {
+     "form": "molungtad",
+     "lemma": "lungtad",
+     "source": "wolff",
+     "entry": "lungtad",
+     "label": "lungtad",
+     "sense": "1",
+     "gloss": "last for a period of time",
+     "form_note": "mo-: the volitional future of an A verb; the sense's class [A2; b(1)] takes it ('will last')"
+    },
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun",
+     "gates": false
+    },
+    {
+     "form": "bulan",
+     "lemma": "bulan",
+     "source": "wolff",
+     "entry": "búlan",
+     "label": "búlan",
+     "sense": "2",
+     "gloss": "month"
+    }
+   ]
+  },
+  "masteryBands.holdsYears": {
+   "text": {
+    "one": "molungtad ~{count} ka tuig",
+    "other": "molungtad ~{count} ka tuig"
+   },
+   "words": [
+    {
+     "form": "molungtad",
+     "lemma": "lungtad",
+     "source": "wolff",
+     "entry": "lungtad",
+     "label": "lungtad",
+     "sense": "1",
+     "gloss": "last for a period of time",
+     "form_note": "mo-: the volitional future of an A verb; the sense's class [A2; b(1)] takes it ('will last')"
+    },
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun",
+     "gates": false
+    },
+    {
+     "form": "tuig",
+     "lemma": "tuig",
+     "source": "wolff",
+     "entry": "túig",
+     "label": "túig",
+     "sense": null,
+     "gloss": "year"
+    }
+   ]
+  },
+  "review.recognition": {
+   "text": "Sabot",
+   "words": [
+    {
+     "form": "Sabot",
+     "lemma": "sabot",
+     "source": "wolff",
+     "entry": "sabut",
+     "label": "sabut",
+     "sense": "1",
+     "gloss": "understand"
+    }
+   ]
+  },
+  "review.production": {
+   "text": "Sulti",
+   "words": [
+    {
+     "form": "Sulti",
+     "lemma": "sulti",
+     "source": "wolff",
+     "entry": "sulti",
+     "label": "sulti",
+     "sense": "1",
+     "gloss": "tell, speak",
+     "form_note": "the card's dictionary form, as Sabot is for Understand; Say it's isulti missed the lookup (README)"
+    }
+   ]
+  },
+  "tooltip.cardTranslation": {
+   "text": "kard: {translation}",
+   "words": [
+    {
+     "form": "kard",
+     "lemma": "kard",
+     "source": "wolff",
+     "entry": "kard",
+     "label": "kard",
+     "sense": "2",
+     "gloss": "in set phrases",
+     "form_note": "the English loan 'card'; Wolff lists its uses (report card, greeting cards, post card, 'list s.t. on a card') and no flashcard sense, so this is the loan's general meaning, decided by Opus xhigh 2026-12-03, not put to the owner (memory feedback_ground_translations_in_sources)"
+    }
+   ]
+  },
+  "sentenceLine.wholeCard": {
+   "text": "Ang kard sa tibuok nga tudling",
+   "words": [
+    {
+     "form": "Ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "kard",
+     "lemma": "kard",
+     "source": "wolff",
+     "entry": "kard",
+     "label": "kard",
+     "sense": "2",
+     "gloss": "in set phrases",
+     "form_note": "the English loan 'card'; Wolff lists its uses (report card, greeting cards, post card, 'list s.t. on a card') and no flashcard sense, so this is the loan's general meaning, decided by Opus xhigh 2026-12-03, not put to the owner (memory feedback_ground_translations_in_sources)"
+    },
+    {
+     "form": "sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations",
+     "gates": false
+    },
+    {
+     "form": "tibuok",
+     "lemma": "tibuok",
+     "source": "wolff",
+     "entry": "tibuuk",
+     "label": "tibuuk",
+     "sense": "1",
+     "gloss": "whole, all of s.t."
+    },
+    {
+     "form": "nga",
+     "lemma": "nga",
+     "source": "wolff",
+     "entry": "nga",
+     "label": "nga",
+     "sense": "3",
+     "gloss": "between members of a two-headed endocentric construction",
+     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ",
+     "gates": false
+    },
+    {
+     "form": "tudling",
+     "lemma": "tudling",
+     "source": "wolff",
+     "entry": "tudling",
+     "label": "tudling",
+     "sense": null,
+     "gloss": "sentence"
+    }
+   ]
+  },
+  "gradePage.showMoreLines": {
+   "text": {
+    "one": "Ipakita ang {count} pa ka tudling ›",
+    "other": "Ipakita ang {count} pa ka tudling ›"
+   },
+   "words": [
+    {
+     "form": "Ipakita",
+     "lemma": "pakita",
+     "source": "wolff",
+     "entry": "kítà",
+     "label": "pa-",
+     "sense": null,
+     "gloss": "show, let one see",
+     "form_note": "i- imperative: the sense's class [A; b5c] includes c, the conveyance passive; attested verbatim in Wolff's example 'Ipakítà sa búhat ang gúgma mo', Show your love by deeds"
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "pa",
+     "lemma": "pa",
+     "source": "wolff",
+     "entry": "pa_1",
+     "label": "pa",
+     "sense": "2",
+     "gloss": "else, in addition",
+     "form_note": "numeral + pa + ka + noun, 'N more' (Wolff pa 2)",
+     "gates": false
+    },
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun",
+     "gates": false
+    },
+    {
+     "form": "tudling",
+     "lemma": "tudling",
+     "source": "wolff",
+     "entry": "tudling",
+     "label": "tudling",
+     "sense": null,
+     "gloss": "sentence"
+    }
+   ]
+  },
+  "curriculum.confirmDelete": {
+   "text": "Sige, papasa",
+   "words": [
+    {
+     "form": "Sige",
+     "lemma": "sige",
+     "source": "wolff",
+     "entry": "sígi",
+     "label": "sígi",
+     "sense": "2a",
+     "gloss": "O.K"
+    },
+    {
+     "form": "papasa",
+     "lemma": "papas",
+     "source": "wolff",
+     "entry": "pápas",
+     "label": "pápas",
+     "sense": null,
+     "gloss": "erase, obliterate s.t.",
+     "form_note": "-a imperative: the class [A; a] takes the direct passive -on, whose imperative is -a (as Palonga)"
+    }
+   ]
+  },
+  "curriculum.confirmDeleteTopic": {
+   "text": "Sige, papasa ang {topic}",
+   "words": [
+    {
+     "form": "Sige",
+     "lemma": "sige",
+     "source": "wolff",
+     "entry": "sígi",
+     "label": "sígi",
+     "sense": "2a",
+     "gloss": "O.K"
+    },
+    {
+     "form": "papasa",
+     "lemma": "papas",
+     "source": "wolff",
+     "entry": "pápas",
+     "label": "pápas",
+     "sense": null,
+     "gloss": "erase, obliterate s.t.",
+     "form_note": "-a imperative: the class [A; a] takes the direct passive -on, whose imperative is -a (as Palonga)"
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    }
+   ]
+  },
+  "curriculum.planLink": {
+   "text": "Plano sa sunod nga mga adlaw",
+   "words": [
+    {
+     "form": "Plano",
+     "lemma": "plano",
+     "source": "wolff",
+     "entry": "plánu",
+     "label": "plánu",
+     "sense": "2",
+     "gloss": "plan, program of what one is going to do"
+    },
+    {
+     "form": "sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations",
+     "gates": false
+    },
+    {
+     "form": "sunod",
+     "lemma": "sunod",
+     "source": "wolff",
+     "entry": "sunud",
+     "label": "sunud",
+     "sense": "1",
+     "gloss": "the next, the one following"
+    },
+    {
+     "form": "nga",
+     "lemma": "nga",
+     "source": "wolff",
+     "entry": "nga",
+     "label": "nga",
+     "sense": "3",
+     "gloss": "between members of a two-headed endocentric construction",
+     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ",
+     "gates": false
+    },
+    {
+     "form": "mga",
+     "lemma": "mga",
+     "source": "wolff",
+     "entry": "manga",
+     "label": "manga",
+     "sense": null,
+     "gloss": "optionally placed preceding a noun or adjective to indicate",
+     "form_note": "Wolff: manga is 'always written mga'",
+     "gates": false
+    },
+    {
+     "form": "adlaw",
+     "lemma": "adlaw",
+     "source": "wolff",
+     "entry": "adlaw",
+     "label": "adlaw",
+     "sense": "2",
+     "gloss": "day"
+    }
+   ]
+  },
+  "curriculum.showOutline": {
+   "text": "Unsay sulod sa {title}",
+   "words": [
+    {
+     "form": "Unsay",
+     "lemma": "unsa",
+     "source": "wolff",
+     "entry": "unsa",
+     "label": "unsa",
+     "sense": "1",
+     "gloss": "what?",
+     "form_note": "unsa + -y, the short form of ang after a vowel (Wolff unsa 1d: '-y ákù? what do I care?')",
+     "gates": false
+    },
+    {
+     "form": "sulod",
+     "lemma": "sulod",
+     "source": "wolff",
+     "entry": "sulud",
+     "label": "sulud",
+     "sense": "1",
+     "gloss": "contents",
+     "form_note": "sulud n 1; the verb senses of the same form are 'go in, into'"
+    },
+    {
+     "form": "sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations",
+     "gates": false
+    }
+   ]
+  },
+  "drillForms.heading": {
+   "text": "Niining bansay",
+   "words": [
+    {
+     "form": "Niining",
+     "lemma": "kini",
+     "source": "wolff",
+     "entry": "kini_1",
+     "label": "kini",
+     "sense": "1",
+     "gloss": "this (near speaker and person spoken to)",
+     "form_note": "niini, the dative of kini ('in this'; Wolff lists niíni as its own headword), + -ng linker"
+    },
+    {
+     "form": "bansay",
+     "lemma": "bansay",
+     "source": "wolff",
+     "entry": "bansay",
+     "label": "bansay",
+     "sense": "2",
+     "gloss": "practice, rehearse",
+     "form_note": "TT's drill is a practice section; Wolff's verb sense 'practice, rehearse'"
+    }
+   ]
+  },
+  "drillForms.stuck": {
+   "text": "Naungot",
+   "words": [
+    {
+     "form": "Naungot",
+     "lemma": "ungot",
+     "source": "wolff",
+     "entry": "úngut",
+     "label": "úngut",
+     "sense": "1",
+     "gloss": "get stuck and not be able to move forward",
+     "form_note": "na-: the realis of a B (potential/stative) verb; the sense's class [APB2S] carries B"
+    }
+   ]
+  },
+  "drillForms.passed": {
+   "text": "Pasado",
+   "words": [
+    {
+     "form": "Pasado",
+     "lemma": "pasado",
+     "source": "wolff",
+     "entry": "pasar_1",
+     "label": "pasádu",
+     "sense": "1",
+     "gloss": "successful in an exam"
+    }
+   ]
   }
  }
 }
