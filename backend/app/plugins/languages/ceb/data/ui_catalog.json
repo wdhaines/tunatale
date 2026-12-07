@@ -2304,7 +2304,7 @@
    "drafted": "opus-2026-12-07"
   },
   "lessonPlayer.role.title": {
-   "text": "Kinsay mosulti sa imong mga linya. Tuplika para sa sunod nga karakter.",
+   "text": "Kinsay mosulti sa imong mga linya. Kablita para sa sunod nga karakter.",
    "words": [
     {
      "form": "Kinsay",
@@ -2368,10 +2368,15 @@
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'lines drawn row'"
     },
     {
-     "form": "Tuplika",
-     "lemma": "tuplik",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "Kablita",
+     "lemma": "kablit",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 997,
+      "headword": "tap",
+      "quote": "kablit"
+     },
+     "form_note": "Cabonce tap: 'touch lightly with the finger, -kablit'"
     },
     {
      "form": "para",
@@ -2876,7 +2881,7 @@
    "drafted": "opus-2026-12-07"
   },
   "lessonPlayer.handsFree.title": {
-   "text": "Patingogon ang liksiyon sunod-sunod nga walay hikap — mga yawing hugpong, natural, klaro, unya Iningles human. Ang ⏮ ⏭ nga buton sa headphone / sakyanan molakang matag tudling ug ang ⏪ ⏩ matag bahin. Ang Subli mopatingog pag-usab niining liksiyona imbes nga mopadayon. Dugaya pagpindot aron mopili sa mga agi.",
+   "text": "Patingogon ang liksiyon sunod-sunod nga walay hikap — mga yawing hugpong, natural, klaro, unya Iningles human. Ang ⏮ ⏭ nga boton sa headphone / sakyanan molakang matag tudling ug ang ⏪ ⏩ matag bahin. Ang Subli mopatingog pag-usab niining liksiyona imbes nga mopadayon. Dugaya pagpindot aron mopili sa mga agi.",
    "words": [
     {
      "form": "Patingogon",
@@ -3020,7 +3025,7 @@
      "disambig_key": "finished, done"
     },
     {
-     "form": "buton",
+     "form": "boton",
      "lemma": "boton",
      "source": "wolff",
      "entry": "butun",
@@ -3570,13 +3575,18 @@
    "drafted": "opus-2026-12-07"
   },
   "transcript.helpInstructions": {
-   "text": "Tuplika o itudlo ang pulong/hugpong aron maablihan ang popover niini — didto ang paggrado ug tanang ubang buhat. Alt+itudlo ang hugpong para sa matag pulong niini. Guyora latas sa mga pulong, o gamita ang Hugpong… sa popover sa pulong, aron makahimo og kard sa hugpong.",
+   "text": "Kablita o itudlo ang pulong/hugpong aron maablihan ang popover niini — didto ang paggrado ug tanang ubang buhat. Alt+itudlo ang hugpong para sa matag pulong niini. Guyora latas sa mga pulong, o gamita ang Hugpong… sa popover sa pulong, aron makahimo og kard sa hugpong.",
    "words": [
     {
-     "form": "Tuplika",
-     "lemma": "tuplik",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "Kablita",
+     "lemma": "kablit",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 997,
+      "headword": "tap",
+      "quote": "kablit"
+     },
+     "form_note": "Cabonce tap: 'touch lightly with the finger, -kablit'"
     },
     {
      "form": "o",
@@ -3855,7 +3865,7 @@
    "drafted": "opus-2026-12-07"
   },
   "transcript.legend.railsLabel": {
-   "text": "Mga riles (sabot / sulti):",
+   "text": "Mga rilis (sabot / sulti):",
    "words": [
     {
      "form": "Mga",
@@ -3869,7 +3879,7 @@
      "gates": false
     },
     {
-     "form": "riles",
+     "form": "rilis",
      "lemma": "rilis",
      "source": "wolff",
      "entry": "rilis_2",
@@ -4334,13 +4344,18 @@
    "drafted": "opus-2026-12-07"
   },
   "transcript.tapLastWord": {
-   "text": "Tuplika ang katapusang pulong sa hugpong.",
+   "text": "Kablita ang katapusang pulong sa hugpong.",
    "words": [
     {
-     "form": "Tuplika",
-     "lemma": "tuplik",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "Kablita",
+     "lemma": "kablit",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 997,
+      "headword": "tap",
+      "quote": "kablit"
+     },
+     "form_note": "Cabonce tap: 'touch lightly with the finger, -kablit'"
     },
     {
      "form": "ang",
@@ -4580,13 +4595,27 @@
    "drafted": "opus-2026-12-07"
   },
   "readerChips.both": {
-   "text": "Pareho",
+   "text": "Ang duha",
    "words": [
     {
-     "form": "Pareho",
-     "lemma": "pariho",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "Ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "duha",
+     "lemma": "duha",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 125,
+      "headword": "both",
+      "quote": "ang duha"
+     }
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -4607,7 +4636,7 @@
    "drafted": "opus-2026-12-07"
   },
   "readerChips.recallHint": {
-   "text": "Hanapon ang mga pulong nga atol na isulti: hinumdomi ang matag usa, unya tuplika aron susihon",
+   "text": "Hanapon ang mga pulong nga atol na isulti: hinumdomi ang matag usa, unya kablita aron susihon",
    "words": [
     {
      "form": "Hanapon",
@@ -4731,10 +4760,15 @@
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'later'"
     },
     {
-     "form": "tuplika",
-     "lemma": "tuplik",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "kablita",
+     "lemma": "kablit",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 997,
+      "headword": "tap",
+      "quote": "kablit"
+     },
+     "form_note": "Cabonce tap: 'touch lightly with the finger, -kablit'"
     },
     {
      "form": "aron",
@@ -5324,7 +5358,7 @@
    "drafted": "opus-2026-12-07"
   },
   "readListenToggle.showPlayerControls": {
-   "text": "Ipakita ang mga kontrol sa player",
+   "text": "Ipakita ang mga igpupugong sa player",
    "words": [
     {
      "form": "Ipakita",
@@ -5358,10 +5392,14 @@
      "gates": false
     },
     {
-     "form": "kontrol",
-     "lemma": "kontrol",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "igpupugong",
+     "lemma": "pugong",
+     "source": "wolff",
+     "entry": "pugung",
+     "label": "pugung",
+     "sense": "1",
+     "gloss": "hold or keep in place",
+     "form_note": "igpu- instrument; Cabonce p. 221 control (device that controls a machine): 'igpupugong'"
     },
     {
      "form": "sa",
@@ -5384,7 +5422,7 @@
    "drafted": "opus-2026-12-07"
   },
   "readListenToggle.hidePlayerControls": {
-   "text": "Itago ang mga kontrol sa player",
+   "text": "Itago ang mga igpupugong sa player",
    "words": [
     {
      "form": "Itago",
@@ -5418,10 +5456,14 @@
      "gates": false
     },
     {
-     "form": "kontrol",
-     "lemma": "kontrol",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "igpupugong",
+     "lemma": "pugong",
+     "source": "wolff",
+     "entry": "pugung",
+     "label": "pugung",
+     "sense": "1",
+     "gloss": "hold or keep in place",
+     "form_note": "igpu- instrument; Cabonce p. 221 control (device that controls a machine): 'igpupugong'"
     },
     {
      "form": "sa",
@@ -5444,7 +5486,7 @@
    "drafted": "opus-2026-12-07"
   },
   "readListenToggle.showControls": {
-   "text": "Ipakita ang mga kontrol",
+   "text": "Ipakita ang mga igpupugong",
    "words": [
     {
      "form": "Ipakita",
@@ -5478,16 +5520,20 @@
      "gates": false
     },
     {
-     "form": "kontrol",
-     "lemma": "kontrol",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "igpupugong",
+     "lemma": "pugong",
+     "source": "wolff",
+     "entry": "pugung",
+     "label": "pugung",
+     "sense": "1",
+     "gloss": "hold or keep in place",
+     "form_note": "igpu- instrument; Cabonce p. 221 control (device that controls a machine): 'igpupugong'"
     }
    ],
    "drafted": "opus-2026-12-07"
   },
   "readListenToggle.hideControls": {
-   "text": "Itago ang mga kontrol",
+   "text": "Itago ang mga igpupugong",
    "words": [
     {
      "form": "Itago",
@@ -5521,10 +5567,14 @@
      "gates": false
     },
     {
-     "form": "kontrol",
-     "lemma": "kontrol",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "igpupugong",
+     "lemma": "pugong",
+     "source": "wolff",
+     "entry": "pugung",
+     "label": "pugung",
+     "sense": "1",
+     "gloss": "hold or keep in place",
+     "form_note": "igpu- instrument; Cabonce p. 221 control (device that controls a machine): 'igpupugong'"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -5693,7 +5743,7 @@
    "drafted": "opus-2026-12-07"
   },
   "wordSpan.hiddenWord": {
-   "text": "Tinagong pulong, atol na isulti — tuplika aron ipakita",
+   "text": "Tinagong pulong, atol na isulti — kablita aron ipakita",
    "words": [
     {
      "form": "Tinagong",
@@ -5745,10 +5795,15 @@
      "form_note": "an inflected form of the word an earlier pass cited; the inflection is Opus-drafted"
     },
     {
-     "form": "tuplika",
-     "lemma": "tuplik",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "kablita",
+     "lemma": "kablit",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 997,
+      "headword": "tap",
+      "quote": "kablit"
+     },
+     "form_note": "Cabonce tap: 'touch lightly with the finger, -kablit'"
     },
     {
      "form": "aron",
@@ -6726,7 +6781,7 @@
    "drafted": "opus-2026-12-07"
   },
   "soundsWrong.introVoice": {
-   "text": "Ang tingog sa app ang naghimo niining kuha. Tuplika ang imong nadungog nga sayop, dili kinahanglan tanan.",
+   "text": "Ang tingog sa app ang naghimo niining kuha. Kablita ang imong nadungog nga sayop, dili kinahanglan tanan.",
    "words": [
     {
      "form": "Ang",
@@ -6796,10 +6851,15 @@
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'get, take'"
     },
     {
-     "form": "Tuplika",
-     "lemma": "tuplik",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "Kablita",
+     "lemma": "kablit",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 997,
+      "headword": "tap",
+      "quote": "kablit"
+     },
+     "form_note": "Cabonce tap: 'touch lightly with the finger, -kablit'"
     },
     {
      "form": "imong",
@@ -7038,13 +7098,18 @@
    "drafted": "opus-2026-12-07"
   },
   "soundsWrong.lettersLabel": {
-   "text": "Tuplika ang sayop nga tingog",
+   "text": "Kablita ang sayop nga tingog",
    "words": [
     {
-     "form": "Tuplika",
-     "lemma": "tuplik",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "Kablita",
+     "lemma": "kablit",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 997,
+      "headword": "tap",
+      "quote": "kablit"
+     },
+     "form_note": "Cabonce tap: 'touch lightly with the finger, -kablit'"
     },
     {
      "form": "ang",
@@ -9098,15 +9163,8 @@
    "drafted": "opus-2026-12-07"
   },
   "uiPreview.banner": {
-   "text": "Preview: tanang label sa {language}",
+   "text": "Tan-aw daan: tanang labil sa {language}",
    "words": [
-    {
-     "form": "Preview",
-     "lemma": "preview",
-     "source": "draft",
-     "lemma_from": "surface",
-     "gates": false
-    },
     {
      "form": "tanang",
      "lemma": "tanan",
@@ -9118,7 +9176,7 @@
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'all'"
     },
     {
-     "form": "label",
+     "form": "labil",
      "lemma": "labil",
      "source": "wolff",
      "entry": "lábil",
@@ -9135,6 +9193,26 @@
      "sense": null,
      "gloss": "indicating grammatical relations",
      "gates": false
+    },
+    {
+     "form": "Tan-aw",
+     "lemma": "tan-aw",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 763,
+      "headword": "preview",
+      "quote": "tan'aw daan"
+     }
+    },
+    {
+     "form": "daan",
+     "lemma": "daan",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 763,
+      "headword": "preview",
+      "quote": "tan'aw daan"
+     }
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -10433,17 +10511,17 @@
    "drafted": "opus-2026-12-07"
   },
   "settings.appearance": {
-   "text": "Panagway",
+   "text": "Dagway",
    "words": [
     {
-     "form": "Panagway",
-     "lemma": "panagway",
-     "source": "cabonce",
-     "ref": {
-      "pdf_page": 63,
-      "headword": "appearance",
-      "quote": "panagway"
-     }
+     "form": "Dagway",
+     "lemma": "dagway",
+     "source": "wolff",
+     "entry": "dagway",
+     "label": "dagway",
+     "sense": "2",
+     "gloss": "appearance, looks",
+     "form_note": "Cabonce p. 63 appearance (outward look): 'dagway' first"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -10877,7 +10955,7 @@
    "drafted": "opus-2026-12-07"
   },
   "settings.mediaTraceHeading": {
-   "text": "Log sa media nga buton",
+   "text": "Log sa media nga boton",
    "words": [
     {
      "form": "Log",
@@ -10915,7 +10993,7 @@
      "gates": false
     },
     {
-     "form": "buton",
+     "form": "boton",
      "lemma": "boton",
      "source": "wolff",
      "entry": "butun",
@@ -10928,8 +11006,8 @@
   },
   "settings.mediaTraceCount": {
    "text": {
-    "one": "{count} ka entry ang na-rekord.",
-    "other": "{count} ka entry ang na-rekord."
+    "one": "{count} ka tala ang na-rekord.",
+    "other": "{count} ka tala ang na-rekord."
    },
    "words": [
     {
@@ -10943,11 +11021,14 @@
      "gates": false
     },
     {
-     "form": "entry",
-     "lemma": "entry",
-     "source": "draft",
-     "lemma_from": "surface",
-     "gates": false
+     "form": "tala",
+     "lemma": "tala",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 346,
+      "headword": "entry",
+      "quote": "tala"
+     }
     },
     {
      "form": "ang",
@@ -12003,7 +12084,7 @@
    "drafted": "opus-2026-12-07"
   },
   "home.writeByHand": {
-   "text": "Isulat hinoon sa kamot",
+   "text": "Isulat hinuon sa kamot",
    "words": [
     {
      "form": "Isulat",
@@ -12016,7 +12097,7 @@
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'write'"
     },
     {
-     "form": "hinoon",
+     "form": "hinuon",
      "lemma": "hinuon",
      "source": "wolff",
      "entry": "hinúun",
@@ -15492,13 +15573,18 @@
    "drafted": "opus-2026-12-07"
   },
   "gradePage.rangeLabel": {
-   "text": "Sakup sa atol",
+   "text": "Sangkad sa atol",
    "words": [
     {
-     "form": "Sakup",
-     "lemma": "sakup",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "Sangkad",
+     "lemma": "sangkad",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 783,
+      "headword": "purview",
+      "quote": "sangkad"
+     },
+     "form_note": "Cabonce purview (scope; extent); range itself prints 'sangkap'"
     },
     {
      "form": "sa",
@@ -15703,7 +15789,7 @@
    "drafted": "opus-2026-12-07"
   },
   "gradePage.empty": {
-   "text": "Walay atol na niining sakup.",
+   "text": "Walay atol na niining sangkad.",
    "words": [
     {
      "form": "Walay",
@@ -15746,16 +15832,21 @@
      "form_note": "niini, the dative of kini ('in this'; Wolff lists niíni as its own headword), + -ng linker"
     },
     {
-     "form": "sakup",
-     "lemma": "sakup",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "sangkad",
+     "lemma": "sangkad",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 783,
+      "headword": "purview",
+      "quote": "sangkad"
+     },
+     "form_note": "Cabonce purview (scope; extent); range itself prints 'sangkap'"
     }
    ],
    "drafted": "opus-2026-12-07"
   },
   "gradePage.later": {
-   "text": "{count} pa ang atol unya. Lapdi ang sakup aron makita kini.",
+   "text": "{count} pa ang atol unya. Lapdi ang sangkad aron makita kini.",
    "words": [
     {
      "form": "pa",
@@ -15809,10 +15900,15 @@
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'wide'"
     },
     {
-     "form": "sakup",
-     "lemma": "sakup",
-     "source": "draft",
-     "lemma_from": "surface"
+     "form": "sangkad",
+     "lemma": "sangkad",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 783,
+      "headword": "purview",
+      "quote": "sangkad"
+     },
+     "form_note": "Cabonce purview (scope; extent); range itself prints 'sangkap'"
     },
     {
      "form": "aron",
@@ -16762,13 +16858,18 @@
    "drafted": "opus-2026-12-07"
   },
   "gradePage.sentencesHint": {
-   "text": "Tuplika ang pulong aron himoon kining blangko. Tuplika ang blangko aron tangtangon.",
+   "text": "Kablita ang pulong aron himoon kining blangko. Kablita ang blangko aron tangtangon.",
    "words": [
     {
-     "form": "Tuplika",
-     "lemma": "tuplik",
-     "source": "draft",
-     "lemma_from": "root"
+     "form": "Kablita",
+     "lemma": "kablit",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 997,
+      "headword": "tap",
+      "quote": "kablit"
+     },
+     "form_note": "Cabonce tap: 'touch lightly with the finger, -kablit'"
     },
     {
      "form": "ang",

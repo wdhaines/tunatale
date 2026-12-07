@@ -186,11 +186,13 @@ class TestCitations:
         2026-12-07, add_pass4.py in the tools folder) adds 23 short daily-screen labels: 100 keys, 180 words.
         The fifth (owner 2026-12-07, "everything into Cebuano") drafts 359 of the other 364 (four read the same as English; one is a counter),
         flagged `drafted`: 459 keys, 1564 words; a drafted word Wolff backs is cited, the rest are source "draft".
+        The seventh (tunatale-xqqz.10, add_pass7.py) rewords to the sources' words; Ang duha and Tan-aw daan
+        are two words each where Pareho and Preview were one: 1566 words.
         """
         cat = _load("ceb")
         assert cat["locale"] == "ceb"
         assert len(cat["messages"]) == 459
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1564
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1566
         assert sum(bool(e.get("drafted")) for e in cat["messages"].values()) == 359
 
     def test_the_norwegian_catalog_is_the_reviewed_draft(self):
@@ -308,9 +310,6 @@ def _strip(s: str) -> str:
     return "".join(c for c in s if not unicodedata.combining(c))
 
 
-# Gates no card has yet: each waits on a ui_cards.tsv row, which mints a card in the owner's deck, so
-# the row is the owner's call (tunatale-xqqz.10). A sense gate is (lemma, disambig_key); usab|change
-# is Edit (Usba), beside the deck's usab 'again'.
 def key_errors(catalog: dict) -> list[str]:
     """C8: a cited word that gates names a card TT knows, so its label can switch at all.
 

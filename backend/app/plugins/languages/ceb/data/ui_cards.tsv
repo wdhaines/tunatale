@@ -15,6 +15,9 @@
 # rows, by corpus frequency, every 3-row day alternating categories. Backs: short English for Wolff's sense.
 # Pass 6 (owner 12-07): kurikulum, usab|change and pahiangay, the three Cabonce/Wolff-cited words left with
 # no card. usab fills pass 5's short last day; the other two make one more. nabigasyon gets no card (aria-only, gates: false).
+# Pass 7 (owner 12-07, "add all 26"): the sourced words the labels gate on that had no card after the
+# rewording (card check on a scratch copy of the live deck; patingog and laktaw stay out, as above). By
+# corpus frequency (hb spellings count 0), each in the first place that leaves every day's serve order mixed.
 text	disambig_key	english	category	planned
 usab		again	adv	new
 human	finished, done	finished, done	adj	new
@@ -120,3 +123,29 @@ tsart		chart	noun	new
 usab	change	change	verb	new
 kurikulum		curriculum	noun	new
 pahiangay		adapt	verb	new
+aron		in order to	adv	new
+labi		more, most	adv	new
+tala		entry, item	noun	new
+hinuon		instead, rather	adv	new
+pugong		hold back, control	verb	new
+dautan		bad	adj	new
+laraw		plan	noun	new
+rekomendar		recommend	verb	new
+dagway		appearance, looks	noun	new
+karga		load	verb	new
+mura		it seems	adv	new
+pabilin		remain, stay	verb	new
+pananglit		for example	adv	new
+sesyon		session	noun	new
+abante		forward	adv	new
+pinulongan		language	noun	new
+badyet		budget	noun	new
+kablit		tap, touch lightly	verb	new
+karakter		character (in a story)	noun	new
+teksto		text	noun	new
+tipig		save, store	verb	new
+sangkad		range, extent	noun	new
+boton		button	noun	new
+paila		introduce, make known	verb	new
+labil		label	noun	new
+rilis		rails, tracks	noun	new
