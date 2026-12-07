@@ -13,6 +13,8 @@
 # Pass 5 (owner 12-07, "add the 87 Wolff-cited words"): the Wolff-cited words the drafted labels gate on
 # that had no card: 87 measured, 24 already listed above and patingog left out (no card, as above), so 62
 # rows, by corpus frequency, every 3-row day alternating categories. Backs: short English for Wolff's sense.
+# Pass 6 (owner 12-07): kurikulum, usab|change and pahiangay, the three Cabonce/Wolff-cited words left with
+# no card. usab fills pass 5's short last day; the other two make one more. nabigasyon gets no card (aria-only, gates: false).
 text	disambig_key	english	category	planned
 usab		again	adv	new
 human	finished, done	finished, done	adj	new
@@ -115,3 +117,6 @@ literal		literal	adj	new
 letra		letter (of the alphabet)	noun	new
 tinago		hidden	adj	new
 tsart		chart	noun	new
+usab	change	change	verb	new
+kurikulum		curriculum	noun	new
+pahiangay		adapt	verb	new

@@ -311,9 +311,6 @@ def _strip(s: str) -> str:
 # Gates no card has yet: each waits on a ui_cards.tsv row, which mints a card in the owner's deck, so
 # the row is the owner's call (tunatale-xqqz.10). A sense gate is (lemma, disambig_key); usab|change
 # is Edit (Usba), beside the deck's usab 'again'.
-KEYS_AWAITING_A_ROW = {("kurikulum", ""), ("nabigasyon", ""), ("pahiangay", ""), ("usab", "change")}
-
-
 def key_errors(catalog: dict) -> list[str]:
     """C8: a cited word that gates names a card TT knows, so its label can switch at all.
 
@@ -325,8 +322,6 @@ def key_errors(catalog: dict) -> list[str]:
             if word.get("source") == "draft" or word.get("gates") is False:
                 continue
             gate = (word["lemma"].lower(), word.get("disambig_key", ""))
-            if gate in KEYS_AWAITING_A_ROW:
-                continue
             if gate[1] and gate not in _UI_ROWS:
                 errors.append(f"C8 {key}: sense card {gate[0]}|{gate[1]} has no ui_cards row")
             elif not gate[1] and gate[0] not in _KNOWN:
@@ -341,10 +336,6 @@ _KNOWN = _known_keys()
 class TestKnownKeys:
     def test_every_gating_lemma_is_a_known_key(self):
         assert key_errors(_load("ceb")) == []
-
-    def test_the_awaiting_rows_are_still_awaiting(self):
-        """An allowlisted gate that gains a row or a table entry comes off the list."""
-        assert [g for g in KEYS_AWAITING_A_ROW if g in _UI_ROWS or (not g[1] and g[0] in _KNOWN)] == []
 
     def test_the_header_row_is_no_key(self):
         assert ("text", "disambig_key") not in _UI_ROWS
