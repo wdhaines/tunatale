@@ -43,7 +43,7 @@ function controller(current: Cue | null = null): PlaybackController {
   return {
     currentCue: current,
     playRef: vi.fn(),
-    seekToCue: vi.fn(),
+    playCue: vi.fn(),
   } as unknown as PlaybackController;
 }
 
@@ -67,18 +67,33 @@ describe("ReadDrillSteps", () => {
     expect(queryByRole("button", { name: "Play the model sentence" })).toBeNull();
   });
 
-  it("plays a step from its prompt by ref, and seeks to a cue that has none", async () => {
+  it("plays each line from its own cue: the model, not the instruction that shares its ref", async () => {
     const ctrl = controller();
     const { getAllByRole, getByRole } = render(ReadDrillSteps, {
       props: { drill, controller: ctrl },
     });
     const [first, second] = getAllByRole("button", { name: "Play this step" });
     await fireEvent.click(first);
-    expect(ctrl.playRef).toHaveBeenCalledWith({ kind: "drill", target_index: 1 });
+    expect(ctrl.playCue).toHaveBeenLastCalledWith("affix_drill", p1);
     await fireEvent.click(second);
-    expect(ctrl.seekToCue).toHaveBeenCalledWith(p2);
+    expect(ctrl.playCue).toHaveBeenLastCalledWith("affix_drill", p2);
     await fireEvent.click(getByRole("button", { name: "Play the model sentence" }));
-    expect(ctrl.playRef).toHaveBeenCalledWith({ kind: "drill", target_index: 0 });
+    expect(ctrl.playCue).toHaveBeenLastCalledWith("affix_drill", model);
+    expect(ctrl.playRef).not.toHaveBeenCalled();
+  });
+
+  it("forgets the answers shown once another lesson's drill is drawn in the same place", async () => {
+    const view = render(ReadDrillSteps, { props: { drill, controller: null } });
+    await fireEvent.click(view.getByRole("button", { name: "Show the answer" }));
+    expect(view.queryByRole("button", { name: "Show the answer" })).toBeNull();
+    // The pager reuses the component: the next practice lesson's drill, same cue indices.
+    const next = { ...drill, steps: [...drill.steps] };
+    await view.rerender({ drill: next, controller: null });
+    expect(view.getByRole("button", { name: "Show the answer" })).toBeTruthy();
+    // ...while the same drill drawn again keeps what was shown on it.
+    await fireEvent.click(view.getByRole("button", { name: "Show the answer" }));
+    await view.rerender({ drill: next, controller: null });
+    expect(view.queryByRole("button", { name: "Show the answer" })).toBeNull();
   });
 
   it("blurs each answer while captions are blurred, until it is tapped", async () => {

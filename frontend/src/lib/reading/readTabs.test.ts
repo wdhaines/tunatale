@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Cue, LessonAudio, ReadableLesson } from "#lib/api.js";
 import type { PlaybackController } from "#lib/playback/playbackController.svelte.js";
-import { lessonDrills, readTabs, seekForTab, tabOrOutline } from "./readTabs.js";
+import { lessonDrills, readTabs, seekForTab, tabForTrack, tabOrOutline } from "./readTabs.js";
 
 // The Read side's tab bar (tunatale-cs3p slice 3, the owner's Option A of
 // 2026-11-24): Outline, then one tab per part of the lesson (Grade is the button under the player, owner 2026-12-07). A practice
@@ -261,5 +261,37 @@ describe("take-a-role leaves Read as it was (tunatale-h0q3.88, F6)", () => {
     expect(lessonDrills({ ...audio, sections: [...audio.sections, roleTrack] })).toEqual(
       lessonDrills(audio),
     );
+  });
+});
+
+describe("tabForTrack: the tab for the part the player moved to (tunatale-fyhu item 2)", () => {
+  const tabs = readTabs({ ...story, drill: { roots: [] } } as unknown as ReadableLesson, []);
+  const [outline, kp, dialogue, drill] = tabs;
+
+  it("is the part's own tab for its recording, any dialogue variant included", () => {
+    expect(tabForTrack(tabs, dialogue, "key_phrases")).toBe(kp);
+    expect(tabForTrack(tabs, kp, "slow_translated")).toBe(dialogue);
+    expect(tabForTrack(tabs, kp, "affix_drill")).toBe(drill);
+  });
+
+  it("keeps the tab already showing that part, and a drill tab on the drill recording", () => {
+    expect(tabForTrack(tabs, kp, "key_phrases")).toBe(kp);
+    const audio = practiceAudio();
+    const drillTabs = readTabs(practice, lessonDrills(audio));
+    expect(tabForTrack(drillTabs, drillTabs[2], "affix_drill")).toBe(drillTabs[2]);
+  });
+
+  it("goes to a practice lesson's first drill from another part", () => {
+    const audio = practiceAudio();
+    const drillTabs = readTabs(practice, lessonDrills(audio));
+    const fake = { id: "dialogue", kind: "dialogue", label: "Dialogue" } as const;
+    expect(tabForTrack(drillTabs, fake, "affix_drill")).toBe(drillTabs[1]);
+  });
+
+  it("leaves Outline, a recording no tab shows, and no recording at all alone", () => {
+    expect(tabForTrack(tabs, outline, "key_phrases")).toBe(outline);
+    expect(tabForTrack(tabs, dialogue, "take_role")).toBe(dialogue);
+    expect(tabForTrack(tabs, dialogue, null)).toBe(dialogue);
+    expect(tabForTrack(readTabs(story, []), dialogue, "affix_drill")).toBe(dialogue);
   });
 });

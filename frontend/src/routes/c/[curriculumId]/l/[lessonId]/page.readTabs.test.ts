@@ -9,7 +9,7 @@
  * Unlike the older page tests, this file does NOT call openLessonsOnDialogue:
  * the first-open rule is what it tests.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, waitFor } from "@testing-library/svelte";
 
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
@@ -327,5 +327,67 @@ describe("Read drops the player's own Key Phrases / Dialogue row; Listen keeps i
     await fireEvent.click(getByRole("tab", { name: "Dialogue" }));
     await fireEvent.click(getByRole("button", { name: "Listen" }));
     expect(container.querySelector(".phase-row")).toBeTruthy();
+  });
+});
+
+// tunatale-fyhu item 2: the tab is remembered per lesson, the recording is one
+// global choice, so a reopened tab showed one part while ▶ played another.
+describe("the tab shown and the part playing agree", () => {
+  // The controller's element is not in the document: read the src it was given.
+  const proto = window.HTMLMediaElement.prototype;
+  const desc = Object.getOwnPropertyDescriptor(proto, "src")!;
+  afterEach(() => vi.restoreAllMocks());
+  function srcs() {
+    const set = vi.fn();
+    vi.spyOn(proto, "src", "set").mockImplementation(function (this: HTMLMediaElement, v: string) {
+      set(v);
+      desc.set!.call(this, v);
+    });
+    return () => set.mock.calls.at(-1)?.[0] as string | undefined;
+  }
+
+  it("reopens on Key phrases playing the key phrases, though the player's choice is the dialogue", () => {
+    const last = srcs();
+    lessonSidePref.set("l1", { mode: "read", tab: "key_phrases" });
+    renderLesson(lesson, storyAudio);
+    expect(last()).toBe("/api/audio/k");
+  });
+
+  it("leaves the player's choice alone on Outline", () => {
+    const last = srcs();
+    renderLesson(lesson, storyAudio);
+    expect(last()).toBe("/api/audio/d");
+  });
+
+  it("moves the tab to the part Section ▶ moved the player to", async () => {
+    lessonSidePref.set("l1", { mode: "read", tab: "key_phrases" });
+    const { getByRole } = renderLesson(lesson, storyAudio);
+    await fireEvent.click(getByRole("button", { name: "Next section" }));
+    await waitFor(() =>
+      expect(getByRole("tab", { name: "Dialogue" }).getAttribute("aria-selected")).toBe("true"),
+    );
+  });
+
+  it("stays on Outline when Section ▶ moves the player, Outline being no part", async () => {
+    const { getByRole } = renderLesson(lesson, storyAudio);
+    lessonSidePref.set("l1", { mode: "read", tab: "outline" });
+    await fireEvent.click(getByRole("button", { name: "Next section" }));
+    expect(getByRole("tab", { name: "Outline" }).getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+describe("the English and Recall chips show only on a tab with text to act on (item 5)", () => {
+  it("are on Key phrases and Dialogue, not on Outline or a drill", async () => {
+    const story = renderLesson(lesson, storyAudio);
+    expect(story.container.querySelector(".reader-chips")).toBeNull();
+    await fireEvent.click(story.getByRole("tab", { name: "Key phrases" }));
+    expect(story.container.querySelector(".reader-chips")).toBeTruthy();
+    await fireEvent.click(story.getByRole("tab", { name: "Dialogue" }));
+    expect(story.container.querySelector(".reader-chips")).toBeTruthy();
+    story.unmount();
+
+    const drills = renderLesson(practice, practiceAudio, null);
+    await fireEvent.click(drills.getByRole("tab", { name: "Drill 1" }));
+    expect(drills.container.querySelector(".reader-chips")).toBeNull();
   });
 });

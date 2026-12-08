@@ -18,12 +18,16 @@
 
 	let { drill, controller }: Props = $props();
 
-	let revealed: Set<number> = $state(new Set());
+	// The answers shown, for the drill they were shown on. The lesson pager
+	// reuses this component, and cue indices restart in every lesson, so a bare
+	// set of indices showed practice 1's answers on practice 2 (tunatale-fyhu).
+	let revealed = $state.raw<{ drill: StoryDrill; shown: Set<number> } | null>(null);
+	const shown = $derived(revealed?.drill === drill ? revealed.shown : new Set<number>());
 
-	// Its ▶ buttons are drawn only with a player.
+	// Its ▶ buttons are drawn only with a player. By the cue itself, not its ref:
+	// the instruction and the model share one, and playRef lands on the first.
 	function play(cue: Cue) {
-		if (cue.ref?.target_index != null) controller!.playRef(cue.ref);
-		else controller!.seekToCue(cue);
+		controller!.playCue('affix_drill', cue);
 	}
 
 	// The step playing now, by its prompt's ref: a prompt and its answer share one.
@@ -44,7 +48,7 @@
 {/if}
 <ol class="steps">
 	{#each drill.steps as step (step.prompt.index)}
-		{@const hidden = captionBlurPref.enabled && !revealed.has(step.prompt.index)}
+		{@const hidden = captionBlurPref.enabled && !shown.has(step.prompt.index)}
 		<li class:current={playing !== null && step.prompt.ref?.target_index === playing}>
 			<span class="cue">{shownText(step.prompt)}</span>
 			{#if controller}
@@ -56,7 +60,7 @@
 						type="button"
 						class="answer blurred"
 						aria-label={t('readDrill.reveal')}
-						onclick={() => (revealed = new Set([...revealed, step.prompt.index]))}
+						onclick={() => (revealed = { drill, shown: new Set([...shown, step.prompt.index]) })}
 					>{shownText(step.answer)}</button>
 				{:else}
 					<span class="answer ceb">{shownText(step.answer)}</span>

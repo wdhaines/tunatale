@@ -115,6 +115,12 @@ export interface PlaybackController {
   setRoleTrack(role: string | null, englishCue: boolean): void;
   findPlayableCue(ref: CueRef): Cue | null;
   playRef(ref: CueRef): void;
+  /**
+   * Play exactly this cue of a section's recording, switching to it if another
+   * is playing. Unlike playRef, which lands on the FIRST cue carrying a ref: a
+   * story drill's instruction and model share one (tunatale-fyhu).
+   */
+  playCue(sectionType: string, cue: Cue): void;
   setRate(rate: number): void;
   setEnunciationRate(rate: number): void;
   setHandsFree(v: boolean): void;
@@ -306,6 +312,12 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   let swapping = false;
   let pendingSeek: number | null = null;
   let wasPlayingBeforeSwap = false;
+  // A seek the user asked for before the recording's metadata arrived (a Read
+  // tab tapped while it loads). The element takes the seek, but loadedmetadata
+  // then applies the saved place or the swap's own seek over it, so it is kept
+  // here and wins there (tunatale-fyhu item 4). A track change drops it.
+  let metadataReady = false;
+  let userSeek: number | null = null;
 
   let currentCue = $derived.by(() => {
     if (!activeCues || activeCues.length === 0) return null;
@@ -455,6 +467,15 @@ export function createPlaybackController(deps: Deps): PlaybackController {
         if (pendingSeek !== null) pendingSeek = pendingResume;
       }
       pendingResume = null;
+    }
+    metadataReady = true;
+    if (userSeek !== null) {
+      if (pendingSeek !== null) pendingSeek = userSeek;
+      else {
+        doSeek(userSeek);
+        currentTime = userSeek;
+      }
+      userSeek = null;
     }
     if (pendingSeek !== null) {
       doSeek(pendingSeek);
@@ -892,6 +913,8 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     // Swap the audio source.
     audioEl.src = sectionUrlFn(section.audio_id);
     activeAudioId = section.audio_id;
+    metadataReady = false;
+    userSeek = null;
 
     // Swap the active cue list + rebuild derived state.
     const newCues = section.cues ?? null;
@@ -987,6 +1010,20 @@ export function createPlaybackController(deps: Deps): PlaybackController {
       selectTrack(canonicalSection(ref), ref);
       wasPlayingBeforeSwap = true;
     }
+  }
+
+  function playCue(sectionType: string, cue: Cue): void {
+    if (activeSectionType !== sectionType) {
+      selectTrack(sectionType, cue.ref);
+      wasPlayingBeforeSwap = true;
+    } else cancelRepeatLatch("playCue");
+    userSeekTo(cue.start_ms / 1000);
+    if (metadataReady) startPlay("jump");
+  }
+
+  function userSeekTo(time: number): void {
+    doSeek(time);
+    userSeek = metadataReady ? null : time;
   }
 
   // --- Repeat ---
@@ -1167,10 +1204,10 @@ export function createPlaybackController(deps: Deps): PlaybackController {
       doSeek(audioEl.currentTime + delta);
     },
     seekTo(time: number) {
-      doSeek(time);
+      userSeekTo(time);
     },
     seekToCue(cue: Cue) {
-      doSeek(cue.start_ms / 1000);
+      userSeekTo(cue.start_ms / 1000);
     },
     nextSection,
     prevSection,
@@ -1183,6 +1220,7 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     selectTrack,
     findPlayableCue,
     playRef,
+    playCue,
     setRate(newRate: number) {
       audioEl.playbackRate = newRate;
       rate = newRate;
