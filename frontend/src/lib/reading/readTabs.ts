@@ -91,6 +91,12 @@ export function seekForTab(
   tab: ReadTab,
   ctrl: PlaybackController | null,
   audio: LessonAudio | null,
+  /**
+   * The lesson is just opening on this tab: the player is pointed at the
+   * part's recording, but a drill tab on the drill recording keeps its playhead,
+   * which is the lesson's saved place (review of PR #528, F1).
+   */
+  opening = false,
 ): void {
   if (!ctrl || !audio || !trackMode(audio)) return;
   const active = ctrl.activeSectionType;
@@ -105,8 +111,8 @@ export function seekForTab(
       if (active !== "affix_drill") ctrl.selectTrack("affix_drill");
       break;
     case "story_drill":
-      if (active === "affix_drill") ctrl.seekToCue(tab.drill!.opener);
-      else ctrl.selectTrack("affix_drill", tab.drill!.opener.ref);
+      if (active !== "affix_drill") ctrl.selectTrack("affix_drill", tab.drill!.opener.ref);
+      else if (!opening) ctrl.seekToCue(tab.drill!.opener);
       break;
   }
 }

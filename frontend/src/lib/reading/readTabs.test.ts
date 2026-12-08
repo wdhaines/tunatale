@@ -178,6 +178,15 @@ describe("seekForTab", () => {
     expect(ctrl.selectTrack).not.toHaveBeenCalled();
   });
 
+  it("leaves the playhead alone when a lesson opens on a drill tab, the drill recording already playing", () => {
+    const audio = practiceAudio();
+    const tabs = readTabs(practice, lessonDrills(audio));
+    const ctrl = fakeController("affix_drill");
+    seekForTab(tabs[2], ctrl, audio, true);
+    expect(ctrl.seekToCue).not.toHaveBeenCalled();
+    expect(ctrl.selectTrack).not.toHaveBeenCalled();
+  });
+
   it("switches to the drill recording at the opener from another track", () => {
     const audio = practiceAudio();
     const tabs = readTabs(practice, lessonDrills(audio));

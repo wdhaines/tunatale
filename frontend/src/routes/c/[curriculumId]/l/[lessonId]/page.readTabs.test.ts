@@ -30,6 +30,7 @@ import { captionBlurPref } from "#lib/stores/captionBlurPref.svelte.js";
 import { handsFreePref } from "#lib/stores/handsFreePref.svelte.js";
 import { lessonModePref } from "#lib/stores/lessonModePref.svelte.js";
 import { lessonSidePref } from "#lib/stores/lessonSidePref.svelte.js";
+import { playerCollapsedPref } from "#lib/stores/playerCollapsedPref.svelte.js";
 import { listenedStore } from "#lib/stores/listened.svelte.js";
 import { syncStore } from "#lib/stores/sync.svelte.js";
 import Page from "./+page.svelte";
@@ -389,5 +390,102 @@ describe("the English and Recall chips show only on a tab with text to act on (i
     const drills = renderLesson(practice, practiceAudio, null);
     await fireEvent.click(drills.getByRole("tab", { name: "Drill 1" }));
     expect(drills.container.querySelector(".reader-chips")).toBeNull();
+  });
+});
+
+// Review of PR #528 (findings-review-2026-12-07-pr528.md): the reviewer's probes, kept as rows.
+describe("review of PR #528", () => {
+  const proto = window.HTMLMediaElement.prototype;
+  const srcDesc = Object.getOwnPropertyDescriptor(proto, "src")!;
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    playerCollapsedPref.set(false);
+  });
+
+  // The controller's element: a duration, and every currentTime write recorded.
+  function instrument() {
+    const els: HTMLMediaElement[] = [];
+    vi.spyOn(proto, "src", "set").mockImplementation(function (this: HTMLMediaElement, v: string) {
+      if (!els.includes(this)) els.push(this);
+      srcDesc.set!.call(this, v);
+    });
+    vi.spyOn(proto, "duration", "get").mockReturnValue(60);
+    let cur = 0;
+    vi.spyOn(proto, "currentTime", "get").mockImplementation(() => cur);
+    vi.spyOn(proto, "currentTime", "set").mockImplementation((v: number) => void (cur = v));
+    return { load: () => els.at(-1)!.dispatchEvent(new Event("loadedmetadata")), now: () => cur };
+  }
+
+  function spyScroll() {
+    const calls: string[] = [];
+    (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView = vi.fn(function (
+      this: HTMLElement,
+    ) {
+      calls.push(this.textContent ?? "");
+    });
+    return calls;
+  }
+
+  describe("F1: reopening a practice lesson on a drill tab keeps the saved place in it", () => {
+    // Drill 2 (cues 7..10) runs 14 s to 21.5 s; the saved place, 18 s, is its first prompt.
+    const resume = JSON.stringify({ section: "affix_drill", position: 18 });
+    for (const tab of ["outline", "drill-2"]) {
+      it(`on ${tab}`, async () => {
+        localStorage.setItem("tt-resume-l01p1", resume);
+        lessonSidePref.set("l01p1", { mode: "read", tab });
+        const m = instrument();
+        renderLesson(practice, practiceAudio, null);
+        await Promise.resolve();
+        m.load();
+        expect(m.now()).toBe(18);
+      });
+    }
+  });
+
+  describe("F3: the active tab is scrolled into view whenever it changes", () => {
+    it("on mount, after Section ▶ moves it, and after a tap", async () => {
+      const calls = spyScroll();
+      lessonSidePref.set("l1", { mode: "read", tab: "key_phrases" });
+      const { getByRole } = renderLesson(lesson, storyAudio);
+      expect(calls).toContain("Key phrases");
+      await fireEvent.click(getByRole("button", { name: "Next section" }));
+      await waitFor(() => expect(calls).toContain("Dialogue"));
+      await fireEvent.click(getByRole("tab", { name: "Outline" }));
+      await waitFor(() => expect(calls).toContain("Outline"));
+    });
+
+    it("on arriving at the next lesson in the same page, on its remembered tab", async () => {
+      const calls = spyScroll();
+      lessonSidePref.set("l01p1", { mode: "read", tab: "drill-2" });
+      const v = renderLesson(lesson, storyAudio);
+      await v.rerender({
+        data: {
+          curriculum,
+          lesson: practice,
+          audio: practiceAudio as unknown as LessonAudio,
+          transcript: null,
+        },
+      });
+      await waitFor(() =>
+        expect(v.getByRole("tab", { name: "Drill 2" }).getAttribute("aria-selected")).toBe("true"),
+      );
+      await waitFor(() => expect(calls).toContain("Drill 2"));
+    });
+  });
+
+  describe("F4: with the player collapsed, the inline Recall chip follows the chips' rule", () => {
+    const chip = (c: HTMLElement) => c.querySelector('[data-testid="reader-recall-chip"]');
+    it("shows on Key phrases, not on Outline or a drill", async () => {
+      playerCollapsedPref.set(true);
+      const story = renderLesson(lesson, storyAudio);
+      expect(chip(story.container)).toBeNull();
+      await fireEvent.click(story.getByRole("tab", { name: "Key phrases" }));
+      expect(chip(story.container)).toBeTruthy();
+      story.unmount();
+      const drills = renderLesson(practice, practiceAudio, null);
+      await fireEvent.click(drills.getByRole("tab", { name: "Drill 1" }));
+      expect(chip(drills.container)).toBeNull();
+    });
   });
 });

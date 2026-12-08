@@ -136,6 +136,33 @@ describe("playCue: a drill's Model ▶ plays the model, not the instruction that
   });
 });
 
+describe("a drill ▶ tapped while its recording is still loading (review of PR #528, F2)", () => {
+  it("plays once loaded, from the cue tapped, the track having just been selected", () => {
+    const ctrl = mk();
+    ctrl.selectTrack("affix_drill");
+    ctrl.playCue("affix_drill", model);
+    loaded();
+    expect(el.currentTime).toBe(model.start_ms / 1000);
+    expect(el.play).toHaveBeenCalled();
+  });
+
+  it("plays once loaded on a one-file lesson too, where no track swap is pending", () => {
+    const ctrl = mk(storageWith(), "/api/audio/a1"); // on natural_speed, its one file loading
+    ctrl.playCue("natural_speed", { ...nsCues[0], start_ms: 4000 });
+    loaded();
+    expect(el.currentTime).toBe(4);
+    expect(el.play).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not play when a track change came between the tap and the load", () => {
+    const ctrl = mk(storageWith(), "/api/audio/a1");
+    ctrl.playCue("natural_speed", { ...nsCues[0], start_ms: 4000 });
+    ctrl.selectTrack("affix_drill");
+    loaded();
+    expect(el.play).not.toHaveBeenCalled();
+  });
+});
+
 describe("a seek made before the recording has loaded survives the load", () => {
   it("is not overwritten by the lesson's saved place", () => {
     const ctrl = mk(

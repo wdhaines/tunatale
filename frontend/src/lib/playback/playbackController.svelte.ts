@@ -318,6 +318,9 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   // here and wins there (tunatale-fyhu item 4). A track change drops it.
   let metadataReady = false;
   let userSeek: number | null = null;
+  // A ▶ tapped on the playing track before it has loaded: play once it has
+  // (review of PR #528, F2). A pending swap carries the same intent itself.
+  let playOnLoad = false;
 
   let currentCue = $derived.by(() => {
     if (!activeCues || activeCues.length === 0) return null;
@@ -476,6 +479,10 @@ export function createPlaybackController(deps: Deps): PlaybackController {
         currentTime = userSeek;
       }
       userSeek = null;
+    }
+    if (playOnLoad) {
+      playOnLoad = false;
+      startPlay("jump");
     }
     if (pendingSeek !== null) {
       doSeek(pendingSeek);
@@ -915,6 +922,7 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     activeAudioId = section.audio_id;
     metadataReady = false;
     userSeek = null;
+    playOnLoad = false;
 
     // Swap the active cue list + rebuild derived state.
     const newCues = section.cues ?? null;
@@ -1019,6 +1027,8 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     } else cancelRepeatLatch("playCue");
     userSeekTo(cue.start_ms / 1000);
     if (metadataReady) startPlay("jump");
+    else if (pendingSeek !== null) wasPlayingBeforeSwap = true;
+    else playOnLoad = true;
   }
 
   function userSeekTo(time: number): void {

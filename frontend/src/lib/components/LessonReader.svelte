@@ -145,7 +145,7 @@
 		if (!ctrl || ctrl === aligned) return;
 		aligned = ctrl;
 		untrack(() => {
-			if (tabbed) seekForTab(tab!, ctrl, audio);
+			if (tabbed) seekForTab(tab!, ctrl, audio, true);
 		});
 	});
 	$effect(() => {
@@ -161,6 +161,9 @@
 	// and a remembered last tab could open off its edge (item 5).
 	let tabBar: HTMLElement | undefined = $state();
 	$effect(() => {
+		// Read for its own sake: the effect runs again whenever the tab changes,
+		// by a tap, Section ▶ or the next lesson (review of PR #528, F3).
+		void tab?.id;
 		tabBar?.querySelector('.read-tab.active')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 	});
 
@@ -240,7 +243,7 @@
 		<ReaderChips />
 	{/if}
 	{#if actions}
-		{@render actions({ recallInline })}
+		{@render actions({ recallInline: recallInline && chipsHere })}
 	{/if}
 </section>
 
