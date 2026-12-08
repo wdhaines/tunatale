@@ -616,6 +616,7 @@ class TestAnkiWinsByTimestampQueueMappings:
                         ord=0,
                         direction=Direction.RECOGNITION,
                         queue=3,
+                        card_type=3,
                         reps=5,
                         lapses=1,
                         stability=4.0,

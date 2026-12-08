@@ -515,8 +515,24 @@ class TestFsrsMemoryStatePresent:
             lapses=1,
             col_crt=1704067200,
             due_raw=5,
+            card_type=3,
         )
         assert state.state == SRSState.RELEARNING
+
+    def test_queue_3_new_card_in_day_learning_sets_state_learning(self):
+        """tunatale-da8b: a learning step across 04:00 leaves a NEW card at queue 3, type 1."""
+        state = parse_fsrs_data(
+            card_id=7,
+            direction=Direction.RECOGNITION,
+            data_str=json.dumps({"s": 5.0, "d": 5.0}),
+            queue=3,
+            reps=1,
+            lapses=0,
+            col_crt=1704067200,
+            due_raw=5,
+            card_type=1,
+        )
+        assert state.state == SRSState.LEARNING
 
     def test_parse_fsrs_data_sets_last_review_for_review_card(self):
         """queue=2 (review): last_review = date from (due - ivl) via col_crt
@@ -550,7 +566,9 @@ class TestFsrsMemoryStatePresent:
             col_crt=col_crt,
             due_raw=500,
             ivl=10,
+            card_type=3,
         )
+        assert state.state == SRSState.RELEARNING
         assert state.last_review == datetime.combine(date(2015, 5, 10), time.min, tzinfo=UTC)
 
     def test_parse_fsrs_data_last_review_none_for_new_card(self):
@@ -1102,13 +1120,14 @@ class TestLeftAndDueAtFromCards:
         # due=5 means 2024-01-06
         db_path = self._make_db(
             tmp_path,
-            [(2, 1002, 12345, 0, 3, 5, 1, '{"s": 3.0, "d": 6.0}', 5, 2, 1001, 0)],
+            [(2, 1002, 12345, 0, 3, 5, 1, '{"s": 3.0, "d": 6.0}', 5, 2, 1001, 3)],
         )
         conn = sqlite3.connect(db_path)
         cards = fetch_cards_for_notes(conn, [1002], language_code="sl")
         conn.close()
         assert len(cards) == 1
         state = cards[0].fsrs_state
+        assert state.state == SRSState.RELEARNING
         assert state.left == 1001
         assert state.due_at is not None
         # due_at for queue=3: col_crt + due days → 4am UTC

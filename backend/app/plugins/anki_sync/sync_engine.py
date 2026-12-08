@@ -299,10 +299,10 @@ def _queue_to_state(queue: int, card_type: int, reps: int) -> SRSState:
         return SRSState.SUSPENDED
     if queue in (-2, -3):
         return SRSState.BURIED
-    if queue == 1:
+    if queue in (1, 3):
+        # Day learning (queue 3) holds new cards too: a learning step that crosses the
+        # 04:00 rollover leaves type 1 (tunatale-da8b). The type tells them apart.
         return SRSState.RELEARNING if card_type == 3 else SRSState.LEARNING
-    if queue == 3:
-        return SRSState.RELEARNING
     if queue == 2:
         return SRSState.REVIEW
     if queue == 0:

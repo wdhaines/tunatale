@@ -99,8 +99,7 @@ class DbRevlogMixin:
         too (``maybe_as_days``), and so a step of a day or more (tunatale-w4i1). It
         passes only when the card left learning: the row after it is not another
         learning answer, and, when it is the last row, the card is not (re)learning
-        now. (Anki files a day-learning card in queue 3, which TT reads as
-        relearning, hence both states.)
+        now.
 
         Read from the log, never stored, so TT and a sync agree with nothing to keep
         in step. Two known edges, accepted: a revlog row duplicated by a restore

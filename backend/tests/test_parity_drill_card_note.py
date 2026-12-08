@@ -28,13 +28,16 @@ import shutil
 import sqlite3
 
 import pytest
+from httpx import ASGITransport, AsyncClient
 
-from app.models.srs_item import Direction, RevlogRow
+from app.main import app
+from app.models.srs_item import Direction, RevlogRow, SRSState
 from app.plugins.anki_sync.add_sentence_notetype import add_sentence_notetype
 from app.plugins.anki_sync.sync import AnkiSync, OfflineReader, OfflineWriter
 from app.srs.database import SRSDatabase
 from app.srs.lesson_card_mint import mint_lesson_cards
 from tests._helpers.anki_sync_create_new import FakeReader
+from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
 from tests._helpers.localtz import local_timezone, timezone_with_local_hour
 from tests.anki_oracle.harness_fixtures import run_oracle
 from tests.anki_oracle.synthetic_collection import SyntheticCollection
@@ -253,3 +256,78 @@ async def test_p3_a_learning_step_past_the_rollover_does_not_move_the_drill(
         assert (log, queue) == ([(0, True), (0, True)], 2), "Anki: the second Good graduates the card"
         assert db.count_steps_passed(cid) == 1
         assert rotated == 1
+
+
+@pytest.mark.oracle
+@pytest.mark.parametrize(
+    ("rating", "card_type", "steps_passed"),
+    [("good", 2, 1), ("again", 1, None), ("hard", 1, None)],
+)
+async def test_p4_tt_grades_a_day_learning_new_card_as_learning(
+    synthetic_collection: SyntheticCollection, rating: str, card_type: int, steps_passed: int | None
+) -> None:
+    """tunatale-da8b: a NEW card Anki left in day learning (queue 3, type 1) is LEARNING in TT.
+
+    P3's first Good leaves the card at queue 3 with type 1, the learning type. TT pulls it,
+    grades it itself, then pushes. Every grade is a learning answer: TT logs kind 0 and the
+    row TT pushed reads as type 0 in Anki's log. Good graduates the card and the drill passes
+    its step; Again and Hard keep it in steps, and Anki's card stays type 1 (learn). Read as
+    relearning, TT logged kind 2, the drill passed nothing, and a grade in steps pushed type 3.
+    """
+    with local_timezone(timezone_with_local_hour(3)):
+        synthetic_collection.learn_steps = (1.0, 120.0)
+        synthetic_collection.save()
+        deck = synthetic_collection.deck_name
+        db = SRSDatabase(":memory:")
+        app.state.srs_db = db
+        [(cid, _card)] = mint_lesson_cards(db, LANG, {"cards": CARDS, "drills": [SUBSTITUTION]})
+        with _connect(synthetic_collection.path) as conn:
+            assert add_sentence_notetype(conn, now_ms=NOW_MS) == "created"
+            await AnkiSync(
+                db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code=LANG
+            ).sync_create_new(deck_name=deck, model_name="unused")
+        card_id = db.get_collocation_by_id(cid)[1].directions[Direction.PRODUCTION].anki_card_id
+
+        raw = run_oracle(
+            synthetic_collection.path,
+            [
+                {"op": "answer_card", "card_id": card_id, "rating": 3},
+                {"op": "get_card_row", "card_id": card_id},
+                {"op": "get_revlog", "card_id": card_id},
+            ],
+        ).raw()
+        row, log = raw["get_card_row_1"], raw["get_revlog_2"]
+        assert (row["queue"], row["type"]) == (3, 1), "Anki: a new card in day learning"
+        _carry(synthetic_collection.path, row, log, card_id)
+        with _connect(synthetic_collection.path) as conn:
+            AnkiSync(
+                db=db,
+                _reader=OfflineReader(conn, deck, language_code=LANG),
+                _writer=OfflineWriter(conn),
+                language_code=LANG,
+            ).sync_pull()
+        assert db.get_collocation_by_id(cid)[1].directions[Direction.PRODUCTION].state == SRSState.LEARNING
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            resp = await client.post(f"/api/srs/items/{cid}/direction/production/feedback", json={"rating": rating})
+        assert resp.status_code == 200, resp.text
+        with db._get_conn() as conn:
+            kinds = [
+                r[0]
+                for r in conn.execute("SELECT review_kind FROM tt_revlog WHERE collocation_id = ? ORDER BY id", (cid,))
+            ]
+        assert kinds[-1] == 0, f"TT logged its {rating} as kind {kinds[-1]}"
+        if steps_passed is not None:
+            assert db.count_steps_passed(cid) == steps_passed
+
+        with _connect(synthetic_collection.path) as conn:
+            AnkiSync(
+                db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), _anki_col_crt=synthetic_collection.col_crt
+            ).sync_push()
+        raw = run_oracle(
+            synthetic_collection.path,
+            [{"op": "get_card_row", "card_id": card_id}, {"op": "get_revlog", "card_id": card_id}],
+        ).raw()
+        pushed = sorted(raw["get_revlog_1"], key=lambda r: r["id"])
+        assert [r["type"] for r in pushed] == [0, 0], pushed
+        assert raw["get_card_row_0"]["type"] == card_type, "Good graduates (review); Again and Hard stay learning"

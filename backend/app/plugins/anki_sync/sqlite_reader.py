@@ -361,12 +361,11 @@ def parse_fsrs_data(
         state = SRSState.SUSPENDED
     elif queue in (-2, -3):
         state = SRSState.BURIED
-    elif queue == 1:
-        # Anki uses queue=1 for both Learn and Relearn; distinguish by card_type
-        # card_type=1 (Learn) -> LEARNING, card_type=3 (Relearn) -> RELEARNING
+    elif queue in (1, 3):
+        # Anki uses queue=1 (intraday) and queue=3 (day learning) for both Learn and
+        # Relearn; card_type tells them apart: 1 (Learn) -> LEARNING, 3 (Relearn) ->
+        # RELEARNING. A new card's step across 04:00 lands at queue 3, type 1 (tunatale-da8b).
         state = SRSState.RELEARNING if card_type == 3 else SRSState.LEARNING
-    elif queue == 3:
-        state = SRSState.RELEARNING
     elif queue == 2:
         state = SRSState.REVIEW
     elif reps == 0:
