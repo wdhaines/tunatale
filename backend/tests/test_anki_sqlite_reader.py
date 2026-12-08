@@ -515,8 +515,24 @@ class TestFsrsMemoryStatePresent:
             lapses=1,
             col_crt=1704067200,
             due_raw=5,
+            card_type=3,
         )
         assert state.state == SRSState.RELEARNING
+
+    def test_queue_3_new_card_in_day_learning_sets_state_learning(self):
+        """tunatale-da8b: a learning step across 04:00 leaves a NEW card at queue 3, type 1."""
+        state = parse_fsrs_data(
+            card_id=7,
+            direction=Direction.RECOGNITION,
+            data_str=json.dumps({"s": 5.0, "d": 5.0}),
+            queue=3,
+            reps=1,
+            lapses=0,
+            col_crt=1704067200,
+            due_raw=5,
+            card_type=1,
+        )
+        assert state.state == SRSState.LEARNING
 
     def test_parse_fsrs_data_sets_last_review_for_review_card(self):
         """queue=2 (review): last_review = date from (due - ivl) via col_crt
