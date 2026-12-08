@@ -34,6 +34,7 @@ from app.generation.story import build_lesson_from_story
 from app.languages import get_language, get_tts_locale
 from app.models.curriculum import Curriculum, CurriculumDay
 from app.models.language import Language
+from app.models.lesson import Lesson
 from app.models.srs_item import Direction, DirectionState, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.database import SRSDatabase
@@ -220,6 +221,34 @@ class TestGo:
         assert after["male-2"] == current["male-2"]
         assert after["female-2"] == current["female-2"]
 
+    def test_the_stored_lesson_keeps_the_takes_its_render_recorded(self, tmp_path, monkeypatch, capsys):
+        """The render records where its card takes are into the STORED blob (render_service._store_takes,
+        tunatale-5i1p.18). The rebuilt lesson persisted after it must carry the takes of the lesson that
+        was rendered, or a card minted later misses its take (tunatale-hipm)."""
+        from app.audio.render_cost import record_takes
+        from app.config import settings
+
+        monkeypatch.setattr(settings, "tts_cache_dir", tmp_path / "tts")
+        store = _seed(tmp_path)
+        rendered: list = []
+
+        async def render_like_the_service(**kwargs):
+            rendered.append(kwargs["lesson"])
+            stored = store.get_lesson(kwargs["lesson_id"])
+            record_takes(stored, cache_dir=settings.tts_cache_dir)
+            store.update_lesson_data(kwargs["lesson_id"], stored)
+            return {}
+
+        monkeypatch.setattr(rebuild_mod, "reassemble_lesson_audio", render_like_the_service)
+
+        rc, out = _run(store, monkeypatch, capsys, "--go")
+
+        assert rc == 0, out
+        want = Lesson.from_json(rendered[0].to_json())
+        record_takes(want, cache_dir=settings.tts_cache_dir)
+        takes = store.get_lesson("lesson-day-1").generation_metadata.get("takes")
+        assert takes and takes == want.generation_metadata["takes"]
+
     def test_it_renders_before_it_persists(self, tmp_path, monkeypatch, capsys):
         """THE resumability invariant. If the blob were written first, a render
         that dies (the provider throttles) would leave a lesson claiming a voice
@@ -285,6 +314,39 @@ class TestGo:
         assert rc == 0
         assert "already current" in out
         assert "rebuilt=0  skipped=1" in out
+
+    def test_a_lesson_the_server_rendered_is_already_current(self, tmp_path, monkeypatch, capsys):
+        """A live lesson carries the takes its server render recorded; the rebuild has none until it
+        renders. That record alone must not make it look out of date (tunatale-hipm)."""
+        store = _seed(tmp_path)
+        self._record(monkeypatch, store, [])
+        _run(store, monkeypatch, capsys, "--go")
+        lesson = store.get_lesson("lesson-day-1")
+        lesson.generation_metadata["takes"] = {"natural_speed": [["God dag!", "v", "a/b.mp3"]]}
+        store.update_lesson_data("lesson-day-1", lesson)
+
+        rc, out = _run(store, monkeypatch, capsys, "--go")
+
+        assert rc == 0
+        assert "rebuilt=0  skipped=1" in out
+
+    def test_bookkeeping_written_after_the_build_survives(self, tmp_path, monkeypatch, capsys):
+        """What is written onto a lesson after its build (take-a-role's ``take_role_offset``,
+        tunatale-h0q3.92) is not in the Story JSON; a rebuild keeps it, as a re-gloss does
+        (story.py, rebuilt over stored), while every built field is replaced (tunatale-hipm)."""
+        store = _seed(tmp_path)
+        lesson = store.get_lesson("lesson-day-1")
+        lesson.generation_metadata["take_role_offset"] = 3
+        lesson.generation_metadata["review_used"] = ["stale"]
+        store.update_lesson_data("lesson-day-1", lesson)
+        self._record(monkeypatch, store, [])
+
+        rc, out = _run(store, monkeypatch, capsys, "--go")
+
+        assert rc == 0, out
+        meta = store.get_lesson("lesson-day-1").generation_metadata
+        assert meta["take_role_offset"] == 3
+        assert meta["review_used"] != ["stale"]
 
 
 class TestFailureIsResumable:

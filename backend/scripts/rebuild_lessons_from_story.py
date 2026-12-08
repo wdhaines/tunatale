@@ -75,6 +75,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from app.audio.render_cost import record_takes  # noqa: E402
 from app.audio.render_service import reassemble_lesson_audio  # noqa: E402
 from app.audio.renderer import build_lesson_renderer  # noqa: E402
 from app.audio.tts_factory import get_tts_service  # noqa: E402
@@ -117,7 +118,11 @@ def rebuild(
     # As publishing does: words the learner knows well are not taken apart.
     if srs_db is not None:
         trim_well_known_buildups(rebuilt, srs_db, None)
-    return rebuilt
+    # Metadata MERGED, rebuilt over stored, as a re-gloss does (story.py): what was
+    # written after the build is not in the Story JSON (the render's takes,
+    # take-a-role's offset) and survives, while every built field is replaced
+    # (tunatale-hipm).
+    return replace(rebuilt, generation_metadata={**lesson.generation_metadata, **rebuilt.generation_metadata})
 
 
 def _latest_lessons(store: ContentStore) -> list[tuple[str, str, int, Lesson]]:
@@ -320,6 +325,10 @@ async def main() -> int:
                 # too. Naming a subset would leave a lesson half in each voice.
                 section_types=tuple({s.section_type for s in fresh.sections}),
             )
+            # The render recorded its card takes into the STORED blob, which this
+            # write replaces: record them onto the rebuilt lesson, the one that
+            # was rendered, or a card minted later misses its take (tunatale-hipm).
+            record_takes(fresh, cache_dir=settings.tts_cache_dir)
             store.update_lesson_data(lesson_id, fresh)
             print(f"  OK  {label} rebuilt: {action}")
             rebuilt_count += 1
