@@ -2,7 +2,7 @@
 
 Wolff's build-up rows split every joined word of a line (2b line 2: ``nà`` that, ``nga``
 linker), and the converter writes what they say into the lesson's dialogue gloss:
-``{"word": "nang", "translation": "that", "host": "na", "parts": "nà that + -ng linker (nga)"}``.
+``{"word": "nang", "translation": "that", "host": "kana", "parts": "nà that + -ng linker (nga)"}``.
 Without it the table lemmatizer reads nang as manang (a spelling variant) and the
 Grade page offered 'manang' as a card (design-short-forms-and-linkers F2, O10).
 
@@ -19,7 +19,7 @@ from app.srs.database import SRSDatabase
 from app.srs.lemmatizer import LowercaseLemmatizer
 from app.srs.transcript import extract_transcript
 
-NANG = {"word": "nang", "translation": "that", "host": "na", "parts": "nà that + -ng linker (nga)"}
+NANG = {"word": "nang", "translation": "that", "host": "kana", "parts": "nà that + -ng linker (nga)"}
 
 
 def _lesson(text: str, glosses: list[dict] | None) -> Lesson:
@@ -45,20 +45,20 @@ def _words(lesson: Lesson):
 class TestStoryReadings:
     def test_hosts_and_parts_are_keyed_by_the_casefolded_word(self) -> None:
         story = {"dialogue_glosses": [{**NANG, "word": "Nang"}, {"word": "balaya", "translation": "the house"}]}
-        assert story_hosts(story) == {"nang": "na"}
+        assert story_hosts(story) == {"nang": "kana"}
         assert story_parts(story) == {"nang": "nà that + -ng linker (nga)"}
 
     def test_a_story_without_them_has_none(self) -> None:
         assert story_hosts({}) == {} == story_parts({"dialogue_glosses": [{"word": "x", "translation": "y"}]})
 
     def test_an_entry_that_is_not_an_object_is_skipped(self) -> None:
-        assert story_hosts({"dialogue_glosses": ["nang", NANG]}) == {"nang": "na"}
+        assert story_hosts({"dialogue_glosses": ["nang", NANG]}) == {"nang": "kana"}
 
 
 class TestReader:
     def test_a_joined_word_reads_as_its_host_with_the_lessons_parts(self) -> None:
         nang = _words(_lesson("Mao gyud nang balaya.", [NANG]))[2]
-        assert (nang.surface, nang.lemma, nang.parts) == ("nang", "na", "nà that + -ng linker (nga)")
+        assert (nang.surface, nang.lemma, nang.parts) == ("nang", "kana", "nà that + -ng linker (nga)")
 
     def test_the_rest_of_the_line_is_untouched(self) -> None:
         with_hosts = _words(_lesson("Mao gyud nang balaya.", [NANG]))
@@ -77,9 +77,9 @@ class TestCountedWords:
         from app.api.srs import _analyze_lesson_words
 
         words = _analyze_lesson_words(_lesson("Mao gyud nang balaya.", [NANG]), srs_db)
-        assert words.occurrences["na"] == 1
+        assert words.occurrences["kana"] == 1
         assert "nang" not in words.occurrences
-        assert words.first_surface["na"] == "nang"
+        assert words.first_surface["kana"] == "nang"
 
     def test_control_without_the_reading(self, srs_db) -> None:
         from app.api.srs import _analyze_lesson_words
