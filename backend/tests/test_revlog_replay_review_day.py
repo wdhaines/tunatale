@@ -18,7 +18,7 @@ proving anything.
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 
@@ -71,7 +71,9 @@ def _expected_recall(stored: DirectionState, t: int, rating: Rating, params) -> 
     return _quantize_stability(_next_stability_recall(stored.difficulty, stored.stability, r, rating, params.weights))
 
 
-def _replay_one(db: SRSDatabase, stored: DirectionState, review_at: datetime, rating: Rating) -> DirectionState:
+def _replay_one(
+    db: SRSDatabase, stored: DirectionState, review_at: datetime, rating: Rating, col_crt: int | None = _COL_CRT
+) -> DirectionState:
     guid = _add_banka(db)
     coll_id = db.get_collocation_id_by_guid(guid)
     db._conn.execute(
@@ -85,7 +87,7 @@ def _replay_one(db: SRSDatabase, stored: DirectionState, review_at: datetime, ra
         coll_id,
         Direction.RECOGNITION,
         params=resolve_fsrs_params(db)[0],
-        col_crt=_COL_CRT,
+        col_crt=col_crt,
         anki_card_id=_CARD_ID,
         starting_state=stored,
         since_id=0,
@@ -121,6 +123,22 @@ def test_evening_review_replayed_on_a_later_day_control():
     got = _replay_one(db, stored, review_at, Rating.GOOD)
 
     assert got.stability == _expected_recall(stored, 4, Rating.GOOD, params)
+
+
+def test_evening_row_without_col_crt_schedules_from_its_study_day():
+    """The replay passes the row's study day as review_date, not its UTC date (PR #535 review, F1).
+
+    Only the col_crt-None due-date fallback reads review_date now. A 21:00 New York review
+    (02:00 UTC on 12-01) belongs to study day 11-30, the day the live col_crt-None grade
+    schedules from, so the replay schedules from it too: 11-30 + 5, not 12-01 + 5.
+    """
+    db = _make_tt_db()
+    stored = _stored(datetime(2026, 11, 26, 19, 32, 8, tzinfo=UTC))
+    review_at = datetime(2026, 12, 1, 2, 0, tzinfo=UTC)
+
+    got = _replay_one(db, stored, review_at, Rating.GOOD, col_crt=None)
+
+    assert got.due_at == datetime.combine(date(2026, 11, 30) + timedelta(days=5), time(0), tzinfo=UTC)
 
 
 def test_review_replayed_on_its_own_day_control():
