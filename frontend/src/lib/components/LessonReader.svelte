@@ -4,7 +4,15 @@
 	import type { PlaybackController } from '#lib/playback/playbackController.svelte.js';
 	import type { createReadingActions } from '#lib/reading/readingActions.svelte.js';
 	import { isDrillOnly } from '#lib/lessonKind.js';
-	import { lessonDrills, readTabs, seekForTab, tabOrOutline, type ReadTab } from '#lib/reading/readTabs.js';
+	import {
+		lessonDrills,
+		readTabs,
+		seekForTab,
+		tabForTrack,
+		tabOrOutline,
+		trackMode,
+		type ReadTab
+	} from '#lib/reading/readTabs.js';
 	import { handsFreePref } from '#lib/stores/handsFreePref.svelte.js';
 	import { lessonModePref, type LessonMode } from '#lib/stores/lessonModePref.svelte.js';
 	import { lessonSidePref } from '#lib/stores/lessonSidePref.svelte.js';
@@ -126,11 +134,46 @@
 		seekForTab(next, controller, audio);
 	}
 
+	// The tab is remembered per lesson, the recording is one global choice: a
+	// lesson reopened on Key phrases showed them while ▶ played the dialogue
+	// (tunatale-fyhu item 2). So a new player (one per lesson) is pointed at the
+	// part its tab shows, and afterwards the tab follows the player wherever
+	// something else moves it (Section ▶). Not a $state: only the effects read it.
+	let aligned: PlaybackController | null = null;
+	$effect(() => {
+		const ctrl = controller;
+		if (!ctrl || ctrl === aligned) return;
+		aligned = ctrl;
+		untrack(() => {
+			if (tabbed) seekForTab(tab!, ctrl, audio, true);
+		});
+	});
+	$effect(() => {
+		const active = controller?.activeSectionType ?? null;
+		untrack(() => {
+			if (!tabbed || !controller || controller !== aligned || !trackMode(audio!)) return;
+			const next = tabForTrack(tabs, tab!, active);
+			if (next !== tab) lessonSidePref.set(sideKey!, { ...side!, tab: next.id });
+		});
+	});
+
+	// The active tab in view: on a phone the bar scrolls, its scrollbar hidden,
+	// and a remembered last tab could open off its edge (item 5).
+	let tabBar: HTMLElement | undefined = $state();
+	$effect(() => {
+		// Read for its own sake: the effect runs again whenever the tab changes,
+		// by a tap, Section ▶ or the next lesson (review of PR #528, F3).
+		void tab?.id;
+		tabBar?.querySelector('.read-tab.active')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+	});
+
 	// Without a lesson key, a drill-only lesson is Listen with no switch, as
 	// before; with one, it has a Read side of its own (R3).
 	const mode = $derived(lessonMode ?? (drillOnly ? 'listen' : lessonModePref.mode));
 	const tabbed = $derived(tab !== null && mode === 'read');
 	const recallInline = $derived(mode === 'read' && audio != null && playerCollapsedPref.collapsed);
+	// English and Recall act on text: not on Outline or a drill's tab (item 5).
+	const chipsHere = $derived(!tabbed || tab!.kind === 'key_phrases' || tab!.kind === 'dialogue');
 
 	// The player claims `controller` as it is built and cannot safely release
 	// it (see its cleanup), so the release is here: no audio means no player,
@@ -167,7 +210,7 @@
 		{/if}
 	</div>
 	{#if tabbed && tab}
-		<div class="read-tabs" role="tablist" aria-label={t('readTabs.aria')}>
+		<div class="read-tabs" role="tablist" aria-label={t('readTabs.aria')} bind:this={tabBar}>
 			{#each tabs as item (item.id)}
 				<button
 					type="button"
@@ -196,11 +239,11 @@
 	{:else if noAudio}
 		{@render noAudio()}
 	{/if}
-	{#if mode === 'read' && !recallInline}
+	{#if mode === 'read' && !recallInline && chipsHere}
 		<ReaderChips />
 	{/if}
 	{#if actions}
-		{@render actions({ recallInline })}
+		{@render actions({ recallInline: recallInline && chipsHere })}
 	{/if}
 </section>
 

@@ -250,9 +250,16 @@ function silentWav(seconds: number): Buffer {
 }
 
 /** Serve a silent recording at *url*, with Range support: Chromium cannot seek in media served whole. */
-export async function serveWav(page: Page, url: string, seconds: number): Promise<void> {
+export async function serveWav(
+  page: Page,
+  url: string,
+  seconds: number,
+  /** Answer nothing until this settles: a recording still loading (tunatale-fyhu). */
+  hold: Promise<void> = Promise.resolve(),
+): Promise<void> {
   const wav = silentWav(seconds);
-  await page.route(url, (route) => {
+  await page.route(url, async (route) => {
+    await hold;
     const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers()["range"] ?? "");
     if (!range)
       return route.fulfill({

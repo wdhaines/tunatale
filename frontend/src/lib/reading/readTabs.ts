@@ -37,7 +37,7 @@ const DIALOGUE_TRACKS = new Set([
 ]);
 
 /** LessonPlayer's own test: a full-track manifest and one per section (tunatale-guzo.3). */
-function trackMode(audio: LessonAudio): boolean {
+export function trackMode(audio: LessonAudio): boolean {
   return (
     (audio.cues?.length ?? 0) > 0 &&
     audio.sections.length > 0 &&
@@ -91,6 +91,12 @@ export function seekForTab(
   tab: ReadTab,
   ctrl: PlaybackController | null,
   audio: LessonAudio | null,
+  /**
+   * The lesson is just opening on this tab: the player is pointed at the
+   * part's recording, but a drill tab on the drill recording keeps its playhead,
+   * which is the lesson's saved place (review of PR #528, F1).
+   */
+  opening = false,
 ): void {
   if (!ctrl || !audio || !trackMode(audio)) return;
   const active = ctrl.activeSectionType;
@@ -105,8 +111,26 @@ export function seekForTab(
       if (active !== "affix_drill") ctrl.selectTrack("affix_drill");
       break;
     case "story_drill":
-      if (active === "affix_drill") ctrl.seekToCue(tab.drill!.opener);
-      else ctrl.selectTrack("affix_drill", tab.drill!.opener.ref);
+      if (active !== "affix_drill") ctrl.selectTrack("affix_drill", tab.drill!.opener.ref);
+      else if (!opening) ctrl.seekToCue(tab.drill!.opener);
       break;
   }
+}
+
+/**
+ * The tab for the part the player is on now, when something other than a tab
+ * moved it (Section ▶): the tab showing must be the part playing (tunatale-fyhu
+ * item 2). Outline shows no part, so it stays; so does a tab already on the
+ * part, and every tab when no tab shows the recording (a take-a-role track).
+ */
+export function tabForTrack(tabs: ReadTab[], current: ReadTab, active: string | null): ReadTab {
+  if (current.kind === "outline") return current;
+  let wanted: ReadTab | undefined;
+  if (active === "key_phrases") wanted = tabs.find((tab) => tab.kind === "key_phrases");
+  else if (DIALOGUE_TRACKS.has(active ?? "")) wanted = tabs.find((tab) => tab.kind === "dialogue");
+  else if (active === "affix_drill") {
+    if (current.kind === "drill" || current.kind === "story_drill") return current;
+    wanted = tabs.find((tab) => tab.kind === "drill" || tab.kind === "story_drill");
+  }
+  return wanted && wanted.kind !== current.kind ? wanted : current;
 }

@@ -16,7 +16,9 @@
 import { test, expect } from "./fixtures";
 import { backendAvailable, seedWithCannedStory, serveWav } from "./helpers";
 
-test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true });
+// The service worker caches audio, and its fetches never reach page.route: once
+// it controls the page, a stubbed recording comes back 404 from the backend.
+test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true, serviceWorkers: "block" });
 
 const SECONDS = 30;
 
@@ -52,7 +54,7 @@ const CUES = [
 	cue("answer", "Ibilin ko kanang akong amigo dinhi.", 4),
 ];
 
-async function stubPractice(page: import("@playwright/test").Page) {
+async function stubPractice(page: import("@playwright/test").Page, hold?: Promise<void>) {
 	await page.route("**/api/story/*", async (route) => {
 		if (route.request().method() !== "GET") return route.continue();
 		const real = await (await route.fetch()).json();
@@ -83,7 +85,7 @@ async function stubPractice(page: import("@playwright/test").Page) {
 			}),
 		}),
 	);
-	await serveWav(page, "**/api/audio/stub-drill", SECONDS);
+	await serveWav(page, "**/api/audio/stub-drill", SECONDS, hold);
 }
 
 let seeded: { curriculumId: string; lessonId: string } | null = null;
@@ -152,4 +154,36 @@ test("a practice lesson on a phone: Outline first, a tab per drill that seeks, a
 	await page.reload();
 	await expect(listen).toHaveClass(/active/, { timeout: 15000 });
 	await expect(page.getByRole("tablist")).toHaveCount(0);
+});
+
+// tunatale-fyhu, the two items a real media element decides: where ▶ lands
+// (the instruction and the model share a ref), and a tab tapped while the
+// recording is still loading. Both assert on the player's clock.
+test("a drill's Model ▶ plays the model, and a tab tapped before the recording loads keeps its place", async ({
+	page,
+	request,
+}) => {
+	test.skip(!(await backendAvailable(request)), "Backend not available");
+	seeded ??= await seedWithCannedStory(request, "read-tabs-e2e");
+	const { curriculumId, lessonId } = seeded;
+	// The recording answers nothing until released.
+	let release!: () => void;
+	await stubPractice(page, new Promise<void>((resolve) => (release = resolve)));
+	await page.goto(`/c/${curriculumId}/l/${lessonId}`);
+
+	const clock = page.locator(".time-labels span").first();
+	const total = page.locator(".time-labels span").nth(1);
+	// Item 4: Drill 2 tapped while the recording has not loaded.
+	await page.getByRole("tab", { name: "Drill 2" }).tap({ timeout: 15000 });
+	await expect(total).not.toHaveText(`0:${SECONDS}`);
+	release();
+	await expect(total).toHaveText(`0:${SECONDS}`, { timeout: 15000 });
+	await expect(clock).toHaveText("0:14");
+
+	// Item 1: Drill 1's model is at 0:04; its instruction, sharing the ref, at 0:02.
+	await page.getByRole("tab", { name: "Drill 1" }).tap();
+	await expect(clock).toHaveText("0:02");
+	await page.getByRole("button", { name: "Play the model sentence" }).tap();
+	// Within a second: played from the instruction, the clock reaches 0:04 too, two seconds on.
+	await expect(clock).toHaveText(/^0:0[45]$/, { timeout: 1000 });
 });
