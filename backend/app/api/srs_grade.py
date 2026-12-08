@@ -71,6 +71,7 @@ from app.srs.anki_mirror.queue_stats import (
     resolve_relearning_steps,
 )
 from app.srs.anki_mirror.rollover import anki_today
+from app.srs.db_collocations import spelled_form
 from app.srs.drill_card import DrillCard, drill_card, is_drill_key
 from app.srs.lesson_card_mint import drill_suggestions, lesson_card_rows
 from app.srs.lesson_cards import LessonCard, lesson_cards
@@ -96,7 +97,11 @@ class _LessonCard:
     def text(self, passed: int) -> str:
         if self.drill is not None:
             return self.drill.view(passed).answer
-        return self.sentence.text if self.sentence is not None else self.item.syntactic_unit.text
+        if self.sentence is not None:
+            return self.sentence.text
+        # As the card shows it: Wolff's marked Spelling (kiní), not the plain text (tunatale-40uw).
+        unit = self.item.syntactic_unit
+        return spelled_form(unit.text, unit.extras)
 
     def gloss(self, passed: int) -> str:
         if self.drill is not None:
