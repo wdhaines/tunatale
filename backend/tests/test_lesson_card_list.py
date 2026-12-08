@@ -108,6 +108,20 @@ def _story() -> dict:
     }
 
 
+def _two_scenes() -> dict:
+    """``_story`` with its third line moved to a second scene, plus a fourth line there."""
+    story = _story()
+    first = story["scenes"][0]["lines"]
+    story["scenes"] = [
+        {"label": "On the street", "lines": first[:2]},
+        {
+            "label": "Later",
+            "lines": [first[2], {"speaker": "male-1", "text": "Ha det!", "translation": "Bye!"}],
+        },
+    ]
+    return story
+
+
 def _item(story: dict, line: int) -> dict:
     return next(i for i in story["cards"]["items"] if i.get("line") == line)
 
@@ -340,6 +354,61 @@ class TestValidateCards:
         with pytest.raises(ValueError, match=r"^cards\.items\[2\]\.cue\.glosses"):
             validate_story(story)
 
+    def test_scene_when_present_is_a_string(self):
+        story = _story()
+        _item(story, 1)["scene"] = 4
+        with pytest.raises(ValueError, match=r"^cards\.items\[1\]\.scene must be a string"):
+            validate_story(story)
+
+    def test_a_scene_label_needs_a_picture_to_sit_under(self):
+        story = _story()
+        del _item(story, 1)["picture"]
+        _item(story, 1)["scene"] = "On the street"
+        with pytest.raises(ValueError, match=r"^cards\.items\[1\]\.scene needs a picture"):
+            validate_story(story)
+
+    def test_an_opener_may_carry_its_scene_label(self, language_no):
+        story = _story()
+        _item(story, 1)["scene"] = "On the street"
+        validate_story(story, language=language_no)
+
+    def test_a_scenes_first_line_takes_no_cue_from_the_scene_before(self, language_no):
+        """h0q3.62: Wolff 1 line 13 was cued by the last line of scene 1."""
+        story = _two_scenes()
+        with pytest.raises(ValueError, match=r"^cards\.items\[3\]\.cue .* is not an earlier line of its own scene"):
+            validate_story(story, language=language_no)
+
+    def test_a_cue_from_the_scene_before_is_refused_past_the_first_line(self, language_no):
+        story = _two_scenes()
+        item = _item(story, 3)
+        item["cue"] = None
+        item["picture"] = "street.svg"
+        story["cards"]["items"].append(
+            {
+                "kind": "sentence",
+                "line": 4,
+                "speaker": "Per",
+                "role": "male-1",
+                "text": "Ha det!",
+                "spoken": "Ha det!",
+                "english": "Bye!",
+                "glosses": [],
+                "cue": copy.deepcopy(_HEI),
+                "whole": True,
+                "blanks": [],
+            }
+        )
+        with pytest.raises(ValueError, match=r"^cards\.items\[4\]\.cue .* is not an earlier line of its own scene"):
+            validate_story(story, language=language_no)
+
+    def test_an_opener_with_its_picture_passes_in_a_second_scene(self, language_no):
+        story = _two_scenes()
+        item = _item(story, 3)
+        item["cue"] = None
+        item["picture"] = "street.svg"
+        item["scene"] = "Later, in the street"
+        validate_story(story, language=language_no)
+
     def test_picture_when_present_is_a_string(self):
         story = _story()
         _item(story, 1)["picture"] = 4
@@ -457,6 +526,12 @@ class TestLessonCards:
         card = lesson_cards({"cards": _cards()})[1]
         sc = sentence_card(card.unit)
         assert (sc.picture, sc.cue, card.cue_role) == ("door.svg", None, "")
+
+    def test_an_opener_carries_its_scene_label(self):
+        cards = _cards()
+        cards["items"][1]["scene"] = "On the street"
+        sc = sentence_card(lesson_cards({"cards": cards})[1].unit)
+        assert (sc.picture, sc.scene) == ("door.svg", "On the street")
 
     def test_keys_do_not_depend_on_the_lesson_id(self):
         """A re-import mints a new lesson id; the cards' guids must not move with it."""

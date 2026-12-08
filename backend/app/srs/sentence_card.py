@@ -109,6 +109,7 @@ class SentenceCard:
     blank: tuple[int, int] | None = None  # a span of ``text``; None = the whole sentence
     blank_gloss: str = ""
     picture: str = ""  # an opener's picture (a media filename), shown where a cue would be
+    scene: str = ""  # an opener's scene label: English, so the back shows it under the picture (h0q3.62)
 
     @property
     def line_key(self) -> str:
@@ -168,7 +169,11 @@ class SentenceCard:
         return "".join(parts)
 
     def to_json(self) -> str:
-        return json.dumps(asdict(self), ensure_ascii=False)
+        """A card with no scene label serialises as it did before there was one, so its stored rows hold."""
+        d = asdict(self)
+        if not self.scene:
+            del d["scene"]
+        return json.dumps(d, ensure_ascii=False)
 
     @classmethod
     def from_json(cls, raw: str | None) -> SentenceCard | None:
@@ -188,6 +193,7 @@ class SentenceCard:
                 blank=tuple(d["blank"]) if d["blank"] is not None else None,
                 blank_gloss=d["blank_gloss"],
                 picture=d["picture"],
+                scene=d.get("scene", ""),  # rows stored before h0q3.62 have none
             )
         except ValueError, TypeError, KeyError:
             return None

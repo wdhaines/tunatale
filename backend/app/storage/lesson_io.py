@@ -180,12 +180,17 @@ def validate_story(story: object, language: Language | None = None) -> None:
     validate_exercises(exercises, validate_drill)
     if "cards" in story:
         scene_texts = [line["text"] for scene in scenes for line in scene.get("lines", [])]
+        # Each line's scene, as the 0-based position of that scene's first line.
+        scene_start: list[int] = []
+        for scene in scenes:
+            scene_start += [len(scene_start)] * len(scene.get("lines", []))
         validate_cards(
             story["cards"],
             scene_texts=scene_texts,
             language=language,
             drill_count=len(drills),
             exercise_count=len(exercises),
+            scene_start=scene_start,
         )
 
 
