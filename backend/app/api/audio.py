@@ -20,7 +20,7 @@ from app.api.models import (
     RenderEstimateResponse,
 )
 from app.audio.paths import resolve_audio_path
-from app.audio.render_service import render_lesson_audio, take_role_fields
+from app.audio.render_service import render_lesson_audio, role_rotation_offset, take_role_fields
 from app.audio.transcode import EXT_MEDIA_TYPE
 from app.generation.section_builder import SECTION_TITLES
 from app.models.lesson import Lesson, Section, SectionType, lesson_story, story_drill_spellings
@@ -196,6 +196,7 @@ async def get_lesson_audio(lesson_id: str, request: Request):
         "lesson_id": lesson_id,
         "sections": sections,
         "cues": cues,
+        "role_rotation_offset": role_rotation_offset(lesson),
     }
 
 

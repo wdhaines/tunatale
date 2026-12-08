@@ -478,6 +478,8 @@ class GetLessonAudioResponse(BaseModel):
     lesson_id: str
     sections: list
     cues: list | None = None
+    # Studies to discount before rotating the Take a Role default (render_service.role_rotation_offset).
+    role_rotation_offset: int = 0
 
 
 class ImportCurriculumPlanResponse(BaseModel):
@@ -1687,6 +1689,8 @@ class RenderAudioResponse(BaseModel):
     lesson_id: str
     sections: list[RenderAudioSection]
     cues: list[RenderSectionCue]
+    # Studies to discount before rotating the Take a Role default (render_service.role_rotation_offset).
+    role_rotation_offset: int = 0
 
 
 class CreateCardResponse(BaseModel):

@@ -426,7 +426,7 @@ class TestAudioEndpoints:
 
         assert response.status_code == 200
         data = response.json()
-        assert set(data.keys()) == {"audio_id", "lesson_id", "sections", "cues"}
+        assert set(data.keys()) == {"audio_id", "lesson_id", "sections", "cues", "role_rotation_offset"}
         assert set(data["sections"][0].keys()) == {
             "audio_id",
             "section_index",
@@ -454,7 +454,13 @@ class TestAudioEndpoints:
         # branches must survive the response model (exclude_unset).
         assert set(data["cues"][0]["ref"].keys()) == {"kind"}
         assert set(data["cues"][1]["ref"].keys()) == {"kind", "target_index"}
-        assert set(RenderAudioResponse.model_fields) == {"audio_id", "lesson_id", "sections", "cues"}
+        assert set(RenderAudioResponse.model_fields) == {
+            "audio_id",
+            "lesson_id",
+            "sections",
+            "cues",
+            "role_rotation_offset",
+        }
         assert set(RenderAudioSection.model_fields) == {
             "audio_id",
             "section_index",
@@ -496,8 +502,14 @@ class TestAudioEndpoints:
             await client.post("/api/audio/render", json={"lesson_id": lesson_id})
             response = await client.get(f"/api/audio/lesson/{lesson_id}")
 
-        assert set(response.json().keys()) == {"audio_id", "lesson_id", "sections", "cues"}
-        assert set(GetLessonAudioResponse.model_fields) == {"audio_id", "lesson_id", "sections", "cues"}
+        assert set(response.json().keys()) == {"audio_id", "lesson_id", "sections", "cues", "role_rotation_offset"}
+        assert set(GetLessonAudioResponse.model_fields) == {
+            "audio_id",
+            "lesson_id",
+            "sections",
+            "cues",
+            "role_rotation_offset",
+        }
 
     async def test_get_lesson_audio_endpoint(self, tmp_path):
         """GET /api/audio/lesson/{lesson_id} returns existing audio files list."""

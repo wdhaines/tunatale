@@ -200,6 +200,18 @@ def take_role_fields(section: Section | None) -> dict:
     return {"role": section.role, "english_cue": section.english_cue}
 
 
+def role_rotation_offset(lesson) -> int:
+    """The studies a lesson had before it gained Take a Role sections (tunatale-h0q3.92).
+
+    The player rotates its default character by the study count, starting from the
+    biggest part, so it subtracts these. A lesson built with the sections has none;
+    one given them in place (its id, and so its studies, kept) records them as
+    ``take_role_offset`` in its generation metadata.
+    """
+    meta = getattr(lesson, "generation_metadata", None) or {}
+    return int(meta.get("take_role_offset", 0))
+
+
 async def render_lesson_audio(
     store: ContentStore,
     renderer,
@@ -310,6 +322,7 @@ async def _render_lesson_audio(
         "lesson_id": lesson_id,
         "sections": sections,
         "cues": json.loads(cues_json),
+        "role_rotation_offset": role_rotation_offset(lesson),
     }
 
 
@@ -716,6 +729,7 @@ async def reassemble_lesson_audio(
             for i, r in enumerate(section_rows)
         ],
         "cues": json.loads(cues_json),
+        "role_rotation_offset": role_rotation_offset(lesson),
     }
 
 

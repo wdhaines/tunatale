@@ -491,6 +491,8 @@ export interface LessonAudio {
   lesson_id: string;
   sections: SectionAudio[];
   cues?: Cue[] | null;
+  /** Studies from before the lesson got its Role tracks, which the rotation skips (h0q3.92). */
+  role_rotation_offset?: number;
 }
 
 interface DirectionState {

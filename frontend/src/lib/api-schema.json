@@ -1344,6 +1344,11 @@
             "title": "Lesson Id",
             "type": "string"
           },
+          "role_rotation_offset": {
+            "default": 0,
+            "title": "Role Rotation Offset",
+            "type": "integer"
+          },
           "sections": {
             "items": {},
             "title": "Sections",
@@ -4585,6 +4590,11 @@
           "lesson_id": {
             "title": "Lesson Id",
             "type": "string"
+          },
+          "role_rotation_offset": {
+            "default": 0,
+            "title": "Role Rotation Offset",
+            "type": "integer"
           },
           "sections": {
             "items": {
