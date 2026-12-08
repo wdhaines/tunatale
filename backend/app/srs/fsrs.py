@@ -979,12 +979,20 @@ def schedule(
     if review_date is None:
         review_date = anki_today()
 
-    if now is None:
-        now = datetime.now(tz=UTC)
-    if review_date == anki_today():
+    # A caller that passes `now` knows the grade's instant, so the grade happened
+    # then (tunatale-8yy2). The midnight-combine is only for a bare `review_date`.
+    # `rebuild_from_revlog` passes each row's exact instant with an earlier
+    # `review_date`; stamping it 00:00 UTC (19:00 local the evening before, in
+    # America/New_York) made `_grade_elapsed_days` measure to the review day's own
+    # rollover, one day short, for any 04:00-19:00 review replayed on a later day.
+    if now is not None:
         last_review_dt = now
     else:
-        last_review_dt = datetime.combine(review_date, datetime.min.time(), tzinfo=UTC)
+        now = datetime.now(tz=UTC)
+        if review_date == anki_today():
+            last_review_dt = now
+        else:
+            last_review_dt = datetime.combine(review_date, datetime.min.time(), tzinfo=UTC)
 
     from dataclasses import replace
 
