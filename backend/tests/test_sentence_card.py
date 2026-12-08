@@ -5,6 +5,7 @@ Invented sentences only: the course text never enters the public repo.
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 
 import pytest
@@ -186,6 +187,17 @@ class TestJson:
 
     def test_round_trip_without_cue(self):
         card = SentenceCard("l", 0, "Per", "Hei.", "Hei.", "Hello.", (), picture="door.svg")
+        assert SentenceCard.from_json(card.to_json()) == card
+
+    def test_round_trip_with_a_scene(self):
+        card = SentenceCard("l", 0, "Per", "Hei.", "Hei.", "Hello.", (), picture="door.svg", scene="At the door.")
+        assert SentenceCard.from_json(card.to_json()) == card
+
+    def test_a_row_stored_before_scenes_reads_with_no_scene(self):
+        """Rows written before h0q3.62 have no "scene" key; they must still read as cards."""
+        card = SentenceCard("l", 0, "Per", "Hei.", "Hei.", "Hello.", (), picture="door.svg")
+        raw = json.loads(card.to_json())
+        assert "scene" not in raw  # an unset label is left out, so stored rows keep their bytes
         assert SentenceCard.from_json(card.to_json()) == card
 
     @pytest.mark.parametrize("raw", ["", None, "not json", "[]", '{"text": "x"}'])

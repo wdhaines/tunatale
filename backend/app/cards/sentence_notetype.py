@@ -99,6 +99,8 @@ CSS = (
 }
 .tt-pic { background: var(--pic); border-radius: 18px; overflow: hidden; }
 .tt-pic img { display: block; max-width: 100%; max-height: 260px; margin: 0 auto; }
+.tt-scene { font-size: 15px; color: var(--them-ink); text-align: center; padding: 4px 12px 10px; }
+.tt-front .tt-scene { display: none; }
 .tt-turn { display: flex; flex-direction: column; gap: 6px; }
 .tt-them { align-items: flex-start; }
 .tt-you { align-items: flex-end; }

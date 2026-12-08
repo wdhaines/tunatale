@@ -245,6 +245,12 @@ class TestFields:
         assert f["Picture"] == '<img src="opener_door.svg">'
         assert (f["Cue"], f["CueSpeaker"], f["CueAudio"], f["CueMeans"]) == ("", "", "", "")
 
+    def test_an_openers_scene_label_rides_in_the_picture_field_for_the_back(self):
+        """h0q3.62: the scene label is English, so the notetype's CSS shows it on the back only."""
+        base = SentenceCard(**{**_BASE.__dict__, "cue": None, "picture": "opener_beer.svg", "scene": "Beer & <go>"})
+        f = _fields([base], cue_audio=None)
+        assert f["Picture"] == '<img src="opener_beer.svg"><div class="tt-scene">Beer &amp; &lt;go&gt;</div>'
+
     def test_missing_audio_leaves_the_field_empty(self):
         f = _fields(cue_audio=None, answer_audio=None)
         assert (f["CueAudio"], f["AnswerAudio"]) == ("", "")

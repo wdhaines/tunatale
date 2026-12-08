@@ -183,13 +183,21 @@ def sentence_note_fields(
         "" if cue is None else _esc(cue.text),
         _sound(cue_audio) if cue is not None else "",
         _sound(answer_audio),
-        f'<img src="{html.escape(line.picture)}">' if line.picture else "",
+        _picture(line),
         _esc(line.english),
         blank_glosses,
         _gloss_rows(line.glosses),
         cue_means,
         _esc(source),
     ]
+
+
+def _picture(line: SentenceCard) -> str:
+    """The Picture field: an opener's picture, then its scene label, which the CSS hides on the front (h0q3.62)."""
+    if not line.picture:
+        return ""
+    scene = f'<div class="tt-scene">{_esc(line.scene)}</div>' if line.scene else ""
+    return f'<img src="{html.escape(line.picture)}">{scene}'
 
 
 def drill_source_label(card: DrillCard) -> str:

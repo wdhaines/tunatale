@@ -139,6 +139,22 @@ const LINES_STORY = {
     set: "e2e-lines",
     items: [
       {
+        // A scene's opener: its picture where a cue would be, its English label on the back only (h0q3.62).
+        kind: "sentence",
+        line: 1,
+        speaker: "Ana",
+        role: "female-1",
+        text: "Dober dan!",
+        spoken: "Dober dan!",
+        english: "Good day!",
+        glosses: [{ word: "dan", gloss: "day" }],
+        cue: null,
+        picture: "e2e-lineart.svg",
+        scene: "At the Café",
+        whole: true,
+        blanks: [],
+      },
+      {
         kind: "sentence",
         line: 2,
         speaker: "Per",
@@ -233,13 +249,29 @@ test("review: a lesson line card is a dialogue, and its blank, gloss and English
   });
   expect(studied.ok(), await studied.text()).toBe(true);
 
+  await servePicture(page);
   await page.goto("/review");
   const card = page.locator(".drill-card");
   const seen: string[] = [];
-  for (let n = 0; n < 2; n++) {
+  for (let n = 0; n < 3; n++) {
     await expect(page.getByRole("button", { name: "Show" })).toBeVisible({ timeout: 10000 });
-    const cue = await card.locator(".tt-them .tt-text").textContent();
-    if (cue === "Dober dan!") {
+    const cue = (await card.locator(".tt-them").count())
+      ? await card.locator(".tt-them .tt-text").textContent()
+      : null;
+    if (cue === null) {
+      seen.push("opener");
+      // The picture stands in for the cue; its English scene label stays off the front.
+      await expect(card.locator(".tt-front .tt-pic img")).toBeVisible();
+      await expect(card.locator(".tt-front .tt-scene")).toBeHidden();
+      await page.getByRole("button", { name: "Show" }).click();
+      await expect(card.locator(".tt-back .tt-scene")).toBeVisible();
+      await expect(card.locator(".tt-back .tt-scene")).toHaveText("At the Café");
+      for (const theme of ["light", "dark"] as const) {
+        const ratios = await textContrast(page, ".drill-card .tt-back .tt-scene", theme);
+        expect(ratios.length, theme).toBe(1);
+        expect(ratios[0], theme).toBeGreaterThanOrEqual(4.5);
+      }
+    } else if (cue === "Dober dan!") {
       seen.push("blank");
       // Ana's cue on the left, Per's line on the right.
       const them = await edges(page, ".tt-them");
@@ -277,7 +309,7 @@ test("review: a lesson line card is a dialogue, and its blank, gloss and English
     await expect(card.locator(".tt-line")).toHaveCount(1);
     await page.getByRole("button", { name: "Good" }).click();
   }
-  expect(seen.sort()).toEqual(["blank", "same"]);
+  expect(seen.sort()).toEqual(["blank", "opener", "same"]);
 });
 
 // Exercise cards (tunatale-h0q3.83, oracle W1-W3 of design-h0q3.45-exercise-cards-2026-12.md):

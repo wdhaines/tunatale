@@ -97,6 +97,7 @@ def lesson_cards(story: dict) -> list[LessonCard]:
             glosses=_gloss_tuple(item["glosses"]),
             cue=_cue(cue),
             picture=item.get("picture", ""),
+            scene=item.get("scene", ""),
         )
         role = item["role"]
         cue_role = cue["role"] if cue is not None else ""
@@ -126,7 +127,13 @@ def _cue(cue: dict | None) -> Cue | None:
 
 
 def validate_cards(
-    cards: object, *, scene_texts: list[str], language: Language | None, drill_count: int = 0, exercise_count: int = 0
+    cards: object,
+    *,
+    scene_texts: list[str],
+    language: Language | None,
+    drill_count: int = 0,
+    exercise_count: int = 0,
+    scene_start: list[int] | None = None,
 ) -> None:
     """Refuse a malformed ``cards`` block with a message naming the path (``cards.items[2].role ...``).
 
@@ -136,9 +143,12 @@ def validate_cards(
     *drill_count* is how many ``drills`` the story has (a ``drill`` item names one), and
     *exercise_count* how many ``exercises`` (an ``exercise`` item names one);
     with a *language*, every ``role`` must be a key of its ``tts_voice_map``.
+    *scene_start* gives, for each line, the 0-based index of its scene's first line
+    (default: one scene); a cue must be an earlier line of the same scene.
     Called by ``lesson_io.validate_story`` when the story has a ``cards`` key.
     """
     line_texts = set(scene_texts)
+    scene_start = scene_start if scene_start is not None else [0] * len(scene_texts)
     if not isinstance(cards, dict):
         raise ValueError("cards must be an object")
     card_set = cards.get("set")
@@ -165,7 +175,7 @@ def validate_cards(
         elif kind == "exercise":
             _validate_drill(item, path, language, exercise_count, seen_exercises, field="exercise")
         else:
-            _validate_sentence(item, path, line_texts, scene_texts, language, seen_lines)
+            _validate_sentence(item, path, line_texts, scene_texts, scene_start, language, seen_lines)
 
 
 def _non_empty_str(value: object) -> bool:
@@ -230,6 +240,7 @@ def _validate_sentence(
     path: str,
     line_texts: set[str],
     scene_texts: list[str],
+    scene_start: list[int],
     language: Language | None,
     seen_lines: set[int],
 ) -> None:
@@ -258,10 +269,18 @@ def _validate_sentence(
         _validate_strings(cue, _SENTENCE_FIELDS, f"{path}.cue")
         _validate_role(cue["role"], f"{path}.cue.role", language)
         _validate_spoken(cue["spoken"], f"{path}.cue.spoken", line_texts)
+        # A cue never reaches across a scene gap: a scene's first line opens on its picture (h0q3.62).
+        if cue["spoken"] not in scene_texts[scene_start[line - 1] : line - 1]:
+            raise ValueError(f"{path}.cue {cue['spoken']!r} is not an earlier line of its own scene")
         _validate_glosses(cue.get("glosses"), f"{path}.cue.glosses")
     picture = item.get("picture")
     if picture is not None and not isinstance(picture, str):
         raise ValueError(f"{path}.picture must be a string")
+    scene = item.get("scene")
+    if scene is not None and not isinstance(scene, str):
+        raise ValueError(f"{path}.scene must be a string")
+    if scene and not picture:
+        raise ValueError(f"{path}.scene needs a picture: the back shows the label under it")
     whole = item.get("whole")
     if not isinstance(whole, bool):
         raise ValueError(f"{path}.whole must be true or false")
