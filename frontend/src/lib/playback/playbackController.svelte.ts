@@ -192,6 +192,32 @@ function buildRefGroups(cues: Cue[]): number[][] {
   return groups;
 }
 
+// Take-a-role tracks step by LINE, not by ref group (tunatale-h0q3.95). The
+// backend gives a learner turn the same ref target as the other speaker's line
+// before it, so ref groups made Next skip the learner's turn and Back land on
+// the other speaker. A stop is: a scene note; a speaker's name cue together with
+// their line; a learner turn from its your-turn cue; and each later line of a
+// multi-line turn from the start of its PAUSE (the previous line's end), so a
+// step still leaves the learner their chance to say it. Times are seconds.
+const LEARNER_LINE = new Set(["answer", "answer_next"]);
+function roleLineStops(cues: Cue[], sectionIndex: number | null): number[] {
+  const section = cues.filter(
+    (c) => c.section_type === "take_role" && c.section_index === sectionIndex,
+  );
+  const stops: number[] = [];
+  section.forEach((c, i) => {
+    const prev = section[i - 1];
+    if (prev && c.role === "context" && prev.role === "name") return;
+    if (prev && LEARNER_LINE.has(c.role) && prev.role === "your_turn") return;
+    if (prev && LEARNER_LINE.has(c.role) && LEARNER_LINE.has(prev.role)) {
+      stops.push(prev.end_ms / 1000);
+      return;
+    }
+    stops.push(c.start_ms / 1000);
+  });
+  return stops;
+}
+
 function findCueByIndex(cues: Cue[], index: number): Cue | undefined {
   return cues.find((c) => c.index === index);
 }
@@ -859,8 +885,23 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     return -1;
   }
 
+  // A take-a-role step: the stop after (or before) the one the playhead is in.
+  // Returns false when the current cue is not a take-a-role line, so the caller
+  // falls back to ref-group stepping.
+  function stepRoleLine(direction: 1 | -1): boolean {
+    if (currentCue?.section_type !== "take_role") return false;
+    const stops = roleLineStops(activeCues!, currentCue.section_index);
+    const t = audioEl.currentTime + 0.001;
+    let here = -1;
+    while (here + 1 < stops.length && stops[here + 1] <= t) here++;
+    const target = stops[here + direction];
+    if (target !== undefined) doSeek(target);
+    return true;
+  }
+
   function nextCueAction(): void {
     cancelRepeatLatch("nextCue");
+    if (stepRoleLine(1)) return;
     const groupIdx = findCurrentGroupIdx();
     if (groupIdx < 0) return;
     const nextCueIndex = findGroupStart(refGroups, groupIdx, "next");
@@ -873,6 +914,7 @@ export function createPlaybackController(deps: Deps): PlaybackController {
 
   function prevCueAction(): void {
     cancelRepeatLatch("prevCue");
+    if (stepRoleLine(-1)) return;
     const groupIdx = findCurrentGroupIdx();
     if (groupIdx < 0) return;
     const prevCueIndex = findGroupStart(refGroups, groupIdx, "prev");

@@ -479,6 +479,149 @@ describe("playbackController", () => {
       expect(audioEl.currentTime).toBeCloseTo(0.5, 3);
     });
 
+    describe("a take-a-role track steps one line at a time (tunatale-h0q3.95)", () => {
+      // Cue timings and refs copied from the live Dodong track of Wolff 2 part 2
+      // (audio_files, section 8, 2026-12-08). The backend gives a learner turn the
+      // SAME ref target as the other speaker's line before it (target 6 is Loling's
+      // "Dayon." AND Dodong's turn; target 9 is Dr. Fernandez's line AND all three
+      // of Dodong's lines), so ref grouping skipped the learner's turn on Next and
+      // landed on the other speaker on Back — the owner's "weird spots".
+      const role = (
+        index: number,
+        start_ms: number,
+        end_ms: number,
+        r: string,
+        text: string,
+        target: number | null,
+      ): Cue =>
+        makeCue({
+          index,
+          start_ms,
+          end_ms,
+          section_index: 8,
+          section_type: "take_role",
+          role: r,
+          language_code: r === "context" || r.startsWith("answer") ? "ceb" : "en",
+          text,
+          ref: target === null ? { kind: "narration" } : { kind: "drill", target_index: target },
+        });
+      const roleCues: Cue[] = [
+        role(516, 5920, 8896, "narrator", "The jeep stops at Dr. Fernandez's house.", null),
+        role(517, 9396, 11268, "your_turn", "Dodong", 0),
+        role(518, 15332, 17396, "answer", "Mao ba niy ilang baay?", 0),
+        role(519, 19460, 21332, "name", "The driver", 1),
+        role(520, 21832, 25384, "context", "Siguro, mao gyud nang balaya.", 1),
+        role(530, 47832, 49704, "name", "Loling", 6),
+        role(531, 50204, 51428, "context", "Dayon.", 6),
+        role(532, 51928, 53800, "your_turn", "Dodong", 6),
+        role(533, 59664, 63528, "answer", "Hain man si Doktor Fernandez? Nia ba?", 6),
+        role(534, 67392, 69264, "name", "Loling", 7),
+        role(535, 69764, 73244, "context", "Aa, tua sa taas.", 7),
+        role(536, 73744, 77248, "context", "Isa pa. Akong tawgon.", 8),
+        role(538, 81176, 83048, "name", "Doctor Fernandez", 9),
+        role(539, 83548, 85732, "context", "Karon ka pa moabot?", 9),
+        role(540, 86232, 88104, "your_turn", "Dodong", 9),
+        role(541, 91904, 93704, "answer_next", "Karon pa gyud.", 9),
+        role(542, 103744, 109984, "answer_next", "Nia mi dinhi, kay nia man guy asawa nako.", 9),
+        role(543, 121728, 125232, "answer", "Gusto nakong ipailaila nimo.", 9),
+      ];
+      // One stop per line: a scene note; a speaker's name with their line; a
+      // learner turn from its "Dodong" cue; and each later line of a multi-line
+      // turn from the START OF ITS PAUSE (the previous line's end), so a step
+      // still leaves the learner their chance to say it.
+      const stops = [
+        5.92, 9.396, 19.46, 47.832, 51.928, 67.392, 73.744, 81.176, 86.232, 93.704, 109.984,
+      ];
+      const roleAudio: LessonAudio = {
+        ...lessonAudio,
+        sections: [
+          { audio_id: "s8", section_index: 8, section_type: "take_role", title: "Take a Role" },
+        ],
+        cues: roleCues,
+      };
+      const at = (ctrl: ReturnType<typeof createController>, t: number) => {
+        // The real track runs ~150 s; the fake's default 100 s would clamp a seek.
+        (audioEl as { duration: number }).duration = 200;
+        audioEl.currentTime = t;
+        audioEl.dispatchEvent(new Event("timeupdate"));
+        return ctrl;
+      };
+
+      it("Next walks every line in order, the learner's turns included", () => {
+        const ctrl = at(createController({ audio: roleAudio }), 5.92);
+        const seen: number[] = [audioEl.currentTime];
+        for (let i = 0; i < stops.length - 1; i++) {
+          ctrl.nextCue();
+          audioEl.dispatchEvent(new Event("timeupdate"));
+          seen.push(audioEl.currentTime);
+        }
+        expect(seen).toEqual(stops);
+      });
+
+      it("Back walks the same lines in reverse", () => {
+        const ctrl = at(createController({ audio: roleAudio }), 109.984);
+        const seen: number[] = [audioEl.currentTime];
+        for (let i = 0; i < stops.length - 1; i++) {
+          ctrl.prevCue();
+          audioEl.dispatchEvent(new Event("timeupdate"));
+          seen.push(audioEl.currentTime);
+        }
+        expect(seen).toEqual([...stops].reverse());
+      });
+
+      it("from inside the learner's pause, Next goes to the next line, not past it", () => {
+        // 56 s is inside the pause after Dodong's 'Dodong' cue (53.8-59.664).
+        const ctrl = at(createController({ audio: roleAudio }), 56);
+        ctrl.nextCue();
+        expect(audioEl.currentTime).toBeCloseTo(67.392, 3);
+      });
+
+      it("from the middle of Loling's 'Dayon.', Next goes to Dodong's turn", () => {
+        const ctrl = at(createController({ audio: roleAudio }), 50.5);
+        ctrl.nextCue();
+        expect(audioEl.currentTime).toBeCloseTo(51.928, 3);
+      });
+
+      it("from Dodong's turn, Back goes to Loling's line (name first)", () => {
+        const ctrl = at(createController({ audio: roleAudio }), 60);
+        ctrl.prevCue();
+        expect(audioEl.currentTime).toBeCloseTo(47.832, 3);
+      });
+
+      it("stays inside its own role section when the cue list holds other sections", () => {
+        // Whole-lesson (non-track) audio lists every section's cues together.
+        const mixed: LessonAudio = {
+          ...roleAudio,
+          cues: [
+            makeCue({
+              index: 1,
+              start_ms: 0,
+              end_ms: 5000,
+              section_index: 7,
+              section_type: "natural_speed",
+            }),
+            ...roleCues,
+            role(600, 130000, 132000, "narrator", "Take Loling's part.", null),
+          ].map((c) => (c.index === 600 ? { ...c, section_index: 9 } : c)),
+        };
+        const ctrl = at(createController({ audio: mixed }), 6);
+        ctrl.prevCue();
+        expect(audioEl.currentTime).toBe(6);
+        at(ctrl, 123);
+        ctrl.nextCue();
+        expect(audioEl.currentTime).toBe(123);
+      });
+
+      it("Next is a no-op on the last line and Back on the first", () => {
+        const ctrl = at(createController({ audio: roleAudio }), 123);
+        ctrl.nextCue();
+        expect(audioEl.currentTime).toBe(123);
+        at(ctrl, 6);
+        ctrl.prevCue();
+        expect(audioEl.currentTime).toBe(6);
+      });
+    });
+
     it("nextCue/prevCue are no-ops when cues is null", () => {
       const noCuesAudio: LessonAudio = { ...lessonAudio, cues: null };
       const ctrl = createController({ audio: noCuesAudio });
