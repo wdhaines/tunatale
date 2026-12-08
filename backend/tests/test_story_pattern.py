@@ -190,8 +190,8 @@ def _fingerprint(code: str, strategy: str, **kwargs) -> str:
     [
         ("sl", "WIDER", "1a4db6536708be24"),
         ("no", "DEEPER", "0d965d4571180cd8"),
-        ("ceb", "WIDER", "21ef7289830c1e22"),
-        ("ceb", "DEEPER", "127bf7c5d76759fb"),
+        ("ceb", "WIDER", "1a25de2f19c35009"),
+        ("ceb", "DEEPER", "db0141bed3761a31"),
         ("tl", "WIDER", "9238bf15b1a03090"),
     ],
 )
@@ -201,7 +201,8 @@ def test_a_prompt_with_no_pattern_is_byte_identical_to_before(code, strategy, re
     The two ceb values were re-measured 2026-10-16 when style.md gained the
     everyday-short-forms rule (the owner's call), and again 2026-10-28 when it
     gained the particles-before-pronouns rule, and 2026-12-04 when its number list
-    spelled ten diyes; no cassette was recorded against the Cebuano story prompt
+    spelled ten diyes, and 2026-12-07 when the voice list gained male-3
+    (tunatale-h0q3.4: "these 5 L2 voices: ..., male-3", the only changed line); no cassette was recorded against the Cebuano story prompt
     (2026-12-04: none of the 9 cassettes holds the style guide's number line), so
     none went stale."""
     assert _fingerprint(code, strategy) == recorded
