@@ -1991,3 +1991,13 @@ A secondary fidelity bug: `build_revlog_row` wrote `factor=0` for all TT-native 
 **Residual, not a bug.** About one card per phone session with a same-day Hard still diverges. AnkiDroid still runs the pre-26.08.1 same-day Hard rule (`sinc` clamped only for rating >= 3, so a same-day Hard lowers s), while TT mirrors desktop 26.08.1 (`fsrs.py::_stability_short_term`). ceb 153 (Again, Hard, Good on 11-30): Anki 0.0833 = the old rule; TT's rule gives 0.1041. Sync takes whichever app graded, so nothing breaks.
 
 **Files.** `app/srs/fsrs.py`, `app/srs/db_revlog.py`. Tests: `test_revlog_replay_review_day.py` (America/New_York pinned: cid 273's Easy at 16:40 local replayed later reads t=4, not t=3; the sync-level detector logs no divergence for yesterday's 10:00 review; controls: an evening review and a same-day replay). `test_fsrs.py::...LAYER_50` had copied the midnight backdating into its expected value, which pinned elapsed=4 where its own docstring says Anki reads 5. It now grades at the instant.
+
+## Layer 103 — import and pull disagreed on a reset card that kept its review count
+
+**The report.** From the PR #533 review (F3), bead tunatale-1tbf; found by reading, not in a live deck. A card Anki resets to new without resetting its counts sits at queue 0 with reps>0. Pull read it NEW; import read it REVIEW. `import_seed` takes the reader's state, so a fresh import could disagree with the very next pull.
+
+**Mechanism.** The queue→state branch was written twice, in `sync_engine._queue_to_state` and in `sqlite_reader.parse_fsrs_data`. Layer 30's queue-is-authoritative rule went into the engine's copy only; the reader's still ended `elif reps == 0: NEW else: REVIEW`, which a queue-0 card reaches. Layer 101 had to patch the same branch twice for the same reason.
+
+**Fix.** Factored first, per the Pre-Layer checklist: one `sqlite_reader.queue_to_state`, with the Layer 30 answer (queue 0 is NEW whatever reps says), called by `parse_fsrs_data` and by every engine call site. `sqlite_reader` imports nothing from the sync engine, so the new import makes no cycle. Pull behaviour is unchanged; only a fresh import of a queue-0, reps>0 card changes, from REVIEW to NEW.
+
+**Files.** `app/plugins/anki_sync/sqlite_reader.py`, `app/plugins/anki_sync/sync_engine.py`. Tests: `test_anki_import_seed_readonly.py::TestLanguageCode::test_reset_card_with_reps_imports_as_new` (Norwegian deck, card set to queue 0 type 0 reps 5, imports as `new` with reps kept), `test_anki_sqlite_reader.py::test_parse_fsrs_data_queue_0_with_reps_is_new`. Both were red before the change (import read `review`).

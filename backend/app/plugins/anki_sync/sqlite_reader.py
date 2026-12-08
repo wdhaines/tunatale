@@ -335,6 +335,32 @@ def fetch_cards_for_notes(
     return cards
 
 
+def queue_to_state(queue: int, card_type: int, reps: int) -> SRSState:
+    """Map Anki's (queue, type, reps) to TT's SRSState: the one mapping, used by
+    import (``parse_fsrs_data``) and pull (``sync_engine``) alike (tunatale-1tbf).
+
+    `queue` is authoritative for Anki's current placement and TT mirrors it.
+    Layer 30: a ``reps``-first rule mapped ``(queue=2, reps=0)`` to NEW, surfacing
+    graduated cards whose count Anki's "Forget" or a manual edit had cleared as
+    fresh new cards. The converse holds too: a card reset to new keeps its count,
+    so ``(queue=0, reps>0)`` is NEW.
+    """
+    if queue == -1:
+        return SRSState.SUSPENDED
+    if queue in (-2, -3):
+        return SRSState.BURIED
+    if queue in (1, 3):
+        # Day learning (queue 3) holds new cards too: a learning step that crosses the
+        # 04:00 rollover leaves type 1 (tunatale-da8b). The type tells them apart.
+        return SRSState.RELEARNING if card_type == 3 else SRSState.LEARNING
+    if queue == 2:
+        return SRSState.REVIEW
+    if queue == 0:
+        return SRSState.NEW
+    # Fallback for unknown queue values (shouldn't happen against modern Anki).
+    return SRSState.NEW if reps == 0 else SRSState.REVIEW
+
+
 def parse_fsrs_data(
     card_id: int,
     direction: Direction,
@@ -357,21 +383,7 @@ def parse_fsrs_data(
     # BUT: if reps=0, the card is NEW regardless of queue, so last_review must be None
     last_review = None if reps == 0 else _compute_last_review(queue, due_raw, ivl, col_crt)
 
-    if queue == -1:
-        state = SRSState.SUSPENDED
-    elif queue in (-2, -3):
-        state = SRSState.BURIED
-    elif queue in (1, 3):
-        # Anki uses queue=1 (intraday) and queue=3 (day learning) for both Learn and
-        # Relearn; card_type tells them apart: 1 (Learn) -> LEARNING, 3 (Relearn) ->
-        # RELEARNING. A new card's step across 04:00 lands at queue 3, type 1 (tunatale-da8b).
-        state = SRSState.RELEARNING if card_type == 3 else SRSState.LEARNING
-    elif queue == 2:
-        state = SRSState.REVIEW
-    elif reps == 0:
-        state = SRSState.NEW
-    else:
-        state = SRSState.REVIEW
+    state = queue_to_state(queue, card_type, reps)
 
     try:
         if data_str and data_str.strip():

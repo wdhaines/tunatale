@@ -3,7 +3,7 @@
 ``_pull_merge_direction`` (sync_engine.py) was a 9-branch tree; Stage 3b
 collapsed it to one take-Anki resolution with two keep-TT guards (the Layer-70
 recency guard + fsrs_unknown), with suspend/bury falling out of
-``_queue_to_state`` / ``_bury_kind_from_queue`` (plan:
+``queue_to_state`` / ``_bury_kind_from_queue`` (plan:
 ``ticklish-questing-fountain.md``). The former ``dirty_fsrs`` branches were
 *deleted* once proven unreachable in a real sync.
 
@@ -180,7 +180,7 @@ def test_clean_fsrs_unknown_keeps_local_fsrs_takes_anki_scheduling():
 
 def test_clean_bury_via_queue_to_state():
     """Clean path has no dedicated bury branch: queue=-2 flows through the
-    fsrs_known branch and is mapped to BURIED via _queue_to_state + bury_kind."""
+    fsrs_known branch and is mapped to BURIED via queue_to_state + bury_kind."""
     db = _make_tt_db()
     guid = _add_banka(db)
     _seed(db, guid, stability=5.0)
@@ -193,7 +193,7 @@ def test_clean_bury_via_queue_to_state():
 
 
 def test_clean_suspend_via_queue_to_state():
-    """Clean path: queue=-1 → SUSPENDED via _queue_to_state, no bury_kind."""
+    """Clean path: queue=-1 → SUSPENDED via queue_to_state, no bury_kind."""
     db = _make_tt_db()
     guid = _add_banka(db)
     _seed(db, guid, stability=5.0)
