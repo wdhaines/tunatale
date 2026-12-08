@@ -121,6 +121,11 @@ register(
                 "female-2": "ceb-PH-DespinaGemini",
                 "male-1": "ceb-PH-CharonGemini",
                 "male-2": "ceb-PH-OrusGemini",
+                # male-3 by the owner's ear, 2026-12-07 (tunatale-h0q3.4), from
+                # 16 male voices on Wolff lines: Wolff 1 has three men, and
+                # Gamelo borrowing Charon made Inting and him one voice. Algenib
+                # is the deepest (~90 Hz there, vs Charon 105, Orus 146).
+                "male-3": "ceb-PH-AlgenibGemini",
                 "female": "ceb-PH-KoreGemini",
                 "male": "ceb-PH-CharonGemini",
             },
@@ -151,6 +156,9 @@ register(
                 "female-2": "en-US-NancyMultilingualNeural",
                 "male-1": "en-US-LewisMultilingualNeural",
                 "male-2": "en-US-DustinMultilingualNeural",
+                # The owner's pick by ear, 2026-12-07, from 13 voices on the
+                # characters' own English: the deepest, like Algenib.
+                "male-3": "fr-FR-RemyMultilingualNeural",
                 "female": "en-US-EmmaMultilingualNeural",
                 "male": "en-US-LewisMultilingualNeural",
             },
@@ -166,6 +174,9 @@ register(
                 "ceb-PH-DespinaGemini": -5.6,
                 "ceb-PH-CharonGemini": -3.1,
                 "ceb-PH-OrusGemini": -5.0,
+                # Not on the 8-sentence set: anchored to Charon on two Wolff
+                # lines both read, 2026-12-07 (-16.7 vs -17.5 LUFS).
+                "ceb-PH-AlgenibGemini": -2.3,
             },
         ),
         preprocessor_factory=CebuanoPreprocessor,

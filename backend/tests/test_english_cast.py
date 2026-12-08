@@ -235,6 +235,11 @@ def test_a_story_built_for_norwegian_uses_the_plugin_english_cast():
         # the 13 lines of 'An Evening Wake in Jimenez' both voices read for at
         # least 1.5 s: Adam -19.70 vs Lewis -21.81 LUFS, so -0.6 + 2.11.
         ("en-US-LewisMultilingualNeural", 1.5),
+        # Cebuano male-3's English since 2026-12-07. Anchored to Adam the same
+        # way, on the one audition line both read for at least 1.5 s
+        # ("I'll just be going now. Thank you very much, Mr. Abaya."):
+        # Adam -19.7 vs Remy -19.0 LUFS, so -0.6 - 0.7.
+        ("fr-FR-RemyMultilingualNeural", -1.3),
     ],
 )
 def test_english_gain_for_each_voice(voice_id, expected):
@@ -412,6 +417,10 @@ _EN_CASTS = {
         # (tunatale-fx5n); Brandon, the first, clips one-word lines.
         "male-1": "en-US-LewisMultilingualNeural",  # Charon 107.2
         "male-2": "en-US-DustinMultilingualNeural",  # Orus 139.2
+        # The owner's ear, 2026-12-07 (tunatale-h0q3.4), from 13 voices on
+        # Gamelo's and Dr. Fernandez's own English: the deepest (97 Hz on
+        # those lines), like Algenib (~90 Hz) among the Cebuano men.
+        "male-3": "fr-FR-RemyMultilingualNeural",
         "female": "en-US-EmmaMultilingualNeural",
         "male": "en-US-LewisMultilingualNeural",
         "narration": _DAVIS,

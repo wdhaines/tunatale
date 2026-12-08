@@ -101,5 +101,8 @@ class Language:
                 # (paired se 0.34), so -0.6 + 2.11. The 14th line, "Why?", is
                 # left out because ebur128 cannot gate a clip that short.
                 "en-US-LewisMultilingualNeural": 1.5,
+                # Cebuano male-3's English (2026-12-07), anchored to Adam on a
+                # shared line: -19.7 vs -19.0 LUFS.
+                "fr-FR-RemyMultilingualNeural": -1.3,
             },
         )
