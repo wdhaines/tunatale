@@ -32,6 +32,7 @@ from app.plugins.languages.ceb.preprocessor import CebuanoPreprocessor
 from app.plugins.languages.no.preprocessor import NorwegianPreprocessor
 from app.plugins.languages.sl.preprocessor import SlovenePreprocessor
 from app.plugins.languages.tl.preprocessor import TagalogPreprocessor
+from app.storage.lesson_io import validate_story
 
 
 class TestBreakdownAndMorphologyFlags:
@@ -816,6 +817,9 @@ class TestCebuanoRegistration:
             "female-2": "ceb-PH-DespinaGemini",
             "male-1": "ceb-PH-CharonGemini",
             "male-2": "ceb-PH-OrusGemini",
+            # The owner's ear, 2026-12-07 (tunatale-h0q3.4): Gamelo and
+            # Dr. Fernandez stop borrowing male-1 / male-2.
+            "male-3": "ceb-PH-AlgenibGemini",
             "female": "ceb-PH-KoreGemini",
             "male": "ceb-PH-CharonGemini",
             # Narration keeps the voice that read it as male-2 (tunatale-fx5n).
@@ -831,7 +835,22 @@ class TestCebuanoRegistration:
             "ceb-PH-DespinaGemini": -5.6,
             "ceb-PH-CharonGemini": -3.1,
             "ceb-PH-OrusGemini": -5.0,
+            # Anchored to Charon on two Wolff lines both voices read
+            # (2026-12-07): Charon -16.7 vs Algenib -17.5 LUFS, so -3.1 + 0.8.
+            "ceb-PH-AlgenibGemini": -2.3,
         }
+
+    def test_a_story_may_cast_male_3(self):
+        """Wolff 1 has three men; validate_story must accept the third."""
+        story = {
+            "scenes": [
+                {
+                    "label": "Door",
+                    "lines": [{"speaker": "male-3", "text": "Coca-Cola lang.", "translation": "Just Coca-Cola."}],
+                }
+            ]
+        }
+        validate_story(story, get_language("ceb"))
 
     def test_deck_and_mint_deck_ids(self):
         # "1. Binisayâ" and "1. Binisayâ::TunaTale" (formerly "3. Bisaya").

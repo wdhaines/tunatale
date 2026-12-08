@@ -628,13 +628,14 @@ for code in ('sl', 'no', 'tl', 'ceb'):
   male-1      fil-PH-AngeloNeural                      reads English as en-US-AdamMultilingualNeural
   male-2      en-US-SamuelMultilingualNeural           reads English as en-US-SamuelMultilingualNeural
   key-phrases de-DE-SeraphinaMultilingualNeural        reads English as (narrator)
-== ceb  (4 voices have a measured gain)
+== ceb  (5 voices have a measured gain)
   narrator    en-US-DavisMultilingualNeural            reads English as (narrator)
   narration   ceb-PH-OrusGemini                        reads English as en-US-DavisMultilingualNeural
   female-1    ceb-PH-KoreGemini                        reads English as en-US-EmmaMultilingualNeural
   female-2    ceb-PH-DespinaGemini                     reads English as en-US-NancyMultilingualNeural
   male-1      ceb-PH-CharonGemini                      reads English as en-US-LewisMultilingualNeural
   male-2      ceb-PH-OrusGemini                        reads English as en-US-DustinMultilingualNeural
+  male-3      ceb-PH-AlgenibGemini                     reads English as fr-FR-RemyMultilingualNeural
 ```
 
 Several design decisions are visible in that output.
@@ -910,7 +911,7 @@ print('gain rows:', len(en.tts_voice_gain_db), '(English-reading voices)')
 narrator : en-US-DavisMultilingualNeural
 locale   : en-US
 roles    : ['female', 'female-1', 'female-2', 'male', 'male-1', 'male-2', 'narrator']
-gain rows: 13 (English-reading voices)
+gain rows: 14 (English-reading voices)
 ```
 
 ### 4.3 `Lesson`, `Section`, `Phrase`
@@ -1543,7 +1544,7 @@ lang  morphology_focus  voice-line
 sl    True              - Use ONLY these 4 L2 voices: female-1, female-2, male-1, male-2
 no    False             - Use ONLY these 8 L2 voices: female-1, female-2, female-3, female-4, male-1, male-2, male-3, male-4
 tl    False             - Use ONLY these 4 L2 voices: female-1, female-2, male-1, male-2
-ceb   False             - Use ONLY these 4 L2 voices: female-1, female-2, male-1, male-2
+ceb   False             - Use ONLY these 5 L2 voices: female-1, female-2, male-1, male-2, male-3
 ```
 
 The **user prompt** comes from one of three templates (`get_strategy_prompt`), filled with the day's objective, focus, guidance, new collocations, a CEFR block (only the level in play is described; the other three cost ~75 tokens per request) and the review block from 6.2. Three constraints shape it:
@@ -2215,7 +2216,7 @@ for code in sorted(L._CONFIGS):
 ```
 
 ```output
-ceb  locale=ceb-PH  roles=4  providers=['azure', 'gemini']
+ceb  locale=ceb-PH  roles=5  providers=['azure', 'gemini']
        female-1: ceb-PH-KoreGemini
        female-2: ceb-PH-DespinaGemini
 en   locale=en-US  roles=4  providers=['azure']
