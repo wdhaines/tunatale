@@ -20,6 +20,8 @@ from app.models.lesson import (
     TAKE_ROLE_ANSWER,
     TAKE_ROLE_ANSWER_NEXT,
     TAKE_ROLE_CONTEXT,
+    TAKE_ROLE_NAME,
+    TAKE_ROLE_YOUR_TURN,
     Phrase,
     Section,
     SectionType,
@@ -697,8 +699,9 @@ def build_take_role_sections(
     english_before: Section,
     instructions: dict[str, str],
     l2_code: str,
+    names: dict[str, str],
 ) -> list[Section]:
-    """The TAKE_ROLE sections of a story: per character, its Cebuano-cue then its English-cue track.
+    """The TAKE_ROLE sections of a story: per character, Cebuano cues, then English cues, each without and with names.
 
     Every phrase but the title and the instruction is a COPY of a phrase of
     *natural* (a scene label, a line) or of *english_before* (the English of a
@@ -712,6 +715,13 @@ def build_take_role_sections(
     or an answer_next when another of theirs follows; any other line is
     context. English cues: before each of the learner's lines its English is
     the prompt; every other line is context and the label is narration.
+
+    A names track (tunatale-h0q3.92, design-take-role-names-2026-12.md) puts the
+    narrator's *names* entry before the first line of each run of one character
+    in a scene. With Cebuano cues the learner's own name is YOUR_TURN and takes
+    the prompt's place: the line before it is context and the label is
+    narration, so the think pause follows the name. With English cues every
+    name is a NAME and the English still prompts.
     """
     narrator = natural.phrases[0].voice_id
     grouped: list[tuple[Phrase, list[Phrase]]] = []
@@ -740,27 +750,40 @@ def build_take_role_sections(
     for learner in take_role_order(characters):
         instruction = Phrase(text=instructions[learner], voice_id=narrator, language_code="en", role="narrator")
         for english_cue in (False, True):
-            phrases = [title, instruction]
-            first = 0
-            for label, lines in grouped:
-                who = characters[first : first + len(lines)]
-                cues = english[first : first + len(lines)]
-                first += len(lines)
-                if learner not in who:
-                    continue
-                opens = who[0] == learner and not english_cue
-                phrases.append(replace(label, role=DRILL_PROMPT_ROLE if opens else "narrator"))
-                for i, line in enumerate(lines):
-                    mine = who[i] == learner
-                    next_mine = i + 1 < len(lines) and who[i + 1] == learner
-                    if english_cue:
-                        if mine:
-                            phrases.append(replace(cues[i], role=DRILL_PROMPT_ROLE))
-                        role = TAKE_ROLE_ANSWER if mine else TAKE_ROLE_CONTEXT
-                    elif mine:
-                        role = TAKE_ROLE_ANSWER_NEXT if next_mine else TAKE_ROLE_ANSWER
-                    else:
-                        role = DRILL_PROMPT_ROLE if next_mine else TAKE_ROLE_CONTEXT
-                    phrases.append(replace(line, role=role))
-            sections.append(Section(SectionType.TAKE_ROLE, phrases=phrases, role=learner, english_cue=english_cue))
+            for named in (False, True):
+                phrases = [title, instruction]
+                first = 0
+                for label, lines in grouped:
+                    who = characters[first : first + len(lines)]
+                    cues = english[first : first + len(lines)]
+                    first += len(lines)
+                    if learner not in who:
+                        continue
+                    opens = who[0] == learner and not english_cue and not named
+                    phrases.append(replace(label, role=DRILL_PROMPT_ROLE if opens else "narrator"))
+                    for i, line in enumerate(lines):
+                        mine = who[i] == learner
+                        next_mine = i + 1 < len(lines) and who[i + 1] == learner
+                        if named and (i == 0 or who[i - 1] != who[i]):
+                            turn = mine and not english_cue
+                            phrases.append(
+                                Phrase(
+                                    text=names[who[i]],
+                                    voice_id=narrator,
+                                    language_code="en",
+                                    role=TAKE_ROLE_YOUR_TURN if turn else TAKE_ROLE_NAME,
+                                )
+                            )
+                        if english_cue:
+                            if mine:
+                                phrases.append(replace(cues[i], role=DRILL_PROMPT_ROLE))
+                            role = TAKE_ROLE_ANSWER if mine else TAKE_ROLE_CONTEXT
+                        elif mine:
+                            role = TAKE_ROLE_ANSWER_NEXT if next_mine else TAKE_ROLE_ANSWER
+                        else:
+                            role = DRILL_PROMPT_ROLE if next_mine and not named else TAKE_ROLE_CONTEXT
+                        phrases.append(replace(line, role=role))
+                sections.append(
+                    Section(SectionType.TAKE_ROLE, phrases=phrases, role=learner, english_cue=english_cue, names=named)
+                )
     return sections

@@ -191,13 +191,13 @@ def _render_gate() -> asyncio.Semaphore:
 
 
 def take_role_fields(section: Section | None) -> dict:
-    """What the player needs to pick a Take a Role track: its character and cue form (tunatale-h0q3.12).
+    """What the player needs to pick a Take a Role track: its character, cue form and names (h0q3.12, h0q3.92).
 
     Empty for every other section, and for a section the stored lesson no longer has.
     """
     if section is None or section.section_type is not SectionType.TAKE_ROLE:
         return {}
-    return {"role": section.role, "english_cue": section.english_cue}
+    return {"role": section.role, "english_cue": section.english_cue, "names": section.names}
 
 
 def role_rotation_offset(lesson) -> int:

@@ -12,6 +12,9 @@ export const en = {
   "lessonPlayer.role": "Role",
   "lessonPlayer.role.title": "Whose lines you say. Tap for the next character.",
   "lessonPlayer.role.englishTitle": "Cue your lines with their English instead of the line before",
+  "lessonPlayer.role.names": "Names",
+  "lessonPlayer.role.namesTitle":
+    "Hear each speaker's name before their turn, your own as the signal to speak",
   "lessonPlayer.role.pass": "Take a Role",
   "lessonPlayer.sectionLine.drill": "Drill {n} of {total}",
   "lessonPlayer.play": "Play",

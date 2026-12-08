@@ -603,7 +603,9 @@ def build_lesson_from_story(data: dict, language: Language, *, review_words: Seq
     take_role = data.get("take_role")
     if take_role and sections:
         sections.extend(
-            build_take_role_sections(scenes, sections[1], sections[5], take_role["instructions"], language.code)
+            build_take_role_sections(
+                scenes, sections[1], sections[5], take_role["instructions"], language.code, take_role["names"]
+            )
         )
 
     # A story may author its own drills (tunatale-h0q3.3). They ride in ONE

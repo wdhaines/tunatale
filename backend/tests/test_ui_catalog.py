@@ -219,11 +219,13 @@ class TestCitations:
         flagged `drafted`: 459 keys, 1564 words; a drafted word Wolff backs is cited, the rest are source "draft".
         The seventh (tunatale-xqqz.10, add_pass7.py) rewords to the sources' words; Ang duha and Tan-aw daan
         are two words each where Pareho and Preview were one: 1566 words.
+        lessonPlayer.role.names (tunatale-h0q3.92, 2026-12-07) adds Ngalan, cited to Wolff's ngálan "name":
+        460 keys, 1567 words.
         """
         cat = _load("ceb")
         assert cat["locale"] == "ceb"
-        assert len(cat["messages"]) == 459
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1566
+        assert len(cat["messages"]) == 460
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1567
         assert sum(bool(e.get("drafted")) for e in cat["messages"].values()) == 359
 
     def test_no_cebuano_word_is_left_unsourced(self):

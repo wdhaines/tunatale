@@ -1680,6 +1680,8 @@ class RenderAudioSection(BaseModel):
     # A Take a Role section's character and cue form (tunatale-h0q3.12); None on every other section.
     role: str | None = None
     english_cue: bool | None = None
+    # Whether the narrator names each speaker (tunatale-h0q3.92); None on every other section.
+    names: bool | None = None
 
 
 class RenderAudioResponse(BaseModel):

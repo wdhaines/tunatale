@@ -4370,7 +4370,7 @@ The auth store has three states for "does this deployment need a login": on, off
 Everything under `frontend/src/lib/stores/` is a Svelte 5 rune store. Two families:
 
 - **Server-backed state** polled or hydrated through `api`: `listened.svelte.ts` (which lessons have been listened to, backed by `GET /api/srs/listens`; it also migrates the pre-server localStorage keys once), `queueStats`, `pipeline` (polls the generation pipeline every 2 s while active, 10 s otherwise, with a generation counter so a stale poll cannot write after `stop()`), `llmActivity`, `llmHealth`, `rateLimit`, `language`, `auth`, `parked`, `sync`.
-- **Per-device preferences**, all built on `localPref.svelte.ts::createLocalPref`: hands-free mode, player collapsed, English-order mode, caption blur, wifi prefetch, the reader's two chips (English and Recall), and each lesson's own Read/Listen side and Read tab (`lessonSidePref`, curriculum page slice 3).
+- **Per-device preferences**, all built on `localPref.svelte.ts::createLocalPref`: hands-free mode, player collapsed, English-order mode, caption blur, wifi prefetch, the reader's two chips (English and Recall), each lesson's own Read/Listen side and Read tab (`lessonSidePref`, curriculum page slice 3), and the Role tab's speaker-names chip (`takeRoleNamesPref`).
 
 ```bash
 cd frontend/src/lib && sed -n '/^export function createLocalPref/,/^}/p' stores/localPref.svelte.ts | head -30; ls stores | grep -c Pref
@@ -4407,7 +4407,7 @@ export function createLocalPref<T>(key: string, opts: LocalPrefOptions<T>): Loca
     value = next;
     if (typeof localStorage === "undefined") return;
     try {
-23
+24
 ```
 
 `createLocalPref` exists because each preference store had separately re-spelled three needs: a self-init on first read (a deep component like `LessonPlayer` mounts before the layout's `onMount` seeds anything), tolerance of blocked localStorage (private mode throws on get *and* set; a preference must never break the thing it is attached to), and a safe no-window default. The key and stored string format stay the caller's, because users already have those values on disk. Theme and language are deliberately not built on it: they act on the value, so they need to know when it is applied.

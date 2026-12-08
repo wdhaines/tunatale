@@ -55,28 +55,41 @@ def _require_known_speaker(speaker: str, language: Language) -> None:
 
 
 def _validate_take_role(take_role: object, scenes: list) -> None:
-    """The take-a-role switch (tunatale-h0q3.12): one authored English instruction per speaking character.
+    """The take-a-role switch (tunatale-h0q3.12): an authored English instruction and name per speaking character.
 
-    The narrator says it before that character's tracks, so it is written by the
+    The narrator says them (the instruction before a character's tracks, the name at each
+    change of speaker on a names track, tunatale-h0q3.92), so they are written by the
     author (only they know how a marked name is said in English and which
     pronoun fits), and a character with no line has nothing for the learner to say.
     """
     if not isinstance(take_role, dict):
         raise ValueError("take_role must be an object")
-    instructions = take_role.get("instructions")
-    if not isinstance(instructions, dict):
+    if not isinstance(take_role.get("instructions"), dict):
         raise ValueError("take_role.instructions must be an object")
     if not scenes:
         raise ValueError("take_role needs scenes: there is no dialogue to take a role in")
     speaking = list(dict.fromkeys(line["character"] for scene in scenes for line in scene.get("lines", [])))
+    for field in ("instructions", "names"):
+        _validate_per_character(take_role, field, speaking)
+
+
+def _validate_per_character(take_role: dict, field: str, speaking: list[str]) -> None:
+    """``take_role.<field>``: a non-empty English string for each speaking character, and for no one else.
+
+    ``instructions`` is said before a character's tracks; ``names`` is how the
+    narrator says the name at each change of speaker (tunatale-h0q3.92).
+    """
+    entries = take_role.get(field)
+    if not isinstance(entries, dict):
+        raise ValueError(f"take_role.{field} must be an object")
     for character in speaking:
-        if character not in instructions:
-            raise ValueError(f"take_role.instructions has no instruction for {character!r}, who speaks")
-    for character, instruction in instructions.items():
+        if character not in entries:
+            raise ValueError(f"take_role.{field} has no entry for {character!r}, who speaks")
+    for character, text in entries.items():
         if character not in speaking:
-            raise ValueError(f"take_role.instructions.{character} names a character with no line")
-        if not isinstance(instruction, str) or not instruction.strip():
-            raise ValueError(f"take_role.instructions.{character} must be a non-empty string")
+            raise ValueError(f"take_role.{field}.{character} names a character with no line")
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError(f"take_role.{field}.{character} must be a non-empty string")
 
 
 def validate_story(story: object, language: Language | None = None) -> None:

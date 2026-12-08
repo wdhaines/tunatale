@@ -91,6 +91,12 @@ DRILL_PROMPT_ROLE = "prompt"
 TAKE_ROLE_ANSWER = "answer"
 TAKE_ROLE_ANSWER_NEXT = "answer_next"
 TAKE_ROLE_CONTEXT = "context"
+# The narrator saying a character's name before their turn, on a names track
+# (tunatale-h0q3.92). NAME is another character's (or, with English cues, any
+# character's); YOUR_TURN is the learner's own on a Cebuano-cue track, where
+# it is the signal to speak, so the think pause follows it.
+TAKE_ROLE_NAME = "name"
+TAKE_ROLE_YOUR_TURN = "your_turn"
 
 
 @dataclass
@@ -125,6 +131,8 @@ class Section:
     # take-a-role is stored byte for byte as it was before them.
     role: str | None = None
     english_cue: bool = False
+    # Whether the narrator names the speaker at each change of turn (tunatale-h0q3.92).
+    names: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.section_type, SectionType):
@@ -242,6 +250,7 @@ class Lesson:
                     "section_type": s.section_type.value,
                     **({"role": s.role} if s.role is not None else {}),
                     **({"english_cue": True} if s.english_cue else {}),
+                    **({"names": True} if s.names else {}),
                     "phrases": [
                         {
                             "text": p.text,
@@ -274,6 +283,7 @@ class Lesson:
                 phrases=[_phrase_from_dict(p) for p in s["phrases"]],
                 role=s.get("role"),
                 english_cue=bool(s.get("english_cue", False)),
+                names=bool(s.get("names", False)),
             )
             for s in data.get("sections", [])
         ]
