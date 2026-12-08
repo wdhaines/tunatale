@@ -3922,23 +3922,23 @@ grep -n "^OWNER =\|^USER =\|include_router" backend/app/main.py
 ```
 
 ```output
-523:OWNER = [Depends(require_user), Depends(require_owner)]
-524:USER = [Depends(require_user)]
-525:app.include_router(curriculum.router, dependencies=USER)
-526:app.include_router(generation.router, dependencies=USER)
-527:app.include_router(srs.router, dependencies=[Depends(require_user)])
-528:app.include_router(srs_grade_api.router, dependencies=[Depends(require_user)])
-529:app.include_router(srs_images_api.router, dependencies=[Depends(require_user)])
-530:app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
-531:app.include_router(audio.router, dependencies=USER)
-532:app.include_router(reference.router, dependencies=USER)
-533:app.include_router(ui_catalog.router, dependencies=USER)
-534:app.include_router(review_sessions_api.router, dependencies=USER)
-536:    app.include_router(anki.router, dependencies=OWNER)
-537:app.include_router(admin.router, dependencies=OWNER)
-542:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
-543:app.include_router(llm_api.router, dependencies=USER)
-544:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
+526:OWNER = [Depends(require_user), Depends(require_owner)]
+527:USER = [Depends(require_user)]
+528:app.include_router(curriculum.router, dependencies=USER)
+529:app.include_router(generation.router, dependencies=USER)
+530:app.include_router(srs.router, dependencies=[Depends(require_user)])
+531:app.include_router(srs_grade_api.router, dependencies=[Depends(require_user)])
+532:app.include_router(srs_images_api.router, dependencies=[Depends(require_user)])
+533:app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
+534:app.include_router(audio.router, dependencies=USER)
+535:app.include_router(reference.router, dependencies=USER)
+536:app.include_router(ui_catalog.router, dependencies=USER)
+537:app.include_router(review_sessions_api.router, dependencies=USER)
+539:    app.include_router(anki.router, dependencies=OWNER)
+540:app.include_router(admin.router, dependencies=OWNER)
+545:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
+546:app.include_router(llm_api.router, dependencies=USER)
+547:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
 ```
 
 Three tiers result:

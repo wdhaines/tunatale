@@ -14,6 +14,7 @@ import base64
 import json
 import logging
 import threading
+import time
 
 import google.auth
 import google.auth.transport.requests
@@ -2040,3 +2041,44 @@ async def test_a_take_that_passes_on_the_last_redraw_is_kept(tmp_path, caplog):
     assert route.call_count == 4
     assert (tmp_path / "o.mp3").read_bytes() == b"ta"
     assert "GAVE_UP" not in caplog.text
+
+
+class _SlowChecker(_Checker):
+    """A checker whose model pass takes a while, recording how many run at once and on which threads."""
+
+    def __init__(self) -> None:
+        super().__init__({b"ta": 9.0})
+        self._lock = threading.Lock()
+        self.active = 0
+        self.most_at_once = 0
+        self.threads: set[str] = set()
+
+    def margin(self, audio: bytes, text: str) -> float | None:
+        with self._lock:
+            self.active += 1
+            self.most_at_once = max(self.most_at_once, self.active)
+            self.threads.add(threading.current_thread().name)
+        try:
+            time.sleep(0.05)
+            return 9.0
+        finally:
+            with self._lock:
+                self.active -= 1
+
+
+@respx.mock
+async def test_take_checks_run_one_at_a_time_off_the_default_executor(tmp_path):
+    """tunatale-vagg: a render's take checks ran through asyncio.to_thread, the
+    loop's default executor, which is also where asyncio resolves hostnames.
+    A render with checks queued there starved getaddrinfo, and an unrelated
+    outbound fetch (the owner's image save) failed with ConnectTimeout while
+    the loop itself stayed responsive. The checks are CPU work on one model,
+    so they get one thread of their own."""
+    respx.post(SYNTHESIS_URL).mock(side_effect=lambda request: _takes(b"ta")[0])
+    checker = _SlowChecker()
+    svc = _svc(cache_dir=tmp_path / "c", take_checker=lambda locale: checker)
+
+    await asyncio.gather(*(svc.synthesize(f"Kaon na ta {i}!", VOICE, tmp_path / f"o{i}.mp3") for i in range(8)))
+
+    assert checker.most_at_once == 1
+    assert checker.threads and not any(name.startswith("asyncio") for name in checker.threads)

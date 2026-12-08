@@ -454,6 +454,31 @@ class TestPutImageUrl:
             await c.put(f"/api/srs/items/{cid}/image", json={"url": "http://img.test/d.jpg"})
         assert "image" in _dirty_fields(api, cid)
 
+    @pytest.mark.parametrize(
+        ("exc", "status", "phrase"),
+        [
+            (httpx.ConnectTimeout("connect timed out"), 504, "timed out"),
+            (httpx.ReadTimeout("read timed out"), 504, "timed out"),
+            (httpx.ConnectError("connection refused"), 502, "Could not reach"),
+            (httpx.RemoteProtocolError("peer closed"), 502, "Could not reach"),
+        ],
+    )
+    @respx.mock
+    async def test_fetch_failure_maps_to_gateway_status(self, api, monkeypatch, tmp_path, exc, status, phrase):
+        """A failed outbound fetch is the image host's fault, not ours: 502/504 with a
+        message naming the host, never a bare 500 (tunatale-vagg, seen live 2026-12-07)."""
+        monkeypatch.setattr("app.cards.media.vocab_media._MEDIA_DIR", tmp_path)
+        api.add_collocation(_unit(), language_code="sl")
+        cid = _id_for_text(api, "voda")
+        respx.get("http://img.test/slow.jpg").mock(side_effect=exc)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+            resp = await c.put(f"/api/srs/items/{cid}/image", json={"url": "http://img.test/slow.jpg"})
+        assert resp.status_code == status
+        detail = resp.json()["detail"]
+        assert phrase in detail
+        assert "img.test" in detail
+        assert api.get_image_filename(cid) is None
+
     @respx.mock
     async def test_422_on_http_error_status(self, api, monkeypatch, tmp_path):
         monkeypatch.setattr("app.cards.media.vocab_media._MEDIA_DIR", tmp_path)

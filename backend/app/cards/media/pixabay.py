@@ -146,7 +146,8 @@ def _search_pixabay(
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 429:
             return PixabaySearch(hits=[], status="rate_limited")
-        logger.warning("Pixabay search failed for %r: %s", query, exc)
+        # Not str(exc): httpx puts the request URL, with the API key in its query, in the message.
+        logger.warning("Pixabay search failed for %r: HTTP %s", query, exc.response.status_code)
         return PixabaySearch(hits=[], status="api_error")
     except (httpx.TransportError, OSError) as exc:
         logger.warning("Pixabay search failed for %r: %s", query, exc)

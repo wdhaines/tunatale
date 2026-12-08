@@ -37,6 +37,9 @@ from app.storage.user_dbs import UserDatabases, owner_user_id, user_data_root
 
 logging.basicConfig(level=logging.INFO)
 logging.getLogger("app.audio.renderer").setLevel(logging.DEBUG)
+# httpx logs every request URL at INFO, and some vendors (Pixabay) take their API
+# key in the query string: at INFO the key lands in run/api.log (tunatale-vagg).
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 logger = logging.getLogger(__name__)
 
