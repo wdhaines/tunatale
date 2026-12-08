@@ -195,11 +195,15 @@ function buildRefGroups(cues: Cue[]): number[][] {
 // Take-a-role tracks step by LINE, not by ref group (tunatale-h0q3.95). The
 // backend gives a learner turn the same ref target as the other speaker's line
 // before it, so ref groups made Next skip the learner's turn and Back land on
-// the other speaker. A stop is: a scene note; a speaker's name cue together with
-// their line; a learner turn from its your-turn cue; and each later line of a
-// multi-line turn from the start of its PAUSE (the previous line's end), so a
-// step still leaves the learner their chance to say it. Times are seconds.
+// the other speaker. A stop is one line with whatever cues it: a scene note; a
+// name cue with the line or English prompt after it; a prompt (a scene label,
+// the other speaker's line, or the English) with the learner's answer after
+// it; a your-turn cue with the answer; and each later line of a multi-line
+// turn from the start of its PAUSE (the previous line's end), so a step never
+// skips the learner's chance to speak. Times are seconds.
 const LEARNER_LINE = new Set(["answer", "answer_next"]);
+const CUES_ANSWER = new Set(["your_turn", "prompt"]);
+const CUED_BY_NAME = new Set(["context", "prompt"]);
 function roleLineStops(cues: Cue[], sectionIndex: number | null): number[] {
   const section = cues.filter(
     (c) => c.section_type === "take_role" && c.section_index === sectionIndex,
@@ -207,8 +211,8 @@ function roleLineStops(cues: Cue[], sectionIndex: number | null): number[] {
   const stops: number[] = [];
   section.forEach((c, i) => {
     const prev = section[i - 1];
-    if (prev && c.role === "context" && prev.role === "name") return;
-    if (prev && LEARNER_LINE.has(c.role) && prev.role === "your_turn") return;
+    if (prev && prev.role === "name" && CUED_BY_NAME.has(c.role)) return;
+    if (prev && LEARNER_LINE.has(c.role) && CUES_ANSWER.has(prev.role)) return;
     if (prev && LEARNER_LINE.has(c.role) && LEARNER_LINE.has(prev.role)) {
       stops.push(prev.end_ms / 1000);
       return;

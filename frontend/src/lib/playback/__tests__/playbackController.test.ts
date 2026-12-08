@@ -588,6 +588,77 @@ describe("playbackController", () => {
         expect(audioEl.currentTime).toBeCloseTo(47.832, 3);
       });
 
+      // Tracks WITHOUT names (same lesson, sections 7 and 9): the learner's line
+      // follows a PROMPT, not a your-turn cue: the scene label or the other
+      // speaker's line (Cebuano cues), or the line's English (English cues).
+      // The prompt and the answer are one stop, so a step never skips the pause.
+      const walk = (rows: [number, number, number, string, number | null][], want: number[]) => {
+        const cues = rows.map(([i, s, e, r, tg]) => role(i, s, e, r, `line ${i}`, tg));
+        const ctrl = at(
+          createController({ audio: { ...roleAudio, cues } }),
+          cues[0].start_ms / 1000,
+        );
+        const seen: number[] = [audioEl.currentTime];
+        for (let i = 0; i < want.length - 1; i++) {
+          ctrl.nextCue();
+          audioEl.dispatchEvent(new Event("timeupdate"));
+          seen.push(audioEl.currentTime);
+        }
+        expect(seen).toEqual(want);
+      };
+
+      it("Cebuano cues, no names: a prompt and the learner's answer are one stop", () => {
+        walk(
+          [
+            [474, 5920, 8896, "prompt", 0],
+            [475, 12960, 15024, "answer", 0],
+            [476, 17088, 20640, "context", 1],
+            [481, 31228, 33100, "narrator", null],
+            [482, 33600, 34824, "prompt", 6],
+            [483, 40688, 44552, "answer", 6],
+            [484, 48416, 51896, "context", 7],
+            [487, 59828, 62012, "prompt", 9],
+            [488, 65812, 67612, "answer_next", 9],
+            [489, 77652, 83892, "answer_next", 9],
+            [490, 95636, 99140, "answer", 9],
+          ],
+          [5.92, 17.088, 31.228, 33.6, 48.416, 59.828, 67.612, 83.892],
+        );
+      });
+
+      it("English cues, no names: each English prompt starts its line's stop", () => {
+        walk(
+          [
+            [585, 5920, 8896, "narrator", null],
+            [586, 9396, 11268, "prompt", 0],
+            [587, 15332, 17396, "answer", 0],
+            [588, 19460, 23012, "context", 1],
+            [594, 35972, 37196, "context", 6],
+            [595, 37696, 40456, "prompt", 7],
+            [596, 46320, 50184, "answer", 7],
+            [601, 68144, 70016, "prompt", 11],
+            [602, 73816, 75616, "answer", 11],
+            [603, 77416, 80464, "prompt", 12],
+            [604, 88704, 94944, "answer", 12],
+          ],
+          [5.92, 9.396, 19.46, 35.972, 37.696, 68.144, 77.416],
+        );
+      });
+
+      it("English cues with names: the name, its English and the answer are one stop", () => {
+        walk(
+          [
+            [700, 5920, 8896, "narrator", null],
+            [701, 9396, 11268, "name", 0],
+            [702, 11768, 13640, "prompt", 0],
+            [703, 17500, 19564, "answer", 0],
+            [704, 21000, 22872, "name", 1],
+            [705, 23372, 26924, "context", 1],
+          ],
+          [5.92, 9.396, 21.0],
+        );
+      });
+
       it("stays inside its own role section when the cue list holds other sections", () => {
         // Whole-lesson (non-track) audio lists every section's cues together.
         const mixed: LessonAudio = {

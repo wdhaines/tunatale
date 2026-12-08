@@ -192,17 +192,21 @@ test("Role tab: the rotation's character, a tap to the next, and English cues", 
 	const cues = maria.cues as { text: string; start_ms: number; role: string; language_code: string }[];
 	const cue = cues.find((c) => c.role === "prompt" && c.language_code === "en")!;
 	expect(cue.text).toBe("How are you?");
-	// Step through the track by sentence to that cue.
+	// A Role-tab step is one LINE (tunatale-h0q3.95): Maria's name, the English
+	// cue and her answer are one stop, which starts at her name. So step by
+	// sentence to her name, the cue right before the English.
+	const stop = cues[cues.indexOf(cue) - 1];
+	expect([stop.role, stop.text]).toEqual(["name", "Maria"]);
 	const caption = page.locator(".current-line");
 	// Each step waits for the caption to change before the next is read: read
 	// too early, the old title triggers one click too many (CI, 2026-12-07).
 	for (let i = 0; i < cues.length; i++) {
 		const now = (await caption.getAttribute("title")) ?? "";
-		if (now === cue.text) break;
+		if (now === stop.text) break;
 		await page.getByRole("button", { name: "Next sentence" }).click();
 		await expect(caption).not.toHaveAttribute("title", now);
 	}
-	await expect(caption).toHaveAttribute("title", "How are you?");
+	await expect(caption).toHaveAttribute("title", "Maria");
 	await page.screenshot({ path: "test-results/take-a-role-listen.png" });
 
 	// Names off: the plain English-cue track, remembered for the next lesson.
