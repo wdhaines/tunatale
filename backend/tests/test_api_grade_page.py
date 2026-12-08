@@ -24,7 +24,7 @@ import app.api.srs as srs_mod
 from app.main import app
 from app.models.lesson import KeyPhraseInfo, Lesson, Phrase, Section, SectionType
 from app.models.srs_item import Direction, DirectionState, RevlogRow, SRSState
-from app.models.syntactic_unit import SyntacticUnit
+from app.models.syntactic_unit import BackField, SyntacticUnit
 from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
 from app.srs.database import SRSDatabase
 from app.storage.store import ContentStore
@@ -195,6 +195,28 @@ class TestPlanRows:
         row = next(c for c in plan["cards"] if c["item_id"] == hus)
         assert (row["kind"], row["text"], row["gloss"]) == ("word", "hus", "t-hus")
         assert row["due_at"].startswith((anki_today() - timedelta(days=1)).isoformat())
+
+    async def test_a_word_row_shows_the_spelling_its_card_shows(self, srs_db):
+        """Understand draws ``text``: a card whose Spelling field marks the word (kiní) shows it so,
+        not as the plain text it is stored under (kini); a card with no Spelling keeps its text
+        (tunatale-40uw)."""
+        db = _install(srs_db)
+        for w in ("hus", "bil"):
+            _card(db, w)
+        hus = _review(db, "hus", due_in=-1)
+        bil = _review(db, "bil", due_in=-1)
+        db.set_extras(
+            hus,
+            (
+                BackField("Spelling", "<b>húus</b>", "headword"),
+                BackField("Meaning", "a house", "summary"),
+            ),
+        )
+        db.set_extras(bil, (BackField("Spelling", "", "headword"),))
+
+        texts = {c["item_id"]: c["text"] for c in (await _plan())["cards"]}
+
+        assert texts == {hus: "húus", bil: "bil"}
 
     async def test_never_new_suspended_buried_unripe_or_graded_today(self, srs_db):
         db = _install(srs_db)
