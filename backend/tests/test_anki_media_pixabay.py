@@ -421,6 +421,18 @@ class TestSearchPixabay:
         assert result.hits == []
         assert any("tree" in r.message for r in caplog.records)
 
+    def test_http_error_log_does_not_carry_the_api_key(self, caplog):
+        """raise_for_status() puts the request URL, key and all, in its message;
+        the warning must not log it (tunatale-vagg). A real 500 response, not a
+        hand-built HTTPStatusError, so the message is the one httpx writes."""
+        key = "sekrit-pixabay-key-123"
+        client = httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(500)))
+        with caplog.at_level("WARNING"):
+            result = search_pixabay("tree", api_key=key, http_client=client)
+        assert result.status == "api_error"
+        assert any("tree" in r.message and "500" in r.message for r in caplog.records)
+        assert key not in caplog.text
+
     def test_network_exception_returns_api_error(self, caplog):
         client = httpx.Client(transport=_SearchTransport(exc=ConnectionError("no route")))
         with caplog.at_level("WARNING"):

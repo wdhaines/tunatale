@@ -24,12 +24,14 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import functools
 import hashlib
 import logging
 import re
 import shutil
 import time
 from collections.abc import Awaitable, Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -48,6 +50,25 @@ from app.generation.section_builder import _SENTENCE_PUNCTUATION
 from app.languages import language_name_for_tts_locale
 
 logger = logging.getLogger(__name__)
+
+
+@functools.cache
+def _take_work_pool() -> ThreadPoolExecutor:
+    """The one thread every take's analysis runs on (tunatale-vagg).
+
+    Not ``asyncio.to_thread``: that is the loop's default executor, where asyncio
+    also resolves hostnames. A render queued its take checks there, a 1B-parameter
+    model pass each, and every outbound fetch the server made meanwhile waited
+    behind them for DNS and failed as a ConnectTimeout (the owner's image save,
+    2026-12-07) while the loop itself stayed responsive. The checks share one
+    model and are CPU-bound, so one thread loses little throughput.
+    """
+    return ThreadPoolExecutor(max_workers=1, thread_name_prefix="tts-take-work")
+
+
+async def _off_loop[T](fn: Callable[..., T], *args: Any) -> T:
+    return await asyncio.get_running_loop().run_in_executor(_take_work_pool(), functools.partial(fn, *args))
+
 
 # Six rungs, the same sizing the sibling uses: a throttling episode is
 # exogenous and passes, so patience is worth more than a fast failure. The
@@ -796,9 +817,9 @@ class GeminiTTSService:
         heard_stress = stress if checker.hears_stress_on(voice) else None
 
         async def judge(take: bytes) -> _Verdict:
-            margin = await asyncio.to_thread(checker.margin, take, text)
-            heard = await asyncio.to_thread(checker.listen, take, word, heard_stress) if word is not None else []
-            heard += await asyncio.to_thread(checker.doubled, take, text)
+            margin = await _off_loop(checker.margin, take, text)
+            heard = await _off_loop(checker.listen, take, word, heard_stress) if word is not None else []
+            heard += await _off_loop(checker.doubled, take, text)
             return _Verdict(take, margin, checker.passes(margin), heard)
 
         verdict = best = await judge(audio)
@@ -961,7 +982,7 @@ class GeminiTTSService:
         repeats = 0
         for take in range(1, MAX_LINE_TAKES + 1):
             audio = await self._synthesize_with_retry(text, language_code, name, speaking_rate, ipa, phrase, enunciated)
-            seconds = await asyncio.to_thread(self._speech_seconds, audio)
+            seconds = await _off_loop(self._speech_seconds, audio)
             if seconds > limit:
                 repeats += 1
                 failed.append(f"take {take} spoke for {seconds:.2f} s")
@@ -975,7 +996,7 @@ class GeminiTTSService:
                 continue
             if not enunciated:
                 return audio
-            rewritten = await asyncio.to_thread(self._rewrite_gaps, audio, words)
+            rewritten = await _off_loop(self._rewrite_gaps, audio, words)
             if rewritten is not None:
                 return rewritten
             failed.append(f"take {take} ran words together")
@@ -1010,7 +1031,7 @@ class GeminiTTSService:
         takes: list[tuple[float, bytes]] = []
         for take in range(1, MAX_WORD_TAKES + 1):
             audio = await self._synthesize_with_retry(text, language_code, name, speaking_rate, stress=stress)
-            pause = await asyncio.to_thread(self._longest_pause, audio)
+            pause = await _off_loop(self._longest_pause, audio)
             if pause <= WORD_PAUSE_LIMIT_SECONDS:
                 return audio
             takes.append((pause, audio))

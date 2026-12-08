@@ -40,6 +40,7 @@ from __future__ import annotations
 import logging
 import re
 import subprocess
+import threading
 import unicodedata
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -411,11 +412,18 @@ class TakeChecker:
         self._unavailable = False
         self._listener = None
         self._listener_unavailable = config.listener_id is None or config.listener_factory is None
+        # Takes can arrive together on several threads; without this each started
+        # a load of its own of a ~1B-parameter model (tunatale-vagg).
+        self._load_lock = threading.Lock()
         # The last take's emissions: the consonant and doubled checks ask the
         # same model about the same take, and its pass is the expensive part.
         self._last: tuple[bytes, np.ndarray] | None = None
 
     def _loaded(self):
+        with self._load_lock:
+            return self._load_model()
+
+    def _load_model(self):
         if self._model is None and not self._unavailable:
             try:
                 self._model = self._config.model_factory(self._config.model_id)
@@ -490,6 +498,10 @@ class TakeChecker:
         return [Check("doubled", self.passes(margin), margin, f"said {word!r} twice")]
 
     def _listener_loaded(self):
+        with self._load_lock:
+            return self._load_listener()
+
+    def _load_listener(self):
         if self._listener is None and not self._listener_unavailable:
             try:
                 self._listener = self._config.listener_factory(self._config.listener_id)  # type: ignore[misc]

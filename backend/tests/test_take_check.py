@@ -14,8 +14,11 @@ write by hand.
 
 from __future__ import annotations
 
+import dataclasses
 import itertools
 import logging
+import threading
+import time
 
 import numpy as np
 import pytest
@@ -556,3 +559,26 @@ def test_cebuano_screens_one_word_with_like_vowels_side_by_side(text, screened):
     from app.plugins.languages.ceb.take_check import needs_closure_screen
 
     assert needs_closure_screen(text) is screened
+
+
+def test_concurrent_first_takes_load_the_model_once():
+    """tunatale-vagg: the model loads lazily, and four takes arriving together each
+    started a load of their own (facebook/mms-1b-all for Cebuano, ~1B parameters)."""
+    loads: list[str] = []
+    model = _Model(_emissions({"t": 0.9}, {"a": 0.9}))
+    base = _config(model)
+
+    def slow_factory(model_id: str) -> _Model:
+        loads.append(model_id)
+        time.sleep(0.1)
+        return model
+
+    checker = TakeChecker(dataclasses.replace(base, model_factory=slow_factory), decode=_decode)
+    threads = [threading.Thread(target=checker.margin, args=(f"take {i}".encode(), "ta")) for i in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert loads == ["test-model"]
+    assert model.calls == 4

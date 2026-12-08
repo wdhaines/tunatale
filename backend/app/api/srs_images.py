@@ -167,6 +167,27 @@ class _UrlBody(BaseModel):
     url: str
 
 
+async def _download_image(url: str) -> bytes:
+    """GET ``url`` with redirects off and a hard size cap. httpx transport errors propagate."""
+    data = bytearray()
+    async with (
+        httpx.AsyncClient(follow_redirects=False, timeout=_DOWNLOAD_TIMEOUT) as client,
+        client.stream("GET", url) as resp,
+    ):
+        if resp.is_redirect or (300 <= resp.status_code < 400):
+            raise HTTPException(status_code=422, detail="URL redirected; provide a direct image link")
+        if resp.status_code >= 400:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Could not fetch image (HTTP {resp.status_code})",
+            )
+        async for chunk in resp.aiter_bytes():
+            data += chunk
+            if len(data) > _MAX_UPLOAD_BYTES:
+                raise HTTPException(status_code=422, detail="Image exceeds 10 MB limit")
+    return bytes(data)
+
+
 @router.put("/items/{item_id}/image", response_model=ImageItemResponse)
 async def put_image_from_url(
     item_id: int,
@@ -187,24 +208,19 @@ async def put_image_from_url(
     # single-user localhost tool and pasting an image URL from your own local /
     # LAN server is a supported workflow (see tests/card-image.spec.ts). The
     # SSRF-to-localhost vector is accepted at this trust boundary.
-    data = bytearray()
-    async with (
-        httpx.AsyncClient(follow_redirects=False, timeout=_DOWNLOAD_TIMEOUT) as client,
-        client.stream("GET", body.url) as resp,
-    ):
-        if resp.is_redirect or (300 <= resp.status_code < 400):
-            raise HTTPException(status_code=422, detail="URL redirected; provide a direct image link")
-        if resp.status_code >= 400:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Could not fetch image (HTTP {resp.status_code})",
-            )
-        async for chunk in resp.aiter_bytes():
-            data += chunk
-            if len(data) > _MAX_UPLOAD_BYTES:
-                raise HTTPException(status_code=422, detail="Image exceeds 10 MB limit")
+    try:
+        image_bytes = await _download_image(body.url)
+    except httpx.TimeoutException as exc:
+        raise HTTPException(
+            status_code=504,
+            detail=f"{parsed.hostname} timed out after {_DOWNLOAD_TIMEOUT:.0f}s; try again",
+        ) from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Could not reach {parsed.hostname} ({type(exc).__name__})",
+        ) from exc
 
-    image_bytes = bytes(data)
     ext = _sniff_ext(image_bytes)
     if ext is None:
         raise HTTPException(status_code=422, detail="Content is not an image")
