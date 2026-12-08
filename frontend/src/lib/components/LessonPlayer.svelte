@@ -15,6 +15,7 @@
 	import type { PlaybackController } from '#lib/playback/playbackController.svelte.js';
 	import { captionBlurPref } from '#lib/stores/captionBlurPref.svelte.js';
 	import { takeRoleEnglishPref } from '#lib/stores/takeRoleEnglishPref.svelte.js';
+	import { takeRoleNamesPref } from '#lib/stores/takeRoleNamesPref.svelte.js';
 	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import { splitCaption, activeChunkIndex } from '#lib/captionChunks.js';
 	import { sectionLineParts, shownText } from '#lib/playback/sectionLine.js';
@@ -130,6 +131,12 @@
 	// The character a tap chose, for this sitting; null follows the rotation.
 	let rolePicked: string | null = $state(null);
 	let roleEnglishCue = $state(false);
+	// The Names chip (tunatale-h0q3.92): on by default and remembered. It takes
+	// effect only on a lesson rendered with names tracks; on one rendered before
+	// them it would match no track, so the plain one plays and the chip is hidden.
+	const hasNamesTracks = init.audio.sections.some((s) => s.section_type === 'take_role' && !!s.names);
+	let roleNamesWanted = $state(true);
+	const roleNames = $derived(hasNamesTracks && roleNamesWanted);
 	// Studies since the lesson got its Role tracks: a lesson given them in place keeps
 	// its id, and its earlier studies must not move the first play off the biggest
 	// part (tunatale-h0q3.92). Never below 0: a count not hydrated yet reads 0.
@@ -149,7 +156,11 @@
 	// the track must not name two characters (review of PR #520, R3).
 	$effect(() => {
 		const role = activeRole;
-		ctrl.setRoleTrack(role, untrack(() => roleEnglishCue));
+		ctrl.setRoleTrack(
+			role,
+			untrack(() => roleEnglishCue),
+			untrack(() => roleNames)
+		);
 		// A tap selects its own track (onRoleClick); only a moved default reselects here.
 		if (untrack(() => rolePicked === null && ctrl.activeSectionType === 'take_role'))
 			untrack(() => applyTrack());
@@ -157,14 +168,21 @@
 
 	function onRoleClick() {
 		rolePicked = roleOrder[(roleOrder.indexOf(activeRole!) + 1) % roleOrder.length];
-		ctrl.setRoleTrack(activeRole, roleEnglishCue);
+		ctrl.setRoleTrack(activeRole, roleEnglishCue, roleNames);
 		applyTrack();
 	}
 
 	function onRoleEnglishClick() {
 		roleEnglishCue = !roleEnglishCue;
 		takeRoleEnglishPref.set(roleEnglishCue ? 'before' : 'off');
-		ctrl.setRoleTrack(activeRole, roleEnglishCue);
+		ctrl.setRoleTrack(activeRole, roleEnglishCue, roleNames);
+		applyTrack();
+	}
+
+	function onRoleNamesClick() {
+		roleNamesWanted = !roleNamesWanted;
+		takeRoleNamesPref.set(roleNamesWanted ? 'on' : 'off');
+		ctrl.setRoleTrack(activeRole, roleEnglishCue, roleNames);
 		applyTrack();
 	}
 
@@ -634,7 +652,13 @@
 	// --- Prefetch section URLs ---
 
 	function computePrefetchUrls(
-		sections: { audio_id: string; section_type: string; role?: string | null; english_cue?: boolean | null }[],
+		sections: {
+			audio_id: string;
+			section_type: string;
+			role?: string | null;
+			english_cue?: boolean | null;
+			names?: boolean | null;
+		}[],
 		fullAudioId: string,
 		trackMode: boolean,
 		phase: Phase,
@@ -650,7 +674,9 @@
 				.filter(
 					(s) =>
 						s.section_type !== 'take_role' ||
-						(s.role === activeRole && !!s.english_cue === roleEnglishCue)
+						(s.role === activeRole &&
+							!!s.english_cue === roleEnglishCue &&
+							!!s.names === roleNames)
 				)
 				.map((s) => [s.section_type, s.audio_id])
 		);
@@ -693,7 +719,9 @@
 		if (trackMode) {
 			takeRoleEnglishPref.init();
 			roleEnglishCue = takeRoleEnglishPref.englishCue;
-			ctrl.setRoleTrack(activeRole, roleEnglishCue);
+			takeRoleNamesPref.init();
+			roleNamesWanted = takeRoleNamesPref.names;
+			ctrl.setRoleTrack(activeRole, roleEnglishCue, roleNames);
 			lessonPlayerPref.init();
 			const sel = lessonPlayerPref.selection;
 			phase = sel.phase;
@@ -935,6 +963,16 @@
 					label={t('lessonPlayer.english.label')}
 					value={t(roleEnglishCue ? 'lessonPlayer.english.before' : 'lessonPlayer.off')}
 				/>
+				{#if hasNamesTracks}
+					<SettingChip
+						class="role-names-btn"
+						active={!roleNames}
+						onclick={onRoleNamesClick}
+						title={t('lessonPlayer.role.namesTitle')}
+						label={t('lessonPlayer.role.names')}
+						value={t(roleNames ? 'lessonPlayer.on' : 'lessonPlayer.off')}
+					/>
+				{/if}
 			{:else if trackMode && hasAllSections}
 				<SettingChip
 					class="enunciation-btn"

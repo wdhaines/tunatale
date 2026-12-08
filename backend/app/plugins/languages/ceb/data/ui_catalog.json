@@ -2554,6 +2554,20 @@
    ],
    "drafted": "opus-2026-12-07"
   },
+  "lessonPlayer.role.names": {
+   "text": "Ngalan",
+   "words": [
+    {
+     "form": "Ngalan",
+     "lemma": "ngalan",
+     "source": "wolff",
+     "entry": "ngálan",
+     "label": "ngálan",
+     "sense": null,
+     "gloss": "name"
+    }
+   ]
+  },
   "lessonPlayer.role.pass": {
    "text": "Pagkuha og papel",
    "words": [

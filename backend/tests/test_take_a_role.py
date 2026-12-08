@@ -56,6 +56,9 @@ _INSTRUCTIONS = {
     "Maria": "Take Maria's part. Say her lines.",
     "Pedro": "Take Pedro's part. Say his line.",
 }
+# What the narrator says for each character's name (tunatale-h0q3.92). Pedro's
+# differs from his key, so a test can tell the authored name from the key.
+_SPOKEN = {"Juan": "Juan", "Maria": "Maria", "Pedro": "Mister Pedro"}
 
 
 def _story(*, take_role: bool = True, characters: bool = True) -> dict:
@@ -73,7 +76,7 @@ def _story(*, take_role: bool = True, characters: bool = True) -> dict:
         "scenes": scenes,
     }
     if take_role:
-        story["take_role"] = {"instructions": dict(_INSTRUCTIONS)}
+        story["take_role"] = {"instructions": dict(_INSTRUCTIONS), "names": dict(_SPOKEN)}
     return story
 
 
@@ -85,8 +88,8 @@ def _role_sections(lesson: Lesson) -> list[Section]:
     return [s for s in lesson.sections if s.section_type is SectionType.TAKE_ROLE]
 
 
-def _section(lesson: Lesson, role: str, *, english: bool) -> Section:
-    (found,) = [s for s in _role_sections(lesson) if s.role == role and s.english_cue is english]
+def _section(lesson: Lesson, role: str, *, english: bool, names: bool = False) -> Section:
+    (found,) = [s for s in _role_sections(lesson) if s.role == role and s.english_cue is english and s.names is names]
     return found
 
 
@@ -120,18 +123,17 @@ def _track(section: Section) -> list[str]:
 # --- D1: the sections ---------------------------------------------------------
 
 
-def test_d1_six_take_role_sections_follow_the_dialogue_in_rotation_order():
+def test_d1_n1_twelve_take_role_sections_follow_the_dialogue_in_rotation_order():
+    """Per character: Cebuano, Cebuano with names, English, English with names (h0q3.92 N1)."""
     lesson = _lesson()
     types = [s.section_type for s in lesson.sections]
     last_dialogue = types.index(SectionType.SLOW_EN_TRANSLATED)
-    assert types[last_dialogue + 1 :] == [SectionType.TAKE_ROLE] * 6
-    assert [(s.role, s.english_cue) for s in _role_sections(lesson)] == [
-        ("Juan", False),
-        ("Juan", True),
-        ("Maria", False),
-        ("Maria", True),
-        ("Pedro", False),
-        ("Pedro", True),
+    assert types[last_dialogue + 1 :] == [SectionType.TAKE_ROLE] * 12
+    assert [(s.role, s.english_cue, s.names) for s in _role_sections(lesson)] == [
+        (character, english, names)
+        for character in ("Juan", "Maria", "Pedro")
+        for english in (False, True)
+        for names in (False, True)
     ]
     assert SECTION_TITLES[SectionType.TAKE_ROLE] == "Take a Role"
 
@@ -235,7 +237,7 @@ def test_d7_every_take_role_phrase_is_planned_as_its_natural_or_english_before_t
         if p.language_code == "en" and p.text in _NAMES and _NAMES[p.text].startswith("E")
     }
     checked = 0
-    for section in _role_sections(lesson):
+    for section in [s for s in _role_sections(lesson) if not s.names]:
         for phrase, request in list(zip(section.phrases, _plan(section), strict=True))[2:]:
             name = _NAMES[phrase.text]
             expected = english[phrase.text] if name.startswith("E") else twins[(phrase.text, phrase.language_code)]
@@ -358,6 +360,176 @@ def test_d10_cue_items_juan_english():
     ]
 
 
+# --- N2-N8: speaker names (tunatale-h0q3.92, design-take-role-names-2026-12.md) --
+
+
+def _named(section: Section) -> list[str]:
+    """A names track after its title and instruction: N<character> for a name, the rest as _track writes it."""
+    spoken = {v: k for k, v in _SPOKEN.items()}
+    out = []
+    for p in section.phrases[2:]:
+        if p.role in ("name", "your_turn"):
+            assert (p.voice_id, p.language_code) == (_NARRATOR, "en")
+            out.append(f"N{spoken[p.text]}" + (" t" if p.role == "your_turn" else ""))
+        else:
+            name, suffix = _NAMES[p.text], _SUFFIX[p.role]
+            out.append(f"{name}{suffix}" if name.startswith("label") else f"{name}{suffix.strip()}")
+    return out
+
+
+def test_n2_juans_cebuano_track_with_names():
+    assert _named(_section(_lesson(), "Juan", english=False, names=True)) == [
+        "label A",
+        "NJuan t",
+        "L1a",
+        "NMaria",
+        "L2c",
+        "NJuan t",
+        "L3an",
+        "L4a",
+        "NMaria",
+        "L5c",
+        "label B",
+        "NMaria",
+        "L6c",
+        "NJuan t",
+        "L7a",
+        "NPedro",
+        "L8c",
+    ]
+
+
+def test_n3_pedros_cebuano_track_with_names_says_his_authored_name():
+    assert _named(_section(_lesson(), "Pedro", english=False, names=True)) == [
+        "label B",
+        "NMaria",
+        "L6c",
+        "NJuan",
+        "L7c",
+        "NPedro t",
+        "L8a",
+    ]
+
+
+def test_n4_juans_english_track_with_names():
+    assert _named(_section(_lesson(), "Juan", english=True, names=True)) == [
+        "label A",
+        "NJuan",
+        "E1p",
+        "L1a",
+        "NMaria",
+        "L2c",
+        "NJuan",
+        "E3p",
+        "L3a",
+        "E4p",
+        "L4a",
+        "NMaria",
+        "L5c",
+        "label B",
+        "NMaria",
+        "L6c",
+        "NJuan",
+        "E7p",
+        "L7a",
+        "NPedro",
+        "L8c",
+    ]
+
+
+def test_n2_a_plain_track_is_unchanged_by_the_names_tracks_beside_it():
+    lesson = _lesson()
+    for character in _SPOKEN:
+        for english in (False, True):
+            plain = _section(lesson, character, english=english)
+            assert not any(p.role in ("name", "your_turn") for p in plain.phrases)
+
+
+def test_n5_the_pauses_around_a_name():
+    assert _pause("your_turn", 0.4, 1.5, code="en") == 3500
+    assert _pause("name", 0.4, 1.5, code="en") == 500
+    assert _pause("context", 2.0, 0.4) == 500
+
+
+def test_n5_the_assembler_waits_after_the_learners_name_not_after_the_cue(tmp_path):
+    section = _section(_lesson(), "Pedro", english=False, names=True)
+    # title, instruction, label B, NMaria, L6c, NJuan, L7c, NPedro t, L8a
+    durations = [300, 1200, 400, 300, 1000, 300, 600, 400, 1500]
+    files = [_wav(tmp_path / f"{i}.wav", ms) for i, ms in enumerate(durations)]
+    # NPedro t: 2000 + L8's 1500; the cue line L7 before it, only the base 500.
+    assert _gaps(section, files) == [500, 500, 500, 500, 500, 500, 500, 3500, 1500]
+
+
+def test_n6_cue_items_juan_cebuano_with_names():
+    lesson = _lesson()
+    assert _cue_refs(lesson, _section(lesson, "Juan", english=False, names=True)) == [
+        _NARRATION,  # title
+        _NARRATION,  # instruction
+        _NARRATION,  # label A
+        _item(0),  # NJuan t: after narration, opens
+        _item(0),  # L1a
+        _item(1),  # NMaria
+        _item(1),  # L2c, after a name
+        _item(1),  # NJuan t, stays with the cue
+        _item(1),  # L3an
+        _item(1),  # L4a
+        _item(2),  # NMaria
+        _item(2),  # L5c
+        _NARRATION,  # label B
+        _item(3),  # NMaria
+        _item(3),  # L6c
+        _item(3),  # NJuan t
+        _item(3),  # L7a
+        _item(4),  # NPedro
+        _item(4),  # L8c
+    ]
+
+
+def test_n6_cue_items_juan_english_with_names():
+    lesson = _lesson()
+    assert _cue_refs(lesson, _section(lesson, "Juan", english=True, names=True)) == [
+        _NARRATION,  # title
+        _NARRATION,  # instruction
+        _NARRATION,  # label A
+        _item(0),  # NJuan
+        _item(0),  # E1p, after a name
+        _item(0),  # L1a
+        _item(1),  # NMaria
+        _item(1),  # L2c
+        _item(2),  # NJuan
+        _item(2),  # E3p
+        _item(2),  # L3a
+        _item(3),  # E4p
+        _item(3),  # L4a
+        _item(4),  # NMaria
+        _item(4),  # L5c
+        _NARRATION,  # label B
+        _item(5),  # NMaria
+        _item(5),  # L6c
+        _item(6),  # NJuan
+        _item(6),  # E7p
+        _item(6),  # L7a
+        _item(7),  # NPedro
+        _item(7),  # L8c
+    ]
+
+
+def test_n7_a_names_track_is_its_plain_twins_clips_plus_the_names():
+    lesson = _lesson()
+    narrator_requests: list = []
+    for section in [s for s in _role_sections(lesson) if s.names]:
+        twin = _section(lesson, section.role, english=section.english_cue)
+        plain = {(p.text, p.language_code): r for p, r in zip(twin.phrases, _plan(twin), strict=True)}
+        for phrase, request in zip(section.phrases, _plan(section), strict=True):
+            if phrase.role in ("name", "your_turn"):
+                assert phrase.voice_id == _NARRATOR
+                if request not in narrator_requests:
+                    narrator_requests.append(request)
+            else:
+                assert request == plain[(phrase.text, phrase.language_code)], (section.role, phrase.text)
+    assert len(narrator_requests) == 3  # one clip per character's name
+
+
 # --- D11: export --------------------------------------------------------------
 
 
@@ -427,6 +599,12 @@ def _line(story: dict, scene: int, line: int) -> dict:
             _with(lambda s: s.update(scenes=[])),
             r"take_role needs scenes",
         ),
+        # NV1-NV4: the spoken names (tunatale-h0q3.92)
+        (_with(lambda s: s["take_role"].pop("names")), r"take_role\.names must be an object"),
+        (_with(lambda s: s["take_role"]["names"].pop("Pedro")), r"take_role\.names.*Pedro"),
+        (_with(lambda s: s["take_role"]["names"].update(Rosa="Rosa")), r"take_role\.names\.Rosa"),
+        (_with(lambda s: s["take_role"]["names"].update(Juan="")), r"take_role\.names\.Juan"),
+        (_with(lambda s: s["take_role"]["names"].update(Juan=3)), r"take_role\.names\.Juan"),
     ],
 )
 def test_v_malformed_take_role_stories_are_refused_by_path(story, message):
@@ -521,18 +699,18 @@ class _Renderer:
 
 
 def _manifest_fields(sections: list[dict]) -> list[tuple]:
-    return [(s["section_type"], s.get("role"), s.get("english_cue")) for s in sections]
+    return [(s["section_type"], s.get("role"), s.get("english_cue"), s.get("names")) for s in sections]
 
 
 _EXPECTED_MANIFEST = [
-    *[(t, None, None) for t in ("key_phrases", "natural_speed", "slow_speed", "translated")],
-    *[(t, None, None) for t in ("slow_translated", "en_translated", "slow_en_translated")],
-    ("take_role", "Juan", False),
-    ("take_role", "Juan", True),
-    ("take_role", "Maria", False),
-    ("take_role", "Maria", True),
-    ("take_role", "Pedro", False),
-    ("take_role", "Pedro", True),
+    *[(t, None, None, None) for t in ("key_phrases", "natural_speed", "slow_speed", "translated")],
+    *[(t, None, None, None) for t in ("slow_translated", "en_translated", "slow_en_translated")],
+    *[
+        ("take_role", character, english, names)
+        for character in ("Juan", "Maria", "Pedro")
+        for english in (False, True)
+        for names in (False, True)
+    ],
 ]
 
 
@@ -569,7 +747,10 @@ async def test_d12_an_audio_row_the_lesson_no_longer_matches_carries_no_role():
     app.state.content_store = store
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         resp = await client.get("/api/audio/lesson/l1")
-    assert _manifest_fields(resp.json()["sections"]) == [("natural_speed", None, None), ("take_role", None, None)]
+    assert _manifest_fields(resp.json()["sections"]) == [
+        ("natural_speed", None, None, None),
+        ("take_role", None, None, None),
+    ]
 
 
 async def test_h0q392_the_role_rotation_skips_the_studies_from_before_take_role(tmp_path, monkeypatch):

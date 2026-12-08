@@ -4631,6 +4631,17 @@
             ],
             "title": "English Cue"
           },
+          "names": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Names"
+          },
           "role": {
             "anyOf": [
               {

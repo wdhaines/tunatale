@@ -4520,6 +4520,8 @@ export interface components {
       audio_id: string;
       /** English Cue */
       english_cue?: boolean | null;
+      /** Names */
+      names?: boolean | null;
       /** Role */
       role?: string | null;
       /** Section Index */

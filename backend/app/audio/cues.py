@@ -5,7 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from app.generation.section_builder import key_phrase_groups
-from app.models.lesson import DRILL_PROMPT_ROLE, TAKE_ROLE_CONTEXT, Lesson, SectionType
+from app.models.lesson import (
+    DRILL_PROMPT_ROLE,
+    TAKE_ROLE_CONTEXT,
+    TAKE_ROLE_NAME,
+    TAKE_ROLE_YOUR_TURN,
+    Lesson,
+    SectionType,
+)
 
 
 @dataclass
@@ -162,6 +169,21 @@ def _build_drill_refs(lesson: Lesson, timing: list[CueTiming], section_idx: int)
     return cues
 
 
+def _opens_take_role_item(role: str, before: str) -> bool:
+    """Whether a Take a Role phrase of *role*, after one of role *before*, starts a new item.
+
+    A name opens the item of the turn it announces, so the line after a name stays
+    in it. The learner's own name (YOUR_TURN) stays in the item of the cue before
+    it, so step-back replays the cue, unless nothing precedes it but narration (the
+    scene opens with the learner's turn). tunatale-h0q3.92.
+    """
+    if role == TAKE_ROLE_NAME:
+        return True
+    if role == TAKE_ROLE_YOUR_TURN:
+        return before == "narrator"
+    return role in (DRILL_PROMPT_ROLE, TAKE_ROLE_CONTEXT) and before != TAKE_ROLE_NAME
+
+
 def _build_take_role_refs(lesson: Lesson, timing: list[CueTiming], section_idx: int) -> list[Cue]:
     """Build cues for a Take a Role section: a cue and the learner's whole turn are one item.
 
@@ -176,10 +198,12 @@ def _build_take_role_refs(lesson: Lesson, timing: list[CueTiming], section_idx: 
     section = lesson.sections[section_idx]
     cues: list[Cue] = []
     item_n = -1
+    before = "narrator"
     for te in timing:
         phrase = section.phrases[te.phrase_index]
-        if phrase.role in (DRILL_PROMPT_ROLE, TAKE_ROLE_CONTEXT):
+        if _opens_take_role_item(phrase.role, before):
             item_n += 1
+        before = phrase.role
         if phrase.role == "narrator":
             ref: dict = {"kind": "narration"}
         else:

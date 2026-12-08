@@ -21,6 +21,7 @@ import {
   handsFreePref,
 } from "#lib/stores/handsFreePref.svelte.js";
 import { takeRoleEnglishPref } from "#lib/stores/takeRoleEnglishPref.svelte.js";
+import { takeRoleNamesPref } from "#lib/stores/takeRoleNamesPref.svelte.js";
 import { listenedStore as listened } from "#lib/stores/listened.svelte.js";
 import { isDrillOnly } from "#lib/lessonKind.js";
 import type { Cue, LessonAudio, ReadableLesson } from "#lib/api.js";
@@ -138,7 +139,7 @@ const DIALOGUE = [
 ];
 const ROLES = ["Juan", "Maria", "Pedro"];
 
-function lessonAudio({ roles = true, drill = true, offset = 0 } = {}): LessonAudio {
+function lessonAudio({ roles = true, drill = true, offset = 0, names = false } = {}): LessonAudio {
   const sections: LessonAudio["sections"] = DIALOGUE.map((type, i) => ({
     audio_id: type,
     section_index: i,
@@ -149,16 +150,20 @@ function lessonAudio({ roles = true, drill = true, offset = 0 } = {}): LessonAud
   if (roles) {
     for (const role of ROLES) {
       for (const english of [false, true]) {
-        const i = sections.length;
-        sections.push({
-          audio_id: `role-${role}-${english ? "en" : "ceb"}`,
-          section_index: i,
-          section_type: "take_role",
-          title: "Take a Role",
-          role,
-          english_cue: english,
-          cues: items(i, "take_role", english ? "Good morning." : "Kumusta?"),
-        });
+        // A lesson built with speaker names has a names twin of each track (h0q3.92).
+        for (const named of names ? [false, true] : [false]) {
+          const i = sections.length;
+          sections.push({
+            audio_id: `role-${role}-${english ? "en" : "ceb"}${named ? "-names" : ""}`,
+            section_index: i,
+            section_type: "take_role",
+            title: "Take a Role",
+            role,
+            english_cue: english,
+            names: named,
+            cues: items(i, "take_role", english ? "Good morning." : "Kumusta?"),
+          });
+        }
       }
     }
   }
@@ -212,6 +217,7 @@ function mount(audio = lessonAudio()) {
     tab,
     roleChip: () => chip("role-btn"),
     roleEnglishChip: () => chip("role-english-btn"),
+    roleNamesChip: () => chip("role-names-btn"),
     dialogueEnglishChip: () => chip("english-btn"),
     get ctrl() {
       return ctrl;
@@ -225,6 +231,7 @@ beforeEach(async () => {
   handsFreePref.init();
   handsFreePassesPref.init();
   takeRoleEnglishPref.init();
+  takeRoleNamesPref.init();
   await studied(0);
 });
 
@@ -307,6 +314,62 @@ describe("Role tab (h0q3.88)", () => {
     await tick();
     expect(again.roleChip()!.textContent).toContain("Maria");
     expect(playing()).toBe("role-Maria-ceb");
+  });
+
+  it("N9: the Names chip starts on On and plays the names track; Off plays the plain one, and is remembered", async () => {
+    const m = mount(lessonAudio({ names: true }));
+    await tick();
+    await fireEvent.click(m.tab("Role")!);
+    await tick();
+    expect(m.roleNamesChip()!.textContent).toContain("On");
+    expect(playing()).toBe("role-Juan-ceb-names");
+
+    await fireEvent.click(m.roleNamesChip()!);
+    await tick();
+    expect(m.roleNamesChip()!.textContent).toContain("Off");
+    expect(playing()).toBe("role-Juan-ceb");
+    expect(localStorage.getItem("takeRoleNames")).toBe("off");
+    m.unmount();
+
+    takeRoleNamesPref.init();
+    const next = mount(lessonAudio({ names: true }));
+    await tick();
+    await fireEvent.click(next.tab("Role")!);
+    await tick();
+    expect(next.roleNamesChip()!.textContent).toContain("Off");
+    expect(playing()).toBe("role-Juan-ceb");
+  });
+
+  it("N9: names and English cues combine; each pair plays its own track", async () => {
+    const m = mount(lessonAudio({ names: true }));
+    await tick();
+    await fireEvent.click(m.tab("Role")!);
+    await tick();
+    const seen = [playing()];
+    await fireEvent.click(m.roleEnglishChip()!);
+    await tick();
+    seen.push(playing());
+    await fireEvent.click(m.roleNamesChip()!);
+    await tick();
+    seen.push(playing());
+    await fireEvent.click(m.roleEnglishChip()!);
+    await tick();
+    seen.push(playing());
+    expect(seen).toEqual([
+      "role-Juan-ceb-names",
+      "role-Juan-en-names",
+      "role-Juan-en",
+      "role-Juan-ceb",
+    ]);
+  });
+
+  it("N9: a lesson rendered before names has no Names chip and plays its plain track", async () => {
+    const m = mount(lessonAudio());
+    await tick();
+    await fireEvent.click(m.tab("Role")!);
+    await tick();
+    expect(m.roleNamesChip()).toBeNull();
+    expect(playing()).toBe("role-Juan-ceb");
   });
 
   it("F4: the English chip starts on Off, plays the English-cue track, and is its own preference", async () => {

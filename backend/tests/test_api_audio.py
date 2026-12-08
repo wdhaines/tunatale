@@ -434,9 +434,10 @@ class TestAudioEndpoints:
             "title",
             "role",
             "english_cue",
+            "names",
         }
         # Set on a take_role section only (tunatale-h0q3.12).
-        assert {(s["role"], s["english_cue"]) for s in data["sections"]} == {(None, None)}
+        assert {(s["role"], s["english_cue"], s["names"]) for s in data["sections"]} == {(None, None, None)}
         assert set(data["cues"][0].keys()) == {
             "index",
             "start_ms",
@@ -468,6 +469,7 @@ class TestAudioEndpoints:
             "title",
             "role",
             "english_cue",
+            "names",
         }
         assert set(RenderSectionCue.model_fields) == {
             "index",

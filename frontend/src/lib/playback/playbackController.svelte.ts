@@ -112,7 +112,7 @@ export interface PlaybackController {
    * route to that type reads it, the hands-free advance included. Selecting
    * nothing: the caller reselects when the change should be heard now.
    */
-  setRoleTrack(role: string | null, englishCue: boolean): void;
+  setRoleTrack(role: string | null, englishCue: boolean, names?: boolean): void;
   findPlayableCue(ref: CueRef): Cue | null;
   playRef(ref: CueRef): void;
   /**
@@ -281,7 +281,11 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   let activeAudioId: string | null = null;
   // The take_role track selectTrack resolves to (setRoleTrack). Plain: it is
   // read only when a track is selected.
-  let roleTrack: { role: string | null; englishCue: boolean } = { role: null, englishCue: false };
+  let roleTrack: { role: string | null; englishCue: boolean; names: boolean } = {
+    role: null,
+    englishCue: false,
+    names: false,
+  };
   // Plain, not $state: nothing renders from it, it is only read on an advance.
   let skippedPasses: ReadonlySet<SectionType> = new Set();
   // Repeat lesson: where a hands-free run would complete, loop back to this
@@ -956,13 +960,17 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   }
 
   // The section a type plays. Every type but take_role has one; a lesson has a
-  // take_role section per (character, cue form), and plays the one setRoleTrack
-  // chose, or its first when that one is missing.
+  // take_role section per (character, cue form, names), and plays the one
+  // setRoleTrack chose, or its first when that one is missing.
   function sectionFor(sectionType: string) {
     const ofType = audioSections.filter((s) => s.section_type === sectionType);
     return (
-      ofType.find((s) => s.role === roleTrack.role && !!s.english_cue === roleTrack.englishCue) ??
-      ofType[0]
+      ofType.find(
+        (s) =>
+          s.role === roleTrack.role &&
+          !!s.english_cue === roleTrack.englishCue &&
+          !!s.names === roleTrack.names,
+      ) ?? ofType[0]
     );
   }
 
@@ -1262,8 +1270,8 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     setRepeatLesson(v: boolean) {
       repeatLesson = v;
     },
-    setRoleTrack(role: string | null, englishCue: boolean) {
-      roleTrack = { role, englishCue };
+    setRoleTrack(role: string | null, englishCue: boolean, names = false) {
+      roleTrack = { role, englishCue, names };
     },
     setSkippedPasses(passes: readonly SectionType[]) {
       skippedPasses = new Set(

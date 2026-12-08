@@ -22,6 +22,8 @@ const INSTRUCTIONS: Record<string, string> = {
 	Maria: "Take Maria's part. Say her lines.",
 	Pedro: "Take Pedro's part. Say his line.",
 };
+// How the narrator says each name on a names track (tunatale-h0q3.92).
+const NAMES: Record<string, string> = { Juan: "Juan", Maria: "Maria", Pedro: "Mister Pedro" };
 
 // Juan has 3 lines, Maria 2, Pedro 1 (in Juan's voice): the rotation is Juan, Maria, Pedro.
 const STORY = {
@@ -57,7 +59,7 @@ const STORY = {
 		["adijo", "bye"],
 		["hvala", "thanks"],
 	].map(([word, translation]) => ({ word, translation })),
-	take_role: { instructions: INSTRUCTIONS },
+	take_role: { instructions: INSTRUCTIONS, names: NAMES },
 };
 
 async function seed(request: APIRequestContext) {
@@ -101,7 +103,7 @@ interface BuiltSection {
 async function stubAudio(page: Page, request: APIRequestContext, lessonId: string) {
 	const lesson = await (await request.get(`${BACKEND}/api/story/${lessonId}`)).json();
 	const built: BuiltSection[] = lesson.sections;
-	const seen = new Set<string>();
+	const seen = new Map<string, number>();
 	const sections = built.map((s, i) => {
 		const row: Record<string, unknown> = {
 			audio_id: `tr-${i}`,
@@ -123,11 +125,14 @@ async function stubAudio(page: Page, request: APIRequestContext, lessonId: strin
 		};
 		if (s.type === "take_role") {
 			// The narrator's instruction names the character; the builder writes a
-			// character's Cebuano-cue track first, then its English-cue track.
+			// character's tracks as Cebuano cues, the same with names, English cues,
+			// the same with names (h0q3.92).
 			const role = Object.keys(INSTRUCTIONS).find((c) => INSTRUCTIONS[c] === s.phrases[1].text)!;
+			const k = seen.get(role) ?? 0;
 			row.role = role;
-			row.english_cue = seen.has(role);
-			seen.add(role);
+			row.english_cue = k >= 2;
+			row.names = k % 2 === 1;
+			seen.set(role, k + 1);
 		}
 		return row;
 	});
@@ -150,15 +155,20 @@ test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
 test("Role tab: the rotation's character, a tap to the next, and English cues", async ({ page, request }) => {
 	const { curriculumId, lessonId } = await seed(request);
 	const sections = await stubAudio(page, request, lessonId);
-	// The real builder made six take-a-role tracks in rotation order.
-	expect(sections.filter((s) => s.section_type === "take_role").map((s) => [s.role, s.english_cue])).toEqual([
-		["Juan", false],
-		["Juan", true],
-		["Maria", false],
-		["Maria", true],
-		["Pedro", false],
-		["Pedro", true],
-	]);
+	// The real builder made twelve take-a-role tracks in rotation order, and a
+	// names track is the one whose phrases carry the narrator's names.
+	const roleRows = sections.filter((s) => s.section_type === "take_role");
+	expect(roleRows.map((s) => [s.role, s.english_cue, s.names])).toEqual(
+		["Juan", "Maria", "Pedro"].flatMap((c) => [
+			[c, false, false],
+			[c, false, true],
+			[c, true, false],
+			[c, true, true],
+		]),
+	);
+	const named = (s: (typeof sections)[number]) =>
+		(s.cues as { role: string }[]).some((c) => c.role === "name" || c.role === "your_turn");
+	expect(roleRows.map(named)).toEqual(roleRows.map((s) => s.names));
 
 	await page.goto(`/c/${curriculumId}/l/${lessonId}`);
 	await page.getByRole("button", { name: "Listen", exact: true }).click();
@@ -169,14 +179,16 @@ test("Role tab: the rotation's character, a tap to the next, and English cues", 
 	await roleChip.click();
 	await expect(roleChip).toContainText("Maria");
 
+	const names = page.locator(".role-names-btn");
+	await expect(names).toContainText("On"); // the owner's default, 12-07
 	const english = page.locator(".role-english-btn");
 	await expect(english).toContainText("Off");
 	await english.click();
 	await expect(english).toContainText("Before");
 
-	// Maria's English-cue track: title, instruction, label, Juan's line, then the
-	// English of Maria's first line as its cue.
-	const maria = sections.find((s) => s.role === "Maria" && s.english_cue)!;
+	// Maria's English-cue track with names: title, instruction, label, Juan's
+	// name and line, Maria's name, then the English of her first line as its cue.
+	const maria = sections.find((s) => s.role === "Maria" && s.english_cue && s.names)!;
 	const cues = maria.cues as { text: string; start_ms: number; role: string; language_code: string }[];
 	const cue = cues.find((c) => c.role === "prompt" && c.language_code === "en")!;
 	expect(cue.text).toBe("How are you?");
@@ -192,4 +204,9 @@ test("Role tab: the rotation's character, a tap to the next, and English cues", 
 	}
 	await expect(caption).toHaveAttribute("title", "How are you?");
 	await page.screenshot({ path: "test-results/take-a-role-listen.png" });
+
+	// Names off: the plain English-cue track, remembered for the next lesson.
+	await names.click();
+	await expect(names).toContainText("Off");
+	expect(await page.evaluate(() => localStorage.getItem("takeRoleNames"))).toBe("off");
 });

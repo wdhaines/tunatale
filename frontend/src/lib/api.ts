@@ -459,6 +459,8 @@ export interface SectionAudio {
   // A take_role section's character and cue form (tunatale-h0q3.12); absent on every other section.
   role?: string | null;
   english_cue?: boolean | null;
+  /** Whether the narrator names each speaker on this Take a Role track (h0q3.92). */
+  names?: boolean | null;
 }
 
 export interface CueRef {
