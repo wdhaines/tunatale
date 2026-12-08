@@ -572,6 +572,43 @@ async def test_d12_an_audio_row_the_lesson_no_longer_matches_carries_no_role():
     assert _manifest_fields(resp.json()["sections"]) == [("natural_speed", None, None), ("take_role", None, None)]
 
 
+async def test_h0q392_the_role_rotation_skips_the_studies_from_before_take_role(tmp_path, monkeypatch):
+    """A lesson given Take a Role in place keeps its id, and so its earlier studies (tunatale-h0q3.92).
+
+    The owner's rule (2026-12-06) is that a lesson's first Role play is its biggest part, but the
+    player rotated by the whole study count: Wolff 1 part 1 had 3 studies from before, which gave
+    its 4th character. The in-place rebuild records those studies as ``take_role_offset``, and both
+    audio payloads hand it to the player.
+    """
+    from dataclasses import replace
+
+    from app.audio import render_service
+
+    monkeypatch.setattr(render_service.settings, "tts_cache_dir", tmp_path / "cache")
+    store = ContentStore(":memory:")
+    base = _lesson()
+    lesson = replace(base, generation_metadata={**base.generation_metadata, "take_role_offset": 3})
+    store.save_lesson("l1", "c1", 1, lesson)
+    rendered = await render_service.render_lesson_audio(
+        store=store, renderer=_Renderer(), audio_dir=tmp_path / "audio", lesson_id="l1", lesson=lesson
+    )
+    assert rendered["role_rotation_offset"] == 3
+    app.state.content_store = store
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.get("/api/audio/lesson/l1")
+    assert resp.json()["role_rotation_offset"] == 3
+
+
+async def test_h0q392_a_lesson_built_with_take_role_rotates_from_its_first_study():
+    store = ContentStore(":memory:")
+    store.save_lesson("l1", "c1", 1, _lesson())
+    store.save_audio_file("full", "l1", None, cues_json="[]")
+    app.state.content_store = store
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.get("/api/audio/lesson/l1")
+    assert resp.json()["role_rotation_offset"] == 0
+
+
 # --- the builder, for a story that never met the door check ---------------------
 
 

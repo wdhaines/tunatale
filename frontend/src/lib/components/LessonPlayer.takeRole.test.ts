@@ -138,7 +138,7 @@ const DIALOGUE = [
 ];
 const ROLES = ["Juan", "Maria", "Pedro"];
 
-function lessonAudio({ roles = true, drill = true } = {}): LessonAudio {
+function lessonAudio({ roles = true, drill = true, offset = 0 } = {}): LessonAudio {
   const sections: LessonAudio["sections"] = DIALOGUE.map((type, i) => ({
     audio_id: type,
     section_index: i,
@@ -172,7 +172,13 @@ function lessonAudio({ roles = true, drill = true } = {}): LessonAudio {
       cues: items(i, "affix_drill", "Milakaw."),
     });
   }
-  return { audio_id: "a1", lesson_id: "l1", sections, cues: [cue(0, "key_phrases", line)] };
+  return {
+    audio_id: "a1",
+    lesson_id: "l1",
+    sections,
+    cues: [cue(0, "key_phrases", line)],
+    role_rotation_offset: offset,
+  };
 }
 
 async function studied(times: number) {
@@ -250,6 +256,27 @@ describe("Role tab (h0q3.88)", () => {
     expect(playing()).toBe(`role-${role}-ceb`);
     expect(m.ctrl.activeSectionType).toBe("take_role");
   });
+
+  it.each([
+    [0, "Juan"],
+    [2, "Juan"],
+    [3, "Maria"],
+    [5, "Juan"],
+  ])(
+    "h0q3.92: with 2 studies from before take-a-role, studied %i times plays %s",
+    async (times, role) => {
+      // Wolff 1 part 1 had 3 studies before it gained its Role tracks, and the
+      // whole count gave its 4th character; the owner's rule is biggest part first.
+      // An offset of 2 over three characters: every row differs from count mod 3.
+      await studied(times);
+      const m = mount(lessonAudio({ offset: 2 }));
+      await tick();
+      await fireEvent.click(m.tab("Role")!);
+      await tick();
+      expect(m.roleChip()!.textContent).toContain(role);
+      expect(playing()).toBe(`role-${role}-ceb`);
+    },
+  );
 
   it("F3: a tap moves to the next character; reopening goes back to the rotation", async () => {
     await studied(1);

@@ -3075,6 +3075,11 @@ export interface components {
       cues?: unknown[] | null;
       /** Lesson Id */
       lesson_id: string;
+      /**
+       * Role Rotation Offset
+       * @default 0
+       */
+      role_rotation_offset: number;
       /** Sections */
       sections: unknown[];
     };
@@ -4498,6 +4503,11 @@ export interface components {
       cues: components["schemas"]["RenderSectionCue"][];
       /** Lesson Id */
       lesson_id: string;
+      /**
+       * Role Rotation Offset
+       * @default 0
+       */
+      role_rotation_offset: number;
       /** Sections */
       sections: components["schemas"]["RenderAudioSection"][];
     };

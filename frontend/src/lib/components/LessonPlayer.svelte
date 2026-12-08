@@ -130,9 +130,17 @@
 	// The character a tap chose, for this sitting; null follows the rotation.
 	let rolePicked: string | null = $state(null);
 	let roleEnglishCue = $state(false);
+	// Studies since the lesson got its Role tracks: a lesson given them in place keeps
+	// its id, and its earlier studies must not move the first play off the biggest
+	// part (tunatale-h0q3.92). Never below 0: a count not hydrated yet reads 0.
+	function roleStudies(): number {
+		const offset = init.audio.role_rotation_offset ?? 0;
+		return Math.max(0, listenedStore.count(init.audio.lesson_id) - offset);
+	}
+
 	const activeRole = $derived(
 		rolePicked ??
-			(hasRole ? roleOrder[listenedStore.count(init.audio.lesson_id) % roleOrder.length] : null)
+			(hasRole ? roleOrder[roleStudies() % roleOrder.length] : null)
 	);
 
 	// What selectTrack('take_role') plays, the hands-free advance included. The
