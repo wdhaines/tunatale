@@ -309,7 +309,7 @@ class TestReviewScheduling:
         from dataclasses import replace
         from datetime import datetime as _dt
 
-        from app.srs.anki_mirror.rollover import anki_today, local_next_rollover
+        from app.srs.anki_mirror.rollover import local_next_rollover
         from app.srs.fsrs import (
             _forgetting_curve,
             _next_stability_recall,
@@ -332,15 +332,10 @@ class TestReviewScheduling:
             difficulty=d_pre,
         )
 
-        # Mirror schedule()'s internal last_review_dt derivation so the
-        # expected value tracks the function under test regardless of when
-        # the test runs. Uses anki_today() (4 AM rollover) instead of
-        # date.today() so the mirror stays in sync with the implementation
-        # in the [midnight, 4 AM) window.
-        if grade_dt.date() == anki_today():
-            ref_now_for_elapsed = grade_dt
-        else:
-            ref_now_for_elapsed = datetime.combine(grade_dt.date(), time(0, 0), tzinfo=UTC)
+        # The grade happened at `grade_dt`, whatever day the test runs. This
+        # used to mirror schedule()'s midnight-UTC backdating for a past
+        # review_date, which pinned elapsed=4 where Anki reads 5 (tunatale-8yy2).
+        ref_now_for_elapsed = grade_dt
         # Anki's grade-path rule is a DURATION back from the next rollover, not a
         # difference of day indices. Mirroring `compute_anki_day_index` here (as
         # this did until 2026-09-03) restated the implementation rather than

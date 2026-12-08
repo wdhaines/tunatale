@@ -264,7 +264,8 @@ class DbRevlogMixin:
             if row["button_chosen"] not in (1, 2, 3, 4):
                 continue
             now_dt = datetime.fromtimestamp(row["id"] / 1000, tz=UTC)
-            review_date = now_dt.date()
+            # The Anki study day the row belongs to, not its UTC date (tunatale-8yy2).
+            review_date = anki_today(now_dt)
             item = schedule(
                 item,
                 Rating(row["button_chosen"]),

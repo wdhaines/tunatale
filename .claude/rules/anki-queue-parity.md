@@ -677,7 +677,12 @@ signal is **`recompute_divergences ≈ 0` per sync**. Where to read it:
   `grep RECOMPUTE_DIVERGENCE ~/.tunatale/logs/sync.log` should find nothing; a hit
   means a genuine Anki recompute event (Optimize, an FSRS-parameter or retention
   change, toggling FSRS, a restore) that the forward-step replay couldn't
-  reproduce.
+  reproduce. Two other causes have produced hits. Until Layer 102 (2026-12),
+  every sync made on a later day than a daytime review flagged it, because the
+  replay graded the review one day short. Rule this out first in a hit from
+  before that Layer. Still expected after it: about one card per phone session
+  with a same-day Hard, because AnkiDroid runs the pre-26.08.1 same-day Hard
+  rule and TT mirrors desktop (Layer 102's residual).
 - **Server stderr** — `_record_recompute_divergence` emits the same
   `RECOMPUTE_DIVERGENCE` warning, and the sync summary reports the count.
 - **Preset changes** — an Optimize or a retention edit writes no revlog row, so
