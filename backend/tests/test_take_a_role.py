@@ -156,7 +156,8 @@ def test_a_tie_in_line_count_goes_to_the_character_who_speaks_first():
 def test_d2_juans_cebuano_cues_are_chosen_by_character_not_voice():
     """Voice-based selection would make L7 an answer_next and L8 (Pedro, in Juan's voice) an answer."""
     assert _track(_section(_lesson(), "Juan", english=False)) == [
-        "label A p",
+        "label A",
+        "E1p",
         "L1a",
         "L2p",
         "L3an",
@@ -177,7 +178,8 @@ def test_d3_marias_cebuano_cues():
         "L3c",
         "L4p",
         "L5a",
-        "label B p",
+        "label B",
+        "E6p",
         "L6a",
         "L7c",
         "L8c",
@@ -244,7 +246,7 @@ def test_d7_every_take_role_phrase_is_planned_as_its_natural_or_english_before_t
             assert request == expected, (section.role, section.english_cue, name)
             assert phrase.voice_id == expected.voice_id
             checked += 1
-    assert checked == 10 + 14 + 10 + 13 + 4 + 5
+    assert checked == 11 + 14 + 11 + 13 + 4 + 5  # +1 each: Juan L1 and Maria L6 open a scene
 
     # Control: the same line said as a drill phrase is a DIFFERENT request, so
     # the comparison above can tell a natural line from another kind of phrase.
@@ -282,13 +284,14 @@ def test_d8_the_pauses():
 def test_d8_the_assembler_sizes_an_answer_next_by_the_clip_after_it(tmp_path):
     """The seam: an answer_next is paced by the next clip only if the assembler reads it."""
     section = _section(_lesson(), "Juan", english=False)
-    # title, instruction, label A p, L1a, L2p, L3an, L4a, L5c, label B, L6p, L7a, L8c
-    durations = [300, 1200, 700, 600, 800, 600, 1500, 900, 400, 1000, 600, 700]
+    # title, instruction, label A, E1p, L1a, L2p, L3an, L4a, L5c, label B, L6p, L7a, L8c
+    durations = [300, 1200, 700, 900, 600, 800, 600, 1500, 900, 400, 1000, 600, 700]
     files = [_wav(tmp_path / f"{i}.wav", ms) for i, ms in enumerate(durations)]
     assert _gaps(section, files) == [
         500,  # title
         500,  # instruction
-        2600,  # label A as the prompt: 2000 + L1's 600
+        500,  # label A, narration: L1 opens the scene, so its English prompts it
+        2600,  # E1, the prompt: 2000 + L1's 600
         1000,  # L1, the learner's: own 600, floor 1 s
         2600,  # L2, Maria's, prompts L3: 2000 + 600
         4500,  # L3, answer_next: 1000 (floor) + 2000 + L4's 1500
@@ -325,7 +328,8 @@ def test_d9_cue_items_juan_cebuano():
     assert _cue_refs(lesson, _section(lesson, "Juan", english=False)) == [
         _NARRATION,  # title
         _NARRATION,  # instruction
-        _item(0),  # label A p
+        _NARRATION,  # label A: L1 opens the scene, so its English prompts it
+        _item(0),  # E1p
         _item(0),  # L1a
         _item(1),  # L2p
         _item(1),  # L3an
@@ -380,7 +384,8 @@ def _named(section: Section) -> list[str]:
 def test_n2_juans_cebuano_track_with_names():
     assert _named(_section(_lesson(), "Juan", english=False, names=True)) == [
         "label A",
-        "NJuan t",
+        "NJuan",
+        "E1p",
         "L1a",
         "NMaria",
         "L2c",
@@ -394,6 +399,31 @@ def test_n2_juans_cebuano_track_with_names():
         "L6c",
         "NJuan t",
         "L7a",
+        "NPedro",
+        "L8c",
+    ]
+
+
+def test_n8_a_learner_line_that_opens_a_scene_is_cued_by_its_english_in_every_cebuano_track():
+    """Owner 2026-12-08: the first line had no cue. Where the learner's line opens
+    a scene, its English prompts it even with English Off; nowhere else."""
+    assert _named(_section(_lesson(), "Maria", english=False, names=True)) == [
+        "label A",
+        "NJuan",
+        "L1c",
+        "NMaria t",
+        "L2a",
+        "NJuan",
+        "L3c",
+        "L4c",
+        "NMaria t",
+        "L5a",
+        "label B",
+        "NMaria",
+        "E6p",
+        "L6a",
+        "NJuan",
+        "L7c",
         "NPedro",
         "L8c",
     ]
@@ -466,7 +496,8 @@ def test_n6_cue_items_juan_cebuano_with_names():
         _NARRATION,  # title
         _NARRATION,  # instruction
         _NARRATION,  # label A
-        _item(0),  # NJuan t: after narration, opens
+        _item(0),  # NJuan: after narration, opens; a NAME, as L1 opens the scene
+        _item(0),  # E1p
         _item(0),  # L1a
         _item(1),  # NMaria
         _item(1),  # L2c, after a name
