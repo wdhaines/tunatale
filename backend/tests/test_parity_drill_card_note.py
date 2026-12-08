@@ -259,15 +259,20 @@ async def test_p3_a_learning_step_past_the_rollover_does_not_move_the_drill(
 
 
 @pytest.mark.oracle
+@pytest.mark.parametrize(
+    ("rating", "card_type", "steps_passed"),
+    [("good", 2, 1), ("again", 1, None), ("hard", 1, None)],
+)
 async def test_p4_tt_grades_a_day_learning_new_card_as_learning(
-    synthetic_collection: SyntheticCollection,
+    synthetic_collection: SyntheticCollection, rating: str, card_type: int, steps_passed: int | None
 ) -> None:
     """tunatale-da8b: a NEW card Anki left in day learning (queue 3, type 1) is LEARNING in TT.
 
-    P3's first Good leaves the card at queue 3 with type 1, the learning type. TT pulls it and
-    grades the graduating Good itself, then pushes. The grade is a learning answer: TT logs
-    kind 0 and the drill passes its step, and the row TT pushed reads as type 0 in Anki's log.
-    Read as relearning, TT logged kind 2 and the drill passed nothing.
+    P3's first Good leaves the card at queue 3 with type 1, the learning type. TT pulls it,
+    grades it itself, then pushes. Every grade is a learning answer: TT logs kind 0 and the
+    row TT pushed reads as type 0 in Anki's log. Good graduates the card and the drill passes
+    its step; Again and Hard keep it in steps, and Anki's card stays type 1 (learn). Read as
+    relearning, TT logged kind 2, the drill passed nothing, and a grade in steps pushed type 3.
     """
     with local_timezone(timezone_with_local_hour(3)):
         synthetic_collection.learn_steps = (1.0, 120.0)
@@ -304,15 +309,16 @@ async def test_p4_tt_grades_a_day_learning_new_card_as_learning(
         assert db.get_collocation_by_id(cid)[1].directions[Direction.PRODUCTION].state == SRSState.LEARNING
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            resp = await client.post(f"/api/srs/items/{cid}/direction/production/feedback", json={"rating": "good"})
+            resp = await client.post(f"/api/srs/items/{cid}/direction/production/feedback", json={"rating": rating})
         assert resp.status_code == 200, resp.text
         with db._get_conn() as conn:
             kinds = [
                 r[0]
                 for r in conn.execute("SELECT review_kind FROM tt_revlog WHERE collocation_id = ? ORDER BY id", (cid,))
             ]
-        assert kinds[-1] == 0, f"TT logged its graduating Good as kind {kinds[-1]}"
-        assert db.count_steps_passed(cid) == 1
+        assert kinds[-1] == 0, f"TT logged its {rating} as kind {kinds[-1]}"
+        if steps_passed is not None:
+            assert db.count_steps_passed(cid) == steps_passed
 
         with _connect(synthetic_collection.path) as conn:
             AnkiSync(
@@ -324,4 +330,4 @@ async def test_p4_tt_grades_a_day_learning_new_card_as_learning(
         ).raw()
         pushed = sorted(raw["get_revlog_1"], key=lambda r: r["id"])
         assert [r["type"] for r in pushed] == [0, 0], pushed
-        assert raw["get_card_row_0"]["type"] == 2, "the graduating Good leaves the card in review"
+        assert raw["get_card_row_0"]["type"] == card_type, "Good graduates (review); Again and Hard stay learning"
