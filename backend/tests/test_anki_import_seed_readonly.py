@@ -931,6 +931,35 @@ class TestLanguageCode:
         # Article imported from the 'Article' field: 'et' for the noun, blank for the verb.
         assert {(r["disambig_key"], r["article"]) for r in rows} == {("noun", "et"), ("verb", "")}
 
+    def test_reset_card_with_reps_imports_as_new(self, tmp_path):
+        """A card Anki reset to new keeps its review count (queue 0, type 0, reps>0).
+
+        queue is authoritative (Layer 30), so the import says NEW, the same answer
+        the next pull gives; the reader used to fall through to REVIEW on reps>0,
+        and a fresh import then disagreed with the following pull (tunatale-1tbf).
+        """
+        from tests.conftest import build_norwegian_anki_db
+
+        db_path = build_norwegian_anki_db(tmp_path)
+        with closing(sqlite3.connect(str(db_path))) as conn:
+            conn.execute("UPDATE cards SET type=0, queue=0, due=7, ivl=0, reps=5 WHERE id=30010")
+            conn.commit()
+        import_seed(
+            anki_collection_path=db_path,
+            anki_backup_dir=tmp_path / "bak",
+            anki_media_path=tmp_path / "fake_media",
+            deck_name="0. 6000 Most Frequent Norwegian Words [Part 1]",
+            language_code="no",
+            tunatale_db_path=str(tmp_path / "tunatale_no.db"),
+            media_dir=tmp_path / "media",
+            fallback_log_path=tmp_path / "fallback.log",
+        )
+        with closing(sqlite3.connect(str(tmp_path / "tunatale_no.db"))) as db:
+            state, reps = db.execute(
+                "SELECT state, reps FROM collocation_directions WHERE direction='recognition'"
+            ).fetchone()
+        assert (state, reps) == ("new", 5)
+
 
 class TestCLI:
     def test_cli_dry_run_prints_dry_run(self, fake_anki_db, tmp_path, monkeypatch, capsys):

@@ -3216,10 +3216,10 @@ grep "^## Layer" docs/anki-parity-layers.md | tail -4 | python3 -c 'import sys; 
 ```
 
 ```output
-## Layer 99 — a change made in TT while the push runs, on a direction already in its list, was wiped
 ## Layer 100 — a TT lapse was lost when Anki wrote the card without answering it before the sync
 ## Layer 101 — a new card in day learning was read as relearning
 ## Layer 102 — a revlog replay on a later day graded a daytime review a day short
+## Layer 103 — import and pull disagreed on a reset card that kept its review count
 ```
 
 Layers 96-98 (2026-11-16) are one read of the push and pull. 96: the pull's recency guard compared TT's microsecond grade time with Anki's whole-second `lrt`, so it never released and an Anki Optimize never reached a card TT graded last; it now compares in seconds. 97: the push of a review-state grade defers to a later answer or suspension made in Anki, and still sends TT's own revlog rows. 98: a direction graded while a sync is running is left dirty for the next sync, not merged as clean. Layer 100 (2026-11-20) closes the same class for the (re)learning branch: a TT lapse defers to Anki's graduated card only when Anki's revlog holds an answer newer than the lapse, not merely a newer `cards.mod`. Layer 101 (2026-12-08): a new card whose learning step crosses 04:00 sits in Anki's day-learning queue (3) with type 1, and the pull now reads it as learning, not relearning. Layer 102 (2026-12-08): the sync's recompute detector replayed a review made between 04:00 and 19:00 local one day short whenever the sync ran on a later day, because `schedule()` backdated a passed grade instant to midnight UTC. It now grades at the instant.
@@ -3450,7 +3450,6 @@ grep -o "def [a-z_]*" backend/app/plugins/anki_sync/sync_engine.py | grep "sync_
 def _direction_differs
 def _anki_step_ahead
 def _tt_memory_newer
-def _queue_to_state
 def warn_if_guid_collisions
 def warn_if_recognition_only_deck
 def detect_and_reset_orphans

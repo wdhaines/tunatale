@@ -235,7 +235,7 @@ If your fix is going to compute X, and one of these helpers already computes som
 | `_resolve_introduced_at` | `app/plugins/anki_sync/sync_engine.py` | One-shot intro stamp (Layer 26). |
 | `_anki_step_ahead` | `app/plugins/anki_sync/sync_engine.py` | "Anki's `left` is further along than TT's" check (Layers 18, 19). |
 | `_bury_kind_from_queue` | `app/plugins/anki_sync/sync_engine.py` | `queue=-2/-3 → 'sched'` mapping (Layer 35, Layer 39). |
-| `_queue_to_state` | `app/plugins/anki_sync/sync_engine.py` | `cards.queue → SRSState`, trusts queue not reps (Layer 30). |
+| `queue_to_state` | `app/plugins/anki_sync/sqlite_reader.py` | `cards.queue → SRSState`, trusts queue not reps (Layer 30). The one mapping: import (`parse_fsrs_data`) and pull (`sync_engine`) both call it (Layer 103). |
 | `_read_config_value_from_deck_config_table` | `app/srs/anki_mirror/queue_stats.py` | Unified deck-config protobuf/legacy-JSON reader (Phase 1.1). Use this for any new deck-config field. |
 | `count_new_available_collocations` | `app/srs/db_counts.py` | Bury-aware new-badge count: NEW directions minus collocations with a graded-today / learning / review-due-today sibling (`bury_new`, Layer 64). Mirror image of `count_review_due_collocations`. `count_new_available` (raw `COUNT(*)`) stays for the overfetch upper bound only. |
 | `unbury_if_needed` | `app/srs/db_queue.py` | Daily unbury sweep (Layers 27, 35). |

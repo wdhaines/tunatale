@@ -39,6 +39,7 @@ from app.languages import (
 from app.llm.cloze_quality import UNJUDGED, carries_a_blank
 from app.models.srs_item import Direction, DirectionState, Rating, RevlogRow, SRSItem, SRSState
 from app.models.syntactic_unit import SyntacticUnit, serialize_extras
+from app.plugins.anki_sync.sqlite_reader import queue_to_state
 from app.plugins.anki_sync.sync_common import (
     _FSRS_REPLAY_TOLERANCE,
     KNOWN_ANKI_SCHEMA_VER,
@@ -283,32 +284,6 @@ def _bury_kind_from_queue(queue: int) -> str | None:
     if queue in (-2, -3):
         return "sched"
     return None
-
-
-def _queue_to_state(queue: int, card_type: int, reps: int) -> SRSState:
-    """Map Anki's (queue, type, reps) tuple to TT's SRSState.
-
-    `queue` is the authoritative signal for Anki's current placement — TT
-    must mirror it directly. Layer 30: the previous `if reps == 0: NEW`
-    fallback wrongly mapped `(queue=2, reps=0)` cards to NEW, surfacing
-    already-graduated cards (e.g. via Anki's "Forget" action or a manual
-    `cards.due` edit, which clears `reps` but leaves `queue=2`) as fresh
-    new cards in TT.
-    """
-    if queue == -1:
-        return SRSState.SUSPENDED
-    if queue in (-2, -3):
-        return SRSState.BURIED
-    if queue in (1, 3):
-        # Day learning (queue 3) holds new cards too: a learning step that crosses the
-        # 04:00 rollover leaves type 1 (tunatale-da8b). The type tells them apart.
-        return SRSState.RELEARNING if card_type == 3 else SRSState.LEARNING
-    if queue == 2:
-        return SRSState.REVIEW
-    if queue == 0:
-        return SRSState.NEW
-    # Fallback for unknown queue values (shouldn't happen against modern Anki).
-    return SRSState.NEW if reps == 0 else SRSState.REVIEW
 
 
 def _step_minutes_from_left(left: int | None, steps: list[float]) -> float | None:
@@ -789,7 +764,7 @@ class AnkiSync:
         """Compute the merged DirectionState for a single card during sync_pull.
 
         One take-Anki resolution with two keep-TT guards (the Layer-70 recency
-        guard and fsrs_unknown), plus suspend/bury via ``_queue_to_state`` /
+        guard and fsrs_unknown), plus suspend/bury via ``queue_to_state`` /
         ``_bury_kind_from_queue``. The former ``dirty_fsrs`` branches were
         deleted: on a real sync the caller skips a direction still dirty
         (DIRTY_AT_PULL, Layers 98-99: changed while the sync ran, left for the
@@ -797,7 +772,7 @@ class AnkiSync:
         BURY_TRACE, bury_stats, ``_direction_differs``, and the DB write.
         """
         # One take-Anki resolution with two keep-TT guards (suspend/bury fall out
-        # of _queue_to_state / _bury_kind_from_queue):
+        # of queue_to_state / _bury_kind_from_queue):
         #   - tt_newer (Layer 70): TT graded after Anki's stored memory state
         #     (cards.data lrt). sync_push writes scheduling + a revlog row for a
         #     TT grade but Anki's cards.data lags, so without this guard the
@@ -808,7 +783,7 @@ class AnkiSync:
         #   - fsrs_unknown: Anki's cards.data has no real s/d (placeholder 1.0/5.0),
         #     so keep TT's memory state — but last_review still comes from Anki.
         #   - otherwise: Anki's cards.data is authoritative (take-Anki-verbatim).
-        new_state = _queue_to_state(card_rec.queue, card_rec.card_type, card_rec.reps)
+        new_state = queue_to_state(card_rec.queue, card_rec.card_type, card_rec.reps)
         tt_newer = card_rec.fsrs_known and _tt_memory_newer(local_dir, card_rec)
         keep_local_memory = tt_newer or not card_rec.fsrs_known
         # Layer 96: a TT grade that has round-tripped is the SAME grade Anki's lrt
@@ -1185,7 +1160,7 @@ class AnkiSync:
                 # Layer 70: flag genuine recomputes only — skip placeholder s/d
                 # (fsrs_known False, the every-sync noise cohort) and TT-newer
                 # grades (a known-stale Anki value the recency guard declined, not
-                # a recompute). Suspend/bury skip — _queue_to_state owns them.
+                # a recompute). Suspend/bury skip — queue_to_state owns them.
                 if (
                     not dry_run
                     and card_rec.fsrs_known
@@ -2775,7 +2750,7 @@ class AnkiSync:
             for card in cards_to_import:
                 direction = Direction.PRODUCTION if rec.is_cloze else card.direction
 
-                state = _queue_to_state(card.queue, card.card_type, card.reps)
+                state = queue_to_state(card.queue, card.card_type, card.reps)
 
                 directions[direction] = DirectionState(
                     direction=direction,

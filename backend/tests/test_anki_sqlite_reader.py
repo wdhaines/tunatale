@@ -621,7 +621,7 @@ class TestFsrsMemoryStatePresent:
         """Layer 30 mirror: (queue=2, reps=0) is REVIEW, not NEW.
 
         Anki's "Forget Card" or manual reschedule puts cards on the review
-        queue with cleared FSRS data (reps=0). _queue_to_state in sync.py
+        queue with cleared FSRS data (reps=0). queue_to_state
         already handles this; parse_fsrs_data must mirror it.
         """
         col_crt = 1388836800
@@ -643,7 +643,7 @@ class TestFsrsMemoryStatePresent:
         """Layer 30 mirror: (queue=2, reps=0, data='{}') is REVIEW, not NEW.
 
         Signature of Anki's "Forget Card" or manual reschedule — card graduated
-        to review queue but FSRS data cleared. _queue_to_state in sync.py already
+        to review queue but FSRS data cleared. queue_to_state already
         handles this; parse_fsrs_data must mirror it or import_seed clobbers
         sync_pull's correct state.
         """
@@ -664,6 +664,13 @@ class TestFsrsMemoryStatePresent:
         assert ds.last_review is None
         assert ds.stability == 1.0
         assert ds.difficulty == 5.0
+
+    def test_parse_fsrs_data_queue_0_with_reps_is_new(self):
+        """queue 0 is NEW whatever reps says: Anki's reset keeps the count (tunatale-1tbf)."""
+        state = parse_fsrs_data(
+            card_id=8, direction=Direction.RECOGNITION, data_str="", queue=0, reps=5, lapses=1, due_raw=7
+        )
+        assert state.state == SRSState.NEW
 
     def test_parse_fsrs_data_fallback_review_for_unknown_queue(self):
         """Unknown queue values with reps>0 fall back to REVIEW."""
