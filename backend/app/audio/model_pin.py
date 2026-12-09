@@ -120,6 +120,11 @@ def pin_lesson_gemini_model(store: ContentStore, lesson_id: str, lesson: Lesson)
     stored = store.get_lesson(lesson_id)
     if stored is None:
         return None
+    if stored.gemini_model is not None:
+        # The caller's copy is stale (read before the backfill, or built fresh):
+        # the stored pin stands, and is never re-pinned to today's setting.
+        lesson.gemini_model = stored.gemini_model
+        return lesson.gemini_model
     from app.config import settings
 
     stored.gemini_model = lesson.gemini_model = settings.gemini_tts_model

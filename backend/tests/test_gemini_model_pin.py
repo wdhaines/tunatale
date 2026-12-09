@@ -392,3 +392,16 @@ async def test_every_clip_a_lesson_renders_is_asked_for_under_its_pin(tmp_path):
     assert [text for text, _ in seen] == ["Dag 1", "God morgen."]
     assert {model for _, model in seen} == {NEW_MODEL}
     assert pinned_model_now() is None
+
+
+def test_a_stale_unpinned_copy_never_overwrites_the_stored_pin(monkeypatch):
+    """Review F3 (PR #547): a caller holding a lesson read before the backfill, or
+    one built fresh from the same row, must not re-pin it to today's setting."""
+    monkeypatch.setattr("app.config.settings.gemini_tts_model", NEW_MODEL)
+    store = ContentStore()
+    store.save_lesson("l", "c", 1, _gemini_lesson(model=LEGACY_GEMINI_MODEL))
+    stale = _gemini_lesson()
+
+    assert pin_lesson_gemini_model(store, "l", stale) == LEGACY_GEMINI_MODEL
+    assert stale.gemini_model == LEGACY_GEMINI_MODEL
+    assert store.get_lesson("l").gemini_model == LEGACY_GEMINI_MODEL
