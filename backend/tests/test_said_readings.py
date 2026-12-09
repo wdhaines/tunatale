@@ -174,6 +174,7 @@ def _ceb_lesson_with_said():
     )
 
 
+@pytest.mark.ffmpeg
 async def test_render_and_the_cost_report_both_read_the_said_forms(tmp_path) -> None:
     """``render()`` reads the lesson's said forms, and the report prices the same requests.
 
@@ -209,6 +210,7 @@ async def test_render_and_the_cost_report_both_read_the_said_forms(tmp_path) -> 
     assert sent == {r for r in _reported(lesson) if r[3]}
 
 
+@pytest.mark.ffmpeg
 async def test_a_section_rebuild_reads_the_said_forms(tmp_path, monkeypatch) -> None:
     """``reassemble_lesson_audio`` re-renders a section through ``render_section``: the map goes with it."""
     from app.audio import render_service
