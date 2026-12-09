@@ -127,7 +127,12 @@
 	}
 
 	// Lazy: only read once there is a side to show tabs for.
-	const tabs = $derived(readTabs(content, lessonDrills(audio)));
+	// The drills on their own: the tabs re-derive whenever a t() label they read
+	// changes (a /switched refresh after a grade or a sync), and a drill tab keeps
+	// its shown answers per drill object, so new objects would blur them again
+	// (tunatale-bcfk). Only a new recording makes new drills.
+	const drills = $derived(lessonDrills(audio));
+	const tabs = $derived(readTabs(content, drills));
 	const tab = $derived<ReadTab | null>(side ? tabOrOutline(tabs, side.tab) : null);
 	function chooseTab(next: ReadTab) {
 		lessonSidePref.set(sideKey!, { ...side!, tab: next.id });
