@@ -406,7 +406,7 @@ def _make_fake_renderer(kp_seconds: float = 1.5, rate: int = 48000):
                 "the WHOLE lesson and overwrites the existing section files"
             )
 
-        async def render_section(self, section, output_path, section_idx, language_code):
+        async def render_section(self, section, output_path, section_idx, language_code, said=None):
             self.sections_rendered.append(section_idx)
             from app.audio.transcode import encode_audio
 
@@ -441,7 +441,7 @@ def _make_tone_renderer(freqs: list[float], rate: int = 48000, kp_seconds: float
         async def render(self, lesson, output_path, section_paths=None, *, on_progress=None):
             raise AssertionError("reassemble_lesson_audio called renderer.render()")
 
-        async def render_section(self, section, output_path, section_idx, language_code):
+        async def render_section(self, section, output_path, section_idx, language_code, said=None):
             from app.audio.transcode import encode_audio
 
             self.sections_rendered.append(section_idx)
@@ -1423,7 +1423,7 @@ class TestReassembleArbitrarySectionSet:
             async def render(self, *a, **kw):
                 return await base.render(*a, **kw)
 
-            async def render_section(self, section, output_path, section_idx, language_code):
+            async def render_section(self, section, output_path, section_idx, language_code, said=None):
                 cues, _ = await base.render_section(section, output_path, section_idx, language_code)
                 return cues, 48000 if section_idx == 0 else 44100
 

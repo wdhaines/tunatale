@@ -56,6 +56,8 @@ class SpelledPhonemePlanner:
         syllable_break: str = "",
         stress: Callable[[str], int | None] | None = None,
         final_stop: Callable[[str], bool] | None = None,
+        said_reading: Callable[[str], str | None] | None = None,
+        said_line_stress: bool = False,
     ) -> None:
         """
         Args:
@@ -90,6 +92,15 @@ class SpelledPhonemePlanner:
                 without the stress: the stop was heard on lone words only
                 (tunatale-h0q3.10 A2, 2026-12-06: 12 of 24 takes written so,
                 against 4 of 24 without).
+            said_reading: the IPA of one word in the spelling a lesson gives
+                for how it is SAID (a story's ``said`` forms: a source whose
+                spelling writes the sounds, stress and stops, where the modern
+                spelling does not), or ``None`` when it cannot be read. The
+                ``plan_said_*`` methods read through it; without it they
+                answer ``None`` and the caller reads the word as it always did.
+            said_line_stress: whether a word read from its said form inside a
+                LINE keeps the stress the form marks. A drill step and a piece
+                of a word always keep it, as their modern readings do.
         """
         self._letter_ipa = letter_ipa
         self._digraph_ipa = digraph_ipa
@@ -100,6 +111,8 @@ class SpelledPhonemePlanner:
         self._syllable_break = syllable_break
         self._stress = stress or (lambda word: None)
         self._final_stop = final_stop or (lambda word: False)
+        self._said_reading = said_reading or (lambda said: None)
+        self._said_line_stress = said_line_stress
 
     def _spell(self, syllable: str) -> str:
         """The IPA of one syllable, written out. Never called on an empty piece
@@ -209,3 +222,54 @@ class SpelledPhonemePlanner:
         if ipa is None:
             return None
         return ipa.removeprefix("ˈ") or None
+
+    def plan_said_word(self, said: str) -> str | None:
+        """The IPA of a whole word read from its said form *said*, or ``None``.
+
+        The said form is the lesson's record of how the word sounds, so it
+        replaces the reading of the modern letters outright, stress and final
+        stop included. ``None`` when the planner has no reader or the form has
+        nothing to read: the caller then reads the modern word.
+        """
+        return self._said_reading(said)
+
+    def plan_said_line_word(self, said: str, *, run_together: bool = False) -> str | None:
+        """:meth:`plan_said_word` for one word of a spoken LINE, or ``None``.
+
+        The stress stays only where the plugin asked for it in lines
+        (``said_line_stress``); *run_together* drops the syllable breaks, as in
+        :meth:`plan_line_word`.
+        """
+        ipa = self.plan_said_word(said)
+        if ipa is None:
+            return None
+        if not self._said_line_stress:
+            ipa = ipa.replace("ˈ", "")
+        return ipa.replace(self._syllable_break, "") if run_together and self._syllable_break else ipa
+
+    def plan_said_chunk(
+        self, source_word: str, span: tuple[int, int], said: str, chunk_text: str | None = None
+    ) -> str | None:
+        """Syllables ``span`` of *source_word*, taken from the reading of its said form, or ``None``.
+
+        The breakdown cuts the WRITTEN word, so a piece is the said syllables at
+        the same places, and only when the two count the same syllables: where
+        they do not, no piece of the reading is the caption's, and ``None``
+        sends the caller back to the modern reading. A piece of one syllable is
+        marked as every drilled piece is; a piece of several carries no stress,
+        because the stress belongs to the word.
+        """
+        reading = self.plan_said_word(said)
+        pieces = [p.lower() for p in self._syllabify(_bare(source_word))]
+        start, stop = span
+        if reading is None or not self._syllable_break or not 0 <= start < stop <= len(pieces):
+            return None
+        if chunk_text is not None and _bare(chunk_text).lower() != "".join(pieces[start:stop]):
+            return None
+        syllables = reading.split(self._syllable_break)
+        if len(syllables) != len(pieces):
+            return None
+        if (start, stop) == (0, len(pieces)):
+            return reading
+        part = [syllable.replace("ˈ", "") for syllable in syllables[start:stop]]
+        return "ˈ" + part[0] if len(part) == 1 else self._syllable_break.join(part)

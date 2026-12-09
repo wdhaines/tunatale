@@ -232,6 +232,29 @@ def story_drill_spellings(story: dict) -> dict[str, str]:
     return {spoken: spelled for spoken, spelled in written.items() if spoken not in clashing}
 
 
+def story_said(story: dict) -> dict[str, str]:
+    """How each text the lesson speaks is SAID, by the spoken text (tunatale-h0q3.99).
+
+    A story may give, beside a line, its ``said`` form: the same words one for
+    one, spelled the way they sound (Wolff's phonemic spelling for a Cebuano
+    course). Key phrases and scene lines carry ``said``; a drill's model, cues
+    and answers carry ``model_said``, ``cue_said`` and ``answer_said``. A text
+    said two ways in one lesson is left out: it is read from its letters.
+    """
+    parts: list[tuple[dict, str, str]] = [(p, "phrase", "said") for p in story.get("key_phrases") or []]
+    parts += [(line, "text", "said") for scene in story.get("scenes") or [] for line in scene.get("lines") or []]
+    for drill in story.get("drills") or []:
+        parts.append((drill, "model", "model_said"))
+        parts += [(step, k, f"{k}_said") for step in drill.get("steps") or [] for k in ("cue", "answer")]
+    said: dict[str, str] = {}
+    clashing: set[str] = set()
+    for part, key, said_key in parts:
+        spoken, form = part.get(key), part.get(said_key)
+        if spoken and form and said.setdefault(spoken, form) != form:
+            clashing.add(spoken)
+    return {spoken: form for spoken, form in said.items() if spoken not in clashing}
+
+
 def lesson_story(lesson: Lesson) -> dict:
     """The Story JSON a lesson was built from, or ``{}``."""
     return (lesson.generation_metadata or {}).get("story") or {}

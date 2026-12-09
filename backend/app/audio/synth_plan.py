@@ -83,7 +83,46 @@ def _bare_word(text: str) -> str:
     return _WORD_EDGES.sub("", text.lower())
 
 
-def word_readings(text: str, planner: object | None) -> dict[str, str] | None:
+def _said_key(word: str) -> str:
+    """How a said form is looked up: the word without its sentence punctuation, lower case."""
+    return word.strip(_SENTENCE_PUNCTUATION).lower()
+
+
+def _aligned_said(text: str, said: str) -> dict[str, str]:
+    """Each word of *text* to the word of *said* at its place, or ``{}`` when the counts differ.
+
+    A said form is written word for word beside its line, so word i of the one
+    is word i of the other. A word said two ways in one line is left out.
+    """
+    words, forms = text.split(), said.split()
+    if len(words) != len(forms):
+        return {}
+    found: dict[str, str] = {}
+    clashing: set[str] = set()
+    for word, form in zip(words, forms, strict=True):
+        key = _said_key(word)
+        if key and found.setdefault(key, form) != form:
+            clashing.add(key)
+    return {key: form for key, form in found.items() if key not in clashing}
+
+
+def said_words(said: Mapping[str, str]) -> dict[str, str]:
+    """Every word of a lesson's said lines to its said form, for a phrase no line names.
+
+    A drill piece, or a step the story does not print as a line, still has its
+    words' forms from the lines they come from. A word said two ways in the
+    lesson (na and naq are two words) is left out, and is read the modern way.
+    """
+    found: dict[str, str] = {}
+    clashing: set[str] = set()
+    for text, line in said.items():
+        for key, form in _aligned_said(text, line).items():
+            if found.setdefault(key, form) != form:
+                clashing.add(key)
+    return {key: form for key, form in found.items() if key not in clashing}
+
+
+def word_readings(text: str, planner: object | None, said: Mapping[str, str] | None = None) -> dict[str, str] | None:
     """The reading of every word of *text*, keyed by bare word, or ``None``.
 
     For a planner that can read a WHOLE word (``plan_word``); a lexicon-backed
@@ -92,6 +131,10 @@ def word_readings(text: str, planner: object | None) -> dict[str, str] | None:
     a half-read phrase aligns words to the wrong readings, and a wrong reading
     is worse than a plain render. Shared by a drill step and a card's word, so
     one word is read one way wherever the voice is told how to say it.
+
+    *said* maps a word (:func:`_said_key`) to the form the lesson spells for how
+    it is said (tunatale-h0q3.99); such a word is read from it when the planner
+    can (``plan_said_word``), and every other word as before.
     """
     plan_word = getattr(planner, "plan_word", None)
     if plan_word is None:
@@ -99,7 +142,14 @@ def word_readings(text: str, planner: object | None) -> dict[str, str] | None:
     words = text.strip(_SENTENCE_PUNCTUATION).split()
     if not words:
         return None
-    planned = [(word, plan_word(word)) for word in words]
+    plan_said = getattr(planner, "plan_said_word", None) if said else None
+
+    def read(word: str) -> str | None:
+        form = said.get(_said_key(word)) if plan_said is not None and said else None
+        reading = plan_said(form) if plan_said is not None and form is not None else None
+        return reading if reading is not None else plan_word(word)
+
+    planned = [(word, read(word)) for word in words]
     if any(ipa is None or not ipa.strip("ˈ.") for _, ipa in planned):
         return None
     return {_bare_word(word): ipa for word, ipa in planned}
@@ -234,6 +284,7 @@ def plan_section(
     planner: PhonemePlanner | None,
     locale_for: Callable[[str], str | None],
     slow_word: Callable[[str], str] | None,
+    said: Mapping[str, str] | None = None,
 ) -> list[SynthRequest]:
     """The request for every phrase of *section*, in phrase order.
 
@@ -250,7 +301,20 @@ def plan_section(
             built once per renderer, the registry itself for the report).
         slow_word: The language's long-word cut for an Enunciated line
             (``LanguageConfig.slow_word_fn``), or ``None``.
+        said: The lesson's said forms, by the text spoken (``story_said``):
+            each such word is read from how the lesson spells it said, not from
+            its letters (tunatale-h0q3.99). ``None`` or empty plans every
+            request exactly as before.
     """
+    lesson_words = said_words(said) if said else {}
+
+    def _said_of(phrase: Phrase) -> dict[str, str]:
+        """*phrase*'s words to their said forms: its own line's first, then the lesson's."""
+        if not said or phrase.language_code != language_code:
+            return {}
+        line = said.get(phrase.text)
+        return lesson_words | (_aligned_said(phrase.text, line) if line else {})
+
     texts = [preprocessor.preprocess(phrase.text, section.section_type) for phrase in section.phrases]
 
     # An Enunciated section says each of its target-language lines one word at
@@ -304,12 +368,12 @@ def plan_section(
             # are made after the take, by the adapter's pause rewrite, which
             # also shuts every pause inside a word; a break written into the
             # reading has nothing left to add here and those costs.
-            return line_phonemes(line, planner, run_together=True) if line_ipa else None
+            return line_phonemes(line, planner, run_together=True, said=_said_of(phrase)) if line_ipa else None
         if natural is not None:
-            return line_phonemes(natural, planner)
+            return line_phonemes(natural, planner, said=_said_of(phrase))
         if phrase.source_word is None or phrase.syllable_span is None:
             return _drill_phrase_phonemes(phrase)
-        result = planner.plan_chunk(
+        result = _said_chunk(phrase) or planner.plan_chunk(
             phrase.source_word, phrase.syllable_span, upos=phrase.upos or None, chunk_text=phrase.text
         )
         if result is None:
@@ -318,6 +382,14 @@ def plan_section(
         # chunk stored with its punctuation ("bing?") would otherwise match
         # nothing and silently play as text (tunatale-w4m7.16).
         return {_bare_word(phrase.text): result}
+
+    def _said_chunk(phrase: Phrase) -> str | None:
+        """A breakdown chunk's syllables of its word's said reading, or ``None`` to plan it as before."""
+        plan_said_chunk = getattr(planner, "plan_said_chunk", None)
+        form = _said_of(phrase).get(_said_key(phrase.source_word or ""))
+        if plan_said_chunk is None or form is None or phrase.syllable_span is None:
+            return None
+        return plan_said_chunk(phrase.source_word, phrase.syllable_span, form, phrase.text)
 
     def _drill_phrase_phonemes(phrase: Phrase) -> Mapping[str, str] | None:
         """Per-word IPA for a whole DRILL step, of one word or several, or ``None``.
@@ -362,7 +434,7 @@ def plan_section(
             return None
         if not get_ipa_for_drill_phrases(language_code):
             return None
-        return word_readings(phrase.text, planner)
+        return word_readings(phrase.text, planner, _said_of(phrase))
 
     # Resolved once per section, and applied only to phrases in the
     # section's own language: a narrator line is English, and declaring it

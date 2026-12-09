@@ -6,7 +6,7 @@ import asyncio
 import logging
 import tempfile
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -38,6 +38,8 @@ from app.models.lesson import (
     Lesson,
     Section,
     SectionType,
+    lesson_story,
+    story_said,
 )
 
 if TYPE_CHECKING:
@@ -448,6 +450,7 @@ class LessonRenderer:
         synth_memo: dict[MemoKey, tuple[Path, asyncio.Task]],
         memo_lock: asyncio.Lock,
         tally: _ClipTally | None = None,
+        said: Mapping[str, str] | None = None,
     ) -> tuple[_Audio, list[tuple[int, int, int]]]:
         """Render a single section to an audio buffer (no boundary silence).
 
@@ -455,7 +458,7 @@ class LessonRenderer:
         the two halves separately so it can hold one section's audio at a time.
         """
         play_files, phrase_files = await self._synthesize_section(
-            section, tmp, section_idx, language_code, synth_memo, memo_lock, tally
+            section, tmp, section_idx, language_code, synth_memo, memo_lock, tally, said=said
         )
         return await asyncio.to_thread(
             self._assemble_section_audio,
@@ -474,6 +477,7 @@ class LessonRenderer:
         synth_memo: dict[MemoKey, tuple[Path, asyncio.Task]],
         memo_lock: asyncio.Lock,
         tally: _ClipTally | None = None,
+        said: Mapping[str, str] | None = None,
     ) -> tuple[list[Path], list[Path]]:
         """Synthesize (and slice) one section's phrases; returns ``(play_files, pace_files)``.
 
@@ -494,6 +498,8 @@ class LessonRenderer:
             tally: Render-scoped clip counter to feed. ``None`` (the default,
                 and what :meth:`render_section` passes) means nobody is watching,
                 so the counting calls are skipped entirely.
+            said: The lesson's said forms (``story_said``), passed on to
+                ``plan_section``; ``None`` reads every word from its letters.
 
         Returns:
             ``(play_files, pace_files)``, one per phrase: the file to PLAY (a
@@ -516,6 +522,7 @@ class LessonRenderer:
             planner=self._phoneme_planners.get(language_code),
             locale_for=self._tts_locales.get,
             slow_word=self._slow_word_fns.get(language_code),
+            said=said,
         )
         ipa_indices = {i for i, request in enumerate(requests) if request.phonemes is not None}
 
@@ -629,6 +636,7 @@ class LessonRenderer:
         output_path: Path,
         section_idx: int,
         language_code: str,
+        said: Mapping[str, str] | None = None,
     ) -> tuple[list[tuple[int, int, int]], int]:
         """Render ONE section to *output_path*; returns (relative cues, sample rate).
 
@@ -648,7 +656,7 @@ class LessonRenderer:
         with tempfile.TemporaryDirectory() as tmp_dir:
             synth_memo: dict[MemoKey, tuple[Path, asyncio.Task]] = {}
             audio, cues = await self._render_section(
-                section, Path(tmp_dir), section_idx, language_code, synth_memo, asyncio.Lock()
+                section, Path(tmp_dir), section_idx, language_code, synth_memo, asyncio.Lock(), said=said
             )
         await asyncio.to_thread(self._write_audio, output_path, audio)
         return cues, int(audio.rate)
@@ -724,9 +732,12 @@ class LessonRenderer:
             synth_memo: dict[MemoKey, tuple[Path, asyncio.Task]] = {}
             memo_lock = asyncio.Lock()
             tally = _ClipTally(on_progress=on_progress or _report_nowhere)
+            said = story_said(lesson_story(lesson))
             section_tasks = [
                 asyncio.ensure_future(
-                    self._synthesize_section(section, tmp, i, lesson.language_code, synth_memo, memo_lock, tally)
+                    self._synthesize_section(
+                        section, tmp, i, lesson.language_code, synth_memo, memo_lock, tally, said=said
+                    )
                 )
                 for i, section in enumerate(lesson.sections)
             ]
