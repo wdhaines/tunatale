@@ -16,7 +16,11 @@ flagged 94 to 100% of the swapped-text controls (a passed take scored against a
 text with one consonant it does not say). tunatale-f9bp has the table.
 
 The swaps are the ones the owner has heard. ``t`` said as ``p`` or ``b``: "Kaon
-na ta!" said "pa" (day 5) and "adto" said "adpo" (ve4p.21). ``n`` said as ``m``
+na ta!" said "pa" (day 5) and "adto" said "adpo" (ve4p.21). ``t`` said as ``k``:
+"Unsa may ato?" said "ako" (2026-12-09, Wolff day 1), the only one of the 562
+cached Cebuano takes with a t to score under zero for it (-10.97; the next
+lowest +0.73), so the rival added no false flag on the live cache
+(``briefs/findings-h0q393-lesson-take-sweep-tools/sweep_t_to_k.py``). ``n`` said as ``m``
 and ``h`` said as ``z``, ``y`` or ``l``: the Day 3 drill (kini -> kimi, ni -> mi,
 kani -> kami; dinhi -> dinzi, dinyi, dinli). Add a rival only with the same
 measurement.
@@ -28,7 +32,7 @@ import re
 
 from app.languages import TakeCheckConfig
 
-SWAPS = {"t": "pb", "n": "m", "h": "zyl"}
+SWAPS = {"t": "pbk", "n": "m", "h": "zyl"}
 
 # The model's word break.
 _WORD_BREAK = "|"

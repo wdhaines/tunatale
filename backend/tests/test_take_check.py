@@ -321,10 +321,10 @@ def test_cebuano_consonants_are_heard_by_mms_in_cebuano_and_one_word_takes_in_ta
 
 
 def test_cebuano_swaps_the_consonants_the_owner_heard_swapped():
-    """t said p/b (Oct), and 2026-12-04's Day 3 drill: n said m (kini, ni, kani), h said z/y/l (dinhi)."""
+    """t said p/b (Oct) or k (2026-12-09: "ato" said "ako"); the Day 3 drill: n said m, h said z/y/l (dinhi)."""
     from app.languages import get_take_check_for_tts_locale
 
-    assert get_take_check_for_tts_locale("ceb-PH").swaps == {"t": "pb", "n": "m", "h": "zyl"}
+    assert get_take_check_for_tts_locale("ceb-PH").swaps == {"t": "pbk", "n": "m", "h": "zyl"}
 
 
 class _FakeTokenizer:
