@@ -555,8 +555,9 @@ no  Norwegian  locale=nb-NO  lemmatizer=stanza  style=True
       slow_word_fn, definite_form_fn, lemma_plausible_fn, multiword_traps_fn, variant_separator,
       spelling_pairs_fn, same_meaning_fn, infinitive_marker, gender_articles, noun_gender_fn,
       function_words_path, numbers_path, spatial_path, pronouns_path, calendar_path, ui_catalog_path,
-      disambig_pos_keyed, breakdown_spans_fn, alignment, planner_example, wordfreq_lang,
-      a1_morphology, lexicon_factory, phoneme_planner_factory, lemma_table_path, built_data
+      ui_cards_path, disambig_pos_keyed, breakdown_spans_fn, alignment, planner_example,
+      wordfreq_lang, a1_morphology, lexicon_factory, phoneme_planner_factory, lemma_table_path,
+      built_data
 sl  Slovene    locale=sl-SI  lemmatizer=classla  style=True
       preprocessor_factory, deck_id, vocab_notetype, l2_scorer, syllabifier_fn, morphology_profile,
       function_words_path, numbers_path, spatial_path, pronouns_path, calendar_path, ui_catalog_path,
@@ -4839,7 +4840,7 @@ sed -n '/^def pytest_addoption/,/^def pytest_configure/p' backend/tests/conftest
 
 `--cpu-budget` is not a marker gate but a cost gate. `test.sh` and CI's `backend` job pass `--cpu-budget=enforce`, which fails the run when any test uses more than 1 s of CPU (10 s on its first, cold run). The figure is in the owner's laptop's seconds: each worker times a fixed workload and scales, so a slower core gets proportionally more, and CI adds `--cpu-budget-scale=1.8` for the residual a GitHub runner still shows after that. A test over budget is re-run warm at the end of the session before it counts, so filling a process-wide cache never fails anything; a test that must be slow carries `@pytest.mark.slow(reason=...)`. It exists because one fixture once added a second to ~70 tests and nothing failed while CI went from 3 to 5 minutes (tunatale-1l26.14). `tests/_helpers/cpu_budget.py` explains the rest.
 
-Helpers that are not fixtures live in `backend/tests/_helpers/`: `anki_db.py`, the `sync_server.py` session fixture, `localtz.py`, the `cpu_budget.py` plugin, and `lemmatizer.py::StubLemmatizer` (stub the lemmatizer instead of loading stanza).
+Helpers that are not fixtures live in `backend/tests/_helpers/`: `anki_db.py`, the `sync_server.py` session fixture, `localtz.py`, the `cpu_budget.py` plugin, and `lemmatizer.py::StubLemmatizer` (stub the lemmatizer instead of loading stanza), and `ui_cards.py::ui_cards_already_released` (a language with a UI card list adds cards on its first sync; a test that counts mints records the list as handled).
 
 ```bash
 ls backend/tests/_helpers | grep -v __pycache__
@@ -4862,6 +4863,7 @@ protobuf.py
 srs_image_shape.py
 srs_item_shape.py
 sync_server.py
+ui_cards.py
 ```
 
 #### Coverage and pragmas

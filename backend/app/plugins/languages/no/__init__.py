@@ -194,6 +194,8 @@ register(
         pronouns_path=Path(__file__).parent / "data" / "pronouns.json",
         calendar_path=Path(__file__).parent / "data" / "calendar.json",
         ui_catalog_path=Path(__file__).parent / "data" / "ui_catalog.json",
+        # The words the labels still wait on, released 3 a day by the sync (tunatale-ka0f).
+        ui_cards_path=Path(__file__).parent / "data" / "ui_cards.tsv",
         # The imported deck keys 2,990 of its 3,050 words by Word class (nå|adverb):
         # a label citing nå switches on that card (tunatale-xqqz.9).
         disambig_pos_keyed=True,

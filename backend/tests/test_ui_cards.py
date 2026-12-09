@@ -12,6 +12,7 @@ import itertools
 import json
 from datetime import UTC, date, datetime, timedelta
 
+from app.cards.field_map import upos_for_disambig
 from app.common.guid import compute_guid
 from app.languages import get_ui_cards_path, get_ui_catalog_path
 from app.models.srs_item import Direction, DirectionState, SRSState
@@ -70,8 +71,8 @@ class TestUiCardsData:
         ]
         assert len({c.key for c in cards}) == len(cards)
 
-    def test_only_cebuano_registers_a_list(self):
-        assert get_ui_cards_path("no") is None
+    def test_slovene_registers_no_list_yet(self):
+        """Norwegian came next (tunatale-ka0f, owner 12-07: "Norwegian first"); Slovene's list is still to write."""
         assert get_ui_cards_path("sl") is None
 
     def test_no_day_serves_two_neighbours_of_one_category(self):
@@ -329,7 +330,7 @@ class TestReleasePhase:
     async def test_a_language_with_no_list_releases_nothing(self):
         db = SRSDatabase(":memory:")
         conn = _make_dual_collection_conn()
-        sync = AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="no")
+        sync = AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="sl")
         report = sync.release_ui_cards()
         assert report.added == report.moved == report.present == []
 
@@ -416,3 +417,84 @@ def test_a_row_with_no_understand_side_is_left_alone():
     out = release_ui_cards(db, [THREE[0]], language_code=LANG, today=DAY)
     assert out.present == ["usab|"]
     assert out.moved == []
+
+
+# ── Norwegian (tunatale-ka0f) ─────────────────────────────────────────────────
+
+NO = "no"
+# Measured 2026-12-07 and again 12-08 on an APFS copy of the live tunatale_no.db: 95/144 labels
+# switched; the other 49 wait on these 26 words. 17 have no card; 9 have an Understand card never seen.
+NO_ADDS = {
+    "avbryte", "bøyning", "deaktivere", "forfalle", "frase", "gjenkjenning", "håndfri", "ignorere", "kursplan",
+    "leksjon", "repetere", "repetisjon", "sletting", "steg", "teksting", "tilbakestille", "uskarp",
+}  # fmt: skip
+NO_MOVES = {"gjenta", "hastighet", "lytte", "læring", "mønster", "oppslag", "setning", "synlig", "øvelse"}
+NO_OPPOSITES = [{"synlig", "uskarp"}]  # the caption modes, Visible and Blurred
+
+
+def _no_cards() -> list[UiCard]:
+    return load_ui_cards(get_ui_cards_path(NO))
+
+
+class TestNorwegianList:
+    def test_the_plan_is_the_26_measured_words(self):
+        cards = _no_cards()
+        assert {c.text for c in cards if c.planned == "new"} == NO_ADDS
+        assert {c.text for c in cards if c.planned == "queued"} == NO_MOVES
+        assert len(cards) == 26
+        assert len({c.key for c in cards}) == len(cards)
+
+    def test_every_row_is_keyed_by_a_part_of_speech_the_deck_uses(self):
+        """The deck keys plain words by Word class (nå|adverb). An add keyed '' would mint a card the
+        pos-keyed gate never finds, and a move keyed '' would miss the waiting card's guid and add a
+        duplicate beside it."""
+        for card in _no_cards():
+            assert upos_for_disambig(card.disambig) is not None, card
+
+    def test_every_card_gates_a_label(self):
+        catalog = json.loads(get_ui_catalog_path(NO).read_text(encoding="utf-8"))
+        gates = {gate for entry in catalog["messages"].values() for gate in label_gates(entry)}
+        for card in _no_cards():
+            assert CardKey(card.text.casefold()) in gates, card
+
+    def test_no_day_serves_two_neighbours_of_one_category(self):
+        for day in _days(_no_cards()):
+            served = _serve_order(day)
+            assert all(a.category != b.category for a, b in itertools.pairwise(served)), [c.text for c in served]
+
+    def test_opposite_pairs_land_on_different_days(self):
+        for day in _days(_no_cards()):
+            texts = {c.text for c in day}
+            assert all(len(pair & texts) < 2 for pair in NO_OPPOSITES), texts
+
+    def test_within_a_day_adds_come_before_moves(self):
+        for day in _days(_no_cards()):
+            kinds = [c.planned for c in day]
+            assert kinds == sorted(kinds, key=lambda k: k != "new"), kinds
+
+    def test_an_added_card_and_a_moved_one_are_found_by_the_labels_gate(self):
+        """The bead's trap: the gate must find its own card in a pos-keyed deck."""
+        db = _db()
+        waiting = SyntacticUnit(
+            text="lytte", translation="listen", word_count=1, difficulty=1, source="anki",
+            lemma="lytte", disambig_key="verb",
+        )  # fmt: skip
+        db.add_collocation(waiting, NO)
+        rows = [UiCard("steg", "noun", "step", "noun", "new"), UiCard("lytte", "verb", "listen", "verb", "queued")]
+        out = release_ui_cards(db, rows, language_code=NO, today=DAY)
+        assert out.added == ["steg|noun"]
+        lytte_id = db.get_collocation_id_by_guid(compute_guid("lytte", NO, "verb"))
+        assert out.moved == [lytte_id]
+        found = db.ui_word_cards([("steg", ""), ("lytte", "")], pos_keyed=True)
+        assert found[("steg", "")] == [db.get_collocation_id_by_guid(compute_guid("steg", NO, "noun"))]
+        assert found[("lytte", "")] == [lytte_id]
+
+    async def test_the_sync_reads_norwegians_registered_list(self):
+        db = SRSDatabase(":memory:")
+        sync = AnkiSync(
+            db=db, _reader=FakeReader(), _writer=OfflineWriter(_make_dual_collection_conn()), language_code=NO
+        )
+        report = sync.release_ui_cards(dry_run=True)
+        first = _no_cards()[:PER_DAY]
+        # A fresh deck has none of the words, so the first day adds its three, moves included.
+        assert report.added == [c.key for c in first]
