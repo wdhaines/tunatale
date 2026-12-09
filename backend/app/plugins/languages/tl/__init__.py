@@ -176,6 +176,10 @@ register(
         spatial_path=_DATA / "spatial.json",
         pronouns_path=_DATA / "pronouns.json",
         calendar_path=_DATA / "calendar.json",
+        # UI labels in Tagalog, every word cited to Anki's or MediaWiki's Tagalog or
+        # to Wiktionary (tunatale-aam8.4; tests/test_ui_catalog.py checks them). No
+        # ui_cards list: Tagalog is parked, so no label cards are minted.
+        ui_catalog_path=_DATA / "ui_catalog.json",
         # Key-phrase fragments as IPA from Wiktionary's narrow readings, for the
         # key-phrases voice (tunatale-w4m7.16; see tl/phoneme_plan.py).
         phoneme_planner_factory=create_phoneme_planner,

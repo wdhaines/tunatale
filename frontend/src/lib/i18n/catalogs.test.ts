@@ -121,6 +121,19 @@ describe("UI catalogs on disk", () => {
       "other",
       "two",
     ]);
+    // tl is one/other, and its 'one' covers 2 (aam8.4), so every Tagalog plural keeps {count}
+    // in both forms (backend test_a_tagalog_count_reads_the_same_for_every_number).
+    expect(new Intl.PluralRules("tl").resolvedOptions().pluralCategories.sort()).toEqual([
+      "one",
+      "other",
+    ]);
+    expect([1, 2, 3, 4, 6].map((n) => new Intl.PluralRules("tl").select(n))).toEqual([
+      "one",
+      "one",
+      "one",
+      "other",
+      "other",
+    ]);
   });
 });
 
