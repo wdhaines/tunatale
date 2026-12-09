@@ -1,0 +1,41 @@
+# The words the Norwegian UI labels need as cards, in release order (tunatale-ka0f; Cebuano's list is the model).
+# Released 3 per study day by the sync's release phase (app/srs/ui_cards.py): a word with no card is added
+# at the front of the new queue; a word whose Understand card still waits there is moved to the front.
+# Source: switched_keys + ui_word_cards (pos_keyed) on an APFS copy of the live tunatale_no.db, 2026-12-08:
+# 95/144 labels switched; the other 49 wait on these 26 words, 17 with no card and 9 never seen.
+# disambig_key: the deck keys plain words by Word class (nå|adverb), so every row carries the class the
+# deck uses. A move needs it to find the waiting card's guid; an add needs it so the label's plain gate,
+# which takes any Word-class card in this deck (tunatale-xqqz.9), finds the card it minted.
+# Glosses: an add's back is the English of the UI label the catalog cites the word for (Anki's or
+# MediaWiki's own translation pair where the catalog cites one), except bøyning (label "Verb chart") and
+# repetisjon ("Reviews passed"), glossed from the word's sense in the label. A move keeps its deck card,
+# so its english column is the deck's own gloss (oppslag 'notice' is the card that gates "Reference").
+# Order: by corpus frequency (wordfreq nb), then in days of 3 with no two neighbours of one category in a
+# day's serve order, adds before moves, and synlig/uskarp (the caption modes) on different days.
+text	disambig_key	english	category	planned
+steg	noun	step	noun	new
+læring	noun	learning	noun	queued
+lytte	verb	listen	verb	queued
+hastighet	noun	speed	noun	queued
+gjenta	verb	repeat	verb	queued
+synlig	adjective	visible	adj	queued
+ignorere	verb	ignore	verb	new
+leksjon	noun	lesson	noun	new
+setning	noun	sentence	noun	queued
+avbryte	verb	cancel	verb	new
+sletting	noun	deletion	noun	new
+øvelse	noun	exercise	noun	queued
+repetere	verb	review, repeat	verb	new
+frase	noun	phrase	noun	new
+mønster	noun	pattern	noun	queued
+forfalle	verb	fall due	verb	new
+repetisjon	noun	review, repetition	noun	new
+oppslag	noun	notice	noun	queued
+teksting	noun	captions, subtitling	noun	new
+deaktivere	verb	deactivate, suspend	verb	new
+bøyning	noun	inflection	noun	new
+gjenkjenning	noun	recognition	noun	new
+tilbakestille	verb	reset	verb	new
+uskarp	adjective	blurred	adj	new
+håndfri	adjective	hands-free	adj	new
+kursplan	noun	curriculum	noun	new
