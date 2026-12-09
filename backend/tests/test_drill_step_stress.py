@@ -173,6 +173,7 @@ def test_the_cost_report_addresses_the_file_the_adapter_writes(tmp_path):
         request.line,
         request.stressed,
         request.stress_spelling,
+        None,
     )
     assert render_cost.gemini_cache_path(gemini, value) == gemini._cache_path(
         "kini", _VOICE, "+0%", None, False, "ki-NI"

@@ -90,8 +90,9 @@ def _value(text: str, voice: str = KORE, rate: str = "+0%", phonemes=None, speak
             True,
             None,
             None,
+            None,
         )
-    return (text, voice, rate, phonemes, speak_locale, None, False, None, None)
+    return (text, voice, rate, phonemes, speak_locale, None, False, None, None, None)
 
 
 def _seed(lesson: Lesson, db_path: Path, lesson_id: str = "lesson-1") -> None:
@@ -445,18 +446,18 @@ def test_o7_gemini_cache_path_agrees_with_the_adapter_itself(tmp_path: Path) -> 
 
     readings = {"maayong": "ˈmaʔa", "buntag": "ˈbuntag"}
     plain = _value("hi")
-    prompted = ("Maayong buntag", KORE, "+0%", readings, LOCALE, None, False, None, None)
+    prompted = ("Maayong buntag", KORE, "+0%", readings, LOCALE, None, False, None, None, None)
     # An Enunciated line: the same text and readings are a THIRD file, read by
     # lookup and carrying the pause instruction's part of the key.
-    enunciated = ("Maayong buntag", KORE, "+0%", readings, LOCALE, (("Maayong",), ("buntag",)), False, None, None)
+    enunciated = ("Maayong buntag", KORE, "+0%", readings, LOCALE, (("Maayong",), ("buntag",)), False, None, None, None)
     # The line at natural speed: read by lookup too, so its punctuation stays
     # in the reading, and with no pause in the key. A FOURTH file.
-    spoken = ("Maayong buntag.", KORE, "+0%", readings, LOCALE, None, True, None, None)
+    spoken = ("Maayong buntag.", KORE, "+0%", readings, LOCALE, None, True, None, None, None)
     assert resolve_ipa("Maayong buntag.", readings, None, True)[0].endswith(".")
     assert not resolve_ipa("Maayong buntag.", readings)[0].endswith(".")
 
     for value in (plain, prompted, enunciated, spoken):
-        text, voice, rate, phonemes, _locale, enunciation, line, _stressed, _spelling = value
+        text, voice, rate, phonemes, _locale, enunciation, line, _stressed, _spelling, _model = value
         ipa, _phrase_flag = resolve_ipa(text, phonemes, enunciation, line)
         assert gemini_cache_path(gemini, value) == GeminiTTSService(cache_dir=tmp_path / "cache")._cache_path(
             text, voice, rate, ipa, enunciation is not None
@@ -467,7 +468,7 @@ def test_o7_gemini_cache_path_agrees_with_the_adapter_itself(tmp_path: Path) -> 
     # gemini_cache_path that dropped resolve_ipa entirely.
     assert resolve_ipa("Maayong buntag", {"maayong": "ˈmaʔa", "buntag": "ˈbuntag"})[0] == "ˈmaʔa ˈbuntag"
     assert gemini_cache_path(gemini, prompted) != gemini_cache_path(
-        gemini, ("Maayong buntag", KORE, "+0%", None, LOCALE, None, False, None, None)
+        gemini, ("Maayong buntag", KORE, "+0%", None, LOCALE, None, False, None, None, None)
     )
 
 

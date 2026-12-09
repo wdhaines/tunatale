@@ -1,0 +1,127 @@
+"""Which Gemini TTS model a lesson is rendered with (tunatale-tegj.4).
+
+Google retires gemini-2.5-flash-tts on 2027-06-15. The owner's rule
+(2026-12-09) is one model per lesson: lessons before the cutoff keep their 2.5
+takes for good, lessons after it are wholly on the new model, and no lesson
+mixes the two. So the model is a property of the lesson
+(``Lesson.gemini_model``), and this module is where it is decided and applied:
+
+- **Backfill.** Every lesson stored before the pin existed was rendered on
+  :data:`LEGACY_GEMINI_MODEL`; the store writes that into each such lesson that
+  has a Gemini voice when it opens (``ContentStore._pin_legacy_gemini_models``).
+- **First render.** An unpinned lesson takes the configured model the first time
+  it renders, and keeps it (:func:`pin_lesson_gemini_model`).
+- **Render.** While a lesson renders, its model is pinned here
+  (:func:`pinned_model`), and the Gemini adapter sends and caches under it.
+
+A context variable rather than an argument through ``TTSService.synthesize``:
+the slicer, the title and every section's clips all synthesize inside one
+render, every asyncio task a render starts inherits the pin, and a card render
+running beside it in another task does not see it. Outside a lesson (card
+audio, a review session) nothing is pinned, and the adapter's own model, the
+configured one, is used.
+
+Kept free of the adapter's imports (google-auth, httpx), because the store needs
+it on every open.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from datetime import date
+from typing import TYPE_CHECKING, Any
+
+from app.audio.tts_router import provider_for
+
+if TYPE_CHECKING:
+    from app.models.lesson import Lesson
+    from app.storage.store import ContentStore
+
+# The model every lesson rendered before the pin existed was rendered with. Its
+# cache keys must never change (tests/test_gemini_model_pin.py pins four digests).
+LEGACY_GEMINI_MODEL = "gemini-2.5-flash-tts"
+
+# The first day each model stops answering (Google's email, read 2026-12-09:
+# from June 15, 2027, requests 404). From that day a lesson pinned to it can
+# only play what it has cached.
+GEMINI_MODEL_RETIRES: dict[str, date] = {LEGACY_GEMINI_MODEL: date(2027, 6, 15)}
+
+# (model, the lesson's title) while a lesson renders.
+_PIN: ContextVar[tuple[str, str] | None] = ContextVar("gemini_model_pin", default=None)
+
+
+@contextmanager
+def pinned_model(model: str | None, lesson: str) -> Iterator[None]:
+    """Render *lesson*'s clips with *model* for the length of the block.
+
+    *lesson* names the lesson in the error a retired model raises. ``None``
+    pins nothing: the adapter's own model is used, as outside any lesson.
+    """
+    if model is None:
+        yield
+        return
+    token = _PIN.set((model, lesson))
+    try:
+        yield
+    finally:
+        _PIN.reset(token)
+
+
+def pinned_model_now() -> str | None:
+    """The model pinned by the lesson rendering now, or ``None``."""
+    pin = _PIN.get()
+    return pin[0] if pin is not None else None
+
+
+def _is_gemini(voice: Any) -> bool:
+    """A voice id the router sends to Gemini. Anything the router refuses is not:
+    it is refused again, naming itself, when the lesson renders."""
+    try:
+        return isinstance(voice, str) and provider_for(voice) == "gemini"
+    except ValueError:
+        return False
+
+
+def _uses_gemini(voices: Iterable[Any]) -> bool:
+    return any(_is_gemini(v) for v in voices)
+
+
+def lesson_uses_gemini(lesson: Lesson) -> bool:
+    """Whether any clip of *lesson* (its title included) is said by a Gemini voice."""
+    return _uses_gemini([lesson.narrator_voice, *(p.voice_id for s in lesson.sections for p in s.phrases)])
+
+
+def stored_lesson_uses_gemini(data: dict) -> bool:
+    """:func:`lesson_uses_gemini` on a lesson's stored JSON, for the store's backfill.
+
+    Read from the raw dict rather than through ``Lesson.from_json`` so the backfill
+    rewrites only the one key and never re-serialises a lesson body it opened.
+    """
+    voices = [data.get("narrator_voice")]
+    for section in data.get("sections") or []:
+        voices.extend(phrase.get("voice_id") for phrase in section.get("phrases") or [])
+    return _uses_gemini(voices)
+
+
+def pin_lesson_gemini_model(store: ContentStore, lesson_id: str, lesson: Lesson) -> str | None:
+    """The model *lesson* renders with, pinning the configured one on its first render.
+
+    Stored before anything is synthesized, so a render that fails half-way
+    leaves the lesson on the model its cached clips were made with. Nothing is
+    pinned for a lesson with no Gemini voice, nor for one that is not a stored
+    lesson (a review session): those render with the adapter's own model.
+    """
+    if lesson.gemini_model is not None:
+        return lesson.gemini_model
+    if not lesson_uses_gemini(lesson):
+        return None
+    stored = store.get_lesson(lesson_id)
+    if stored is None:
+        return None
+    from app.config import settings
+
+    stored.gemini_model = lesson.gemini_model = settings.gemini_tts_model
+    store.update_lesson_data(lesson_id, stored)
+    return lesson.gemini_model

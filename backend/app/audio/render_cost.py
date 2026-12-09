@@ -61,8 +61,10 @@ _GEMINI_ENUNCIATED_LENGTH_FACTOR = 2.1
 
 # The value carried for a key (``synth_plan.MemoKey``, the renderer's own dedupe
 # key): the same fields, phonemes in the dict form ``_cache_path`` /
-# ``_billable_body`` expect. The last three are ``SynthRequest.line``,
-# ``.stressed`` and ``.stress_spelling``.
+# ``_billable_body`` expect. The next three are ``SynthRequest.line``,
+# ``.stressed`` and ``.stress_spelling``; the last is the lesson's pinned Gemini
+# model (``Lesson.gemini_model``, tunatale-tegj.4), ``None`` for an unpinned one,
+# which is addressed under the adapter's own model.
 _SynthValue = tuple[
     str,
     str,
@@ -72,6 +74,7 @@ _SynthValue = tuple[
     Enunciation | None,
     bool,
     tuple[int, int] | None,
+    str | None,
     str | None,
 ]
 
@@ -196,8 +199,10 @@ class RenderKeys:
 
     phrase: dict[MemoKey, _SynthValue] = field(default_factory=dict)
     slicer: dict[tuple[str, str], _SynthValue] = field(default_factory=dict)
-    gemini_phrase: dict[MemoKey, _SynthValue] = field(default_factory=dict)
-    gemini_slicer: dict[tuple[str, str], _SynthValue] = field(default_factory=dict)
+    # The Gemini legs are keyed by the lesson's model as well: the same line in two
+    # lessons pinned to two models is two files (one model per lesson, tegj.4).
+    gemini_phrase: dict[tuple[str | None, MemoKey], _SynthValue] = field(default_factory=dict)
+    gemini_slicer: dict[tuple[str | None, str, str], _SynthValue] = field(default_factory=dict)
 
     @property
     def gemini_values(self) -> list[_SynthValue]:
@@ -286,9 +291,10 @@ def collect_keys(
                 # suffix: a Gemini key billed as Azure characters would be
                 # wrong by two multipliers at once, and would also move the
                 # Azure allowance line for a request Azure never receives.
-                leg = keys.gemini_phrase if provider_for(phrase.voice_id) == "gemini" else keys.phrase
+                gemini = provider_for(phrase.voice_id) == "gemini"
+                leg: dict = keys.gemini_phrase if gemini else keys.phrase
                 leg.setdefault(
-                    request.key,
+                    (lesson.gemini_model, request.key) if gemini else request.key,
                     (
                         request.text,
                         request.voice_id,
@@ -299,6 +305,7 @@ def collect_keys(
                         request.line,
                         request.stressed,
                         request.stress_spelling,
+                        lesson.gemini_model,
                     ),
                 )
 
@@ -323,9 +330,10 @@ def collect_keys(
                     # whichever adapter owns its voice, so its rate and its
                     # currency are that provider's.
                     skey = (phrase.source_word, phrase.voice_id)
-                    leg = keys.gemini_slicer if provider_for(phrase.voice_id) == "gemini" else keys.slicer
+                    gemini = provider_for(phrase.voice_id) == "gemini"
+                    leg = keys.gemini_slicer if gemini else keys.slicer
                     leg.setdefault(
-                        skey,
+                        (lesson.gemini_model, *skey) if gemini else skey,
                         (
                             phrase.source_word,
                             phrase.voice_id,
@@ -336,6 +344,7 @@ def collect_keys(
                             False,
                             None,
                             None,
+                            lesson.gemini_model,
                         ),
                     )
 
@@ -405,13 +414,13 @@ def gemini_cache_path(gemini: GeminiTTSService, value: _SynthValue) -> Path:
     A named syllable is the adapter's rule copied: kept for a word said on its
     own, and then it REPLACES the reading in the file's name.
     """
-    text, voice_id, rate, phonemes, _speak_locale, enunciation, line, _stressed, spelling = value
+    text, voice_id, rate, phonemes, _speak_locale, enunciation, line, _stressed, spelling, model = value
     ipa, _phrase = resolve_ipa(text, phonemes, enunciation, line)
     enunciated = enunciates(enunciation)
     stress = spelling if spelling is not None and not (enunciated or line) else None
     if stress is not None:
         ipa = None
-    return gemini._cache_path(text, voice_id, rate, ipa, enunciated, stress)
+    return gemini._cache_path(text, voice_id, rate, ipa, enunciated, stress, model=model)
 
 
 def _leg_stats(keys: Mapping[object, _SynthValue], tts: AzureTTSService) -> LegStats:
@@ -423,7 +432,7 @@ def _leg_stats(keys: Mapping[object, _SynthValue], tts: AzureTTSService) -> LegS
     """
     hits = misses = 0
     billable = 0
-    for text, voice_id, rate, phonemes, speak_locale, enunciation, _line, stressed, _spelling in keys.values():
+    for text, voice_id, rate, phonemes, speak_locale, enunciation, _line, stressed, _spelling, _model in keys.values():
         if tts._cache_path(text, voice_id, rate, phonemes, speak_locale, enunciation, stressed).exists():
             hits += 1
         else:
@@ -455,7 +464,7 @@ def _gemini_leg_stats(keys: Mapping[object, _SynthValue], gemini: GeminiTTSServi
     # adapter's own key.
     files: set[Path] = set()
     for value in keys.values():
-        text, _voice_id, rate, _phonemes, _speak_locale, enunciation, _line, _stressed, _spelling = value
+        text, _voice_id, rate, _phonemes, _speak_locale, enunciation, _line, _stressed, _spelling, _model = value
         path = gemini_cache_path(gemini, value)
         if path in files:
             continue
@@ -539,8 +548,8 @@ def natural_take(lesson: Lesson, text: str, *, cache_dir: Path, voice_id: str | 
 TAKE_SECTIONS = (SectionType.NATURAL_SPEED, SectionType.AFFIX_DRILL)
 
 
-def _take_path(request: SynthRequest, cache_dir: Path) -> Path:
-    """Where the adapter that owns *request*'s voice caches its clip."""
+def _take_path(request: SynthRequest, cache_dir: Path, model: str | None) -> Path:
+    """Where the adapter that owns *request*'s voice caches its clip, *model* the lesson's pin."""
     if provider_for(request.voice_id) == "gemini":
         value: _SynthValue = (
             request.text,
@@ -552,6 +561,7 @@ def _take_path(request: SynthRequest, cache_dir: Path) -> Path:
             request.line,
             request.stressed,
             request.stress_spelling,
+            model,
         )
         return gemini_cache_path(GeminiTTSService(cache_dir=cache_dir), value)
     return AzureTTSService(cache_dir=cache_dir)._cache_path(
@@ -597,7 +607,11 @@ def record_takes(lesson: Lesson, *, cache_dir: Path, section_types: Collection[S
     for section in lesson.sections:
         if section.section_type in TAKE_SECTIONS and section.section_type in section_types:
             takes[section.section_type.value] = [
-                [phrase.text, phrase.voice_id, _take_path(request, cache_dir).relative_to(cache_dir).as_posix()]
+                [
+                    phrase.text,
+                    phrase.voice_id,
+                    _take_path(request, cache_dir, lesson.gemini_model).relative_to(cache_dir).as_posix(),
+                ]
                 for phrase, request in _planned_requests(lesson, section)
             ]
     lesson.generation_metadata["takes"] = takes
@@ -628,6 +642,6 @@ def section_take(
             return path
     for phrase, request in _planned_requests(lesson, section):
         if phrase.text == text and voice_id in (None, phrase.voice_id):
-            path = _take_path(request, cache_dir)
+            path = _take_path(request, cache_dir, lesson.gemini_model)
             return path if path.exists() else None
     return None
