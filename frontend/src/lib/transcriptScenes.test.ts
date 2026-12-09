@@ -84,6 +84,35 @@ describe("buildScenes", () => {
     expect(scenes[1].lines[0].naturalText).toBe("hvala");
   });
 
+  // The character comes from the transcript line, by index (tunatale-h0q3.97).
+  it("carries each line's character, null where the line names none", () => {
+    const lesson = baseLesson({
+      sections: [
+        {
+          type: "natural_speed",
+          phrases: [
+            narrator("Natural Speed"),
+            narrator("At the door"),
+            l2("zdravo"),
+            l2("hvala", "male-1"),
+          ],
+        },
+      ],
+    });
+    const dialogueLines: DialogueLine[] = [
+      { role: "female-1", character: "Loling", words: [word("zdravo")] },
+      { role: "male-1", words: [word("hvala")] },
+    ];
+    expect(buildScenes(lesson, dialogueLines)[0].lines.map((l) => l.character)).toEqual([
+      "Loling",
+      null,
+    ]);
+    expect(fallbackScenes(dialogueLines)[0].lines.map((l) => l.character)).toEqual([
+      "Loling",
+      null,
+    ]);
+  });
+
   // The section's first phrase is its spoken title, skipped BY POSITION. The
   // frontend used to skip it by matching an English list copied from the
   // backend (tunatale-ss5q.3), so a copy edit, or a plugin's own title, turned

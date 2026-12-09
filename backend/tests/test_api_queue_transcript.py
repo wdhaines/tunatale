@@ -199,7 +199,7 @@ class TestTranscriptEndpoint:
         assert set(data.keys()) == {"lesson_id", "key_phrases", "dialogue_lines"}
         assert set(data["key_phrases"][0].keys()) == {"phrase", "translation"}
         line = data["dialogue_lines"][0]
-        assert set(line.keys()) == {"role", "sentence", "words"}
+        assert set(line.keys()) == {"role", "character", "sentence", "words"}
         assert set(line["words"][0].keys()) == {
             "surface",
             "prefix_punct",
@@ -247,6 +247,33 @@ class TestTranscriptEndpoint:
         assert set(TranscriptKeyPhrase.model_fields) == set(data["key_phrases"][0].keys())
         assert set(TranscriptDialogueLine.model_fields) == set(line.keys())
         assert set(TranscriptWord.model_fields) == set(line["words"][0].keys())
+
+    async def test_a_named_line_carries_its_character(self):
+        """The dialogue names each speaker from the lesson's story (tunatale-h0q3.97)."""
+        from app.srs.database import SRSDatabase
+        from app.storage.store import ContentStore
+
+        line = {"speaker": "female-1", "character": "Loling", "text": "Hei.", "translation": "Hi."}
+        lesson = Lesson(
+            title="Day 1",
+            language_code="no",
+            sections=[
+                Section(
+                    section_type=SectionType.NATURAL_SPEED,
+                    phrases=[Phrase(text="Hei.", voice_id="f1", language_code="no", role="female-1")],
+                )
+            ],
+            generation_metadata={"story": {"scenes": [{"label": "Door.", "lines": [line]}]}},
+        )
+        store = ContentStore(":memory:")
+        store.save_lesson("lesson-1", "curriculum-1", 1, lesson)
+        app.state.srs_db = SRSDatabase(":memory:")
+        app.state.content_store = store
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            response = await client.get("/api/srs/content/lesson-1/transcript")
+
+        assert [(x["role"], x["character"]) for x in response.json()["dialogue_lines"]] == [("female-1", "Loling")]
 
     async def test_returns_404_for_missing_lesson(self):
         from app.srs.database import SRSDatabase

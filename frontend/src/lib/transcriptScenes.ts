@@ -2,6 +2,8 @@ import type { Cue, CueRef, DialogueLine, LessonDetail, ReadableLesson, WordToken
 
 interface UnifiedLine {
   role: string;
+  // The character saying it, where the lesson names one (tunatale-h0q3.97).
+  character: string | null;
   words: WordToken[];
   naturalText: string;
   translatedText: string;
@@ -75,6 +77,7 @@ export function buildScenes(lesson: ReadableLesson, dialogueLines: DialogueLine[
     } else if (p.language_code === languageCode) {
       currentScene.lines.push({
         role: p.role,
+        character: dialogueLines[lineIndex]?.character ?? null,
         words: dialogueLines[lineIndex]?.words ?? [],
         naturalText: p.text,
         translatedText: translatedTexts[lineIndex] ?? "",
@@ -95,6 +98,7 @@ export function fallbackScenes(dialogueLines: DialogueLine[]): Scene[] {
       title: null,
       lines: dialogueLines.map((dl, idx) => ({
         role: dl.role,
+        character: dl.character ?? null,
         words: dl.words,
         naturalText: "",
         translatedText: "",
