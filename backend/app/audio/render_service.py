@@ -26,7 +26,7 @@ from app.audio.render_cost import record_takes
 from app.audio.transcode import CODEC_EXT, encode_audio_stream
 from app.config import settings
 from app.generation.section_builder import SECTION_TITLES
-from app.models.lesson import Section, SectionType
+from app.models.lesson import Section, SectionType, lesson_story, story_said
 from app.storage.store import ContentStore
 
 logger = logging.getLogger(__name__)
@@ -552,12 +552,15 @@ async def reassemble_lesson_audio(
         raw_title = scratch / "title.mp3"
         await tts.synthesize(lesson.title, lesson.narrator_voice, raw_title, rate="+0%")
 
+        said = story_said(lesson_story(lesson))
         new_target_paths = {i: audio_dir / f"{str(uuid.uuid4())}.{ext}" for i in targets}
         target_rel_cues: dict[int, list[tuple[int, int, int]]] = {}
         target_rates: dict[int, int] = {}
         for i in targets:
             rel_cues, rate = await _with_render_retries(
-                lambda i=i: renderer.render_section(lesson.sections[i], new_target_paths[i], i, lesson.language_code),
+                lambda i=i: renderer.render_section(
+                    lesson.sections[i], new_target_paths[i], i, lesson.language_code, said=said
+                ),
                 f"section {i} ({lesson.sections[i].section_type.value}) of {lesson_id!r}",
             )
             target_rel_cues[i] = rel_cues

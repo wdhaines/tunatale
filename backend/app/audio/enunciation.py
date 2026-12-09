@@ -16,7 +16,7 @@ stored section is a snapshot and nothing rewrites it.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from app.audio.ports import Enunciation
@@ -98,7 +98,13 @@ def plan_line(text: str, slow_word: Callable[[str], str] | None = None) -> Enunc
     return EnunciatedLine(text=" ".join(natural), words=tuple(words))
 
 
-def line_phonemes(line: EnunciatedLine, planner: object | None, *, run_together: bool = False) -> dict[str, str] | None:
+def line_phonemes(
+    line: EnunciatedLine,
+    planner: object | None,
+    *,
+    run_together: bool = False,
+    said: Mapping[str, str] | None = None,
+) -> dict[str, str] | None:
     """Every word of *line* as IPA, keyed by the bare lowercase word, or ``None``.
 
     For a voice that is told how a line sounds rather than marked up word by
@@ -114,6 +120,11 @@ def line_phonemes(line: EnunciatedLine, planner: object | None, *, run_together:
     *run_together* asks the planner for each word without its syllable breaks.
     It is passed on only when asked for, so a planner whose ``plan_line_word``
     takes a word and nothing else is called as it always was.
+
+    *said* maps a bare lowercase word of the line to the form the lesson spells
+    for how it is said (tunatale-h0q3.99). Such a word is read from that form
+    (``plan_said_line_word``) when the planner can; any other word, and one whose
+    form the planner cannot read, is read as before.
     """
     plan_line_word = getattr(planner, "plan_line_word", None)
     if plan_line_word is None:
@@ -123,8 +134,18 @@ def line_phonemes(line: EnunciatedLine, planner: object | None, *, run_together:
         bare = token.strip(_SENTENCE_PUNCTUATION)
         if not any(c.isalnum() for c in bare):
             continue
-        ipa = plan_line_word(bare, run_together=True) if run_together else plan_line_word(bare)
+        ipa = _said_line_word(planner, (said or {}).get(bare.lower()), run_together)
+        if ipa is None:
+            ipa = plan_line_word(bare, run_together=True) if run_together else plan_line_word(bare)
         if not ipa:
             return None
         readings[bare.lower()] = ipa
     return readings
+
+
+def _said_line_word(planner: object, said: str | None, run_together: bool) -> str | None:
+    """The reading of a line's word from its said form, or ``None`` to read the word as before."""
+    plan_said = getattr(planner, "plan_said_line_word", None)
+    if said is None or plan_said is None:
+        return None
+    return plan_said(said, run_together=run_together)

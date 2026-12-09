@@ -342,3 +342,111 @@ def test_a_build_up_piece_with_the_last_syllable_carries_the_stop(planner):
 def test_a_line_word_keeps_its_open_end(planner):
     assert planner.plan_line_word("dili") == "di.li"
     assert planner.plan_line_word("nako", run_together=True) == "nako"
+
+
+# --- Wolff's own spelling, read as he writes it (tunatale-h0q3.99) -------------
+#
+# Wolff's spelling is phonemic: q is the glottal stop, an acute marks the stress,
+# a grave a final glottal stop, a circumflex both. Read that way it needs no
+# lexicon. The fixtures are his DICTIONARY forms (public domain, Gutenberg 40074)
+# or invented: course-derived spellings stay out of this public repo.
+
+
+@pytest.mark.parametrize(
+    ("said", "expected"),
+    [
+        ("siyá", "si.ˈja"),  # he/she: the acute stresses its syllable
+        ("Sibú", "si.ˈbu"),  # Cebu: his letters, so no c read as k
+        ("maqáyung", "ma.ˈʔa.juŋ"),  # q is a glottal stop, ng one sound
+        ("dílì", "ˈdi.liʔ"),  # a grave ends the word on a stop, no stress
+        ("bayâ", "ba.ˈjaʔ"),  # a circumflex is both
+        ("kukakúla", "ku.ka.ˈku.la"),
+        ("báybay", "ˈbaj.baj"),
+        ("ákung", "ˈʔa.kuŋ"),  # a syllable opening on a vowel opens on a stop
+        ("naq", "naʔ"),  # a final q, unmarked and unstressed
+        ("búntag,", "ˈbun.taɡ"),  # sentence punctuation is not part of the word
+        ("Búntag", "ˈbun.taɡ"),  # nor is a capital
+        ("mga", "maˈŋa"),  # the word the letters cannot produce reads as it always has
+    ],
+)
+def test_wolff_reading_reads_his_orthography(said: str, expected: str) -> None:
+    from app.plugins.languages.ceb.phoneme_plan import wolff_reading
+
+    assert wolff_reading(said) == expected
+
+
+@pytest.mark.parametrize("said", ["", "...", "12"])
+def test_wolff_reading_refuses_a_word_with_nothing_to_read(said: str) -> None:
+    from app.plugins.languages.ceb.phoneme_plan import wolff_reading
+
+    assert wolff_reading(said) is None
+
+
+def test_wolff_reading_differs_from_the_modern_reading_where_the_letters_do() -> None:
+    """The control: the same word read off its MODERN letters goes out the old way.
+
+    Without this, a reader that ignored q and the marks would pass the table above
+    only if the expectations were wrong; here the modern planner says Cebu with a k
+    and siya unstressed, the two errors the owner heard (2026-12-09).
+    """
+    from app.plugins.languages.ceb.phoneme_plan import wolff_reading
+
+    modern = create_phoneme_planner()
+    assert modern.plan_line_word("Cebu") == "kɛ.bu"
+    assert wolff_reading("Sibú") == "si.ˈbu"
+
+
+# --- The planner reads a word from its `said` form when the lesson gives one ---
+
+
+def test_plan_said_word_reads_wolffs_spelling(planner: SpelledPhonemePlanner) -> None:
+    assert planner.plan_said_word("sibú") == "si.ˈbu"
+    assert planner.plan_word("Cebu") == "kɛ.bu"  # control: the modern letters, unchanged
+
+
+def test_plan_said_word_refuses_a_said_form_with_nothing_to_read(planner: SpelledPhonemePlanner) -> None:
+    assert planner.plan_said_word("...") is None
+
+
+def test_a_planner_with_no_said_reader_reads_no_said_form() -> None:
+    from app.plugins.languages.ceb.phoneme_plan import _LETTER_IPA
+
+    bare = SpelledPhonemePlanner(_LETTER_IPA, {}, lambda w: [w])
+    assert bare.plan_said_word("sibú") is None
+    assert bare.plan_said_line_word("sibú") is None
+    assert bare.plan_said_chunk("Cebu", (0, 1), "sibú") is None
+
+
+@pytest.mark.parametrize(
+    ("source", "span", "said", "chunk", "expected"),
+    [
+        ("Cebu", (0, 2), "sibú", None, "si.ˈbu"),  # the whole word keeps its stress
+        ("Cebu", (1, 2), "sibú", None, "ˈbu"),  # a lone syllable is marked, as every drilled piece
+        ("maayong", (0, 2), "maqáyung", None, "ma.ʔa"),  # a piece of several: no stress of its own
+        ("maayong", (1, 3), "maqáyung", "ayong", "ʔa.juŋ"),
+        ("dili", (1, 2), "díliq", None, "ˈliʔ"),  # the final stop goes with the last syllable
+    ],
+)
+def test_plan_said_chunk_takes_its_syllables_of_the_reading(
+    planner: SpelledPhonemePlanner, source: str, span: tuple[int, int], said: str, chunk: str | None, expected: str
+) -> None:
+    assert planner.plan_said_chunk(source, span, said, chunk) == expected
+
+
+@pytest.mark.parametrize(
+    ("source", "span", "said", "chunk"),
+    [
+        ("Cebu", (0, 1), "sib", None),  # 2 written syllables, 1 said: no piece lines up
+        ("Cebu", (0, 3), "sibú", None),  # the span does not fit the word
+        ("Cebu", (0, 1), "sibú", "bu"),  # a stored chunk naming other letters
+    ],
+)
+def test_plan_said_chunk_refuses_what_does_not_line_up(
+    planner: SpelledPhonemePlanner, source: str, span: tuple[int, int], said: str, chunk: str | None
+) -> None:
+    assert planner.plan_said_chunk(source, span, said, chunk) is None
+
+
+def test_plan_said_line_word_runs_together_on_request(planner: SpelledPhonemePlanner) -> None:
+    assert "." not in (planner.plan_said_line_word("maqáyung", run_together=True) or ".")
+    assert planner.plan_said_line_word("...") is None

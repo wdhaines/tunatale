@@ -284,6 +284,49 @@ def card_word_final_stop(word: str, english: str) -> bool:
     return ends_in_glottal(word, english=english)
 
 
+# Wolff's letters, read as he writes them: q is the glottal stop. Every other
+# letter he uses reads as the modern table reads it (his i and u also cover the
+# modern e and o, which is a spelling of one vowel, not two sounds).
+_WOLFF_LETTER_IPA = {**{c: ipa for c, ipa in _LETTER_IPA.items() if len(c) == 1}, "q": "ʔ"}
+
+
+def wolff_reading(said: str) -> str | None:
+    """The IPA of one word written in Wolff's own spelling, or ``None`` (tunatale-h0q3.99).
+
+    His spelling is phonemic, so it is read with no lexicon: ``q`` is a glottal
+    stop, an acute marks the stressed syllable, a grave a final glottal stop, and
+    a circumflex both. A syllable that opens on a vowel opens on a glottal stop,
+    as in the modern reading. A word the letters cannot produce (``mga``) reads
+    from the same table the modern reading uses.
+
+    Only what Wolff marks is marked: a word he prints with no accent reads with
+    no stress. ``None`` for a word with no letters, as the modern reading.
+    """
+    bare = _SENTENCE_WORD.search(unicodedata.normalize("NFC", said.lower()))
+    if bare is None:
+        return None
+    word = bare.group()
+    if (fixed := _WHOLE_WORD_IPA.get(word)) is not None:
+        return fixed
+    syllables = []
+    for piece in syllabify_word(word, "ceb"):
+        decomposed = unicodedata.normalize("NFD", piece)
+        letters = "".join(c for c in decomposed if c not in _ALL_MARKS)
+        ipa = "ʔ" if letters[:1] in "aeiou" else ""
+        i = 0
+        while i < len(letters):
+            if letters[i : i + 2] in _DIGRAPH_IPA:
+                ipa += _DIGRAPH_IPA[letters[i : i + 2]]
+                i += 2
+            else:
+                ipa += _WOLFF_LETTER_IPA.get(letters[i], "")
+                i += 1
+        stressed = any(c in _STRESS_MARKS for c in decomposed)
+        stop = "ʔ" if decomposed[-1:] in _GLOTTAL_MARKS else ""
+        syllables.append("ˈ" * stressed + ipa + stop)
+    return _SYLLABLE_BREAK.join(syllables)
+
+
 def create_phoneme_planner() -> SpelledPhonemePlanner:
     """Zero-arg factory registered on the plugin's ``LanguageConfig``.
 
@@ -303,4 +346,5 @@ def create_phoneme_planner() -> SpelledPhonemePlanner:
         syllable_break=_SYLLABLE_BREAK,
         stress=wolff_stress,
         final_stop=ends_in_glottal,
+        said_reading=wolff_reading,
     )

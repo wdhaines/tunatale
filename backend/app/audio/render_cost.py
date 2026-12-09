@@ -27,7 +27,7 @@ from app.languages import (
     get_slow_word,
     get_tts_locale,
 )
-from app.models.lesson import Lesson, Phrase, Section, SectionType
+from app.models.lesson import Lesson, Phrase, Section, SectionType, lesson_story, story_said
 
 # The Azure F0 tier's monthly allowance. Both the report's share line and the
 # reader's "is this affordable" judgement hang off this one literal.
@@ -261,6 +261,7 @@ def collect_keys(
         return target_locale if code == language_code else get_tts_locale(code)
 
     for lesson in lessons:
+        said = story_said(lesson_story(lesson))
         for section in lesson.sections:
             # Rules 1-3, the phoneme plan and the Enunciated cut are NOT derived
             # here: ``plan_section`` is the function the renderer itself calls,
@@ -272,6 +273,7 @@ def collect_keys(
                 planner=planner,
                 locale_for=locale_for,
                 slow_word=slow_word_fn,
+                said=said,
             )
             # Exactly as renderer.py::_synthesize_section computes it before _apply_slicing.
             ipa_indices = {i for i, request in enumerate(requests) if request.phonemes is not None}
@@ -573,6 +575,7 @@ def _planned_requests(lesson: Lesson, section: Section) -> list[tuple[Phrase, Sy
         planner=get_phoneme_planner(code),
         locale_for=get_tts_locale,
         slow_word=get_slow_word(code),
+        said=story_said(lesson_story(lesson)),
     )
     return [
         (phrase, request)
