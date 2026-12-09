@@ -2271,6 +2271,8373 @@
      "ref": "sskj2: izklopiti"
     }
    ]
+  },
+  "lessonPlayer.role": {
+   "text": "Vloga",
+   "words": [
+    {
+     "form": "Vloga",
+     "lemma": "vloga",
+     "source": "dictionary",
+     "ref": "sskj2: vloga"
+    }
+   ]
+  },
+  "lessonPlayer.role.title": {
+   "text": "Čigave replike govorite. Tapnite za naslednjo osebo.",
+   "words": [
+    {
+     "form": "Čigave",
+     "lemma": "čigav",
+     "source": "dictionary",
+     "ref": "sskj2: čigav"
+    },
+    {
+     "form": "replike",
+     "lemma": "replika",
+     "source": "dictionary",
+     "ref": "sskj2: replika"
+    },
+    {
+     "form": "govorite",
+     "lemma": "govoriti",
+     "source": "dictionary",
+     "ref": "sskj2: govoriti"
+    },
+    {
+     "form": "Tapnite",
+     "lemma": "tapniti",
+     "source": "dictionary",
+     "ref": "sskj2: tapniti"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "naslednjo",
+     "lemma": "naslednji",
+     "source": "anki",
+     "ref": "preferences-next-day-starts-at",
+     "cited": "naslednji"
+    },
+    {
+     "form": "osebo",
+     "lemma": "oseba",
+     "source": "dictionary",
+     "ref": "sskj2: oseba"
+    }
+   ]
+  },
+  "lessonPlayer.role.englishTitle": {
+   "text": "Za iztočnico svojih replik uporabite angleščino namesto prejšnje vrstice",
+   "words": [
+    {
+     "form": "Za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "iztočnico",
+     "lemma": "iztočnica",
+     "source": "dictionary",
+     "ref": "sskj2: iztočnica"
+    },
+    {
+     "form": "svojih",
+     "lemma": "svoj",
+     "source": "dictionary",
+     "ref": "sskj2: svoj"
+    },
+    {
+     "form": "replik",
+     "lemma": "replika",
+     "source": "dictionary",
+     "ref": "sskj2: replika"
+    },
+    {
+     "form": "uporabite",
+     "lemma": "uporabiti",
+     "source": "anki",
+     "ref": "errors-please-check-media"
+    },
+    {
+     "form": "angleščino",
+     "lemma": "angleščina",
+     "source": "dictionary",
+     "ref": "sskj2: angleščina"
+    },
+    {
+     "form": "namesto",
+     "lemma": "namesto",
+     "source": "dictionary",
+     "ref": "sskj2: namesto",
+     "gates": false
+    },
+    {
+     "form": "prejšnje",
+     "lemma": "prejšnji",
+     "source": "anki",
+     "ref": "actions-previous-card-info"
+    },
+    {
+     "form": "vrstice",
+     "lemma": "vrstica",
+     "source": "dictionary",
+     "ref": "sskj2: vrstica"
+    }
+   ]
+  },
+  "lessonPlayer.role.names": {
+   "text": "Imena",
+   "words": [
+    {
+     "form": "Imena",
+     "lemma": "ime",
+     "source": "mediawiki",
+     "ref": "tags-create-invalid-title-chars"
+    }
+   ]
+  },
+  "lessonPlayer.role.pass": {
+   "text": "Prevzemi vlogo",
+   "words": [
+    {
+     "form": "Prevzemi",
+     "lemma": "prevzeti",
+     "source": "dictionary",
+     "ref": "sskj2: prevzeti"
+    },
+    {
+     "form": "vlogo",
+     "lemma": "vloga",
+     "source": "dictionary",
+     "ref": "sskj2: vloga"
+    }
+   ]
+  },
+  "lessonPlayer.handsFree.title": {
+   "text": "Predvaja lekcijo po vrsti brez vašega posredovanja: ključne fraze, naravno, razločno izgovorjeno, nato angleščino. Gumba ⏮ ⏭ na slušalkah ali v avtu skočita za stavek, ⏪ ⏩ pa za razdelek. Ponovi predvaja to lekcijo znova, namesto da bi šla naprej. Z dolgim pritiskom izberete kroge.",
+   "words": [
+    {
+     "form": "Predvaja",
+     "lemma": "predvajati",
+     "source": "dictionary",
+     "ref": "sskj2: predvajati"
+    },
+    {
+     "form": "lekcijo",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    },
+    {
+     "form": "po",
+     "lemma": "po",
+     "source": "dictionary",
+     "ref": "sskj2: po",
+     "gates": false
+    },
+    {
+     "form": "vrsti",
+     "lemma": "vrsta",
+     "source": "dictionary",
+     "ref": "sskj2: vrsta"
+    },
+    {
+     "form": "brez",
+     "lemma": "brez",
+     "source": "dictionary",
+     "ref": "sskj2: brez",
+     "gates": false
+    },
+    {
+     "form": "vašega",
+     "lemma": "vaš",
+     "source": "anki",
+     "ref": "profiles-anki-could-not-read-your-profile"
+    },
+    {
+     "form": "posredovanja",
+     "lemma": "posredovanje",
+     "source": "dictionary",
+     "ref": "sskj2: posredovanje"
+    },
+    {
+     "form": "ključne",
+     "lemma": "ključen",
+     "source": "dictionary",
+     "ref": "sskj2: ključen"
+    },
+    {
+     "form": "fraze",
+     "lemma": "fraza",
+     "source": "dictionary",
+     "ref": "sskj2: fraza"
+    },
+    {
+     "form": "naravno",
+     "lemma": "naraven",
+     "source": "dictionary",
+     "ref": "sskj2: naraven"
+    },
+    {
+     "form": "razločno",
+     "lemma": "razločno",
+     "source": "dictionary",
+     "ref": "sskj2: razločen"
+    },
+    {
+     "form": "izgovorjeno",
+     "lemma": "izgovorjen",
+     "source": "dictionary",
+     "ref": "sskj2: izgovoriti"
+    },
+    {
+     "form": "nato",
+     "lemma": "nato",
+     "source": "dictionary",
+     "ref": "sskj2: nato"
+    },
+    {
+     "form": "angleščino",
+     "lemma": "angleščina",
+     "source": "dictionary",
+     "ref": "sskj2: angleščina"
+    },
+    {
+     "form": "Gumba",
+     "lemma": "gumb",
+     "source": "anki",
+     "ref": "statistics-answer-buttons-button-number",
+     "cited": "gumb"
+    },
+    {
+     "form": "na",
+     "lemma": "na",
+     "source": "dictionary",
+     "ref": "sskj2: na",
+     "gates": false
+    },
+    {
+     "form": "slušalkah",
+     "lemma": "slušalka",
+     "source": "dictionary",
+     "ref": "sskj2: slušalka"
+    },
+    {
+     "form": "ali",
+     "lemma": "ali",
+     "source": "dictionary",
+     "ref": "sskj2: ali",
+     "gates": false
+    },
+    {
+     "form": "v",
+     "lemma": "v",
+     "source": "dictionary",
+     "ref": "sskj2: v",
+     "gates": false
+    },
+    {
+     "form": "avtu",
+     "lemma": "avto",
+     "source": "dictionary",
+     "ref": "sskj2: avto"
+    },
+    {
+     "form": "skočita",
+     "lemma": "skočiti",
+     "source": "dictionary",
+     "ref": "sskj2: skočiti"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "stavek",
+     "lemma": "stavek",
+     "source": "dictionary",
+     "ref": "sskj2: stavek"
+    },
+    {
+     "form": "pa",
+     "lemma": "pa",
+     "source": "dictionary",
+     "ref": "sskj2: pa",
+     "gates": false
+    },
+    {
+     "form": "razdelek",
+     "lemma": "razdelek",
+     "source": "dictionary",
+     "ref": "sskj2: razdelek"
+    },
+    {
+     "form": "Ponovi",
+     "lemma": "ponoviti",
+     "source": "anki",
+     "ref": "decks-repeat-failed-cards-after"
+    },
+    {
+     "form": "to",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "znova",
+     "lemma": "znova",
+     "source": "dictionary",
+     "ref": "sskj2: znova"
+    },
+    {
+     "form": "namesto",
+     "lemma": "namesto",
+     "source": "dictionary",
+     "ref": "sskj2: namesto",
+     "gates": false
+    },
+    {
+     "form": "da",
+     "lemma": "da",
+     "source": "dictionary",
+     "ref": "sskj2: da",
+     "gates": false
+    },
+    {
+     "form": "bi",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "šla",
+     "lemma": "iti",
+     "source": "dictionary",
+     "ref": "sskj2: iti"
+    },
+    {
+     "form": "naprej",
+     "lemma": "naprej",
+     "source": "dictionary",
+     "ref": "sskj2: naprej"
+    },
+    {
+     "form": "Z",
+     "lemma": "z",
+     "source": "dictionary",
+     "ref": "sskj2: z",
+     "gates": false
+    },
+    {
+     "form": "dolgim",
+     "lemma": "dolg",
+     "source": "dictionary",
+     "ref": "sskj2: dolg"
+    },
+    {
+     "form": "pritiskom",
+     "lemma": "pritisk",
+     "source": "dictionary",
+     "ref": "sskj2: pritisk"
+    },
+    {
+     "form": "izberete",
+     "lemma": "izbrati",
+     "source": "anki",
+     "ref": "deck-config-display-order-will-use-current-deck"
+    },
+    {
+     "form": "kroge",
+     "lemma": "krog",
+     "source": "dictionary",
+     "ref": "sskj2: krog"
+    }
+   ]
+  },
+  "lessonPlayer.handsFree.passesTitle": {
+   "text": "Samodejno predvaja",
+   "words": [
+    {
+     "form": "Samodejno",
+     "lemma": "samodejno",
+     "source": "anki",
+     "ref": "scheduling-automatically-play-audio"
+    },
+    {
+     "form": "predvaja",
+     "lemma": "predvajati",
+     "source": "dictionary",
+     "ref": "sskj2: predvajati"
+    }
+   ]
+  },
+  "lessonPlayer.handsFree.passesAlways": {
+   "text": "Ključne fraze in vajo predvaja vedno.",
+   "words": [
+    {
+     "form": "Ključne",
+     "lemma": "ključen",
+     "source": "dictionary",
+     "ref": "sskj2: ključen"
+    },
+    {
+     "form": "fraze",
+     "lemma": "fraza",
+     "source": "dictionary",
+     "ref": "sskj2: fraza"
+    },
+    {
+     "form": "in",
+     "lemma": "in",
+     "source": "dictionary",
+     "ref": "sskj2: in",
+     "gates": false
+    },
+    {
+     "form": "vajo",
+     "lemma": "vaja",
+     "source": "dictionary",
+     "ref": "sskj2: vaja"
+    },
+    {
+     "form": "predvaja",
+     "lemma": "predvajati",
+     "source": "dictionary",
+     "ref": "sskj2: predvajati"
+    },
+    {
+     "form": "vedno",
+     "lemma": "vedno",
+     "source": "anki",
+     "ref": "scheduling-always-include-question-side-when-replaying"
+    }
+   ]
+  },
+  "lessonPlayer.handsFree.passesOneOn": {
+   "text": "Vsaj en krog ostane vklopljen.",
+   "words": [
+    {
+     "form": "Vsaj",
+     "lemma": "vsaj",
+     "source": "anki",
+     "ref": "scheduling-at-least-one-step-is-required"
+    },
+    {
+     "form": "en",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "sskj2: en"
+    },
+    {
+     "form": "krog",
+     "lemma": "krog",
+     "source": "dictionary",
+     "ref": "sskj2: krog"
+    },
+    {
+     "form": "ostane",
+     "lemma": "ostati",
+     "source": "dictionary",
+     "ref": "sskj2: ostati"
+    },
+    {
+     "form": "vklopljen",
+     "lemma": "vklopljen",
+     "source": "dictionary",
+     "ref": "sskj2: vklopiti"
+    }
+   ]
+  },
+  "lessonPlayer.handsFree.passesOff": {
+   "text": "Izklopljeno: {passes}",
+   "words": [
+    {
+     "form": "Izklopljeno",
+     "lemma": "izklopljen",
+     "source": "dictionary",
+     "ref": "sskj2: izklopiti"
+    }
+   ]
+  },
+  "transcript.cancel": {
+   "text": "Prekliči",
+   "words": [
+    {
+     "form": "Prekliči",
+     "lemma": "preklicati",
+     "source": "anki",
+     "ref": "actions-cancel"
+    }
+   ]
+  },
+  "transcript.keyPhrases": {
+   "text": "Ključne fraze",
+   "words": [
+    {
+     "form": "Ključne",
+     "lemma": "ključen",
+     "source": "dictionary",
+     "ref": "sskj2: ključen"
+    },
+    {
+     "form": "fraze",
+     "lemma": "fraza",
+     "source": "dictionary",
+     "ref": "sskj2: fraza"
+    }
+   ]
+  },
+  "transcript.dialogue": {
+   "text": "Dialog",
+   "words": [
+    {
+     "form": "Dialog",
+     "lemma": "dialog",
+     "source": "dictionary",
+     "ref": "sskj2: dialog"
+    }
+   ]
+  },
+  "transcript.narratorChip": {
+   "text": "P",
+   "words": [
+    {
+     "form": "P",
+     "lemma": "pripovedovalec",
+     "source": "dictionary",
+     "ref": "sskj2: pripovedovalec"
+    }
+   ]
+  },
+  "transcript.narrator": {
+   "text": "Pripovedovalec",
+   "words": [
+    {
+     "form": "Pripovedovalec",
+     "lemma": "pripovedovalec",
+     "source": "dictionary",
+     "ref": "sskj2: pripovedovalec"
+    }
+   ]
+  },
+  "transcript.howToUse": {
+   "text": "Kako uporabljati besedilo",
+   "words": [
+    {
+     "form": "Kako",
+     "lemma": "kako",
+     "source": "mediawiki",
+     "ref": "rcfilters-filterlist-whatsthis"
+    },
+    {
+     "form": "uporabljati",
+     "lemma": "uporabljati",
+     "source": "dictionary",
+     "ref": "sskj2: uporabljati"
+    },
+    {
+     "form": "besedilo",
+     "lemma": "besedilo",
+     "source": "anki",
+     "ref": "notetypes-text-field"
+    }
+   ]
+  },
+  "transcript.helpInstructions": {
+   "text": "Okno besede ali fraze odprete z dotikom ali z miško. Tam so ocenjevanje in vsa druga dejanja. Alt + miška na frazi pokaže posamezne besede. Za kartico fraze povlecite čez besede ali v oknu besede izberite Fraza…",
+   "words": [
+    {
+     "form": "Okno",
+     "lemma": "okno",
+     "source": "mediawiki",
+     "ref": "newwindow"
+    },
+    {
+     "form": "besede",
+     "lemma": "beseda",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    },
+    {
+     "form": "ali",
+     "lemma": "ali",
+     "source": "dictionary",
+     "ref": "sskj2: ali",
+     "gates": false
+    },
+    {
+     "form": "fraze",
+     "lemma": "fraza",
+     "source": "dictionary",
+     "ref": "sskj2: fraza"
+    },
+    {
+     "form": "odprete",
+     "lemma": "odpreti",
+     "source": "mediawiki",
+     "ref": "importcantopen",
+     "cited": "odpreti"
+    },
+    {
+     "form": "z",
+     "lemma": "z",
+     "source": "dictionary",
+     "ref": "sskj2: z",
+     "gates": false
+    },
+    {
+     "form": "dotikom",
+     "lemma": "dotik",
+     "source": "dictionary",
+     "ref": "sskj2: dotik"
+    },
+    {
+     "form": "miško",
+     "lemma": "miška",
+     "source": "dictionary",
+     "ref": "sskj2: miška"
+    },
+    {
+     "form": "Tam",
+     "lemma": "tam",
+     "source": "dictionary",
+     "ref": "sskj2: tam"
+    },
+    {
+     "form": "so",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "ocenjevanje",
+     "lemma": "ocenjevanje",
+     "source": "dictionary",
+     "ref": "sskj2: ocenjevanje"
+    },
+    {
+     "form": "in",
+     "lemma": "in",
+     "source": "dictionary",
+     "ref": "sskj2: in",
+     "gates": false
+    },
+    {
+     "form": "vsa",
+     "lemma": "ves",
+     "source": "dictionary",
+     "ref": "sskj2: ves"
+    },
+    {
+     "form": "druga",
+     "lemma": "drug",
+     "source": "dictionary",
+     "ref": "sskj2: drug"
+    },
+    {
+     "form": "dejanja",
+     "lemma": "dejanje",
+     "source": "mediawiki",
+     "ref": "actions"
+    },
+    {
+     "form": "Alt",
+     "lemma": "Alt",
+     "source": "name",
+     "gates": false
+    },
+    {
+     "form": "miška",
+     "lemma": "miška",
+     "source": "dictionary",
+     "ref": "sskj2: miška"
+    },
+    {
+     "form": "na",
+     "lemma": "na",
+     "source": "dictionary",
+     "ref": "sskj2: na",
+     "gates": false
+    },
+    {
+     "form": "frazi",
+     "lemma": "fraza",
+     "source": "dictionary",
+     "ref": "sskj2: fraza"
+    },
+    {
+     "form": "pokaže",
+     "lemma": "pokazati",
+     "source": "dictionary",
+     "ref": "sskj2: pokazati"
+    },
+    {
+     "form": "posamezne",
+     "lemma": "posamezen",
+     "source": "dictionary",
+     "ref": "sskj2: posamezen"
+    },
+    {
+     "form": "Za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "kartico",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "studying-bury-card"
+    },
+    {
+     "form": "povlecite",
+     "lemma": "povleči",
+     "source": "dictionary",
+     "ref": "sskj2: povleči"
+    },
+    {
+     "form": "čez",
+     "lemma": "čez",
+     "source": "dictionary",
+     "ref": "sskj2: čez",
+     "gates": false
+    },
+    {
+     "form": "v",
+     "lemma": "v",
+     "source": "dictionary",
+     "ref": "sskj2: v",
+     "gates": false
+    },
+    {
+     "form": "oknu",
+     "lemma": "okno",
+     "source": "mediawiki",
+     "ref": "userlogin-authpopup-fallback"
+    },
+    {
+     "form": "izberite",
+     "lemma": "izbrati",
+     "source": "anki",
+     "ref": "custom-study-choose-tags"
+    },
+    {
+     "form": "Fraza",
+     "lemma": "fraza",
+     "source": "dictionary",
+     "ref": "sskj2: fraza"
+    }
+   ]
+  },
+  "transcript.legend.wordsLabel": {
+   "text": "Besede:",
+   "words": [
+    {
+     "form": "Besede",
+     "lemma": "beseda",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    }
+   ]
+  },
+  "transcript.legend.railsLabel": {
+   "text": "Črte (razumevanje / govorjenje):",
+   "words": [
+    {
+     "form": "Črte",
+     "lemma": "črta",
+     "source": "dictionary",
+     "ref": "sskj2: črta"
+    },
+    {
+     "form": "razumevanje",
+     "lemma": "razumevanje",
+     "source": "dictionary",
+     "ref": "sskj2: razumevanje"
+    },
+    {
+     "form": "govorjenje",
+     "lemma": "govorjenje",
+     "source": "dictionary",
+     "ref": "sskj2: govorjenje"
+    }
+   ]
+  },
+  "transcript.legend.sample": {
+   "text": "beseda",
+   "words": [
+    {
+     "form": "beseda",
+     "lemma": "beseda",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    }
+   ]
+  },
+  "transcript.legend.new": {
+   "text": "Nova",
+   "words": [
+    {
+     "form": "Nova",
+     "lemma": "nov",
+     "source": "anki",
+     "ref": "browsing-new"
+    }
+   ]
+  },
+  "transcript.legend.due": {
+   "text": "Zapade",
+   "words": [
+    {
+     "form": "Zapade",
+     "lemma": "zapasti",
+     "source": "anki",
+     "ref": "browsing-sidebar-due-today"
+    }
+   ]
+  },
+  "transcript.legend.skipped": {
+   "text": "Preskočena",
+   "words": [
+    {
+     "form": "Preskočena",
+     "lemma": "preskočen",
+     "source": "dictionary",
+     "ref": "sskj2: preskočiti"
+    }
+   ]
+  },
+  "transcript.legend.noCard": {
+   "text": "Nova (še brez kartice)",
+   "words": [
+    {
+     "form": "Nova",
+     "lemma": "nov",
+     "source": "anki",
+     "ref": "browsing-new"
+    },
+    {
+     "form": "še",
+     "lemma": "še",
+     "source": "dictionary",
+     "ref": "sskj2: še",
+     "gates": false
+    },
+    {
+     "form": "brez",
+     "lemma": "brez",
+     "source": "dictionary",
+     "ref": "sskj2: brez",
+     "gates": false
+    },
+    {
+     "form": "kartice",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "card-stats-card-id"
+    }
+   ]
+  },
+  "transcript.legend.newCard": {
+   "text": "Nova (kartica narejena)",
+   "words": [
+    {
+     "form": "Nova",
+     "lemma": "nov",
+     "source": "anki",
+     "ref": "browsing-new"
+    },
+    {
+     "form": "kartica",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "browsing-card"
+    },
+    {
+     "form": "narejena",
+     "lemma": "narejen",
+     "source": "dictionary",
+     "ref": "sskj2: narediti"
+    }
+   ]
+  },
+  "transcript.legend.learning": {
+   "text": "Učenje",
+   "words": [
+    {
+     "form": "Učenje",
+     "lemma": "učenje",
+     "source": "anki",
+     "ref": "scheduling-learning"
+    }
+   ]
+  },
+  "transcript.legend.known": {
+   "text": "Pol leta +",
+   "words": [
+    {
+     "form": "Pol",
+     "lemma": "pol",
+     "source": "dictionary",
+     "ref": "sskj2: pol"
+    },
+    {
+     "form": "leta",
+     "lemma": "leto",
+     "source": "dictionary",
+     "ref": "sskj2: leto"
+    }
+   ]
+  },
+  "transcript.translationFailed": {
+   "text": "Prevod ni uspel. Preverite povezavo in poskusite znova.",
+   "words": [
+    {
+     "form": "Prevod",
+     "lemma": "prevod",
+     "source": "dictionary",
+     "ref": "sskj2: prevod"
+    },
+    {
+     "form": "ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "uspel",
+     "lemma": "uspeti",
+     "source": "dictionary",
+     "ref": "sskj2: uspeti"
+    },
+    {
+     "form": "Preverite",
+     "lemma": "preveriti",
+     "source": "anki",
+     "ref": "search-invalid-other"
+    },
+    {
+     "form": "povezavo",
+     "lemma": "povezava",
+     "source": "anki",
+     "ref": "network-offline"
+    },
+    {
+     "form": "in",
+     "lemma": "in",
+     "source": "dictionary",
+     "ref": "sskj2: in",
+     "gates": false
+    },
+    {
+     "form": "poskusite",
+     "lemma": "poskusiti",
+     "source": "anki",
+     "ref": "profiles-please-remove-the-folder-and"
+    },
+    {
+     "form": "znova",
+     "lemma": "znova",
+     "source": "anki",
+     "ref": "studying-again"
+    }
+   ]
+  },
+  "transcript.gradeUndo": {
+   "text": "Razveljavi ↩",
+   "words": [
+    {
+     "form": "Razveljavi",
+     "lemma": "razveljaviti",
+     "source": "anki",
+     "ref": "undo-undo"
+    }
+   ]
+  },
+  "transcript.translationOptional": {
+   "text": "prevod (neobvezno)",
+   "words": [
+    {
+     "form": "prevod",
+     "lemma": "prevod",
+     "source": "dictionary",
+     "ref": "sskj2: prevod"
+    },
+    {
+     "form": "neobvezno",
+     "lemma": "neobvezen",
+     "source": "dictionary",
+     "ref": "sskj2: neobvezen"
+    }
+   ]
+  },
+  "transcript.translateWithAi": {
+   "text": "Prevedi z umetno inteligenco",
+   "words": [
+    {
+     "form": "Prevedi",
+     "lemma": "prevesti",
+     "source": "mediawiki",
+     "ref": "allmessages-filter-translate"
+    },
+    {
+     "form": "z",
+     "lemma": "z",
+     "source": "dictionary",
+     "ref": "sskj2: z",
+     "gates": false
+    },
+    {
+     "form": "umetno",
+     "lemma": "umeten",
+     "source": "dictionary",
+     "ref": "sskj2: umeten"
+    },
+    {
+     "form": "inteligenco",
+     "lemma": "inteligenca",
+     "source": "dictionary",
+     "ref": "sskj2: inteligenca"
+    }
+   ]
+  },
+  "transcript.create": {
+   "text": "Dodaj kartico",
+   "words": [
+    {
+     "form": "Dodaj",
+     "lemma": "dodati",
+     "source": "anki",
+     "ref": "actions-add"
+    },
+    {
+     "form": "kartico",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "studying-bury-card"
+    }
+   ]
+  },
+  "transcript.tapLastWord": {
+   "text": "Tapnite zadnjo besedo fraze.",
+   "words": [
+    {
+     "form": "Tapnite",
+     "lemma": "tapniti",
+     "source": "dictionary",
+     "ref": "sskj2: tapniti"
+    },
+    {
+     "form": "zadnjo",
+     "lemma": "zadnji",
+     "source": "mediawiki",
+     "ref": "spam_reverting"
+    },
+    {
+     "form": "besedo",
+     "lemma": "beseda",
+     "source": "mediawiki",
+     "ref": "search-result-size",
+     "cited": "beseda"
+    },
+    {
+     "form": "fraze",
+     "lemma": "fraza",
+     "source": "dictionary",
+     "ref": "sskj2: fraza"
+    }
+   ]
+  },
+  "transcript.greyedWordsTaken": {
+   "text": "Sive besede so že del fraze.",
+   "words": [
+    {
+     "form": "Sive",
+     "lemma": "siv",
+     "source": "dictionary",
+     "ref": "sskj2: siv"
+    },
+    {
+     "form": "besede",
+     "lemma": "beseda",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    },
+    {
+     "form": "so",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "že",
+     "lemma": "že",
+     "source": "anki",
+     "ref": "profiles-folder-already-exists"
+    },
+    {
+     "form": "del",
+     "lemma": "del",
+     "source": "dictionary",
+     "ref": "sskj2: del"
+    },
+    {
+     "form": "fraze",
+     "lemma": "fraza",
+     "source": "dictionary",
+     "ref": "sskj2: fraza"
+    }
+   ]
+  },
+  "readerChips.english": {
+   "text": "Angleščina",
+   "words": [
+    {
+     "form": "Angleščina",
+     "lemma": "angleščina",
+     "source": "dictionary",
+     "ref": "sskj2: angleščina"
+    }
+   ]
+  },
+  "readerChips.recall": {
+   "text": "Priklic",
+   "words": [
+    {
+     "form": "Priklic",
+     "lemma": "priklic",
+     "source": "dictionary",
+     "ref": "sskj2: priklic"
+    }
+   ]
+  },
+  "readerChips.off": {
+   "text": "Izklop",
+   "words": [
+    {
+     "form": "Izklop",
+     "lemma": "izklop",
+     "source": "dictionary",
+     "ref": "sskj2: izklop"
+    }
+   ]
+  },
+  "readerChips.idiomatic": {
+   "text": "Prosto",
+   "words": [
+    {
+     "form": "Prosto",
+     "lemma": "prosto",
+     "source": "dictionary",
+     "ref": "sskj2: prost"
+    }
+   ]
+  },
+  "readerChips.literal": {
+   "text": "Dobesedno",
+   "words": [
+    {
+     "form": "Dobesedno",
+     "lemma": "dobesedno",
+     "source": "dictionary",
+     "ref": "sskj2: dobeseden"
+    }
+   ]
+  },
+  "readerChips.both": {
+   "text": "Oboje",
+   "words": [
+    {
+     "form": "Oboje",
+     "lemma": "oboj",
+     "source": "dictionary",
+     "ref": "sskj2: oboj"
+    }
+   ]
+  },
+  "readerChips.blurred": {
+   "text": "Zakrito",
+   "words": [
+    {
+     "form": "Zakrito",
+     "lemma": "zakrit",
+     "source": "dictionary",
+     "ref": "sskj2: zakriti"
+    }
+   ]
+  },
+  "readerChips.recallHint": {
+   "text": "Zakrije besede, ki zapadejo za govorjenje: spomnite se vsake, nato tapnite za preverjanje",
+   "words": [
+    {
+     "form": "Zakrije",
+     "lemma": "zakriti",
+     "source": "dictionary",
+     "ref": "sskj2: zakriti"
+    },
+    {
+     "form": "besede",
+     "lemma": "beseda",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    },
+    {
+     "form": "ki",
+     "lemma": "ki",
+     "source": "dictionary",
+     "ref": "sskj2: ki"
+    },
+    {
+     "form": "zapadejo",
+     "lemma": "zapasti",
+     "source": "anki",
+     "ref": "statistics-due-tomorrow"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "govorjenje",
+     "lemma": "govorjenje",
+     "source": "dictionary",
+     "ref": "sskj2: govorjenje"
+    },
+    {
+     "form": "spomnite",
+     "lemma": "spomniti",
+     "source": "dictionary",
+     "ref": "sskj2: spomniti"
+    },
+    {
+     "form": "se",
+     "lemma": "se",
+     "source": "dictionary",
+     "ref": "sskj2: se"
+    },
+    {
+     "form": "vsake",
+     "lemma": "vsak",
+     "source": "dictionary",
+     "ref": "sskj2: vsak"
+    },
+    {
+     "form": "nato",
+     "lemma": "nato",
+     "source": "dictionary",
+     "ref": "sskj2: nato"
+    },
+    {
+     "form": "tapnite",
+     "lemma": "tapniti",
+     "source": "dictionary",
+     "ref": "sskj2: tapniti"
+    },
+    {
+     "form": "preverjanje",
+     "lemma": "preverjanje",
+     "source": "dictionary",
+     "ref": "sskj2: preverjanje"
+    }
+   ]
+  },
+  "drillCard.keyHint": {
+   "text": "Presledek za obrat · 1–4 za oceno",
+   "words": [
+    {
+     "form": "Presledek",
+     "lemma": "presledek",
+     "source": "dictionary",
+     "ref": "sskj2: presledek"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "obrat",
+     "lemma": "obrat",
+     "source": "dictionary",
+     "ref": "sskj2: obrat"
+    },
+    {
+     "form": "oceno",
+     "lemma": "ocena",
+     "source": "dictionary",
+     "ref": "sskj2: ocena"
+    }
+   ]
+  },
+  "soundsWrong.button": {
+   "text": "Zveni narobe?",
+   "words": [
+    {
+     "form": "Zveni",
+     "lemma": "zveneti",
+     "source": "dictionary",
+     "ref": "sskj2: zveneti"
+    },
+    {
+     "form": "narobe",
+     "lemma": "narobe",
+     "source": "dictionary",
+     "ref": "sskj2: narobe"
+    }
+   ]
+  },
+  "soundsWrong.title": {
+   "text": "Kaj je narobe pri »{word}«?",
+   "words": [
+    {
+     "form": "Kaj",
+     "lemma": "kaj",
+     "source": "anki",
+     "ref": "studying-what-would-you-like-to-unbury"
+    },
+    {
+     "form": "je",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "narobe",
+     "lemma": "narobe",
+     "source": "dictionary",
+     "ref": "sskj2: narobe"
+    },
+    {
+     "form": "pri",
+     "lemma": "pri",
+     "source": "dictionary",
+     "ref": "sskj2: pri",
+     "gates": false
+    }
+   ]
+  },
+  "soundsWrong.introVoice": {
+   "text": "Ta posnetek je naredil glas aplikacije. Tapnite, kar ste slišali narobe; vse je neobvezno.",
+   "words": [
+    {
+     "form": "Ta",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "posnetek",
+     "lemma": "posnetek",
+     "source": "dictionary",
+     "ref": "sskj2: posnetek"
+    },
+    {
+     "form": "je",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "naredil",
+     "lemma": "narediti",
+     "source": "dictionary",
+     "ref": "sskj2: narediti"
+    },
+    {
+     "form": "glas",
+     "lemma": "glas",
+     "source": "dictionary",
+     "ref": "sskj2: glas"
+    },
+    {
+     "form": "aplikacije",
+     "lemma": "aplikacija",
+     "source": "dictionary",
+     "ref": "sskj2: aplikacija"
+    },
+    {
+     "form": "Tapnite",
+     "lemma": "tapniti",
+     "source": "dictionary",
+     "ref": "sskj2: tapniti"
+    },
+    {
+     "form": "kar",
+     "lemma": "kar",
+     "source": "dictionary",
+     "ref": "sskj2: kar"
+    },
+    {
+     "form": "ste",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "slišali",
+     "lemma": "slišati",
+     "source": "dictionary",
+     "ref": "sskj2: slišati"
+    },
+    {
+     "form": "narobe",
+     "lemma": "narobe",
+     "source": "dictionary",
+     "ref": "sskj2: narobe"
+    },
+    {
+     "form": "vse",
+     "lemma": "ves",
+     "source": "dictionary",
+     "ref": "sskj2: ves"
+    },
+    {
+     "form": "neobvezno",
+     "lemma": "neobvezen",
+     "source": "dictionary",
+     "ref": "sskj2: neobvezen"
+    }
+   ]
+  },
+  "soundsWrong.introForvo": {
+   "text": "Ta posnetek je na strani Forvo posnel človek. Nov posnetek lahko prispeva drug govorec s strani Forvo ali glas aplikacije.",
+   "words": [
+    {
+     "form": "Ta",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "posnetek",
+     "lemma": "posnetek",
+     "source": "dictionary",
+     "ref": "sskj2: posnetek"
+    },
+    {
+     "form": "je",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "na",
+     "lemma": "na",
+     "source": "dictionary",
+     "ref": "sskj2: na",
+     "gates": false
+    },
+    {
+     "form": "strani",
+     "lemma": "stran",
+     "source": "dictionary",
+     "ref": "sskj2: stran"
+    },
+    {
+     "form": "Forvo",
+     "lemma": "Forvo",
+     "source": "name",
+     "gates": false
+    },
+    {
+     "form": "posnel",
+     "lemma": "posneti",
+     "source": "dictionary",
+     "ref": "sskj2: posneti"
+    },
+    {
+     "form": "človek",
+     "lemma": "človek",
+     "source": "dictionary",
+     "ref": "sskj2: človek"
+    },
+    {
+     "form": "Nov",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "lahko",
+     "lemma": "lahko",
+     "source": "dictionary",
+     "ref": "sskj2: lahek"
+    },
+    {
+     "form": "prispeva",
+     "lemma": "prispevati",
+     "source": "dictionary",
+     "ref": "sskj2: prispevati"
+    },
+    {
+     "form": "drug",
+     "lemma": "drug",
+     "source": "dictionary",
+     "ref": "sskj2: drug"
+    },
+    {
+     "form": "govorec",
+     "lemma": "govorec",
+     "source": "dictionary",
+     "ref": "sskj2: govorec"
+    },
+    {
+     "form": "s",
+     "lemma": "z",
+     "source": "dictionary",
+     "ref": "sskj2: z",
+     "gates": false
+    },
+    {
+     "form": "ali",
+     "lemma": "ali",
+     "source": "dictionary",
+     "ref": "sskj2: ali",
+     "gates": false
+    },
+    {
+     "form": "glas",
+     "lemma": "glas",
+     "source": "dictionary",
+     "ref": "sskj2: glas"
+    },
+    {
+     "form": "aplikacije",
+     "lemma": "aplikacija",
+     "source": "dictionary",
+     "ref": "sskj2: aplikacija"
+    }
+   ]
+  },
+  "soundsWrong.lettersLabel": {
+   "text": "Tapnite črko, ki zveni narobe",
+   "words": [
+    {
+     "form": "Tapnite",
+     "lemma": "tapniti",
+     "source": "dictionary",
+     "ref": "sskj2: tapniti"
+    },
+    {
+     "form": "črko",
+     "lemma": "črka",
+     "source": "dictionary",
+     "ref": "sskj2: črka"
+    },
+    {
+     "form": "ki",
+     "lemma": "ki",
+     "source": "dictionary",
+     "ref": "sskj2: ki"
+    },
+    {
+     "form": "zveni",
+     "lemma": "zveneti",
+     "source": "dictionary",
+     "ref": "sskj2: zveneti"
+    },
+    {
+     "form": "narobe",
+     "lemma": "narobe",
+     "source": "dictionary",
+     "ref": "sskj2: narobe"
+    }
+   ]
+  },
+  "soundsWrong.whatLabel": {
+   "text": "Kaj se je zgodilo",
+   "words": [
+    {
+     "form": "Kaj",
+     "lemma": "kaj",
+     "source": "dictionary",
+     "ref": "sskj2: kaj"
+    },
+    {
+     "form": "se",
+     "lemma": "se",
+     "source": "dictionary",
+     "ref": "sskj2: se"
+    },
+    {
+     "form": "je",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "zgodilo",
+     "lemma": "zgoditi",
+     "source": "dictionary",
+     "ref": "sskj2: zgoditi"
+    }
+   ]
+  },
+  "soundsWrong.heardLabel": {
+   "text": "Slišano (neobvezno)",
+   "words": [
+    {
+     "form": "Slišano",
+     "lemma": "slišan",
+     "source": "dictionary",
+     "ref": "sskj2: slišati"
+    },
+    {
+     "form": "neobvezno",
+     "lemma": "neobvezen",
+     "source": "dictionary",
+     "ref": "sskj2: neobvezen"
+    }
+   ]
+  },
+  "soundsWrong.label.stress": {
+   "text": "Napačen naglas",
+   "words": [
+    {
+     "form": "Napačen",
+     "lemma": "napačen",
+     "source": "dictionary",
+     "ref": "sskj2: napačen"
+    },
+    {
+     "form": "naglas",
+     "lemma": "naglas",
+     "source": "dictionary",
+     "ref": "sskj2: naglas"
+    }
+   ]
+  },
+  "soundsWrong.label.sound": {
+   "text": "Napačen glas",
+   "words": [
+    {
+     "form": "Napačen",
+     "lemma": "napačen",
+     "source": "dictionary",
+     "ref": "sskj2: napačen"
+    },
+    {
+     "form": "glas",
+     "lemma": "glas",
+     "source": "dictionary",
+     "ref": "sskj2: glas"
+    }
+   ]
+  },
+  "soundsWrong.label.twice": {
+   "text": "Izgovorjeno dvakrat",
+   "words": [
+    {
+     "form": "Izgovorjeno",
+     "lemma": "izgovorjen",
+     "source": "dictionary",
+     "ref": "sskj2: izgovoriti"
+    },
+    {
+     "form": "dvakrat",
+     "lemma": "dvakrat",
+     "source": "dictionary",
+     "ref": "sskj2: dvakrat"
+    }
+   ]
+  },
+  "soundsWrong.label.english": {
+   "text": "Zveni angleško",
+   "words": [
+    {
+     "form": "Zveni",
+     "lemma": "zveneti",
+     "source": "dictionary",
+     "ref": "sskj2: zveneti"
+    },
+    {
+     "form": "angleško",
+     "lemma": "angleško",
+     "source": "dictionary",
+     "ref": "sskj2: angleški"
+    }
+   ]
+  },
+  "soundsWrong.label.wrong_word": {
+   "text": "Napačna beseda",
+   "words": [
+    {
+     "form": "Napačna",
+     "lemma": "napačen",
+     "source": "dictionary",
+     "ref": "sskj2: napačen"
+    },
+    {
+     "form": "beseda",
+     "lemma": "beseda",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    }
+   ]
+  },
+  "soundsWrong.label.bad_recording": {
+   "text": "Slab posnetek",
+   "words": [
+    {
+     "form": "Slab",
+     "lemma": "slab",
+     "source": "dictionary",
+     "ref": "sskj2: slab"
+    },
+    {
+     "form": "posnetek",
+     "lemma": "posnetek",
+     "source": "dictionary",
+     "ref": "sskj2: posnetek"
+    }
+   ]
+  },
+  "soundsWrong.label.other": {
+   "text": "Drugo",
+   "words": [
+    {
+     "form": "Drugo",
+     "lemma": "drug",
+     "source": "dictionary",
+     "ref": "sskj2: drug"
+    }
+   ]
+  },
+  "soundsWrong.newTake": {
+   "text": "Pridobi nov posnetek",
+   "words": [
+    {
+     "form": "Pridobi",
+     "lemma": "pridobiti",
+     "source": "dictionary",
+     "ref": "sskj2: pridobiti"
+    },
+    {
+     "form": "nov",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "posnetek",
+     "lemma": "posnetek",
+     "source": "dictionary",
+     "ref": "sskj2: posnetek"
+    }
+   ]
+  },
+  "soundsWrong.anotherSpeaker": {
+   "text": "Drug govorec",
+   "words": [
+    {
+     "form": "Drug",
+     "lemma": "drug",
+     "source": "dictionary",
+     "ref": "sskj2: drug"
+    },
+    {
+     "form": "govorec",
+     "lemma": "govorec",
+     "source": "dictionary",
+     "ref": "sskj2: govorec"
+    }
+   ]
+  },
+  "soundsWrong.appVoice": {
+   "text": "Glas aplikacije",
+   "words": [
+    {
+     "form": "Glas",
+     "lemma": "glas",
+     "source": "dictionary",
+     "ref": "sskj2: glas"
+    },
+    {
+     "form": "aplikacije",
+     "lemma": "aplikacija",
+     "source": "dictionary",
+     "ref": "sskj2: aplikacija"
+    }
+   ]
+  },
+  "soundsWrong.cancel": {
+   "text": "Prekliči",
+   "words": [
+    {
+     "form": "Prekliči",
+     "lemma": "preklicati",
+     "source": "anki",
+     "ref": "actions-cancel"
+    }
+   ]
+  },
+  "soundsWrong.drawing": {
+   "text": "Pridobivanje in preverjanje novega posnetka…",
+   "words": [
+    {
+     "form": "Pridobivanje",
+     "lemma": "pridobivanje",
+     "source": "dictionary",
+     "ref": "sskj2: pridobivanje"
+    },
+    {
+     "form": "in",
+     "lemma": "in",
+     "source": "dictionary",
+     "ref": "sskj2: in",
+     "gates": false
+    },
+    {
+     "form": "preverjanje",
+     "lemma": "preverjanje",
+     "source": "dictionary",
+     "ref": "sskj2: preverjanje"
+    },
+    {
+     "form": "novega",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "posnetka",
+     "lemma": "posnetek",
+     "source": "dictionary",
+     "ref": "sskj2: posnetek"
+    }
+   ]
+  },
+  "soundsWrong.resultTitle": {
+   "text": "Nov posnetek za »{word}«",
+   "words": [
+    {
+     "form": "Nov",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "posnetek",
+     "lemma": "posnetek",
+     "source": "dictionary",
+     "ref": "sskj2: posnetek"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    }
+   ]
+  },
+  "soundsWrong.newLabel": {
+   "text": "Nov posnetek",
+   "words": [
+    {
+     "form": "Nov",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "posnetek",
+     "lemma": "posnetek",
+     "source": "dictionary",
+     "ref": "sskj2: posnetek"
+    }
+   ]
+  },
+  "soundsWrong.newFromForvo": {
+   "text": "Drug govorec s strani Forvo",
+   "words": [
+    {
+     "form": "Drug",
+     "lemma": "drug",
+     "source": "dictionary",
+     "ref": "sskj2: drug"
+    },
+    {
+     "form": "govorec",
+     "lemma": "govorec",
+     "source": "dictionary",
+     "ref": "sskj2: govorec"
+    },
+    {
+     "form": "s",
+     "lemma": "z",
+     "source": "dictionary",
+     "ref": "sskj2: z",
+     "gates": false
+    },
+    {
+     "form": "strani",
+     "lemma": "stran",
+     "source": "dictionary",
+     "ref": "sskj2: stran"
+    },
+    {
+     "form": "Forvo",
+     "lemma": "Forvo",
+     "source": "name",
+     "gates": false
+    }
+   ]
+  },
+  "soundsWrong.newFromVoice": {
+   "text": "Glas aplikacije, preverjen",
+   "words": [
+    {
+     "form": "Glas",
+     "lemma": "glas",
+     "source": "dictionary",
+     "ref": "sskj2: glas"
+    },
+    {
+     "form": "aplikacije",
+     "lemma": "aplikacija",
+     "source": "dictionary",
+     "ref": "sskj2: aplikacija"
+    },
+    {
+     "form": "preverjen",
+     "lemma": "preverjen",
+     "source": "dictionary",
+     "ref": "sskj2: preveriti"
+    }
+   ]
+  },
+  "soundsWrong.oldLabel": {
+   "text": "Stari posnetek",
+   "words": [
+    {
+     "form": "Stari",
+     "lemma": "star",
+     "source": "dictionary",
+     "ref": "sskj2: star"
+    },
+    {
+     "form": "posnetek",
+     "lemma": "posnetek",
+     "source": "dictionary",
+     "ref": "sskj2: posnetek"
+    }
+   ]
+  },
+  "soundsWrong.oldNote": {
+   "text": "Ohranjen kot posnetek, ki ste ga prijavili",
+   "words": [
+    {
+     "form": "Ohranjen",
+     "lemma": "ohranjen",
+     "source": "dictionary",
+     "ref": "sskj2: ohraniti"
+    },
+    {
+     "form": "kot",
+     "lemma": "kot",
+     "source": "dictionary",
+     "ref": "sskj2: kot",
+     "gates": false
+    },
+    {
+     "form": "posnetek",
+     "lemma": "posnetek",
+     "source": "dictionary",
+     "ref": "sskj2: posnetek"
+    },
+    {
+     "form": "ki",
+     "lemma": "ki",
+     "source": "dictionary",
+     "ref": "sskj2: ki"
+    },
+    {
+     "form": "ste",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "ga",
+     "lemma": "on",
+     "source": "dictionary",
+     "ref": "sskj2: on"
+    },
+    {
+     "form": "prijavili",
+     "lemma": "prijaviti",
+     "source": "dictionary",
+     "ref": "sskj2: prijaviti"
+    }
+   ]
+  },
+  "soundsWrong.playNew": {
+   "text": "Predvajaj novi posnetek",
+   "words": [
+    {
+     "form": "Predvajaj",
+     "lemma": "predvajati",
+     "source": "anki",
+     "ref": "scheduling-automatically-play-audio"
+    },
+    {
+     "form": "novi",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "posnetek",
+     "lemma": "posnetek",
+     "source": "dictionary",
+     "ref": "sskj2: posnetek"
+    }
+   ]
+  },
+  "soundsWrong.playOld": {
+   "text": "Predvajaj stari posnetek",
+   "words": [
+    {
+     "form": "Predvajaj",
+     "lemma": "predvajati",
+     "source": "anki",
+     "ref": "scheduling-automatically-play-audio"
+    },
+    {
+     "form": "stari",
+     "lemma": "star",
+     "source": "dictionary",
+     "ref": "sskj2: star"
+    },
+    {
+     "form": "posnetek",
+     "lemma": "posnetek",
+     "source": "dictionary",
+     "ref": "sskj2: posnetek"
+    }
+   ]
+  },
+  "soundsWrong.keepNew": {
+   "text": "Obdrži novega",
+   "words": [
+    {
+     "form": "Obdrži",
+     "lemma": "obdržati",
+     "source": "dictionary",
+     "ref": "sskj2: obdržati"
+    },
+    {
+     "form": "novega",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    }
+   ]
+  },
+  "soundsWrong.again": {
+   "text": "Še vedno narobe, znova",
+   "words": [
+    {
+     "form": "Še",
+     "lemma": "še",
+     "source": "dictionary",
+     "ref": "sskj2: še",
+     "gates": false
+    },
+    {
+     "form": "vedno",
+     "lemma": "vedno",
+     "source": "dictionary",
+     "ref": "sskj2: vedno"
+    },
+    {
+     "form": "narobe",
+     "lemma": "narobe",
+     "source": "dictionary",
+     "ref": "sskj2: narobe"
+    },
+    {
+     "form": "znova",
+     "lemma": "znova",
+     "source": "dictionary",
+     "ref": "sskj2: znova"
+    }
+   ]
+  },
+  "soundsWrong.keepOld": {
+   "text": "Obdrži starega",
+   "words": [
+    {
+     "form": "Obdrži",
+     "lemma": "obdržati",
+     "source": "dictionary",
+     "ref": "sskj2: obdržati"
+    },
+    {
+     "form": "starega",
+     "lemma": "star",
+     "source": "dictionary",
+     "ref": "sskj2: star"
+    }
+   ]
+  },
+  "soundsWrong.noOtherSpeaker": {
+   "text": "Forvo nima drugega govorca za to besedo.",
+   "words": [
+    {
+     "form": "Forvo",
+     "lemma": "Forvo",
+     "source": "name",
+     "gates": false
+    },
+    {
+     "form": "nima",
+     "lemma": "imeti",
+     "source": "dictionary",
+     "ref": "sskj2: imeti"
+    },
+    {
+     "form": "drugega",
+     "lemma": "drug",
+     "source": "dictionary",
+     "ref": "sskj2: drug"
+    },
+    {
+     "form": "govorca",
+     "lemma": "govorec",
+     "source": "dictionary",
+     "ref": "sskj2: govorec"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "to",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "besedo",
+     "lemma": "beseda",
+     "source": "mediawiki",
+     "ref": "search-result-size",
+     "cited": "beseda"
+    }
+   ]
+  },
+  "soundsWrong.failed": {
+   "text": "Novega posnetka ni: {detail}",
+   "words": [
+    {
+     "form": "Novega",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "posnetka",
+     "lemma": "posnetek",
+     "source": "dictionary",
+     "ref": "sskj2: posnetek"
+    },
+    {
+     "form": "ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    }
+   ]
+  },
+  "soundsWrong.close": {
+   "text": "Zapri",
+   "words": [
+    {
+     "form": "Zapri",
+     "lemma": "zapreti",
+     "source": "anki",
+     "ref": "actions-close"
+    }
+   ]
+  },
+  "clozeModal.title": {
+   "text": "Stavek z vrzeljo — {text}",
+   "words": [
+    {
+     "form": "Stavek",
+     "lemma": "stavek",
+     "source": "dictionary",
+     "ref": "sskj2: stavek"
+    },
+    {
+     "form": "z",
+     "lemma": "z",
+     "source": "dictionary",
+     "ref": "sskj2: z",
+     "gates": false
+    },
+    {
+     "form": "vrzeljo",
+     "lemma": "vrzel",
+     "source": "dictionary",
+     "ref": "sskj2: vrzel"
+    }
+   ]
+  },
+  "clozeModal.close": {
+   "text": "Zapri",
+   "words": [
+    {
+     "form": "Zapri",
+     "lemma": "zapreti",
+     "source": "anki",
+     "ref": "actions-close"
+    }
+   ]
+  },
+  "clozeModal.current": {
+   "text": "Trenutni",
+   "words": [
+    {
+     "form": "Trenutni",
+     "lemma": "trenuten",
+     "source": "anki",
+     "ref": "browsing-current-note-type"
+    }
+   ]
+  },
+  "clozeModal.proposed": {
+   "text": "Predlagani",
+   "words": [
+    {
+     "form": "Predlagani",
+     "lemma": "predlagan",
+     "source": "dictionary",
+     "ref": "sskj2: predlagati"
+    }
+   ]
+  },
+  "clozeModal.recommended": {
+   "text": "priporočen",
+   "words": [
+    {
+     "form": "priporočen",
+     "lemma": "priporočen",
+     "source": "dictionary",
+     "ref": "sskj2: priporočiti"
+    }
+   ]
+  },
+  "clozeModal.noCandidate": {
+   "text": "Novega stavka ni bilo — poskusite znova ali stavek spodaj uredite ročno.",
+   "words": [
+    {
+     "form": "Novega",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "stavka",
+     "lemma": "stavek",
+     "source": "dictionary",
+     "ref": "sskj2: stavek"
+    },
+    {
+     "form": "ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "bilo",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "poskusite",
+     "lemma": "poskusiti",
+     "source": "anki",
+     "ref": "profiles-please-remove-the-folder-and"
+    },
+    {
+     "form": "znova",
+     "lemma": "znova",
+     "source": "anki",
+     "ref": "studying-again"
+    },
+    {
+     "form": "ali",
+     "lemma": "ali",
+     "source": "dictionary",
+     "ref": "sskj2: ali",
+     "gates": false
+    },
+    {
+     "form": "stavek",
+     "lemma": "stavek",
+     "source": "dictionary",
+     "ref": "sskj2: stavek"
+    },
+    {
+     "form": "spodaj",
+     "lemma": "spodaj",
+     "source": "dictionary",
+     "ref": "sskj2: spodaj"
+    },
+    {
+     "form": "uredite",
+     "lemma": "urediti",
+     "source": "mediawiki",
+     "ref": "tooltip-ca-edit"
+    },
+    {
+     "form": "ročno",
+     "lemma": "ročno",
+     "source": "dictionary",
+     "ref": "sskj2: ročen"
+    }
+   ]
+  },
+  "clozeModal.sentenceToStore": {
+   "text": "Stavek za shranjevanje",
+   "words": [
+    {
+     "form": "Stavek",
+     "lemma": "stavek",
+     "source": "dictionary",
+     "ref": "sskj2: stavek"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "shranjevanje",
+     "lemma": "shranjevanje",
+     "source": "dictionary",
+     "ref": "sskj2: shranjevanje"
+    }
+   ]
+  },
+  "clozeModal.hint": {
+   "text": "Vsebovati mora »{text}«. Angleški prevod in zvok stavka se ustvarita znova za to, kar shranite; Anki se posodobi ob naslednji sinhronizaciji.",
+   "words": [
+    {
+     "form": "Vsebovati",
+     "lemma": "vsebovati",
+     "source": "dictionary",
+     "ref": "sskj2: vsebovati"
+    },
+    {
+     "form": "mora",
+     "lemma": "morati",
+     "source": "dictionary",
+     "ref": "sskj2: morati"
+    },
+    {
+     "form": "Angleški",
+     "lemma": "angleški",
+     "source": "dictionary",
+     "ref": "sskj2: angleški"
+    },
+    {
+     "form": "prevod",
+     "lemma": "prevod",
+     "source": "dictionary",
+     "ref": "sskj2: prevod"
+    },
+    {
+     "form": "in",
+     "lemma": "in",
+     "source": "dictionary",
+     "ref": "sskj2: in",
+     "gates": false
+    },
+    {
+     "form": "zvok",
+     "lemma": "zvok",
+     "source": "dictionary",
+     "ref": "sskj2: zvok"
+    },
+    {
+     "form": "stavka",
+     "lemma": "stavek",
+     "source": "dictionary",
+     "ref": "sskj2: stavek"
+    },
+    {
+     "form": "se",
+     "lemma": "se",
+     "source": "dictionary",
+     "ref": "sskj2: se"
+    },
+    {
+     "form": "ustvarita",
+     "lemma": "ustvariti",
+     "source": "dictionary",
+     "ref": "sskj2: ustvariti"
+    },
+    {
+     "form": "znova",
+     "lemma": "znova",
+     "source": "dictionary",
+     "ref": "sskj2: znova"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "to",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "kar",
+     "lemma": "kar",
+     "source": "dictionary",
+     "ref": "sskj2: kar"
+    },
+    {
+     "form": "shranite",
+     "lemma": "shraniti",
+     "source": "dictionary",
+     "ref": "sskj2: shraniti"
+    },
+    {
+     "form": "Anki",
+     "lemma": "Anki",
+     "source": "name",
+     "gates": false
+    },
+    {
+     "form": "posodobi",
+     "lemma": "posodobiti",
+     "source": "dictionary",
+     "ref": "sskj2: posodobiti"
+    },
+    {
+     "form": "ob",
+     "lemma": "ob",
+     "source": "dictionary",
+     "ref": "sskj2: ob",
+     "gates": false
+    },
+    {
+     "form": "naslednji",
+     "lemma": "naslednji",
+     "source": "anki",
+     "ref": "preferences-next-day-starts-at"
+    },
+    {
+     "form": "sinhronizaciji",
+     "lemma": "sinhronizacija",
+     "source": "dictionary",
+     "ref": "sskj2: sinhronizacija"
+    }
+   ]
+  },
+  "clozeModal.asking": {
+   "text": "Spraševanje…",
+   "words": [
+    {
+     "form": "Spraševanje",
+     "lemma": "spraševanje",
+     "source": "dictionary",
+     "ref": "sskj2: spraševanje"
+    }
+   ]
+  },
+  "clozeModal.suggestAnother": {
+   "text": "Predlagaj drugega",
+   "words": [
+    {
+     "form": "Predlagaj",
+     "lemma": "predlagati",
+     "source": "dictionary",
+     "ref": "sskj2: predlagati"
+    },
+    {
+     "form": "drugega",
+     "lemma": "drug",
+     "source": "dictionary",
+     "ref": "sskj2: drug"
+    }
+   ]
+  },
+  "clozeModal.suggestSentence": {
+   "text": "Predlagaj stavek",
+   "words": [
+    {
+     "form": "Predlagaj",
+     "lemma": "predlagati",
+     "source": "dictionary",
+     "ref": "sskj2: predlagati"
+    },
+    {
+     "form": "stavek",
+     "lemma": "stavek",
+     "source": "dictionary",
+     "ref": "sskj2: stavek"
+    }
+   ]
+  },
+  "clozeModal.cancel": {
+   "text": "Prekliči",
+   "words": [
+    {
+     "form": "Prekliči",
+     "lemma": "preklicati",
+     "source": "anki",
+     "ref": "actions-cancel"
+    }
+   ]
+  },
+  "clozeModal.saving": {
+   "text": "Shranjevanje…",
+   "words": [
+    {
+     "form": "Shranjevanje",
+     "lemma": "shranjevanje",
+     "source": "dictionary",
+     "ref": "sskj2: shranjevanje"
+    }
+   ]
+  },
+  "clozeModal.useThisSentence": {
+   "text": "Uporabi ta stavek",
+   "words": [
+    {
+     "form": "Uporabi",
+     "lemma": "uporabiti",
+     "source": "anki",
+     "ref": "fields-html-by-default"
+    },
+    {
+     "form": "ta",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "stavek",
+     "lemma": "stavek",
+     "source": "dictionary",
+     "ref": "sskj2: stavek"
+    }
+   ]
+  },
+  "clozeModal.onlyFits": {
+   "text": "V to vrzel spada samo »{text}«.",
+   "words": [
+    {
+     "form": "V",
+     "lemma": "v",
+     "source": "dictionary",
+     "ref": "sskj2: v",
+     "gates": false
+    },
+    {
+     "form": "to",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "vrzel",
+     "lemma": "vrzel",
+     "source": "dictionary",
+     "ref": "sskj2: vrzel"
+    },
+    {
+     "form": "spada",
+     "lemma": "spadati",
+     "source": "dictionary",
+     "ref": "sskj2: spadati"
+    },
+    {
+     "form": "samo",
+     "lemma": "samo",
+     "source": "dictionary",
+     "ref": "sskj2: samo"
+    }
+   ]
+  },
+  "clozeModal.noVerdict": {
+   "text": "Model o tej vrzeli ni dal uporabne sodbe.",
+   "words": [
+    {
+     "form": "Model",
+     "lemma": "model",
+     "source": "dictionary",
+     "ref": "sskj2: model"
+    },
+    {
+     "form": "o",
+     "lemma": "o",
+     "source": "dictionary",
+     "ref": "sskj2: o",
+     "gates": false
+    },
+    {
+     "form": "tej",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "vrzeli",
+     "lemma": "vrzel",
+     "source": "dictionary",
+     "ref": "sskj2: vrzel"
+    },
+    {
+     "form": "ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "dal",
+     "lemma": "dati",
+     "source": "dictionary",
+     "ref": "sskj2: dati"
+    },
+    {
+     "form": "uporabne",
+     "lemma": "uporaben",
+     "source": "dictionary",
+     "ref": "sskj2: uporaben"
+    },
+    {
+     "form": "sodbe",
+     "lemma": "sodba",
+     "source": "dictionary",
+     "ref": "sskj2: sodba"
+    }
+   ]
+  },
+  "clozeModal.moreThanOne": {
+   "text": "V to vrzel spada več kot ena beseda.",
+   "words": [
+    {
+     "form": "V",
+     "lemma": "v",
+     "source": "dictionary",
+     "ref": "sskj2: v",
+     "gates": false
+    },
+    {
+     "form": "to",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "vrzel",
+     "lemma": "vrzel",
+     "source": "dictionary",
+     "ref": "sskj2: vrzel"
+    },
+    {
+     "form": "spada",
+     "lemma": "spadati",
+     "source": "dictionary",
+     "ref": "sskj2: spadati"
+    },
+    {
+     "form": "več",
+     "lemma": "več",
+     "source": "dictionary",
+     "ref": "sskj2: več"
+    },
+    {
+     "form": "kot",
+     "lemma": "kot",
+     "source": "dictionary",
+     "ref": "sskj2: kot",
+     "gates": false
+    },
+    {
+     "form": "ena",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "sskj2: en"
+    },
+    {
+     "form": "beseda",
+     "lemma": "beseda",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    }
+   ]
+  },
+  "clozeModal.othersFit": {
+   "text": {
+    "one": "Spadala bi tudi {count} druga beseda: {list}",
+    "two": "Spadali bi tudi {count} drugi besedi: {list}",
+    "few": "Spadale bi tudi {count} druge besede: {list}",
+    "other": "Spadalo bi tudi {count} drugih besed: {list}"
+   },
+   "words": [
+    {
+     "form": "Spadala",
+     "lemma": "spadati",
+     "source": "dictionary",
+     "ref": "sskj2: spadati"
+    },
+    {
+     "form": "Spadali",
+     "lemma": "spadati",
+     "source": "dictionary",
+     "ref": "sskj2: spadati"
+    },
+    {
+     "form": "Spadale",
+     "lemma": "spadati",
+     "source": "dictionary",
+     "ref": "sskj2: spadati"
+    },
+    {
+     "form": "Spadalo",
+     "lemma": "spadati",
+     "source": "dictionary",
+     "ref": "sskj2: spadati"
+    },
+    {
+     "form": "bi",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "tudi",
+     "lemma": "tudi",
+     "source": "dictionary",
+     "ref": "sskj2: tudi"
+    },
+    {
+     "form": "druga",
+     "lemma": "drug",
+     "source": "dictionary",
+     "ref": "sskj2: drug"
+    },
+    {
+     "form": "drugi",
+     "lemma": "drug",
+     "source": "dictionary",
+     "ref": "sskj2: drug"
+    },
+    {
+     "form": "druge",
+     "lemma": "drug",
+     "source": "dictionary",
+     "ref": "sskj2: drug"
+    },
+    {
+     "form": "drugih",
+     "lemma": "drug",
+     "source": "dictionary",
+     "ref": "sskj2: drug"
+    },
+    {
+     "form": "beseda",
+     "lemma": "beseda",
+     "source": "dictionary",
+     "ref": "sskj2: beseda"
+    },
+    {
+     "form": "besedi",
+     "lemma": "beseda",
+     "source": "dictionary",
+     "ref": "sskj2: beseda"
+    },
+    {
+     "form": "besede",
+     "lemma": "beseda",
+     "source": "dictionary",
+     "ref": "sskj2: beseda"
+    },
+    {
+     "form": "besed",
+     "lemma": "beseda",
+     "source": "dictionary",
+     "ref": "sskj2: beseda"
+    }
+   ]
+  },
+  "readTabs.outline": {
+   "text": "Vsebina",
+   "words": [
+    {
+     "form": "Vsebina",
+     "lemma": "vsebina",
+     "source": "dictionary",
+     "ref": "sskj2: vsebina"
+    }
+   ]
+  },
+  "readTabs.keyPhrases": {
+   "text": "Ključne fraze",
+   "words": [
+    {
+     "form": "Ključne",
+     "lemma": "ključen",
+     "source": "dictionary",
+     "ref": "sskj2: ključen"
+    },
+    {
+     "form": "fraze",
+     "lemma": "fraza",
+     "source": "dictionary",
+     "ref": "sskj2: fraza"
+    }
+   ]
+  },
+  "readTabs.dialogue": {
+   "text": "Dialog",
+   "words": [
+    {
+     "form": "Dialog",
+     "lemma": "dialog",
+     "source": "dictionary",
+     "ref": "sskj2: dialog"
+    }
+   ]
+  },
+  "readTabs.drill": {
+   "text": "Vaja",
+   "words": [
+    {
+     "form": "Vaja",
+     "lemma": "vaja",
+     "source": "dictionary",
+     "ref": "sskj2: vaja"
+    }
+   ]
+  },
+  "readTabs.drillN": {
+   "text": "Vaja {n}",
+   "words": [
+    {
+     "form": "Vaja",
+     "lemma": "vaja",
+     "source": "dictionary",
+     "ref": "sskj2: vaja"
+    }
+   ]
+  },
+  "readOutline.keyPhrases": {
+   "text": {
+    "one": "{count} ključna fraza",
+    "two": "{count} ključni frazi",
+    "few": "{count} ključne fraze",
+    "other": "{count} ključnih fraz"
+   },
+   "words": [
+    {
+     "form": "ključna",
+     "lemma": "ključen",
+     "source": "dictionary",
+     "ref": "sskj2: ključen"
+    },
+    {
+     "form": "ključni",
+     "lemma": "ključen",
+     "source": "dictionary",
+     "ref": "sskj2: ključen"
+    },
+    {
+     "form": "ključne",
+     "lemma": "ključen",
+     "source": "dictionary",
+     "ref": "sskj2: ključen"
+    },
+    {
+     "form": "ključnih",
+     "lemma": "ključen",
+     "source": "dictionary",
+     "ref": "sskj2: ključen"
+    },
+    {
+     "form": "fraza",
+     "lemma": "fraza",
+     "source": "dictionary",
+     "ref": "sskj2: fraza"
+    },
+    {
+     "form": "frazi",
+     "lemma": "fraza",
+     "source": "dictionary",
+     "ref": "sskj2: fraza"
+    },
+    {
+     "form": "fraze",
+     "lemma": "fraza",
+     "source": "dictionary",
+     "ref": "sskj2: fraza"
+    },
+    {
+     "form": "fraz",
+     "lemma": "fraza",
+     "source": "dictionary",
+     "ref": "sskj2: fraza"
+    }
+   ]
+  },
+  "readOutline.dialogue": {
+   "text": {
+    "one": "{count} replika",
+    "two": "{count} repliki",
+    "few": "{count} replike",
+    "other": "{count} replik"
+   },
+   "words": [
+    {
+     "form": "replika",
+     "lemma": "replika",
+     "source": "dictionary",
+     "ref": "sskj2: replika"
+    },
+    {
+     "form": "repliki",
+     "lemma": "replika",
+     "source": "dictionary",
+     "ref": "sskj2: replika"
+    },
+    {
+     "form": "replike",
+     "lemma": "replika",
+     "source": "dictionary",
+     "ref": "sskj2: replika"
+    },
+    {
+     "form": "replik",
+     "lemma": "replika",
+     "source": "dictionary",
+     "ref": "sskj2: replika"
+    }
+   ]
+  },
+  "readOutline.drillHead": {
+   "text": {
+    "one": "Vaja {n} · {count} korak",
+    "two": "Vaja {n} · {count} koraka",
+    "few": "Vaja {n} · {count} koraki",
+    "other": "Vaja {n} · {count} korakov"
+   },
+   "words": [
+    {
+     "form": "Vaja",
+     "lemma": "vaja",
+     "source": "dictionary",
+     "ref": "sskj2: vaja"
+    },
+    {
+     "form": "korak",
+     "lemma": "korak",
+     "source": "anki",
+     "ref": "browsing-step"
+    },
+    {
+     "form": "koraka",
+     "lemma": "korak",
+     "source": "dictionary",
+     "ref": "sskj2: korak"
+    },
+    {
+     "form": "koraki",
+     "lemma": "korak",
+     "source": "anki",
+     "ref": "deck-config-learning-steps"
+    },
+    {
+     "form": "korakov",
+     "lemma": "korak",
+     "source": "dictionary",
+     "ref": "sskj2: korak"
+    }
+   ]
+  },
+  "readOutline.ruleDrill": {
+   "text": {
+    "one": "{count} beseda z oblikami",
+    "two": "{count} besedi z oblikami",
+    "few": "{count} besede z oblikami",
+    "other": "{count} besed z oblikami"
+   },
+   "words": [
+    {
+     "form": "beseda",
+     "lemma": "beseda",
+     "source": "dictionary",
+     "ref": "sskj2: beseda"
+    },
+    {
+     "form": "besedi",
+     "lemma": "beseda",
+     "source": "dictionary",
+     "ref": "sskj2: beseda"
+    },
+    {
+     "form": "besede",
+     "lemma": "beseda",
+     "source": "dictionary",
+     "ref": "sskj2: beseda"
+    },
+    {
+     "form": "besed",
+     "lemma": "beseda",
+     "source": "dictionary",
+     "ref": "sskj2: beseda"
+    },
+    {
+     "form": "z",
+     "lemma": "z",
+     "source": "dictionary",
+     "ref": "sskj2: z",
+     "gates": false
+    },
+    {
+     "form": "oblikami",
+     "lemma": "oblika",
+     "source": "dictionary",
+     "ref": "sskj2: oblika"
+    }
+   ]
+  },
+  "readDrill.model": {
+   "text": "Zgled",
+   "words": [
+    {
+     "form": "Zgled",
+     "lemma": "zgled",
+     "source": "dictionary",
+     "ref": "sskj2: zgled"
+    }
+   ]
+  },
+  "transcriptPlaceholder.preparing": {
+   "text": "Pripravljanje stanja besed… medtem je prikazan dialog.",
+   "words": [
+    {
+     "form": "Pripravljanje",
+     "lemma": "pripravljanje",
+     "source": "dictionary",
+     "ref": "sskj2: pripravljanje"
+    },
+    {
+     "form": "stanja",
+     "lemma": "stanje",
+     "source": "dictionary",
+     "ref": "sskj2: stanje"
+    },
+    {
+     "form": "besed",
+     "lemma": "beseda",
+     "source": "dictionary",
+     "ref": "sskj2: beseda"
+    },
+    {
+     "form": "medtem",
+     "lemma": "medtem",
+     "source": "dictionary",
+     "ref": "sskj2: medtem"
+    },
+    {
+     "form": "je",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "prikazan",
+     "lemma": "prikazan",
+     "source": "dictionary",
+     "ref": "sskj2: prikazati"
+    },
+    {
+     "form": "dialog",
+     "lemma": "dialog",
+     "source": "dictionary",
+     "ref": "sskj2: dialog"
+    }
+   ]
+  },
+  "transcriptPlaceholder.keyPhrases": {
+   "text": "Ključne fraze",
+   "words": [
+    {
+     "form": "Ključne",
+     "lemma": "ključen",
+     "source": "dictionary",
+     "ref": "sskj2: ključen"
+    },
+    {
+     "form": "fraze",
+     "lemma": "fraza",
+     "source": "dictionary",
+     "ref": "sskj2: fraza"
+    }
+   ]
+  },
+  "transcriptPlaceholder.dialogue": {
+   "text": "Dialog",
+   "words": [
+    {
+     "form": "Dialog",
+     "lemma": "dialog",
+     "source": "dictionary",
+     "ref": "sskj2: dialog"
+    }
+   ]
+  },
+  "uiPreview.banner": {
+   "text": "Predogled: vse oznake ({language})",
+   "words": [
+    {
+     "form": "Predogled",
+     "lemma": "predogled",
+     "source": "anki",
+     "ref": "actions-preview"
+    },
+    {
+     "form": "vse",
+     "lemma": "ves",
+     "source": "dictionary",
+     "ref": "sskj2: ves"
+    },
+    {
+     "form": "oznake",
+     "lemma": "oznaka",
+     "source": "dictionary",
+     "ref": "sskj2: oznaka"
+    }
+   ]
+  },
+  "languageSelector.activeLanguage": {
+   "text": "Trenutni jezik",
+   "words": [
+    {
+     "form": "Trenutni",
+     "lemma": "trenuten",
+     "source": "anki",
+     "ref": "browsing-current-note-type"
+    },
+    {
+     "form": "jezik",
+     "lemma": "jezik",
+     "source": "mediawiki",
+     "ref": "pagelang-language"
+    }
+   ]
+  },
+  "lessonReader.noTranscript": {
+   "text": "Besedilo ni na voljo.",
+   "words": [
+    {
+     "form": "Besedilo",
+     "lemma": "besedilo",
+     "source": "anki",
+     "ref": "notetypes-text-field"
+    },
+    {
+     "form": "ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "na",
+     "lemma": "na",
+     "source": "dictionary",
+     "ref": "sskj2: na",
+     "gates": false
+    },
+    {
+     "form": "voljo",
+     "lemma": "volja",
+     "source": "dictionary",
+     "ref": "sskj2: volja"
+    }
+   ]
+  },
+  "readingActions.confirmResetWord": {
+   "text": "Beseda bo pozabljena, tudi v Ankiju, in naučena znova od začetka. Želite nadaljevati?",
+   "words": [
+    {
+     "form": "Beseda",
+     "lemma": "beseda",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    },
+    {
+     "form": "bo",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "pozabljena",
+     "lemma": "pozabljen",
+     "source": "dictionary",
+     "ref": "sskj2: pozabiti"
+    },
+    {
+     "form": "tudi",
+     "lemma": "tudi",
+     "source": "dictionary",
+     "ref": "sskj2: tudi"
+    },
+    {
+     "form": "v",
+     "lemma": "v",
+     "source": "dictionary",
+     "ref": "sskj2: v",
+     "gates": false
+    },
+    {
+     "form": "Ankiju",
+     "lemma": "Anki",
+     "source": "name",
+     "gates": false
+    },
+    {
+     "form": "in",
+     "lemma": "in",
+     "source": "dictionary",
+     "ref": "sskj2: in",
+     "gates": false
+    },
+    {
+     "form": "naučena",
+     "lemma": "naučen",
+     "source": "dictionary",
+     "ref": "sskj2: naučen"
+    },
+    {
+     "form": "znova",
+     "lemma": "znova",
+     "source": "dictionary",
+     "ref": "sskj2: znova"
+    },
+    {
+     "form": "od",
+     "lemma": "od",
+     "source": "dictionary",
+     "ref": "sskj2: od",
+     "gates": false
+    },
+    {
+     "form": "začetka",
+     "lemma": "začetek",
+     "source": "dictionary",
+     "ref": "sskj2: začetek"
+    },
+    {
+     "form": "Želite",
+     "lemma": "želeti",
+     "source": "dictionary",
+     "ref": "sskj2: želeti"
+    },
+    {
+     "form": "nadaljevati",
+     "lemma": "nadaljevati",
+     "source": "mediawiki",
+     "ref": "tags-create-warnings-below"
+    }
+   ]
+  },
+  "cards.synced": {
+   "text": "Sinhronizirano s storitvijo AnkiWeb",
+   "words": [
+    {
+     "form": "Sinhronizirano",
+     "lemma": "sinhroniziran",
+     "source": "dictionary",
+     "ref": "sskj2: sinhronizirati"
+    },
+    {
+     "form": "s",
+     "lemma": "z",
+     "source": "dictionary",
+     "ref": "sskj2: z",
+     "gates": false
+    },
+    {
+     "form": "storitvijo",
+     "lemma": "storitev",
+     "source": "dictionary",
+     "ref": "sskj2: storitev"
+    },
+    {
+     "form": "AnkiWeb",
+     "lemma": "AnkiWeb",
+     "source": "name",
+     "gates": false
+    }
+   ]
+  },
+  "cards.pageTitle": {
+   "text": "Kartice",
+   "words": [
+    {
+     "form": "Kartice",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "browsing-cards"
+    }
+   ]
+  },
+  "cards.statTotal": {
+   "text": "skupaj",
+   "words": [
+    {
+     "form": "skupaj",
+     "lemma": "skupaj",
+     "source": "anki",
+     "ref": "statistics-counts-total-cards"
+    }
+   ]
+  },
+  "cards.statNew": {
+   "text": "novih",
+   "words": [
+    {
+     "form": "novih",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    }
+   ]
+  },
+  "cards.statLearning": {
+   "text": "v učenju",
+   "words": [
+    {
+     "form": "v",
+     "lemma": "v",
+     "source": "dictionary",
+     "ref": "sskj2: v",
+     "gates": false
+    },
+    {
+     "form": "učenju",
+     "lemma": "učenje",
+     "source": "dictionary",
+     "ref": "sskj2: učenje"
+    }
+   ]
+  },
+  "cards.statReview": {
+   "text": "v pregledu",
+   "words": [
+    {
+     "form": "v",
+     "lemma": "v",
+     "source": "dictionary",
+     "ref": "sskj2: v",
+     "gates": false
+    },
+    {
+     "form": "pregledu",
+     "lemma": "pregled",
+     "source": "anki",
+     "ref": "browsing-sidebar-card-state-review",
+     "cited": "pregled"
+    }
+   ]
+  },
+  "cards.searchPlaceholder": {
+   "text": "Išči kartice",
+   "words": [
+    {
+     "form": "Išči",
+     "lemma": "iskati",
+     "source": "anki",
+     "ref": "browsing-search-in"
+    },
+    {
+     "form": "kartice",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "browsing-cards"
+    }
+   ]
+  },
+  "cards.allStates": {
+   "text": "Vsa stanja",
+   "words": [
+    {
+     "form": "Vsa",
+     "lemma": "ves",
+     "source": "dictionary",
+     "ref": "sskj2: ves"
+    },
+    {
+     "form": "stanja",
+     "lemma": "stanje",
+     "source": "dictionary",
+     "ref": "sskj2: stanje"
+    }
+   ]
+  },
+  "cards.stateNew": {
+   "text": "nova",
+   "words": [
+    {
+     "form": "nova",
+     "lemma": "nov",
+     "source": "anki",
+     "ref": "browsing-new"
+    }
+   ]
+  },
+  "cards.stateLearning": {
+   "text": "učenje",
+   "words": [
+    {
+     "form": "učenje",
+     "lemma": "učenje",
+     "source": "anki",
+     "ref": "scheduling-learning"
+    }
+   ]
+  },
+  "cards.stateReview": {
+   "text": "pregled",
+   "words": [
+    {
+     "form": "pregled",
+     "lemma": "pregled",
+     "source": "anki",
+     "ref": "browsing-sidebar-card-state-review"
+    }
+   ]
+  },
+  "cards.stateRelearning": {
+   "text": "ponovno učenje",
+   "words": [
+    {
+     "form": "ponovno",
+     "lemma": "ponoven",
+     "source": "anki",
+     "ref": "card-stats-review-log-type-relearn"
+    },
+    {
+     "form": "učenje",
+     "lemma": "učenje",
+     "source": "anki",
+     "ref": "card-stats-review-log-type-relearn"
+    }
+   ]
+  },
+  "cards.stateSuspended": {
+   "text": "suspendirana",
+   "words": [
+    {
+     "form": "suspendirana",
+     "lemma": "suspendiran",
+     "source": "dictionary",
+     "ref": "sskj2: suspendirati"
+    }
+   ]
+  },
+  "cards.stateKnown": {
+   "text": "znana",
+   "words": [
+    {
+     "form": "znana",
+     "lemma": "znan",
+     "source": "dictionary",
+     "ref": "sskj2: znan"
+    }
+   ]
+  },
+  "cards.deleteSelected": {
+   "text": "Izbriši izbrane ({count})",
+   "words": [
+    {
+     "form": "Izbriši",
+     "lemma": "izbrisati",
+     "source": "anki",
+     "ref": "actions-delete"
+    },
+    {
+     "form": "izbrane",
+     "lemma": "izbran",
+     "source": "dictionary",
+     "ref": "sskj2: izbrati"
+    }
+   ]
+  },
+  "cards.refresh": {
+   "text": "Osveži",
+   "words": [
+    {
+     "form": "Osveži",
+     "lemma": "osvežiti",
+     "source": "mediawiki",
+     "ref": "upload-refresh"
+    }
+   ]
+  },
+  "cards.colText": {
+   "text": "besedilo",
+   "words": [
+    {
+     "form": "besedilo",
+     "lemma": "besedilo",
+     "source": "anki",
+     "ref": "notetypes-text-field"
+    }
+   ]
+  },
+  "cards.colTranslation": {
+   "text": "prevod",
+   "words": [
+    {
+     "form": "prevod",
+     "lemma": "prevod",
+     "source": "dictionary",
+     "ref": "sskj2: prevod"
+    }
+   ]
+  },
+  "cards.colState": {
+   "text": "stanje",
+   "words": [
+    {
+     "form": "stanje",
+     "lemma": "stanje",
+     "source": "dictionary",
+     "ref": "sskj2: stanje"
+    }
+   ]
+  },
+  "cards.colDue": {
+   "text": "zapade",
+   "words": [
+    {
+     "form": "zapade",
+     "lemma": "zapasti",
+     "source": "anki",
+     "ref": "browsing-sidebar-due-today"
+    }
+   ]
+  },
+  "cards.colReps": {
+   "text": "pregledi",
+   "words": [
+    {
+     "form": "pregledi",
+     "lemma": "pregled",
+     "source": "anki",
+     "ref": "card-stats-review-count"
+    }
+   ]
+  },
+  "cards.colActions": {
+   "text": "dejanja",
+   "words": [
+    {
+     "form": "dejanja",
+     "lemma": "dejanje",
+     "source": "mediawiki",
+     "ref": "actions"
+    }
+   ]
+  },
+  "cards.loading": {
+   "text": "Nalaganje…",
+   "words": [
+    {
+     "form": "Nalaganje",
+     "lemma": "nalaganje",
+     "source": "mediawiki",
+     "ref": "search-loader"
+    }
+   ]
+  },
+  "cards.noItemsFound": {
+   "text": "Ni zadetkov.",
+   "words": [
+    {
+     "form": "Ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "zadetkov",
+     "lemma": "zadetek",
+     "source": "dictionary",
+     "ref": "sskj2: zadetek"
+    }
+   ]
+  },
+  "cards.save": {
+   "text": "Shrani",
+   "words": [
+    {
+     "form": "Shrani",
+     "lemma": "shraniti",
+     "source": "anki",
+     "ref": "actions-save"
+    }
+   ]
+  },
+  "cards.cancel": {
+   "text": "Prekliči",
+   "words": [
+    {
+     "form": "Prekliči",
+     "lemma": "preklicati",
+     "source": "anki",
+     "ref": "actions-cancel"
+    }
+   ]
+  },
+  "cards.changeImageTitle": {
+   "text": "Zamenjaj sliko",
+   "words": [
+    {
+     "form": "Zamenjaj",
+     "lemma": "zamenjati",
+     "source": "dictionary",
+     "ref": "sskj2: zamenjati"
+    },
+    {
+     "form": "sliko",
+     "lemma": "slika",
+     "source": "anki",
+     "ref": "editing-double-click-image"
+    }
+   ]
+  },
+  "cards.addImage": {
+   "text": "Dodaj sliko",
+   "words": [
+    {
+     "form": "Dodaj",
+     "lemma": "dodati",
+     "source": "anki",
+     "ref": "actions-add"
+    },
+    {
+     "form": "sliko",
+     "lemma": "slika",
+     "source": "anki",
+     "ref": "editing-double-click-image"
+    }
+   ]
+  },
+  "cards.changeImage": {
+   "text": "Zamenjaj sliko…",
+   "words": [
+    {
+     "form": "Zamenjaj",
+     "lemma": "zamenjati",
+     "source": "dictionary",
+     "ref": "sskj2: zamenjati"
+    },
+    {
+     "form": "sliko",
+     "lemma": "slika",
+     "source": "anki",
+     "ref": "editing-double-click-image"
+    }
+   ]
+  },
+  "cards.clozeSentence": {
+   "text": "Stavek z vrzeljo…",
+   "words": [
+    {
+     "form": "Stavek",
+     "lemma": "stavek",
+     "source": "dictionary",
+     "ref": "sskj2: stavek"
+    },
+    {
+     "form": "z",
+     "lemma": "z",
+     "source": "dictionary",
+     "ref": "sskj2: z",
+     "gates": false
+    },
+    {
+     "form": "vrzeljo",
+     "lemma": "vrzel",
+     "source": "dictionary",
+     "ref": "sskj2: vrzel"
+    }
+   ]
+  },
+  "cards.edit": {
+   "text": "Uredi",
+   "words": [
+    {
+     "form": "Uredi",
+     "lemma": "urediti",
+     "source": "anki",
+     "ref": "studying-edit"
+    }
+   ]
+  },
+  "cards.reset": {
+   "text": "Ponastavi",
+   "words": [
+    {
+     "form": "Ponastavi",
+     "lemma": "ponastaviti",
+     "source": "anki",
+     "ref": "scheduling-reset-counts"
+    }
+   ]
+  },
+  "cards.unsuspend": {
+   "text": "Odstrani iz suspendiranih",
+   "words": [
+    {
+     "form": "Odstrani",
+     "lemma": "odstraniti",
+     "source": "anki",
+     "ref": "actions-unbury-unsuspend"
+    },
+    {
+     "form": "iz",
+     "lemma": "iz",
+     "source": "anki",
+     "ref": "actions-unbury-unsuspend",
+     "gates": false
+    },
+    {
+     "form": "suspendiranih",
+     "lemma": "suspendiran",
+     "source": "anki",
+     "ref": "actions-unbury-unsuspend"
+    }
+   ]
+  },
+  "cards.suspend": {
+   "text": "Odloži",
+   "words": [
+    {
+     "form": "Odloži",
+     "lemma": "odložiti",
+     "source": "anki",
+     "ref": "studying-suspend"
+    }
+   ]
+  },
+  "cards.delete": {
+   "text": "Izbriši",
+   "words": [
+    {
+     "form": "Izbriši",
+     "lemma": "izbrisati",
+     "source": "anki",
+     "ref": "actions-delete"
+    }
+   ]
+  },
+  "cards.prev": {
+   "text": "prejšnja",
+   "words": [
+    {
+     "form": "prejšnja",
+     "lemma": "prejšnji",
+     "source": "anki",
+     "ref": "card-stats-previous-card"
+    }
+   ]
+  },
+  "cards.pageLabel": {
+   "text": "stran",
+   "words": [
+    {
+     "form": "stran",
+     "lemma": "stran",
+     "source": "mediawiki",
+     "ref": "mypage"
+    }
+   ]
+  },
+  "cards.next": {
+   "text": "naslednja",
+   "words": [
+    {
+     "form": "naslednja",
+     "lemma": "naslednji",
+     "source": "mediawiki",
+     "ref": "next-page"
+    }
+   ]
+  },
+  "cards.confirmDeleteItem": {
+   "text": "Želite izbrisati to kartico?",
+   "words": [
+    {
+     "form": "Želite",
+     "lemma": "želeti",
+     "source": "dictionary",
+     "ref": "sskj2: želeti"
+    },
+    {
+     "form": "izbrisati",
+     "lemma": "izbrisati",
+     "source": "mediawiki",
+     "ref": "filedelete-maintenance-title"
+    },
+    {
+     "form": "to",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "kartico",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "studying-bury-card"
+    }
+   ]
+  },
+  "cards.confirmResetItem": {
+   "text": "Kartica bo pozabljena, tudi v Ankiju, in naučena znova od začetka. Želite nadaljevati?",
+   "words": [
+    {
+     "form": "Kartica",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "browsing-card"
+    },
+    {
+     "form": "bo",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "pozabljena",
+     "lemma": "pozabljen",
+     "source": "dictionary",
+     "ref": "sskj2: pozabiti"
+    },
+    {
+     "form": "tudi",
+     "lemma": "tudi",
+     "source": "dictionary",
+     "ref": "sskj2: tudi"
+    },
+    {
+     "form": "v",
+     "lemma": "v",
+     "source": "dictionary",
+     "ref": "sskj2: v",
+     "gates": false
+    },
+    {
+     "form": "Ankiju",
+     "lemma": "Anki",
+     "source": "name",
+     "gates": false
+    },
+    {
+     "form": "in",
+     "lemma": "in",
+     "source": "dictionary",
+     "ref": "sskj2: in",
+     "gates": false
+    },
+    {
+     "form": "naučena",
+     "lemma": "naučen",
+     "source": "dictionary",
+     "ref": "sskj2: naučen"
+    },
+    {
+     "form": "znova",
+     "lemma": "znova",
+     "source": "dictionary",
+     "ref": "sskj2: znova"
+    },
+    {
+     "form": "od",
+     "lemma": "od",
+     "source": "dictionary",
+     "ref": "sskj2: od",
+     "gates": false
+    },
+    {
+     "form": "začetka",
+     "lemma": "začetek",
+     "source": "dictionary",
+     "ref": "sskj2: začetek"
+    },
+    {
+     "form": "Želite",
+     "lemma": "želeti",
+     "source": "dictionary",
+     "ref": "sskj2: želeti"
+    },
+    {
+     "form": "nadaljevati",
+     "lemma": "nadaljevati",
+     "source": "mediawiki",
+     "ref": "tags-create-warnings-below"
+    }
+   ]
+  },
+  "cards.confirmBulkDelete": {
+   "text": "Želite izbrisati izbrane kartice ({count})?",
+   "words": [
+    {
+     "form": "Želite",
+     "lemma": "želeti",
+     "source": "dictionary",
+     "ref": "sskj2: želeti"
+    },
+    {
+     "form": "izbrisati",
+     "lemma": "izbrisati",
+     "source": "mediawiki",
+     "ref": "filedelete-maintenance-title"
+    },
+    {
+     "form": "izbrane",
+     "lemma": "izbran",
+     "source": "dictionary",
+     "ref": "sskj2: izbrati"
+    },
+    {
+     "form": "kartice",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "browsing-cards"
+    }
+   ]
+  },
+  "settings.heading": {
+   "text": "Nastavitve",
+   "words": [
+    {
+     "form": "Nastavitve",
+     "lemma": "nastavitev",
+     "source": "anki",
+     "ref": "preferences-some-settings-will-take-effect-after"
+    }
+   ]
+  },
+  "settings.appearance": {
+   "text": "Videz",
+   "words": [
+    {
+     "form": "Videz",
+     "lemma": "videz",
+     "source": "dictionary",
+     "ref": "sskj2: videz"
+    }
+   ]
+  },
+  "settings.appearanceDesc": {
+   "text": "Izberite temo ali sledite nastavitvi naprave.",
+   "words": [
+    {
+     "form": "Izberite",
+     "lemma": "izbrati",
+     "source": "anki",
+     "ref": "custom-study-choose-tags"
+    },
+    {
+     "form": "temo",
+     "lemma": "tema",
+     "source": "dictionary",
+     "ref": "sskj2: tema"
+    },
+    {
+     "form": "ali",
+     "lemma": "ali",
+     "source": "dictionary",
+     "ref": "sskj2: ali",
+     "gates": false
+    },
+    {
+     "form": "sledite",
+     "lemma": "slediti",
+     "source": "dictionary",
+     "ref": "sskj2: slediti"
+    },
+    {
+     "form": "nastavitvi",
+     "lemma": "nastavitev",
+     "source": "dictionary",
+     "ref": "sskj2: nastavitev"
+    },
+    {
+     "form": "naprave",
+     "lemma": "naprava",
+     "source": "mediawiki",
+     "ref": "upload_source_file"
+    }
+   ]
+  },
+  "settings.themeSystem": {
+   "text": "Sistemska",
+   "words": [
+    {
+     "form": "Sistemska",
+     "lemma": "sistemski",
+     "source": "dictionary",
+     "ref": "sskj2: sistemski"
+    }
+   ]
+  },
+  "settings.themeLight": {
+   "text": "Svetla",
+   "words": [
+    {
+     "form": "Svetla",
+     "lemma": "svetel",
+     "source": "anki",
+     "ref": "preferences-theme-light"
+    }
+   ]
+  },
+  "settings.themeDark": {
+   "text": "Temna",
+   "words": [
+    {
+     "form": "Temna",
+     "lemma": "temen",
+     "source": "anki",
+     "ref": "preferences-theme-dark"
+    }
+   ]
+  },
+  "settings.downloads": {
+   "text": "Prenosi",
+   "words": [
+    {
+     "form": "Prenosi",
+     "lemma": "prenos",
+     "source": "dictionary",
+     "ref": "sskj2: prenos"
+    }
+   ]
+  },
+  "settings.downloadsDesc": {
+   "text": "Lekcije se prenesejo prek brezžičnega omrežja, zato jih lahko brezplačno predvajate brez povezave.",
+   "words": [
+    {
+     "form": "Lekcije",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    },
+    {
+     "form": "se",
+     "lemma": "se",
+     "source": "dictionary",
+     "ref": "sskj2: se"
+    },
+    {
+     "form": "prenesejo",
+     "lemma": "prenesti",
+     "source": "dictionary",
+     "ref": "sskj2: prenesti"
+    },
+    {
+     "form": "prek",
+     "lemma": "prek",
+     "source": "dictionary",
+     "ref": "sskj2: prek",
+     "gates": false
+    },
+    {
+     "form": "brezžičnega",
+     "lemma": "brezžičen",
+     "source": "dictionary",
+     "ref": "sskj2: brezžičen"
+    },
+    {
+     "form": "omrežja",
+     "lemma": "omrežje",
+     "source": "dictionary",
+     "ref": "sskj2: omrežje"
+    },
+    {
+     "form": "zato",
+     "lemma": "zato",
+     "source": "dictionary",
+     "ref": "sskj2: zato"
+    },
+    {
+     "form": "jih",
+     "lemma": "on",
+     "source": "dictionary",
+     "ref": "sskj2: on"
+    },
+    {
+     "form": "lahko",
+     "lemma": "lahko",
+     "source": "dictionary",
+     "ref": "sskj2: lahek"
+    },
+    {
+     "form": "brezplačno",
+     "lemma": "brezplačno",
+     "source": "dictionary",
+     "ref": "sskj2: brezplačen"
+    },
+    {
+     "form": "predvajate",
+     "lemma": "predvajati",
+     "source": "dictionary",
+     "ref": "sskj2: predvajati"
+    },
+    {
+     "form": "brez",
+     "lemma": "brez",
+     "source": "dictionary",
+     "ref": "sskj2: brez",
+     "gates": false
+    },
+    {
+     "form": "povezave",
+     "lemma": "povezava",
+     "source": "dictionary",
+     "ref": "sskj2: povezava"
+    }
+   ]
+  },
+  "settings.autoDownload": {
+   "text": "Samodejni prenos prek brezžičnega omrežja: ",
+   "words": [
+    {
+     "form": "Samodejni",
+     "lemma": "samodejen",
+     "source": "dictionary",
+     "ref": "sskj2: samodejen"
+    },
+    {
+     "form": "prenos",
+     "lemma": "prenos",
+     "source": "dictionary",
+     "ref": "sskj2: prenos"
+    },
+    {
+     "form": "prek",
+     "lemma": "prek",
+     "source": "dictionary",
+     "ref": "sskj2: prek",
+     "gates": false
+    },
+    {
+     "form": "brezžičnega",
+     "lemma": "brezžičen",
+     "source": "dictionary",
+     "ref": "sskj2: brezžičen"
+    },
+    {
+     "form": "omrežja",
+     "lemma": "omrežje",
+     "source": "dictionary",
+     "ref": "sskj2: omrežje"
+    }
+   ]
+  },
+  "settings.on": {
+   "text": "Vklopljen",
+   "words": [
+    {
+     "form": "Vklopljen",
+     "lemma": "vklopljen",
+     "source": "dictionary",
+     "ref": "sskj2: vklopiti"
+    }
+   ]
+  },
+  "settings.off": {
+   "text": "Izklopljen",
+   "words": [
+    {
+     "form": "Izklopljen",
+     "lemma": "izklopljen",
+     "source": "dictionary",
+     "ref": "sskj2: izklopiti"
+    }
+   ]
+  },
+  "settings.account": {
+   "text": "Račun",
+   "words": [
+    {
+     "form": "Račun",
+     "lemma": "račun",
+     "source": "mediawiki",
+     "ref": "createacct-another-submit"
+    }
+   ]
+  },
+  "settings.signedInAs": {
+   "text": "Prijavljeni ste kot {email}.",
+   "words": [
+    {
+     "form": "Prijavljeni",
+     "lemma": "prijavljen",
+     "source": "dictionary",
+     "ref": "sskj2: prijaviti"
+    },
+    {
+     "form": "ste",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "kot",
+     "lemma": "kot",
+     "source": "dictionary",
+     "ref": "sskj2: kot",
+     "gates": false
+    }
+   ]
+  },
+  "settings.signOut": {
+   "text": "Odjava",
+   "words": [
+    {
+     "form": "Odjava",
+     "lemma": "odjava",
+     "source": "mediawiki",
+     "ref": "logout"
+    }
+   ]
+  },
+  "settings.mediaTraceHeading": {
+   "text": "Dnevnik gumbov za predvajanje",
+   "words": [
+    {
+     "form": "Dnevnik",
+     "lemma": "dnevnik",
+     "source": "anki",
+     "ref": "sync-media-log-button"
+    },
+    {
+     "form": "gumbov",
+     "lemma": "gumb",
+     "source": "anki",
+     "ref": "statistics-answer-buttons-button-number",
+     "cited": "gumb"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "predvajanje",
+     "lemma": "predvajanje",
+     "source": "dictionary",
+     "ref": "sskj2: predvajanje"
+    }
+   ]
+  },
+  "settings.mediaTraceCount": {
+   "text": {
+    "one": "{count} zabeležen zapis.",
+    "two": "{count} zabeležena zapisa.",
+    "few": "{count} zabeleženi zapisi.",
+    "other": "{count} zabeleženih zapisov."
+   },
+   "words": [
+    {
+     "form": "zabeležen",
+     "lemma": "zabeležen",
+     "source": "dictionary",
+     "ref": "sskj2: zabeležiti"
+    },
+    {
+     "form": "zabeležena",
+     "lemma": "zabeležen",
+     "source": "dictionary",
+     "ref": "sskj2: zabeležiti"
+    },
+    {
+     "form": "zabeleženi",
+     "lemma": "zabeležen",
+     "source": "dictionary",
+     "ref": "sskj2: zabeležiti"
+    },
+    {
+     "form": "zabeleženih",
+     "lemma": "zabeležen",
+     "source": "dictionary",
+     "ref": "sskj2: zabeležiti"
+    },
+    {
+     "form": "zapis",
+     "lemma": "zapis",
+     "source": "dictionary",
+     "ref": "sskj2: zapis"
+    },
+    {
+     "form": "zapisa",
+     "lemma": "zapis",
+     "source": "dictionary",
+     "ref": "sskj2: zapis"
+    },
+    {
+     "form": "zapisi",
+     "lemma": "zapis",
+     "source": "dictionary",
+     "ref": "sskj2: zapis"
+    },
+    {
+     "form": "zapisov",
+     "lemma": "zapis",
+     "source": "dictionary",
+     "ref": "sskj2: zapis"
+    }
+   ]
+  },
+  "settings.mediaTraceCopy": {
+   "text": "Kopiraj",
+   "words": [
+    {
+     "form": "Kopiraj",
+     "lemma": "kopirati",
+     "source": "anki",
+     "ref": "actions-copy"
+    }
+   ]
+  },
+  "settings.mediaTraceClear": {
+   "text": "Počisti",
+   "words": [
+    {
+     "form": "Počisti",
+     "lemma": "počistiti",
+     "source": "anki",
+     "ref": "browsing-clear-unused-tags"
+    }
+   ]
+  },
+  "settings.mediaTraceTurnOff": {
+   "text": "Izklopi",
+   "words": [
+    {
+     "form": "Izklopi",
+     "lemma": "izklopiti",
+     "source": "dictionary",
+     "ref": "sskj2: izklopiti"
+    }
+   ]
+  },
+  "home.taglineNamed": {
+   "text": "{name} z umetno inteligenco, po meri tega, kar znate.",
+   "words": [
+    {
+     "form": "z",
+     "lemma": "z",
+     "source": "dictionary",
+     "ref": "sskj2: z",
+     "gates": false
+    },
+    {
+     "form": "umetno",
+     "lemma": "umeten",
+     "source": "dictionary",
+     "ref": "sskj2: umeten"
+    },
+    {
+     "form": "inteligenco",
+     "lemma": "inteligenca",
+     "source": "dictionary",
+     "ref": "sskj2: inteligenca"
+    },
+    {
+     "form": "po",
+     "lemma": "po",
+     "source": "dictionary",
+     "ref": "sskj2: po",
+     "gates": false
+    },
+    {
+     "form": "meri",
+     "lemma": "mera",
+     "source": "dictionary",
+     "ref": "sskj2: mera"
+    },
+    {
+     "form": "tega",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "kar",
+     "lemma": "kar",
+     "source": "dictionary",
+     "ref": "sskj2: kar"
+    },
+    {
+     "form": "znate",
+     "lemma": "znati",
+     "source": "dictionary",
+     "ref": "sskj2: znati"
+    }
+   ]
+  },
+  "home.taglineGeneric": {
+   "text": "Učenje jezikov z umetno inteligenco, po meri tega, kar znate.",
+   "words": [
+    {
+     "form": "Učenje",
+     "lemma": "učenje",
+     "source": "dictionary",
+     "ref": "sskj2: učenje"
+    },
+    {
+     "form": "jezikov",
+     "lemma": "jezik",
+     "source": "dictionary",
+     "ref": "sskj2: jezik"
+    },
+    {
+     "form": "z",
+     "lemma": "z",
+     "source": "dictionary",
+     "ref": "sskj2: z",
+     "gates": false
+    },
+    {
+     "form": "umetno",
+     "lemma": "umeten",
+     "source": "dictionary",
+     "ref": "sskj2: umeten"
+    },
+    {
+     "form": "inteligenco",
+     "lemma": "inteligenca",
+     "source": "dictionary",
+     "ref": "sskj2: inteligenca"
+    },
+    {
+     "form": "po",
+     "lemma": "po",
+     "source": "dictionary",
+     "ref": "sskj2: po",
+     "gates": false
+    },
+    {
+     "form": "meri",
+     "lemma": "mera",
+     "source": "dictionary",
+     "ref": "sskj2: mera"
+    },
+    {
+     "form": "tega",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "kar",
+     "lemma": "kar",
+     "source": "dictionary",
+     "ref": "sskj2: kar"
+    },
+    {
+     "form": "znate",
+     "lemma": "znati",
+     "source": "dictionary",
+     "ref": "sskj2: znati"
+    }
+   ]
+  },
+  "home.pageTitle": {
+   "text": "Lekcije",
+   "words": [
+    {
+     "form": "Lekcije",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    }
+   ]
+  },
+  "home.cancel": {
+   "text": "Prekliči",
+   "words": [
+    {
+     "form": "Prekliči",
+     "lemma": "preklicati",
+     "source": "anki",
+     "ref": "actions-cancel"
+    }
+   ]
+  },
+  "home.newCurriculum": {
+   "text": "+ Nov učni načrt",
+   "words": [
+    {
+     "form": "Nov",
+     "lemma": "nov",
+     "source": "anki",
+     "ref": "change-notetype-new"
+    },
+    {
+     "form": "učni",
+     "lemma": "učen",
+     "source": "dictionary",
+     "ref": "sskj2: učen"
+    },
+    {
+     "form": "načrt",
+     "lemma": "načrt",
+     "source": "dictionary",
+     "ref": "sskj2: načrt"
+    }
+   ]
+  },
+  "home.planHeading": {
+   "text": "Sestavi učni načrt",
+   "words": [
+    {
+     "form": "Sestavi",
+     "lemma": "sestaviti",
+     "source": "dictionary",
+     "ref": "sskj2: sestaviti"
+    },
+    {
+     "form": "učni",
+     "lemma": "učen",
+     "source": "dictionary",
+     "ref": "sskj2: učen"
+    },
+    {
+     "form": "načrt",
+     "lemma": "načrt",
+     "source": "dictionary",
+     "ref": "sskj2: načrt"
+    }
+   ]
+  },
+  "home.topicLabel": {
+   "text": "Tema",
+   "words": [
+    {
+     "form": "Tema",
+     "lemma": "tema",
+     "source": "dictionary",
+     "ref": "sskj2: tema"
+    }
+   ]
+  },
+  "home.topicPlaceholder": {
+   "text": "na primer naročanje kave v kavarni",
+   "words": [
+    {
+     "form": "na",
+     "lemma": "na",
+     "source": "dictionary",
+     "ref": "sskj2: na",
+     "gates": false
+    },
+    {
+     "form": "primer",
+     "lemma": "primer",
+     "source": "mediawiki",
+     "ref": "block-reason-help"
+    },
+    {
+     "form": "naročanje",
+     "lemma": "naročanje",
+     "source": "dictionary",
+     "ref": "sskj2: naročanje"
+    },
+    {
+     "form": "kave",
+     "lemma": "kava",
+     "source": "dictionary",
+     "ref": "sskj2: kava"
+    },
+    {
+     "form": "v",
+     "lemma": "v",
+     "source": "dictionary",
+     "ref": "sskj2: v",
+     "gates": false
+    },
+    {
+     "form": "kavarni",
+     "lemma": "kavarna",
+     "source": "dictionary",
+     "ref": "sskj2: kavarna"
+    }
+   ]
+  },
+  "home.cefrLabel": {
+   "text": "Raven (CEFR)",
+   "words": [
+    {
+     "form": "Raven",
+     "lemma": "raven",
+     "source": "mediawiki",
+     "ref": "restriction-level-all"
+    },
+    {
+     "form": "CEFR",
+     "lemma": "CEFR",
+     "source": "name",
+     "gates": false
+    }
+   ]
+  },
+  "home.starting": {
+   "text": "Zagon…",
+   "words": [
+    {
+     "form": "Zagon",
+     "lemma": "zagon",
+     "source": "dictionary",
+     "ref": "sskj2: zagon"
+    }
+   ]
+  },
+  "home.startPlanning": {
+   "text": "Začni načrtovanje",
+   "words": [
+    {
+     "form": "Začni",
+     "lemma": "začeti",
+     "source": "mediawiki",
+     "ref": "view-missing-pages"
+    },
+    {
+     "form": "načrtovanje",
+     "lemma": "načrtovanje",
+     "source": "dictionary",
+     "ref": "sskj2: načrtovanje"
+    }
+   ]
+  },
+  "home.loading": {
+   "text": "Nalaganje…",
+   "words": [
+    {
+     "form": "Nalaganje",
+     "lemma": "nalaganje",
+     "source": "mediawiki",
+     "ref": "search-loader"
+    }
+   ]
+  },
+  "home.noCurricula": {
+   "text": "Učnih načrtov še ni.",
+   "words": [
+    {
+     "form": "Učnih",
+     "lemma": "učen",
+     "source": "dictionary",
+     "ref": "sskj2: učen"
+    },
+    {
+     "form": "načrtov",
+     "lemma": "načrt",
+     "source": "dictionary",
+     "ref": "sskj2: načrt"
+    },
+    {
+     "form": "še",
+     "lemma": "še",
+     "source": "dictionary",
+     "ref": "sskj2: še",
+     "gates": false
+    },
+    {
+     "form": "ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    }
+   ]
+  },
+  "home.noCurriculaHint": {
+   "text": "Prvega ustvarite z gumbom »+ Nov učni načrt« zgoraj.",
+   "words": [
+    {
+     "form": "Prvega",
+     "lemma": "prvi",
+     "source": "dictionary",
+     "ref": "sskj2: prvi"
+    },
+    {
+     "form": "ustvarite",
+     "lemma": "ustvariti",
+     "source": "mediawiki",
+     "ref": "tooltip-ca-create"
+    },
+    {
+     "form": "z",
+     "lemma": "z",
+     "source": "dictionary",
+     "ref": "sskj2: z",
+     "gates": false
+    },
+    {
+     "form": "gumbom",
+     "lemma": "gumb",
+     "source": "anki",
+     "ref": "statistics-answer-buttons-button-number",
+     "cited": "gumb"
+    },
+    {
+     "form": "Nov",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "učni",
+     "lemma": "učen",
+     "source": "dictionary",
+     "ref": "sskj2: učen"
+    },
+    {
+     "form": "načrt",
+     "lemma": "načrt",
+     "source": "dictionary",
+     "ref": "sskj2: načrt"
+    },
+    {
+     "form": "zgoraj",
+     "lemma": "zgoraj",
+     "source": "dictionary",
+     "ref": "sskj2: zgoraj"
+    }
+   ]
+  },
+  "home.daysListened": {
+   "text": "Poslušanih dni: {listened} od {total}",
+   "words": [
+    {
+     "form": "Poslušanih",
+     "lemma": "poslušan",
+     "source": "dictionary",
+     "ref": "sskj2: poslušati"
+    },
+    {
+     "form": "dni",
+     "lemma": "dan",
+     "source": "dictionary",
+     "ref": "sskj2: dan"
+    },
+    {
+     "form": "od",
+     "lemma": "od",
+     "source": "dictionary",
+     "ref": "sskj2: od",
+     "gates": false
+    }
+   ]
+  },
+  "home.listensFailed": {
+   "text": "Napredka pri poslušanju ni bilo mogoče naložiti.",
+   "words": [
+    {
+     "form": "Napredka",
+     "lemma": "napredek",
+     "source": "mediawiki",
+     "ref": "upload-progressbar-label",
+     "cited": "napredek"
+    },
+    {
+     "form": "pri",
+     "lemma": "pri",
+     "source": "dictionary",
+     "ref": "sskj2: pri",
+     "gates": false
+    },
+    {
+     "form": "poslušanju",
+     "lemma": "poslušanje",
+     "source": "dictionary",
+     "ref": "sskj2: poslušanje"
+    },
+    {
+     "form": "ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "bilo",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "mogoče",
+     "lemma": "mogoč",
+     "source": "dictionary",
+     "ref": "sskj2: mogoč"
+    },
+    {
+     "form": "naložiti",
+     "lemma": "naložiti",
+     "source": "dictionary",
+     "ref": "sskj2: naložiti"
+    }
+   ]
+  },
+  "home.allListened": {
+   "text": "Poslušani vsi dnevi ({count}) ✓",
+   "words": [
+    {
+     "form": "Poslušani",
+     "lemma": "poslušan",
+     "source": "dictionary",
+     "ref": "sskj2: poslušati"
+    },
+    {
+     "form": "vsi",
+     "lemma": "ves",
+     "source": "dictionary",
+     "ref": "sskj2: ves"
+    },
+    {
+     "form": "dnevi",
+     "lemma": "dan",
+     "source": "dictionary",
+     "ref": "sskj2: dan"
+    }
+   ]
+  },
+  "home.upNext": {
+   "text": "Na vrsti",
+   "words": [
+    {
+     "form": "Na",
+     "lemma": "na",
+     "source": "dictionary",
+     "ref": "sskj2: na",
+     "gates": false
+    },
+    {
+     "form": "vrsti",
+     "lemma": "vrsta",
+     "source": "dictionary",
+     "ref": "sskj2: vrsta"
+    }
+   ]
+  },
+  "home.listened": {
+   "text": "Poslušano ✓",
+   "words": [
+    {
+     "form": "Poslušano",
+     "lemma": "poslušan",
+     "source": "dictionary",
+     "ref": "sskj2: poslušati"
+    }
+   ]
+  },
+  "home.dayN": {
+   "text": "Dan {position}",
+   "words": [
+    {
+     "form": "Dan",
+     "lemma": "dan",
+     "source": "anki",
+     "ref": "scheduling-new-cardsday"
+    }
+   ]
+  },
+  "home.allLessons": {
+   "text": "Vse lekcije",
+   "words": [
+    {
+     "form": "Vse",
+     "lemma": "ves",
+     "source": "dictionary",
+     "ref": "sskj2: ves"
+    },
+    {
+     "form": "lekcije",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    }
+   ]
+  },
+  "home.otherCurricula": {
+   "text": "Drugi učni načrti",
+   "words": [
+    {
+     "form": "Drugi",
+     "lemma": "drug",
+     "source": "dictionary",
+     "ref": "sskj2: drug"
+    },
+    {
+     "form": "učni",
+     "lemma": "učen",
+     "source": "dictionary",
+     "ref": "sskj2: učen"
+    },
+    {
+     "form": "načrti",
+     "lemma": "načrt",
+     "source": "dictionary",
+     "ref": "sskj2: načrt"
+    }
+   ]
+  },
+  "home.reviewSessions": {
+   "text": "Lekcije za ponavljanje",
+   "words": [
+    {
+     "form": "Lekcije",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "ponavljanje",
+     "lemma": "ponavljanje",
+     "source": "dictionary",
+     "ref": "sskj2: ponavljanje"
+    }
+   ]
+  },
+  "home.working": {
+   "text": "Obdelava…",
+   "words": [
+    {
+     "form": "Obdelava",
+     "lemma": "obdelava",
+     "source": "dictionary",
+     "ref": "sskj2: obdelava"
+    }
+   ]
+  },
+  "home.newReviewSession": {
+   "text": "+ Nova lekcija za ponavljanje",
+   "words": [
+    {
+     "form": "Nova",
+     "lemma": "nov",
+     "source": "anki",
+     "ref": "browsing-new"
+    },
+    {
+     "form": "lekcija",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "ponavljanje",
+     "lemma": "ponavljanje",
+     "source": "dictionary",
+     "ref": "sskj2: ponavljanje"
+    }
+   ]
+  },
+  "home.writeByHand": {
+   "text": "Ali pa napišite svojo",
+   "words": [
+    {
+     "form": "Ali",
+     "lemma": "ali",
+     "source": "dictionary",
+     "ref": "sskj2: ali",
+     "gates": false
+    },
+    {
+     "form": "pa",
+     "lemma": "pa",
+     "source": "dictionary",
+     "ref": "sskj2: pa",
+     "gates": false
+    },
+    {
+     "form": "napišite",
+     "lemma": "napisati",
+     "source": "dictionary",
+     "ref": "sskj2: napisati"
+    },
+    {
+     "form": "svojo",
+     "lemma": "svoj",
+     "source": "dictionary",
+     "ref": "sskj2: svoj"
+    }
+   ]
+  },
+  "home.copyPromptFirst": {
+   "text": "V tem brskalniku ni shranjenih besed za ponavljanje v tem jeziku. Znova kopirajte poziv, nato uvozite svojo zgodbo.",
+   "words": [
+    {
+     "form": "V",
+     "lemma": "v",
+     "source": "dictionary",
+     "ref": "sskj2: v",
+     "gates": false
+    },
+    {
+     "form": "tem",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "brskalniku",
+     "lemma": "brskalnik",
+     "source": "dictionary",
+     "ref": "sskj2: brskalnik"
+    },
+    {
+     "form": "ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "shranjenih",
+     "lemma": "shranjen",
+     "source": "dictionary",
+     "ref": "sskj2: shraniti"
+    },
+    {
+     "form": "besed",
+     "lemma": "beseda",
+     "source": "dictionary",
+     "ref": "sskj2: beseda"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "ponavljanje",
+     "lemma": "ponavljanje",
+     "source": "dictionary",
+     "ref": "sskj2: ponavljanje"
+    },
+    {
+     "form": "jeziku",
+     "lemma": "jezik",
+     "source": "mediawiki",
+     "ref": "pagelang-language",
+     "cited": "jezik"
+    },
+    {
+     "form": "Znova",
+     "lemma": "znova",
+     "source": "dictionary",
+     "ref": "sskj2: znova"
+    },
+    {
+     "form": "kopirajte",
+     "lemma": "kopirati",
+     "source": "mediawiki",
+     "ref": "backend-fail-copy",
+     "cited": "kopirati"
+    },
+    {
+     "form": "poziv",
+     "lemma": "poziv",
+     "source": "dictionary",
+     "ref": "sskj2: poziv"
+    },
+    {
+     "form": "nato",
+     "lemma": "nato",
+     "source": "dictionary",
+     "ref": "sskj2: nato"
+    },
+    {
+     "form": "uvozite",
+     "lemma": "uvoziti",
+     "source": "anki",
+     "ref": "exporting-colpkg-too-new"
+    },
+    {
+     "form": "svojo",
+     "lemma": "svoj",
+     "source": "dictionary",
+     "ref": "sskj2: svoj"
+    },
+    {
+     "form": "zgodbo",
+     "lemma": "zgodba",
+     "source": "dictionary",
+     "ref": "sskj2: zgodba"
+    }
+   ]
+  },
+  "home.rsBlurb": {
+   "text": "Sestavljena iz besed, ki jih boste najprej pozabili, iz vsega, kar ste se naučili — ne iz enega samega učnega načrta.",
+   "words": [
+    {
+     "form": "Sestavljena",
+     "lemma": "sestavljen",
+     "source": "dictionary",
+     "ref": "sskj2: sestaviti"
+    },
+    {
+     "form": "iz",
+     "lemma": "iz",
+     "source": "dictionary",
+     "ref": "sskj2: iz",
+     "gates": false
+    },
+    {
+     "form": "besed",
+     "lemma": "beseda",
+     "source": "dictionary",
+     "ref": "sskj2: beseda"
+    },
+    {
+     "form": "ki",
+     "lemma": "ki",
+     "source": "dictionary",
+     "ref": "sskj2: ki"
+    },
+    {
+     "form": "jih",
+     "lemma": "on",
+     "source": "dictionary",
+     "ref": "sskj2: on"
+    },
+    {
+     "form": "boste",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "najprej",
+     "lemma": "najprej",
+     "source": "dictionary",
+     "ref": "sskj2: najprej"
+    },
+    {
+     "form": "pozabili",
+     "lemma": "pozabiti",
+     "source": "dictionary",
+     "ref": "sskj2: pozabiti"
+    },
+    {
+     "form": "vsega",
+     "lemma": "ves",
+     "source": "dictionary",
+     "ref": "sskj2: ves"
+    },
+    {
+     "form": "kar",
+     "lemma": "kar",
+     "source": "dictionary",
+     "ref": "sskj2: kar"
+    },
+    {
+     "form": "ste",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "se",
+     "lemma": "se",
+     "source": "dictionary",
+     "ref": "sskj2: se"
+    },
+    {
+     "form": "naučili",
+     "lemma": "naučiti",
+     "source": "dictionary",
+     "ref": "sskj2: naučiti"
+    },
+    {
+     "form": "ne",
+     "lemma": "ne",
+     "source": "dictionary",
+     "ref": "sskj2: ne",
+     "gates": false
+    },
+    {
+     "form": "enega",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "sskj2: en"
+    },
+    {
+     "form": "samega",
+     "lemma": "sam",
+     "source": "dictionary",
+     "ref": "sskj2: sam"
+    },
+    {
+     "form": "učnega",
+     "lemma": "učen",
+     "source": "dictionary",
+     "ref": "sskj2: učen"
+    },
+    {
+     "form": "načrta",
+     "lemma": "načrt",
+     "source": "dictionary",
+     "ref": "sskj2: načrt"
+    }
+   ]
+  },
+  "home.noReviewSessions": {
+   "text": "Lekcij za ponavljanje še ni.",
+   "words": [
+    {
+     "form": "Lekcij",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "ponavljanje",
+     "lemma": "ponavljanje",
+     "source": "dictionary",
+     "ref": "sskj2: ponavljanje"
+    },
+    {
+     "form": "še",
+     "lemma": "še",
+     "source": "dictionary",
+     "ref": "sskj2: še",
+     "gates": false
+    },
+    {
+     "form": "ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    }
+   ]
+  },
+  "home.reusedOf": {
+   "text": "ponovno uporabljeno: {used} od {total}",
+   "words": [
+    {
+     "form": "ponovno",
+     "lemma": "ponovno",
+     "source": "dictionary",
+     "ref": "sskj2: ponoven"
+    },
+    {
+     "form": "uporabljeno",
+     "lemma": "uporabljen",
+     "source": "dictionary",
+     "ref": "sskj2: uporabiti"
+    },
+    {
+     "form": "od",
+     "lemma": "od",
+     "source": "dictionary",
+     "ref": "sskj2: od",
+     "gates": false
+    }
+   ]
+  },
+  "home.wordsForgetting": {
+   "text": "besed, ki ste jih pozabljali",
+   "words": [
+    {
+     "form": "besed",
+     "lemma": "beseda",
+     "source": "dictionary",
+     "ref": "sskj2: beseda"
+    },
+    {
+     "form": "ki",
+     "lemma": "ki",
+     "source": "dictionary",
+     "ref": "sskj2: ki"
+    },
+    {
+     "form": "ste",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "jih",
+     "lemma": "on",
+     "source": "dictionary",
+     "ref": "sskj2: on"
+    },
+    {
+     "form": "pozabljali",
+     "lemma": "pozabljati",
+     "source": "dictionary",
+     "ref": "sskj2: pozabljati"
+    }
+   ]
+  },
+  "home.nothingDue": {
+   "text": "Trenutno ni ničesar za ponavljanje — danes v tem jeziku ne zapade nobena beseda.",
+   "words": [
+    {
+     "form": "Trenutno",
+     "lemma": "trenutno",
+     "source": "dictionary",
+     "ref": "sskj2: trenuten"
+    },
+    {
+     "form": "ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "ničesar",
+     "lemma": "nič",
+     "source": "dictionary",
+     "ref": "sskj2: nič"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "ponavljanje",
+     "lemma": "ponavljanje",
+     "source": "dictionary",
+     "ref": "sskj2: ponavljanje"
+    },
+    {
+     "form": "danes",
+     "lemma": "danes",
+     "source": "dictionary",
+     "ref": "sskj2: danes"
+    },
+    {
+     "form": "v",
+     "lemma": "v",
+     "source": "dictionary",
+     "ref": "sskj2: v",
+     "gates": false
+    },
+    {
+     "form": "tem",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "jeziku",
+     "lemma": "jezik",
+     "source": "dictionary",
+     "ref": "sskj2: jezik"
+    },
+    {
+     "form": "ne",
+     "lemma": "ne",
+     "source": "dictionary",
+     "ref": "sskj2: ne",
+     "gates": false
+    },
+    {
+     "form": "zapade",
+     "lemma": "zapasti",
+     "source": "anki",
+     "ref": "browsing-sidebar-due-today"
+    },
+    {
+     "form": "nobena",
+     "lemma": "noben",
+     "source": "dictionary",
+     "ref": "sskj2: noben"
+    },
+    {
+     "form": "beseda",
+     "lemma": "beseda",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    }
+   ]
+  },
+  "home.allReviewSessions": {
+   "text": "Vse lekcije za ponavljanje",
+   "words": [
+    {
+     "form": "Vse",
+     "lemma": "ves",
+     "source": "dictionary",
+     "ref": "sskj2: ves"
+    },
+    {
+     "form": "lekcije",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "ponavljanje",
+     "lemma": "ponavljanje",
+     "source": "dictionary",
+     "ref": "sskj2: ponavljanje"
+    }
+   ]
+  },
+  "review.openInCardsTitle": {
+   "text": "Odpri kartico v Karticah (nov zavihek)",
+   "words": [
+    {
+     "form": "Odpri",
+     "lemma": "odpreti",
+     "source": "anki",
+     "ref": "profiles-open"
+    },
+    {
+     "form": "kartico",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "studying-bury-card"
+    },
+    {
+     "form": "v",
+     "lemma": "v",
+     "source": "dictionary",
+     "ref": "sskj2: v",
+     "gates": false
+    },
+    {
+     "form": "Karticah",
+     "lemma": "kartica",
+     "source": "dictionary",
+     "ref": "sskj2: kartica"
+    },
+    {
+     "form": "nov",
+     "lemma": "nov",
+     "source": "anki",
+     "ref": "change-notetype-new"
+    },
+    {
+     "form": "zavihek",
+     "lemma": "zavihek",
+     "source": "dictionary",
+     "ref": "sskj2: zavihek"
+    }
+   ]
+  },
+  "reviewSessions.january": {
+   "text": "januarja",
+   "words": [
+    {
+     "form": "januarja",
+     "lemma": "januar",
+     "source": "dictionary",
+     "ref": "sskj2: januar"
+    }
+   ]
+  },
+  "reviewSessions.february": {
+   "text": "februarja",
+   "words": [
+    {
+     "form": "februarja",
+     "lemma": "februar",
+     "source": "dictionary",
+     "ref": "sskj2: februar"
+    }
+   ]
+  },
+  "reviewSessions.march": {
+   "text": "marca",
+   "words": [
+    {
+     "form": "marca",
+     "lemma": "marec",
+     "source": "dictionary",
+     "ref": "sskj2: marec"
+    }
+   ]
+  },
+  "reviewSessions.april": {
+   "text": "aprila",
+   "words": [
+    {
+     "form": "aprila",
+     "lemma": "april",
+     "source": "dictionary",
+     "ref": "sskj2: april"
+    }
+   ]
+  },
+  "reviewSessions.may": {
+   "text": "maja",
+   "words": [
+    {
+     "form": "maja",
+     "lemma": "maj",
+     "source": "dictionary",
+     "ref": "sskj2: maj"
+    }
+   ]
+  },
+  "reviewSessions.june": {
+   "text": "junija",
+   "words": [
+    {
+     "form": "junija",
+     "lemma": "junij",
+     "source": "dictionary",
+     "ref": "sskj2: junij"
+    }
+   ]
+  },
+  "reviewSessions.july": {
+   "text": "julija",
+   "words": [
+    {
+     "form": "julija",
+     "lemma": "julij",
+     "source": "dictionary",
+     "ref": "sskj2: julij"
+    }
+   ]
+  },
+  "reviewSessions.august": {
+   "text": "avgusta",
+   "words": [
+    {
+     "form": "avgusta",
+     "lemma": "avgust",
+     "source": "dictionary",
+     "ref": "sskj2: avgust"
+    }
+   ]
+  },
+  "reviewSessions.september": {
+   "text": "septembra",
+   "words": [
+    {
+     "form": "septembra",
+     "lemma": "september",
+     "source": "dictionary",
+     "ref": "sskj2: september"
+    }
+   ]
+  },
+  "reviewSessions.october": {
+   "text": "oktobra",
+   "words": [
+    {
+     "form": "oktobra",
+     "lemma": "oktober",
+     "source": "dictionary",
+     "ref": "sskj2: oktober"
+    }
+   ]
+  },
+  "reviewSessions.november": {
+   "text": "novembra",
+   "words": [
+    {
+     "form": "novembra",
+     "lemma": "november",
+     "source": "dictionary",
+     "ref": "sskj2: november"
+    }
+   ]
+  },
+  "reviewSessions.december": {
+   "text": "decembra",
+   "words": [
+    {
+     "form": "decembra",
+     "lemma": "december",
+     "source": "dictionary",
+     "ref": "sskj2: december"
+    }
+   ]
+  },
+  "reviewSessions.backToSessions": {
+   "text": "Lekcije za ponavljanje",
+   "words": [
+    {
+     "form": "Lekcije",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "ponavljanje",
+     "lemma": "ponavljanje",
+     "source": "dictionary",
+     "ref": "sskj2: ponavljanje"
+    }
+   ]
+  },
+  "reviewSessionsIndex.title": {
+   "text": "Lekcije za ponavljanje",
+   "words": [
+    {
+     "form": "Lekcije",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "ponavljanje",
+     "lemma": "ponavljanje",
+     "source": "dictionary",
+     "ref": "sskj2: ponavljanje"
+    }
+   ]
+  },
+  "reviewSessions.reusedOf": {
+   "text": "ponovno uporabljeno: {used} od {total}",
+   "words": [
+    {
+     "form": "ponovno",
+     "lemma": "ponovno",
+     "source": "dictionary",
+     "ref": "sskj2: ponoven"
+    },
+    {
+     "form": "uporabljeno",
+     "lemma": "uporabljen",
+     "source": "dictionary",
+     "ref": "sskj2: uporabiti"
+    },
+    {
+     "form": "od",
+     "lemma": "od",
+     "source": "dictionary",
+     "ref": "sskj2: od",
+     "gates": false
+    }
+   ]
+  },
+  "reviewSessions.reusedFraction": {
+   "text": "{used}/{total} uporabljeno",
+   "words": [
+    {
+     "form": "uporabljeno",
+     "lemma": "uporabljen",
+     "source": "dictionary",
+     "ref": "sskj2: uporabiti"
+    }
+   ]
+  },
+  "reviewSessions.coverageTooltip": {
+   "text": "{coverage} besed, ki ste jih pozabljali",
+   "words": [
+    {
+     "form": "besed",
+     "lemma": "beseda",
+     "source": "dictionary",
+     "ref": "sskj2: beseda"
+    },
+    {
+     "form": "ki",
+     "lemma": "ki",
+     "source": "dictionary",
+     "ref": "sskj2: ki"
+    },
+    {
+     "form": "ste",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "jih",
+     "lemma": "on",
+     "source": "dictionary",
+     "ref": "sskj2: on"
+    },
+    {
+     "form": "pozabljali",
+     "lemma": "pozabljati",
+     "source": "dictionary",
+     "ref": "sskj2: pozabljati"
+    }
+   ]
+  },
+  "reviewSessions.confirmRewrite": {
+   "text": "Želite znova napisati dialog te lekcije? Ohrani datum in mesto na seznamu, sestavljen pa bo iz tega, kar pozabljate ZDAJ — zato se lahko besede, ki jih vadi, razlikujejo od prejšnjih. Obstoječe kartice ostanejo. Že narejen zvok bo zavržen.",
+   "words": [
+    {
+     "form": "Želite",
+     "lemma": "želeti",
+     "source": "dictionary",
+     "ref": "sskj2: želeti"
+    },
+    {
+     "form": "znova",
+     "lemma": "znova",
+     "source": "dictionary",
+     "ref": "sskj2: znova"
+    },
+    {
+     "form": "napisati",
+     "lemma": "napisati",
+     "source": "dictionary",
+     "ref": "sskj2: napisati"
+    },
+    {
+     "form": "dialog",
+     "lemma": "dialog",
+     "source": "dictionary",
+     "ref": "sskj2: dialog"
+    },
+    {
+     "form": "te",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "lekcije",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    },
+    {
+     "form": "Ohrani",
+     "lemma": "ohraniti",
+     "source": "dictionary",
+     "ref": "sskj2: ohraniti"
+    },
+    {
+     "form": "datum",
+     "lemma": "datum",
+     "source": "dictionary",
+     "ref": "sskj2: datum"
+    },
+    {
+     "form": "in",
+     "lemma": "in",
+     "source": "dictionary",
+     "ref": "sskj2: in",
+     "gates": false
+    },
+    {
+     "form": "mesto",
+     "lemma": "mesto",
+     "source": "dictionary",
+     "ref": "sskj2: mesto"
+    },
+    {
+     "form": "na",
+     "lemma": "na",
+     "source": "dictionary",
+     "ref": "sskj2: na",
+     "gates": false
+    },
+    {
+     "form": "seznamu",
+     "lemma": "seznam",
+     "source": "dictionary",
+     "ref": "sskj2: seznam"
+    },
+    {
+     "form": "sestavljen",
+     "lemma": "sestavljen",
+     "source": "dictionary",
+     "ref": "sskj2: sestaviti"
+    },
+    {
+     "form": "pa",
+     "lemma": "pa",
+     "source": "dictionary",
+     "ref": "sskj2: pa",
+     "gates": false
+    },
+    {
+     "form": "bo",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "iz",
+     "lemma": "iz",
+     "source": "dictionary",
+     "ref": "sskj2: iz",
+     "gates": false
+    },
+    {
+     "form": "tega",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "kar",
+     "lemma": "kar",
+     "source": "dictionary",
+     "ref": "sskj2: kar"
+    },
+    {
+     "form": "pozabljate",
+     "lemma": "pozabljati",
+     "source": "dictionary",
+     "ref": "sskj2: pozabljati"
+    },
+    {
+     "form": "ZDAJ",
+     "lemma": "zdaj",
+     "source": "dictionary",
+     "ref": "sskj2: zdaj"
+    },
+    {
+     "form": "zato",
+     "lemma": "zato",
+     "source": "dictionary",
+     "ref": "sskj2: zato"
+    },
+    {
+     "form": "se",
+     "lemma": "se",
+     "source": "dictionary",
+     "ref": "sskj2: se"
+    },
+    {
+     "form": "lahko",
+     "lemma": "lahko",
+     "source": "dictionary",
+     "ref": "sskj2: lahek"
+    },
+    {
+     "form": "besede",
+     "lemma": "beseda",
+     "source": "dictionary",
+     "ref": "sskj2: beseda"
+    },
+    {
+     "form": "ki",
+     "lemma": "ki",
+     "source": "dictionary",
+     "ref": "sskj2: ki"
+    },
+    {
+     "form": "jih",
+     "lemma": "on",
+     "source": "dictionary",
+     "ref": "sskj2: on"
+    },
+    {
+     "form": "vadi",
+     "lemma": "vaditi",
+     "source": "dictionary",
+     "ref": "sskj2: vaditi"
+    },
+    {
+     "form": "razlikujejo",
+     "lemma": "razlikovati",
+     "source": "dictionary",
+     "ref": "sskj2: razlikovati"
+    },
+    {
+     "form": "od",
+     "lemma": "od",
+     "source": "dictionary",
+     "ref": "sskj2: od",
+     "gates": false
+    },
+    {
+     "form": "prejšnjih",
+     "lemma": "prejšnji",
+     "source": "dictionary",
+     "ref": "sskj2: prejšnji"
+    },
+    {
+     "form": "Obstoječe",
+     "lemma": "obstoječ",
+     "source": "dictionary",
+     "ref": "sskj2: obstoječ"
+    },
+    {
+     "form": "kartice",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "browsing-cards"
+    },
+    {
+     "form": "ostanejo",
+     "lemma": "ostati",
+     "source": "dictionary",
+     "ref": "sskj2: ostati"
+    },
+    {
+     "form": "Že",
+     "lemma": "že",
+     "source": "dictionary",
+     "ref": "sskj2: že"
+    },
+    {
+     "form": "narejen",
+     "lemma": "narejen",
+     "source": "dictionary",
+     "ref": "sskj2: narediti"
+    },
+    {
+     "form": "zvok",
+     "lemma": "zvok",
+     "source": "dictionary",
+     "ref": "sskj2: zvok"
+    },
+    {
+     "form": "zavržen",
+     "lemma": "zavržen",
+     "source": "dictionary",
+     "ref": "sskj2: zavržen"
+    }
+   ]
+  },
+  "reviewSessions.glossNotice": {
+   "text": "Ni prevodov ob kazalcu — prevajanje besed ni vrnilo ničesar.",
+   "words": [
+    {
+     "form": "Ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "prevodov",
+     "lemma": "prevod",
+     "source": "dictionary",
+     "ref": "sskj2: prevod"
+    },
+    {
+     "form": "ob",
+     "lemma": "ob",
+     "source": "dictionary",
+     "ref": "sskj2: ob",
+     "gates": false
+    },
+    {
+     "form": "kazalcu",
+     "lemma": "kazalec",
+     "source": "dictionary",
+     "ref": "sskj2: kazalec"
+    },
+    {
+     "form": "prevajanje",
+     "lemma": "prevajanje",
+     "source": "dictionary",
+     "ref": "sskj2: prevajanje"
+    },
+    {
+     "form": "besed",
+     "lemma": "beseda",
+     "source": "dictionary",
+     "ref": "sskj2: beseda"
+    },
+    {
+     "form": "ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "vrnilo",
+     "lemma": "vrniti",
+     "source": "dictionary",
+     "ref": "sskj2: vrniti"
+    },
+    {
+     "form": "ničesar",
+     "lemma": "nič",
+     "source": "dictionary",
+     "ref": "sskj2: nič"
+    }
+   ]
+  },
+  "reviewSessions.preparing": {
+   "text": "Pripravljanje…",
+   "words": [
+    {
+     "form": "Pripravljanje",
+     "lemma": "pripravljanje",
+     "source": "dictionary",
+     "ref": "sskj2: pripravljanje"
+    }
+   ]
+  },
+  "reviewSessions.prepareAudio": {
+   "text": "Pripravi zvok",
+   "words": [
+    {
+     "form": "Pripravi",
+     "lemma": "pripraviti",
+     "source": "dictionary",
+     "ref": "sskj2: pripraviti"
+    },
+    {
+     "form": "zvok",
+     "lemma": "zvok",
+     "source": "dictionary",
+     "ref": "sskj2: zvok"
+    }
+   ]
+  },
+  "reviewSessions.sessionTools": {
+   "text": "Orodja lekcije",
+   "words": [
+    {
+     "form": "Orodja",
+     "lemma": "orodje",
+     "source": "anki",
+     "ref": "studying-please-run-toolsempty-cards"
+    },
+    {
+     "form": "lekcije",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    }
+   ]
+  },
+  "reviewSessions.sessionExplainer": {
+   "text": "Lekcija za ponavljanje — sestavljena iz tega, kar pozabljate v vsej zbirki, brez teme in zunaj vseh učnih načrtov.",
+   "words": [
+    {
+     "form": "Lekcija",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "ponavljanje",
+     "lemma": "ponavljanje",
+     "source": "dictionary",
+     "ref": "sskj2: ponavljanje"
+    },
+    {
+     "form": "sestavljena",
+     "lemma": "sestavljen",
+     "source": "dictionary",
+     "ref": "sskj2: sestaviti"
+    },
+    {
+     "form": "iz",
+     "lemma": "iz",
+     "source": "dictionary",
+     "ref": "sskj2: iz",
+     "gates": false
+    },
+    {
+     "form": "tega",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "kar",
+     "lemma": "kar",
+     "source": "dictionary",
+     "ref": "sskj2: kar"
+    },
+    {
+     "form": "pozabljate",
+     "lemma": "pozabljati",
+     "source": "dictionary",
+     "ref": "sskj2: pozabljati"
+    },
+    {
+     "form": "v",
+     "lemma": "v",
+     "source": "dictionary",
+     "ref": "sskj2: v",
+     "gates": false
+    },
+    {
+     "form": "vsej",
+     "lemma": "ves",
+     "source": "dictionary",
+     "ref": "sskj2: ves"
+    },
+    {
+     "form": "zbirki",
+     "lemma": "zbirka",
+     "source": "anki",
+     "ref": "deck-config-sort-order-deck-then-due-date"
+    },
+    {
+     "form": "brez",
+     "lemma": "brez",
+     "source": "dictionary",
+     "ref": "sskj2: brez",
+     "gates": false
+    },
+    {
+     "form": "teme",
+     "lemma": "tema",
+     "source": "dictionary",
+     "ref": "sskj2: tema"
+    },
+    {
+     "form": "in",
+     "lemma": "in",
+     "source": "dictionary",
+     "ref": "sskj2: in",
+     "gates": false
+    },
+    {
+     "form": "zunaj",
+     "lemma": "zunaj",
+     "source": "dictionary",
+     "ref": "sskj2: zunaj",
+     "gates": false
+    },
+    {
+     "form": "vseh",
+     "lemma": "ves",
+     "source": "dictionary",
+     "ref": "sskj2: ves"
+    },
+    {
+     "form": "učnih",
+     "lemma": "učen",
+     "source": "dictionary",
+     "ref": "sskj2: učen"
+    },
+    {
+     "form": "načrtov",
+     "lemma": "načrt",
+     "source": "dictionary",
+     "ref": "sskj2: načrt"
+    }
+   ]
+  },
+  "reviewSessions.restoring": {
+   "text": "Obnavljanje…",
+   "words": [
+    {
+     "form": "Obnavljanje",
+     "lemma": "obnavljanje",
+     "source": "dictionary",
+     "ref": "sskj2: obnavljanje"
+    }
+   ]
+  },
+  "reviewSessions.restoreGlosses": {
+   "text": "Obnovi prevode",
+   "words": [
+    {
+     "form": "Obnovi",
+     "lemma": "obnoviti",
+     "source": "anki",
+     "ref": "media-check-restore-trash"
+    },
+    {
+     "form": "prevode",
+     "lemma": "prevod",
+     "source": "dictionary",
+     "ref": "sskj2: prevod"
+    }
+   ]
+  },
+  "reviewSessions.keepsDialogue": {
+   "text": "Dialog ostane — znova se ustvarijo le prevodi ob kazalcu.",
+   "words": [
+    {
+     "form": "Dialog",
+     "lemma": "dialog",
+     "source": "dictionary",
+     "ref": "sskj2: dialog"
+    },
+    {
+     "form": "ostane",
+     "lemma": "ostati",
+     "source": "dictionary",
+     "ref": "sskj2: ostati"
+    },
+    {
+     "form": "znova",
+     "lemma": "znova",
+     "source": "dictionary",
+     "ref": "sskj2: znova"
+    },
+    {
+     "form": "se",
+     "lemma": "se",
+     "source": "dictionary",
+     "ref": "sskj2: se"
+    },
+    {
+     "form": "ustvarijo",
+     "lemma": "ustvariti",
+     "source": "dictionary",
+     "ref": "sskj2: ustvariti"
+    },
+    {
+     "form": "le",
+     "lemma": "le",
+     "source": "dictionary",
+     "ref": "sskj2: le"
+    },
+    {
+     "form": "prevodi",
+     "lemma": "prevod",
+     "source": "dictionary",
+     "ref": "sskj2: prevod"
+    },
+    {
+     "form": "ob",
+     "lemma": "ob",
+     "source": "dictionary",
+     "ref": "sskj2: ob",
+     "gates": false
+    },
+    {
+     "form": "kazalcu",
+     "lemma": "kazalec",
+     "source": "dictionary",
+     "ref": "sskj2: kazalec"
+    }
+   ]
+  },
+  "reviewSessions.rewriting": {
+   "text": "Ponovno pisanje…",
+   "words": [
+    {
+     "form": "Ponovno",
+     "lemma": "ponoven",
+     "source": "dictionary",
+     "ref": "sskj2: ponoven"
+    },
+    {
+     "form": "pisanje",
+     "lemma": "pisanje",
+     "source": "dictionary",
+     "ref": "sskj2: pisanje"
+    }
+   ]
+  },
+  "reviewSessions.rewriteDialogue": {
+   "text": "Napiši dialog znova",
+   "words": [
+    {
+     "form": "Napiši",
+     "lemma": "napisati",
+     "source": "dictionary",
+     "ref": "sskj2: napisati"
+    },
+    {
+     "form": "dialog",
+     "lemma": "dialog",
+     "source": "dictionary",
+     "ref": "sskj2: dialog"
+    },
+    {
+     "form": "znova",
+     "lemma": "znova",
+     "source": "dictionary",
+     "ref": "sskj2: znova"
+    }
+   ]
+  },
+  "reviewSessions.rewriteHelpLead": {
+   "text": "Znova napiše dialog te lekcije s trenutnim pozivom ter ohrani datum in mesto na seznamu. Sestavljen bo iz tega, kar pozabljate ",
+   "words": [
+    {
+     "form": "Znova",
+     "lemma": "znova",
+     "source": "dictionary",
+     "ref": "sskj2: znova"
+    },
+    {
+     "form": "napiše",
+     "lemma": "napisati",
+     "source": "dictionary",
+     "ref": "sskj2: napisati"
+    },
+    {
+     "form": "dialog",
+     "lemma": "dialog",
+     "source": "dictionary",
+     "ref": "sskj2: dialog"
+    },
+    {
+     "form": "te",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "lekcije",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    },
+    {
+     "form": "s",
+     "lemma": "z",
+     "source": "dictionary",
+     "ref": "sskj2: z",
+     "gates": false
+    },
+    {
+     "form": "trenutnim",
+     "lemma": "trenuten",
+     "source": "dictionary",
+     "ref": "sskj2: trenuten"
+    },
+    {
+     "form": "pozivom",
+     "lemma": "poziv",
+     "source": "dictionary",
+     "ref": "sskj2: poziv"
+    },
+    {
+     "form": "ter",
+     "lemma": "ter",
+     "source": "dictionary",
+     "ref": "sskj2: ter",
+     "gates": false
+    },
+    {
+     "form": "ohrani",
+     "lemma": "ohraniti",
+     "source": "dictionary",
+     "ref": "sskj2: ohraniti"
+    },
+    {
+     "form": "datum",
+     "lemma": "datum",
+     "source": "dictionary",
+     "ref": "sskj2: datum"
+    },
+    {
+     "form": "in",
+     "lemma": "in",
+     "source": "dictionary",
+     "ref": "sskj2: in",
+     "gates": false
+    },
+    {
+     "form": "mesto",
+     "lemma": "mesto",
+     "source": "dictionary",
+     "ref": "sskj2: mesto"
+    },
+    {
+     "form": "na",
+     "lemma": "na",
+     "source": "dictionary",
+     "ref": "sskj2: na",
+     "gates": false
+    },
+    {
+     "form": "seznamu",
+     "lemma": "seznam",
+     "source": "dictionary",
+     "ref": "sskj2: seznam"
+    },
+    {
+     "form": "Sestavljen",
+     "lemma": "sestavljen",
+     "source": "dictionary",
+     "ref": "sskj2: sestaviti"
+    },
+    {
+     "form": "bo",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "iz",
+     "lemma": "iz",
+     "source": "dictionary",
+     "ref": "sskj2: iz",
+     "gates": false
+    },
+    {
+     "form": "tega",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "kar",
+     "lemma": "kar",
+     "source": "dictionary",
+     "ref": "sskj2: kar"
+    },
+    {
+     "form": "pozabljate",
+     "lemma": "pozabljati",
+     "source": "dictionary",
+     "ref": "sskj2: pozabljati"
+    }
+   ]
+  },
+  "reviewSessions.rewriteHelpEmphasis": {
+   "text": "zdaj",
+   "words": [
+    {
+     "form": "zdaj",
+     "lemma": "zdaj",
+     "source": "mediawiki",
+     "ref": "linterror-html5-misnesting"
+    }
+   ]
+  },
+  "reviewSessions.rewriteHelpTail": {
+   "text": ", zato se lahko besede, ki jih vadi, razlikujejo od prejšnjih. Obstoječe kartice ostanejo; že narejen zvok bo zavržen in ga lahko pripravite znova.",
+   "words": [
+    {
+     "form": "zato",
+     "lemma": "zato",
+     "source": "dictionary",
+     "ref": "sskj2: zato"
+    },
+    {
+     "form": "se",
+     "lemma": "se",
+     "source": "dictionary",
+     "ref": "sskj2: se"
+    },
+    {
+     "form": "lahko",
+     "lemma": "lahko",
+     "source": "dictionary",
+     "ref": "sskj2: lahek"
+    },
+    {
+     "form": "besede",
+     "lemma": "beseda",
+     "source": "dictionary",
+     "ref": "sskj2: beseda"
+    },
+    {
+     "form": "ki",
+     "lemma": "ki",
+     "source": "dictionary",
+     "ref": "sskj2: ki"
+    },
+    {
+     "form": "jih",
+     "lemma": "on",
+     "source": "dictionary",
+     "ref": "sskj2: on"
+    },
+    {
+     "form": "vadi",
+     "lemma": "vaditi",
+     "source": "dictionary",
+     "ref": "sskj2: vaditi"
+    },
+    {
+     "form": "razlikujejo",
+     "lemma": "razlikovati",
+     "source": "dictionary",
+     "ref": "sskj2: razlikovati"
+    },
+    {
+     "form": "od",
+     "lemma": "od",
+     "source": "dictionary",
+     "ref": "sskj2: od",
+     "gates": false
+    },
+    {
+     "form": "prejšnjih",
+     "lemma": "prejšnji",
+     "source": "dictionary",
+     "ref": "sskj2: prejšnji"
+    },
+    {
+     "form": "Obstoječe",
+     "lemma": "obstoječ",
+     "source": "dictionary",
+     "ref": "sskj2: obstoječ"
+    },
+    {
+     "form": "kartice",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "browsing-cards"
+    },
+    {
+     "form": "ostanejo",
+     "lemma": "ostati",
+     "source": "dictionary",
+     "ref": "sskj2: ostati"
+    },
+    {
+     "form": "že",
+     "lemma": "že",
+     "source": "dictionary",
+     "ref": "sskj2: že"
+    },
+    {
+     "form": "narejen",
+     "lemma": "narejen",
+     "source": "dictionary",
+     "ref": "sskj2: narediti"
+    },
+    {
+     "form": "zvok",
+     "lemma": "zvok",
+     "source": "dictionary",
+     "ref": "sskj2: zvok"
+    },
+    {
+     "form": "bo",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "zavržen",
+     "lemma": "zavržen",
+     "source": "dictionary",
+     "ref": "sskj2: zavržen"
+    },
+    {
+     "form": "in",
+     "lemma": "in",
+     "source": "dictionary",
+     "ref": "sskj2: in",
+     "gates": false
+    },
+    {
+     "form": "ga",
+     "lemma": "on",
+     "source": "dictionary",
+     "ref": "sskj2: on"
+    },
+    {
+     "form": "pripravite",
+     "lemma": "pripraviti",
+     "source": "dictionary",
+     "ref": "sskj2: pripraviti"
+    },
+    {
+     "form": "znova",
+     "lemma": "znova",
+     "source": "dictionary",
+     "ref": "sskj2: znova"
+    }
+   ]
+  },
+  "curriculum.progressFailed": {
+   "text": "Napredka pri poslušanju ni bilo mogoče naložiti, zato razdelek Na vrsti ni prikazan.",
+   "words": [
+    {
+     "form": "Napredka",
+     "lemma": "napredek",
+     "source": "mediawiki",
+     "ref": "upload-progressbar-label",
+     "cited": "napredek"
+    },
+    {
+     "form": "pri",
+     "lemma": "pri",
+     "source": "dictionary",
+     "ref": "sskj2: pri",
+     "gates": false
+    },
+    {
+     "form": "poslušanju",
+     "lemma": "poslušanje",
+     "source": "dictionary",
+     "ref": "sskj2: poslušanje"
+    },
+    {
+     "form": "ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "bilo",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "mogoče",
+     "lemma": "mogoč",
+     "source": "dictionary",
+     "ref": "sskj2: mogoč"
+    },
+    {
+     "form": "naložiti",
+     "lemma": "naložiti",
+     "source": "dictionary",
+     "ref": "sskj2: naložiti"
+    },
+    {
+     "form": "zato",
+     "lemma": "zato",
+     "source": "dictionary",
+     "ref": "sskj2: zato"
+    },
+    {
+     "form": "razdelek",
+     "lemma": "razdelek",
+     "source": "dictionary",
+     "ref": "sskj2: razdelek"
+    },
+    {
+     "form": "Na",
+     "lemma": "na",
+     "source": "dictionary",
+     "ref": "sskj2: na",
+     "gates": false
+    },
+    {
+     "form": "vrsti",
+     "lemma": "vrsta",
+     "source": "dictionary",
+     "ref": "sskj2: vrsta"
+    },
+    {
+     "form": "prikazan",
+     "lemma": "prikazan",
+     "source": "dictionary",
+     "ref": "sskj2: prikazati"
+    }
+   ]
+  },
+  "drillForms.newTitle": {
+   "text": "Te oblike morate povedati, ne da bi jih prej slišali",
+   "words": [
+    {
+     "form": "Te",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "oblike",
+     "lemma": "oblika",
+     "source": "dictionary",
+     "ref": "sskj2: oblika"
+    },
+    {
+     "form": "morate",
+     "lemma": "morati",
+     "source": "dictionary",
+     "ref": "sskj2: morati"
+    },
+    {
+     "form": "povedati",
+     "lemma": "povedati",
+     "source": "dictionary",
+     "ref": "sskj2: povedati"
+    },
+    {
+     "form": "ne",
+     "lemma": "ne",
+     "source": "dictionary",
+     "ref": "sskj2: ne",
+     "gates": false
+    },
+    {
+     "form": "da",
+     "lemma": "da",
+     "source": "dictionary",
+     "ref": "sskj2: da",
+     "gates": false
+    },
+    {
+     "form": "bi",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "jih",
+     "lemma": "on",
+     "source": "dictionary",
+     "ref": "sskj2: on"
+    },
+    {
+     "form": "prej",
+     "lemma": "prej",
+     "source": "dictionary",
+     "ref": "sskj2: prej"
+    },
+    {
+     "form": "slišali",
+     "lemma": "slišati",
+     "source": "dictionary",
+     "ref": "sskj2: slišati"
+    }
+   ]
+  },
+  "drillForms.drillDays": {
+   "text": "Dnevi, ko ste slišali vajo",
+   "words": [
+    {
+     "form": "Dnevi",
+     "lemma": "dan",
+     "source": "dictionary",
+     "ref": "sskj2: dan"
+    },
+    {
+     "form": "ko",
+     "lemma": "ko",
+     "source": "dictionary",
+     "ref": "sskj2: ko",
+     "gates": false
+    },
+    {
+     "form": "ste",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "slišali",
+     "lemma": "slišati",
+     "source": "dictionary",
+     "ref": "sskj2: slišati"
+    },
+    {
+     "form": "vajo",
+     "lemma": "vaja",
+     "source": "dictionary",
+     "ref": "sskj2: vaja"
+    }
+   ]
+  },
+  "drillForms.firstPasses": {
+   "text": "Kartice po prvem uspešnem pregledu",
+   "words": [
+    {
+     "form": "Kartice",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "browsing-cards"
+    },
+    {
+     "form": "po",
+     "lemma": "po",
+     "source": "dictionary",
+     "ref": "sskj2: po",
+     "gates": false
+    },
+    {
+     "form": "prvem",
+     "lemma": "prvi",
+     "source": "dictionary",
+     "ref": "sskj2: prvi"
+    },
+    {
+     "form": "uspešnem",
+     "lemma": "uspešen",
+     "source": "dictionary",
+     "ref": "sskj2: uspešen"
+    },
+    {
+     "form": "pregledu",
+     "lemma": "pregled",
+     "source": "anki",
+     "ref": "browsing-sidebar-card-state-review",
+     "cited": "pregled"
+    }
+   ]
+  },
+  "reference.title": {
+   "text": "Priročnik",
+   "words": [
+    {
+     "form": "Priročnik",
+     "lemma": "priročnik",
+     "source": "dictionary",
+     "ref": "sskj2: priročnik"
+    }
+   ]
+  },
+  "reference.none": {
+   "text": "Za ta jezik še ni strani priročnika.",
+   "words": [
+    {
+     "form": "Za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "ta",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "jezik",
+     "lemma": "jezik",
+     "source": "mediawiki",
+     "ref": "pagelang-language"
+    },
+    {
+     "form": "še",
+     "lemma": "še",
+     "source": "dictionary",
+     "ref": "sskj2: še",
+     "gates": false
+    },
+    {
+     "form": "ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "strani",
+     "lemma": "stran",
+     "source": "dictionary",
+     "ref": "sskj2: stran"
+    },
+    {
+     "form": "priročnika",
+     "lemma": "priročnik",
+     "source": "dictionary",
+     "ref": "sskj2: priročnik"
+    }
+   ]
+  },
+  "reference.noChart": {
+   "text": "Za ta jezik ni spregatve.",
+   "words": [
+    {
+     "form": "Za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "ta",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "jezik",
+     "lemma": "jezik",
+     "source": "mediawiki",
+     "ref": "pagelang-language"
+    },
+    {
+     "form": "ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "spregatve",
+     "lemma": "spregatev",
+     "source": "dictionary",
+     "ref": "sskj2: spregatev"
+    }
+   ]
+  },
+  "reference.loading": {
+   "text": "Nalaganje…",
+   "words": [
+    {
+     "form": "Nalaganje",
+     "lemma": "nalaganje",
+     "source": "mediawiki",
+     "ref": "search-loader"
+    }
+   ]
+  },
+  "gradePage.empty": {
+   "text": "V tem obdobju ne zapade nič.",
+   "words": [
+    {
+     "form": "V",
+     "lemma": "v",
+     "source": "dictionary",
+     "ref": "sskj2: v",
+     "gates": false
+    },
+    {
+     "form": "tem",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "obdobju",
+     "lemma": "obdobje",
+     "source": "dictionary",
+     "ref": "sskj2: obdobje"
+    },
+    {
+     "form": "ne",
+     "lemma": "ne",
+     "source": "dictionary",
+     "ref": "sskj2: ne",
+     "gates": false
+    },
+    {
+     "form": "zapade",
+     "lemma": "zapasti",
+     "source": "anki",
+     "ref": "browsing-sidebar-due-today"
+    },
+    {
+     "form": "nič",
+     "lemma": "nič",
+     "source": "dictionary",
+     "ref": "sskj2: nič"
+    }
+   ]
+  },
+  "gradePage.later": {
+   "text": "Pozneje zapade še več ({count}). Razširite obdobje, da jih vidite.",
+   "words": [
+    {
+     "form": "Pozneje",
+     "lemma": "pozno",
+     "source": "dictionary",
+     "ref": "sskj2: pozen"
+    },
+    {
+     "form": "zapade",
+     "lemma": "zapasti",
+     "source": "anki",
+     "ref": "browsing-sidebar-due-today"
+    },
+    {
+     "form": "še",
+     "lemma": "še",
+     "source": "dictionary",
+     "ref": "sskj2: še",
+     "gates": false
+    },
+    {
+     "form": "več",
+     "lemma": "več",
+     "source": "dictionary",
+     "ref": "sskj2: več"
+    },
+    {
+     "form": "Razširite",
+     "lemma": "razširiti",
+     "source": "dictionary",
+     "ref": "sskj2: razširiti"
+    },
+    {
+     "form": "obdobje",
+     "lemma": "obdobje",
+     "source": "dictionary",
+     "ref": "sskj2: obdobje"
+    },
+    {
+     "form": "da",
+     "lemma": "da",
+     "source": "dictionary",
+     "ref": "sskj2: da",
+     "gates": false
+    },
+    {
+     "form": "jih",
+     "lemma": "on",
+     "source": "dictionary",
+     "ref": "sskj2: on"
+    },
+    {
+     "form": "vidite",
+     "lemma": "videti",
+     "source": "dictionary",
+     "ref": "sskj2: videti"
+    }
+   ]
+  },
+  "gradePage.newNone": {
+   "text": "Iz te lekcije ni ničesar novega za dodajanje.",
+   "words": [
+    {
+     "form": "Iz",
+     "lemma": "iz",
+     "source": "dictionary",
+     "ref": "sskj2: iz",
+     "gates": false
+    },
+    {
+     "form": "te",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "lekcije",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    },
+    {
+     "form": "ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "ničesar",
+     "lemma": "nič",
+     "source": "dictionary",
+     "ref": "sskj2: nič"
+    },
+    {
+     "form": "novega",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "dodajanje",
+     "lemma": "dodajanje",
+     "source": "dictionary",
+     "ref": "sskj2: dodajanje"
+    }
+   ]
+  },
+  "gradePage.waitingNew": {
+   "text": {
+    "one": "{count} kartica iz te lekcije je še nova; uvedejo jo pregledi kartic.",
+    "two": "{count} kartici iz te lekcije sta še novi; uvedejo ju pregledi kartic.",
+    "few": "{count} kartice iz te lekcije so še nove; uvedejo jih pregledi kartic.",
+    "other": "{count} kartic iz te lekcije je še novih; uvedejo jih pregledi kartic."
+   },
+   "words": [
+    {
+     "form": "kartica",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "browsing-card"
+    },
+    {
+     "form": "kartici",
+     "lemma": "kartica",
+     "source": "dictionary",
+     "ref": "sskj2: kartica"
+    },
+    {
+     "form": "kartice",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "browsing-cards"
+    },
+    {
+     "form": "kartic",
+     "lemma": "kartica",
+     "source": "dictionary",
+     "ref": "sskj2: kartica"
+    },
+    {
+     "form": "iz",
+     "lemma": "iz",
+     "source": "dictionary",
+     "ref": "sskj2: iz",
+     "gates": false
+    },
+    {
+     "form": "te",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "lekcije",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    },
+    {
+     "form": "je",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "sta",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "so",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "še",
+     "lemma": "še",
+     "source": "dictionary",
+     "ref": "sskj2: še",
+     "gates": false
+    },
+    {
+     "form": "nova",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "novi",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "nove",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "novih",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "uvedejo",
+     "lemma": "uvesti",
+     "source": "dictionary",
+     "ref": "sskj2: uvesti"
+    },
+    {
+     "form": "jo",
+     "lemma": "on",
+     "source": "dictionary",
+     "ref": "sskj2: on"
+    },
+    {
+     "form": "ju",
+     "lemma": "on",
+     "source": "dictionary",
+     "ref": "sskj2: on"
+    },
+    {
+     "form": "jih",
+     "lemma": "on",
+     "source": "dictionary",
+     "ref": "sskj2: on"
+    },
+    {
+     "form": "pregledi",
+     "lemma": "pregled",
+     "source": "anki",
+     "ref": "card-stats-review-count"
+    }
+   ]
+  },
+  "gradePage.studiedAgain": {
+   "text": {
+    "one": "Predelano: {count} (nazadnje {date}). Ko shranite, se lekcija danes šteje za znova predelano.",
+    "two": "Predelano: {count} (nazadnje {date}). Ko shranite, se lekcija danes šteje za znova predelano.",
+    "few": "Predelano: {count} (nazadnje {date}). Ko shranite, se lekcija danes šteje za znova predelano.",
+    "other": "Predelano: {count} (nazadnje {date}). Ko shranite, se lekcija danes šteje za znova predelano."
+   },
+   "words": [
+    {
+     "form": "Predelano",
+     "lemma": "predelan",
+     "source": "dictionary",
+     "ref": "sskj2: predelati"
+    },
+    {
+     "form": "nazadnje",
+     "lemma": "nazadnje",
+     "source": "dictionary",
+     "ref": "sskj2: nazadnje"
+    },
+    {
+     "form": "Ko",
+     "lemma": "ko",
+     "source": "dictionary",
+     "ref": "sskj2: ko",
+     "gates": false
+    },
+    {
+     "form": "shranite",
+     "lemma": "shraniti",
+     "source": "dictionary",
+     "ref": "sskj2: shraniti"
+    },
+    {
+     "form": "se",
+     "lemma": "se",
+     "source": "dictionary",
+     "ref": "sskj2: se"
+    },
+    {
+     "form": "lekcija",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    },
+    {
+     "form": "danes",
+     "lemma": "danes",
+     "source": "dictionary",
+     "ref": "sskj2: danes"
+    },
+    {
+     "form": "šteje",
+     "lemma": "šteti",
+     "source": "dictionary",
+     "ref": "sskj2: šteti"
+    },
+    {
+     "form": "za",
+     "lemma": "za",
+     "source": "dictionary",
+     "ref": "sskj2: za",
+     "gates": false
+    },
+    {
+     "form": "znova",
+     "lemma": "znova",
+     "source": "dictionary",
+     "ref": "sskj2: znova"
+    },
+    {
+     "form": "predelano",
+     "lemma": "predelan",
+     "source": "dictionary",
+     "ref": "sskj2: predelati"
+    }
+   ]
+  },
+  "gradePage.firstSaveStudies": {
+   "text": "Ko shranite, je lekcija označena kot predelana.",
+   "words": [
+    {
+     "form": "Ko",
+     "lemma": "ko",
+     "source": "dictionary",
+     "ref": "sskj2: ko",
+     "gates": false
+    },
+    {
+     "form": "shranite",
+     "lemma": "shraniti",
+     "source": "dictionary",
+     "ref": "sskj2: shraniti"
+    },
+    {
+     "form": "je",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "lekcija",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    },
+    {
+     "form": "označena",
+     "lemma": "označen",
+     "source": "dictionary",
+     "ref": "sskj2: označiti"
+    },
+    {
+     "form": "kot",
+     "lemma": "kot",
+     "source": "dictionary",
+     "ref": "sskj2: kot",
+     "gates": false
+    },
+    {
+     "form": "predelana",
+     "lemma": "predelan",
+     "source": "dictionary",
+     "ref": "sskj2: predelati"
+    }
+   ]
+  },
+  "gradePage.stale": {
+   "text": "Nekatere kartice so se spremenile, odkar se je stran naložila. Seznam je osvežen; preverite ga in znova shranite.",
+   "words": [
+    {
+     "form": "Nekatere",
+     "lemma": "nekateri",
+     "source": "dictionary",
+     "ref": "sskj2: nekateri"
+    },
+    {
+     "form": "kartice",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "browsing-cards"
+    },
+    {
+     "form": "so",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "se",
+     "lemma": "se",
+     "source": "dictionary",
+     "ref": "sskj2: se"
+    },
+    {
+     "form": "spremenile",
+     "lemma": "spremeniti",
+     "source": "dictionary",
+     "ref": "sskj2: spremeniti"
+    },
+    {
+     "form": "odkar",
+     "lemma": "odkar",
+     "source": "dictionary",
+     "ref": "sskj2: odkar",
+     "gates": false
+    },
+    {
+     "form": "je",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "stran",
+     "lemma": "stran",
+     "source": "mediawiki",
+     "ref": "mypage"
+    },
+    {
+     "form": "naložila",
+     "lemma": "naložiti",
+     "source": "dictionary",
+     "ref": "sskj2: naložiti"
+    },
+    {
+     "form": "Seznam",
+     "lemma": "seznam",
+     "source": "dictionary",
+     "ref": "sskj2: seznam"
+    },
+    {
+     "form": "osvežen",
+     "lemma": "osvežen",
+     "source": "dictionary",
+     "ref": "sskj2: osvežiti"
+    },
+    {
+     "form": "preverite",
+     "lemma": "preveriti",
+     "source": "anki",
+     "ref": "search-invalid-other"
+    },
+    {
+     "form": "ga",
+     "lemma": "on",
+     "source": "dictionary",
+     "ref": "sskj2: on"
+    },
+    {
+     "form": "in",
+     "lemma": "in",
+     "source": "dictionary",
+     "ref": "sskj2: in",
+     "gates": false
+    },
+    {
+     "form": "znova",
+     "lemma": "znova",
+     "source": "dictionary",
+     "ref": "sskj2: znova"
+    },
+    {
+     "form": "shranite",
+     "lemma": "shraniti",
+     "source": "dictionary",
+     "ref": "sskj2: shraniti"
+    }
+   ]
+  },
+  "gradePage.sentencesHint": {
+   "text": "Tapnite besedo, da postane vrzel. Tapnite vrzel, da jo odstranite.",
+   "words": [
+    {
+     "form": "Tapnite",
+     "lemma": "tapniti",
+     "source": "dictionary",
+     "ref": "sskj2: tapniti"
+    },
+    {
+     "form": "besedo",
+     "lemma": "beseda",
+     "source": "mediawiki",
+     "ref": "search-result-size",
+     "cited": "beseda"
+    },
+    {
+     "form": "da",
+     "lemma": "da",
+     "source": "dictionary",
+     "ref": "sskj2: da",
+     "gates": false
+    },
+    {
+     "form": "postane",
+     "lemma": "postati",
+     "source": "dictionary",
+     "ref": "sskj2: postati"
+    },
+    {
+     "form": "vrzel",
+     "lemma": "vrzel",
+     "source": "dictionary",
+     "ref": "sskj2: vrzel"
+    },
+    {
+     "form": "jo",
+     "lemma": "on",
+     "source": "dictionary",
+     "ref": "sskj2: on"
+    },
+    {
+     "form": "odstranite",
+     "lemma": "odstraniti",
+     "source": "anki",
+     "ref": "profiles-please-remove-the-folder-and"
+    }
+   ]
+  },
+  "gradePage.showLines": {
+   "text": {
+    "one": "Prikaži {count} vrstico lekcije ›",
+    "two": "Prikaži {count} vrstici lekcije ›",
+    "few": "Prikaži {count} vrstice lekcije ›",
+    "other": "Prikaži {count} vrstic lekcije ›"
+   },
+   "words": [
+    {
+     "form": "Prikaži",
+     "lemma": "prikazati",
+     "source": "anki",
+     "ref": "studying-show-answer"
+    },
+    {
+     "form": "vrstico",
+     "lemma": "vrstica",
+     "source": "dictionary",
+     "ref": "sskj2: vrstica"
+    },
+    {
+     "form": "vrstici",
+     "lemma": "vrstica",
+     "source": "dictionary",
+     "ref": "sskj2: vrstica"
+    },
+    {
+     "form": "vrstice",
+     "lemma": "vrstica",
+     "source": "dictionary",
+     "ref": "sskj2: vrstica"
+    },
+    {
+     "form": "vrstic",
+     "lemma": "vrstica",
+     "source": "dictionary",
+     "ref": "sskj2: vrstica"
+    },
+    {
+     "form": "lekcije",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    }
+   ]
+  },
+  "gradePage.sentenceRefused": {
+   "text": "Sprememba stavka ni bila shranjena, prav tako nič drugega: {reason}",
+   "words": [
+    {
+     "form": "Sprememba",
+     "lemma": "sprememba",
+     "source": "dictionary",
+     "ref": "sskj2: sprememba"
+    },
+    {
+     "form": "stavka",
+     "lemma": "stavek",
+     "source": "dictionary",
+     "ref": "sskj2: stavek"
+    },
+    {
+     "form": "ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "bila",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "shranjena",
+     "lemma": "shranjen",
+     "source": "dictionary",
+     "ref": "sskj2: shraniti"
+    },
+    {
+     "form": "prav",
+     "lemma": "prav",
+     "source": "dictionary",
+     "ref": "sskj2: prav"
+    },
+    {
+     "form": "tako",
+     "lemma": "tako",
+     "source": "dictionary",
+     "ref": "sskj2: tako"
+    },
+    {
+     "form": "nič",
+     "lemma": "nič",
+     "source": "dictionary",
+     "ref": "sskj2: nič"
+    },
+    {
+     "form": "drugega",
+     "lemma": "drug",
+     "source": "dictionary",
+     "ref": "sskj2: drug"
+    }
+   ]
+  },
+  "gradePage.notMade": {
+   "text": "Ni narejeno, ker ni pomena: {words}. Vse drugo je shranjeno.",
+   "words": [
+    {
+     "form": "Ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "narejeno",
+     "lemma": "narejen",
+     "source": "dictionary",
+     "ref": "sskj2: narediti"
+    },
+    {
+     "form": "ker",
+     "lemma": "ker",
+     "source": "dictionary",
+     "ref": "sskj2: ker",
+     "gates": false
+    },
+    {
+     "form": "pomena",
+     "lemma": "pomen",
+     "source": "dictionary",
+     "ref": "sskj2: pomen"
+    },
+    {
+     "form": "Vse",
+     "lemma": "ves",
+     "source": "dictionary",
+     "ref": "sskj2: ves"
+    },
+    {
+     "form": "drugo",
+     "lemma": "drug",
+     "source": "dictionary",
+     "ref": "sskj2: drug"
+    },
+    {
+     "form": "je",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "shranjeno",
+     "lemma": "shranjen",
+     "source": "dictionary",
+     "ref": "sskj2: shraniti"
+    }
+   ]
+  },
+  "sentenceLine.glossAtSave": {
+   "text": "pomen bo zapisan ob shranjevanju",
+   "words": [
+    {
+     "form": "pomen",
+     "lemma": "pomen",
+     "source": "dictionary",
+     "ref": "sskj2: pomen"
+    },
+    {
+     "form": "bo",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "zapisan",
+     "lemma": "zapisan",
+     "source": "dictionary",
+     "ref": "sskj2: zapisati"
+    },
+    {
+     "form": "ob",
+     "lemma": "ob",
+     "source": "dictionary",
+     "ref": "sskj2: ob",
+     "gates": false
+    },
+    {
+     "form": "shranjevanju",
+     "lemma": "shranjevanje",
+     "source": "dictionary",
+     "ref": "sskj2: shranjevanje"
+    }
+   ]
+  },
+  "sentenceLine.keepsOne": {
+   "text": "Zapisek te vrstice je v Ankiju, zato ohrani vsaj eno kartico. Najprej vklopite drugo.",
+   "words": [
+    {
+     "form": "Zapisek",
+     "lemma": "zapisek",
+     "source": "anki",
+     "ref": "browsing-note"
+    },
+    {
+     "form": "te",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "sskj2: ta"
+    },
+    {
+     "form": "vrstice",
+     "lemma": "vrstica",
+     "source": "dictionary",
+     "ref": "sskj2: vrstica"
+    },
+    {
+     "form": "je",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "v",
+     "lemma": "v",
+     "source": "dictionary",
+     "ref": "sskj2: v",
+     "gates": false
+    },
+    {
+     "form": "Ankiju",
+     "lemma": "Anki",
+     "source": "name",
+     "gates": false
+    },
+    {
+     "form": "zato",
+     "lemma": "zato",
+     "source": "dictionary",
+     "ref": "sskj2: zato"
+    },
+    {
+     "form": "ohrani",
+     "lemma": "ohraniti",
+     "source": "dictionary",
+     "ref": "sskj2: ohraniti"
+    },
+    {
+     "form": "vsaj",
+     "lemma": "vsaj",
+     "source": "dictionary",
+     "ref": "sskj2: vsaj"
+    },
+    {
+     "form": "eno",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "sskj2: en"
+    },
+    {
+     "form": "kartico",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "studying-bury-card"
+    },
+    {
+     "form": "Najprej",
+     "lemma": "najprej",
+     "source": "dictionary",
+     "ref": "sskj2: najprej"
+    },
+    {
+     "form": "vklopite",
+     "lemma": "vklopiti",
+     "source": "dictionary",
+     "ref": "sskj2: vklopiti"
+    },
+    {
+     "form": "drugo",
+     "lemma": "drug",
+     "source": "dictionary",
+     "ref": "sskj2: drug"
+    }
+   ]
+  },
+  "sentenceLine.reviewed": {
+   "text": "{card}: kartica je že bila pregledana. Če jo izklopite, se ob naslednji sinhronizaciji izbriše njena zgodovina.",
+   "words": [
+    {
+     "form": "kartica",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "browsing-card"
+    },
+    {
+     "form": "je",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "že",
+     "lemma": "že",
+     "source": "dictionary",
+     "ref": "sskj2: že"
+    },
+    {
+     "form": "bila",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "pregledana",
+     "lemma": "pregledan",
+     "source": "dictionary",
+     "ref": "sskj2: pregledati"
+    },
+    {
+     "form": "Če",
+     "lemma": "če",
+     "source": "dictionary",
+     "ref": "sskj2: če",
+     "gates": false
+    },
+    {
+     "form": "jo",
+     "lemma": "on",
+     "source": "dictionary",
+     "ref": "sskj2: on"
+    },
+    {
+     "form": "izklopite",
+     "lemma": "izklopiti",
+     "source": "dictionary",
+     "ref": "sskj2: izklopiti"
+    },
+    {
+     "form": "se",
+     "lemma": "se",
+     "source": "dictionary",
+     "ref": "sskj2: se"
+    },
+    {
+     "form": "ob",
+     "lemma": "ob",
+     "source": "dictionary",
+     "ref": "sskj2: ob",
+     "gates": false
+    },
+    {
+     "form": "naslednji",
+     "lemma": "naslednji",
+     "source": "anki",
+     "ref": "preferences-next-day-starts-at"
+    },
+    {
+     "form": "sinhronizaciji",
+     "lemma": "sinhronizacija",
+     "source": "dictionary",
+     "ref": "sskj2: sinhronizacija"
+    },
+    {
+     "form": "izbriše",
+     "lemma": "izbrisati",
+     "source": "dictionary",
+     "ref": "sskj2: izbrisati"
+    },
+    {
+     "form": "njena",
+     "lemma": "njen",
+     "source": "dictionary",
+     "ref": "sskj2: njen"
+    },
+    {
+     "form": "zgodovina",
+     "lemma": "zgodovina",
+     "source": "anki",
+     "ref": "adding-history"
+    }
+   ]
+  },
+  "readCloze.save": {
+   "text": "Shrani",
+   "words": [
+    {
+     "form": "Shrani",
+     "lemma": "shraniti",
+     "source": "anki",
+     "ref": "actions-save"
+    }
+   ]
+  },
+  "readCloze.saving": {
+   "text": "Shranjevanje…",
+   "words": [
+    {
+     "form": "Shranjevanje",
+     "lemma": "shranjevanje",
+     "source": "dictionary",
+     "ref": "sskj2: shranjevanje"
+    }
+   ]
+  },
+  "readCloze.cancel": {
+   "text": "Prekliči",
+   "words": [
+    {
+     "form": "Prekliči",
+     "lemma": "preklicati",
+     "source": "anki",
+     "ref": "actions-cancel"
+    }
+   ]
+  },
+  "readCloze.saved": {
+   "text": {
+    "one": "Shranjeno: {count} nova kartica",
+    "two": "Shranjeno: {count} novi kartici",
+    "few": "Shranjeno: {count} nove kartice",
+    "other": "Shranjeno: {count} novih kartic"
+   },
+   "words": [
+    {
+     "form": "Shranjeno",
+     "lemma": "shranjen",
+     "source": "dictionary",
+     "ref": "sskj2: shraniti"
+    },
+    {
+     "form": "nova",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "novi",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "nove",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "novih",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "kartica",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "browsing-card"
+    },
+    {
+     "form": "kartici",
+     "lemma": "kartica",
+     "source": "dictionary",
+     "ref": "sskj2: kartica"
+    },
+    {
+     "form": "kartice",
+     "lemma": "kartica",
+     "source": "anki",
+     "ref": "browsing-cards"
+    },
+    {
+     "form": "kartic",
+     "lemma": "kartica",
+     "source": "dictionary",
+     "ref": "sskj2: kartica"
+    }
+   ]
+  },
+  "readCloze.savedNoNew": {
+   "text": "Shranjeno",
+   "words": [
+    {
+     "form": "Shranjeno",
+     "lemma": "shranjen",
+     "source": "dictionary",
+     "ref": "sskj2: shraniti"
+    }
+   ]
+  },
+  "readCloze.refused": {
+   "text": "Ni shranjeno: {reason}",
+   "words": [
+    {
+     "form": "Ni",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "shranjeno",
+     "lemma": "shranjen",
+     "source": "dictionary",
+     "ref": "sskj2: shraniti"
+    }
+   ]
+  },
+  "error.genericFallback": {
+   "text": "Nekaj je šlo narobe",
+   "words": [
+    {
+     "form": "Nekaj",
+     "lemma": "nekaj",
+     "source": "dictionary",
+     "ref": "sskj2: nekaj"
+    },
+    {
+     "form": "je",
+     "lemma": "biti",
+     "source": "dictionary",
+     "ref": "sskj2: biti"
+    },
+    {
+     "form": "šlo",
+     "lemma": "iti",
+     "source": "dictionary",
+     "ref": "sskj2: iti"
+    },
+    {
+     "form": "narobe",
+     "lemma": "narobe",
+     "source": "dictionary",
+     "ref": "sskj2: narobe"
+    }
+   ]
+  },
+  "error.backToTunaTale": {
+   "text": "Nazaj na TunaTale",
+   "words": [
+    {
+     "form": "Nazaj",
+     "lemma": "nazaj",
+     "source": "mediawiki",
+     "ref": "upload-dialog-button-back"
+    },
+    {
+     "form": "na",
+     "lemma": "na",
+     "source": "dictionary",
+     "ref": "sskj2: na",
+     "gates": false
+    },
+    {
+     "form": "TunaTale",
+     "lemma": "TunaTale",
+     "source": "name",
+     "gates": false
+    }
+   ]
+  },
+  "wordSpan.undo": {
+   "text": "Razveljavi ↩",
+   "words": [
+    {
+     "form": "Razveljavi",
+     "lemma": "razveljaviti",
+     "source": "anki",
+     "ref": "undo-undo"
+    }
+   ]
+  },
+  "wordSpan.startLearning": {
+   "text": "Začni učenje",
+   "words": [
+    {
+     "form": "Začni",
+     "lemma": "začeti",
+     "source": "mediawiki",
+     "ref": "view-missing-pages"
+    },
+    {
+     "form": "učenje",
+     "lemma": "učenje",
+     "source": "anki",
+     "ref": "scheduling-learning"
+    }
+   ]
+  },
+  "audioDownloads.downloadAll": {
+   "text": "Prenesi vse razdelke",
+   "words": [
+    {
+     "form": "Prenesi",
+     "lemma": "prenesti",
+     "source": "mediawiki",
+     "ref": "download"
+    },
+    {
+     "form": "vse",
+     "lemma": "ves",
+     "source": "dictionary",
+     "ref": "sskj2: ves"
+    },
+    {
+     "form": "razdelke",
+     "lemma": "razdelek",
+     "source": "dictionary",
+     "ref": "sskj2: razdelek"
+    }
+   ]
+  },
+  "masteryLine.understand": {
+   "text": "Razumevanje",
+   "words": [
+    {
+     "form": "Razumevanje",
+     "lemma": "razumevanje",
+     "source": "dictionary",
+     "ref": "sskj2: razumevanje"
+    }
+   ]
+  },
+  "masteryLine.produce": {
+   "text": "Govorjenje",
+   "words": [
+    {
+     "form": "Govorjenje",
+     "lemma": "govorjenje",
+     "source": "dictionary",
+     "ref": "sskj2: govorjenje"
+    }
+   ]
+  },
+  "masteryLine.segment.new": {
+   "text": {
+    "one": "{count} nova",
+    "two": "{count} novi",
+    "few": "{count} nove",
+    "other": "{count} novih"
+   },
+   "words": [
+    {
+     "form": "nova",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "novi",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "nove",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    },
+    {
+     "form": "novih",
+     "lemma": "nov",
+     "source": "dictionary",
+     "ref": "sskj2: nov"
+    }
+   ]
+  },
+  "masteryLine.segment.learning": {
+   "text": {
+    "one": "{count} v učenju",
+    "two": "{count} v učenju",
+    "few": "{count} v učenju",
+    "other": "{count} v učenju"
+   },
+   "words": [
+    {
+     "form": "v",
+     "lemma": "v",
+     "source": "dictionary",
+     "ref": "sskj2: v",
+     "gates": false
+    },
+    {
+     "form": "učenju",
+     "lemma": "učenje",
+     "source": "dictionary",
+     "ref": "sskj2: učenje"
+    }
+   ]
+  },
+  "masteryLine.segment.due": {
+   "text": {
+    "one": "{count} zapade",
+    "two": "{count} zapadeta",
+    "few": "{count} zapadejo",
+    "other": "{count} zapade"
+   },
+   "words": [
+    {
+     "form": "zapade",
+     "lemma": "zapasti",
+     "source": "anki",
+     "ref": "browsing-sidebar-due-today"
+    },
+    {
+     "form": "zapadeta",
+     "lemma": "zapasti",
+     "source": "dictionary",
+     "ref": "sskj2: zapasti"
+    },
+    {
+     "form": "zapadejo",
+     "lemma": "zapasti",
+     "source": "dictionary",
+     "ref": "sskj2: zapasti"
+    }
+   ]
+  },
+  "masteryLine.segment.review": {
+   "text": {
+    "one": "{count} v pregledu",
+    "two": "{count} v pregledu",
+    "few": "{count} v pregledu",
+    "other": "{count} v pregledu"
+   },
+   "words": [
+    {
+     "form": "v",
+     "lemma": "v",
+     "source": "dictionary",
+     "ref": "sskj2: v",
+     "gates": false
+    },
+    {
+     "form": "pregledu",
+     "lemma": "pregled",
+     "source": "anki",
+     "ref": "browsing-sidebar-card-state-review",
+     "cited": "pregled"
+    }
+   ]
+  },
+  "masteryLine.segment.known": {
+   "text": {
+    "one": "{count} znana",
+    "two": "{count} znani",
+    "few": "{count} znane",
+    "other": "{count} znanih"
+   },
+   "words": [
+    {
+     "form": "znana",
+     "lemma": "znan",
+     "source": "dictionary",
+     "ref": "sskj2: znan"
+    },
+    {
+     "form": "znani",
+     "lemma": "znan",
+     "source": "dictionary",
+     "ref": "sskj2: znan"
+    },
+    {
+     "form": "znane",
+     "lemma": "znan",
+     "source": "dictionary",
+     "ref": "sskj2: znan"
+    },
+    {
+     "form": "znanih",
+     "lemma": "znan",
+     "source": "dictionary",
+     "ref": "sskj2: znan"
+    }
+   ]
+  },
+  "queueStats.summary": {
+   "text": "nove: {new} · učenje: {learning} · pregled: {review}",
+   "words": [
+    {
+     "form": "nove",
+     "lemma": "nov",
+     "source": "anki",
+     "ref": "scheduling-new-cards"
+    },
+    {
+     "form": "učenje",
+     "lemma": "učenje",
+     "source": "anki",
+     "ref": "scheduling-learning"
+    },
+    {
+     "form": "pregled",
+     "lemma": "pregled",
+     "source": "anki",
+     "ref": "browsing-sidebar-card-state-review"
+    }
+   ]
+  },
+  "lesson.notFound": {
+   "text": "Ne najdem lekcije",
+   "words": [
+    {
+     "form": "Ne",
+     "lemma": "ne",
+     "source": "dictionary",
+     "ref": "sskj2: ne",
+     "gates": false
+    },
+    {
+     "form": "najdem",
+     "lemma": "najti",
+     "source": "dictionary",
+     "ref": "sskj2: najti"
+    },
+    {
+     "form": "lekcije",
+     "lemma": "lekcija",
+     "source": "dictionary",
+     "ref": "sskj2: lekcija"
+    }
+   ]
   }
  }
 }

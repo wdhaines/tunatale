@@ -41,8 +41,19 @@ PLUGINS = Path(__file__).resolve().parents[1] / "app" / "plugins" / "languages"
 ALLOWED_SOURCES = {
     "ceb": {"wolff", "draft", "cabonce", "kwf", "name", "loan"},
     "no": {"anki", "mediawiki", "dictionary", "name"},  # name: aam8.2, the owner's 12-07 rule for Cebuano
-    "sl": {"anki", "mediawiki", "dictionary"},
+    "sl": {"anki", "mediawiki", "dictionary", "name"},  # name: aam8.3, as Norwegian's
 }
+
+
+# Keys Cebuano carries that no and sl leave English: aria-only labels (a phone never shows them, xqqz.6's rule)
+# and the verb chart's own labels (only Cebuano registers a verb chart). tunatale-aam8.2 / aam8.3.
+ARIA_ONLY_AND_VERB_CHART = {
+    "readTabs.aria", "soundsWrong.letterAria", "reviewSessions.sessionNavAria", "reviewSessions.rewriteHelpAria",
+    "clozeModal.ariaDialog", "cards.actionsFor", "settings.themeAriaLabel", "readDrill.play", "readDrill.playModel",
+    "readDrill.reveal", "wordSpan.hiddenWord",
+    "reference.howToRead", "reference.jumpTo", "reference.showLiterary", "reference.verbType", "reference.aspect",
+    "reference.sameAsAbove", "reference.noForm",
+}  # fmt: skip
 
 
 def _catalog_files() -> dict[str, Path]:
@@ -250,40 +261,67 @@ class TestCitations:
         """aam8.2 keeps xqqz.6's rule (a phone never shows an aria-only label) for the keys that arrived since,
         and leaves the verb chart's own labels English: only Cebuano registers a verb chart, so Norwegian
         never renders them. Cebuano carries every one of these."""
-        left_english = {
-            "readTabs.aria", "soundsWrong.letterAria", "reviewSessions.sessionNavAria", "reviewSessions.rewriteHelpAria",
-            "clozeModal.ariaDialog", "cards.actionsFor", "settings.themeAriaLabel", "readDrill.play", "readDrill.playModel",
-            "readDrill.reveal", "wordSpan.hiddenWord",
-            "reference.howToRead", "reference.jumpTo", "reference.showLiterary", "reference.verbType", "reference.aspect",
-            "reference.sameAsAbove", "reference.noForm",
-        }  # fmt: skip
-        assert left_english <= set(_load("ceb")["messages"])
-        assert left_english.isdisjoint(_load("no")["messages"])
+        assert set(_load("ceb")["messages"]) >= ARIA_ONLY_AND_VERB_CHART
+        assert ARIA_ONLY_AND_VERB_CHART.isdisjoint(_load("no")["messages"])
         assert get_verb_chart_path("no") is None
 
-    def test_a_norwegian_function_word_gates_only_as_a_labels_only_word(self):
+    @pytest.mark.parametrize(
+        ("code", "function_words", "at_least"),
+        [
+            # aam8.2 found 'de' (Planlegg de neste dagene) and 'Over' (Over budsjett) still gating.
+            ("no", {
+                "av", "i", "for", "til", "på", "om", "med", "fra", "etter", "før", "over", "uten", "ved", "inn", "ut", "ned",
+                "og", "eller", "men", "så", "at", "som", "når", "enn", "en", "den", "det", "de", "ikke", "å",
+            }, 300),
+            # aam8.3: prepositions (s keys on z, as classla files it), conjunctions, ne, and še (xqqz.9).
+            ("sl", {
+                "v", "na", "za", "od", "do", "pred", "nad", "pod", "po", "pri", "z", "iz", "k", "o", "med", "brez", "čez",
+                "ob", "namesto", "prek", "zunaj", "in", "ali", "ter", "pa", "da", "ko", "če", "ker", "kot", "odkar", "ne", "še",
+            }, 150),
+        ],
+    )  # fmt: skip
+    def test_a_function_word_gates_only_as_a_labels_only_word(self, code, function_words, at_least):
         """xqqz.9 F3: a preposition, conjunction, article, negation or the infinitive mark gates nothing, since
-        the learner's deck need not card it; alone in a label it gates (Av, På, Før), or the label could
-        never switch. aam8.2 found 'de' (Planlegg de neste dagene) and 'Over' (Over budsjett) still gating."""
-        function_words = {
-            "av", "i", "for", "til", "på", "om", "med", "fra", "etter", "før", "over", "uten", "ved", "inn", "ut", "ned",
-            "og", "eller", "men", "så", "at", "som", "når", "enn", "en", "den", "det", "de", "ikke", "å",
-        }  # fmt: skip
-        entries = _load("no")["messages"].values()
+        the learner's deck need not card it; alone in a label it gates (Av, På, Før; čez {count} d), or the
+        label could never switch."""
+        entries = _load(code)["messages"].values()
         lone = [e["words"][0] for e in entries if len(e["words"]) == 1]
         among = [w for e in entries if len(e["words"]) > 1 for w in e["words"] if w["lemma"] in function_words]
-        assert len(among) > 300, "too few function words found: the filter is wrong"
+        assert len(among) > at_least, "too few function words found: the filter is wrong"
         assert [w["form"] for w in among if w.get("gates", True)] == []
         assert [w["form"] for w in lone if w.get("gates") is False] == []
 
     def test_the_slovene_catalog_is_the_reviewed_draft(self):
         """Measured 2026-12-05: the xhigh first pass (tunatale-xqqz.7) carries 144 keys and 247 cited words;
-        review.backToLesson retired with Mark as Listened (tunatale-5i1p.16): 143 and 244."""
+        review.backToLesson retired with Mark as Listened (tunatale-5i1p.16): 143 and 244.
+        The second pass (tunatale-aam8.3, 2026-12-09, design-aam8.3-sl-ui-catalog-2026-12-tools) adds the 278
+        keys Norwegian carries that Slovene did not: 421 keys, 1367 words."""
         cat = _load("sl")
         assert cat["locale"] == "sl"
-        assert len(cat["messages"]) == 143
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 244
+        assert len(cat["messages"]) == 421
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1367
         assert cat["messages"]["grade.again"]["text"] == "Znova"
+        assert cat["messages"]["cards.suspend"]["text"] == "Odloži"  # Anki sl's Suspend
+
+    def test_slovene_leaves_norwegians_english_labels_and_inflect_english(self):
+        """aam8.3 takes Norwegian's scope, so the aria-only and verb-chart keys stay English, and keeps
+        xqqz.7's one exclusion: Inflect, since Slovene has no everyday verb for it (pregibati is grammar-book
+        jargon; sklanjaj / spregaj split it by part of speech)."""
+        messages = _load("sl")["messages"]
+        assert ARIA_ONLY_AND_VERB_CHART.isdisjoint(messages)
+        assert "tooltip.createInflectionCard" not in messages
+        assert set(messages) == set(_load("no")["messages"]) - {"tooltip.createInflectionCard"}
+        assert get_verb_chart_path("sl") is None
+
+    def test_a_slovene_date_takes_the_month_in_the_genitive(self):
+        """2. septembra, not 2. september: Slovene grammar, written here. sessionDate.ts reads the month keys
+        only to compose a date, so they carry the genitive."""
+        months = ["januarja", "februarja", "marca", "aprila", "maja", "junija", "julija", "avgusta", "septembra",
+                  "oktobra", "novembra", "decembra"]  # fmt: skip
+        keys = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+                "november", "december"]  # fmt: skip
+        messages = _load("sl")["messages"]
+        assert [messages[f"reviewSessions.{k}"]["text"] for k in keys] == months
 
     def test_a_slovene_count_takes_singular_dual_plural_and_genitive_plural(self):
         """1 nova kartica, 2 novi kartici, 3 nove kartice, 5 novih kartic: Slovene grammar, written here,
@@ -357,6 +395,16 @@ class TestSloveneCardLemmas:
         assert lemmas["Prikaži"] == {"prikazati"}
         assert lemmas["Oceni"] == {"oceniti"}
         assert lemmas["Stavki"] == {"stavek"}
+
+    def test_a_word_keys_as_classla_reads_it_in_its_label(self):
+        """aam8.3, measured with classla over every label: s is filed under z; ponovno before a noun is the
+        adjective ponoven (ponovno učenje), and adverbial ponovno is itself (ponovno uporabljeno); 'ni bilo
+        mogoče' reads mogoče as the adjective mogoč."""
+        lemmas = self._lemmas()
+        assert lemmas["s"] == {"z"}
+        assert lemmas["Ponovno"] == {"ponoven"}
+        assert lemmas["ponovno"] == {"ponoven", "ponovno"}
+        assert lemmas["mogoče"] == {"mogoč"}
 
 
 def _ui_card_rows() -> set[tuple[str, str]]:
