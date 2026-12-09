@@ -5060,6 +5060,8 @@ export interface components {
      * @description One element of LessonTranscriptResponse.dialogue_lines.
      */
     TranscriptDialogueLine: {
+      /** Character */
+      character?: string | null;
       /** Role */
       role: string;
       /** Sentence */

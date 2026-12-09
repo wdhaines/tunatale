@@ -2030,6 +2030,7 @@ async def build_transcript_payload(content_id: str, lesson, request: Request) ->
         "dialogue_lines": [
             {
                 "role": line.role,
+                "character": line.character,
                 "sentence": line.sentence,
                 "words": [
                     {

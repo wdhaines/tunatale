@@ -891,6 +891,9 @@ class TranscriptDialogueLine(BaseModel):
     """One element of LessonTranscriptResponse.dialogue_lines."""
 
     role: str
+    # The character saying the line, from the lesson's story (tunatale-h0q3.97);
+    # None when the lesson names no one, and the reader falls back to a letter.
+    character: str | None = None
     sentence: str
     words: list[TranscriptWord]
 

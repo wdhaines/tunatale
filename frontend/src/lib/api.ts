@@ -410,6 +410,9 @@ export interface CreateSRSItemRequest {
 
 export interface DialogueLine {
   role: string;
+  // The character saying the line, from the lesson's story; null or absent when
+  // the lesson names no one, and the reader shows a letter (tunatale-h0q3.97).
+  character?: string | null;
   // The backend always sends this (reconstructed from surfaces); optional here so
   // test fixtures need not restate it. Consumers read it defensively (`?? ''`).
   sentence?: string;
