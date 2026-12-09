@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     # (the default) = single-language: one connection from ``database_url`` bound to
     # ``target_language``. ``target_language`` is the default when no header is sent.
     database_urls: dict[str, str] = {}
+    #: Languages set aside (tunatale-aam8.1, owner 2026-12-09): hidden from the
+    #: language picker (GET /api/languages) while their database, deck and data
+    #: stay as they are, so unparking is removing the code here. JSON list in the
+    #: env, e.g. PARKED_LANGUAGES='["sl","tl"]'.
+    parked_languages: list[str] = []
     llm_mode: str = "mock"  # mock | live | record | patch
     # gpt-oss-120b replaces llama-3.3-70b-versatile (deprecated by Groq 2026-06-30).
     # It is a reasoning model — main.py pins reasoning_effort=low via

@@ -161,6 +161,40 @@ class TestPerRequestIsolation:
             assert set(lang.keys()) == {"code", "name"}
             assert set(LanguageItem.model_fields) == {"code", "name"}
 
+    async def test_a_parked_language_leaves_the_picker(self, two_language_app, monkeypatch):
+        """tunatale-aam8.1, owner 12-09: a parked language is hidden from the picker; its db stays."""
+        from app.config import settings
+
+        monkeypatch.setattr(settings, "parked_languages", ["sl"])
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            body = (await client.get("/api/languages", headers={"X-TT-Language": "no"})).json()
+            words = (await client.get("/api/srs/stats", headers={"X-TT-Language": "sl"})).status_code
+        assert [lang["code"] for lang in body["languages"]] == ["no"]
+        assert body["active"] == "no"
+        assert words == 200  # still served by header: parked hides, it does not close
+
+    async def test_a_client_on_a_parked_language_is_moved_to_one_still_listed(self, two_language_app, monkeypatch):
+        """The store keeps a stored code only if it is listed, else takes ``active``; an active that
+        echoed the parked header would strand the client on the parked language."""
+        from app.config import settings
+
+        monkeypatch.setattr(settings, "parked_languages", ["sl"])
+        monkeypatch.setattr(settings, "target_language", "sl")  # even the default is parked
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            body = (await client.get("/api/languages", headers={"X-TT-Language": "sl"})).json()
+        assert body["active"] == "no"
+
+    async def test_parking_every_language_still_lists_one(self, two_language_app, monkeypatch):
+        """A setting that hides every language would leave an app with no picker entry at all; the
+        request's own language stays, so a typo in the setting never empties the screen."""
+        from app.config import settings
+
+        monkeypatch.setattr(settings, "parked_languages", ["sl", "no"])
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            body = (await client.get("/api/languages", headers={"X-TT-Language": "no"})).json()
+        assert [lang["code"] for lang in body["languages"]] == ["no"]
+        assert body["active"] == "no"
+
     async def test_grade_in_one_language_does_not_touch_the_other(self, two_language_app):
         """A write through one connection is invisible to the other (no shared DB)."""
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
