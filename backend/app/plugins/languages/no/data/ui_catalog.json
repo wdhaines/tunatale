@@ -1292,7 +1292,8 @@
      "form": "de",
      "lemma": "de",
      "source": "mediawiki",
-     "ref": "apisandbox-submit-invalid-fields-message"
+     "ref": "apisandbox-submit-invalid-fields-message",
+     "gates": false
     },
     {
      "form": "neste",
@@ -1838,7 +1839,8 @@
      "form": "Over",
      "lemma": "over",
      "source": "dictionary",
-     "ref": "bokmålsordboka: over"
+     "ref": "bokmålsordboka: over",
+     "gates": false
     },
     {
      "form": "budsjett",
@@ -2163,6 +2165,8679 @@
      "source": "anki",
      "ref": "card-templates-off",
      "gates": false
+    }
+   ]
+  },
+  "lessonPlayer.role": {
+   "text": "Rolle",
+   "words": [
+    {
+     "form": "Rolle",
+     "lemma": "rolle",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: rolle"
+    }
+   ]
+  },
+  "lessonPlayer.role.title": {
+   "text": "Rollen du sier replikkene til. Trykk for neste rolle.",
+   "words": [
+    {
+     "form": "Rollen",
+     "lemma": "rolle",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: rolle"
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "sier",
+     "lemma": "si",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: si"
+    },
+    {
+     "form": "replikkene",
+     "lemma": "replikk",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: replikk"
+    },
+    {
+     "form": "til",
+     "lemma": "til",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: til",
+     "gates": false
+    },
+    {
+     "form": "Trykk",
+     "lemma": "trykke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: trykke"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "neste",
+     "lemma": "neste",
+     "source": "mediawiki",
+     "ref": "next"
+    },
+    {
+     "form": "rolle",
+     "lemma": "rolle",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: rolle"
+    }
+   ]
+  },
+  "lessonPlayer.role.englishTitle": {
+   "text": "Bruk engelsken som stikkord for replikkene dine, i stedet for linjen før",
+   "words": [
+    {
+     "form": "Bruk",
+     "lemma": "bruke",
+     "source": "mediawiki",
+     "ref": "pagelang-use-default"
+    },
+    {
+     "form": "engelsken",
+     "lemma": "engelsk",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: engelsk"
+    },
+    {
+     "form": "som",
+     "lemma": "som",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: som",
+     "gates": false
+    },
+    {
+     "form": "stikkord",
+     "lemma": "stikkord",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: stikkord"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "replikkene",
+     "lemma": "replikk",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: replikk"
+    },
+    {
+     "form": "dine",
+     "lemma": "din",
+     "source": "mediawiki",
+     "ref": "tooltip-save"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "stedet",
+     "lemma": "sted",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: sted"
+    },
+    {
+     "form": "linjen",
+     "lemma": "linje",
+     "source": "mediawiki",
+     "ref": "lineno",
+     "cited": "linje"
+    },
+    {
+     "form": "før",
+     "lemma": "før",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: før",
+     "gates": false
+    }
+   ]
+  },
+  "lessonPlayer.role.names": {
+   "text": "Navn",
+   "words": [
+    {
+     "form": "Navn",
+     "lemma": "navn",
+     "source": "anki",
+     "ref": "actions-name"
+    }
+   ]
+  },
+  "lessonPlayer.role.pass": {
+   "text": "Ta en rolle",
+   "words": [
+    {
+     "form": "Ta",
+     "lemma": "ta",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ta"
+    },
+    {
+     "form": "en",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "rolle",
+     "lemma": "rolle",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: rolle"
+    }
+   ]
+  },
+  "lessonPlayer.handsFree.title": {
+   "text": "Spiller leksjonen i rekkefølge uten at du gjør noe: viktige uttrykk, naturlig, tydelig uttalt, så engelsk etter. Knappene ⏮ ⏭ på hodetelefoner eller i bilen går en setning om gangen, og ⏪ ⏩ en del om gangen. Gjenta spiller leksjonen igjen i stedet for å gå videre. Trykk lenge for å velge rundene.",
+   "words": [
+    {
+     "form": "Spiller",
+     "lemma": "spille",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: spille"
+    },
+    {
+     "form": "leksjonen",
+     "lemma": "leksjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: leksjon"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "rekkefølge",
+     "lemma": "rekkefølge",
+     "source": "anki",
+     "ref": "browsing-randomize-order"
+    },
+    {
+     "form": "uten",
+     "lemma": "uten",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: uten",
+     "gates": false
+    },
+    {
+     "form": "at",
+     "lemma": "at",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: at",
+     "gates": false
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "gjør",
+     "lemma": "gjøre",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: gjøre"
+    },
+    {
+     "form": "noe",
+     "lemma": "noen",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: noen"
+    },
+    {
+     "form": "viktige",
+     "lemma": "viktig",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: viktig"
+    },
+    {
+     "form": "uttrykk",
+     "lemma": "uttrykk",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: uttrykk"
+    },
+    {
+     "form": "naturlig",
+     "lemma": "naturlig",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: naturlig"
+    },
+    {
+     "form": "tydelig",
+     "lemma": "tydelig",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: tydelig"
+    },
+    {
+     "form": "uttalt",
+     "lemma": "uttale",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: uttale"
+    },
+    {
+     "form": "så",
+     "lemma": "så",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: så",
+     "gates": false
+    },
+    {
+     "form": "engelsk",
+     "lemma": "engelsk",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: engelsk"
+    },
+    {
+     "form": "etter",
+     "lemma": "etter",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: etter",
+     "gates": false
+    },
+    {
+     "form": "Knappene",
+     "lemma": "knapp",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: knapp"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "hodetelefoner",
+     "lemma": "hodetelefon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: hodetelefon"
+    },
+    {
+     "form": "eller",
+     "lemma": "eller",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: eller",
+     "gates": false
+    },
+    {
+     "form": "bilen",
+     "lemma": "bil",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: bil"
+    },
+    {
+     "form": "går",
+     "lemma": "gå",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: gå"
+    },
+    {
+     "form": "en",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "setning",
+     "lemma": "setning",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: setning"
+    },
+    {
+     "form": "om",
+     "lemma": "om",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: om",
+     "gates": false
+    },
+    {
+     "form": "gangen",
+     "lemma": "gang",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: gang"
+    },
+    {
+     "form": "og",
+     "lemma": "og",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: og",
+     "gates": false
+    },
+    {
+     "form": "del",
+     "lemma": "del",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: del"
+    },
+    {
+     "form": "Gjenta",
+     "lemma": "gjenta",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: gjenta"
+    },
+    {
+     "form": "igjen",
+     "lemma": "igjen",
+     "source": "anki",
+     "ref": "studying-again"
+    },
+    {
+     "form": "stedet",
+     "lemma": "sted",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: sted"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "gå",
+     "lemma": "gå",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: gå"
+    },
+    {
+     "form": "videre",
+     "lemma": "videre",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: videre"
+    },
+    {
+     "form": "Trykk",
+     "lemma": "trykke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: trykke"
+    },
+    {
+     "form": "lenge",
+     "lemma": "lenge",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lenge"
+    },
+    {
+     "form": "velge",
+     "lemma": "velge",
+     "source": "anki",
+     "ref": "decks-please-select-something"
+    },
+    {
+     "form": "rundene",
+     "lemma": "runde",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: runde"
+    }
+   ]
+  },
+  "lessonPlayer.handsFree.passesTitle": {
+   "text": "Håndfri spiller av",
+   "words": [
+    {
+     "form": "Håndfri",
+     "lemma": "håndfri",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: håndfri"
+    },
+    {
+     "form": "spiller",
+     "lemma": "spille",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: spille"
+    },
+    {
+     "form": "av",
+     "lemma": "av",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: av",
+     "gates": false
+    }
+   ]
+  },
+  "lessonPlayer.handsFree.passesAlways": {
+   "text": "Viktige uttrykk og øvelsen spilles alltid.",
+   "words": [
+    {
+     "form": "Viktige",
+     "lemma": "viktig",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: viktig"
+    },
+    {
+     "form": "uttrykk",
+     "lemma": "uttrykk",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: uttrykk"
+    },
+    {
+     "form": "og",
+     "lemma": "og",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: og",
+     "gates": false
+    },
+    {
+     "form": "øvelsen",
+     "lemma": "øvelse",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: øvelse"
+    },
+    {
+     "form": "spilles",
+     "lemma": "spille",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: spille"
+    },
+    {
+     "form": "alltid",
+     "lemma": "alltid",
+     "source": "mediawiki",
+     "ref": "rcfilters-hidecategorization-conflicts-reviewstatus"
+    }
+   ]
+  },
+  "lessonPlayer.handsFree.passesOneOn": {
+   "text": "Minst en må være på.",
+   "words": [
+    {
+     "form": "Minst",
+     "lemma": "minst",
+     "source": "anki",
+     "ref": "scheduling-at-least-one-step-is-required"
+    },
+    {
+     "form": "en",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "må",
+     "lemma": "måtte",
+     "source": "anki",
+     "ref": "browsing-you-must-have-at-least-one"
+    },
+    {
+     "form": "være",
+     "lemma": "være",
+     "source": "mediawiki",
+     "ref": "watchlistlabels-form-name-too-short"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    }
+   ]
+  },
+  "lessonPlayer.handsFree.passesOff": {
+   "text": "Av: {passes}",
+   "words": [
+    {
+     "form": "Av",
+     "lemma": "av",
+     "source": "anki",
+     "ref": "card-templates-off"
+    }
+   ]
+  },
+  "transcript.cancel": {
+   "text": "Avbryt",
+   "words": [
+    {
+     "form": "Avbryt",
+     "lemma": "avbryte",
+     "source": "anki",
+     "ref": "actions-cancel"
+    }
+   ]
+  },
+  "transcript.keyPhrases": {
+   "text": "Viktige uttrykk",
+   "words": [
+    {
+     "form": "Viktige",
+     "lemma": "viktig",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: viktig"
+    },
+    {
+     "form": "uttrykk",
+     "lemma": "uttrykk",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: uttrykk"
+    }
+   ]
+  },
+  "transcript.dialogue": {
+   "text": "Dialog",
+   "words": [
+    {
+     "form": "Dialog",
+     "lemma": "dialog",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: dialog"
+    }
+   ]
+  },
+  "transcript.narratorChip": {
+   "text": "F",
+   "words": [
+    {
+     "form": "F",
+     "lemma": "forteller",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: forteller"
+    }
+   ]
+  },
+  "transcript.narrator": {
+   "text": "Forteller",
+   "words": [
+    {
+     "form": "Forteller",
+     "lemma": "forteller",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: forteller"
+    }
+   ]
+  },
+  "transcript.howToUse": {
+   "text": "Slik bruker du teksten",
+   "words": [
+    {
+     "form": "Slik",
+     "lemma": "slik",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: slik"
+    },
+    {
+     "form": "bruker",
+     "lemma": "bruke",
+     "source": "mediawiki",
+     "ref": "template-equals-category"
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "teksten",
+     "lemma": "tekst",
+     "source": "mediawiki",
+     "ref": "tooltip-search-fulltext"
+    }
+   ]
+  },
+  "transcript.helpInstructions": {
+   "text": "Trykk på eller pek på et ord eller en frase for å åpne vinduet. Der finner du vurdering og alle andre handlinger. Alt + pek på en frase viser hvert ord i den. Dra over ord, eller velg Frase… i vinduet til et ord, for å lage et kort av frasen.",
+   "words": [
+    {
+     "form": "Trykk",
+     "lemma": "trykke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: trykke"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "eller",
+     "lemma": "eller",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: eller",
+     "gates": false
+    },
+    {
+     "form": "pek",
+     "lemma": "peke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: peke"
+    },
+    {
+     "form": "et",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "ord",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    },
+    {
+     "form": "en",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "frase",
+     "lemma": "frase",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: frase"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "åpne",
+     "lemma": "åpne",
+     "source": "anki",
+     "ref": "profiles-open"
+    },
+    {
+     "form": "vinduet",
+     "lemma": "vindu",
+     "source": "mediawiki",
+     "ref": "userlogin-authpopup-closeme"
+    },
+    {
+     "form": "Der",
+     "lemma": "der",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: der"
+    },
+    {
+     "form": "finner",
+     "lemma": "finne",
+     "source": "mediawiki",
+     "ref": "nosuchsectiontitle"
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "vurdering",
+     "lemma": "vurdering",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: vurdering"
+    },
+    {
+     "form": "og",
+     "lemma": "og",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: og",
+     "gates": false
+    },
+    {
+     "form": "alle",
+     "lemma": "all",
+     "source": "anki",
+     "ref": "exporting-all-decks"
+    },
+    {
+     "form": "andre",
+     "lemma": "annen",
+     "source": "mediawiki",
+     "ref": "unusedtemplateswlh"
+    },
+    {
+     "form": "handlinger",
+     "lemma": "handling",
+     "source": "mediawiki",
+     "ref": "actions"
+    },
+    {
+     "form": "Alt",
+     "lemma": "alt",
+     "source": "name",
+     "gates": false
+    },
+    {
+     "form": "viser",
+     "lemma": "vise",
+     "source": "mediawiki",
+     "ref": "listfiles-summary"
+    },
+    {
+     "form": "hvert",
+     "lemma": "hver",
+     "source": "mediawiki",
+     "ref": "exportlistauthors",
+     "cited": "hver"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "den",
+     "lemma": "den",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: den",
+     "gates": false
+    },
+    {
+     "form": "Dra",
+     "lemma": "dra",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: dra"
+    },
+    {
+     "form": "over",
+     "lemma": "over",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: over",
+     "gates": false
+    },
+    {
+     "form": "velg",
+     "lemma": "velge",
+     "source": "anki",
+     "ref": "actions-choose"
+    },
+    {
+     "form": "til",
+     "lemma": "til",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: til",
+     "gates": false
+    },
+    {
+     "form": "lage",
+     "lemma": "lage",
+     "source": "anki",
+     "ref": "card-templates-this-will-create-card-proceed"
+    },
+    {
+     "form": "kort",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-card"
+    },
+    {
+     "form": "av",
+     "lemma": "av",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: av",
+     "gates": false
+    },
+    {
+     "form": "frasen",
+     "lemma": "frase",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: frase"
+    }
+   ]
+  },
+  "transcript.legend.wordsLabel": {
+   "text": "Ord:",
+   "words": [
+    {
+     "form": "Ord",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    }
+   ]
+  },
+  "transcript.legend.railsLabel": {
+   "text": "Streker (forstå / si):",
+   "words": [
+    {
+     "form": "Streker",
+     "lemma": "strek",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: strek"
+    },
+    {
+     "form": "forstå",
+     "lemma": "forstå",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: forstå"
+    },
+    {
+     "form": "si",
+     "lemma": "si",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: si"
+    }
+   ]
+  },
+  "transcript.legend.sample": {
+   "text": "ord",
+   "words": [
+    {
+     "form": "ord",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    }
+   ]
+  },
+  "transcript.legend.new": {
+   "text": "Ny",
+   "words": [
+    {
+     "form": "Ny",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new"
+    }
+   ]
+  },
+  "transcript.legend.due": {
+   "text": "Forfaller",
+   "words": [
+    {
+     "form": "Forfaller",
+     "lemma": "forfalle",
+     "source": "anki",
+     "ref": "browsing-sidebar-due-today"
+    }
+   ]
+  },
+  "transcript.legend.skipped": {
+   "text": "Hoppet over",
+   "words": [
+    {
+     "form": "Hoppet",
+     "lemma": "hoppe",
+     "source": "mediawiki",
+     "ref": "import-nonewrevisions"
+    },
+    {
+     "form": "over",
+     "lemma": "over",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: over",
+     "gates": false
+    }
+   ]
+  },
+  "transcript.legend.noCard": {
+   "text": "Ny (uten kort ennå)",
+   "words": [
+    {
+     "form": "Ny",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new"
+    },
+    {
+     "form": "uten",
+     "lemma": "uten",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: uten",
+     "gates": false
+    },
+    {
+     "form": "kort",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-card"
+    },
+    {
+     "form": "ennå",
+     "lemma": "ennå",
+     "source": "anki",
+     "ref": "studying-you-havent-recorded-your-voice-yet"
+    }
+   ]
+  },
+  "transcript.legend.newCard": {
+   "text": "Ny (kort laget)",
+   "words": [
+    {
+     "form": "Ny",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new"
+    },
+    {
+     "form": "kort",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-card"
+    },
+    {
+     "form": "laget",
+     "lemma": "lage",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lage"
+    }
+   ]
+  },
+  "transcript.legend.learning": {
+   "text": "Læring",
+   "words": [
+    {
+     "form": "Læring",
+     "lemma": "læring",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: læring"
+    }
+   ]
+  },
+  "transcript.legend.known": {
+   "text": "Et halvt år +",
+   "words": [
+    {
+     "form": "Et",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "halvt",
+     "lemma": "halv",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: halv"
+    },
+    {
+     "form": "år",
+     "lemma": "år",
+     "source": "anki",
+     "ref": "scheduling-time-span-years"
+    }
+   ]
+  },
+  "transcript.translationFailed": {
+   "text": "Oversettelsen mislyktes. Sjekk tilkoblingen og prøv igjen.",
+   "words": [
+    {
+     "form": "Oversettelsen",
+     "lemma": "oversettelse",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: oversettelse"
+    },
+    {
+     "form": "mislyktes",
+     "lemma": "mislykkes",
+     "source": "anki",
+     "ref": "importing-failed-debug-info"
+    },
+    {
+     "form": "Sjekk",
+     "lemma": "sjekke",
+     "source": "anki",
+     "ref": "media-check-check-media-action"
+    },
+    {
+     "form": "tilkoblingen",
+     "lemma": "tilkobling",
+     "source": "anki",
+     "ref": "network-timeout",
+     "cited": "tilkobling"
+    },
+    {
+     "form": "og",
+     "lemma": "og",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: og",
+     "gates": false
+    },
+    {
+     "form": "prøv",
+     "lemma": "prøve",
+     "source": "anki",
+     "ref": "profiles-please-remove-the-folder-and"
+    },
+    {
+     "form": "igjen",
+     "lemma": "igjen",
+     "source": "anki",
+     "ref": "studying-again"
+    }
+   ]
+  },
+  "transcript.gradeUndo": {
+   "text": "Angre ↩",
+   "words": [
+    {
+     "form": "Angre",
+     "lemma": "angre",
+     "source": "anki",
+     "ref": "undo-undo"
+    }
+   ]
+  },
+  "transcript.translationOptional": {
+   "text": "oversettelse (valgfritt)",
+   "words": [
+    {
+     "form": "oversettelse",
+     "lemma": "oversettelse",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: oversettelse"
+    },
+    {
+     "form": "valgfritt",
+     "lemma": "valgfri",
+     "source": "anki",
+     "ref": "browsing-optional-filter"
+    }
+   ]
+  },
+  "transcript.translateWithAi": {
+   "text": "Oversett med KI",
+   "words": [
+    {
+     "form": "Oversett",
+     "lemma": "oversette",
+     "source": "mediawiki",
+     "ref": "allmessages-filter-translate"
+    },
+    {
+     "form": "med",
+     "lemma": "med",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: med",
+     "gates": false
+    },
+    {
+     "form": "KI",
+     "lemma": "KI",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: KI",
+     "gates": false
+    }
+   ]
+  },
+  "transcript.create": {
+   "text": "Legg til kort",
+   "words": [
+    {
+     "form": "Legg",
+     "lemma": "legge",
+     "source": "anki",
+     "ref": "actions-add"
+    },
+    {
+     "form": "til",
+     "lemma": "til",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: til",
+     "gates": false
+    },
+    {
+     "form": "kort",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-card"
+    }
+   ]
+  },
+  "transcript.tapLastWord": {
+   "text": "Trykk på det siste ordet i frasen.",
+   "words": [
+    {
+     "form": "Trykk",
+     "lemma": "trykke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: trykke"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "det",
+     "lemma": "det",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: det",
+     "gates": false
+    },
+    {
+     "form": "siste",
+     "lemma": "sist",
+     "source": "anki",
+     "ref": "browsing-last-card"
+    },
+    {
+     "form": "ordet",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size",
+     "cited": "ord"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "frasen",
+     "lemma": "frase",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: frase"
+    }
+   ]
+  },
+  "transcript.greyedWordsTaken": {
+   "text": "Grå ord hører allerede til en frase.",
+   "words": [
+    {
+     "form": "Grå",
+     "lemma": "grå",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: grå"
+    },
+    {
+     "form": "ord",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    },
+    {
+     "form": "hører",
+     "lemma": "høre",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: høre"
+    },
+    {
+     "form": "allerede",
+     "lemma": "allerede",
+     "source": "anki",
+     "ref": "profiles-folder-already-exists"
+    },
+    {
+     "form": "til",
+     "lemma": "til",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: til",
+     "gates": false
+    },
+    {
+     "form": "en",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "frase",
+     "lemma": "frase",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: frase"
+    }
+   ]
+  },
+  "readerChips.english": {
+   "text": "Engelsk",
+   "words": [
+    {
+     "form": "Engelsk",
+     "lemma": "engelsk",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: engelsk"
+    }
+   ]
+  },
+  "readerChips.recall": {
+   "text": "Husk",
+   "words": [
+    {
+     "form": "Husk",
+     "lemma": "huske",
+     "source": "mediawiki",
+     "ref": "powersearch-remember"
+    }
+   ]
+  },
+  "readerChips.off": {
+   "text": "Av",
+   "words": [
+    {
+     "form": "Av",
+     "lemma": "av",
+     "source": "anki",
+     "ref": "card-templates-off"
+    }
+   ]
+  },
+  "readerChips.idiomatic": {
+   "text": "Idiomatisk",
+   "words": [
+    {
+     "form": "Idiomatisk",
+     "lemma": "idiomatisk",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: idiomatisk"
+    }
+   ]
+  },
+  "readerChips.literal": {
+   "text": "Ordrett",
+   "words": [
+    {
+     "form": "Ordrett",
+     "lemma": "ordrett",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ordrett"
+    }
+   ]
+  },
+  "readerChips.both": {
+   "text": "Begge",
+   "words": [
+    {
+     "form": "Begge",
+     "lemma": "begge",
+     "source": "mediawiki",
+     "ref": "move_over_protection_confirm_both"
+    }
+   ]
+  },
+  "readerChips.blurred": {
+   "text": "Uskarp",
+   "words": [
+    {
+     "form": "Uskarp",
+     "lemma": "uskarp",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: uskarp"
+    }
+   ]
+  },
+  "readerChips.recallHint": {
+   "text": "Gjør ord som forfaller til produksjon uskarpe: husk hvert ord, og trykk så for å sjekke",
+   "words": [
+    {
+     "form": "Gjør",
+     "lemma": "gjøre",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: gjøre"
+    },
+    {
+     "form": "ord",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    },
+    {
+     "form": "som",
+     "lemma": "som",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: som",
+     "gates": false
+    },
+    {
+     "form": "forfaller",
+     "lemma": "forfalle",
+     "source": "anki",
+     "ref": "browsing-sidebar-due-today"
+    },
+    {
+     "form": "til",
+     "lemma": "til",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: til",
+     "gates": false
+    },
+    {
+     "form": "produksjon",
+     "lemma": "produksjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: produksjon"
+    },
+    {
+     "form": "uskarpe",
+     "lemma": "uskarp",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: uskarp"
+    },
+    {
+     "form": "husk",
+     "lemma": "huske",
+     "source": "mediawiki",
+     "ref": "powersearch-remember"
+    },
+    {
+     "form": "hvert",
+     "lemma": "hver",
+     "source": "mediawiki",
+     "ref": "exportlistauthors",
+     "cited": "hver"
+    },
+    {
+     "form": "og",
+     "lemma": "og",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: og",
+     "gates": false
+    },
+    {
+     "form": "trykk",
+     "lemma": "trykke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: trykke"
+    },
+    {
+     "form": "så",
+     "lemma": "så",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: så",
+     "gates": false
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "sjekke",
+     "lemma": "sjekke",
+     "source": "mediawiki",
+     "ref": "upload-progress-processing"
+    }
+   ]
+  },
+  "readTabs.outline": {
+   "text": "Oversikt",
+   "words": [
+    {
+     "form": "Oversikt",
+     "lemma": "oversikt",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: oversikt"
+    }
+   ]
+  },
+  "readTabs.keyPhrases": {
+   "text": "Viktige uttrykk",
+   "words": [
+    {
+     "form": "Viktige",
+     "lemma": "viktig",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: viktig"
+    },
+    {
+     "form": "uttrykk",
+     "lemma": "uttrykk",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: uttrykk"
+    }
+   ]
+  },
+  "readTabs.dialogue": {
+   "text": "Dialog",
+   "words": [
+    {
+     "form": "Dialog",
+     "lemma": "dialog",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: dialog"
+    }
+   ]
+  },
+  "readTabs.drill": {
+   "text": "Øvelse",
+   "words": [
+    {
+     "form": "Øvelse",
+     "lemma": "øvelse",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: øvelse"
+    }
+   ]
+  },
+  "readTabs.drillN": {
+   "text": "Øvelse {n}",
+   "words": [
+    {
+     "form": "Øvelse",
+     "lemma": "øvelse",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: øvelse"
+    }
+   ]
+  },
+  "readOutline.keyPhrases": {
+   "text": {
+    "one": "{count} viktig uttrykk",
+    "other": "{count} viktige uttrykk"
+   },
+   "words": [
+    {
+     "form": "viktig",
+     "lemma": "viktig",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: viktig"
+    },
+    {
+     "form": "viktige",
+     "lemma": "viktig",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: viktig"
+    },
+    {
+     "form": "uttrykk",
+     "lemma": "uttrykk",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: uttrykk"
+    }
+   ]
+  },
+  "readOutline.dialogue": {
+   "text": {
+    "one": "{count} replikk",
+    "other": "{count} replikker"
+   },
+   "words": [
+    {
+     "form": "replikk",
+     "lemma": "replikk",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: replikk"
+    },
+    {
+     "form": "replikker",
+     "lemma": "replikk",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: replikk"
+    }
+   ]
+  },
+  "readOutline.drillHead": {
+   "text": {
+    "one": "Øvelse {n} · {count} steg",
+    "other": "Øvelse {n} · {count} steg"
+   },
+   "words": [
+    {
+     "form": "Øvelse",
+     "lemma": "øvelse",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: øvelse"
+    },
+    {
+     "form": "steg",
+     "lemma": "steg",
+     "source": "anki",
+     "ref": "scheduling-at-least-one-step-is-required"
+    }
+   ]
+  },
+  "readOutline.ruleDrill": {
+   "text": {
+    "one": "{count} ord med formene sine",
+    "other": "{count} ord med formene sine"
+   },
+   "words": [
+    {
+     "form": "ord",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    },
+    {
+     "form": "med",
+     "lemma": "med",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: med",
+     "gates": false
+    },
+    {
+     "form": "formene",
+     "lemma": "form",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: form"
+    },
+    {
+     "form": "sine",
+     "lemma": "sin",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: sin"
+    }
+   ]
+  },
+  "readDrill.model": {
+   "text": "Eksempel",
+   "words": [
+    {
+     "form": "Eksempel",
+     "lemma": "eksempel",
+     "source": "mediawiki",
+     "ref": "block-reason-help"
+    }
+   ]
+  },
+  "readCloze.save": {
+   "text": "Lagre",
+   "words": [
+    {
+     "form": "Lagre",
+     "lemma": "lagre",
+     "source": "anki",
+     "ref": "actions-save"
+    }
+   ]
+  },
+  "readCloze.saving": {
+   "text": "Lagrer…",
+   "words": [
+    {
+     "form": "Lagrer",
+     "lemma": "lagre",
+     "source": "mediawiki",
+     "ref": "edit-recovery-loaded-message-different-rev-save"
+    }
+   ]
+  },
+  "readCloze.cancel": {
+   "text": "Avbryt",
+   "words": [
+    {
+     "form": "Avbryt",
+     "lemma": "avbryte",
+     "source": "anki",
+     "ref": "actions-cancel"
+    }
+   ]
+  },
+  "readCloze.saved": {
+   "text": {
+    "one": "Lagret: {count} nytt kort",
+    "other": "Lagret: {count} nye kort"
+   },
+   "words": [
+    {
+     "form": "Lagret",
+     "lemma": "lagre",
+     "source": "anki",
+     "ref": "statistics-saved"
+    },
+    {
+     "form": "nytt",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new-name"
+    },
+    {
+     "form": "nye",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "scheduling-new-cards"
+    },
+    {
+     "form": "kort",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-card"
+    }
+   ]
+  },
+  "readCloze.savedNoNew": {
+   "text": "Lagret",
+   "words": [
+    {
+     "form": "Lagret",
+     "lemma": "lagre",
+     "source": "anki",
+     "ref": "statistics-saved"
+    }
+   ]
+  },
+  "readCloze.refused": {
+   "text": "Ikke lagret: {reason}",
+   "words": [
+    {
+     "form": "Ikke",
+     "lemma": "ikke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ikke",
+     "gates": false
+    },
+    {
+     "form": "lagret",
+     "lemma": "lagre",
+     "source": "anki",
+     "ref": "statistics-saved"
+    }
+   ]
+  },
+  "transcriptPlaceholder.preparing": {
+   "text": "Henter status for ordene… viser dialogen imens.",
+   "words": [
+    {
+     "form": "Henter",
+     "lemma": "hente",
+     "source": "mediawiki",
+     "ref": "backend-fail-sizes",
+     "cited": "hente"
+    },
+    {
+     "form": "status",
+     "lemma": "status",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: status"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "ordene",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size",
+     "cited": "ord"
+    },
+    {
+     "form": "viser",
+     "lemma": "vise",
+     "source": "mediawiki",
+     "ref": "search-rewritten"
+    },
+    {
+     "form": "dialogen",
+     "lemma": "dialog",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: dialog"
+    },
+    {
+     "form": "imens",
+     "lemma": "imens",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: imens"
+    }
+   ]
+  },
+  "transcriptPlaceholder.keyPhrases": {
+   "text": "Viktige uttrykk",
+   "words": [
+    {
+     "form": "Viktige",
+     "lemma": "viktig",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: viktig"
+    },
+    {
+     "form": "uttrykk",
+     "lemma": "uttrykk",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: uttrykk"
+    }
+   ]
+  },
+  "transcriptPlaceholder.dialogue": {
+   "text": "Dialog",
+   "words": [
+    {
+     "form": "Dialog",
+     "lemma": "dialog",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: dialog"
+    }
+   ]
+  },
+  "lessonReader.noTranscript": {
+   "text": "Ingen tekst tilgjengelig.",
+   "words": [
+    {
+     "form": "Ingen",
+     "lemma": "ingen",
+     "source": "anki",
+     "ref": "browsing-no-flag"
+    },
+    {
+     "form": "tekst",
+     "lemma": "tekst",
+     "source": "anki",
+     "ref": "notetypes-text-field"
+    },
+    {
+     "form": "tilgjengelig",
+     "lemma": "tilgjengelig",
+     "source": "anki",
+     "ref": "errors-no-updates-available"
+    }
+   ]
+  },
+  "wordSpan.undo": {
+   "text": "Angre ↩",
+   "words": [
+    {
+     "form": "Angre",
+     "lemma": "angre",
+     "source": "anki",
+     "ref": "undo-undo"
+    }
+   ]
+  },
+  "wordSpan.startLearning": {
+   "text": "Begynn å lære",
+   "words": [
+    {
+     "form": "Begynn",
+     "lemma": "begynne",
+     "source": "mediawiki",
+     "ref": "uploadstash-pager-tryagain"
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "lære",
+     "lemma": "lære",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lære"
+    }
+   ]
+  },
+  "readingActions.confirmResetWord": {
+   "text": "Dette ordet blir glemt, i Anki også, og lært på nytt fra bunnen av. Fortsette?",
+   "words": [
+    {
+     "form": "Dette",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "card-template-rendering-empty-front"
+    },
+    {
+     "form": "ordet",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size",
+     "cited": "ord"
+    },
+    {
+     "form": "blir",
+     "lemma": "bli",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: bli"
+    },
+    {
+     "form": "glemt",
+     "lemma": "glemme",
+     "source": "anki",
+     "ref": "profiles-anki-could-not-read-your-profile"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "Anki",
+     "lemma": "anki",
+     "source": "name",
+     "gates": false
+    },
+    {
+     "form": "også",
+     "lemma": "også",
+     "source": "mediawiki",
+     "ref": "blockedtext-composite-ids"
+    },
+    {
+     "form": "og",
+     "lemma": "og",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: og",
+     "gates": false
+    },
+    {
+     "form": "lært",
+     "lemma": "lære",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lære"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "nytt",
+     "lemma": "ny",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ny"
+    },
+    {
+     "form": "fra",
+     "lemma": "fra",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: fra",
+     "gates": false
+    },
+    {
+     "form": "bunnen",
+     "lemma": "bunn",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: bunn"
+    },
+    {
+     "form": "av",
+     "lemma": "av",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: av",
+     "gates": false
+    },
+    {
+     "form": "Fortsette",
+     "lemma": "fortsette",
+     "source": "mediawiki",
+     "ref": "tags-create-warnings-below"
+    }
+   ]
+  },
+  "drillCard.keyHint": {
+   "text": "Mellomrom for å snu · 1–4 for å vurdere",
+   "words": [
+    {
+     "form": "Mellomrom",
+     "lemma": "mellomrom",
+     "source": "anki",
+     "ref": "studying-space"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "snu",
+     "lemma": "snu",
+     "source": "anki",
+     "ref": "card-templates-flip"
+    },
+    {
+     "form": "vurdere",
+     "lemma": "vurdere",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: vurdere"
+    }
+   ]
+  },
+  "drillForms.newTitle": {
+   "text": "Du blir spurt om disse formene uten å ha hørt dem først",
+   "words": [
+    {
+     "form": "Du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "blir",
+     "lemma": "bli",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: bli"
+    },
+    {
+     "form": "spurt",
+     "lemma": "spørre",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: spørre"
+    },
+    {
+     "form": "om",
+     "lemma": "om",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: om",
+     "gates": false
+    },
+    {
+     "form": "disse",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "custom-study-require-one-or-more-of-these"
+    },
+    {
+     "form": "formene",
+     "lemma": "form",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: form"
+    },
+    {
+     "form": "uten",
+     "lemma": "uten",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: uten",
+     "gates": false
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "ha",
+     "lemma": "ha",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ha"
+    },
+    {
+     "form": "hørt",
+     "lemma": "høre",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: høre"
+    },
+    {
+     "form": "dem",
+     "lemma": "de",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: de",
+     "gates": false
+    },
+    {
+     "form": "først",
+     "lemma": "først",
+     "source": "anki",
+     "ref": "decks-oldest-seen-first"
+    }
+   ]
+  },
+  "drillForms.drillDays": {
+   "text": "Dager du hørte øvelsen",
+   "words": [
+    {
+     "form": "Dager",
+     "lemma": "dag",
+     "source": "anki",
+     "ref": "scheduling-days"
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "hørte",
+     "lemma": "høre",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: høre"
+    },
+    {
+     "form": "øvelsen",
+     "lemma": "øvelse",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: øvelse"
+    }
+   ]
+  },
+  "drillForms.firstPasses": {
+   "text": "Kort som har bestått første repetisjon",
+   "words": [
+    {
+     "form": "Kort",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-card"
+    },
+    {
+     "form": "som",
+     "lemma": "som",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: som",
+     "gates": false
+    },
+    {
+     "form": "har",
+     "lemma": "ha",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ha"
+    },
+    {
+     "form": "bestått",
+     "lemma": "bestå",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: bestå"
+    },
+    {
+     "form": "første",
+     "lemma": "første",
+     "source": "anki",
+     "ref": "browsing-first-card"
+    },
+    {
+     "form": "repetisjon",
+     "lemma": "repetisjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: repetisjon"
+    }
+   ]
+  },
+  "soundsWrong.button": {
+   "text": "Høres feil ut?",
+   "words": [
+    {
+     "form": "Høres",
+     "lemma": "høre",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: høre"
+    },
+    {
+     "form": "feil",
+     "lemma": "feil",
+     "source": "mediawiki",
+     "ref": "authform-wrongtoken"
+    },
+    {
+     "form": "ut",
+     "lemma": "ut",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ut",
+     "gates": false
+    }
+   ]
+  },
+  "soundsWrong.title": {
+   "text": "Hva er feil med «{word}»?",
+   "words": [
+    {
+     "form": "Hva",
+     "lemma": "hva",
+     "source": "anki",
+     "ref": "studying-what-would-you-like-to-unbury"
+    },
+    {
+     "form": "er",
+     "lemma": "være",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: være"
+    },
+    {
+     "form": "feil",
+     "lemma": "feil",
+     "source": "mediawiki",
+     "ref": "authform-wrongtoken"
+    },
+    {
+     "form": "med",
+     "lemma": "med",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: med",
+     "gates": false
+    }
+   ]
+  },
+  "soundsWrong.introVoice": {
+   "text": "Appens stemme laget dette opptaket. Trykk på det du hørte feil, alt er valgfritt.",
+   "words": [
+    {
+     "form": "Appens",
+     "lemma": "app",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: app"
+    },
+    {
+     "form": "stemme",
+     "lemma": "stemme",
+     "source": "anki",
+     "ref": "studying-record-own-voice"
+    },
+    {
+     "form": "laget",
+     "lemma": "lage",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lage"
+    },
+    {
+     "form": "dette",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "card-template-rendering-empty-front"
+    },
+    {
+     "form": "opptaket",
+     "lemma": "opptak",
+     "source": "anki",
+     "ref": "media-recordingtime",
+     "cited": "opptak"
+    },
+    {
+     "form": "Trykk",
+     "lemma": "trykke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: trykke"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "det",
+     "lemma": "det",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: det",
+     "gates": false
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "hørte",
+     "lemma": "høre",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: høre"
+    },
+    {
+     "form": "feil",
+     "lemma": "feil",
+     "source": "mediawiki",
+     "ref": "authform-wrongtoken"
+    },
+    {
+     "form": "alt",
+     "lemma": "all",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: all"
+    },
+    {
+     "form": "er",
+     "lemma": "være",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: være"
+    },
+    {
+     "form": "valgfritt",
+     "lemma": "valgfri",
+     "source": "anki",
+     "ref": "browsing-optional-filter"
+    }
+   ]
+  },
+  "soundsWrong.introForvo": {
+   "text": "En person spilte inn dette på Forvo. Et nytt opptak kan komme fra en annen person på Forvo eller fra appens stemme.",
+   "words": [
+    {
+     "form": "En",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "person",
+     "lemma": "person",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: person"
+    },
+    {
+     "form": "spilte",
+     "lemma": "spille",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: spille"
+    },
+    {
+     "form": "inn",
+     "lemma": "inn",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: inn",
+     "gates": false
+    },
+    {
+     "form": "dette",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "card-template-rendering-empty-front"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "Forvo",
+     "lemma": "forvo",
+     "source": "name",
+     "gates": false
+    },
+    {
+     "form": "Et",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "nytt",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new-name"
+    },
+    {
+     "form": "opptak",
+     "lemma": "opptak",
+     "source": "anki",
+     "ref": "media-recordingtime"
+    },
+    {
+     "form": "kan",
+     "lemma": "kunne",
+     "source": "anki",
+     "ref": "browsing-cards-cant-be-manually-moved-into"
+    },
+    {
+     "form": "komme",
+     "lemma": "komme",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: komme"
+    },
+    {
+     "form": "fra",
+     "lemma": "fra",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: fra",
+     "gates": false
+    },
+    {
+     "form": "annen",
+     "lemma": "annen",
+     "source": "anki",
+     "ref": "browsing-sorting-on-this-column-is-not"
+    },
+    {
+     "form": "eller",
+     "lemma": "eller",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: eller",
+     "gates": false
+    },
+    {
+     "form": "appens",
+     "lemma": "app",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: app"
+    },
+    {
+     "form": "stemme",
+     "lemma": "stemme",
+     "source": "anki",
+     "ref": "studying-record-own-voice"
+    }
+   ]
+  },
+  "soundsWrong.lettersLabel": {
+   "text": "Trykk på lyden som er feil",
+   "words": [
+    {
+     "form": "Trykk",
+     "lemma": "trykke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: trykke"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "lyden",
+     "lemma": "lyd",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lyd"
+    },
+    {
+     "form": "som",
+     "lemma": "som",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: som",
+     "gates": false
+    },
+    {
+     "form": "er",
+     "lemma": "være",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: være"
+    },
+    {
+     "form": "feil",
+     "lemma": "feil",
+     "source": "mediawiki",
+     "ref": "authform-wrongtoken"
+    }
+   ]
+  },
+  "soundsWrong.whatLabel": {
+   "text": "Hva skjedde",
+   "words": [
+    {
+     "form": "Hva",
+     "lemma": "hva",
+     "source": "anki",
+     "ref": "studying-what-would-you-like-to-unbury"
+    },
+    {
+     "form": "skjedde",
+     "lemma": "skje",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: skje"
+    }
+   ]
+  },
+  "soundsWrong.heardLabel": {
+   "text": "Det jeg hørte (valgfritt)",
+   "words": [
+    {
+     "form": "Det",
+     "lemma": "det",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: det",
+     "gates": false
+    },
+    {
+     "form": "jeg",
+     "lemma": "jeg",
+     "source": "mediawiki",
+     "ref": "lockconfirm"
+    },
+    {
+     "form": "hørte",
+     "lemma": "høre",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: høre"
+    },
+    {
+     "form": "valgfritt",
+     "lemma": "valgfri",
+     "source": "anki",
+     "ref": "browsing-optional-filter"
+    }
+   ]
+  },
+  "soundsWrong.label.stress": {
+   "text": "Feil trykk",
+   "words": [
+    {
+     "form": "Feil",
+     "lemma": "feil",
+     "source": "mediawiki",
+     "ref": "authform-wrongtoken"
+    },
+    {
+     "form": "trykk",
+     "lemma": "trykk",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: trykk"
+    }
+   ]
+  },
+  "soundsWrong.label.sound": {
+   "text": "Feil lyd",
+   "words": [
+    {
+     "form": "Feil",
+     "lemma": "feil",
+     "source": "mediawiki",
+     "ref": "authform-wrongtoken"
+    },
+    {
+     "form": "lyd",
+     "lemma": "lyd",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lyd"
+    }
+   ]
+  },
+  "soundsWrong.label.twice": {
+   "text": "Sagt to ganger",
+   "words": [
+    {
+     "form": "Sagt",
+     "lemma": "si",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: si"
+    },
+    {
+     "form": "to",
+     "lemma": "to",
+     "source": "mediawiki",
+     "ref": "mergehistory-box"
+    },
+    {
+     "form": "ganger",
+     "lemma": "gang",
+     "source": "mediawiki",
+     "ref": "file-info-png-repeat"
+    }
+   ]
+  },
+  "soundsWrong.label.english": {
+   "text": "Høres engelsk ut",
+   "words": [
+    {
+     "form": "Høres",
+     "lemma": "høre",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: høre"
+    },
+    {
+     "form": "engelsk",
+     "lemma": "engelsk",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: engelsk"
+    },
+    {
+     "form": "ut",
+     "lemma": "ut",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ut",
+     "gates": false
+    }
+   ]
+  },
+  "soundsWrong.label.wrong_word": {
+   "text": "Feil ord",
+   "words": [
+    {
+     "form": "Feil",
+     "lemma": "feil",
+     "source": "mediawiki",
+     "ref": "authform-wrongtoken"
+    },
+    {
+     "form": "ord",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    }
+   ]
+  },
+  "soundsWrong.label.bad_recording": {
+   "text": "Dårlig opptak",
+   "words": [
+    {
+     "form": "Dårlig",
+     "lemma": "dårlig",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: dårlig"
+    },
+    {
+     "form": "opptak",
+     "lemma": "opptak",
+     "source": "anki",
+     "ref": "media-recordingtime"
+    }
+   ]
+  },
+  "soundsWrong.label.other": {
+   "text": "Annet",
+   "words": [
+    {
+     "form": "Annet",
+     "lemma": "annen",
+     "source": "mediawiki",
+     "ref": "htmlform-selectorother-other"
+    }
+   ]
+  },
+  "soundsWrong.newTake": {
+   "text": "Få et nytt opptak",
+   "words": [
+    {
+     "form": "Få",
+     "lemma": "få",
+     "source": "mediawiki",
+     "ref": "postedit-temp-created-createaccount-benefit-1"
+    },
+    {
+     "form": "et",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "nytt",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new-name"
+    },
+    {
+     "form": "opptak",
+     "lemma": "opptak",
+     "source": "anki",
+     "ref": "media-recordingtime"
+    }
+   ]
+  },
+  "soundsWrong.anotherSpeaker": {
+   "text": "En annen person",
+   "words": [
+    {
+     "form": "En",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "annen",
+     "lemma": "annen",
+     "source": "anki",
+     "ref": "browsing-sorting-on-this-column-is-not"
+    },
+    {
+     "form": "person",
+     "lemma": "person",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: person"
+    }
+   ]
+  },
+  "soundsWrong.appVoice": {
+   "text": "Appens stemme",
+   "words": [
+    {
+     "form": "Appens",
+     "lemma": "app",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: app"
+    },
+    {
+     "form": "stemme",
+     "lemma": "stemme",
+     "source": "anki",
+     "ref": "studying-record-own-voice"
+    }
+   ]
+  },
+  "soundsWrong.cancel": {
+   "text": "Avbryt",
+   "words": [
+    {
+     "form": "Avbryt",
+     "lemma": "avbryte",
+     "source": "anki",
+     "ref": "actions-cancel"
+    }
+   ]
+  },
+  "soundsWrong.drawing": {
+   "text": "Henter og sjekker et nytt opptak…",
+   "words": [
+    {
+     "form": "Henter",
+     "lemma": "hente",
+     "source": "mediawiki",
+     "ref": "backend-fail-sizes",
+     "cited": "hente"
+    },
+    {
+     "form": "og",
+     "lemma": "og",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: og",
+     "gates": false
+    },
+    {
+     "form": "sjekker",
+     "lemma": "sjekke",
+     "source": "anki",
+     "ref": "sync-checking"
+    },
+    {
+     "form": "et",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "nytt",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new-name"
+    },
+    {
+     "form": "opptak",
+     "lemma": "opptak",
+     "source": "anki",
+     "ref": "media-recordingtime"
+    }
+   ]
+  },
+  "soundsWrong.resultTitle": {
+   "text": "Nytt opptak av «{word}»",
+   "words": [
+    {
+     "form": "Nytt",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new-name"
+    },
+    {
+     "form": "opptak",
+     "lemma": "opptak",
+     "source": "anki",
+     "ref": "media-recordingtime"
+    },
+    {
+     "form": "av",
+     "lemma": "av",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: av",
+     "gates": false
+    }
+   ]
+  },
+  "soundsWrong.newLabel": {
+   "text": "Nytt opptak",
+   "words": [
+    {
+     "form": "Nytt",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new-name"
+    },
+    {
+     "form": "opptak",
+     "lemma": "opptak",
+     "source": "anki",
+     "ref": "media-recordingtime"
+    }
+   ]
+  },
+  "soundsWrong.newFromForvo": {
+   "text": "En annen person på Forvo",
+   "words": [
+    {
+     "form": "En",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "annen",
+     "lemma": "annen",
+     "source": "anki",
+     "ref": "browsing-sorting-on-this-column-is-not"
+    },
+    {
+     "form": "person",
+     "lemma": "person",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: person"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "Forvo",
+     "lemma": "forvo",
+     "source": "name",
+     "gates": false
+    }
+   ]
+  },
+  "soundsWrong.newFromVoice": {
+   "text": "Appens stemme, sjekket",
+   "words": [
+    {
+     "form": "Appens",
+     "lemma": "app",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: app"
+    },
+    {
+     "form": "stemme",
+     "lemma": "stemme",
+     "source": "anki",
+     "ref": "studying-record-own-voice"
+    },
+    {
+     "form": "sjekket",
+     "lemma": "sjekke",
+     "source": "anki",
+     "ref": "sync-media-checked-count"
+    }
+   ]
+  },
+  "soundsWrong.oldLabel": {
+   "text": "Gammelt opptak",
+   "words": [
+    {
+     "form": "Gammelt",
+     "lemma": "gammel",
+     "source": "mediawiki",
+     "ref": "oldpassword"
+    },
+    {
+     "form": "opptak",
+     "lemma": "opptak",
+     "source": "anki",
+     "ref": "media-recordingtime"
+    }
+   ]
+  },
+  "soundsWrong.oldNote": {
+   "text": "Beholdt som opptaket du meldte fra om",
+   "words": [
+    {
+     "form": "Beholdt",
+     "lemma": "beholde",
+     "source": "mediawiki",
+     "ref": "logentry-rights-autopromote-kept"
+    },
+    {
+     "form": "som",
+     "lemma": "som",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: som",
+     "gates": false
+    },
+    {
+     "form": "opptaket",
+     "lemma": "opptak",
+     "source": "anki",
+     "ref": "media-recordingtime",
+     "cited": "opptak"
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "meldte",
+     "lemma": "melde",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: melde"
+    },
+    {
+     "form": "fra",
+     "lemma": "fra",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: fra",
+     "gates": false
+    },
+    {
+     "form": "om",
+     "lemma": "om",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: om",
+     "gates": false
+    }
+   ]
+  },
+  "soundsWrong.playNew": {
+   "text": "Spill av det nye opptaket",
+   "words": [
+    {
+     "form": "Spill",
+     "lemma": "spille",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: spille"
+    },
+    {
+     "form": "av",
+     "lemma": "av",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: av",
+     "gates": false
+    },
+    {
+     "form": "det",
+     "lemma": "det",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: det",
+     "gates": false
+    },
+    {
+     "form": "nye",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "scheduling-new-cards"
+    },
+    {
+     "form": "opptaket",
+     "lemma": "opptak",
+     "source": "anki",
+     "ref": "media-recordingtime",
+     "cited": "opptak"
+    }
+   ]
+  },
+  "soundsWrong.playOld": {
+   "text": "Spill av det gamle opptaket",
+   "words": [
+    {
+     "form": "Spill",
+     "lemma": "spille",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: spille"
+    },
+    {
+     "form": "av",
+     "lemma": "av",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: av",
+     "gates": false
+    },
+    {
+     "form": "det",
+     "lemma": "det",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: det",
+     "gates": false
+    },
+    {
+     "form": "gamle",
+     "lemma": "gammel",
+     "source": "mediawiki",
+     "ref": "listfiles-show-all"
+    },
+    {
+     "form": "opptaket",
+     "lemma": "opptak",
+     "source": "anki",
+     "ref": "media-recordingtime",
+     "cited": "opptak"
+    }
+   ]
+  },
+  "soundsWrong.keepNew": {
+   "text": "Behold det nye",
+   "words": [
+    {
+     "form": "Behold",
+     "lemma": "beholde",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: beholde"
+    },
+    {
+     "form": "det",
+     "lemma": "det",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: det",
+     "gates": false
+    },
+    {
+     "form": "nye",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "scheduling-new-cards"
+    }
+   ]
+  },
+  "soundsWrong.again": {
+   "text": "Fortsatt feil, en gang til",
+   "words": [
+    {
+     "form": "Fortsatt",
+     "lemma": "fortsatt",
+     "source": "mediawiki",
+     "ref": "logdelete-text"
+    },
+    {
+     "form": "feil",
+     "lemma": "feil",
+     "source": "mediawiki",
+     "ref": "authform-wrongtoken"
+    },
+    {
+     "form": "en",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "gang",
+     "lemma": "gang",
+     "source": "anki",
+     "ref": "browsing-tooltip-card-modified"
+    },
+    {
+     "form": "til",
+     "lemma": "til",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: til",
+     "gates": false
+    }
+   ]
+  },
+  "soundsWrong.keepOld": {
+   "text": "Behold det gamle",
+   "words": [
+    {
+     "form": "Behold",
+     "lemma": "beholde",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: beholde"
+    },
+    {
+     "form": "det",
+     "lemma": "det",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: det",
+     "gates": false
+    },
+    {
+     "form": "gamle",
+     "lemma": "gammel",
+     "source": "mediawiki",
+     "ref": "listfiles-show-all"
+    }
+   ]
+  },
+  "soundsWrong.noOtherSpeaker": {
+   "text": "Forvo har ingen andre som har sagt dette ordet.",
+   "words": [
+    {
+     "form": "Forvo",
+     "lemma": "forvo",
+     "source": "name",
+     "gates": false
+    },
+    {
+     "form": "har",
+     "lemma": "ha",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ha"
+    },
+    {
+     "form": "ingen",
+     "lemma": "ingen",
+     "source": "anki",
+     "ref": "browsing-no-flag"
+    },
+    {
+     "form": "andre",
+     "lemma": "annen",
+     "source": "mediawiki",
+     "ref": "others"
+    },
+    {
+     "form": "som",
+     "lemma": "som",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: som",
+     "gates": false
+    },
+    {
+     "form": "sagt",
+     "lemma": "si",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: si"
+    },
+    {
+     "form": "dette",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "card-template-rendering-empty-front"
+    },
+    {
+     "form": "ordet",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size",
+     "cited": "ord"
+    }
+   ]
+  },
+  "soundsWrong.failed": {
+   "text": "Fikk ikke nytt opptak: {detail}",
+   "words": [
+    {
+     "form": "Fikk",
+     "lemma": "få",
+     "source": "mediawiki",
+     "ref": "logentry-rights-autopromote-granted"
+    },
+    {
+     "form": "ikke",
+     "lemma": "ikke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ikke",
+     "gates": false
+    },
+    {
+     "form": "nytt",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new-name"
+    },
+    {
+     "form": "opptak",
+     "lemma": "opptak",
+     "source": "anki",
+     "ref": "media-recordingtime"
+    }
+   ]
+  },
+  "soundsWrong.close": {
+   "text": "Lukk",
+   "words": [
+    {
+     "form": "Lukk",
+     "lemma": "lukke",
+     "source": "anki",
+     "ref": "actions-close"
+    }
+   ]
+  },
+  "clozeModal.title": {
+   "text": "Setning med luke — {text}",
+   "words": [
+    {
+     "form": "Setning",
+     "lemma": "setning",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: setning"
+    },
+    {
+     "form": "med",
+     "lemma": "med",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: med",
+     "gates": false
+    },
+    {
+     "form": "luke",
+     "lemma": "luke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: luke"
+    }
+   ]
+  },
+  "clozeModal.close": {
+   "text": "Lukk",
+   "words": [
+    {
+     "form": "Lukk",
+     "lemma": "lukke",
+     "source": "anki",
+     "ref": "actions-close"
+    }
+   ]
+  },
+  "clozeModal.current": {
+   "text": "Nåværende",
+   "words": [
+    {
+     "form": "Nåværende",
+     "lemma": "nåværende",
+     "source": "anki",
+     "ref": "change-notetype-current"
+    }
+   ]
+  },
+  "clozeModal.proposed": {
+   "text": "Foreslått",
+   "words": [
+    {
+     "form": "Foreslått",
+     "lemma": "foreslå",
+     "source": "mediawiki",
+     "ref": "passwordpolicies-policyflag-suggestchangeonlogin",
+     "cited": "foreslå"
+    }
+   ]
+  },
+  "clozeModal.recommended": {
+   "text": "anbefalt",
+   "words": [
+    {
+     "form": "anbefalt",
+     "lemma": "anbefale",
+     "source": "mediawiki",
+     "ref": "large-file"
+    }
+   ]
+  },
+  "clozeModal.noCandidate": {
+   "text": "Ingen ny setning kom tilbake — prøv igjen, eller rediger setningen nedenfor for hånd.",
+   "words": [
+    {
+     "form": "Ingen",
+     "lemma": "ingen",
+     "source": "anki",
+     "ref": "browsing-no-flag"
+    },
+    {
+     "form": "ny",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new"
+    },
+    {
+     "form": "setning",
+     "lemma": "setning",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: setning"
+    },
+    {
+     "form": "kom",
+     "lemma": "komme",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: komme"
+    },
+    {
+     "form": "tilbake",
+     "lemma": "tilbake",
+     "source": "mediawiki",
+     "ref": "upload-dialog-button-back"
+    },
+    {
+     "form": "prøv",
+     "lemma": "prøve",
+     "source": "anki",
+     "ref": "profiles-please-remove-the-folder-and"
+    },
+    {
+     "form": "igjen",
+     "lemma": "igjen",
+     "source": "anki",
+     "ref": "studying-again"
+    },
+    {
+     "form": "eller",
+     "lemma": "eller",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: eller",
+     "gates": false
+    },
+    {
+     "form": "rediger",
+     "lemma": "redigere",
+     "source": "anki",
+     "ref": "studying-edit"
+    },
+    {
+     "form": "setningen",
+     "lemma": "setning",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: setning"
+    },
+    {
+     "form": "nedenfor",
+     "lemma": "nedenfor",
+     "source": "mediawiki",
+     "ref": "watchlistlabels-table-description"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "hånd",
+     "lemma": "hånd",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: hånd"
+    }
+   ]
+  },
+  "clozeModal.sentenceToStore": {
+   "text": "Setning som lagres",
+   "words": [
+    {
+     "form": "Setning",
+     "lemma": "setning",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: setning"
+    },
+    {
+     "form": "som",
+     "lemma": "som",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: som",
+     "gates": false
+    },
+    {
+     "form": "lagres",
+     "lemma": "lagre",
+     "source": "anki",
+     "ref": "actions-save",
+     "cited": "lagre"
+    }
+   ]
+  },
+  "clozeModal.hint": {
+   "text": "Må inneholde «{text}». Engelsken og lyden for setningen lages på nytt for det du lagrer; Anki oppdateres ved neste synkronisering.",
+   "words": [
+    {
+     "form": "Må",
+     "lemma": "måtte",
+     "source": "anki",
+     "ref": "browsing-you-must-have-at-least-one"
+    },
+    {
+     "form": "inneholde",
+     "lemma": "inneholde",
+     "source": "mediawiki",
+     "ref": "tags-create-invalid-title-chars"
+    },
+    {
+     "form": "Engelsken",
+     "lemma": "engelsk",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: engelsk"
+    },
+    {
+     "form": "og",
+     "lemma": "og",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: og",
+     "gates": false
+    },
+    {
+     "form": "lyden",
+     "lemma": "lyd",
+     "source": "anki",
+     "ref": "studying-audio-5s",
+     "cited": "lyd"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "setningen",
+     "lemma": "setning",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: setning"
+    },
+    {
+     "form": "lages",
+     "lemma": "lage",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lage"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "nytt",
+     "lemma": "ny",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ny"
+    },
+    {
+     "form": "det",
+     "lemma": "det",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: det",
+     "gates": false
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "lagrer",
+     "lemma": "lagre",
+     "source": "anki",
+     "ref": "actions-save",
+     "cited": "lagre"
+    },
+    {
+     "form": "Anki",
+     "lemma": "anki",
+     "source": "name",
+     "gates": false
+    },
+    {
+     "form": "oppdateres",
+     "lemma": "oppdatere",
+     "source": "mediawiki",
+     "ref": "revdelete-failure"
+    },
+    {
+     "form": "ved",
+     "lemma": "ved",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ved",
+     "gates": false
+    },
+    {
+     "form": "neste",
+     "lemma": "neste",
+     "source": "mediawiki",
+     "ref": "next"
+    },
+    {
+     "form": "synkronisering",
+     "lemma": "synkronisering",
+     "source": "anki",
+     "ref": "preferences-tab-synchronisation"
+    }
+   ]
+  },
+  "clozeModal.asking": {
+   "text": "Spør…",
+   "words": [
+    {
+     "form": "Spør",
+     "lemma": "spørre",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: spørre"
+    }
+   ]
+  },
+  "clozeModal.suggestAnother": {
+   "text": "Foreslå en annen",
+   "words": [
+    {
+     "form": "Foreslå",
+     "lemma": "foreslå",
+     "source": "mediawiki",
+     "ref": "passwordpolicies-policyflag-suggestchangeonlogin"
+    },
+    {
+     "form": "en",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "annen",
+     "lemma": "annen",
+     "source": "anki",
+     "ref": "browsing-sorting-on-this-column-is-not"
+    }
+   ]
+  },
+  "clozeModal.suggestSentence": {
+   "text": "Foreslå en setning",
+   "words": [
+    {
+     "form": "Foreslå",
+     "lemma": "foreslå",
+     "source": "mediawiki",
+     "ref": "passwordpolicies-policyflag-suggestchangeonlogin"
+    },
+    {
+     "form": "en",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "setning",
+     "lemma": "setning",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: setning"
+    }
+   ]
+  },
+  "clozeModal.cancel": {
+   "text": "Avbryt",
+   "words": [
+    {
+     "form": "Avbryt",
+     "lemma": "avbryte",
+     "source": "anki",
+     "ref": "actions-cancel"
+    }
+   ]
+  },
+  "clozeModal.saving": {
+   "text": "Lagrer…",
+   "words": [
+    {
+     "form": "Lagrer",
+     "lemma": "lagre",
+     "source": "mediawiki",
+     "ref": "edit-recovery-loaded-message-different-rev-save"
+    }
+   ]
+  },
+  "clozeModal.useThisSentence": {
+   "text": "Bruk denne setningen",
+   "words": [
+    {
+     "form": "Bruk",
+     "lemma": "bruke",
+     "source": "mediawiki",
+     "ref": "pagelang-use-default"
+    },
+    {
+     "form": "denne",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "notetypes-delete-this-unused-note-type"
+    },
+    {
+     "form": "setningen",
+     "lemma": "setning",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: setning"
+    }
+   ]
+  },
+  "clozeModal.onlyFits": {
+   "text": "Bare «{text}» passer i denne luken.",
+   "words": [
+    {
+     "form": "Bare",
+     "lemma": "bare",
+     "source": "anki",
+     "ref": "custom-study-new-cards-only"
+    },
+    {
+     "form": "passer",
+     "lemma": "passe",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: passe"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "denne",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "notetypes-delete-this-unused-note-type"
+    },
+    {
+     "form": "luken",
+     "lemma": "luke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: luke"
+    }
+   ]
+  },
+  "clozeModal.noVerdict": {
+   "text": "Modellen ga ikke et brukbart svar på denne luken.",
+   "words": [
+    {
+     "form": "Modellen",
+     "lemma": "modell",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: modell"
+    },
+    {
+     "form": "ga",
+     "lemma": "gi",
+     "source": "mediawiki",
+     "ref": "delete-hook-aborted"
+    },
+    {
+     "form": "ikke",
+     "lemma": "ikke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ikke",
+     "gates": false
+    },
+    {
+     "form": "et",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "brukbart",
+     "lemma": "brukbar",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: brukbar"
+    },
+    {
+     "form": "svar",
+     "lemma": "svar",
+     "source": "anki",
+     "ref": "browsing-answer"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "denne",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "notetypes-delete-this-unused-note-type"
+    },
+    {
+     "form": "luken",
+     "lemma": "luke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: luke"
+    }
+   ]
+  },
+  "clozeModal.moreThanOne": {
+   "text": "Mer enn ett ord passer i denne luken.",
+   "words": [
+    {
+     "form": "Mer",
+     "lemma": "mer",
+     "source": "anki",
+     "ref": "studying-more"
+    },
+    {
+     "form": "enn",
+     "lemma": "enn",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: enn",
+     "gates": false
+    },
+    {
+     "form": "ett",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "ord",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    },
+    {
+     "form": "passer",
+     "lemma": "passe",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: passe"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "denne",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "notetypes-delete-this-unused-note-type"
+    },
+    {
+     "form": "luken",
+     "lemma": "luke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: luke"
+    }
+   ]
+  },
+  "clozeModal.othersFit": {
+   "text": {
+    "one": "{count} annet ord passet også: {list}",
+    "other": "{count} andre ord passet også: {list}"
+   },
+   "words": [
+    {
+     "form": "annet",
+     "lemma": "annen",
+     "source": "mediawiki",
+     "ref": "htmlform-selectorother-other"
+    },
+    {
+     "form": "andre",
+     "lemma": "annen",
+     "source": "mediawiki",
+     "ref": "unusedtemplateswlh"
+    },
+    {
+     "form": "ord",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    },
+    {
+     "form": "passet",
+     "lemma": "passe",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: passe"
+    },
+    {
+     "form": "også",
+     "lemma": "også",
+     "source": "mediawiki",
+     "ref": "blockedtext-composite-ids"
+    }
+   ]
+  },
+  "uiPreview.banner": {
+   "text": "Forhåndsvisning: alle etiketter ({language})",
+   "words": [
+    {
+     "form": "Forhåndsvisning",
+     "lemma": "forhåndsvisning",
+     "source": "anki",
+     "ref": "actions-preview"
+    },
+    {
+     "form": "alle",
+     "lemma": "all",
+     "source": "anki",
+     "ref": "exporting-all-decks"
+    },
+    {
+     "form": "etiketter",
+     "lemma": "etikett",
+     "source": "mediawiki",
+     "ref": "watchlist-filters-labels-title"
+    }
+   ]
+  },
+  "languageSelector.activeLanguage": {
+   "text": "Aktivt språk",
+   "words": [
+    {
+     "form": "Aktivt",
+     "lemma": "aktiv",
+     "source": "mediawiki",
+     "ref": "tags-active-header",
+     "cited": "aktiv"
+    },
+    {
+     "form": "språk",
+     "lemma": "språk",
+     "source": "anki",
+     "ref": "preferences-language"
+    }
+   ]
+  },
+  "error.genericFallback": {
+   "text": "Noe gikk galt",
+   "words": [
+    {
+     "form": "Noe",
+     "lemma": "noen",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: noen"
+    },
+    {
+     "form": "gikk",
+     "lemma": "gå",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: gå"
+    },
+    {
+     "form": "galt",
+     "lemma": "gal",
+     "source": "mediawiki",
+     "ref": "import-options-wrong"
+    }
+   ]
+  },
+  "error.backToTunaTale": {
+   "text": "Tilbake til TunaTale",
+   "words": [
+    {
+     "form": "Tilbake",
+     "lemma": "tilbake",
+     "source": "mediawiki",
+     "ref": "upload-dialog-button-back"
+    },
+    {
+     "form": "til",
+     "lemma": "til",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: til",
+     "gates": false
+    },
+    {
+     "form": "TunaTale",
+     "lemma": "tunatale",
+     "source": "name",
+     "gates": false
+    }
+   ]
+  },
+  "audioDownloads.downloadAll": {
+   "text": "Last ned alle delene",
+   "words": [
+    {
+     "form": "Last",
+     "lemma": "laste",
+     "source": "anki",
+     "ref": "sync-download-from-ankiweb"
+    },
+    {
+     "form": "ned",
+     "lemma": "ned",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ned",
+     "gates": false
+    },
+    {
+     "form": "alle",
+     "lemma": "all",
+     "source": "anki",
+     "ref": "exporting-all-decks"
+    },
+    {
+     "form": "delene",
+     "lemma": "del",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: del"
+    }
+   ]
+  },
+  "lesson.notFound": {
+   "text": "Fant ikke leksjonen",
+   "words": [
+    {
+     "form": "Fant",
+     "lemma": "finne",
+     "source": "anki",
+     "ref": "browsing-found-as-across-bs"
+    },
+    {
+     "form": "ikke",
+     "lemma": "ikke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ikke",
+     "gates": false
+    },
+    {
+     "form": "leksjonen",
+     "lemma": "leksjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: leksjon"
+    }
+   ]
+  },
+  "cards.synced": {
+   "text": "Synkronisert med AnkiWeb",
+   "words": [
+    {
+     "form": "Synkronisert",
+     "lemma": "synkronisere",
+     "source": "anki",
+     "ref": "sync-clock-off",
+     "cited": "synkronisere"
+    },
+    {
+     "form": "med",
+     "lemma": "med",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: med",
+     "gates": false
+    },
+    {
+     "form": "AnkiWeb",
+     "lemma": "ankiweb",
+     "source": "name",
+     "gates": false
+    }
+   ]
+  },
+  "cards.pageTitle": {
+   "text": "Kort",
+   "words": [
+    {
+     "form": "Kort",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-cards"
+    }
+   ]
+  },
+  "cards.statTotal": {
+   "text": "totalt",
+   "words": [
+    {
+     "form": "totalt",
+     "lemma": "total",
+     "source": "anki",
+     "ref": "statistics-total"
+    }
+   ]
+  },
+  "cards.statNew": {
+   "text": "nye",
+   "words": [
+    {
+     "form": "nye",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "scheduling-new-cards"
+    }
+   ]
+  },
+  "cards.statLearning": {
+   "text": "læring",
+   "words": [
+    {
+     "form": "læring",
+     "lemma": "læring",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: læring"
+    }
+   ]
+  },
+  "cards.statReview": {
+   "text": "repetisjon",
+   "words": [
+    {
+     "form": "repetisjon",
+     "lemma": "repetisjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: repetisjon"
+    }
+   ]
+  },
+  "cards.searchPlaceholder": {
+   "text": "Søk i kort",
+   "words": [
+    {
+     "form": "Søk",
+     "lemma": "søke",
+     "source": "anki",
+     "ref": "actions-search"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "kort",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-cards"
+    }
+   ]
+  },
+  "cards.allStates": {
+   "text": "Alle tilstander",
+   "words": [
+    {
+     "form": "Alle",
+     "lemma": "all",
+     "source": "anki",
+     "ref": "exporting-all-decks"
+    },
+    {
+     "form": "tilstander",
+     "lemma": "tilstand",
+     "source": "anki",
+     "ref": "custom-study-study-by-card-state-or-tag",
+     "cited": "tilstand"
+    }
+   ]
+  },
+  "cards.stateNew": {
+   "text": "ny",
+   "words": [
+    {
+     "form": "ny",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new"
+    }
+   ]
+  },
+  "cards.stateLearning": {
+   "text": "læring",
+   "words": [
+    {
+     "form": "læring",
+     "lemma": "læring",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: læring"
+    }
+   ]
+  },
+  "cards.stateReview": {
+   "text": "repetisjon",
+   "words": [
+    {
+     "form": "repetisjon",
+     "lemma": "repetisjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: repetisjon"
+    }
+   ]
+  },
+  "cards.stateRelearning": {
+   "text": "læring på nytt",
+   "words": [
+    {
+     "form": "læring",
+     "lemma": "læring",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: læring"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "nytt",
+     "lemma": "ny",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ny"
+    }
+   ]
+  },
+  "cards.stateSuspended": {
+   "text": "deaktivert",
+   "words": [
+    {
+     "form": "deaktivert",
+     "lemma": "deaktivere",
+     "source": "anki",
+     "ref": "statistics-counts-suspended-cards"
+    }
+   ]
+  },
+  "cards.stateKnown": {
+   "text": "kjent",
+   "words": [
+    {
+     "form": "kjent",
+     "lemma": "kjent",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: kjent"
+    }
+   ]
+  },
+  "cards.deleteSelected": {
+   "text": "Slett valgte ({count})",
+   "words": [
+    {
+     "form": "Slett",
+     "lemma": "slette",
+     "source": "anki",
+     "ref": "actions-delete"
+    },
+    {
+     "form": "valgte",
+     "lemma": "velge",
+     "source": "anki",
+     "ref": "actions-all-selected"
+    }
+   ]
+  },
+  "cards.refresh": {
+   "text": "Oppdater",
+   "words": [
+    {
+     "form": "Oppdater",
+     "lemma": "oppdatere",
+     "source": "anki",
+     "ref": "actions-update-tag"
+    }
+   ]
+  },
+  "cards.colText": {
+   "text": "tekst",
+   "words": [
+    {
+     "form": "tekst",
+     "lemma": "tekst",
+     "source": "anki",
+     "ref": "notetypes-text-field"
+    }
+   ]
+  },
+  "cards.colTranslation": {
+   "text": "oversettelse",
+   "words": [
+    {
+     "form": "oversettelse",
+     "lemma": "oversettelse",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: oversettelse"
+    }
+   ]
+  },
+  "cards.colState": {
+   "text": "tilstand",
+   "words": [
+    {
+     "form": "tilstand",
+     "lemma": "tilstand",
+     "source": "anki",
+     "ref": "custom-study-study-by-card-state-or-tag"
+    }
+   ]
+  },
+  "cards.colDue": {
+   "text": "forfaller",
+   "words": [
+    {
+     "form": "forfaller",
+     "lemma": "forfalle",
+     "source": "anki",
+     "ref": "browsing-sidebar-due-today"
+    }
+   ]
+  },
+  "cards.colReps": {
+   "text": "repetisjoner",
+   "words": [
+    {
+     "form": "repetisjoner",
+     "lemma": "repetisjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: repetisjon"
+    }
+   ]
+  },
+  "cards.colActions": {
+   "text": "handlinger",
+   "words": [
+    {
+     "form": "handlinger",
+     "lemma": "handling",
+     "source": "mediawiki",
+     "ref": "actions"
+    }
+   ]
+  },
+  "cards.loading": {
+   "text": "Laster…",
+   "words": [
+    {
+     "form": "Laster",
+     "lemma": "laste",
+     "source": "mediawiki",
+     "ref": "search-loader"
+    }
+   ]
+  },
+  "cards.noItemsFound": {
+   "text": "Fant ingen kort.",
+   "words": [
+    {
+     "form": "Fant",
+     "lemma": "finne",
+     "source": "anki",
+     "ref": "browsing-found-as-across-bs"
+    },
+    {
+     "form": "ingen",
+     "lemma": "ingen",
+     "source": "anki",
+     "ref": "browsing-no-flag"
+    },
+    {
+     "form": "kort",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-cards"
+    }
+   ]
+  },
+  "cards.save": {
+   "text": "Lagre",
+   "words": [
+    {
+     "form": "Lagre",
+     "lemma": "lagre",
+     "source": "anki",
+     "ref": "actions-save"
+    }
+   ]
+  },
+  "cards.cancel": {
+   "text": "Avbryt",
+   "words": [
+    {
+     "form": "Avbryt",
+     "lemma": "avbryte",
+     "source": "anki",
+     "ref": "actions-cancel"
+    }
+   ]
+  },
+  "cards.changeImageTitle": {
+   "text": "Endre bilde",
+   "words": [
+    {
+     "form": "Endre",
+     "lemma": "endre",
+     "source": "anki",
+     "ref": "importing-change"
+    },
+    {
+     "form": "bilde",
+     "lemma": "bilde",
+     "source": "anki",
+     "ref": "editing-double-click-image"
+    }
+   ]
+  },
+  "cards.addImage": {
+   "text": "Legg til bilde",
+   "words": [
+    {
+     "form": "Legg",
+     "lemma": "legge",
+     "source": "anki",
+     "ref": "actions-add"
+    },
+    {
+     "form": "til",
+     "lemma": "til",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: til",
+     "gates": false
+    },
+    {
+     "form": "bilde",
+     "lemma": "bilde",
+     "source": "anki",
+     "ref": "editing-double-click-image"
+    }
+   ]
+  },
+  "cards.changeImage": {
+   "text": "Endre bilde…",
+   "words": [
+    {
+     "form": "Endre",
+     "lemma": "endre",
+     "source": "anki",
+     "ref": "importing-change"
+    },
+    {
+     "form": "bilde",
+     "lemma": "bilde",
+     "source": "anki",
+     "ref": "editing-double-click-image"
+    }
+   ]
+  },
+  "cards.clozeSentence": {
+   "text": "Setning med luke…",
+   "words": [
+    {
+     "form": "Setning",
+     "lemma": "setning",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: setning"
+    },
+    {
+     "form": "med",
+     "lemma": "med",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: med",
+     "gates": false
+    },
+    {
+     "form": "luke",
+     "lemma": "luke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: luke"
+    }
+   ]
+  },
+  "cards.edit": {
+   "text": "Rediger",
+   "words": [
+    {
+     "form": "Rediger",
+     "lemma": "redigere",
+     "source": "anki",
+     "ref": "studying-edit"
+    }
+   ]
+  },
+  "cards.reset": {
+   "text": "Tilbakestill",
+   "words": [
+    {
+     "form": "Tilbakestill",
+     "lemma": "tilbakestille",
+     "source": "mediawiki",
+     "ref": "mailmypassword"
+    }
+   ]
+  },
+  "cards.unsuspend": {
+   "text": "Aktiver",
+   "words": [
+    {
+     "form": "Aktiver",
+     "lemma": "aktivere",
+     "source": "anki",
+     "ref": "decks-enable-second-filter"
+    }
+   ]
+  },
+  "cards.suspend": {
+   "text": "Deaktiver",
+   "words": [
+    {
+     "form": "Deaktiver",
+     "lemma": "deaktivere",
+     "source": "mediawiki",
+     "ref": "tags-deactivate"
+    }
+   ]
+  },
+  "cards.delete": {
+   "text": "Slett",
+   "words": [
+    {
+     "form": "Slett",
+     "lemma": "slette",
+     "source": "anki",
+     "ref": "actions-delete"
+    }
+   ]
+  },
+  "cards.prev": {
+   "text": "forrige",
+   "words": [
+    {
+     "form": "forrige",
+     "lemma": "forrige",
+     "source": "anki",
+     "ref": "actions-previous-card-info"
+    }
+   ]
+  },
+  "cards.pageLabel": {
+   "text": "side",
+   "words": [
+    {
+     "form": "side",
+     "lemma": "side",
+     "source": "mediawiki",
+     "ref": "nstab-main"
+    }
+   ]
+  },
+  "cards.next": {
+   "text": "neste",
+   "words": [
+    {
+     "form": "neste",
+     "lemma": "neste",
+     "source": "mediawiki",
+     "ref": "next"
+    }
+   ]
+  },
+  "cards.confirmDeleteItem": {
+   "text": "Slette dette kortet?",
+   "words": [
+    {
+     "form": "Slette",
+     "lemma": "slette",
+     "source": "anki",
+     "ref": "media-check-delete-unused-confirm"
+    },
+    {
+     "form": "dette",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "card-template-rendering-empty-front"
+    },
+    {
+     "form": "kortet",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-last-card"
+    }
+   ]
+  },
+  "cards.confirmResetItem": {
+   "text": "Dette kortet blir glemt, i Anki også, og lært på nytt fra bunnen av. Fortsette?",
+   "words": [
+    {
+     "form": "Dette",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "card-template-rendering-empty-front"
+    },
+    {
+     "form": "kortet",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-last-card"
+    },
+    {
+     "form": "blir",
+     "lemma": "bli",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: bli"
+    },
+    {
+     "form": "glemt",
+     "lemma": "glemme",
+     "source": "anki",
+     "ref": "profiles-anki-could-not-read-your-profile"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "Anki",
+     "lemma": "anki",
+     "source": "name",
+     "gates": false
+    },
+    {
+     "form": "også",
+     "lemma": "også",
+     "source": "mediawiki",
+     "ref": "blockedtext-composite-ids"
+    },
+    {
+     "form": "og",
+     "lemma": "og",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: og",
+     "gates": false
+    },
+    {
+     "form": "lært",
+     "lemma": "lære",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lære"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "nytt",
+     "lemma": "ny",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ny"
+    },
+    {
+     "form": "fra",
+     "lemma": "fra",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: fra",
+     "gates": false
+    },
+    {
+     "form": "bunnen",
+     "lemma": "bunn",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: bunn"
+    },
+    {
+     "form": "av",
+     "lemma": "av",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: av",
+     "gates": false
+    },
+    {
+     "form": "Fortsette",
+     "lemma": "fortsette",
+     "source": "mediawiki",
+     "ref": "tags-create-warnings-below"
+    }
+   ]
+  },
+  "cards.confirmBulkDelete": {
+   "text": "Slette {count} valgte kort?",
+   "words": [
+    {
+     "form": "Slette",
+     "lemma": "slette",
+     "source": "anki",
+     "ref": "media-check-delete-unused-confirm"
+    },
+    {
+     "form": "valgte",
+     "lemma": "velge",
+     "source": "anki",
+     "ref": "actions-all-selected"
+    },
+    {
+     "form": "kort",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-cards"
+    }
+   ]
+  },
+  "settings.heading": {
+   "text": "Innstillinger",
+   "words": [
+    {
+     "form": "Innstillinger",
+     "lemma": "innstilling",
+     "source": "anki",
+     "ref": "preferences-preferences"
+    }
+   ]
+  },
+  "settings.appearance": {
+   "text": "Utseende",
+   "words": [
+    {
+     "form": "Utseende",
+     "lemma": "utseende",
+     "source": "anki",
+     "ref": "preferences-appearance"
+    }
+   ]
+  },
+  "settings.appearanceDesc": {
+   "text": "Velg et tema, eller følg innstillingen på enheten din.",
+   "words": [
+    {
+     "form": "Velg",
+     "lemma": "velge",
+     "source": "anki",
+     "ref": "actions-choose"
+    },
+    {
+     "form": "et",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "tema",
+     "lemma": "tema",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: tema"
+    },
+    {
+     "form": "eller",
+     "lemma": "eller",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: eller",
+     "gates": false
+    },
+    {
+     "form": "følg",
+     "lemma": "følge",
+     "source": "anki",
+     "ref": "preferences-theme-follow-system"
+    },
+    {
+     "form": "innstillingen",
+     "lemma": "innstilling",
+     "source": "mediawiki",
+     "ref": "php-uploaddisabledtext"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "enheten",
+     "lemma": "enhet",
+     "source": "mediawiki",
+     "ref": "upload_source_file",
+     "cited": "enhet"
+    },
+    {
+     "form": "din",
+     "lemma": "din",
+     "source": "anki",
+     "ref": "studying-you-havent-recorded-your-voice-yet"
+    }
+   ]
+  },
+  "settings.themeSystem": {
+   "text": "System",
+   "words": [
+    {
+     "form": "System",
+     "lemma": "system",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: system"
+    }
+   ]
+  },
+  "settings.themeLight": {
+   "text": "Lyst",
+   "words": [
+    {
+     "form": "Lyst",
+     "lemma": "lys",
+     "source": "anki",
+     "ref": "preferences-theme-light"
+    }
+   ]
+  },
+  "settings.themeDark": {
+   "text": "Mørkt",
+   "words": [
+    {
+     "form": "Mørkt",
+     "lemma": "mørk",
+     "source": "anki",
+     "ref": "preferences-theme-dark"
+    }
+   ]
+  },
+  "settings.downloads": {
+   "text": "Nedlastinger",
+   "words": [
+    {
+     "form": "Nedlastinger",
+     "lemma": "nedlasting",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: nedlasting"
+    }
+   ]
+  },
+  "settings.downloadsDesc": {
+   "text": "Lagre leksjoner på trådløst nett, så kan de spilles av gratis uten nett.",
+   "words": [
+    {
+     "form": "Lagre",
+     "lemma": "lagre",
+     "source": "anki",
+     "ref": "actions-save"
+    },
+    {
+     "form": "leksjoner",
+     "lemma": "leksjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: leksjon"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "trådløst",
+     "lemma": "trådløs",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: trådløs"
+    },
+    {
+     "form": "nett",
+     "lemma": "nett",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: nett"
+    },
+    {
+     "form": "så",
+     "lemma": "så",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: så",
+     "gates": false
+    },
+    {
+     "form": "kan",
+     "lemma": "kunne",
+     "source": "anki",
+     "ref": "browsing-cards-cant-be-manually-moved-into"
+    },
+    {
+     "form": "de",
+     "lemma": "de",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: de",
+     "gates": false
+    },
+    {
+     "form": "spilles",
+     "lemma": "spille",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: spille"
+    },
+    {
+     "form": "av",
+     "lemma": "av",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: av",
+     "gates": false
+    },
+    {
+     "form": "gratis",
+     "lemma": "gratis",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: gratis"
+    },
+    {
+     "form": "uten",
+     "lemma": "uten",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: uten",
+     "gates": false
+    }
+   ]
+  },
+  "settings.autoDownload": {
+   "text": "Last ned automatisk på trådløst nett: ",
+   "words": [
+    {
+     "form": "Last",
+     "lemma": "laste",
+     "source": "anki",
+     "ref": "sync-download-from-ankiweb"
+    },
+    {
+     "form": "ned",
+     "lemma": "ned",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ned",
+     "gates": false
+    },
+    {
+     "form": "automatisk",
+     "lemma": "automatisk",
+     "source": "anki",
+     "ref": "preferences-automatically-sync-on-profile-openclose"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "trådløst",
+     "lemma": "trådløs",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: trådløs"
+    },
+    {
+     "form": "nett",
+     "lemma": "nett",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: nett"
+    }
+   ]
+  },
+  "settings.on": {
+   "text": "På",
+   "words": [
+    {
+     "form": "På",
+     "lemma": "på",
+     "source": "anki",
+     "ref": "card-templates-on"
+    }
+   ]
+  },
+  "settings.off": {
+   "text": "Av",
+   "words": [
+    {
+     "form": "Av",
+     "lemma": "av",
+     "source": "anki",
+     "ref": "card-templates-off"
+    }
+   ]
+  },
+  "settings.account": {
+   "text": "Konto",
+   "words": [
+    {
+     "form": "Konto",
+     "lemma": "konto",
+     "source": "mediawiki",
+     "ref": "createaccount"
+    }
+   ]
+  },
+  "settings.signedInAs": {
+   "text": "Logget inn som {email}.",
+   "words": [
+    {
+     "form": "Logget",
+     "lemma": "logge",
+     "source": "mediawiki",
+     "ref": "loginsuccesstitle"
+    },
+    {
+     "form": "inn",
+     "lemma": "inn",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: inn",
+     "gates": false
+    },
+    {
+     "form": "som",
+     "lemma": "som",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: som",
+     "gates": false
+    }
+   ]
+  },
+  "settings.signOut": {
+   "text": "Logg ut",
+   "words": [
+    {
+     "form": "Logg",
+     "lemma": "logge",
+     "source": "anki",
+     "ref": "sync-log-in-button"
+    },
+    {
+     "form": "ut",
+     "lemma": "ut",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ut",
+     "gates": false
+    }
+   ]
+  },
+  "settings.mediaTraceHeading": {
+   "text": "Logg for knappene",
+   "words": [
+    {
+     "form": "Logg",
+     "lemma": "logg",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: logg"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "knappene",
+     "lemma": "knapp",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: knapp"
+    }
+   ]
+  },
+  "settings.mediaTraceCount": {
+   "text": {
+    "one": "{count} oppføring registrert.",
+    "other": "{count} oppføringer registrert."
+   },
+   "words": [
+    {
+     "form": "oppføring",
+     "lemma": "oppføring",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: oppføring"
+    },
+    {
+     "form": "oppføringer",
+     "lemma": "oppføring",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: oppføring"
+    },
+    {
+     "form": "registrert",
+     "lemma": "registrere",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: registrere"
+    }
+   ]
+  },
+  "settings.mediaTraceCopy": {
+   "text": "Kopier",
+   "words": [
+    {
+     "form": "Kopier",
+     "lemma": "kopiere",
+     "source": "anki",
+     "ref": "actions-copy"
+    }
+   ]
+  },
+  "settings.mediaTraceClear": {
+   "text": "Tøm",
+   "words": [
+    {
+     "form": "Tøm",
+     "lemma": "tømme",
+     "source": "mediawiki",
+     "ref": "apisandbox-continue-clear"
+    }
+   ]
+  },
+  "settings.mediaTraceTurnOff": {
+   "text": "Slå av",
+   "words": [
+    {
+     "form": "Slå",
+     "lemma": "slå",
+     "source": "mediawiki",
+     "ref": "rcfilters-liveupdates-button-title-on"
+    },
+    {
+     "form": "av",
+     "lemma": "av",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: av",
+     "gates": false
+    }
+   ]
+  },
+  "home.taglineNamed": {
+   "text": "{name} med KI, tilpasset det du kan.",
+   "words": [
+    {
+     "form": "med",
+     "lemma": "med",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: med",
+     "gates": false
+    },
+    {
+     "form": "KI",
+     "lemma": "KI",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: KI",
+     "gates": false
+    },
+    {
+     "form": "tilpasset",
+     "lemma": "tilpasse",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: tilpasse"
+    },
+    {
+     "form": "det",
+     "lemma": "det",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: det",
+     "gates": false
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "kan",
+     "lemma": "kunne",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: kunne"
+    }
+   ]
+  },
+  "home.taglineGeneric": {
+   "text": "Lær språk med KI, tilpasset det du kan.",
+   "words": [
+    {
+     "form": "Lær",
+     "lemma": "lære",
+     "source": "anki",
+     "ref": "card-stats-review-log-type-learn"
+    },
+    {
+     "form": "språk",
+     "lemma": "språk",
+     "source": "anki",
+     "ref": "preferences-language"
+    },
+    {
+     "form": "med",
+     "lemma": "med",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: med",
+     "gates": false
+    },
+    {
+     "form": "KI",
+     "lemma": "KI",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: KI",
+     "gates": false
+    },
+    {
+     "form": "tilpasset",
+     "lemma": "tilpasse",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: tilpasse"
+    },
+    {
+     "form": "det",
+     "lemma": "det",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: det",
+     "gates": false
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "kan",
+     "lemma": "kunne",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: kunne"
+    }
+   ]
+  },
+  "home.pageTitle": {
+   "text": "Leksjoner",
+   "words": [
+    {
+     "form": "Leksjoner",
+     "lemma": "leksjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: leksjon"
+    }
+   ]
+  },
+  "home.cancel": {
+   "text": "Avbryt",
+   "words": [
+    {
+     "form": "Avbryt",
+     "lemma": "avbryte",
+     "source": "anki",
+     "ref": "actions-cancel"
+    }
+   ]
+  },
+  "home.newCurriculum": {
+   "text": "+ Ny kursplan",
+   "words": [
+    {
+     "form": "Ny",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new"
+    },
+    {
+     "form": "kursplan",
+     "lemma": "kursplan",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: kursplan"
+    }
+   ]
+  },
+  "home.planHeading": {
+   "text": "Planlegg en kursplan",
+   "words": [
+    {
+     "form": "Planlegg",
+     "lemma": "planlegge",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: planlegge"
+    },
+    {
+     "form": "en",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "kursplan",
+     "lemma": "kursplan",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: kursplan"
+    }
+   ]
+  },
+  "home.topicLabel": {
+   "text": "Emne",
+   "words": [
+    {
+     "form": "Emne",
+     "lemma": "emne",
+     "source": "mediawiki",
+     "ref": "emailsubject"
+    }
+   ]
+  },
+  "home.topicPlaceholder": {
+   "text": "for eksempel å bestille kaffe på en kafé",
+   "words": [
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "eksempel",
+     "lemma": "eksempel",
+     "source": "mediawiki",
+     "ref": "block-reason-help"
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "bestille",
+     "lemma": "bestille",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: bestille"
+    },
+    {
+     "form": "kaffe",
+     "lemma": "kaffe",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: kaffe"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "en",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "kafé",
+     "lemma": "kafé",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: kafé"
+    }
+   ]
+  },
+  "home.cefrLabel": {
+   "text": "Nivå (CEFR)",
+   "words": [
+    {
+     "form": "Nivå",
+     "lemma": "nivå",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: nivå"
+    },
+    {
+     "form": "CEFR",
+     "lemma": "cefr",
+     "source": "name",
+     "gates": false
+    }
+   ]
+  },
+  "home.starting": {
+   "text": "Starter…",
+   "words": [
+    {
+     "form": "Starter",
+     "lemma": "starte",
+     "source": "anki",
+     "ref": "sync-media-starting"
+    }
+   ]
+  },
+  "home.startPlanning": {
+   "text": "Begynn å planlegge",
+   "words": [
+    {
+     "form": "Begynn",
+     "lemma": "begynne",
+     "source": "mediawiki",
+     "ref": "uploadstash-pager-tryagain"
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "planlegge",
+     "lemma": "planlegge",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: planlegge"
+    }
+   ]
+  },
+  "home.loading": {
+   "text": "Laster…",
+   "words": [
+    {
+     "form": "Laster",
+     "lemma": "laste",
+     "source": "mediawiki",
+     "ref": "search-loader"
+    }
+   ]
+  },
+  "home.noCurricula": {
+   "text": "Ingen kursplaner ennå.",
+   "words": [
+    {
+     "form": "Ingen",
+     "lemma": "ingen",
+     "source": "anki",
+     "ref": "browsing-no-flag"
+    },
+    {
+     "form": "kursplaner",
+     "lemma": "kursplan",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: kursplan"
+    },
+    {
+     "form": "ennå",
+     "lemma": "ennå",
+     "source": "anki",
+     "ref": "studying-you-havent-recorded-your-voice-yet"
+    }
+   ]
+  },
+  "home.noCurriculaHint": {
+   "text": "Bruk «+ Ny kursplan» ovenfor for å lage din første.",
+   "words": [
+    {
+     "form": "Bruk",
+     "lemma": "bruke",
+     "source": "mediawiki",
+     "ref": "pagelang-use-default"
+    },
+    {
+     "form": "Ny",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new"
+    },
+    {
+     "form": "kursplan",
+     "lemma": "kursplan",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: kursplan"
+    },
+    {
+     "form": "ovenfor",
+     "lemma": "ovenfor",
+     "source": "mediawiki",
+     "ref": "blockedtext-include-details-queries"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "lage",
+     "lemma": "lage",
+     "source": "anki",
+     "ref": "card-templates-this-will-create-card-proceed"
+    },
+    {
+     "form": "din",
+     "lemma": "din",
+     "source": "anki",
+     "ref": "studying-you-havent-recorded-your-voice-yet"
+    },
+    {
+     "form": "første",
+     "lemma": "første",
+     "source": "anki",
+     "ref": "browsing-first-card"
+    }
+   ]
+  },
+  "home.daysListened": {
+   "text": "{listened} av {total} dager lyttet",
+   "words": [
+    {
+     "form": "av",
+     "lemma": "av",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: av",
+     "gates": false
+    },
+    {
+     "form": "dager",
+     "lemma": "dag",
+     "source": "anki",
+     "ref": "scheduling-days"
+    },
+    {
+     "form": "lyttet",
+     "lemma": "lytte",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lytte"
+    }
+   ]
+  },
+  "home.listensFailed": {
+   "text": "Kunne ikke hente hvor langt du har lyttet.",
+   "words": [
+    {
+     "form": "Kunne",
+     "lemma": "kunne",
+     "source": "anki",
+     "ref": "profiles-anki-could-not-read-your-profile"
+    },
+    {
+     "form": "ikke",
+     "lemma": "ikke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ikke",
+     "gates": false
+    },
+    {
+     "form": "hente",
+     "lemma": "hente",
+     "source": "mediawiki",
+     "ref": "backend-fail-sizes"
+    },
+    {
+     "form": "hvor",
+     "lemma": "hvor",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: hvor"
+    },
+    {
+     "form": "langt",
+     "lemma": "lang",
+     "source": "mediawiki",
+     "ref": "watchlistlabels-form-name-too-long"
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "har",
+     "lemma": "ha",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ha"
+    },
+    {
+     "form": "lyttet",
+     "lemma": "lytte",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lytte"
+    }
+   ]
+  },
+  "home.allListened": {
+   "text": "Lyttet til alle {count} dagene ✓",
+   "words": [
+    {
+     "form": "Lyttet",
+     "lemma": "lytte",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lytte"
+    },
+    {
+     "form": "til",
+     "lemma": "til",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: til",
+     "gates": false
+    },
+    {
+     "form": "alle",
+     "lemma": "all",
+     "source": "anki",
+     "ref": "exporting-all-decks"
+    },
+    {
+     "form": "dagene",
+     "lemma": "dag",
+     "source": "mediawiki",
+     "ref": "rcfilters-days-title"
+    }
+   ]
+  },
+  "home.upNext": {
+   "text": "Neste",
+   "words": [
+    {
+     "form": "Neste",
+     "lemma": "neste",
+     "source": "mediawiki",
+     "ref": "next"
+    }
+   ]
+  },
+  "home.listened": {
+   "text": "Lyttet ✓",
+   "words": [
+    {
+     "form": "Lyttet",
+     "lemma": "lytte",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lytte"
+    }
+   ]
+  },
+  "home.dayN": {
+   "text": "Dag {position}",
+   "words": [
+    {
+     "form": "Dag",
+     "lemma": "dag",
+     "source": "anki",
+     "ref": "scheduling-new-cardsday"
+    }
+   ]
+  },
+  "home.allLessons": {
+   "text": "Alle leksjoner",
+   "words": [
+    {
+     "form": "Alle",
+     "lemma": "all",
+     "source": "anki",
+     "ref": "exporting-all-decks"
+    },
+    {
+     "form": "leksjoner",
+     "lemma": "leksjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: leksjon"
+    }
+   ]
+  },
+  "home.otherCurricula": {
+   "text": "Andre kursplaner",
+   "words": [
+    {
+     "form": "Andre",
+     "lemma": "annen",
+     "source": "mediawiki",
+     "ref": "unusedtemplateswlh"
+    },
+    {
+     "form": "kursplaner",
+     "lemma": "kursplan",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: kursplan"
+    }
+   ]
+  },
+  "home.reviewSessions": {
+   "text": "Økter for repetisjon",
+   "words": [
+    {
+     "form": "Økter",
+     "lemma": "økt",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: økt"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "repetisjon",
+     "lemma": "repetisjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: repetisjon"
+    }
+   ]
+  },
+  "home.working": {
+   "text": "Jobber…",
+   "words": [
+    {
+     "form": "Jobber",
+     "lemma": "jobbe",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: jobbe"
+    }
+   ]
+  },
+  "home.newReviewSession": {
+   "text": "+ Ny økt for repetisjon",
+   "words": [
+    {
+     "form": "Ny",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new"
+    },
+    {
+     "form": "økt",
+     "lemma": "økt",
+     "source": "mediawiki",
+     "ref": "templogout"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "repetisjon",
+     "lemma": "repetisjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: repetisjon"
+    }
+   ]
+  },
+  "home.writeByHand": {
+   "text": "Skriv en selv i stedet",
+   "words": [
+    {
+     "form": "Skriv",
+     "lemma": "skrive",
+     "source": "mediawiki",
+     "ref": "backend-fail-writetemp",
+     "cited": "skrive"
+    },
+    {
+     "form": "en",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "selv",
+     "lemma": "selv",
+     "source": "mediawiki",
+     "ref": "ipbnounblockself"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "stedet",
+     "lemma": "sted",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: sted"
+    }
+   ]
+  },
+  "home.copyPromptFirst": {
+   "text": "Ingen ord til repetisjon er lagret i denne nettleseren for dette språket. Kopier ledeteksten igjen, og importer så historien din.",
+   "words": [
+    {
+     "form": "Ingen",
+     "lemma": "ingen",
+     "source": "anki",
+     "ref": "browsing-no-flag"
+    },
+    {
+     "form": "ord",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    },
+    {
+     "form": "til",
+     "lemma": "til",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: til",
+     "gates": false
+    },
+    {
+     "form": "repetisjon",
+     "lemma": "repetisjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: repetisjon"
+    },
+    {
+     "form": "er",
+     "lemma": "være",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: være"
+    },
+    {
+     "form": "lagret",
+     "lemma": "lagre",
+     "source": "anki",
+     "ref": "statistics-saved"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "denne",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "notetypes-delete-this-unused-note-type"
+    },
+    {
+     "form": "nettleseren",
+     "lemma": "nettleser",
+     "source": "mediawiki",
+     "ref": "authform-nosession-signup"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "dette",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "card-template-rendering-empty-front"
+    },
+    {
+     "form": "språket",
+     "lemma": "språk",
+     "source": "mediawiki",
+     "ref": "pagelang-unchanged-language"
+    },
+    {
+     "form": "Kopier",
+     "lemma": "kopiere",
+     "source": "anki",
+     "ref": "actions-copy"
+    },
+    {
+     "form": "ledeteksten",
+     "lemma": "ledetekst",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ledetekst"
+    },
+    {
+     "form": "igjen",
+     "lemma": "igjen",
+     "source": "anki",
+     "ref": "studying-again"
+    },
+    {
+     "form": "og",
+     "lemma": "og",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: og",
+     "gates": false
+    },
+    {
+     "form": "importer",
+     "lemma": "importere",
+     "source": "anki",
+     "ref": "decks-import-file"
+    },
+    {
+     "form": "så",
+     "lemma": "så",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: så",
+     "gates": false
+    },
+    {
+     "form": "historien",
+     "lemma": "historie",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: historie"
+    },
+    {
+     "form": "din",
+     "lemma": "din",
+     "source": "anki",
+     "ref": "studying-you-havent-recorded-your-voice-yet"
+    }
+   ]
+  },
+  "home.rsBlurb": {
+   "text": "Laget av ordene du er nærmest ved å glemme, fra alt du har lært — ikke fra en enkelt kursplan.",
+   "words": [
+    {
+     "form": "Laget",
+     "lemma": "lage",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lage"
+    },
+    {
+     "form": "av",
+     "lemma": "av",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: av",
+     "gates": false
+    },
+    {
+     "form": "ordene",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size",
+     "cited": "ord"
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "er",
+     "lemma": "være",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: være"
+    },
+    {
+     "form": "nærmest",
+     "lemma": "nær",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: nær"
+    },
+    {
+     "form": "ved",
+     "lemma": "ved",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ved",
+     "gates": false
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "glemme",
+     "lemma": "glemme",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: glemme"
+    },
+    {
+     "form": "fra",
+     "lemma": "fra",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: fra",
+     "gates": false
+    },
+    {
+     "form": "alt",
+     "lemma": "all",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: all"
+    },
+    {
+     "form": "har",
+     "lemma": "ha",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ha"
+    },
+    {
+     "form": "lært",
+     "lemma": "lære",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lære"
+    },
+    {
+     "form": "ikke",
+     "lemma": "ikke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ikke",
+     "gates": false
+    },
+    {
+     "form": "en",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "enkelt",
+     "lemma": "enkelt",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: enkelt"
+    },
+    {
+     "form": "kursplan",
+     "lemma": "kursplan",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: kursplan"
+    }
+   ]
+  },
+  "home.noReviewSessions": {
+   "text": "Ingen økter for repetisjon ennå.",
+   "words": [
+    {
+     "form": "Ingen",
+     "lemma": "ingen",
+     "source": "anki",
+     "ref": "browsing-no-flag"
+    },
+    {
+     "form": "økter",
+     "lemma": "økt",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: økt"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "repetisjon",
+     "lemma": "repetisjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: repetisjon"
+    },
+    {
+     "form": "ennå",
+     "lemma": "ennå",
+     "source": "anki",
+     "ref": "studying-you-havent-recorded-your-voice-yet"
+    }
+   ]
+  },
+  "home.reusedOf": {
+   "text": "gjenbrukt {used} av {total}",
+   "words": [
+    {
+     "form": "gjenbrukt",
+     "lemma": "gjenbruke",
+     "source": "mediawiki",
+     "ref": "rcfilters-quickfilters-placeholder-description",
+     "cited": "gjenbruke"
+    },
+    {
+     "form": "av",
+     "lemma": "av",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: av",
+     "gates": false
+    }
+   ]
+  },
+  "home.wordsForgetting": {
+   "text": "ord du holdt på å glemme",
+   "words": [
+    {
+     "form": "ord",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "holdt",
+     "lemma": "holde",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: holde"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "glemme",
+     "lemma": "glemme",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: glemme"
+    }
+   ]
+  },
+  "home.nothingDue": {
+   "text": "Ingenting å repetere akkurat nå — ingen ord forfaller i dette språket i dag.",
+   "words": [
+    {
+     "form": "Ingenting",
+     "lemma": "ingenting",
+     "source": "anki",
+     "ref": "change-notetype-nothing"
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "repetere",
+     "lemma": "repetere",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: repetere"
+    },
+    {
+     "form": "akkurat",
+     "lemma": "akkurat",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: akkurat"
+    },
+    {
+     "form": "nå",
+     "lemma": "nå",
+     "source": "mediawiki",
+     "ref": "cannotloginnow-title"
+    },
+    {
+     "form": "ingen",
+     "lemma": "ingen",
+     "source": "anki",
+     "ref": "browsing-no-flag"
+    },
+    {
+     "form": "ord",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    },
+    {
+     "form": "forfaller",
+     "lemma": "forfalle",
+     "source": "anki",
+     "ref": "browsing-sidebar-due-today"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "dette",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "card-template-rendering-empty-front"
+    },
+    {
+     "form": "språket",
+     "lemma": "språk",
+     "source": "mediawiki",
+     "ref": "pagelang-unchanged-language"
+    },
+    {
+     "form": "dag",
+     "lemma": "dag",
+     "source": "anki",
+     "ref": "browsing-today"
+    }
+   ]
+  },
+  "home.allReviewSessions": {
+   "text": "Alle økter for repetisjon",
+   "words": [
+    {
+     "form": "Alle",
+     "lemma": "all",
+     "source": "anki",
+     "ref": "exporting-all-decks"
+    },
+    {
+     "form": "økter",
+     "lemma": "økt",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: økt"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "repetisjon",
+     "lemma": "repetisjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: repetisjon"
+    }
+   ]
+  },
+  "review.openInCardsTitle": {
+   "text": "Åpne kortet i Kort (ny fane)",
+   "words": [
+    {
+     "form": "Åpne",
+     "lemma": "åpne",
+     "source": "anki",
+     "ref": "profiles-open"
+    },
+    {
+     "form": "kortet",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-last-card"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "Kort",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-cards"
+    },
+    {
+     "form": "ny",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new"
+    },
+    {
+     "form": "fane",
+     "lemma": "fane",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: fane"
+    }
+   ]
+  },
+  "reviewSessions.january": {
+   "text": "januar",
+   "words": [
+    {
+     "form": "januar",
+     "lemma": "januar",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: januar"
+    }
+   ]
+  },
+  "reviewSessions.february": {
+   "text": "februar",
+   "words": [
+    {
+     "form": "februar",
+     "lemma": "februar",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: februar"
+    }
+   ]
+  },
+  "reviewSessions.march": {
+   "text": "mars",
+   "words": [
+    {
+     "form": "mars",
+     "lemma": "mars",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: mars"
+    }
+   ]
+  },
+  "reviewSessions.april": {
+   "text": "april",
+   "words": [
+    {
+     "form": "april",
+     "lemma": "april",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: april"
+    }
+   ]
+  },
+  "reviewSessions.may": {
+   "text": "mai",
+   "words": [
+    {
+     "form": "mai",
+     "lemma": "mai",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: mai"
+    }
+   ]
+  },
+  "reviewSessions.june": {
+   "text": "juni",
+   "words": [
+    {
+     "form": "juni",
+     "lemma": "juni",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: juni"
+    }
+   ]
+  },
+  "reviewSessions.july": {
+   "text": "juli",
+   "words": [
+    {
+     "form": "juli",
+     "lemma": "juli",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: juli"
+    }
+   ]
+  },
+  "reviewSessions.august": {
+   "text": "august",
+   "words": [
+    {
+     "form": "august",
+     "lemma": "august",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: august"
+    }
+   ]
+  },
+  "reviewSessions.september": {
+   "text": "september",
+   "words": [
+    {
+     "form": "september",
+     "lemma": "september",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: september"
+    }
+   ]
+  },
+  "reviewSessions.october": {
+   "text": "oktober",
+   "words": [
+    {
+     "form": "oktober",
+     "lemma": "oktober",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: oktober"
+    }
+   ]
+  },
+  "reviewSessions.november": {
+   "text": "november",
+   "words": [
+    {
+     "form": "november",
+     "lemma": "november",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: november"
+    }
+   ]
+  },
+  "reviewSessions.december": {
+   "text": "desember",
+   "words": [
+    {
+     "form": "desember",
+     "lemma": "desember",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: desember"
+    }
+   ]
+  },
+  "reviewSessions.backToSessions": {
+   "text": "Økter for repetisjon",
+   "words": [
+    {
+     "form": "Økter",
+     "lemma": "økt",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: økt"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "repetisjon",
+     "lemma": "repetisjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: repetisjon"
+    }
+   ]
+  },
+  "reviewSessionsIndex.title": {
+   "text": "Økter for repetisjon",
+   "words": [
+    {
+     "form": "Økter",
+     "lemma": "økt",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: økt"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "repetisjon",
+     "lemma": "repetisjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: repetisjon"
+    }
+   ]
+  },
+  "reviewSessions.reusedOf": {
+   "text": "gjenbrukt {used} av {total}",
+   "words": [
+    {
+     "form": "gjenbrukt",
+     "lemma": "gjenbruke",
+     "source": "mediawiki",
+     "ref": "rcfilters-quickfilters-placeholder-description",
+     "cited": "gjenbruke"
+    },
+    {
+     "form": "av",
+     "lemma": "av",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: av",
+     "gates": false
+    }
+   ]
+  },
+  "reviewSessions.reusedFraction": {
+   "text": "{used}/{total} gjenbrukt",
+   "words": [
+    {
+     "form": "gjenbrukt",
+     "lemma": "gjenbruke",
+     "source": "mediawiki",
+     "ref": "rcfilters-quickfilters-placeholder-description",
+     "cited": "gjenbruke"
+    }
+   ]
+  },
+  "reviewSessions.coverageTooltip": {
+   "text": "{coverage} ord du holdt på å glemme",
+   "words": [
+    {
+     "form": "ord",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "holdt",
+     "lemma": "holde",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: holde"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "glemme",
+     "lemma": "glemme",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: glemme"
+    }
+   ]
+  },
+  "reviewSessions.confirmRewrite": {
+   "text": "Skrive dialogen i denne økten på nytt? Den beholder datoen og plassen i listen, og bygges på nytt av det du holder på å glemme NÅ — så ordene den øver på, kan være andre enn før. Kortene du har, beholdes. Lyd som allerede er laget for den, kastes.",
+   "words": [
+    {
+     "form": "Skrive",
+     "lemma": "skrive",
+     "source": "mediawiki",
+     "ref": "backend-fail-writetemp"
+    },
+    {
+     "form": "dialogen",
+     "lemma": "dialog",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: dialog"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "denne",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "notetypes-delete-this-unused-note-type"
+    },
+    {
+     "form": "økten",
+     "lemma": "økt",
+     "source": "mediawiki",
+     "ref": "temp-user-logout-confirm-title"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "nytt",
+     "lemma": "ny",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ny"
+    },
+    {
+     "form": "Den",
+     "lemma": "den",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: den",
+     "gates": false
+    },
+    {
+     "form": "beholder",
+     "lemma": "beholde",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: beholde"
+    },
+    {
+     "form": "datoen",
+     "lemma": "dato",
+     "source": "mediawiki",
+     "ref": "edit-recovery-special-recovered-on-tooltip"
+    },
+    {
+     "form": "og",
+     "lemma": "og",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: og",
+     "gates": false
+    },
+    {
+     "form": "plassen",
+     "lemma": "plass",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: plass"
+    },
+    {
+     "form": "listen",
+     "lemma": "liste",
+     "source": "mediawiki",
+     "ref": "uploadstash-refresh"
+    },
+    {
+     "form": "bygges",
+     "lemma": "bygge",
+     "source": "mediawiki",
+     "ref": "postedit-temp-created-createaccount-benefit-2",
+     "cited": "bygge"
+    },
+    {
+     "form": "av",
+     "lemma": "av",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: av",
+     "gates": false
+    },
+    {
+     "form": "det",
+     "lemma": "det",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: det",
+     "gates": false
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "holder",
+     "lemma": "holde",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: holde"
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "glemme",
+     "lemma": "glemme",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: glemme"
+    },
+    {
+     "form": "NÅ",
+     "lemma": "nå",
+     "source": "mediawiki",
+     "ref": "cannotloginnow-title"
+    },
+    {
+     "form": "så",
+     "lemma": "så",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: så",
+     "gates": false
+    },
+    {
+     "form": "ordene",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size",
+     "cited": "ord"
+    },
+    {
+     "form": "øver",
+     "lemma": "øve",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: øve"
+    },
+    {
+     "form": "kan",
+     "lemma": "kunne",
+     "source": "anki",
+     "ref": "browsing-cards-cant-be-manually-moved-into"
+    },
+    {
+     "form": "være",
+     "lemma": "være",
+     "source": "mediawiki",
+     "ref": "watchlistlabels-form-name-too-short"
+    },
+    {
+     "form": "andre",
+     "lemma": "annen",
+     "source": "mediawiki",
+     "ref": "unusedtemplateswlh"
+    },
+    {
+     "form": "enn",
+     "lemma": "enn",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: enn",
+     "gates": false
+    },
+    {
+     "form": "før",
+     "lemma": "før",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: før",
+     "gates": false
+    },
+    {
+     "form": "Kortene",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-cards-cant-be-manually-moved-into"
+    },
+    {
+     "form": "har",
+     "lemma": "ha",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ha"
+    },
+    {
+     "form": "beholdes",
+     "lemma": "beholde",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: beholde"
+    },
+    {
+     "form": "Lyd",
+     "lemma": "lyd",
+     "source": "anki",
+     "ref": "studying-audio-5s"
+    },
+    {
+     "form": "som",
+     "lemma": "som",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: som",
+     "gates": false
+    },
+    {
+     "form": "allerede",
+     "lemma": "allerede",
+     "source": "anki",
+     "ref": "profiles-folder-already-exists"
+    },
+    {
+     "form": "er",
+     "lemma": "være",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: være"
+    },
+    {
+     "form": "laget",
+     "lemma": "lage",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lage"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "kastes",
+     "lemma": "kaste",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: kaste"
+    }
+   ]
+  },
+  "reviewSessions.glossNotice": {
+   "text": "Ingen oversettelser når du peker på ord — oversettingen kom tilbake tom.",
+   "words": [
+    {
+     "form": "Ingen",
+     "lemma": "ingen",
+     "source": "anki",
+     "ref": "browsing-no-flag"
+    },
+    {
+     "form": "oversettelser",
+     "lemma": "oversettelse",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: oversettelse"
+    },
+    {
+     "form": "når",
+     "lemma": "når",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: når",
+     "gates": false
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "peker",
+     "lemma": "peke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: peke"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "ord",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    },
+    {
+     "form": "oversettingen",
+     "lemma": "oversetting",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: oversetting"
+    },
+    {
+     "form": "kom",
+     "lemma": "komme",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: komme"
+    },
+    {
+     "form": "tilbake",
+     "lemma": "tilbake",
+     "source": "mediawiki",
+     "ref": "upload-dialog-button-back"
+    },
+    {
+     "form": "tom",
+     "lemma": "tom",
+     "source": "anki",
+     "ref": "studying-empty"
+    }
+   ]
+  },
+  "reviewSessions.preparing": {
+   "text": "Forbereder…",
+   "words": [
+    {
+     "form": "Forbereder",
+     "lemma": "forberede",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: forberede"
+    }
+   ]
+  },
+  "reviewSessions.prepareAudio": {
+   "text": "Forbered lyd",
+   "words": [
+    {
+     "form": "Forbered",
+     "lemma": "forberede",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: forberede"
+    },
+    {
+     "form": "lyd",
+     "lemma": "lyd",
+     "source": "anki",
+     "ref": "studying-audio-5s"
+    }
+   ]
+  },
+  "reviewSessions.sessionTools": {
+   "text": "Verktøy for økten",
+   "words": [
+    {
+     "form": "Verktøy",
+     "lemma": "verktøy",
+     "source": "mediawiki",
+     "ref": "toolbox"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "økten",
+     "lemma": "økt",
+     "source": "mediawiki",
+     "ref": "temp-user-logout-confirm-title"
+    }
+   ]
+  },
+  "reviewSessions.sessionExplainer": {
+   "text": "En økt for repetisjon — laget av det du holder på å glemme i hele kortstokken, uten tema og uten plass i noen kursplan.",
+   "words": [
+    {
+     "form": "En",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "økt",
+     "lemma": "økt",
+     "source": "mediawiki",
+     "ref": "templogout"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "repetisjon",
+     "lemma": "repetisjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: repetisjon"
+    },
+    {
+     "form": "laget",
+     "lemma": "lage",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lage"
+    },
+    {
+     "form": "av",
+     "lemma": "av",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: av",
+     "gates": false
+    },
+    {
+     "form": "det",
+     "lemma": "det",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: det",
+     "gates": false
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "holder",
+     "lemma": "holde",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: holde"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "glemme",
+     "lemma": "glemme",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: glemme"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "hele",
+     "lemma": "hel",
+     "source": "anki",
+     "ref": "browsing-whole-collection"
+    },
+    {
+     "form": "kortstokken",
+     "lemma": "kortstokk",
+     "source": "anki",
+     "ref": "custom-study-cards-from-the-deck"
+    },
+    {
+     "form": "uten",
+     "lemma": "uten",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: uten",
+     "gates": false
+    },
+    {
+     "form": "tema",
+     "lemma": "tema",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: tema"
+    },
+    {
+     "form": "og",
+     "lemma": "og",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: og",
+     "gates": false
+    },
+    {
+     "form": "plass",
+     "lemma": "plass",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: plass"
+    },
+    {
+     "form": "noen",
+     "lemma": "noen",
+     "source": "mediawiki",
+     "ref": "watchlistlabels-delete-unused"
+    },
+    {
+     "form": "kursplan",
+     "lemma": "kursplan",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: kursplan"
+    }
+   ]
+  },
+  "reviewSessions.restoring": {
+   "text": "Gjenoppretter…",
+   "words": [
+    {
+     "form": "Gjenoppretter",
+     "lemma": "gjenopprette",
+     "source": "mediawiki",
+     "ref": "unblockiptext",
+     "cited": "gjenopprette"
+    }
+   ]
+  },
+  "reviewSessions.restoreGlosses": {
+   "text": "Gjenopprett oversettelser",
+   "words": [
+    {
+     "form": "Gjenopprett",
+     "lemma": "gjenopprette",
+     "source": "anki",
+     "ref": "database-check-corrupt"
+    },
+    {
+     "form": "oversettelser",
+     "lemma": "oversettelse",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: oversettelse"
+    }
+   ]
+  },
+  "reviewSessions.keepsDialogue": {
+   "text": "Beholder dialogen — bare oversettelsene av ordene lages på nytt.",
+   "words": [
+    {
+     "form": "Beholder",
+     "lemma": "beholde",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: beholde"
+    },
+    {
+     "form": "dialogen",
+     "lemma": "dialog",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: dialog"
+    },
+    {
+     "form": "bare",
+     "lemma": "bare",
+     "source": "anki",
+     "ref": "custom-study-new-cards-only"
+    },
+    {
+     "form": "oversettelsene",
+     "lemma": "oversettelse",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: oversettelse"
+    },
+    {
+     "form": "av",
+     "lemma": "av",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: av",
+     "gates": false
+    },
+    {
+     "form": "ordene",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size",
+     "cited": "ord"
+    },
+    {
+     "form": "lages",
+     "lemma": "lage",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lage"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "nytt",
+     "lemma": "ny",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ny"
+    }
+   ]
+  },
+  "reviewSessions.rewriting": {
+   "text": "Skriver på nytt…",
+   "words": [
+    {
+     "form": "Skriver",
+     "lemma": "skrive",
+     "source": "mediawiki",
+     "ref": "backend-fail-writetemp",
+     "cited": "skrive"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "nytt",
+     "lemma": "ny",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ny"
+    }
+   ]
+  },
+  "reviewSessions.rewriteDialogue": {
+   "text": "Skriv dialogen på nytt",
+   "words": [
+    {
+     "form": "Skriv",
+     "lemma": "skrive",
+     "source": "mediawiki",
+     "ref": "backend-fail-writetemp",
+     "cited": "skrive"
+    },
+    {
+     "form": "dialogen",
+     "lemma": "dialog",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: dialog"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "nytt",
+     "lemma": "ny",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ny"
+    }
+   ]
+  },
+  "reviewSessions.rewriteHelpLead": {
+   "text": "Skriver dialogen i denne økten på nytt med den nåværende ledeteksten, og beholder datoen og plassen i listen. Den bygges på nytt av det du holder på å glemme ",
+   "words": [
+    {
+     "form": "Skriver",
+     "lemma": "skrive",
+     "source": "mediawiki",
+     "ref": "backend-fail-writetemp",
+     "cited": "skrive"
+    },
+    {
+     "form": "dialogen",
+     "lemma": "dialog",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: dialog"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "denne",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "notetypes-delete-this-unused-note-type"
+    },
+    {
+     "form": "økten",
+     "lemma": "økt",
+     "source": "mediawiki",
+     "ref": "temp-user-logout-confirm-title"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "nytt",
+     "lemma": "ny",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ny"
+    },
+    {
+     "form": "med",
+     "lemma": "med",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: med",
+     "gates": false
+    },
+    {
+     "form": "den",
+     "lemma": "den",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: den",
+     "gates": false
+    },
+    {
+     "form": "nåværende",
+     "lemma": "nåværende",
+     "source": "anki",
+     "ref": "change-notetype-current"
+    },
+    {
+     "form": "ledeteksten",
+     "lemma": "ledetekst",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ledetekst"
+    },
+    {
+     "form": "og",
+     "lemma": "og",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: og",
+     "gates": false
+    },
+    {
+     "form": "beholder",
+     "lemma": "beholde",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: beholde"
+    },
+    {
+     "form": "datoen",
+     "lemma": "dato",
+     "source": "mediawiki",
+     "ref": "edit-recovery-special-recovered-on-tooltip"
+    },
+    {
+     "form": "plassen",
+     "lemma": "plass",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: plass"
+    },
+    {
+     "form": "listen",
+     "lemma": "liste",
+     "source": "mediawiki",
+     "ref": "uploadstash-refresh"
+    },
+    {
+     "form": "bygges",
+     "lemma": "bygge",
+     "source": "mediawiki",
+     "ref": "postedit-temp-created-createaccount-benefit-2",
+     "cited": "bygge"
+    },
+    {
+     "form": "av",
+     "lemma": "av",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: av",
+     "gates": false
+    },
+    {
+     "form": "det",
+     "lemma": "det",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: det",
+     "gates": false
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "holder",
+     "lemma": "holde",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: holde"
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "glemme",
+     "lemma": "glemme",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: glemme"
+    }
+   ]
+  },
+  "reviewSessions.rewriteHelpEmphasis": {
+   "text": "nå",
+   "words": [
+    {
+     "form": "nå",
+     "lemma": "nå",
+     "source": "mediawiki",
+     "ref": "cannotloginnow-title"
+    }
+   ]
+  },
+  "reviewSessions.rewriteHelpTail": {
+   "text": ", så ordene den øver på, kan være andre enn sist. Kortene du har, beholdes; lyd som allerede er laget, kastes og kan forberedes på nytt.",
+   "words": [
+    {
+     "form": "så",
+     "lemma": "så",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: så",
+     "gates": false
+    },
+    {
+     "form": "ordene",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size",
+     "cited": "ord"
+    },
+    {
+     "form": "den",
+     "lemma": "den",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: den",
+     "gates": false
+    },
+    {
+     "form": "øver",
+     "lemma": "øve",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: øve"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "kan",
+     "lemma": "kunne",
+     "source": "anki",
+     "ref": "browsing-cards-cant-be-manually-moved-into"
+    },
+    {
+     "form": "være",
+     "lemma": "være",
+     "source": "mediawiki",
+     "ref": "watchlistlabels-form-name-too-short"
+    },
+    {
+     "form": "andre",
+     "lemma": "annen",
+     "source": "mediawiki",
+     "ref": "unusedtemplateswlh"
+    },
+    {
+     "form": "enn",
+     "lemma": "enn",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: enn",
+     "gates": false
+    },
+    {
+     "form": "sist",
+     "lemma": "sist",
+     "source": "mediawiki",
+     "ref": "lastmodifiedat"
+    },
+    {
+     "form": "Kortene",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-cards-cant-be-manually-moved-into"
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "har",
+     "lemma": "ha",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ha"
+    },
+    {
+     "form": "beholdes",
+     "lemma": "beholde",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: beholde"
+    },
+    {
+     "form": "lyd",
+     "lemma": "lyd",
+     "source": "anki",
+     "ref": "studying-audio-5s"
+    },
+    {
+     "form": "som",
+     "lemma": "som",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: som",
+     "gates": false
+    },
+    {
+     "form": "allerede",
+     "lemma": "allerede",
+     "source": "anki",
+     "ref": "profiles-folder-already-exists"
+    },
+    {
+     "form": "er",
+     "lemma": "være",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: være"
+    },
+    {
+     "form": "laget",
+     "lemma": "lage",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lage"
+    },
+    {
+     "form": "kastes",
+     "lemma": "kaste",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: kaste"
+    },
+    {
+     "form": "og",
+     "lemma": "og",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: og",
+     "gates": false
+    },
+    {
+     "form": "forberedes",
+     "lemma": "forberede",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: forberede"
+    },
+    {
+     "form": "nytt",
+     "lemma": "ny",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ny"
+    }
+   ]
+  },
+  "curriculum.progressFailed": {
+   "text": "Kunne ikke hente hvor langt du har lyttet, så Neste er skjult.",
+   "words": [
+    {
+     "form": "Kunne",
+     "lemma": "kunne",
+     "source": "anki",
+     "ref": "profiles-anki-could-not-read-your-profile"
+    },
+    {
+     "form": "ikke",
+     "lemma": "ikke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ikke",
+     "gates": false
+    },
+    {
+     "form": "hente",
+     "lemma": "hente",
+     "source": "mediawiki",
+     "ref": "backend-fail-sizes"
+    },
+    {
+     "form": "hvor",
+     "lemma": "hvor",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: hvor"
+    },
+    {
+     "form": "langt",
+     "lemma": "lang",
+     "source": "mediawiki",
+     "ref": "watchlistlabels-form-name-too-long"
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "har",
+     "lemma": "ha",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ha"
+    },
+    {
+     "form": "lyttet",
+     "lemma": "lytte",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lytte"
+    },
+    {
+     "form": "så",
+     "lemma": "så",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: så",
+     "gates": false
+    },
+    {
+     "form": "Neste",
+     "lemma": "neste",
+     "source": "mediawiki",
+     "ref": "next"
+    },
+    {
+     "form": "er",
+     "lemma": "være",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: være"
+    },
+    {
+     "form": "skjult",
+     "lemma": "skjule",
+     "source": "mediawiki",
+     "ref": "revdelete-radio-set"
+    }
+   ]
+  },
+  "reference.title": {
+   "text": "Oppslag",
+   "words": [
+    {
+     "form": "Oppslag",
+     "lemma": "oppslag",
+     "source": "mediawiki",
+     "ref": "redirect-lookup"
+    }
+   ]
+  },
+  "reference.none": {
+   "text": "Ingen oppslag for dette språket ennå.",
+   "words": [
+    {
+     "form": "Ingen",
+     "lemma": "ingen",
+     "source": "anki",
+     "ref": "browsing-no-flag"
+    },
+    {
+     "form": "oppslag",
+     "lemma": "oppslag",
+     "source": "mediawiki",
+     "ref": "redirect-lookup"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "dette",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "card-template-rendering-empty-front"
+    },
+    {
+     "form": "språket",
+     "lemma": "språk",
+     "source": "mediawiki",
+     "ref": "pagelang-unchanged-language"
+    },
+    {
+     "form": "ennå",
+     "lemma": "ennå",
+     "source": "anki",
+     "ref": "studying-you-havent-recorded-your-voice-yet"
+    }
+   ]
+  },
+  "reference.noChart": {
+   "text": "Ingen bøyning for dette språket.",
+   "words": [
+    {
+     "form": "Ingen",
+     "lemma": "ingen",
+     "source": "anki",
+     "ref": "browsing-no-flag"
+    },
+    {
+     "form": "bøyning",
+     "lemma": "bøyning",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: bøyning"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "dette",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "card-template-rendering-empty-front"
+    },
+    {
+     "form": "språket",
+     "lemma": "språk",
+     "source": "mediawiki",
+     "ref": "pagelang-unchanged-language"
+    }
+   ]
+  },
+  "reference.loading": {
+   "text": "Laster…",
+   "words": [
+    {
+     "form": "Laster",
+     "lemma": "laste",
+     "source": "mediawiki",
+     "ref": "search-loader"
+    }
+   ]
+  },
+  "gradePage.empty": {
+   "text": "Ingenting forfaller i dette tidsrommet.",
+   "words": [
+    {
+     "form": "Ingenting",
+     "lemma": "ingenting",
+     "source": "anki",
+     "ref": "change-notetype-nothing"
+    },
+    {
+     "form": "forfaller",
+     "lemma": "forfalle",
+     "source": "anki",
+     "ref": "browsing-sidebar-due-today"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "dette",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "card-template-rendering-empty-front"
+    },
+    {
+     "form": "tidsrommet",
+     "lemma": "tidsrom",
+     "source": "mediawiki",
+     "ref": "rcfilters-limit-and-date-popup-dialog-aria-label",
+     "cited": "tidsrom"
+    }
+   ]
+  },
+  "gradePage.later": {
+   "text": "{count} til forfaller senere. Utvid tidsrommet for å se dem.",
+   "words": [
+    {
+     "form": "til",
+     "lemma": "til",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: til",
+     "gates": false
+    },
+    {
+     "form": "forfaller",
+     "lemma": "forfalle",
+     "source": "anki",
+     "ref": "browsing-sidebar-due-today"
+    },
+    {
+     "form": "senere",
+     "lemma": "sen",
+     "source": "mediawiki",
+     "ref": "tag-mw-reverted-description"
+    },
+    {
+     "form": "Utvid",
+     "lemma": "utvide",
+     "source": "anki",
+     "ref": "browsing-sidebar-expand"
+    },
+    {
+     "form": "tidsrommet",
+     "lemma": "tidsrom",
+     "source": "mediawiki",
+     "ref": "rcfilters-limit-and-date-popup-dialog-aria-label",
+     "cited": "tidsrom"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "se",
+     "lemma": "se",
+     "source": "anki",
+     "ref": "card-templates-see-preview"
+    },
+    {
+     "form": "dem",
+     "lemma": "de",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: de",
+     "gates": false
+    }
+   ]
+  },
+  "gradePage.newNone": {
+   "text": "Ingenting nytt å legge til fra denne leksjonen.",
+   "words": [
+    {
+     "form": "Ingenting",
+     "lemma": "ingenting",
+     "source": "anki",
+     "ref": "change-notetype-nothing"
+    },
+    {
+     "form": "nytt",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new-name"
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "legge",
+     "lemma": "legge",
+     "source": "mediawiki",
+     "ref": "uploaded-setting-href-svg"
+    },
+    {
+     "form": "til",
+     "lemma": "til",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: til",
+     "gates": false
+    },
+    {
+     "form": "fra",
+     "lemma": "fra",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: fra",
+     "gates": false
+    },
+    {
+     "form": "denne",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "notetypes-delete-this-unused-note-type"
+    },
+    {
+     "form": "leksjonen",
+     "lemma": "leksjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: leksjon"
+    }
+   ]
+  },
+  "gradePage.waitingNew": {
+   "text": {
+    "one": "{count} kort fra denne leksjonen er fortsatt nytt; repetisjonene introduserer det.",
+    "other": "{count} kort fra denne leksjonen er fortsatt nye; repetisjonene introduserer dem."
+   },
+   "words": [
+    {
+     "form": "kort",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-card"
+    },
+    {
+     "form": "fra",
+     "lemma": "fra",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: fra",
+     "gates": false
+    },
+    {
+     "form": "denne",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "notetypes-delete-this-unused-note-type"
+    },
+    {
+     "form": "leksjonen",
+     "lemma": "leksjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: leksjon"
+    },
+    {
+     "form": "er",
+     "lemma": "være",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: være"
+    },
+    {
+     "form": "fortsatt",
+     "lemma": "fortsatt",
+     "source": "mediawiki",
+     "ref": "logdelete-text"
+    },
+    {
+     "form": "nytt",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new-name"
+    },
+    {
+     "form": "nye",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "scheduling-new-cards"
+    },
+    {
+     "form": "repetisjonene",
+     "lemma": "repetisjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: repetisjon"
+    },
+    {
+     "form": "introduserer",
+     "lemma": "introdusere",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: introdusere"
+    },
+    {
+     "form": "det",
+     "lemma": "det",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: det",
+     "gates": false
+    },
+    {
+     "form": "dem",
+     "lemma": "de",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: de",
+     "gates": false
+    }
+   ]
+  },
+  "gradePage.studiedAgain": {
+   "text": {
+    "one": "Studert {count} gang (sist {date}). Når du lagrer, regnes den som studert igjen i dag.",
+    "other": "Studert {count} ganger (sist {date}). Når du lagrer, regnes den som studert igjen i dag."
+   },
+   "words": [
+    {
+     "form": "Studert",
+     "lemma": "studere",
+     "source": "anki",
+     "ref": "browsing-studied-today"
+    },
+    {
+     "form": "gang",
+     "lemma": "gang",
+     "source": "anki",
+     "ref": "browsing-tooltip-card-modified"
+    },
+    {
+     "form": "ganger",
+     "lemma": "gang",
+     "source": "mediawiki",
+     "ref": "file-info-png-repeat"
+    },
+    {
+     "form": "sist",
+     "lemma": "sist",
+     "source": "mediawiki",
+     "ref": "lastmodifiedat"
+    },
+    {
+     "form": "Når",
+     "lemma": "når",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: når",
+     "gates": false
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "lagrer",
+     "lemma": "lagre",
+     "source": "mediawiki",
+     "ref": "edit-recovery-loaded-message-different-rev-save"
+    },
+    {
+     "form": "regnes",
+     "lemma": "regne",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: regne"
+    },
+    {
+     "form": "den",
+     "lemma": "den",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: den",
+     "gates": false
+    },
+    {
+     "form": "som",
+     "lemma": "som",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: som",
+     "gates": false
+    },
+    {
+     "form": "studert",
+     "lemma": "studere",
+     "source": "anki",
+     "ref": "browsing-studied-today"
+    },
+    {
+     "form": "igjen",
+     "lemma": "igjen",
+     "source": "anki",
+     "ref": "studying-again"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "dag",
+     "lemma": "dag",
+     "source": "anki",
+     "ref": "browsing-today"
+    }
+   ]
+  },
+  "gradePage.firstSaveStudies": {
+   "text": "Når du lagrer, merkes leksjonen som studert.",
+   "words": [
+    {
+     "form": "Når",
+     "lemma": "når",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: når",
+     "gates": false
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "lagrer",
+     "lemma": "lagre",
+     "source": "mediawiki",
+     "ref": "edit-recovery-loaded-message-different-rev-save"
+    },
+    {
+     "form": "merkes",
+     "lemma": "merke",
+     "source": "mediawiki",
+     "ref": "markedaspatrollederrortext"
+    },
+    {
+     "form": "leksjonen",
+     "lemma": "leksjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: leksjon"
+    },
+    {
+     "form": "som",
+     "lemma": "som",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: som",
+     "gates": false
+    },
+    {
+     "form": "studert",
+     "lemma": "studere",
+     "source": "anki",
+     "ref": "browsing-studied-today"
+    }
+   ]
+  },
+  "gradePage.stale": {
+   "text": "Noen kort er endret etter at siden ble lastet. Listen er oppdatert; sjekk den og lagre igjen.",
+   "words": [
+    {
+     "form": "Noen",
+     "lemma": "noen",
+     "source": "mediawiki",
+     "ref": "tags-edit-chosen-placeholder"
+    },
+    {
+     "form": "kort",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-cards"
+    },
+    {
+     "form": "er",
+     "lemma": "være",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: være"
+    },
+    {
+     "form": "endret",
+     "lemma": "endre",
+     "source": "anki",
+     "ref": "browsing-changed-new-position"
+    },
+    {
+     "form": "etter",
+     "lemma": "etter",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: etter",
+     "gates": false
+    },
+    {
+     "form": "at",
+     "lemma": "at",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: at",
+     "gates": false
+    },
+    {
+     "form": "siden",
+     "lemma": "side",
+     "source": "mediawiki",
+     "ref": "savearticle"
+    },
+    {
+     "form": "ble",
+     "lemma": "bli",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: bli"
+    },
+    {
+     "form": "lastet",
+     "lemma": "laste",
+     "source": "mediawiki",
+     "ref": "rollback-missingrevision",
+     "cited": "laste"
+    },
+    {
+     "form": "Listen",
+     "lemma": "liste",
+     "source": "mediawiki",
+     "ref": "uploadstash-refresh"
+    },
+    {
+     "form": "oppdatert",
+     "lemma": "oppdatere",
+     "source": "anki",
+     "ref": "importing-updated"
+    },
+    {
+     "form": "sjekk",
+     "lemma": "sjekke",
+     "source": "anki",
+     "ref": "media-check-check-media-action"
+    },
+    {
+     "form": "den",
+     "lemma": "den",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: den",
+     "gates": false
+    },
+    {
+     "form": "og",
+     "lemma": "og",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: og",
+     "gates": false
+    },
+    {
+     "form": "lagre",
+     "lemma": "lagre",
+     "source": "anki",
+     "ref": "actions-save"
+    },
+    {
+     "form": "igjen",
+     "lemma": "igjen",
+     "source": "anki",
+     "ref": "studying-again"
+    }
+   ]
+  },
+  "gradePage.sentencesHint": {
+   "text": "Trykk på et ord for å gjøre det til en luke. Trykk på en luke for å fjerne den.",
+   "words": [
+    {
+     "form": "Trykk",
+     "lemma": "trykke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: trykke"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "et",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "ord",
+     "lemma": "ord",
+     "source": "mediawiki",
+     "ref": "search-result-size"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "å",
+     "lemma": "å",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: å",
+     "gates": false
+    },
+    {
+     "form": "gjøre",
+     "lemma": "gjøre",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: gjøre"
+    },
+    {
+     "form": "det",
+     "lemma": "det",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: det",
+     "gates": false
+    },
+    {
+     "form": "til",
+     "lemma": "til",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: til",
+     "gates": false
+    },
+    {
+     "form": "en",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "luke",
+     "lemma": "luke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: luke"
+    },
+    {
+     "form": "fjerne",
+     "lemma": "fjerne",
+     "source": "mediawiki",
+     "ref": "watchlistedit-table-remove-selected-error"
+    },
+    {
+     "form": "den",
+     "lemma": "den",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: den",
+     "gates": false
+    }
+   ]
+  },
+  "gradePage.showLines": {
+   "text": {
+    "one": "Vis leksjonens {count} linje ›",
+    "other": "Vis leksjonens {count} linjer ›"
+   },
+   "words": [
+    {
+     "form": "Vis",
+     "lemma": "vise",
+     "source": "anki",
+     "ref": "studying-show-answer"
+    },
+    {
+     "form": "leksjonens",
+     "lemma": "leksjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: leksjon"
+    },
+    {
+     "form": "linje",
+     "lemma": "linje",
+     "source": "mediawiki",
+     "ref": "lineno"
+    },
+    {
+     "form": "linjer",
+     "lemma": "linje",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: linje"
+    }
+   ]
+  },
+  "gradePage.sentenceRefused": {
+   "text": "En endring i en setning ble ikke lagret, og ingenting annet heller: {reason}",
+   "words": [
+    {
+     "form": "En",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "endring",
+     "lemma": "endring",
+     "source": "mediawiki",
+     "ref": "confirm-mcrundo-title"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "setning",
+     "lemma": "setning",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: setning"
+    },
+    {
+     "form": "ble",
+     "lemma": "bli",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: bli"
+    },
+    {
+     "form": "ikke",
+     "lemma": "ikke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ikke",
+     "gates": false
+    },
+    {
+     "form": "lagret",
+     "lemma": "lagre",
+     "source": "anki",
+     "ref": "statistics-saved"
+    },
+    {
+     "form": "og",
+     "lemma": "og",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: og",
+     "gates": false
+    },
+    {
+     "form": "ingenting",
+     "lemma": "ingenting",
+     "source": "anki",
+     "ref": "change-notetype-nothing"
+    },
+    {
+     "form": "annet",
+     "lemma": "annen",
+     "source": "mediawiki",
+     "ref": "htmlform-selectorother-other"
+    },
+    {
+     "form": "heller",
+     "lemma": "heller",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: heller"
+    }
+   ]
+  },
+  "gradePage.notMade": {
+   "text": "Ikke laget, fant ingen betydning: {words}. Alt annet ble lagret.",
+   "words": [
+    {
+     "form": "Ikke",
+     "lemma": "ikke",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ikke",
+     "gates": false
+    },
+    {
+     "form": "laget",
+     "lemma": "lage",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: lage"
+    },
+    {
+     "form": "fant",
+     "lemma": "finne",
+     "source": "anki",
+     "ref": "browsing-found-as-across-bs"
+    },
+    {
+     "form": "ingen",
+     "lemma": "ingen",
+     "source": "anki",
+     "ref": "browsing-no-flag"
+    },
+    {
+     "form": "betydning",
+     "lemma": "betydning",
+     "source": "mediawiki",
+     "ref": "tags-description-header"
+    },
+    {
+     "form": "Alt",
+     "lemma": "all",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: all"
+    },
+    {
+     "form": "annet",
+     "lemma": "annen",
+     "source": "mediawiki",
+     "ref": "htmlform-selectorother-other"
+    },
+    {
+     "form": "ble",
+     "lemma": "bli",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: bli"
+    },
+    {
+     "form": "lagret",
+     "lemma": "lagre",
+     "source": "anki",
+     "ref": "statistics-saved"
+    }
+   ]
+  },
+  "sentenceLine.glossAtSave": {
+   "text": "betydningen skrives når du lagrer",
+   "words": [
+    {
+     "form": "betydningen",
+     "lemma": "betydning",
+     "source": "mediawiki",
+     "ref": "tags-description-header",
+     "cited": "betydning"
+    },
+    {
+     "form": "skrives",
+     "lemma": "skrive",
+     "source": "mediawiki",
+     "ref": "backend-fail-writetemp",
+     "cited": "skrive"
+    },
+    {
+     "form": "når",
+     "lemma": "når",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: når",
+     "gates": false
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "lagrer",
+     "lemma": "lagre",
+     "source": "anki",
+     "ref": "actions-save",
+     "cited": "lagre"
+    }
+   ]
+  },
+  "sentenceLine.keepsOne": {
+   "text": "Notatet for denne linjen er i Anki, så den beholder minst ett kort. Slå på et annet først.",
+   "words": [
+    {
+     "form": "Notatet",
+     "lemma": "notat",
+     "source": "anki",
+     "ref": "browsing-note",
+     "cited": "notat"
+    },
+    {
+     "form": "for",
+     "lemma": "for",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: for",
+     "gates": false
+    },
+    {
+     "form": "denne",
+     "lemma": "denne",
+     "source": "anki",
+     "ref": "notetypes-delete-this-unused-note-type"
+    },
+    {
+     "form": "linjen",
+     "lemma": "linje",
+     "source": "mediawiki",
+     "ref": "lineno",
+     "cited": "linje"
+    },
+    {
+     "form": "er",
+     "lemma": "være",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: være"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "Anki",
+     "lemma": "anki",
+     "source": "name",
+     "gates": false
+    },
+    {
+     "form": "så",
+     "lemma": "så",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: så",
+     "gates": false
+    },
+    {
+     "form": "den",
+     "lemma": "den",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: den",
+     "gates": false
+    },
+    {
+     "form": "beholder",
+     "lemma": "beholde",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: beholde"
+    },
+    {
+     "form": "minst",
+     "lemma": "minst",
+     "source": "anki",
+     "ref": "scheduling-at-least-one-step-is-required"
+    },
+    {
+     "form": "ett",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "kort",
+     "lemma": "kort",
+     "source": "anki",
+     "ref": "browsing-card"
+    },
+    {
+     "form": "Slå",
+     "lemma": "slå",
+     "source": "mediawiki",
+     "ref": "rcfilters-liveupdates-button-title-on"
+    },
+    {
+     "form": "på",
+     "lemma": "på",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: på",
+     "gates": false
+    },
+    {
+     "form": "et",
+     "lemma": "en",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: en",
+     "gates": false
+    },
+    {
+     "form": "annet",
+     "lemma": "annen",
+     "source": "mediawiki",
+     "ref": "htmlform-selectorother-other"
+    },
+    {
+     "form": "først",
+     "lemma": "først",
+     "source": "anki",
+     "ref": "decks-oldest-seen-first"
+    }
+   ]
+  },
+  "sentenceLine.reviewed": {
+   "text": "{card} er repetert. Slår du det av, slettes historikken ved neste synkronisering.",
+   "words": [
+    {
+     "form": "er",
+     "lemma": "være",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: være"
+    },
+    {
+     "form": "repetert",
+     "lemma": "repetere",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: repetere"
+    },
+    {
+     "form": "Slår",
+     "lemma": "slå",
+     "source": "mediawiki",
+     "ref": "rcfilters-liveupdates-button-title-on",
+     "cited": "slå"
+    },
+    {
+     "form": "du",
+     "lemma": "du",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: du"
+    },
+    {
+     "form": "det",
+     "lemma": "det",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: det",
+     "gates": false
+    },
+    {
+     "form": "av",
+     "lemma": "av",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: av",
+     "gates": false
+    },
+    {
+     "form": "slettes",
+     "lemma": "slette",
+     "source": "mediawiki",
+     "ref": "linterror-deletable-table-tag"
+    },
+    {
+     "form": "historikken",
+     "lemma": "historikk",
+     "source": "mediawiki",
+     "ref": "exportcuronly"
+    },
+    {
+     "form": "ved",
+     "lemma": "ved",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: ved",
+     "gates": false
+    },
+    {
+     "form": "neste",
+     "lemma": "neste",
+     "source": "mediawiki",
+     "ref": "next"
+    },
+    {
+     "form": "synkronisering",
+     "lemma": "synkronisering",
+     "source": "anki",
+     "ref": "preferences-tab-synchronisation"
+    }
+   ]
+  },
+  "masteryLine.understand": {
+   "text": "Forstå",
+   "words": [
+    {
+     "form": "Forstå",
+     "lemma": "forstå",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: forstå"
+    }
+   ]
+  },
+  "masteryLine.produce": {
+   "text": "Si",
+   "words": [
+    {
+     "form": "Si",
+     "lemma": "si",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: si"
+    }
+   ]
+  },
+  "masteryLine.segment.new": {
+   "text": {
+    "one": "{count} ny",
+    "other": "{count} nye"
+   },
+   "words": [
+    {
+     "form": "ny",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "actions-new"
+    },
+    {
+     "form": "nye",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "scheduling-new-cards"
+    }
+   ]
+  },
+  "masteryLine.segment.learning": {
+   "text": {
+    "one": "{count} i læring",
+    "other": "{count} i læring"
+   },
+   "words": [
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "læring",
+     "lemma": "læring",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: læring"
+    }
+   ]
+  },
+  "masteryLine.segment.due": {
+   "text": {
+    "one": "{count} forfaller",
+    "other": "{count} forfaller"
+   },
+   "words": [
+    {
+     "form": "forfaller",
+     "lemma": "forfalle",
+     "source": "anki",
+     "ref": "browsing-sidebar-due-today"
+    }
+   ]
+  },
+  "masteryLine.segment.review": {
+   "text": {
+    "one": "{count} repetisjon",
+    "other": "{count} repetisjoner"
+   },
+   "words": [
+    {
+     "form": "repetisjon",
+     "lemma": "repetisjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: repetisjon"
+    },
+    {
+     "form": "repetisjoner",
+     "lemma": "repetisjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: repetisjon"
+    }
+   ]
+  },
+  "masteryLine.segment.known": {
+   "text": {
+    "one": "{count} kjent",
+    "other": "{count} kjente"
+   },
+   "words": [
+    {
+     "form": "kjent",
+     "lemma": "kjent",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: kjent"
+    },
+    {
+     "form": "kjente",
+     "lemma": "kjent",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: kjent"
+    }
+   ]
+  },
+  "queueStats.summary": {
+   "text": "{new} nye · {learning} i læring · {review} repetisjoner",
+   "words": [
+    {
+     "form": "nye",
+     "lemma": "ny",
+     "source": "anki",
+     "ref": "scheduling-new-cards"
+    },
+    {
+     "form": "i",
+     "lemma": "i",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: i",
+     "gates": false
+    },
+    {
+     "form": "læring",
+     "lemma": "læring",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: læring"
+    },
+    {
+     "form": "repetisjoner",
+     "lemma": "repetisjon",
+     "source": "dictionary",
+     "ref": "bokmålsordboka: repetisjon"
     }
    ]
   }

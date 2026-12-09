@@ -26,6 +26,7 @@ import { themeStore } from "#lib/stores/theme.svelte.js";
 import { prefetchPrefStore } from "#lib/stores/prefetchPref.svelte.js";
 import { languageStore } from "#lib/stores/language.svelte.js";
 import { authStore } from "#lib/stores/auth.svelte.js";
+import { registerCatalog, setLocale, setSwitched } from "#lib/i18n/i18n.svelte.js";
 import Settings from "./+page.svelte";
 
 const mockGetLanguages = vi.mocked(api.getLanguages);
@@ -64,6 +65,22 @@ describe("/settings", () => {
     expect(getByRole("button", { name: /system/i }).getAttribute("aria-pressed")).toBe("true");
     expect(getByRole("button", { name: /light/i }).getAttribute("aria-pressed")).toBe("false");
     expect(getByRole("button", { name: /dark/i }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("re-labels the theme options when the language's labels arrive after the page", async () => {
+    // A fresh load of /settings renders before the catalog and the switched set land; the
+    // options were built once at init, so Light and Dark stayed English (tunatale-aam8.2).
+    const { findByRole } = render(Settings);
+    registerCatalog("no", { "settings.themeLight": "Lyst", "settings.themeDark": "Mørkt" });
+    try {
+      setLocale("no");
+      setSwitched("all");
+      expect(await findByRole("button", { name: /Lyst/ })).toBeTruthy();
+      expect(await findByRole("button", { name: /Mørkt/ })).toBeTruthy();
+    } finally {
+      setSwitched(new Set());
+      setLocale("en");
+    }
   });
 
   it("selecting a theme updates the store and the pressed state", async () => {

@@ -407,6 +407,7 @@ export const en = {
   "cards.stateReview": "review",
   "cards.stateRelearning": "relearning",
   "cards.stateSuspended": "suspended",
+  "cards.stateKnown": "known",
   "cards.deleteSelected": "Delete selected ({count})",
   "cards.refresh": "Refresh",
   "cards.colText": "text",

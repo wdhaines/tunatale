@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, fireEvent, waitFor, screen } from "@testing-library/svelte";
 import CardsPage from "./+page.svelte";
+import { registerCatalog, setLocale, setSwitched } from "#lib/i18n/i18n.svelte.js";
 
 /** Open the row-actions overflow menu for the row whose text is `itemText`. */
 async function openRowMenu(
@@ -1362,5 +1363,31 @@ describe("cards/+page.svelte", () => {
       await findByText("banka");
       expect(container.querySelector(".row.focused")).toBeNull();
     });
+  });
+});
+
+describe("cards/+page.svelte row state (tunatale-aam8.2)", () => {
+  it("names each row's state in the language's words, as the state filter does", async () => {
+    registerCatalog("no", { "cards.stateReview": "repetisjon", "cards.stateKnown": "kjent" });
+    setLocale("no");
+    setSwitched("all");
+    try {
+      mockList.mockResolvedValue({
+        items: [
+          makeSRSItemDetail({ id: 1, text: "fjor", state: "review" }),
+          makeSRSItemDetail({ id: 2, text: "etter", state: "known" }),
+        ],
+        total: 2,
+      });
+      const { findByText, container } = render(CardsPage);
+      await findByText("fjor");
+      const states = [...container.querySelectorAll(".row:not(.header) .col-state")].map((e) =>
+        e.textContent?.trim(),
+      );
+      expect(states).toEqual(["repetisjon", "kjent"]);
+    } finally {
+      setSwitched(new Set());
+      setLocale("en");
+    }
   });
 });

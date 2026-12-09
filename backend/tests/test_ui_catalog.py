@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from app.languages import get_language, get_ui_catalog_path
+from app.languages import get_language, get_ui_catalog_path, get_verb_chart_path
 from app.main import app
 from app.plugins.languages.ceb.wolff_cards import load_lexicon
 from app.srs.database import SRSDatabase
@@ -40,7 +40,7 @@ PLUGINS = Path(__file__).resolve().parents[1] / "app" / "plugins" / "languages"
 # backend/scripts/check_cabonce_citations.py checks each quote against the OCR locally.
 ALLOWED_SOURCES = {
     "ceb": {"wolff", "draft", "cabonce", "kwf", "name", "loan"},
-    "no": {"anki", "mediawiki", "dictionary"},
+    "no": {"anki", "mediawiki", "dictionary", "name"},  # name: aam8.2, the owner's 12-07 rule for Cebuano
     "sl": {"anki", "mediawiki", "dictionary"},
 }
 
@@ -235,12 +235,46 @@ class TestCitations:
 
     def test_the_norwegian_catalog_is_the_reviewed_draft(self):
         """Measured 2026-12-05: the xhigh first pass (tunatale-xqqz.6) carries 145 keys and 232 cited words;
-        review.backToLesson retired with Mark as Listened (tunatale-5i1p.16): 144 and 229."""
+        review.backToLesson retired with Mark as Listened (tunatale-5i1p.16): 144 and 229.
+        The second pass (tunatale-aam8.2, 2026-12-09, design-aam8.2-nb-ui-catalog-2026-12-tools) adds the 277
+        keys Cebuano carries that Norwegian did not, less the ones left English (below), and cards.stateKnown,
+        new in en.ts so the Cards rows name their state: 422 keys, 1380 words."""
         cat = _load("no")
         assert cat["locale"] == "nb"
-        assert len(cat["messages"]) == 144
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 229
+        assert len(cat["messages"]) == 422
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1380
         assert cat["messages"]["grade.again"]["text"] == "Igjen"
+        assert cat["messages"]["cards.suspend"]["text"] == "Deaktiver"
+
+    def test_norwegian_leaves_aria_only_and_verb_chart_labels_english(self):
+        """aam8.2 keeps xqqz.6's rule (a phone never shows an aria-only label) for the keys that arrived since,
+        and leaves the verb chart's own labels English: only Cebuano registers a verb chart, so Norwegian
+        never renders them. Cebuano carries every one of these."""
+        left_english = {
+            "readTabs.aria", "soundsWrong.letterAria", "reviewSessions.sessionNavAria", "reviewSessions.rewriteHelpAria",
+            "clozeModal.ariaDialog", "cards.actionsFor", "settings.themeAriaLabel", "readDrill.play", "readDrill.playModel",
+            "readDrill.reveal", "wordSpan.hiddenWord",
+            "reference.howToRead", "reference.jumpTo", "reference.showLiterary", "reference.verbType", "reference.aspect",
+            "reference.sameAsAbove", "reference.noForm",
+        }  # fmt: skip
+        assert left_english <= set(_load("ceb")["messages"])
+        assert left_english.isdisjoint(_load("no")["messages"])
+        assert get_verb_chart_path("no") is None
+
+    def test_a_norwegian_function_word_gates_only_as_a_labels_only_word(self):
+        """xqqz.9 F3: a preposition, conjunction, article, negation or the infinitive mark gates nothing, since
+        the learner's deck need not card it; alone in a label it gates (Av, På, Før), or the label could
+        never switch. aam8.2 found 'de' (Planlegg de neste dagene) and 'Over' (Over budsjett) still gating."""
+        function_words = {
+            "av", "i", "for", "til", "på", "om", "med", "fra", "etter", "før", "over", "uten", "ved", "inn", "ut", "ned",
+            "og", "eller", "men", "så", "at", "som", "når", "enn", "en", "den", "det", "de", "ikke", "å",
+        }  # fmt: skip
+        entries = _load("no")["messages"].values()
+        lone = [e["words"][0] for e in entries if len(e["words"]) == 1]
+        among = [w for e in entries if len(e["words"]) > 1 for w in e["words"] if w["lemma"] in function_words]
+        assert len(among) > 300, "too few function words found: the filter is wrong"
+        assert [w["form"] for w in among if w.get("gates", True)] == []
+        assert [w["form"] for w in lone if w.get("gates") is False] == []
 
     def test_the_slovene_catalog_is_the_reviewed_draft(self):
         """Measured 2026-12-05: the xhigh first pass (tunatale-xqqz.7) carries 144 keys and 247 cited words;
@@ -440,6 +474,15 @@ class TestCitationChecksDiscriminate:
         word = next(w for w in cat["messages"]["tooltip.phrase"]["words"] if w["source"] == "kwf")
         word["ref"]["quote"] = "mga pulong"
         assert source_errors("ceb", cat) == ["C5 tooltip.phrase: kwf quote 'mga pulong' does not carry 'pulungan'"]
+
+    def test_c5_lets_a_norwegian_name_stand_when_it_never_gates(self):
+        """aam8.2: the owner's 12-07 rule for Cebuano (a name has no card, so it never gates) holds for
+        Norwegian, whose sources carry no Forvo, CEFR or TunaTale."""
+        word = {"form": "Forvo", "lemma": "forvo", "source": "name", "gates": False}
+        cat = {"messages": {"k": {"text": "Forvo", "words": [word]}}}
+        assert source_errors("no", cat) == []
+        del word["gates"]
+        assert source_errors("no", cat) == ["C5 k: a name word never gates"]
 
     def test_c5_refuses_a_draft_word_outside_cebuano(self):
         cat = copy.deepcopy(_load("no"))

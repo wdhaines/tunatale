@@ -8,14 +8,16 @@
 		clearMediaTrace,
 		setMediaTraceEnabled
 	} from '#lib/mediaTrace.js';
-	import { t } from '#lib/i18n/i18n.svelte.js';
+	import { t, type MessageKey } from '#lib/i18n/i18n.svelte.js';
 
 	// The header used to carry these controls inline; they're set-and-forget
 	// preferences, so they live here and only critical CTAs stay in the nav.
-	const THEME_OPTIONS: { value: ThemePref; label: string; icon: string }[] = [
-		{ value: 'system', label: t('settings.themeSystem'), icon: '🖥️' },
-		{ value: 'light', label: t('settings.themeLight'), icon: '☀️' },
-		{ value: 'dark', label: t('settings.themeDark'), icon: '🌙' }
+	// Keys, not text: t() runs in the markup, so a label follows the language's labels when they land
+	// after the page (a fresh load of /settings), as everywhere else (tunatale-aam8.2).
+	const THEME_OPTIONS: { value: ThemePref; label: MessageKey; icon: string }[] = [
+		{ value: 'system', label: 'settings.themeSystem', icon: '🖥️' },
+		{ value: 'light', label: 'settings.themeLight', icon: '☀️' },
+		{ value: 'dark', label: 'settings.themeDark', icon: '🌙' }
 	];
 
 	// Media button log — the on-device trace is read HERE, on the phone, after
@@ -64,7 +66,7 @@
 					onclick={() => themeStore.set(option.value)}
 				>
 					<span aria-hidden="true">{option.icon}</span>
-					{option.label}
+					{t(option.label)}
 				</button>
 			{/each}
 		</div>
