@@ -20,6 +20,7 @@ from app.plugins.anki_sync.sync import (
     run_full_sync,
 )
 from app.srs.database import SRSDatabase
+from tests._helpers.ui_cards import ui_cards_already_released
 
 # The complete phase list run_full_sync must execute on every non-dry sync.
 # Pinned here so dropping any one phase from one entry point (the b0a4b8a
@@ -528,6 +529,7 @@ class TestMainDelegatesToRunFullSync:
 
         anki_conn = _make_dual_collection_conn()
         tt_db = SRSDatabase(":memory:")
+        ui_cards_already_released(tt_db, "sl")  # a Slovene sync would add its UI cards (tunatale-ka0f)
         # An unlinked collocation, so sync_create_new mints it and asks for media.
         tt_db.add_collocation(
             SyntacticUnit(text="voda", translation="water", word_count=1, difficulty=1, source="user"),
@@ -656,6 +658,7 @@ class TestMainCreateNew:
 
         anki_conn = _make_dual_collection_conn()
         tt_db = SRSDatabase(":memory:")
+        ui_cards_already_released(tt_db, "sl")  # a Slovene sync would add its UI cards (tunatale-ka0f)
         tt_db.add_collocation(
             SyntacticUnit(text="oprostiti", translation="to excuse", word_count=1, difficulty=1, source="user")
         )
@@ -1035,6 +1038,7 @@ class TestSyncSoakLog:
         anki_conn.commit()
 
         tt_db = SRSDatabase(":memory:")
+        ui_cards_already_released(tt_db, "sl")  # a Slovene sync would add its UI cards (tunatale-ka0f)
         tt_db.add_collocation(
             SyntacticUnit(text="oprostiti", translation="to excuse", word_count=1, difficulty=1, source="user"),
             language_code="sl",
