@@ -10,6 +10,7 @@ from httpx import ASGITransport, AsyncClient
 from app.main import app
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.database import SRSDatabase
+from tests._helpers.ui_cards import ui_cards_already_released
 
 
 @pytest.fixture(autouse=True)
@@ -144,6 +145,7 @@ class TestPeerSync:
 
         no_db = _seed(no_db_path)
         sl_db = _seed(sl_db_path)
+        ui_cards_already_released(no_db, "no")
 
         response = await _post_peer_sync(headers={"X-TT-Language": "no"})
         assert response.status_code == 200
@@ -542,6 +544,7 @@ class TestSyncMediaUsesTheSyncedLanguage:
         monkeypatch.setattr(settings, "anki_model_name", "Cloze")
         monkeypatch.setattr("app.cards.media.vocab_media._MEDIA_DIR", tmp_path / "media")
         TestPreStagesNextSyncsImages._seed_awaiting_production(app.state.srs_db, language_code="no")
+        ui_cards_already_released(SRSDatabase(str(tmp_path / "tt_no.db")), "no")
 
         asked: list[str | None] = []
 
@@ -761,6 +764,7 @@ class TestPreStagesCardAudio:
         monkeypatch.setattr(settings, "prestage_audio_limit", 5)
         monkeypatch.setattr("app.cards.media.vocab_media._MEDIA_DIR", tmp_path / "media")
         db = app.state.srs_db
+        ui_cards_already_released(SRSDatabase(str(tmp_path / "tt_no.db")), "no")
         coll_id = self._seed_seen_without_audio(db)
         before = background_work(app).snapshot()["completed"].get("prestage_audio", 0)
         calls: list[tuple] = []

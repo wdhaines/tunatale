@@ -5864,6 +5864,17 @@
       "TranscriptDialogueLine": {
         "description": "One element of LessonTranscriptResponse.dialogue_lines.",
         "properties": {
+          "character": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character"
+          },
           "role": {
             "title": "Role",
             "type": "string"

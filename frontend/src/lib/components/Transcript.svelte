@@ -167,12 +167,17 @@
 	// raw voice id like "female-1" / "male-1". Narration is the narrator's, not
 	// a speaker's, so it takes no letter: A is always the first CHARACTER (the
 	// user read "A" as the narrator when narration opened a lesson, 2026-09-30).
+	//
+	// A line whose lesson names its character (Wolff's dialogues, from the
+	// lesson's story) shows the name instead, as the Role tab does, at the head
+	// of each turn (tunatale-h0q3.97). Its speaker is the CHARACTER, not the
+	// voice: one voice plays two characters (Kore is Loling and Lito on day 4).
 	const NARRATION = 'narration';
 	const speakerLetters = $derived.by(() => {
 		const map: Record<string, string> = {};
 		let count = 0;
 		for (const line of transcript.dialogue_lines) {
-			if (line.role !== NARRATION && !(line.role in map)) {
+			if (line.role !== NARRATION && !line.character && !(line.role in map)) {
 				map[line.role] = SPEAKER_LETTERS[count % SPEAKER_LETTERS.length];
 				count += 1;
 			}
@@ -180,12 +185,30 @@
 		return map;
 	});
 
-	// The speaker's position among distinct roles, derived from its letter —
-	// used to pick a distinct accent class per speaker. `role` is always a key
-	// of speakerLetters (built from the same dialogue_lines), so the lookup
-	// never misses.
-	function speakerIndex(role: string): number {
-		return SPEAKER_LETTERS.indexOf(speakerLetters[role]);
+	type Speaker = { role: string; character?: string | null };
+	const speakerKey = (line: Speaker) => (line.character ? `character:${line.character}` : `role:${line.role}`);
+
+	// Each speaker's position in order of first appearance, narration left out —
+	// picks a distinct accent class per speaker. Every non-narration line's key
+	// is in it (built from the same dialogue_lines), so the lookup never misses.
+	const speakerOrder = $derived.by(() => {
+		const order: Record<string, number> = {};
+		let count = 0;
+		for (const line of transcript.dialogue_lines) {
+			const key = speakerKey(line);
+			if (line.role !== NARRATION && !(key in order)) order[key] = count++;
+		}
+		return order;
+	});
+
+	function speakerIndex(line: Speaker): number {
+		return speakerOrder[speakerKey(line)];
+	}
+
+	// A named line opens a turn when the line before it in its scene is someone
+	// else's; a scene's first line always names its speaker, under the heading.
+	function startsTurn(lines: Speaker[], i: number): boolean {
+		return i === 0 || lines[i - 1].character !== lines[i].character;
 	}
 
 	function resetSelection() {
@@ -588,7 +611,7 @@
 				{#if scene.title}
 					<h4 class="scene-header">{scene.title}</h4>
 				{/if}
-				{#each scene.lines as line (line.transcriptIndex)}
+				{#each scene.lines as line, lineInScene (line.transcriptIndex)}
 					{@const lineIndex = line.transcriptIndex}
 					{@const segments = groupIntoSegments(line.words)}
 					{@const lineSentence = transcript.dialogue_lines[lineIndex]?.sentence ?? ''}
@@ -596,6 +619,7 @@
 					{@const isActiveTranslated = isActiveLine && (currentCue?.section_type === 'translated' || currentCue?.section_type === 'slow_translated')}
 					{@const seekCue = controller?.findPlayableCue({ kind: 'line', target_index: lineIndex }) ?? null}
 					<div class="dialogue-line" class:active-line={isActiveLine}>
+						{#if !line.character}
 						<span class="dialogue-role">
 							{#if line.role === NARRATION}
 								<span
@@ -605,12 +629,18 @@
 								>{t('transcript.narratorChip')}</span>
 							{:else}
 								<span
-									class="dialogue-role-chip speaker-{speakerIndex(line.role) % 4}"
+									class="dialogue-role-chip speaker-{speakerIndex(line) % 4}"
 									title={line.role}
 								>{speakerLetters[line.role]}</span>
 							{/if}
 						</span>
+						{/if}
 						<div class="dialogue-line-body">
+							{#if line.character && startsTurn(scene.lines, lineInScene)}
+								<span class="dialogue-speaker-name speaker-{speakerIndex(line) % 4}"
+									>{line.character}</span
+								>
+							{/if}
 							<!-- svelte-ignore a11y_no_static_element_interactions -->
 							<span
 								class="dialogue-words"
@@ -1053,6 +1083,27 @@
 	}
 	.dialogue-role-chip.speaker-3 {
 		background: color-mix(in srgb, var(--color-secondary) 18%, transparent);
+		color: var(--color-secondary);
+	}
+	/* A named character heads its turn, above the words (tunatale-h0q3.97): on
+	   a phone a name beside every line would take a quarter of its width, where
+	   the letter chip took 1.4rem. Same accent as the chips, as text. */
+	.dialogue-speaker-name {
+		display: block;
+		font-size: 0.75rem;
+		font-weight: 700;
+		line-height: 1.3;
+	}
+	.dialogue-speaker-name.speaker-0 {
+		color: var(--color-primary);
+	}
+	.dialogue-speaker-name.speaker-1 {
+		color: var(--color-brand);
+	}
+	.dialogue-speaker-name.speaker-2 {
+		color: var(--color-accent);
+	}
+	.dialogue-speaker-name.speaker-3 {
 		color: var(--color-secondary);
 	}
 	/* The narrator is not a speaker: an outline in the muted text colour, so it

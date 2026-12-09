@@ -25,6 +25,7 @@ from app.models.lesson import (
     lesson_story,
     story_gloss_words,
     story_lemmas,
+    story_line_characters,
     story_parts,
 )
 from app.models.srs_item import Direction, DirectionState, SRSItem, SRSState
@@ -144,6 +145,9 @@ class DialogueLine:
     role: str
     words: list[WordToken] = field(default_factory=list)
     sentence: str = ""  # full sentence text reconstructed from surfaces
+    # The character saying it, from the lesson's story (tunatale-h0q3.97); None
+    # when the story names none, or when it no longer matches the lesson's lines.
+    character: str | None = None
 
 
 @dataclass
@@ -674,10 +678,18 @@ def extract_transcript(
         # real answer here (no covering cloze), hence the _UNSET sentinel.
         base_cloze_cache: dict[int, tuple | None] = {}
 
-        for phrase in natural_speed.phrases:
-            if phrase.language_code != lesson.language_code:
-                continue  # skip narrator/English lines
+        l2_phrases = [p for p in natural_speed.phrases if p.language_code == lesson.language_code]
+        # Who says each line. The story is the source the section was built from;
+        # one that no longer matches the lines line by line names no one, so a
+        # story edited after the build can never put a name on the wrong line.
+        story_lines = story_line_characters(story)
+        characters: list[str | None] = (
+            [c for _, c in story_lines]
+            if [t for t, _ in story_lines] == [p.text for p in l2_phrases]
+            else [None] * len(l2_phrases)
+        )
 
+        for phrase, character in zip(l2_phrases, characters, strict=True):
             surfaces = tokenize(phrase.text)
             lemmas = lemmatize_surfaces_in_context(
                 surfaces, phrase.text, lemmatizer, lesson.language_code, db, model_version
@@ -1005,6 +1017,7 @@ def extract_transcript(
             dialogue_lines.append(
                 DialogueLine(
                     role=phrase.role,
+                    character=character,
                     words=words,
                     sentence=" ".join(f"{w.prefix_punct}{w.surface}{w.suffix_punct}" for w in words),
                 )

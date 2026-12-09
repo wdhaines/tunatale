@@ -74,6 +74,12 @@ LISTENER_ADAPTER = "tgl"
 # of #510, F3); calibrating them is tunatale-h0q3.87.
 STRESS_VOICES = frozenset({"Kore"})
 CONSONANT_ADAPTER = "ceb"
+# The words a voice says with sh, which Cebuano does not have (tunatale-h0q3.100).
+# The owner's day-6 marks, 2026-12-09: 10 of 11 wrong lines were siya said
+# "shiya" or "sha", the Tagalog sound. Wolff writes siyá, and Wiktionary gives
+# standard Cebuano [ˈs̪ja] with no sh. A blind A/B of hints left 2 of 6 takes
+# "sh" even on Wolff's stress, so the take is measured rather than trusted.
+HUSH_WORDS = frozenset({"siya"})
 
 
 def take_check_config() -> TakeCheckConfig:
@@ -92,4 +98,5 @@ def take_check_config() -> TakeCheckConfig:
         listener_language=LISTENER_ADAPTER,
         stress_voices=STRESS_VOICES,
         word_break=_WORD_BREAK,
+        hush_words=HUSH_WORDS,
     )

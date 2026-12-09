@@ -168,6 +168,25 @@ def story_hosts(story: dict) -> dict[str, str]:
     return _story_reading(story, "host")
 
 
+def story_line_characters(story: dict) -> list[tuple[str, str | None]]:
+    """Each dialogue line the Natural Speed section keeps, as (text, character), in order (tunatale-h0q3.97).
+
+    The section builder's own filter (``section_builder._build_translated_phrases``
+    without translations): a scene with a label, a line with a speaker and a text.
+    The character is ``None`` where the line names none (narration, a generated story).
+    """
+    lines: list[tuple[str, str | None]] = []
+    for scene in story.get("scenes") or []:
+        if not isinstance(scene, dict) or not scene.get("label"):
+            continue
+        for line in scene.get("lines", []):
+            if not isinstance(line, dict) or not line.get("speaker") or not line.get("text"):
+                continue
+            character = line.get("character")
+            lines.append((line["text"], (character.strip() or None) if isinstance(character, str) else None))
+    return lines
+
+
 #: The dialogue gloss kinds a name carries: a person, and any other name (a place, a title, a brand).
 NAME_KINDS = frozenset({"name", "person"})
 

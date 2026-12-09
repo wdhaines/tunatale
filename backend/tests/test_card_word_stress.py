@@ -390,6 +390,9 @@ class _Heard:
     def doubled(self, audio: bytes, text: str) -> list[Check]:
         return []  # no take here says a word twice
 
+    def hushed(self, audio: bytes, text: str) -> list[Check]:
+        return []  # no word here is one whose s a voice says as sh
+
 
 _STRESS_OK = Check("stress", True, 2.0, "heard ME stressed")
 _SOUND_OK = Check("sound", True, 4.0, "sounds like 'lamesa'")

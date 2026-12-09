@@ -22,6 +22,7 @@ from app.plugins.anki_sync import sync as sync_mod
 from app.plugins.anki_sync.migrate_number_clozes import grave_cloze_note
 from app.plugins.anki_sync.sync import run_full_sync
 from app.srs.database import SRSDatabase
+from tests._helpers.ui_cards import ui_cards_already_released
 from tests.test_anki_promote_production import (
     DECK_NAME,
     LANG,
@@ -80,6 +81,7 @@ class _Synced:
             " PRIMARY KEY (oid, type))"
         )
         self.db = SRSDatabase(":memory:")
+        ui_cards_already_released(self.db, LANG)
         # Enough plain words that one deletion stays far from the orphan threshold.
         self.plain = []
         for n, word in enumerate(("bil", "hus", "katt", "bok", "fisk", "sol")):

@@ -2400,6 +2400,99 @@ describe("Transcript", () => {
         expect(chips[1].classList.contains("narration")).toBe(false);
       });
     });
+
+    // A lesson whose story names its characters (Wolff's dialogues) shows the
+    // name, as the Role tab does, at the head of each turn; a letter is only the
+    // fallback for a lesson with no characters (tunatale-h0q3.97).
+    describe("named characters", () => {
+      const [femaleLine, maleLine] = transcriptTwoSpeakers.dialogue_lines;
+      const named: TranscriptData = {
+        ...transcriptTwoSpeakers,
+        dialogue_lines: [
+          { ...femaleLine, character: "Loling" },
+          { ...maleLine, character: "Dodong" },
+          { ...maleLine, character: "Dodong" },
+          // One voice plays two characters (Kore is Loling and Lito on day 4).
+          { ...femaleLine, character: "Lito" },
+        ],
+      };
+
+      it("head each turn with the character's name, never a letter", () => {
+        const { container } = render(Transcript, { props: defaultProps({ transcript: named }) });
+        const lines = [...container.querySelectorAll(".dialogue-line")];
+        const names = lines.map(
+          (l) => l.querySelector(".dialogue-speaker-name")?.textContent?.trim() ?? null,
+        );
+        expect(names).toEqual(["Loling", "Dodong", null, "Lito"]);
+        expect(container.querySelectorAll(".dialogue-role-chip").length).toBe(0);
+      });
+
+      it("give two characters on one voice their own colour", () => {
+        const { container } = render(Transcript, { props: defaultProps({ transcript: named }) });
+        const accent = (el: Element) => [...el.classList].find((c) => c.startsWith("speaker-"));
+        const [loling, dodong, lito] = [...container.querySelectorAll(".dialogue-speaker-name")];
+        expect(accent(loling)).toBeDefined();
+        expect(accent(loling)).not.toBe(accent(lito));
+        expect(accent(loling)).not.toBe(accent(dodong));
+      });
+
+      it("put the name above the line's words, in the line's body", () => {
+        const { container } = render(Transcript, { props: defaultProps({ transcript: named }) });
+        const body = container.querySelector(".dialogue-line .dialogue-line-body") as HTMLElement;
+        expect(body.firstElementChild?.classList.contains("dialogue-speaker-name")).toBe(true);
+      });
+
+      it("name the speaker again under a new scene's heading", () => {
+        const phrase = (text: string, role: string, language_code = "sl") => ({
+          text,
+          role,
+          language_code,
+          voice_id: "v",
+        });
+        const lesson: LessonDetail = {
+          id: "l1",
+          day: 1,
+          title: "test",
+          language_code: "sl",
+          key_phrases: [],
+          sections: [
+            {
+              type: "natural_speed",
+              phrases: [
+                phrase("Natural Speed", "narrator", "en"),
+                phrase("At the door", "narrator", "en"),
+                phrase("zdravo", "female-1"),
+                phrase("Inside", "narrator", "en"),
+                phrase("prosim", "female-1"),
+              ],
+            },
+          ],
+        };
+        const transcript: TranscriptData = {
+          ...transcriptTwoSpeakers,
+          dialogue_lines: [
+            { ...femaleLine, character: "Loling" },
+            { ...maleLine, role: "female-1", character: "Loling" },
+          ],
+        };
+        const { container } = render(Transcript, { props: defaultProps({ transcript, lesson }) });
+        expect(container.querySelectorAll(".scene-header").length).toBe(2);
+        const names = [...container.querySelectorAll(".dialogue-speaker-name")].map((n) =>
+          n.textContent?.trim(),
+        );
+        expect(names).toEqual(["Loling", "Loling"]);
+      });
+
+      it("leave a line with no character its letter", () => {
+        const mixed: TranscriptData = {
+          ...transcriptTwoSpeakers,
+          dialogue_lines: [{ ...femaleLine, character: "Loling" }, maleLine],
+        };
+        const { container } = render(Transcript, { props: defaultProps({ transcript: mixed }) });
+        const chips = [...container.querySelectorAll(".dialogue-role-chip")];
+        expect(chips.map((c) => c.textContent?.trim())).toEqual(["A"]);
+      });
+    });
   });
 
   // ─── Synced subtitle tests (Phase 3) ────────────────────────────────

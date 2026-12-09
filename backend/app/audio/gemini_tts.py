@@ -800,7 +800,8 @@ class GeminiTTSService:
 
         Gemini is nondeterministic, so a take that says a ``t`` as ``p`` is
         fixed by drawing again, up to ``TAKE_CHECK_REROLLS`` times. Every take
-        is asked whether it said a word twice (tunatale-gma0). A take of
+        is asked whether it said a word twice (tunatale-gma0), and whether it
+        said a listed word's s as sh (tunatale-h0q3.100). A take of
         one *word* is also heard for its sounds, and for its stress when the
         voice was told it (*stress*, "la-ME-sa") and the check was measured on
         *voice* (``TakeChecker.hears_stress_on``). Every re-draw is logged with
@@ -820,6 +821,7 @@ class GeminiTTSService:
             margin = await _off_loop(checker.margin, take, text)
             heard = await _off_loop(checker.listen, take, word, heard_stress) if word is not None else []
             heard += await _off_loop(checker.doubled, take, text)
+            heard += await _off_loop(checker.hushed, take, text)
             return _Verdict(take, margin, checker.passes(margin), heard)
 
         verdict = best = await judge(audio)

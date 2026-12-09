@@ -23,7 +23,14 @@ import time
 import numpy as np
 import pytest
 
-from app.audio.take_check import TakeChecker, ctc_log_likelihood, doubled_word_margin, swap_margin
+from app.audio.take_check import (
+    HUSH_CUT_HZ,
+    TakeChecker,
+    ctc_log_likelihood,
+    doubled_word_margin,
+    sibilant_runs,
+    swap_margin,
+)
 from app.languages import TakeCheckConfig
 
 _VOCAB = {"<b>": 0, "t": 1, "p": 2, "b": 3, "a": 4, "|": 5}
@@ -582,3 +589,183 @@ def test_concurrent_first_takes_load_the_model_once():
 
     assert loads == ["test-model"]
     assert model.calls == 4
+
+
+# --- an s said as sh: siya heard as "shiya" (tunatale-h0q3.100) --------------
+#
+# The owner's day-6 marks, 2026-12-09: 10 of 11 wrong lines were siya said
+# "shiya" or "sha", the Tagalog sound. The audio here is made, not recorded:
+# band-limited hiss stands in for the fricative, a harmonic tone for a vowel, so
+# the tests hold no course audio and pin the measure, not a take.
+
+_RATE = 16_000
+_S_BAND = (5500.0, 7800.0)  # where an s's hiss sits
+_SH_BAND = (2500.0, 4200.0)  # where a sh's sits, lower
+_SIYA_VOCAB = {"<b>": 0, "s": 1, "a": 2, "i": 3, "y": 4, "|": 5}
+
+
+def _hiss(seconds: float, band: tuple[float, float], seed: int = 1) -> np.ndarray:
+    n = int(seconds * _RATE)
+    spectrum = np.fft.rfft(np.random.default_rng(seed).standard_normal(n))
+    freqs = np.fft.rfftfreq(n, 1 / _RATE)
+    spectrum[(freqs < band[0]) | (freqs > band[1])] = 0
+    out = np.fft.irfft(spectrum, n)
+    return (0.3 * out / np.abs(out).max()).astype(np.float32)
+
+
+def _vowel(seconds: float) -> np.ndarray:
+    t = np.arange(int(seconds * _RATE)) / _RATE
+    tone = sum(np.sin(2 * np.pi * k * 150 * t) / k for k in range(1, 6))
+    return (0.5 * tone / np.abs(tone).max()).astype(np.float32)
+
+
+def _quiet(seconds: float) -> np.ndarray:
+    return np.zeros(int(seconds * _RATE), dtype=np.float32)
+
+
+def _sa_siya(first_s: np.ndarray, siya_s: np.ndarray) -> np.ndarray:
+    """One second of "sa siya": sa's s at 0.10-0.16 s, siya's at 0.40-0.46 s, vowels after each."""
+    return np.concatenate([_quiet(0.10), first_s, _vowel(0.10), _quiet(0.14), siya_s, _vowel(0.14), _quiet(0.40)])
+
+
+def _sa_siya_emissions() -> np.ndarray:
+    """50 frames of 20 ms that spell s-a-|-s-i-y-a, siya's s on frames 20-22 (0.40-0.46 s)."""
+    frames = [{"<b>": 0.9}] * 50
+    for at, symbol in [(5, "s"), (6, "s"), (7, "s"), (8, "a"), (9, "a"), (10, "a"), (13, "|"), (14, "|")]:
+        frames[at] = {symbol: 0.9}
+    for at, symbol in [(20, "s"), (21, "s"), (22, "s"), (23, "i"), (24, "i"), (25, "y"), (26, "a"), (27, "a")]:
+        frames[at] = {symbol: 0.9}
+    out = np.full((len(frames), len(_SIYA_VOCAB)), 1e-3)
+    for t, frame in enumerate(frames):
+        for symbol, p in frame.items():
+            out[t, _SIYA_VOCAB[symbol]] = p
+    return np.log(out / out.sum(axis=1, keepdims=True))
+
+
+class _SiyaModel(_Model):
+    vocab = _SIYA_VOCAB
+
+
+def _hush_config(model: _Model, loads: list[str] | None = None, words: frozenset[str] = frozenset({"siya"})):
+    def factory(model_id: str) -> _Model:
+        if loads is not None:
+            loads.append(model_id)
+        return model
+
+    return TakeCheckConfig(
+        model_id="test-model",
+        model_language="test",
+        model_factory=factory,
+        swaps={"t": "pb"},
+        normalize=lambda text: text.lower().strip(".").replace(" ", "|"),
+        word_break="|",
+        hush_words=words,
+    )
+
+
+def _hush_checker(samples: np.ndarray, model: _Model | None = None, loads: list[str] | None = None, **kw):
+    model = model if model is not None else _SiyaModel(_sa_siya_emissions())
+    return TakeChecker(_hush_config(model, loads, **kw), decode=lambda audio: samples)
+
+
+def test_a_hiss_is_a_sibilant_run_and_its_band_says_s_or_sh():
+    runs = sibilant_runs(_sa_siya(_hiss(0.06, _S_BAND), _hiss(0.06, _SH_BAND, seed=2)))
+
+    assert [round(start, 2) for start, _end, _hz in runs] == pytest.approx([0.10, 0.40], abs=0.03)
+    (_, _, s_hz), (_, _, sh_hz) = runs
+    assert s_hz > HUSH_CUT_HZ > sh_hz
+
+
+def test_a_take_shorter_than_one_window_has_no_sibilant():
+    """A take can come back nearly empty; 20 ms is the shortest stretch the measure reads."""
+    assert sibilant_runs(_hiss(0.01, _SH_BAND)) == []
+
+
+def test_a_hiss_shorter_than_three_frames_is_not_a_sibilant():
+    """Bursts of 10-20 ms (a stop's release, breath) measured low on the owner's takes; a fricative runs longer."""
+    assert sibilant_runs(np.concatenate([_vowel(0.2), _hiss(0.02, _SH_BAND), _vowel(0.2)])) == []
+
+
+def test_siya_said_with_sh_fails_the_hushed_check():
+    checker = _hush_checker(_sa_siya(_hiss(0.06, _S_BAND), _hiss(0.06, _SH_BAND, seed=2)))
+
+    [check] = checker.hushed(b"audio", "sa siya.")
+
+    assert check.name == "hushed"
+    assert not check.passed
+    assert check.margin < 0
+    assert check.reason.startswith("said 'siya' with sh")
+
+
+def test_the_check_hears_siyas_own_s_not_the_first_hiss_in_the_line():
+    """sa's s is hushed here and siya's is plain: the model places the word, so the take passes.
+    A rule that judged the first hiss in the take would fail it."""
+    checker = _hush_checker(_sa_siya(_hiss(0.06, _SH_BAND), _hiss(0.06, _S_BAND, seed=2)))
+
+    [check] = checker.hushed(b"audio", "sa siya.")
+
+    assert check.passed and check.margin > 0
+    assert check.reason.startswith("said 'siya' with s")
+
+
+def test_a_line_without_a_listed_word_asks_nothing_and_loads_nothing():
+    loads: list[str] = []
+    checker = _hush_checker(_sa_siya(_hiss(0.06, _SH_BAND), _hiss(0.06, _SH_BAND)), loads=loads)
+
+    assert checker.hushed(b"audio", "sa sa.") == []
+    assert loads == []
+
+
+def test_a_language_that_lists_no_words_or_writes_no_word_break_asks_nothing():
+    loads: list[str] = []
+    samples = _sa_siya(_quiet(0.06), _hiss(0.06, _SH_BAND))
+    no_words = _hush_checker(samples, loads=loads, words=frozenset())
+    no_break = TakeChecker(
+        dataclasses.replace(_hush_config(_SiyaModel(_sa_siya_emissions()), loads), word_break=None),
+        decode=lambda audio: samples,
+    )
+
+    assert no_words.hushed(b"audio", "sa siya.") == []
+    assert no_break.hushed(b"audio", "sa siya.") == []
+    assert loads == []
+
+
+def test_no_hiss_where_the_model_puts_siyas_s_asks_nothing():
+    """Silence there is some other fault (a dropped sound); this check has nothing to measure."""
+    checker = _hush_checker(_sa_siya(_hiss(0.06, _SH_BAND), _quiet(0.06)))
+
+    assert checker.hushed(b"audio", "sa siya.") == []
+
+
+def test_a_text_the_model_cannot_spell_or_place_asks_no_hushed_question():
+    checker = _hush_checker(_sa_siya(_hiss(0.06, _S_BAND), _hiss(0.06, _SH_BAND)))
+    too_few_frames = _hush_checker(np.zeros(_RATE, dtype=np.float32), model=_SiyaModel(_sa_siya_emissions()[:3]))
+
+    assert checker.hushed(b"audio", "ta siya.") == []  # t is not a letter this model writes
+    assert too_few_frames.hushed(b"audio", "sa siya.") == []  # seven letters cannot fit three frames
+
+
+def test_an_unloadable_model_asks_no_hushed_question():
+    def broken(model_id: str):
+        raise OSError("no such model")
+
+    samples = _sa_siya(_hiss(0.06, _S_BAND), _hiss(0.06, _SH_BAND))
+    config = dataclasses.replace(_hush_config(_SiyaModel(_sa_siya_emissions())), model_factory=broken)
+
+    assert TakeChecker(config, decode=lambda audio: samples).hushed(b"audio", "sa siya.") == []
+
+
+def test_the_hushed_and_doubled_checks_of_one_take_share_one_model_pass():
+    model = _SiyaModel(_sa_siya_emissions())
+    checker = _hush_checker(_sa_siya(_hiss(0.06, _S_BAND), _hiss(0.06, _SH_BAND)), model=model)
+
+    checker.doubled(b"audio", "sa siya.")
+    checker.hushed(b"audio", "sa siya.")
+
+    assert model.calls == 1
+
+
+def test_cebuano_listens_for_siya_said_with_sh():
+    from app.plugins.languages.ceb.take_check import take_check_config
+
+    assert take_check_config().hush_words == frozenset({"siya"})

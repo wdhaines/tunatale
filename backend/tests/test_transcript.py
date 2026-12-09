@@ -3101,3 +3101,85 @@ class TestLessonGloss:
         lesson.generation_metadata = {"token_glosses": {"gang": "time"}}
         word = extract_transcript(lesson, self.db, stub).dialogue_lines[0].words[1]
         assert word.gloss == "time"
+
+
+class TestDialogueLineCharacter:
+    """Each dialogue line names its character when the lesson's story does (tunatale-h0q3.97).
+
+    The lesson is built by the real Natural Speed builder from the same story the
+    transcript reads, as a course lesson is, so the test reads the alignment the
+    app relies on rather than a hand-made one.
+    """
+
+    VOICES = {"male-1": "m1", "female-1": "f1", "narration": "n"}
+
+    def setup_method(self):
+        self.db = SRSDatabase(":memory:")
+        self.lemmatizer = LowercaseLemmatizer()
+
+    def _lesson(self, scenes: list[dict], *, story: dict | None = None) -> Lesson:
+        from app.generation.section_builder import build_natural_speed_section
+
+        lesson = Lesson(title="Named", language_code="no")
+        lesson.sections = [build_natural_speed_section(scenes, self.VOICES, "narrator", "no")]
+        lesson.generation_metadata = {"story": {"scenes": scenes} if story is None else story}
+        return lesson
+
+    def _characters(self, lesson: Lesson) -> list[str | None]:
+        return [line.character for line in extract_transcript(lesson, self.db, self.lemmatizer).dialogue_lines]
+
+    def test_each_line_names_its_character_and_one_voice_plays_two(self):
+        scenes = [
+            {
+                "label": "At the door.",
+                "lines": [
+                    {"speaker": "female-1", "character": "Loling", "text": "Hei.", "translation": "Hi."},
+                    {"speaker": "male-1", "character": "Dodong", "text": "Takk.", "translation": "Thanks."},
+                ],
+            },
+            {
+                "label": "A boy.",
+                "lines": [{"speaker": "female-1", "character": "Lito", "text": "Nei!", "translation": "No!"}],
+            },
+        ]
+        assert self._characters(self._lesson(scenes)) == ["Loling", "Dodong", "Lito"]
+
+    def test_lines_the_section_skips_do_not_shift_the_names(self):
+        scenes = [
+            {"lines": [{"speaker": "male-1", "character": "Ghost", "text": "Bø.", "translation": "Boo."}]},
+            {
+                "label": "Inside.",
+                "lines": [
+                    {"speaker": "male-1", "character": "Nobody", "text": "", "translation": "-"},
+                    {"speaker": "narration", "text": "De går inn."},
+                    {"speaker": "female-1", "character": "Loling", "text": "Hei.", "translation": "Hi."},
+                ],
+            },
+        ]
+        assert self._characters(self._lesson(scenes)) == [None, "Loling"]
+
+    def test_a_story_without_characters_names_no_one(self):
+        scenes = [{"label": "Day.", "lines": [{"speaker": "male-1", "text": "Hei.", "translation": "Hi."}]}]
+        assert self._characters(self._lesson(scenes)) == [None]
+
+    def test_a_story_that_disagrees_with_the_audio_names_no_one(self):
+        """A story edited after the build is never trusted to say who speaks."""
+        scenes = [
+            {
+                "label": "Door.",
+                "lines": [
+                    {"speaker": "female-1", "character": "Loling", "text": "Hei.", "translation": "Hi."},
+                    {"speaker": "male-1", "character": "Dodong", "text": "Takk.", "translation": "Thanks."},
+                ],
+            }
+        ]
+        edited = [{**scenes[0], "lines": [scenes[0]["lines"][1], scenes[0]["lines"][0]]}]
+        assert self._characters(self._lesson(scenes, story={"scenes": edited})) == [None, None]
+
+    def test_a_lesson_with_no_story_names_no_one(self):
+        assert [
+            line.character
+            for line in extract_transcript(
+                _make_lesson([("female-1", "Hei.")], lang="no"), self.db, self.lemmatizer
+            ).dialogue_lines
+        ] == [None]

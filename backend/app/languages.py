@@ -99,6 +99,11 @@ class TakeCheckConfig:
     # a take said one word twice (``TakeChecker.doubled``, tunatale-gma0), on the
     # same model pass as the consonant check; ``None`` asks no such question.
     word_break: str | None = None
+    # Words whose s a voice may say as sh, a sound the language does not have
+    # (Cebuano: siya heard "shiya"/"sha", tunatale-h0q3.100). The consonant
+    # model places each one in a take and its s's hiss is measured
+    # (``TakeChecker.hushed``); it needs ``word_break``. Empty asks nothing.
+    hush_words: frozenset[str] = frozenset()
 
 
 class LexiconOutcome(enum.StrEnum):
