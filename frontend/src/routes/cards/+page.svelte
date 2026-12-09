@@ -8,12 +8,21 @@
 	import SoundsWrongSheet from '#lib/components/SoundsWrongSheet.svelte';
 	import ClozeSentenceModal from '#lib/components/ClozeSentenceModal.svelte';
 	import { confirmDialog } from '#lib/components/ConfirmDialog.svelte';
-	import { t, getLocale } from '#lib/i18n/i18n.svelte.js';
+	import { t, getLocale, type MessageKey } from '#lib/i18n/i18n.svelte.js';
 
 	const PAGE_SIZE = 50;
 
 	let search = $state('');
 	let stateFilter = $state<'' | SRSItemDetail['state']>('');
+	// A row names its state as the filter above it does, in the language's words once they switch (aam8.2).
+	const STATE_LABEL: Record<SRSItemDetail['state'], MessageKey> = {
+		new: 'cards.stateNew',
+		learning: 'cards.stateLearning',
+		review: 'cards.stateReview',
+		relearning: 'cards.stateRelearning',
+		suspended: 'cards.stateSuspended',
+		known: 'cards.stateKnown'
+	};
 	let sort = $state<NonNullable<SRSListParams['sort']>>('text');
 	let order = $state<'asc' | 'desc'>('asc');
 	let page = $state(0);
@@ -330,7 +339,7 @@
 						<span class="col-img"></span>
 						<input class="col-text" bind:value={editText} />
 						<input class="col-trans" bind:value={editTranslation} />
-						<span class="col-state">{item.state}</span>
+						<span class="col-state">{t(STATE_LABEL[item.state])}</span>
 						<span class="col-due">{formatDue(item.due_at, item.state)}</span>
 						<span class="col-reps">{item.reps}</span>
 						<span class="col-actions">
@@ -354,7 +363,7 @@
 						</span>
 						<span class="col-text">{stripSoundTags(item.text)}</span>
 						<span class="col-trans">{stripSoundTags(item.translation)}</span>
-						<span class="col-state state-{item.state}">{item.state}</span>
+						<span class="col-state state-{item.state}">{t(STATE_LABEL[item.state])}</span>
 						<span class="col-due">{formatDue(item.due_at, item.state)}</span>
 						<span class="col-reps">{item.reps}</span>
 						<span class="col-actions actions-menu">

@@ -12,6 +12,12 @@
 # so its english column is the deck's own gloss (oppslag 'notice' is the card that gates "Reference").
 # Order: by corpus frequency (wordfreq nb), then in days of 3 with no two neighbours of one category in a
 # day's serve order, adds before moves, and synlig/uskarp (the caption modes) on different days.
+# Second pass (tunatale-aam8.2, 2026-12-09): the catalog grew to 421 labels. On a fresh copy of the live DB,
+# 231 switched; the other 190 wait on 81 words beyond these 26. The 44 rows after kursplan are the ones the
+# phone shows: 31 adds, 13 moves (whose english is the deck's gloss: angre 'regret' gates Undo, opptak
+# 'admission, recording' gates take). Same order rule, after the first 26, and ovenfor/nedenfor,
+# oversettelse/oversetting and synkronisere/synkronisering on different days. Tools and measurement:
+# .beads-tasks/briefs/design-aam8.2-nb-ui-catalog-2026-12-tools (measure_cards.py, order_cards.py).
 text	disambig_key	english	category	planned
 steg	noun	step	noun	new
 læring	noun	learning	noun	queued
@@ -39,3 +45,47 @@ tilbakestille	verb	reset	verb	new
 uskarp	adjective	blurred	adj	new
 håndfri	adjective	hands-free	adj	new
 kursplan	noun	curriculum	noun	new
+minst	adverb	at least	adv	new
+økt	noun	session	noun	new
+utseende	noun	appearance	noun	queued
+nåværende	adjective	current	adj	queued
+forteller	noun	narrator	noun	new
+verktøy	noun	tool	noun	queued
+ovenfor	preposition	above	prep	queued
+grå	adjective	grey	adj	queued
+utvide	verb	expand	verb	queued
+opptak	noun	admission, recording	noun	queued
+app	noun	app	noun	new
+øve	verb	practise	verb	new
+oversettelse	noun	translation	noun	new
+oppdatere	verb	update	verb	queued
+nedenfor	preposition	below	prep	queued
+angre	verb	regret	verb	queued
+luke	noun	blank, gap	noun	new
+gjenopprette	verb	restore	verb	new
+logge	verb	log (in/off)	verb	queued
+imens	adverb	meanwhile	adv	new
+historikk	noun	history	noun	new
+kopiere	verb	copy	verb	queued
+mislykkes	verb	fail	verb	new
+kafé	noun	café	noun	new
+introdusere	verb	introduce	verb	new
+strek	noun	line, stroke	noun	new
+importere	verb	import	verb	new
+tidsrom	noun	period of time	noun	new
+brukbar	adjective	usable	adj	new
+replikk	noun	line (in a dialogue)	noun	new
+aktivere	verb	activate, unsuspend	verb	new
+nedlasting	noun	download	noun	new
+ordrett	adjective	literal, word for word	adj	new
+nettleser	noun	browser	noun	new
+tilkobling	noun	connection	noun	new
+valgfri	adjective	optional	adj	new
+trådløs	adjective	wireless	adj	queued
+oversetting	noun	translating	noun	new
+synkronisere	verb	sync, synchronize	verb	new
+kortstokk	noun	deck of cards	noun	new
+gjenbruke	verb	reuse	verb	new
+synkronisering	noun	sync, synchronization	noun	new
+idiomatisk	adjective	idiomatic	adj	new
+ledetekst	noun	prompt	noun	new

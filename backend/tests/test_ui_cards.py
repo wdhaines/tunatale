@@ -427,7 +427,29 @@ NO_ADDS = {
     "leksjon", "repetere", "repetisjon", "sletting", "steg", "teksting", "tilbakestille", "uskarp",
 }  # fmt: skip
 NO_MOVES = {"gjenta", "hastighet", "lytte", "læring", "mønster", "oppslag", "setning", "synlig", "øvelse"}
-NO_OPPOSITES = [{"synlig", "uskarp"}]  # the caption modes, Visible and Blurred
+# The second catalog pass (tunatale-aam8.2), measured 2026-12-09 on a copy of the live tunatale_no.db:
+# 231/421 labels switched; the other 190 wait on 81 words beyond the 26. These 31 have no card and these
+# 13 an Understand card never seen. Eleven more get none: they gate only labels the phone never shows
+# (titles, aria, the keyboard hint, which touch screens hide), the ?ui-preview banner, or the media-button
+# debug panel: etikett fane forhåndsvisning hodetelefon mellomrom oppføring oversette rekkefølge stikkord
+# tømme videre.
+NO_ADDS_2 = {
+    "aktivere", "app", "brukbar", "forteller", "gjenbruke", "gjenopprette", "historikk", "idiomatisk", "imens",
+    "importere", "introdusere", "kafé", "kortstokk", "ledetekst", "luke", "minst", "mislykkes", "nedlasting",
+    "nettleser", "ordrett", "oversettelse", "oversetting", "replikk", "strek", "synkronisere", "synkronisering",
+    "tidsrom", "tilkobling", "valgfri", "økt", "øve",
+}  # fmt: skip
+NO_MOVES_2 = {
+    "angre", "grå", "kopiere", "logge", "nedenfor", "nåværende", "oppdatere", "opptak", "ovenfor", "trådløs",
+    "utseende", "utvide", "verktøy",
+}  # fmt: skip
+NO_OPPOSITES = [
+    {"synlig", "uskarp"},  # the caption modes, Visible and Blurred
+    {"ovenfor", "nedenfor"},
+    {"aktivere", "deaktivere"},
+    {"oversettelse", "oversetting"},  # near twins: 'translation' and 'translating'
+    {"synkronisere", "synkronisering"},
+]
 
 
 def _no_cards() -> list[UiCard]:
@@ -435,12 +457,30 @@ def _no_cards() -> list[UiCard]:
 
 
 class TestNorwegianList:
-    def test_the_plan_is_the_26_measured_words(self):
+    def test_the_plan_is_the_26_measured_words_then_the_second_passes_44(self):
+        """The second pass's rows follow the first's, so the release order of the 26 is unchanged."""
         cards = _no_cards()
-        assert {c.text for c in cards if c.planned == "new"} == NO_ADDS
-        assert {c.text for c in cards if c.planned == "queued"} == NO_MOVES
-        assert len(cards) == 26
+        assert {c.text for c in cards[:26] if c.planned == "new"} == NO_ADDS
+        assert {c.text for c in cards[:26] if c.planned == "queued"} == NO_MOVES
+        assert {c.text for c in cards[26:] if c.planned == "new"} == NO_ADDS_2
+        assert {c.text for c in cards[26:] if c.planned == "queued"} == NO_MOVES_2
+        assert len(cards) == 70
         assert len({c.key for c in cards}) == len(cards)
+
+    def test_every_word_gates_a_label_the_phone_shows(self):
+        """A card cannot make an unseen label switch (findings-xqqz3 § Seen on the phone)."""
+        catalog = json.loads(get_ui_catalog_path(NO).read_text(encoding="utf-8"))
+        unseen = {
+            "lessonPlayer.handsFree.title", "drillCard.keyHint", "uiPreview.banner", "lessonPlayer.role.title",
+            "lessonPlayer.role.englishTitle", "review.openInCardsTitle", "transcript.translateWithAi",
+            "settings.mediaTraceHeading", "settings.mediaTraceCount", "settings.mediaTraceCopy",
+            "settings.mediaTraceClear", "settings.mediaTraceTurnOff",
+        }  # fmt: skip
+        seen_gates = {
+            gate for key, entry in catalog["messages"].items() if key not in unseen for gate in label_gates(entry)
+        }
+        for card in _no_cards():
+            assert CardKey(card.text.casefold()) in seen_gates, card
 
     def test_every_row_is_keyed_by_a_part_of_speech_the_deck_uses(self):
         """The deck keys plain words by Word class (nå|adverb). An add keyed '' would mint a card the
