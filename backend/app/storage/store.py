@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
+from app.audio.model_pin import LEGACY_GEMINI_MODEL, stored_lesson_uses_gemini
 from app.audio.paths import resolve_audio_path
 from app.models.curriculum import Curriculum
 from app.models.lesson import Lesson
@@ -106,6 +107,7 @@ class ContentStore:
         )
         self._migrate_audio_files(conn)
         self._normalize_audio_paths(conn)
+        self._pin_legacy_gemini_models(conn)
         conn.commit()
 
     def _migrate_audio_files(self, conn: sqlite3.Connection) -> None:
@@ -210,6 +212,32 @@ class ContentStore:
             conn.execute(
                 "UPDATE audio_files SET file_path = ? WHERE id = ?",
                 (Path(row["file_path"]).name, row["id"]),
+            )
+
+    def _pin_legacy_gemini_models(self, conn: sqlite3.Connection) -> None:
+        """Pin every lesson stored before ``Lesson.gemini_model`` existed (tunatale-tegj.4).
+
+        Those lessons were all rendered on :data:`LEGACY_GEMINI_MODEL`, and the
+        owner's rule is one model per lesson, so a lesson with a Gemini voice is
+        pinned to it; one without gets an explicit null. Self-healing on open,
+        like ``_normalize_audio_paths`` and for its reason: a database restored
+        from a backup taken before this change is pinned when it opens, wherever
+        that is. A row that already carries the key, null included, is a lesson
+        made after the pin existed and is never touched, so the common case is
+        a SELECT that matches nothing.
+
+        Only the one key is written: the body is never re-serialised through
+        ``Lesson``, which would drop anything it does not know.
+        """
+        rows = conn.execute(
+            "SELECT id, data_json FROM lessons WHERE json_type(data_json, '$.gemini_model') IS NULL"
+        ).fetchall()
+        for row in rows:
+            data = json.loads(row["data_json"])
+            data["gemini_model"] = LEGACY_GEMINI_MODEL if stored_lesson_uses_gemini(data) else None
+            conn.execute(
+                "UPDATE lessons SET data_json = ? WHERE id = ?",
+                (json.dumps(data, ensure_ascii=False), row["id"]),
             )
 
     @contextmanager

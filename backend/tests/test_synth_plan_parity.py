@@ -187,7 +187,7 @@ def _reported(lesson: Lesson) -> set[tuple]:
             stressed,
             spelling,
         )
-        for text, voice_id, rate, phonemes, speak_locale, enunciation, line, stressed, spelling in (
+        for text, voice_id, rate, phonemes, speak_locale, enunciation, line, stressed, spelling, _model in (
             *keys.phrase.values(),
             *keys.gemini_phrase.values(),
         )

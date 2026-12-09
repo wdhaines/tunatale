@@ -33,6 +33,7 @@ import time
 from collections.abc import Awaitable, Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +42,11 @@ import google.auth.transport.requests
 import google.oauth2.service_account
 import httpx
 
+from app.audio.model_pin import (
+    _PIN,
+    GEMINI_MODEL_RETIRES,
+    pinned_model_now,
+)
 from app.audio.ports import Enunciation, TTSExhausted
 from app.audio.speech_length import longest_pause as measure_longest_pause
 from app.audio.speech_length import speech_seconds as measure_speech_seconds
@@ -88,6 +94,16 @@ MAX_RETRIES = 6
 RATE_LIMIT_DELAY = 20.0
 
 _SYNTHESIS_URL = "https://texttospeech.googleapis.com/v1/text:synthesize"
+
+
+class TTSModelRetired(RuntimeError):
+    """A lesson's clip is not cached, and the model it is pinned to no longer answers.
+
+    Raised before any request: the provider would answer 404, and a bare 404
+    names neither the lesson nor the way out.
+    """
+
+
 _AUDIO_ENCODING = "MP3"
 
 # Which wording of the IPA instruction is in the cache key (see ``_cache_path``).
@@ -627,6 +643,7 @@ class GeminiTTSService:
         longest_pause: Callable[[bytes], float] | None = None,
         rewrite_gaps: Callable[[bytes, int], bytes | None] | None = None,
         take_checker: Callable[[str], TakeChecker | None] | None = None,
+        today: Callable[[], date] | None = None,
     ) -> None:
         if model is None or min_delay is None:
             from app.config import settings
@@ -675,6 +692,8 @@ class GeminiTTSService:
         # Locale -> the checker for the language served there, or None. A take
         # that fails it is drawn again (``_checked``); None checks nothing.
         self._take_checker = take_checker
+        # Injected like the clocks: the retirement check reads the calendar.
+        self._today = today if today is not None else date.today
 
     # ------------------------------------------------------------------
     # TTSService Protocol implementation
@@ -753,6 +772,8 @@ class GeminiTTSService:
                 shutil.copy2(cached, output_path)
                 logger.debug("Gemini TTS cache hit for %r", text[:40])
                 return
+
+        self._refuse_retired(text)
 
         # A line sent with an instruction: Enunciated, or told its reading. A
         # line whose reading has a gap is sent plain, and is not measured.
@@ -857,6 +878,30 @@ class GeminiTTSService:
     # Private helpers
     # ------------------------------------------------------------------
 
+    def current_model(self) -> str:
+        """The model a request made now goes to: the lesson's pin, else this adapter's own."""
+        return pinned_model_now() or self._model
+
+    def _refuse_retired(self, text: str) -> None:
+        """Raise :class:`TTSModelRetired` when the current model no longer answers.
+
+        Called on a cache MISS only: a retired lesson keeps playing every clip it
+        cached. The message is the fix, because the one fix there is (re-pin the
+        whole lesson, one model per lesson) is the owner's call and costs money.
+        """
+        model = self.current_model()
+        retires = GEMINI_MODEL_RETIRES.get(model)
+        if retires is None or self._today() < retires:
+            return
+        pin = _PIN.get()
+        lesson = pin[1] if pin is not None else "(no lesson: card or review audio)"
+        raise TTSModelRetired(
+            f"Lesson {lesson!r} is pinned to {model}, which Google retired on {retires.isoformat()}, "
+            f"and its cache has no clip for {text[:60]!r}. The model cannot render it. "
+            "The fix is to re-pin the whole lesson to the current model and re-render all of it "
+            "(one model per lesson): price it first, and the owner approves it."
+        )
+
     def _warn_phonemes_unsupported(self) -> None:
         """Announce the one capability this adapter cannot honour, once."""
         if self._warned_phonemes:
@@ -876,6 +921,7 @@ class GeminiTTSService:
         ipa: str | None = None,
         enunciated: bool = False,
         stress: str | None = None,
+        model: str | None = None,
     ) -> Path:
         """The cache file for one (model, voice, rate, text, ipa, enunciated) tuple.
 
@@ -906,7 +952,7 @@ class GeminiTTSService:
         stress_part = f"|stress:{stress}|s{STRESS_PROMPT_VERSION}" if stress is not None else ""
         ipa_part = f"|ipa:{ipa}|p{PROMPT_VERSION}" if ipa is not None else ""
         say_part = f"|say:words|e{ENUNCIATION_VERSION}" if enunciated else ""
-        key = f"gemini|{self._model}|{voice_id}|{rate}|{text}{ipa_part}{say_part}{stress_part}"
+        key = f"gemini|{model or self.current_model()}|{voice_id}|{rate}|{text}{ipa_part}{say_part}{stress_part}"
         digest = hashlib.sha256(key.encode()).hexdigest()[:16]
         return self._cache_dir / f"{digest}.mp3"  # type: ignore[operator]
 
@@ -949,7 +995,7 @@ class GeminiTTSService:
                 request_input["prompt"] = build_prompt(named, ipa)  # type: ignore[arg-type]
         return {
             "input": request_input,
-            "voice": {"languageCode": language_code, "name": name, "model_name": self._model},
+            "voice": {"languageCode": language_code, "name": name, "model_name": self.current_model()},
             "audioConfig": {"audioEncoding": _AUDIO_ENCODING, "speakingRate": speaking_rate},
         }
 

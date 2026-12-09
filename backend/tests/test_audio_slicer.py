@@ -591,3 +591,33 @@ class TestSpeakLocaleOnTheParentRender:
         other = _slicer(tmp_path, speak_locale="sl-SI")._cache_path("kava", "en-AU-WilliamMultilingualNeural")
 
         assert wrapped != other
+
+    def test_a_lesson_pinned_past_the_legacy_model_gets_its_own_alignment_entry(self, tmp_path):
+        """Its parent takes are another model's, so its bounds are too; a lesson
+        pinned to the legacy model keeps every entry already on disk (tegj.4)."""
+        from app.audio.model_pin import LEGACY_GEMINI_MODEL, pinned_model
+
+        slicer = _slicer(tmp_path)
+        unpinned = slicer._cache_path("haden", "ceb-PH-KoreGemini")
+        with pinned_model(LEGACY_GEMINI_MODEL, "Day 1"):
+            legacy = slicer._cache_path("haden", "ceb-PH-KoreGemini")
+        with pinned_model("gemini-3.8-flash-tts", "Day 3"):
+            newer = slicer._cache_path("haden", "ceb-PH-KoreGemini")
+
+        assert legacy == unpinned
+        assert newer != unpinned
+
+    async def test_a_parent_word_is_drawn_again_for_a_lesson_on_another_model(self, tmp_path):
+        """One slicer outlives a render: a word cut from one model's take must not
+        be served to a lesson pinned to another (one model per lesson, tegj.4)."""
+        from app.audio.model_pin import LEGACY_GEMINI_MODEL, pinned_model
+
+        tts = FakeTTS()
+        slicer = _slicer(tmp_path, tts=tts)
+        with pinned_model(LEGACY_GEMINI_MODEL, "Day 1"):
+            await slicer._parent("haden", "nb-NO-FinnNeural")
+            await slicer._parent("haden", "nb-NO-FinnNeural")
+        with pinned_model("gemini-3.8-flash-tts", "Day 3"):
+            await slicer._parent("haden", "nb-NO-FinnNeural")
+
+        assert len(tts.calls) == 2

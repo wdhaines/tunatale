@@ -16,6 +16,7 @@ import soundfile as sf
 
 from app.audio import assembly as _assembly
 from app.audio.cues import Cue, CueTiming, build_cue_manifest
+from app.audio.model_pin import pinned_model
 from app.audio.pause_calculator import NaturalPauseCalculator
 from app.audio.ports import TTSService
 from app.audio.preprocessing.base import TextPreprocessor
@@ -694,7 +695,21 @@ class LessonRenderer:
 
         Returns:
             Timing manifest (list of Cue objects) for the rendered lesson.
+
+        Every clip is rendered with the lesson's own Gemini model
+        (``Lesson.gemini_model``, tunatale-tegj.4); an unpinned lesson uses the
+        adapter's.
         """
+        with pinned_model(lesson.gemini_model, lesson.title):
+            return await self._render_pinned(lesson, output_path, section_paths, on_progress)
+
+    async def _render_pinned(
+        self,
+        lesson: Lesson,
+        output_path: Path | None,
+        section_paths: list[Path] | None,
+        on_progress: Callable[[int, int], None] | None,
+    ) -> list[Cue]:
         if output_path is None and section_paths is None:
             raise ValueError(
                 f"render() for lesson {lesson.title!r} was given neither a full output_path "

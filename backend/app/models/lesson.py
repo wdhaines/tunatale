@@ -274,6 +274,11 @@ class Lesson:
     # the same two values as ``CurriculumDay.kind``. On the lesson too, so that
     # whatever holds a lesson knows what it is without finding its day.
     kind: str = "thematic"
+    # The Gemini TTS model this lesson's clips are rendered with (tunatale-tegj.4).
+    # ``None`` until its first render pins the configured one; every lesson stored
+    # before the pin existed is backfilled to 2.5 when its store opens. One model
+    # per lesson (owner, 2026-12-09): changing it re-renders the whole lesson.
+    gemini_model: str | None = None
 
     def __post_init__(self) -> None:
         # The story LLM writes its own (unreliable) day number into the title;
@@ -286,6 +291,9 @@ class Lesson:
             "language_code": self.language_code,
             "kind": self.kind,
             "narrator_voice": self.narrator_voice,
+            # Written even when None: an explicit null is a lesson made after the
+            # pin existed, which the store's backfill must leave alone.
+            "gemini_model": self.gemini_model,
             "key_phrases": project_key_phrases(self.key_phrases),
             "sections": [
                 {
@@ -338,6 +346,7 @@ class Lesson:
             key_phrases=key_phrases,
             generation_metadata=data.get("generation_metadata", {}),
             kind=data.get("kind", "thematic"),
+            gemini_model=data.get("gemini_model"),
         )
 
 

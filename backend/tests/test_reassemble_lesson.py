@@ -1861,3 +1861,47 @@ class TestReassembleRecordsTakes:
         assert stored.generation_metadata["takes"][SectionType.NATURAL_SPEED.value] == [
             ["Dober dan", "sl-SI-PetraNeural", "rendered.mp3"]
         ]
+
+
+class TestReassembleKeepsTheLessonsModel:
+    """A partial re-render is the lesson's own Gemini model's, title and sections
+    alike: one rebuilt on another model would mix two in one lesson (tegj.4)."""
+
+    @pytest.mark.asyncio
+    async def test_the_title_and_every_section_are_rendered_under_the_pin(self, tmp_path: Path) -> None:
+        from app.audio.model_pin import pinned_model_now
+        from app.audio.render_service import reassemble_lesson_audio
+
+        seen: list[str | None] = []
+
+        class PinRecordingTTS(_CountingTTS):
+            async def synthesize(self, text, voice_id, output_path, **kw) -> None:
+                seen.append(pinned_model_now())
+                await super().synthesize(text, voice_id, output_path, **kw)
+
+        renderer = _make_fake_renderer()
+        render_section = renderer.render_section
+
+        async def recording_render_section(*args, **kwargs):
+            seen.append(pinned_model_now())
+            return await render_section(*args, **kwargs)
+
+        renderer.render_section = recording_render_section
+        store = ContentStore(":memory:")
+        lesson = _build_test_lesson()
+        lesson.gemini_model = "gemini-3.8-flash-tts"
+        audio_dir = tmp_path / "audio"
+        _populate_store(store, lesson, audio_dir, [2.0, 5.0, 8.0, 5.0])
+
+        await reassemble_lesson_audio(
+            store=store,
+            renderer=renderer,
+            tts=PinRecordingTTS(),
+            audio_dir=audio_dir,
+            lesson_id=lesson.title,
+            lesson=lesson,
+        )
+
+        assert len(seen) >= 2
+        assert set(seen) == {"gemini-3.8-flash-tts"}
+        assert pinned_model_now() is None

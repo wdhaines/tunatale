@@ -20,6 +20,7 @@ import soundfile as sf
 from app.audio import assembly as _assembly
 from app.audio.alignment import resample_to_model_rate
 from app.audio.cues import Cue, CueTiming, build_cue_manifest
+from app.audio.model_pin import pin_lesson_gemini_model, pinned_model
 from app.audio.paths import resolve_audio_path
 from app.audio.ports import TTSExhausted
 from app.audio.render_cost import record_takes
@@ -262,6 +263,9 @@ async def _render_lesson_audio(
 ) -> dict:
     """The render itself. Split out so the gate above is a single statement and
     ``async with`` releases it on every path, success or failure."""
+    # Pinned BEFORE the render, so a render that fails half-way leaves the lesson
+    # on the model its cached clips were made with (tunatale-tegj.4).
+    pin_lesson_gemini_model(store, lesson_id, lesson)
     old_rows = store.list_audio_files_for_lesson(lesson_id)
     # A previous render of THIS code path left a full row with no file, and
     # Path(None) is a TypeError — so the file-less row is skipped where the
@@ -508,7 +512,25 @@ async def reassemble_lesson_audio(
     the existing section paths — OVERWRITE the user's real audio in place.
 
     Returns the same payload shape as :func:`render_lesson_audio`.
+
+    Every re-rendered clip, the title's included, is the lesson's own Gemini
+    model's (tunatale-tegj.4): a section rebuilt on another model would mix two
+    in one lesson.
     """
+    pin_lesson_gemini_model(store, lesson_id, lesson)
+    with pinned_model(lesson.gemini_model, lesson.title):
+        return await _reassemble_pinned(store, renderer, tts, audio_dir, lesson_id, lesson, section_types)
+
+
+async def _reassemble_pinned(
+    store: ContentStore,
+    renderer,
+    tts,
+    audio_dir: Path,
+    lesson_id: str,
+    lesson,
+    section_types: Collection[SectionType],
+) -> dict:
     old_rows = store.list_audio_files_for_lesson(lesson_id)
     old_full = next((r for r in old_rows if r["section_index"] is None), None)
     if old_full is None:

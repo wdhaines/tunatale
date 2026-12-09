@@ -34,6 +34,7 @@ from app.audio.alignment import (
     resample_to_model_rate,
     trim_silence,
 )
+from app.audio.model_pin import LEGACY_GEMINI_MODEL, pinned_model_now
 from app.audio.slicing import SlicedWord, polish, raw_span, refine_splice
 
 if TYPE_CHECKING:
@@ -157,7 +158,7 @@ class ChunkSlicer:
         self._speak_locale = speak_locale
         # Parent renders memoised for this slicer's lifetime, so every chunk of a
         # word shares one synthesis and one alignment.
-        self._words: dict[tuple[str, str], SlicedWord | None] = {}
+        self._words: dict[tuple[str, str, str | None], SlicedWord | None] = {}
 
     def _aligner(self) -> CharAligner:
         aligner = _ALIGNERS.get(self._model_id)
@@ -178,6 +179,13 @@ class ChunkSlicer:
         # same spelling.
         if self._speak_locale and not voice_id.startswith(self._speak_locale):
             parts.append(self._speak_locale)
+        # A lesson pinned to a newer Gemini model has its own parent takes, so
+        # its own boundaries. Extended only past the legacy model, for the same
+        # reason as the locale: every entry already on disk stays addressable.
+        # (Runs in ``asyncio.to_thread``, which carries the render's pin over.)
+        pin = pinned_model_now()
+        if pin is not None and pin != LEGACY_GEMINI_MODEL:
+            parts.append(pin)
         key = "\x1f".join(parts)
         return self._cache_dir / f"{hashlib.sha256(key.encode()).hexdigest()[:32]}.json"
 
@@ -222,7 +230,10 @@ class ChunkSlicer:
 
     async def _parent(self, word: str, voice_id: str) -> SlicedWord | None:
         """Synthesize, align and refine *word* once; ``None`` if it is unsliceable."""
-        memo_key = (word, voice_id)
+        # The pinned model is in the memo: one slicer outlives a render, and a
+        # parent word cut from one model's take must not be served to a lesson
+        # pinned to another (one model per lesson, tunatale-tegj.4).
+        memo_key = (word, voice_id, pinned_model_now())
         if memo_key in self._words:
             return self._words[memo_key]
         result = await self._build_parent(word, voice_id)
