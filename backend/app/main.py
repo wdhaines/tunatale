@@ -606,8 +606,18 @@ async def languages(request: Request):
         items = [{"code": lang.code, "name": lang.name}] if lang is not None else []
     else:
         items = [{"code": code, "name": lang.name} for code, lang in langs.items()]
+    active = request.state.language_code
+    # A parked language leaves the picker (tunatale-aam8.1); one that is the
+    # request's own stays only if parking would otherwise list nothing.
+    listed = [item for item in items if item["code"] not in settings.parked_languages]
+    if not listed:
+        listed = [item for item in items if item["code"] == active]
+    codes = [item["code"] for item in listed]
+    if codes and active not in codes:
+        # The store keeps a stored code only if listed, else takes `active`.
+        active = settings.target_language if settings.target_language in codes else codes[0]
     return {
-        "languages": items,
-        "active": request.state.language_code,
+        "languages": listed,
+        "active": active,
         "sync_available": bool(settings.sync_enabled and _anki_sync_importable()),
     }
