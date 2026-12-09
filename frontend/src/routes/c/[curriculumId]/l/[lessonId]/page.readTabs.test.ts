@@ -11,6 +11,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, waitFor } from "@testing-library/svelte";
+import { tick } from "svelte";
 
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
@@ -26,6 +27,7 @@ vi.mock("#lib/stores/pipeline.svelte.js", async () => {
 
 import type { Cue, LessonAudio, TranscriptData } from "#lib/api.js";
 import { api } from "#lib/api.js";
+import { setSwitched } from "#lib/i18n/i18n.svelte.js";
 import { captionBlurPref } from "#lib/stores/captionBlurPref.svelte.js";
 import { handsFreePref } from "#lib/stores/handsFreePref.svelte.js";
 import { lessonModePref } from "#lib/stores/lessonModePref.svelte.js";
@@ -46,6 +48,7 @@ beforeEach(() => {
   localStorage.clear();
   lessonSidePref.reset();
   captionBlurPref.set(true);
+  setSwitched(new Set());
   syncStore.notify(null);
   listenedStore.reset?.();
   vi.mocked(api.getCurriculumProgress).mockResolvedValue([]);
@@ -309,6 +312,24 @@ describe("R3: a practice lesson", () => {
     const answer = getByRole("button", { name: "Show the answer" });
     expect(answer.textContent).toBe("Ibilin ko kanang akong amigo dinhi.");
     expect(container.querySelector(".steps")?.textContent).not.toContain("si Huwan");
+  });
+
+  it("keeps a shown answer shown when the switched labels refresh (tunatale-bcfk)", async () => {
+    // The tab labels are t() calls, so a /switched answer (after a grade, a sync,
+    // or the page shown again) re-derives the tabs. It must not hand the drill tab
+    // new drill objects: its reveals are kept per drill, and a phone gate lost a
+    // tap this way when /switched landed between the tap and the next frame.
+    const { getByRole, container } = renderLesson(practice, practiceAudio, null);
+    await fireEvent.click(getByRole("button", { name: /^Drill 2/ }));
+    await fireEvent.click(getByRole("button", { name: "Show the answer" }));
+    expect(container.querySelector(".steps .answer.ceb")?.textContent).toBe(
+      "Ibilin ko kanang akong amigo dinhi.",
+    );
+    setSwitched(new Set(["readTabs.drillN"]));
+    await tick();
+    expect(container.querySelector(".steps .answer.ceb")?.textContent).toBe(
+      "Ibilin ko kanang akong amigo dinhi.",
+    );
   });
 
   it("keeps Listen exactly as it was: no tabs, the full player and its phase-less drill", async () => {
