@@ -1904,9 +1904,15 @@ class _Checker:
 
     passes = staticmethod(gemini_tts.TakeChecker.passes)
 
-    def __init__(self, scores: dict[bytes, float | None], doubled: dict[bytes, list] | None = None) -> None:
+    def __init__(
+        self,
+        scores: dict[bytes, float | None],
+        doubled: dict[bytes, list] | None = None,
+        hushed: dict[bytes, list] | None = None,
+    ) -> None:
         self.scores = scores
         self.doubles = doubled or {}
+        self.hushes = hushed or {}
         self.asked: list[tuple[bytes, str]] = []
 
     def margin(self, audio: bytes, text: str) -> float | None:
@@ -1921,6 +1927,9 @@ class _Checker:
 
     def doubled(self, audio: bytes, text: str) -> list:
         return self.doubles.get(audio, [])
+
+    def hushed(self, audio: bytes, text: str) -> list:
+        return self.hushes.get(audio, [])
 
 
 @respx.mock
@@ -1939,6 +1948,24 @@ async def test_a_take_that_says_a_word_twice_is_drawn_again_and_the_log_names_th
     assert route.call_count == 2
     assert (tmp_path / "o.mp3").read_bytes() == b"once"
     assert "failed doubled (said 'akong' twice, -39.9); drawing take 2" in caplog.text
+
+
+@respx.mock
+async def test_a_take_that_says_siya_as_shiya_is_drawn_again(tmp_path, caplog):
+    """tunatale-h0q3.100: the owner's day-6 marks, siya said "shiya" on a line every other check passed."""
+    shiya = gemini_tts.Check("hushed", False, -1.2, "said 'siya' with sh (4200 Hz)")
+    siya = gemini_tts.Check("hushed", True, 0.9, "said 'siya' with s (6300 Hz)")
+    route = respx.post(SYNTHESIS_URL).mock(side_effect=_takes(b"shiya", b"siya"))
+    checker = _Checker({b"shiya": 30.0, b"siya": 30.0}, hushed={b"shiya": [shiya], b"siya": [siya]})
+
+    with caplog.at_level(logging.WARNING):
+        await _svc(cache_dir=tmp_path / "c", take_checker=lambda locale: checker).synthesize(
+            "Dia siya diri.", VOICE, tmp_path / "o.mp3"
+        )
+
+    assert route.call_count == 2
+    assert (tmp_path / "o.mp3").read_bytes() == b"siya"
+    assert "failed hushed (said 'siya' with sh (4200 Hz), -1.2); drawing take 2" in caplog.text
 
 
 @respx.mock

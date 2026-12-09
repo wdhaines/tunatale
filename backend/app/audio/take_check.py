@@ -32,7 +32,9 @@ question directly.
 
 The same model pass also asks whether a line said a word twice
 (``doubled_word_margin``, tunatale-gma0), for a language that names its word
-break (``TakeCheckConfig.word_break``).
+break (``TakeCheckConfig.word_break``), and places the words whose s a voice
+says as sh (``TakeChecker.hushed``, tunatale-h0q3.100) so their hiss can be
+measured.
 """
 
 from __future__ import annotations
@@ -257,6 +259,67 @@ def letter_frames(log_probs: np.ndarray, tokens: list[int], blank: int) -> list[
         state -= back[t, state]
     states = np.array(path[::-1])
     return [np.flatnonzero(states == 2 * i + 1) for i in range(len(tokens))]
+
+
+# ── An s said as sh (tunatale-h0q3.100) ─────────────────────────────────────────
+#
+# The owner's day-6 marks, 2026-12-09: 10 of 11 wrong lines were siya said
+# "shiya" or "sha", the Tagalog sound. A sh's hiss sits lower than an s's, so
+# the measure is the spectral centroid of the hiss (power above 1.5 kHz). It
+# needs no model; the model only says where the word is.
+#
+# Measured with this check and its model on the owner's labels, 2026-12-09:
+# 24 blind A/B takes of two day-6 lines and the 24 day-6 lesson lines with siya.
+# It agreed on 46 of 48. Every take heard "sh" measured 4,978 Hz or lower and
+# every take heard with s 5,839 Hz or higher, apart from two misses. One line
+# heard "sh" measured 5,788 Hz. The other take said its line twice: the owner
+# judged the first siya, and the check judged the second, which was hushed at
+# 4,973 Hz; the doubled check re-draws that take anyway. Probes, clips and
+# labels: ~/TunaTaleLive/research/ceb-hush-labels-2026-12/ (control.py).
+HUSH_CUT_HZ = 5400.0
+# A frame is hiss when this share of its power is above _HISS_FLOOR_HZ and it is
+# louder than _HISS_LEVEL of the take's loudest frame; a run shorter than
+# _HISS_MIN_FRAMES is a stop's release or a breath, which measured low.
+_HISS_SHARE, _HISS_FLOOR_HZ, _HISS_LEVEL, _HISS_MIN_FRAMES = 0.7, 2500.0, 0.03, 3
+_CENTROID_FLOOR_HZ = 1500.0
+_HISS_WINDOW_S, _HISS_HOP_S = 0.02, 0.01
+# How far from the frames the model gives the s a hiss may start or end.
+_HUSH_REACH_S = 0.1
+
+
+def sibilant_runs(samples: np.ndarray, rate: int = MODEL_SAMPLE_RATE) -> list[tuple[float, float, float]]:
+    """Each run of hiss in *samples*: ``(start s, end s, centroid Hz)``, in order.
+
+    Windows of 20 ms every 10 ms. A window is hiss when most of its power is
+    high (``_HISS_SHARE`` above ``_HISS_FLOOR_HZ``) and it is not silence. The
+    centroid is taken over the run's summed power above ``_CENTROID_FLOOR_HZ``.
+    """
+    window, hop = int(rate * _HISS_WINDOW_S), int(rate * _HISS_HOP_S)
+    if len(samples) < window:
+        return []
+    starts = range(0, len(samples) - window + 1, hop)
+    frames = np.stack([samples[i : i + window].astype(np.float64) for i in starts])
+    power = np.abs(np.fft.rfft(frames * np.hanning(window), axis=1)) ** 2
+    freqs = np.fft.rfftfreq(window, 1 / rate)
+    loud = np.sqrt((frames**2).mean(axis=1))
+    share = power[:, freqs > _HISS_FLOOR_HZ].sum(axis=1) / (power.sum(axis=1) + 1e-12)
+    hiss = (loud > _HISS_LEVEL * loud.max()) & (share > _HISS_SHARE)
+    band = freqs > _CENTROID_FLOOR_HZ
+    runs = []
+    i = 0
+    while i < len(hiss):
+        if not hiss[i]:
+            i += 1
+            continue
+        j = i
+        while j < len(hiss) and hiss[j]:
+            j += 1
+        if j - i >= _HISS_MIN_FRAMES:
+            summed = power[i:j, band].sum(axis=0)
+            centroid = float((summed * freqs[band]).sum() / summed.sum())
+            runs.append((i * _HISS_HOP_S, (j - 1) * _HISS_HOP_S + _HISS_WINDOW_S, centroid))
+        i = j
+    return runs
 
 
 # Boersma (1993) autocorrelation pitch, his published defaults; nothing here was
@@ -496,6 +559,50 @@ class TakeChecker:
         log_probs = self._log_probs(model, lambda: self._decode(audio), audio)
         margin, word = doubled_word_margin(log_probs, spelled, model.vocab, model.blank, word_break)
         return [Check("doubled", self.passes(margin), margin, f"said {word!r} twice")]
+
+    def hushed(self, audio: bytes, text: str) -> list[Check]:
+        """Whether *audio* said a listed word's s as sh: one ``Check`` (the lowest), or none when nothing could be asked.
+
+        The model places each s of a listed word (``letter_frames``), and the
+        hiss nearest it is measured (``sibilant_runs``). Placing matters: "sa
+        siya" has sa's hiss first, and a rule that judged the first hiss would
+        judge the wrong word.
+        """
+        words, word_break = self._config.hush_words, self._config.word_break
+        spelled = self._config.normalize(text) if words and word_break is not None else None
+        if spelled is None:
+            return []
+        places = []
+        at = 0
+        for word in spelled.split(word_break):  # type: ignore[arg-type]
+            if word in words:
+                places += [(at + i, word) for i, ch in enumerate(word) if ch == "s"]
+            at += len(word) + len(word_break)  # type: ignore[arg-type]
+        if not places:
+            return []
+        model = self._loaded()
+        if model is None or any(ch not in model.vocab for ch in spelled):
+            return []
+        samples = self._decode(audio)
+        log_probs = self._log_probs(model, lambda: samples, audio)
+        frames = letter_frames(log_probs, [model.vocab[ch] for ch in spelled], model.blank)
+        if frames is None:
+            return []
+        seconds_per_frame = len(samples) / MODEL_SAMPLE_RATE / len(log_probs)
+        runs = sibilant_runs(samples)
+        heard = []
+        for index, word in places:
+            when = (float(frames[index].mean()) + 0.5) * seconds_per_frame
+            near = [r for r in runs if r[0] - _HUSH_REACH_S <= when <= r[1] + _HUSH_REACH_S]
+            if near:
+                start, end, hz = min(near, key=lambda r: max(r[0] - when, when - r[1], 0.0))
+                heard.append((hz, word))
+        if not heard:
+            return []
+        hz, word = min(heard)
+        passed = hz >= HUSH_CUT_HZ
+        sound = "s" if passed else "sh"
+        return [Check("hushed", passed, (hz - HUSH_CUT_HZ) / 1000, f"said {word!r} with {sound} ({hz:.0f} Hz)")]
 
     def _listener_loaded(self):
         with self._load_lock:
