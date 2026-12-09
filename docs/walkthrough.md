@@ -565,8 +565,9 @@ sl  Slovene    locale=sl-SI  lemmatizer=classla  style=True
 tl  Tagalog    locale=fil-PH  lemmatizer=table  style=True
       preprocessor_factory, deck_id, mint_deck_id, notetype_profiles, vocab_notetype, syllabifier_fn,
       slow_word_fn, story_text_normalizer, verb_headword_fn, function_words_path, numbers_path,
-      spatial_path, pronouns_path, calendar_path, planner_example, wordfreq_lang, a1_morphology,
-      phoneme_planner_factory, ipa_read_in_voice_locale, phrase_match_exact_form, lemma_table_path
+      spatial_path, pronouns_path, calendar_path, ui_catalog_path, planner_example, wordfreq_lang,
+      a1_morphology, phoneme_planner_factory, ipa_read_in_voice_locale, phrase_match_exact_form,
+      lemma_table_path
 ```
 
 Reading it as design rather than inventory:

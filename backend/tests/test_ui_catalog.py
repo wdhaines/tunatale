@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from app.languages import get_language, get_ui_catalog_path, get_verb_chart_path
+from app.languages import _CONFIGS, get_language, get_ui_catalog_path, get_verb_chart_path
 from app.main import app
 from app.plugins.languages.ceb.wolff_cards import load_lexicon
 from app.srs.database import SRSDatabase
@@ -42,6 +42,9 @@ ALLOWED_SOURCES = {
     "ceb": {"wolff", "draft", "cabonce", "kwf", "name", "loan"},
     "no": {"anki", "mediawiki", "dictionary", "name"},  # name: aam8.2, the owner's 12-07 rule for Cebuano
     "sl": {"anki", "mediawiki", "dictionary", "name"},  # name: aam8.3, as Norwegian's
+    # aam8.4: Norwegian's sources, with Wiktionary as the dictionary, and Cebuano's loan (app, sync, wifi): Tagalog
+    # writes those English words as they are, and a loan never blocks a label (the owner's 12-07 rule).
+    "tl": {"anki", "mediawiki", "dictionary", "name", "loan"},
 }
 
 
@@ -201,8 +204,10 @@ class TestFacet:
         assert path is not None
         assert path.is_file()
 
-    def test_tagalog_registers_none(self):
-        assert get_ui_catalog_path("tl") is None
+    def test_tagalog_registers_its_catalog(self):
+        path = get_ui_catalog_path("tl")
+        assert path is not None
+        assert path.is_file()
 
     def test_every_catalog_file_is_registered_by_its_plugin(self):
         """A file nobody registers would be checked here and never served."""
@@ -278,6 +283,12 @@ class TestCitations:
                 "v", "na", "za", "od", "do", "pred", "nad", "pod", "po", "pri", "z", "iz", "k", "o", "med", "brez", "čez",
                 "ob", "namesto", "prek", "zunaj", "in", "ali", "ter", "pa", "da", "ko", "če", "ker", "kot", "odkar", "ne", "še",
             }, 150),
+            # aam8.4: the case markers, mga, the linker, conjunctions, the negations, ay and the enclitic particles.
+            ("tl", {
+                "ang", "ng", "sa", "mga", "si", "ni", "kay", "na", "nasa", "mula", "may", "at", "o", "kung", "kapag", "para",
+                "upang", "dahil", "pero", "ngunit", "kaya", "saka", "habang", "kahit", "nang", "kaysa", "hindi", "huwag", "ay",
+                "ba", "pa", "din", "rin", "lang", "lamang", "muna",
+            }, 400),
         ],
     )  # fmt: skip
     def test_a_function_word_gates_only_as_a_labels_only_word(self, code, function_words, at_least):
@@ -285,7 +296,10 @@ class TestCitations:
         the learner's deck need not card it; alone in a label it gates (Av, På, Før; čez {count} d), or the
         label could never switch."""
         entries = _load(code)["messages"].values()
-        lone = [e["words"][0] for e in entries if len(e["words"]) == 1]
+        # A lone name or loan never gates and switches at once (ui_switch.switches_at_once): Tagalog's Nilo-load….
+        lone = [
+            e["words"][0] for e in entries if len(e["words"]) == 1 and e["words"][0]["source"] not in {"name", "loan"}
+        ]
         among = [w for e in entries if len(e["words"]) > 1 for w in e["words"] if w["lemma"] in function_words]
         assert len(among) > at_least, "too few function words found: the filter is wrong"
         assert [w["form"] for w in among if w.get("gates", True)] == []
@@ -312,6 +326,31 @@ class TestCitations:
         assert "tooltip.createInflectionCard" not in messages
         assert set(messages) == set(_load("no")["messages"]) - {"tooltip.createInflectionCard"}
         assert get_verb_chart_path("sl") is None
+
+    def test_the_tagalog_catalog_is_the_reviewed_draft(self):
+        """tunatale-aam8.4, 2026-12-09 (design-aam8.4-tl-ui-catalog-2026-12-tools): Slovene's 421 keys, drafted in
+        standard Tagalog and cited word by word to Anki tl, MediaWiki tl or Wiktionary: 1428 words."""
+        cat = _load("tl")
+        assert cat["locale"] == "tl"
+        assert len(cat["messages"]) == 421
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1428
+        assert cat["messages"]["grade.again"]["text"] == "Ulit"
+        assert cat["messages"]["cards.reset"]["text"] == "Limutin"  # Anki tl's Reset Card: Limutin ang Card
+
+    def test_tagalog_takes_slovenes_scope(self):
+        """Norwegian's scope less Inflect, as Slovene's: Wiktionary's Tagalog has no verb for it (banghay is 'draft;
+        outline; plot', konhuga a noun), so the button stays English."""
+        messages = _load("tl")["messages"]
+        assert set(messages) == set(_load("sl")["messages"])
+        assert get_verb_chart_path("tl") is None
+
+    def test_a_tagalog_count_reads_the_same_for_every_number(self):
+        """Tagalog does not mark a noun's number after a numeral (5 bagong kard), and CLDR's tl 'one' covers 1, 2, 3, 5,
+        7, 8 and 10 (frontend catalogs.test.ts measures it). So both forms are one text, and each keeps the count."""
+        plurals = {k: e["text"] for k, e in _load("tl")["messages"].items() if isinstance(e["text"], dict)}
+        assert len(plurals) > 20, "too few plural entries: the filter is wrong"
+        assert [k for k, t in plurals.items() if set(t) != {"one", "other"} or t["one"] != t["other"]] == []
+        assert [k for k, t in plurals.items() if "{count}" not in t["one"]] == []
 
     def test_a_slovene_date_takes_the_month_in_the_genitive(self):
         """2. septembra, not 2. september: Slovene grammar, written here. sessionDate.ts reads the month keys
@@ -405,6 +444,87 @@ class TestSloveneCardLemmas:
         assert lemmas["Ponovno"] == {"ponoven"}
         assert lemmas["ponovno"] == {"ponoven", "ponovno"}
         assert lemmas["mogoče"] == {"mogoč"}
+
+
+# A form the Tagalog lemma table reads as another word, so the catalog keys it by hand (aam8.4, measured with TT's
+# lemmatizer over every label): the linker forms bagong and unang read as bagon 'wagon' and unan 'pillow', and the
+# narrator chip K stands for Kuwentista.
+TAGALOG_MISREADINGS = {("bagong", "bago"), ("unang", "una"), ("k", "kuwentista")}
+
+
+def _tagalog_table() -> dict[str, set[str]]:
+    """surface -> its lemmas (casefolded), from the committed tagalog_lemmas.tsv.gz."""
+    out: dict[str, set[str]] = {}
+    with gzip.open(PLUGINS / "tl" / "data" / "tagalog_lemmas.tsv.gz", "rt", encoding="utf-8") as fh:
+        for line in fh:
+            if not line.startswith("#"):
+                surface, _upos, lemma, _default = line.rstrip("\n").split("\t")
+                out.setdefault(surface, set()).add(lemma.casefold())
+    return out
+
+
+def tagalog_errors(catalog: dict, table: dict[str, set[str]]) -> list[str]:
+    """C9: a Wiktionary citation names a headword of the Kaikki extract the lemma table was built from (the table
+    carries it as a surface or a lemma), and each gating word keys on what TT's Tagalog lemma table reads: one of
+    its form's readings (either case), or, for a form the table lacks (patugtugin, isalin), a lemma the table knows
+    or the form itself, as the lemmatizer then keys it. TAGALOG_MISREADINGS are the exceptions."""
+    known = {s.casefold() for s in table} | {lemma for lemmas in table.values() for lemma in lemmas}
+    errors = []
+    for key, entry in catalog["messages"].items():
+        for word in entry["words"]:
+            if word.get("source") == "dictionary":
+                head = word.get("ref", "").removeprefix("wiktionary: ")
+                if not word.get("ref", "").startswith("wiktionary: ") or head.casefold() not in known:
+                    errors.append(f"C9 {key}: {word.get('ref')!r} is no Wiktionary headword the lemma table carries")
+            if word.get("gates") is False:
+                continue
+            form, lemma = word["form"], word["lemma"].casefold()
+            readings = table.get(form, set()) | table.get(form.lower(), set())
+            fits = lemma in readings if readings else lemma in known or lemma == form.lower()
+            if not fits and (form.lower(), lemma) not in TAGALOG_MISREADINGS:
+                errors.append(f"C9 {key}: {form!r} keys on {lemma!r}; the lemma table reads {sorted(readings)}")
+    return errors
+
+
+class TestTagalogCardLemmas:
+    """tunatale-xqqz.3 for Tagalog: ``words[].lemma`` is the key TT's Tagalog lemma table files the word under. The
+    table keys a verb form on the Wiktionary verb it is a form of (burahin -> bura, makalimutan -> kalimutan)."""
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def table(cls):
+        return _tagalog_table()
+
+    def test_every_tagalog_citation_and_lemma_fits_the_lemma_table(self, table):
+        assert tagalog_errors(_load("tl"), table) == []
+
+    def test_a_misread_linker_form_keys_on_its_base(self, table):
+        """The table reads bagong as bagon 'wagon' and unang as unan 'pillow'; the catalog keys bago 'new', una 'first'."""
+        assert table["bagong"] == {"bagon"} and table["unang"] == {"unan"}
+        words = [w for e in _load("tl")["messages"].values() for w in e["words"]]
+        assert {w["lemma"] for w in words if w["form"].lower() == "bagong"} == {"bago"}
+        assert {w["lemma"] for w in words if w["form"].lower() == "unang"} == {"una"}
+
+    def test_c9_refuses_a_lemma_off_the_table(self, table):
+        cat = copy.deepcopy(_load("tl"))
+        word = next(w for w in cat["messages"]["cards.delete"]["words"] if w["form"] == "Burahin")
+        word["lemma"] = "burahin"
+        assert tagalog_errors(cat, table) == [
+            "C9 cards.delete: 'Burahin' keys on 'burahin'; the lemma table reads ['bura']"
+        ]
+
+    def test_c9_refuses_a_headword_the_extract_lacks(self, table):
+        cat = copy.deepcopy(_load("tl"))
+        word = next(w for w in cat["messages"]["grade.again"]["words"] if w["form"] == "Ulit")
+        assert word["ref"] == "wiktionary: ulit"
+        word["ref"] = "wiktionary: ulitzz"
+        assert tagalog_errors(cat, table) == [
+            "C9 grade.again: 'wiktionary: ulitzz' is no Wiktionary headword the lemma table carries"
+        ]
+        word["ref"] = "ulit"
+        assert tagalog_errors(cat, table) == [
+            "C9 grade.again: 'ulit' is no Wiktionary headword the lemma table carries"
+        ]
 
 
 def _ui_card_rows() -> set[tuple[str, str]]:
@@ -682,7 +802,7 @@ class TestCitationChecksDiscriminate:
 
 @pytest.fixture
 def catalog_app():
-    """Cebuano, Norwegian and Slovene (each has a catalog) and Tagalog (has none) served side by side."""
+    """Cebuano, Norwegian, Slovene and Tagalog, each with its catalog, served side by side."""
     dbs = {code: SRSDatabase(":memory:") for code in ("ceb", "no", "sl", "tl")}
     app.state.srs_dbs = dbs
     app.state.content_stores = {code: ContentStore(":memory:") for code in dbs}
@@ -736,7 +856,15 @@ class TestRoute:
         assert body["messages"] == {k: e["text"] for k, e in _load("sl")["messages"].items()}
         assert set(body["messages"]["gradePage.newCards"]) == {"one", "two", "few", "other"}
 
-    async def test_tagalog_has_no_catalog(self, catalog_app):
+    async def test_tagalog_serves_its_own_catalog(self, catalog_app):
+        body = (await _get("tl")).json()
+        assert body["locale"] == "tl"
+        assert body["messages"]["grade.again"] == "Ulit"
+        assert body["messages"] == {k: e["text"] for k, e in _load("tl")["messages"].items()}
+
+    async def test_a_language_with_no_catalog_serves_none(self, catalog_app, monkeypatch):
+        """Every registered language has a catalog since aam8.4, so Tagalog stands in with its facet turned off."""
+        monkeypatch.setattr(_CONFIGS["tl"], "ui_catalog_path", None)
         resp = await _get("tl")
         assert resp.status_code == 200
         assert resp.json() == {"locale": "en", "messages": {}}

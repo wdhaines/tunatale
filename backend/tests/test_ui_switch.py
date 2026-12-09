@@ -483,7 +483,7 @@ class TestCebuanoCatalog:
 
 @pytest.fixture
 def switch_app():
-    """Cebuano (a catalog) and Tagalog (none), each with its own DB, as the middleware picks them."""
+    """Cebuano, Tagalog and Norwegian, each with its own DB, as the middleware picks them."""
     from app.languages import get_language
     from app.storage.store import ContentStore
 
@@ -530,6 +530,10 @@ class TestRoute:
         resp = await _get_switched("no")
         assert "gradePage.rangeNow" in resp.json()["keys"]
 
-    async def test_a_language_with_no_catalog_switches_nothing(self, switch_app):
+    async def test_a_language_with_no_catalog_switches_nothing(self, switch_app, monkeypatch):
+        """Every registered language has a catalog since aam8.4, so Tagalog stands in with its facet turned off."""
+        from app.languages import _CONFIGS
+
+        monkeypatch.setattr(_CONFIGS["tl"], "ui_catalog_path", None)
         resp = await _get_switched("tl")
         assert resp.json() == {"keys": []}
