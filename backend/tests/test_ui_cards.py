@@ -71,10 +71,6 @@ class TestUiCardsData:
         ]
         assert len({c.key for c in cards}) == len(cards)
 
-    def test_slovene_registers_no_list_yet(self):
-        """Norwegian came next (tunatale-ka0f, owner 12-07: "Norwegian first"); Slovene's list is still to write."""
-        assert get_ui_cards_path("sl") is None
-
     def test_no_day_serves_two_neighbours_of_one_category(self):
         for day in _days(_cards()):
             served = _serve_order(day)
@@ -330,7 +326,9 @@ class TestReleasePhase:
     async def test_a_language_with_no_list_releases_nothing(self):
         db = SRSDatabase(":memory:")
         conn = _make_dual_collection_conn()
-        sync = AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="sl")
+        sync = AnkiSync(
+            db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="tl"
+        )  # Tagalog has no list
         report = sync.release_ui_cards()
         assert report.added == report.moved == report.present == []
 
@@ -498,3 +496,73 @@ class TestNorwegianList:
         first = _no_cards()[:PER_DAY]
         # A fresh deck has none of the words, so the first day adds its three, moves included.
         assert report.added == [c.key for c in first]
+
+
+# ── Slovene (tunatale-ka0f) ───────────────────────────────────────────────────
+
+SL = "sl"
+# Measured 2026-12-09 on an APFS copy of the live tunatale_sl.db: 5/143 labels switched; the other 138
+# wait on 111 gate words: 7 known, 4 studied but not yet known (dobro kartica nov poslušati, left to the
+# learner), none waiting in the queue, and these 96 with no card. Four more had none and get none: they
+# gate only labels the phone never shows or that never switch (as Cebuano's patingog).
+SL_NEVER_SHOWN = {"prejšnji", "premor", "predvajati", "brisanje"}
+SL_OPPOSITES = [
+    {"viden", "zakriti"}, {"vklop", "izklop"}, {"vklop", "izklopiti"}, {"prej", "potem"}, {"prikazati", "skriti"},
+    {"enostavno", "zahteven"}, {"prepoznavanje", "tvorjenje"}, {"razumevanje", "govorjenje"},
+    {"vprašanje", "odgovor"}, {"potrditi", "preklicati"},
+]  # fmt: skip
+
+
+def _sl_cards() -> list[UiCard]:
+    return load_ui_cards(get_ui_cards_path(SL))
+
+
+class TestSloveneList:
+    def test_the_plan_is_96_new_cards_and_no_moves(self):
+        cards = _sl_cards()
+        assert len(cards) == 96
+        assert all(c.planned == "new" for c in cards)
+        assert len({c.key for c in cards}) == len(cards)
+        assert {"tudi", "vaja", "stavek", "zapasti", "spregatev"} <= {c.text for c in cards}
+
+    def test_words_the_phone_never_shows_get_no_card(self):
+        assert not {c.text for c in _sl_cards()} & SL_NEVER_SHOWN
+
+    def test_rows_are_plain_words_as_the_deck_keys_them(self):
+        """The Slovene deck does not key words by part of speech, so an add keyed 'noun' would mint a
+        card the label's plain gate never finds."""
+        assert all(c.disambig == "" for c in _sl_cards())
+
+    def test_every_card_gates_a_label(self):
+        catalog = json.loads(get_ui_catalog_path(SL).read_text(encoding="utf-8"))
+        gates = {gate for entry in catalog["messages"].values() for gate in label_gates(entry)}
+        for card in _sl_cards():
+            assert CardKey(card.text.casefold()) in gates, card
+
+    def test_every_card_has_an_english_back(self):
+        assert all(c.english.strip() for c in _sl_cards())
+
+    def test_no_day_serves_two_neighbours_of_one_category(self):
+        for day in _days(_sl_cards()):
+            served = _serve_order(day)
+            assert all(a.category != b.category for a, b in itertools.pairwise(served)), [c.text for c in served]
+
+    def test_opposite_pairs_land_on_different_days(self):
+        for day in _days(_sl_cards()):
+            texts = {c.text for c in day}
+            assert all(len(pair & texts) < 2 for pair in SL_OPPOSITES), texts
+
+    def test_an_added_card_is_found_by_the_labels_gate(self):
+        db = _db()
+        out = release_ui_cards(db, _sl_cards()[:PER_DAY], language_code=SL, today=DAY)
+        assert len(out.added) == PER_DAY
+        found = db.ui_word_cards([CardKey(c.text) for c in _sl_cards()[:PER_DAY]])
+        assert all(found[CardKey(c.text)] for c in _sl_cards()[:PER_DAY]), found
+
+    async def test_the_sync_reads_slovenes_registered_list(self):
+        db = SRSDatabase(":memory:")
+        sync = AnkiSync(
+            db=db, _reader=FakeReader(), _writer=OfflineWriter(_make_dual_collection_conn()), language_code=SL
+        )
+        report = sync.release_ui_cards(dry_run=True)
+        assert report.added == [c.key for c in _sl_cards()[:PER_DAY]]

@@ -1,0 +1,112 @@
+# The words the Slovene UI labels need as cards, in release order (tunatale-ka0f; Cebuano's list is the model).
+# Released 3 per study day by the sync's release phase (app/srs/ui_cards.py): a word with no card is added
+# at the front of the new queue, tagged tt-ui, in the shared new-card budget. 96 words, 32 study days.
+# Source: switched_keys + ui_word_cards on an APFS copy of the live tunatale_sl.db, 2026-12-09: 5/143
+# labels switched; the other 138 wait on 111 gate words: 7 known, 4 studied but not yet known (dobro,
+# kartica, nov, poslušati; nothing to release), none waiting in the queue, and 100 with no card. Four of
+# those get none: prejšnji, premor, predvajati, brisanje gate only labels the phone never shows (aria and
+# hover titles, findings-xqqz3) or that never switch (neverSwitch.ts), as Cebuano's patingog.
+# disambig_key: empty. The Slovene deck keys words plainly, so the label's plain gate finds the card.
+# Glosses: the English of the UI label the catalog cites the word for (sl ui_catalog.json, SSKJ²/Anki/
+# MediaWiki citations), shortened to the word's own share of the label; function words (ta, do, čez, pol,
+# ves, biti) and učen (SSKJ² učen 'relating to learning', as in učni načrt) glossed from that sense.
+# Order: by corpus frequency (wordfreq sl; participles it lacks count 0), then in days of 3 with no two
+# neighbours of one category and the opposite pairs (Vidni/Zakriti, Vklop/Izklop, Prej/Potem,
+# Prikaži/Skrij, Enostavno/Zahtevno, ...) on different days. tests/test_ui_cards.py holds both.
+text	disambig_key	english	category	planned
+tudi		also	adv	new
+do		until, up to	prep	new
+več		more	adv	new
+ta		this	pron	new
+danes		today	adv	new
+biti		be	verb	new
+potem		after, then	adv	new
+čez		in (time), across	prep	new
+zdaj		now	adv	new
+prej		before	adv	new
+vprašanje		question	noun	new
+nazaj		back	adv	new
+pol		half	num	new
+ves		all	pron	new
+naslednji		next	adj	new
+drug		different, other	adj	new
+enostavno		easy, easily	adv	new
+odgovor		answer	noun	new
+domov		home	adv	new
+pregled		review	noun	new
+znova		again	adv	new
+pomen		meaning	noun	new
+znan		known	adj	new
+načrt		plan	noun	new
+beseda		word	noun	new
+prepričan		sure	adj	new
+korak		step	noun	new
+hitrost		speed	noun	new
+cel		whole	adj	new
+vrsta		turn, line	noun	new
+začeti		start	verb	new
+uspešen		successful, passed	adj	new
+razumevanje		understanding	noun	new
+učenje		learning	noun	new
+brati		read	verb	new
+gumb		button, control	noun	new
+ocena		grade	noun	new
+viden		visible	adj	new
+omejitev		limit, budget	noun	new
+priročnik		reference, handbook	noun	new
+skriti		hide	verb	new
+angleščina		English	noun	new
+shranjevanje		saving	noun	new
+končan		done, finished	adj	new
+vaja		drill, exercise	noun	new
+stavek		sentence	noun	new
+obdržati		keep	verb	new
+prepoznavanje		recognition	noun	new
+dialog		dialogue	noun	new
+samodejno		automatically, hands-free	adv	new
+dodati		add	verb	new
+ponoviti		repeat	verb	new
+označen		marked	adj	new
+potrditi		confirm	verb	new
+prikazati		show	verb	new
+zastoj		standstill, stuck	noun	new
+znati		know (how)	verb	new
+izbrisati		delete	verb	new
+ključen		key	adj	new
+nastavitev		setting	noun	new
+oceniti		grade	verb	new
+ocenjen		graded	adj	new
+načrtovati		plan	verb	new
+govorjenje		speaking	noun	new
+naraven		natural	adj	new
+podrobnost		detail	noun	new
+shranjen		saved	adj	new
+vrstica		line	noun	new
+opravljen		passed, done	adj	new
+preklicati		cancel	verb	new
+zahteven		hard, demanding	adj	new
+izklop		off, switching off	noun	new
+fraza		phrase	noun	new
+zdržati		hold, last	verb	new
+nalaganje		loading	noun	new
+lekcija		lesson	noun	new
+razločno		clearly, enunciated	adv	new
+izklopiti		turn off	verb	new
+prezreti		ignore	verb	new
+razdelek		section	noun	new
+shraniti		save	verb	new
+vklop		on, switching on	noun	new
+predelan		studied, gone through	adj	new
+zamuda		delay, lateness	noun	new
+tvorjenje		production	noun	new
+zakriti		cover, hide	verb	new
+suspendiran		suspended	adj	new
+izgovorjen		pronounced	adj	new
+podnapis		caption, subtitle	noun	new
+izklopljen		off, turned off	adj	new
+ponastaviti		reset	verb	new
+pregledan		reviewed	adj	new
+spregatev		conjugation	noun	new
+trenuten		current	adj	new
+zapasti		fall due	verb	new
+učen		of learning (učni načrt: curriculum)	adj	new

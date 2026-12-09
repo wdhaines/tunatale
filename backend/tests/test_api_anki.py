@@ -23,6 +23,18 @@ def _clean_app_state():
         delattr(app.state, "srs_db")
 
 
+@pytest.fixture(autouse=True)
+def _slovene_ui_cards_released(_clean_app_state):
+    """A Slovene sync adds its first UI-label cards (tunatale-ka0f), with their media. These tests
+    count what one sync does for the rows they seed, so every db the endpoint can open for the
+    default language starts with that list handled."""
+    from app.config import settings
+
+    urls = [settings.database_url, *settings.database_urls.values()]
+    for db in [app.state.srs_db, *(SRSDatabase(url.removeprefix("sqlite:///")) for url in urls)]:
+        ui_cards_already_released(db, "sl")
+
+
 # ── POST /api/anki/peer-sync (AnkiWeb peer sync; works with Anki open) ─────────
 
 

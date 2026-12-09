@@ -120,6 +120,8 @@ register(
         pronouns_path=Path(__file__).parent / "data" / "pronouns.json",
         calendar_path=Path(__file__).parent / "data" / "calendar.json",
         ui_catalog_path=Path(__file__).parent / "data" / "ui_catalog.json",
+        # The words the labels still wait on, released 3 a day by the sync (tunatale-ka0f).
+        ui_cards_path=Path(__file__).parent / "data" / "ui_cards.tsv",
         wordfreq_lang="sl",
         a1_morphology=SLOVENE_A1_MORPHOLOGY,
     ),

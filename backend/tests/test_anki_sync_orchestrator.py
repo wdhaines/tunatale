@@ -647,6 +647,15 @@ class TestSociableSync:
     sociable tests is prevented.
     """
 
+    @pytest.fixture(autouse=True)
+    def _slovene_ui_cards_released(self):
+        """A Slovene sync adds its first UI-label cards (tunatale-ka0f); these tests count the legs
+        and notes one sync makes for the rows they seed, so the list starts handled."""
+        from app.srs.database import SRSDatabase
+        from tests._helpers.ui_cards import ui_cards_already_released
+
+        ui_cards_already_released(SRSDatabase(settings.database_url), "sl")
+
     @pytest.mark.usefixtures("sociable_tt_collection", "fake_driver")
     def test_unlinked_cloze_item_gets_linked_and_written(self):
         """b0a4b8a guard: unlinked TT cloze collocation → real peer_sync →
