@@ -147,6 +147,19 @@ async function stubAudio(page: Page, request: APIRequestContext, lessonId: strin
 	);
 	for (const s of sections)
 		await serveWav(page, `**/api/audio/${s.audio_id}`, ((s.cues as unknown[]).length * STEP_MS) / 1000 + 5);
+	// Keep the page's Audio elements reachable, so a check can move the playhead
+	// the way playing would (as in hands-free-handoff.spec.ts).
+	await page.addInitScript(() => {
+		const made: HTMLAudioElement[] = [];
+		(window as unknown as { made: HTMLAudioElement[] }).made = made;
+		const Real = window.Audio;
+		window.Audio = function (src?: string) {
+			const el = new Real(src);
+			made.push(el);
+			return el;
+		} as unknown as typeof Audio;
+		window.Audio.prototype = Real.prototype;
+	});
 	return sections;
 }
 
@@ -212,6 +225,22 @@ test("Role tab: the rotation's character, a tap to the next, and English cues", 
 	}
 	await expect(caption).toHaveAttribute("title", "Maria");
 	await page.screenshot({ path: "test-results/take-a-role-listen.png" });
+
+	// Repeat drills the whole turn (tunatale-dakx): from Maria's answer, Repeat
+	// goes back to her name, the start of the turn, not to the answer itself.
+	const answer = cues[cues.indexOf(cue) + 1];
+	expect(answer.role).toBe("answer");
+	await page.evaluate((t) => {
+		const all = (window as unknown as { made: HTMLAudioElement[] }).made;
+		all.filter((a) => a.src.includes("/api/audio/tr-")).at(-1)!.currentTime = t;
+	}, answer.start_ms / 1000 + 0.1);
+	await expect(caption).toHaveAttribute("title", answer.text);
+	const repeat = page.locator("button[aria-pressed]", { hasText: "Repeat" });
+	await repeat.click();
+	await expect(repeat).toHaveAttribute("aria-pressed", "true");
+	await expect(caption).toHaveAttribute("title", "Maria");
+	await page.screenshot({ path: "test-results/take-a-role-repeat.png" });
+	await repeat.click();
 
 	// Names off: the plain English-cue track, remembered for the next lesson.
 	await names.click();

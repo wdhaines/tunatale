@@ -691,6 +691,52 @@ describe("playbackController", () => {
         ctrl.prevCue();
         expect(audioEl.currentTime).toBe(6);
       });
+
+      // tunatale-dakx (owner 12-10): Repeat on the Role tab drills the learner's
+      // WHOLE turn — the cue, the pause to speak into, and the answer — over the
+      // same stop span Next/Back step by, not just the cue the playhead is in.
+      describe("Repeat drills the whole turn (tunatale-dakx)", () => {
+        it("engaging from the answer rewinds to the turn's cue, not the answer", () => {
+          // 60 s is inside Dodong's answer (59.664-63.528); the turn starts at
+          // his "Dodong" cue, 51.928.
+          const ctrl = at(createController({ audio: roleAudio }), 60);
+          ctrl.toggleRepeatLatch();
+          expect(audioEl.currentTime).toBeCloseTo(51.928, 3);
+        });
+
+        it("loops at the next stop, so the pause after the answer is kept", () => {
+          const ctrl = at(createController({ audio: roleAudio }), 60);
+          ctrl.toggleRepeatLatch();
+          at(ctrl, 63.6); // past the answer's own end: still inside the turn
+          expect(audioEl.currentTime).toBeCloseTo(63.6, 3);
+          at(ctrl, 67.392); // the next stop (Loling's name): back to the cue
+          expect(audioEl.currentTime).toBeCloseTo(51.928, 3);
+          at(ctrl, 67.4); // and again
+          expect(audioEl.currentTime).toBeCloseTo(51.928, 3);
+        });
+
+        it("engaging inside the learner's pause drills that turn too", () => {
+          const ctrl = at(createController({ audio: roleAudio }), 56);
+          ctrl.toggleRepeatLatch();
+          expect(audioEl.currentTime).toBeCloseTo(51.928, 3);
+        });
+
+        it("the last turn loops at its answer's end", () => {
+          const ctrl = at(createController({ audio: roleAudio }), 123);
+          ctrl.toggleRepeatLatch();
+          expect(audioEl.currentTime).toBeCloseTo(109.984, 3);
+          at(ctrl, 125.1);
+          expect(audioEl.currentTime).toBeCloseTo(125.1, 3);
+          at(ctrl, 125.232);
+          expect(audioEl.currentTime).toBeCloseTo(109.984, 3);
+        });
+
+        it("a single Repeat rewinds to the turn's cue", () => {
+          const ctrl = at(createController({ audio: roleAudio }), 62);
+          ctrl.repeatCue();
+          expect(audioEl.currentTime).toBeCloseTo(51.928, 3);
+        });
+      });
     });
 
     it("nextCue/prevCue are no-ops when cues is null", () => {

@@ -227,6 +227,31 @@ function roleLineStops(cues: Cue[], sectionIndex: number | null): number[] {
   return stops;
 }
 
+// The span Repeat replays on a take-a-role track (tunatale-dakx): the line stop
+// the playhead is in, up to the next stop — so a learner turn repeats its cue,
+// the pause to speak into, and the answer — or to the section's last line end.
+// Null off a take-a-role line, where Repeat keeps to the cue.
+interface RepeatSpan {
+  index: number;
+  start_ms: number;
+  end_ms: number;
+}
+function roleRepeatSpan(cues: Cue[], cue: Cue, t: number): RepeatSpan | null {
+  if (cue.section_type !== "take_role") return null;
+  const stops = roleLineStops(cues, cue.section_index);
+  let here = 0;
+  while (here + 1 < stops.length && stops[here + 1] <= t) here++;
+  const section = cues.filter(
+    (c) => c.section_type === "take_role" && c.section_index === cue.section_index,
+  );
+  const next = stops[here + 1];
+  return {
+    index: cue.index,
+    start_ms: Math.round(stops[here] * 1000),
+    end_ms: next === undefined ? section[section.length - 1].end_ms : Math.round(next * 1000),
+  };
+}
+
 function findCueByIndex(cues: Cue[], index: number): Cue | undefined {
   return cues.find((c) => c.index === index);
 }
@@ -342,7 +367,9 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   // the ORDERING, and it guards the two defects TOGETHER. The pin is
   // defence-in-depth against someone later moving that check. Do not delete it
   // on the grounds that no test fails.
-  let latchedCue: Cue | null = null;
+  // What Repeat loops: a cue's own span, or on a take-a-role track the whole
+  // line stop it is in (tunatale-dakx). `index` is the cue's, for the trace.
+  let latchedCue: RepeatSpan | null = null;
   // Browsers QUEUE the pause event, so destroy()'s own pause() fires the
   // listener AFTER src="" has reset currentTime to 0 — without this flag the
   // listener would overwrite the resume position destroy just saved.
@@ -1120,10 +1147,14 @@ export function createPlaybackController(deps: Deps): PlaybackController {
 
   // --- Repeat ---
 
+  function repeatSpan(cue: Cue): RepeatSpan {
+    return roleRepeatSpan(activeCues!, cue, audioEl.currentTime + 0.001) ?? cue;
+  }
+
   function repeatCue(): void {
     const cue = currentCue;
     if (!cue) return;
-    doSeek(cue.start_ms / 1000);
+    doSeek(repeatSpan(cue).start_ms / 1000);
   }
 
   // --- Latching repeat (tunatale-b23x) ---
@@ -1161,11 +1192,11 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     // crosses into it.
     const cue = currentCue;
     if (!cue) return;
-    latchedCue = cue;
+    latchedCue = repeatSpan(cue);
     repeatLatched = true;
     trace("latch:on", `cue=${cue.index}`);
-    // Engaging is itself the first repetition: rewind the sentence.
-    doSeek(cue.start_ms / 1000);
+    // Engaging is itself the first repetition: rewind the sentence (or turn).
+    doSeek(latchedCue.start_ms / 1000);
   }
 
   // --- Hands-free advance (shared by `ended` and Section ▶) ---
