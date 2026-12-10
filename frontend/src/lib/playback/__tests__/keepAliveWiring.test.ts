@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 import { createPlaybackController } from "../playbackController.svelte";
-import type { KeepAlive } from "../keepAlive";
+import { adoptParkedKeepAlive, parkKeepAlive, type KeepAlive } from "../keepAlive";
 import type { Cue, LessonAudio } from "#lib/api.js";
 import { readMediaTrace, setMediaTraceEnabled, clearMediaTrace } from "#lib/mediaTrace.js";
 
@@ -95,8 +95,8 @@ const lessonAudio: LessonAudio = {
 
 describe("keep-alive across track boundaries (tunatale-bibo)", () => {
   let audioEl: HTMLAudioElement;
-  let keepAlive: { [K in keyof KeepAlive]: Mock<() => void> };
-  let onHandsFreeEnd: Mock<() => void>;
+  let keepAlive: { [K in keyof KeepAlive]: Mock };
+  let onHandsFreeEnd: Mock<() => void | Promise<unknown>>;
 
   beforeEach(() => {
     audioEl = makeFakeAudio();
@@ -104,13 +104,15 @@ describe("keep-alive across track boundaries (tunatale-bibo)", () => {
       start: vi.fn<() => void>(),
       stop: vi.fn<() => void>(),
       destroy: vi.fn<() => void>(),
+      reportTo: vi.fn(),
     };
-    onHandsFreeEnd = vi.fn<() => void>();
+    onHandsFreeEnd = vi.fn<() => void | Promise<unknown>>();
   });
 
   afterEach(() => {
     setMediaTraceEnabled(false);
     vi.unstubAllGlobals();
+    adoptParkedKeepAlive();
   });
 
   function mk() {
@@ -184,20 +186,115 @@ describe("keep-alive across track boundaries (tunatale-bibo)", () => {
     expect(keepAlive.stop).toHaveBeenCalledTimes(1);
   });
 
-  it("hands-free: the end of the LAST pass stops it before the page is told", () => {
+  function endLastPass() {
     const ctrl = mk();
     ctrl.setHandsFree(true);
     ctrl.selectTrack("translated", null, true);
     audioEl.dispatchEvent(new Event("loadedmetadata"));
     startPlaying();
-    onHandsFreeEnd.mockImplementation(() => {
-      expect(keepAlive.stop).toHaveBeenCalledTimes(1);
-    });
-
     playToEnd();
+    return ctrl;
+  }
 
+  // Lets a promise's .then/.catch callbacks run.
+  async function flush() {
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+  }
+
+  it("hands-free: the end of the LAST pass stops it when the page hands off nothing", () => {
+    endLastPass();
     expect(onHandsFreeEnd).toHaveBeenCalledTimes(1);
     expect(keepAlive.stop).toHaveBeenCalledTimes(1);
+  });
+
+  // tunatale-74yt: the page's hand-off is async (it re-reads the lesson map,
+  // then navigates). Stopping before it settles left the page with no player
+  // for the whole navigation.
+  it("hands-free: while the page's hand-off is pending, it keeps playing", () => {
+    onHandsFreeEnd.mockReturnValue(new Promise(() => {}));
+    endLastPass();
+    expect(onHandsFreeEnd).toHaveBeenCalledTimes(1);
+    expect(keepAlive.stop).not.toHaveBeenCalled();
+  });
+
+  it("destroyed mid hand-off, it is parked for the next lesson, not destroyed", () => {
+    onHandsFreeEnd.mockReturnValue(new Promise(() => {}));
+    const ctrl = endLastPass();
+    ctrl.destroy();
+    expect(keepAlive.destroy).not.toHaveBeenCalled();
+    expect(keepAlive.stop).not.toHaveBeenCalled();
+    expect(adoptParkedKeepAlive()).toBe(keepAlive);
+  });
+
+  it("a hand-off that settles with nothing playing stops it (no next lesson, or the navigation failed)", async () => {
+    onHandsFreeEnd.mockReturnValue(Promise.resolve());
+    const ctrl = endLastPass();
+    await flush();
+    expect(keepAlive.stop).toHaveBeenCalledTimes(1);
+    ctrl.destroy();
+    expect(keepAlive.destroy).toHaveBeenCalledTimes(1);
+    expect(adoptParkedKeepAlive()).toBeNull();
+  });
+
+  it("a hand-off that rejects stops it too", async () => {
+    onHandsFreeEnd.mockReturnValue(Promise.reject(new Error("map failed")));
+    endLastPass();
+    await flush();
+    expect(keepAlive.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("a hand-off that settles while this controller plays again leaves it running", async () => {
+    let settle!: () => void;
+    onHandsFreeEnd.mockReturnValue(new Promise<void>((r) => (settle = r)));
+    endLastPass();
+    startPlaying();
+    settle();
+    await flush();
+    expect(keepAlive.stop).not.toHaveBeenCalled();
+  });
+
+  it("a hand-off that settles after destroy touches the parked keep-alive no more", async () => {
+    let settle!: () => void;
+    onHandsFreeEnd.mockReturnValue(new Promise<void>((r) => (settle = r)));
+    const ctrl = endLastPass();
+    ctrl.destroy();
+    settle();
+    await flush();
+    expect(keepAlive.stop).not.toHaveBeenCalled();
+    expect(keepAlive.destroy).not.toHaveBeenCalled();
+  });
+
+  it("the next controller adopts the parked keep-alive, retargets its events and traces the adoption", () => {
+    clearMediaTrace();
+    setMediaTraceEnabled(true);
+    parkKeepAlive(keepAlive);
+    createPlaybackController({
+      createAudio: () => audioEl,
+      mediaSession: undefined,
+      storage: makeStorage(),
+      lessonId: "l2",
+      audioUrl: null,
+      audio: lessonAudio,
+    });
+    startPlaying();
+    expect(adoptParkedKeepAlive()).toBeNull();
+    expect(keepAlive.start).toHaveBeenCalledTimes(1);
+    expect(keepAlive.reportTo).toHaveBeenCalledTimes(1);
+    const report = keepAlive.reportTo.mock.calls[0][0] as (e: string) => void;
+    report("ka:pause");
+    const lines = readMediaTrace();
+    expect(lines.some((l) => l.includes("ka:adopted"))).toBe(true);
+    expect(lines.some((l) => l.includes("ka:pause") && l.includes("section=natural_speed"))).toBe(
+      true,
+    );
+  });
+
+  it("a parked hand-off is traced", () => {
+    clearMediaTrace();
+    setMediaTraceEnabled(true);
+    onHandsFreeEnd.mockReturnValue(new Promise(() => {}));
+    endLastPass().destroy();
+    expect(readMediaTrace().some((l) => l.includes("ka:parked"))).toBe(true);
   });
 
   it("a pause event during a track swap does not stop it", () => {

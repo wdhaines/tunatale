@@ -1,7 +1,7 @@
 import { untrack } from "svelte";
 import type { Cue, CueRef, LessonAudio } from "#lib/api.js";
 import { mediaTrace, mediaTraceSource } from "#lib/mediaTrace.js";
-import { createKeepAlive, type KeepAlive } from "./keepAlive";
+import { adoptParkedKeepAlive, createKeepAlive, parkKeepAlive, type KeepAlive } from "./keepAlive";
 import type { SectionType } from "#lib/sectionTypes.js";
 
 // The hands-free pass sequence, in order of playback. One const so a later
@@ -161,7 +161,12 @@ interface Deps {
   // and deliberately does not learn to load another: what comes next (the next
   // day, the next review session) is the page's question, and only the page can
   // answer it. So this reports the fact and stops.
-  onHandsFreeEnd?: () => void;
+  //
+  // A page that hands off returns a promise that settles once it has (or has
+  // found nothing to hand off to). Until then the keep-alive goes on playing,
+  // and a destroy in that window parks it for the next lesson's controller
+  // (tunatale-74yt; see parkKeepAlive).
+  onHandsFreeEnd?: () => void | Promise<unknown>;
 }
 
 function getRefGroupKey(cue: Cue): string {
@@ -479,7 +484,30 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   // Playing exactly while this controller means to be playing: started with the
   // lesson audio, kept across every track swap, stopped at every real stop
   // (tunatale-bibo; the mechanism is in keepAlive.ts).
-  const keepAlive = deps.keepAlive ?? createKeepAlive({ onEvent: (event) => trace(event) });
+  //
+  // Resolved on first use, not at construction: the previous lesson's controller
+  // parks its keep-alive when it is destroyed mid hand-off, and that can happen
+  // after this one is built. Adopting it keeps the media session alive across
+  // the navigation (tunatale-74yt).
+  let ownKeepAlive: KeepAlive | null = deps.keepAlive ?? null;
+  function resolveKeepAlive(): KeepAlive {
+    if (ownKeepAlive) return ownKeepAlive;
+    const adopted = adoptParkedKeepAlive();
+    if (adopted) {
+      adopted.reportTo((event) => trace(event));
+      trace("ka:adopted");
+      ownKeepAlive = adopted;
+    } else {
+      ownKeepAlive = createKeepAlive({ onEvent: (event) => trace(event) });
+    }
+    return ownKeepAlive;
+  }
+  const keepAlive = {
+    start: () => resolveKeepAlive().start(),
+    stop: () => resolveKeepAlive().stop(),
+  };
+  // Set while the page's hand-off promise is unsettled.
+  let handOffPending = false;
 
   // Audio event listeners
   onEl("timeupdate", () => {
@@ -1177,10 +1205,21 @@ export function createPlaybackController(deps: Deps): PlaybackController {
       return;
     }
     playing = false;
-    keepAlive.stop();
     if (mediaSession) mediaSession.playbackState = "none";
     updatePositionState();
-    deps.onHandsFreeEnd?.();
+    const handOff = deps.onHandsFreeEnd?.();
+    if (!(handOff instanceof Promise)) {
+      keepAlive.stop();
+      return;
+    }
+    handOffPending = true;
+    const settle = () => {
+      handOffPending = false;
+      // Destroyed: the keep-alive is parked and belongs to the next lesson.
+      // Playing again: this controller still needs it.
+      if (!destroyed && audioEl.paused) keepAlive.stop();
+    };
+    handOff.then(settle, settle);
   }
 
   // Back to the FIRST pass this lesson has (key_phrases, when it exists), from
@@ -1333,7 +1372,12 @@ export function createPlaybackController(deps: Deps): PlaybackController {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pagehide", onPageHide);
       audioEl.pause();
-      keepAlive.destroy();
+      if (handOffPending && ownKeepAlive) {
+        parkKeepAlive(ownKeepAlive);
+        trace("ka:parked");
+      } else {
+        ownKeepAlive?.destroy();
+      }
       saveResume();
       audioEl.src = "";
       // Ownership-scoped: a stale controller must not clear a session another

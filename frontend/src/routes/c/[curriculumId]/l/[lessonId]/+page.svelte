@@ -152,7 +152,9 @@
 		}
 		mediaTrace(`handoff:goto to=${next.lesson_id}`);
 		handsFreePref.armHandoff();
-		void goto(`/c/${data.curriculum.id}/l/${next.lesson_id}`);
+		// Awaited: the player keeps its keep-alive playing until this settles
+		// (tunatale-74yt).
+		await goto(`/c/${data.curriculum.id}/l/${next.lesson_id}`);
 	}
 
 	// SvelteKit reuses this component on same-route param changes (e.g. the
