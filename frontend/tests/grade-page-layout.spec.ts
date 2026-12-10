@@ -138,12 +138,12 @@ for (const phone of PHONES) {
 }
 
 /**
- * Two Say-it rows on one sentence (owner, 2026-12-10, from the phone): each row hides its own
- * blank (a button) and its sibling's answer (tunatale-5i1p.14). The two blurs were different
- * heights, a button's box beside an inline span's, which marked the asked blank by accident.
- * Owner's call: the same size, and the asked blank marked on purpose by an outline.
+ * Two Say-it rows on one sentence (owner, 2026-12-10, from the phone). The page shows one of them
+ * (tunatale-o1ta), so a line carries one blur: the asked blank, a button outlined on purpose (the
+ * owner's call). A button took the line's 2.1 line-height and stood 40px in a 25px line; its box
+ * stays the text's height.
  */
-test('Say it: every blur in a line is one height, and the asked blank is outlined', async ({ page }) => {
+test('Say it: one blur in a line, outlined, the height of its text', async ({ page }) => {
 	await page.setViewportSize({ width: 412, height: 900 });
 	const text = 'Kay ako lang ibilin ning akong amigo dinhi.';
 	const row = (item_id: number, word: string) => ({
@@ -179,23 +179,22 @@ test('Say it: every blur in a line is one height, and the asked blank is outline
 	await page.goto('/grade/g1?back=%2F&title=Siblings');
 	await page.getByRole('tab', { name: /Say it/ }).click();
 	const rows = page.locator('.say');
-	await expect(rows).toHaveCount(2);
-
-	for (const r of await rows.all()) {
-		const blurs = await r.locator('.hidden-word').evaluateAll((els) =>
-			els.map((e) => {
-				const s = getComputedStyle(e);
-				return {
-					asked: e.tagName === 'BUTTON',
-					height: Math.round(e.getBoundingClientRect().height * 10) / 10,
-					outlined: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0,
-				};
-			}),
-		);
-		expect(blurs.map((b) => b.asked).sort()).toEqual([false, true]);
-		expect(new Set(blurs.map((b) => b.height)).size, `heights ${JSON.stringify(blurs)}`).toBe(1);
-		expect(blurs.find((b) => b.asked)!.outlined).toBe(true);
-		expect(blurs.find((b) => !b.asked)!.outlined).toBe(false);
-	}
-	await page.screenshot({ path: 'test-results/grade-say-sibling-blurs.png' });
+	await expect(rows).toHaveCount(1);
+	const blur = await rows.first().evaluate((say) => {
+		const blurs = [...say.querySelectorAll('.hidden-word')];
+		const b = blurs[0];
+		const s = getComputedStyle(b);
+		return {
+			count: blurs.length,
+			asked: b.tagName === 'BUTTON',
+			height: b.getBoundingClientRect().height,
+			fontSize: parseFloat(getComputedStyle(say).fontSize),
+			outlined: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0,
+		};
+	});
+	expect(blur.count).toBe(1);
+	expect(blur.asked).toBe(true);
+	expect(blur.outlined).toBe(true);
+	expect(blur.height, JSON.stringify(blur)).toBeLessThan(blur.fontSize * 1.8);
+	await page.screenshot({ path: 'test-results/grade-say-one-blur.png' });
 });

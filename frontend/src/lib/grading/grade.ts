@@ -125,6 +125,15 @@ function spelledWords(words: WordToken[], spelled: string | undefined): string[]
   return shown?.length === words.length ? shown : words.map(surface);
 }
 
+function carrier(card: GradePlanCard): (w: WordToken) => boolean {
+  return (w) => w.srs_item_id === card.item_id || w.collocation_span_id === card.item_id;
+}
+
+/** The first transcript line carrying *card*'s id: the line a word or phrase row shows. */
+function carryingLine(card: GradePlanCard, transcript: TranscriptData | null) {
+  return transcript?.dialogue_lines.find((l) => l.words.some(carrier(card))) ?? null;
+}
+
 /**
  * The line a word or phrase card sits in: the first transcript line carrying
  * its card id, with that word (or the phrase's whole span) hidden. Null when
@@ -136,11 +145,10 @@ function lineFor(
   transcript: TranscriptData | null,
   spellings: Record<string, string>,
 ): SayLine | null {
-  const carries = (w: WordToken) =>
-    w.srs_item_id === card.item_id || w.collocation_span_id === card.item_id;
-  for (const line of transcript?.dialogue_lines ?? []) {
+  const carries = carrier(card);
+  const line = carryingLine(card, transcript);
+  if (line) {
     const first = line.words.findIndex(carries);
-    if (first < 0) continue;
     const words = spelledWords(line.words, spellings[line.sentence ?? joinWords(line.words)]);
     // The first contiguous run only: a phrase's span is one run, and a word
     // that occurs twice in its line hides once, not everything between the two
@@ -191,59 +199,60 @@ export function drillPromptEnglish(d: Drill): PromptEnglish[] {
   return parts.flatMap(([text, english]) => (text && english ? [{ text, english }] : []));
 }
 
-/** Another row's blank in the same line: where it sits, and the row that opens it. */
-export interface SiblingBlank {
-  start: number;
-  end: number;
-  key: string;
+/** A sentence as a key: letters and digits only, accents and case dropped, so a card's marked
+ * spelling (ibílin) and the transcript's plain one (ibilin) name the same line. */
+function sentenceKey(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[^\p{L}\p{N}]/gu, "")
+    .toLowerCase();
+}
+
+/** Which sentence a Say it row asks from, and which sentences it shows (its own line, and its
+ * cue's). Null for a row that shows no lesson line: a drill, a word in no line. */
+function rowSentences(
+  card: GradePlanCard,
+  transcript: TranscriptData | null,
+  spellings: Record<string, string>,
+): { asks: string; shows: string[] } | null {
+  if (card.drill) return null;
+  if (card.kind === "sentence") {
+    const asks = sentenceKey(card.text);
+    return { asks, shows: card.cue ? [asks, sentenceKey(card.cue.text)] : [asks] };
+  }
+  const line = carryingLine(card, transcript);
+  if (!line) return null;
+  // As the line's sentence card spells it: the transcript's Mister is the card's Místir.
+  const plain = line.sentence ?? joinWords(line.words);
+  const asks = sentenceKey(spellings[plain] ?? plain);
+  return { asks, shows: [asks] };
 }
 
 /**
- * The other blanks of *card*'s line among *cards* (tunatale-5i1p.14, owner 2026-12-04:
- * "Two blanks of the same sentence gives away both answers"). A row shows its line
- * with these hidden too, each until its own row is opened. Same line, same direction,
- * sentence rows only; a blank that overlaps this one is not a separate answer.
+ * The Say it rows to show today, and how many wait (tunatale-o1ta, owner 2026-12-10, rule A):
+ * no shown row shows another's answer. A row waits when a row before it asks from the sentence
+ * it shows (its line or its cue), or shows the sentence it asks from. *rows* come soonest due
+ * first, so the most overdue row of a sentence is the one shown. A waiting row keeps its due
+ * date: Review still serves it, and a later day's page shows it.
  */
-export function siblingBlanks(card: GradePlanCard, cards: GradePlanCard[]): SiblingBlank[] {
-  if (card.kind !== "sentence" || card.line_key == null) return [];
-  const start = card.blank_start ?? 0;
-  const end = card.blank_end ?? card.text.length;
-  return cards.flatMap((c) => {
-    if (c.item_id === card.item_id || c.kind !== "sentence" || c.line_key !== card.line_key)
-      return [];
-    if (c.direction !== card.direction || c.text !== card.text) return [];
-    const s = c.blank_start ?? 0;
-    const e = c.blank_end ?? c.text.length;
-    if (s < end && e > start) return [];
-    return [{ start: s, end: e, key: gradeKey(c) }];
-  });
-}
-
-/** One piece of a line stretch: plain text (``key`` null), or a sibling's answer that ``key`` opens. */
-export interface VeilPart {
-  text: string;
-  key: string | null;
-}
-
-/** ``text[from:to]`` cut around the *siblings* that fall inside it; empty pieces dropped. */
-export function veilSiblings(
-  text: string,
-  from: number,
-  to: number,
-  siblings: SiblingBlank[],
-): VeilPart[] {
-  const inside = siblings
-    .filter((b) => b.start >= from && b.end <= to)
-    .sort((a, b) => a.start - b.start);
-  const parts: VeilPart[] = [];
-  let at = from;
-  for (const b of inside) {
-    parts.push({ text: text.slice(at, b.start), key: null });
-    parts.push({ text: text.slice(b.start, b.end), key: b.key });
-    at = b.end;
+export function oneRowPerSentence(
+  rows: GradePlanCard[],
+  transcript: TranscriptData | null,
+  spellings: Record<string, string> = {},
+): { shown: GradePlanCard[]; held: number } {
+  const shown: GradePlanCard[] = [];
+  const taken: { asks: string; shows: string[] }[] = [];
+  let held = 0;
+  for (const card of rows) {
+    const mine = card.direction === "production" ? rowSentences(card, transcript, spellings) : null;
+    if (mine && taken.some((t) => mine.shows.includes(t.asks) || t.shows.includes(mine.asks))) {
+      held += 1;
+      continue;
+    }
+    if (mine) taken.push(mine);
+    shown.push(card);
   }
-  parts.push({ text: text.slice(at, to), key: null });
-  return parts.filter((p) => p.text !== "");
+  return { shown, held };
 }
 
 export function sayLine(

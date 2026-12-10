@@ -20,12 +20,10 @@
 		gradeKey,
 		RANGE_PRESETS,
 		sayLine,
-		siblingBlanks,
-		veilSiblings,
+		oneRowPerSentence,
 		stepRange,
 		type GradeRange
 	} from '#lib/grading/grade.js';
-	import type { SiblingBlank, VeilPart } from '#lib/grading/grade.js';
 	import GradeButtons from './GradeButtons.svelte';
 	import SentenceLineEditor from './SentenceLineEditor.svelte';
 	import BackLink from './BackLink.svelte';
@@ -106,7 +104,15 @@
 	}
 
 	const understandRows = $derived(plan?.cards.filter((c) => c.direction === 'recognition') ?? []);
-	const sayRows = $derived(plan?.cards.filter((c) => c.direction === 'production') ?? []);
+	// One row per sentence and its cue (tunatale-o1ta): the rest wait for another day.
+	const say = $derived(
+		oneRowPerSentence(
+			plan?.cards.filter((c) => c.direction === 'production') ?? [],
+			transcript,
+			plan?.line_spellings
+		)
+	);
+	const sayRows = $derived(say.shown);
 
 	function rate(card: GradePlanCard, rating: GradeRating) {
 		const key = gradeKey(card);
@@ -257,12 +263,6 @@
 	);
 	const rows = $derived(tab === 'understand' ? understandRows : sayRows);
 </script>
-
-<!-- A stretch of a Say it line, with any sibling row's answer veiled until that row is opened
-     (tunatale-5i1p.14). With no siblings it is the stretch as sayLine gave it. -->
-{#snippet veiled(parts: VeilPart[], raw: string, siblings: SiblingBlank[])}{#if siblings.length === 0}{raw}{:else}{#each parts as p, i (i)}{#if p.key === null || opened[p.key]}{p.text}{:else}<span
-				class="hidden-word sibling">{VEIL}</span
-			>{/if}{/each}{/if}{/snippet}
 
 <div class="grade-page">
 	<header class="top">
@@ -433,19 +433,13 @@
 									<span class="also">{t('drillCard.also', { word: line.choice.also })}</span>
 								{/if}
 							{:else}
-							{@const siblings = siblingBlanks(card, rows)}
-							{@const hiddenAt = line.before.length}
 							<span class="say"
-								>{@render veiled(veilSiblings(card.text, 0, hiddenAt, siblings), line.before, siblings)}<button
+								>{line.before}<button
 									class="hidden-word"
 									class:shown={opened[key]}
 									aria-label={opened[key] ? line.hidden : t('gradePage.showHidden')}
 									onclick={() => open(key)}>{opened[key] ? line.hidden : VEIL}</button
-								>{@render veiled(
-									veilSiblings(card.text, hiddenAt + line.hidden.length, card.text.length, siblings),
-									line.after,
-									siblings
-								)}</span
+								>{line.after}</span
 							>
 							{/if}
 							{#if line.english}
@@ -474,6 +468,9 @@
 					</div>
 				{/if}
 			{/each}
+			{#if tab === 'say' && say.held > 0}
+				<p class="muted held">{t('gradePage.held', { count: say.held })}</p>
+			{/if}
 			{#if laterCount > 0}
 				<p class="muted later">{t('gradePage.later', { count: laterCount })}</p>
 			{/if}
@@ -717,9 +714,8 @@
 		background: color-mix(in srgb, var(--color-primary) 18%, transparent);
 		color: transparent;
 		text-shadow: 0 0 9px var(--color-primary);
-		/* One box for every blur in a line, the row's own blank (a button) and a sibling's
-		   answer (a span) alike: a button took the line's 2.1 line-height and stood 40px
-		   beside the span's 25px (owner 2026-12-10). */
+		/* Its own box at the text's height: a button took the line's 2.1 line-height and stood
+		   40px tall in a 25px line (owner 2026-12-10). */
 		display: inline-block;
 		line-height: 1.2;
 		vertical-align: baseline;

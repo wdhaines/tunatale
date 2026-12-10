@@ -453,8 +453,9 @@ describe("GradePage — Say it", () => {
             item_id: 21,
             kind: "sentence",
             direction: "production",
-            text: "Maáyo.",
-            gloss: "Hello!",
+            // Not "Maáyo.": a row whose sentence is another row's cue waits (tunatale-o1ta).
+            text: "Dayón lang.",
+            gloss: "Come on in.",
           }),
         ],
       }),
@@ -466,15 +467,16 @@ describe("GradePage — Say it", () => {
     expect(within(cued).getByRole("button", { name: "Show the English" }).textContent).toBe(
       "xxxxx xxxx",
     );
-    const opener = rowOf("Maáyo.");
-    expect(opener.querySelector(".english")?.textContent).toBe("Hello!");
+    const opener = rowOf("Dayón lang.");
+    expect(opener.querySelector(".english")?.textContent).toBe("Come on in.");
     expect(within(opener).getByRole("button", { name: "Show the hidden word" }).textContent).toBe(
       "xxxxx xxxx",
     );
   });
 
-  it("two blanks of one line never show each other's answer until that row is opened", async () => {
-    // tunatale-5i1p.14 (owner, 2026-12-04): "Two blanks of the same sentence gives away both answers."
+  it("shows one blank of a sentence a day: the others wait, and no row carries another's veil", async () => {
+    // tunatale-o1ta (owner, 2026-12-10): related rows gave answers away, and a sentence with
+    // several blurred blanks could not be unblurred. Rule A: one row per sentence and its cue.
     const text = "Mag-uná lang ko níya.";
     const blank = (item_id: number, blank_start: number, blank_end: number) =>
       makeGradePlanCard({
@@ -489,21 +491,18 @@ describe("GradePage — Say it", () => {
       });
     getPlan.mockResolvedValue(plan({ cards: [word, blank(30, 0, 7), blank(31, 16, 20)] }));
     const view = await ready();
-    await fireEvent.click(view.getByRole("tab", { name: /Say it/ }));
-    const [first, second] = [
-      ...document.querySelectorAll<HTMLElement>(`[data-row-text="${text}"]`),
-    ];
-    const said = (row: HTMLElement) => row.querySelector(".say")!.textContent!;
-    expect(said(first)).toContain("lang ko"); // control: the line is there
-    expect(said(first)).not.toContain("níya");
-    expect(said(first)).not.toContain("Mag-uná");
-    expect(said(second)).not.toContain("Mag-uná");
-    expect(said(second)).not.toContain("níya");
-    await fireEvent.click(within(first).getByRole("button", { name: "Show the hidden word" }));
-    expect(said(first)).toContain("Mag-uná");
-    expect(said(first)).not.toContain("níya"); // the sibling stays hidden
-    expect(said(second)).toContain("Mag-uná"); // already seen: no longer a giveaway
-    expect(said(second)).not.toContain("níya");
+    await fireEvent.click(view.getByRole("tab", { name: "Say it · 1" }));
+    const rows = document.querySelectorAll<HTMLElement>(`[data-row-text="${text}"]`);
+    expect(rows).toHaveLength(1);
+    const said = rows[0].querySelector(".say")!.textContent!;
+    expect(said).toContain("lang ko níya."); // the other blank's answer shows: its row waits
+    expect(said).not.toContain("Mag-uná");
+    expect(rows[0].querySelectorAll(".hidden-word")).toHaveLength(1);
+    expect(
+      view.getByText("1 more waits for another day: its sentence is on a row above."),
+    ).toBeTruthy();
+    await fireEvent.click(view.getByRole("tab", { name: /Understand/ }));
+    expect(view.queryByText(/waits? for another day/)).toBeNull();
   });
 
   it("a row with no English has no English chip to tap", async () => {
