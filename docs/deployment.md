@@ -718,6 +718,40 @@ There is deliberately no `activate-user`. Re-enabling an account somebody
 disabled should take more thought than pressing ↑ and Enter; do it from a
 Python shell against `AuthDatabase.set_active`.
 
+### The agent token and `tt-live` (laptop instance)
+
+The agent reaches the live laptop instance through `./tt-live` alone
+(tunatale-v6ip, owner decision 2026-12-02). Its credential is a long-lived
+session for the OWNER, labelled `agent`, stored in the macOS keychain (service
+`tunatale-agent`) and never printed. Sync and the admin routes are the owner's,
+so the token has to act as the owner.
+
+```bash
+cd backend
+LIVE="AUTH_DATABASE_URL=sqlite:///$HOME/TunaTaleLive/data/auth.db"
+env "$LIVE" uv run python -m app.auth.cli create-agent-token   # mint, or rotate (replaces the old one)
+env "$LIVE" uv run python -m app.auth.cli list-agent-tokens
+env "$LIVE" uv run python -m app.auth.cli revoke-agent-token
+```
+
+Mint it only once the laptop instance runs a commit with auth schema v4
+(`./switch.sh update` after the merge): the mint upgrades `auth.db`, and an older
+instance refuses a newer schema. A password change or deactivation revokes it
+like any other session; it expires after 365 days (`--ttl-days`).
+
+```bash
+./tt-live health                                   # API up, and whose token this is
+./tt-live peer-sync ceb                            # the Sync button, one language
+./tt-live patch-item ceb 812 --translation picture # PATCH /api/srs/items/812
+./tt-live delete-item ceb 812                      # grave the Anki note, delete the row, sync
+```
+
+`delete-item` graves the note in the live `tt_collection` through `safe_open`
+before it deletes the TT row (a bare `DELETE /api/srs/items/{id}` leaves the
+Anki note alive), and refuses a note that backs another TT row. Suggested
+Claude Code allow rules cover `health`, `peer-sync` and `patch-item` only, so
+a delete still asks.
+
 ### Inviting someone
 
 Create the account for somebody without handling their password: mint a

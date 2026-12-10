@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# tt-live: the agent's one door into the LIVE laptop instance (tunatale-v6ip).
+# Reads the owner's agent token from the macOS keychain; never prints it.
+# Usage and the delete recipe: backend/scripts/tt_live.py.
+set -euo pipefail
+cd "$(dirname "$0")/backend"
+exec uv run --quiet python -m scripts.tt_live "$@"

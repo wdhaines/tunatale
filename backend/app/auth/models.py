@@ -38,6 +38,14 @@ class Session:
 
 
 @dataclass(frozen=True, slots=True)
+class AgentSession:
+    """A labelled long-lived session: the agent token of tunatale-v6ip."""
+
+    label: str
+    session: Session
+
+
+@dataclass(frozen=True, slots=True)
 class Invite:
     """A single-use registration invite.
 
