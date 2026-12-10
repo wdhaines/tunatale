@@ -462,7 +462,12 @@ class TestCebuanoCatalog:
             assert gates[key] or switches_at_once(entry), f"{key}: no word gates it"
         # Pass 8 (owner 12-07): 14 labels of loans and names only (I-reset, Mga setting, Akawnt ...);
         # September and November left them (owner 12-07, review R4): Wolff has both, so all 12 months gate.
-        assert sum(switches_at_once(e) for e in catalog["messages"].values()) == 12
+        # Mister Abaya and Mister Gamelo (h0q3.101): a title no card is filed under, and a name.
+        assert sum(switches_at_once(e) for e in catalog["messages"].values()) == 14
+        assert switches_at_once(catalog["messages"]["speaker.mrAbaya"])
+        assert gates["speaker.drFernandez"] == [CardKey("doktor")]
+        assert gates["speaker.dodongsWife"] == [CardKey("asawa")]
+        assert gates["speaker.womanAtTheDoor"] == [CardKey("babaye"), CardKey("pultahan")]
         assert gates["reviewSessions.september"] == [CardKey("septiyembre")]
         assert gates["reviewSessions.november"] == [CardKey("nobyembre")]
 

@@ -26,6 +26,8 @@ import { listenedStore as listened } from "#lib/stores/listened.svelte.js";
 import { isDrillOnly } from "#lib/lessonKind.js";
 import type { Cue, LessonAudio, ReadableLesson } from "#lib/api.js";
 import type { PlaybackController } from "#lib/playback/playbackController.svelte.js";
+import type { MessageKey } from "#lib/i18n/i18n.svelte.js";
+import { registerCatalog, setLocale, setSwitched } from "#lib/i18n/i18n.svelte.js";
 
 const { getListens } = vi.hoisted(() => ({
   getListens: vi.fn(() => Promise.resolve({ lessons: [] as unknown[] })),
@@ -139,7 +141,13 @@ const DIALOGUE = [
 ];
 const ROLES = ["Juan", "Maria", "Pedro"];
 
-function lessonAudio({ roles = true, drill = true, offset = 0, names = false } = {}): LessonAudio {
+function lessonAudio({
+  roles = true,
+  drill = true,
+  offset = 0,
+  names = false,
+  cast = ROLES,
+} = {}): LessonAudio {
   const sections: LessonAudio["sections"] = DIALOGUE.map((type, i) => ({
     audio_id: type,
     section_index: i,
@@ -148,7 +156,7 @@ function lessonAudio({ roles = true, drill = true, offset = 0, names = false } =
     cues: [cue(i, type, type === "key_phrases" ? { kind: "key_phrase", target_index: 0 } : line)],
   }));
   if (roles) {
-    for (const role of ROLES) {
+    for (const role of cast) {
       for (const english of [false, true]) {
         // A lesson built with speaker names has a names twin of each track (h0q3.92).
         for (const named of names ? [false, true] : [false]) {
@@ -284,6 +292,29 @@ describe("Role tab (h0q3.88)", () => {
       expect(playing()).toBe(`role-${role}-ceb`);
     },
   );
+
+  it("h0q3.101: a described character's chip follows the UI-label switch; a name stays as written", async () => {
+    const driver = "speaker.driver" as MessageKey;
+    registerCatalog("ceb", { [driver]: "Drayber" });
+    setLocale("ceb");
+    try {
+      const m = mount(lessonAudio({ cast: ["The driver", "Dodong"] }));
+      await tick();
+      await fireEvent.click(m.tab("Role")!);
+      await tick();
+      expect(m.roleChip()!.textContent).toContain("The driver");
+      setSwitched(new Set([driver]));
+      await tick();
+      expect(m.roleChip()!.textContent).toContain("Drayber");
+      expect(playing()).toBe("role-The%20driver-ceb");
+      await fireEvent.click(m.roleChip()!);
+      await tick();
+      expect(m.roleChip()!.textContent).toContain("Dodong");
+    } finally {
+      setLocale("en");
+      setSwitched(new Set());
+    }
+  });
 
   it("F3: a tap moves to the next character; reopening goes back to the rotation", async () => {
     await studied(1);

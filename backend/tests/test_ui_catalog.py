@@ -237,12 +237,38 @@ class TestCitations:
         are two words each where Pareho and Preview were one: 1566 words.
         lessonPlayer.role.names (tunatale-h0q3.92, 2026-12-07) adds Ngalan, cited to Wolff's ngálan "name":
         460 keys, 1567 words.
+        The eight described speakers (tunatale-h0q3.101, owner 2026-12-10): 468 keys, 1584 words, four of
+        them drafted (Wolff prints no speaker labels; his dialogues say Drayber, Doktor and Mister).
         """
         cat = _load("ceb")
         assert cat["locale"] == "ceb"
-        assert len(cat["messages"]) == 460
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1567
-        assert sum(bool(e.get("drafted")) for e in cat["messages"].values()) == 359
+        assert len(cat["messages"]) == 468
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1584
+        assert sum(bool(e.get("drafted")) for e in cat["messages"].values()) == 363
+
+    def test_the_described_speakers_say_what_wolffs_dialogues_say(self):
+        """h0q3.101: the titles are Wolff's own (Drayber, Doktor, Mister); the person's name never gates,
+        so a label switches on its title word alone. The four Wolff has no label for are drafted."""
+        cat = _load("ceb")["messages"]
+        speakers = {k: e for k, e in cat.items() if k.startswith("speaker.")}
+        assert {k: e["text"] for k, e in speakers.items()} == {
+            "speaker.driver": "Drayber",
+            "speaker.drFernandez": "Doktor Fernandez",
+            "speaker.mrAbaya": "Mister Abaya",
+            "speaker.mrGamelo": "Mister Gamelo",
+            "speaker.dodongsWife": "Asawa ni Dodong",
+            "speaker.maid": "Sulugoon",
+            "speaker.womanAtTheDoor": "Babaye sa pultahan",
+            "speaker.womanOnThePhone": "Babaye sa telepono",
+        }
+        assert sorted(k for k, e in speakers.items() if e.get("drafted")) == [
+            "speaker.dodongsWife",
+            "speaker.maid",
+            "speaker.womanAtTheDoor",
+            "speaker.womanOnThePhone",
+        ]
+        names = {w["form"] for e in speakers.values() for w in e["words"] if w["source"] == "name"}
+        assert names == {"Fernandez", "Abaya", "Gamelo", "Dodong"}
 
     def test_no_cebuano_word_is_left_unsourced(self):
         """Pass 8 (owner 12-07, the decision page): every word is cited, a name, or a loan."""

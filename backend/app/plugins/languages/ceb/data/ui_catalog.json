@@ -2606,6 +2606,204 @@
    ],
    "drafted": "opus-2026-12-07"
   },
+  "speaker.driver": {
+   "text": "Drayber",
+   "words": [
+    {
+     "form": "Drayber",
+     "lemma": "drayber",
+     "source": "wolff",
+     "entry": "drayib",
+     "label": "draybir",
+     "sense": "1",
+     "gloss": "driver, chauffeur",
+     "form_note": "Wolff's dialogue form (Beginning Cebuano lessons 1-2, the lesson spelling)"
+    }
+   ]
+  },
+  "speaker.dodongsWife": {
+   "text": "Asawa ni Dodong",
+   "drafted": "opus-2026-12-10",
+   "words": [
+    {
+     "form": "Asawa",
+     "lemma": "asawa",
+     "source": "wolff",
+     "entry": "asáwa",
+     "label": "asáwa",
+     "sense": null,
+     "gloss": "wife",
+     "form_note": "Opus-drafted label (h0q3.101): Wolff prints no speaker labels; Wolff writes 'asawa ni Joe'"
+    },
+    {
+     "form": "ni",
+     "lemma": "ni",
+     "source": "wolff",
+     "entry": "ni_1",
+     "label": "ni",
+     "sense": "1",
+     "gloss": "gen. marker before names or titles",
+     "gates": false
+    },
+    {
+     "form": "Dodong",
+     "lemma": "dodong",
+     "source": "name",
+     "gates": false
+    }
+   ]
+  },
+  "speaker.maid": {
+   "text": "Sulugoon",
+   "drafted": "opus-2026-12-10",
+   "words": [
+    {
+     "form": "Sulugoon",
+     "lemma": "sulugoon",
+     "source": "wolff",
+     "entry": "súgù",
+     "label": "-l-un(→), -l-un",
+     "sense": null,
+     "gloss": "household help, servant",
+     "form_note": "Opus-drafted label (h0q3.101): Wolff prints no speaker labels; the -l-un noun of súgù"
+    }
+   ]
+  },
+  "speaker.womanAtTheDoor": {
+   "text": "Babaye sa pultahan",
+   "drafted": "opus-2026-12-10",
+   "words": [
+    {
+     "form": "Babaye",
+     "lemma": "babaye",
+     "source": "wolff",
+     "entry": "bayi",
+     "label": "babáyi",
+     "sense": "1",
+     "gloss": "woman",
+     "form_note": "Opus-drafted label (h0q3.101): Wolff prints no speaker labels"
+    },
+    {
+     "form": "sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations",
+     "gates": false
+    },
+    {
+     "form": "pultahan",
+     "lemma": "pultahan",
+     "source": "wolff",
+     "entry": "pulta",
+     "label": "pultahan",
+     "sense": "1",
+     "gloss": "doorway"
+    }
+   ]
+  },
+  "speaker.womanOnThePhone": {
+   "text": "Babaye sa telepono",
+   "drafted": "opus-2026-12-10",
+   "words": [
+    {
+     "form": "Babaye",
+     "lemma": "babaye",
+     "source": "wolff",
+     "entry": "bayi",
+     "label": "babáyi",
+     "sense": "1",
+     "gloss": "woman",
+     "form_note": "Opus-drafted label (h0q3.101): Wolff prints no speaker labels"
+    },
+    {
+     "form": "sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations",
+     "gates": false
+    },
+    {
+     "form": "telepono",
+     "lemma": "telepono",
+     "source": "wolff",
+     "entry": "tilipunu",
+     "label": "tilipunu",
+     "sense": null,
+     "gloss": "telephone"
+    }
+   ]
+  },
+  "speaker.mrAbaya": {
+   "text": "Mister Abaya",
+   "words": [
+    {
+     "form": "Mister",
+     "lemma": "mister",
+     "source": "wolff",
+     "entry": "mistir",
+     "label": "mistir",
+     "sense": "1",
+     "gloss": "title for a gentleman",
+     "form_note": "Wolff's dialogue form (Beginning Cebuano lessons 1-2, the lesson spelling); no card is filed under mister (not in the lemma table), and it reads as the English title, so it never gates",
+     "gates": false
+    },
+    {
+     "form": "Abaya",
+     "lemma": "abaya",
+     "source": "name",
+     "gates": false
+    }
+   ]
+  },
+  "speaker.mrGamelo": {
+   "text": "Mister Gamelo",
+   "words": [
+    {
+     "form": "Mister",
+     "lemma": "mister",
+     "source": "wolff",
+     "entry": "mistir",
+     "label": "mistir",
+     "sense": "1",
+     "gloss": "title for a gentleman",
+     "form_note": "Wolff's dialogue form (Beginning Cebuano lessons 1-2, the lesson spelling); no card is filed under mister (not in the lemma table), and it reads as the English title, so it never gates",
+     "gates": false
+    },
+    {
+     "form": "Gamelo",
+     "lemma": "gamelo",
+     "source": "name",
+     "gates": false
+    }
+   ]
+  },
+  "speaker.drFernandez": {
+   "text": "Doktor Fernandez",
+   "words": [
+    {
+     "form": "Doktor",
+     "lemma": "doktor",
+     "source": "wolff",
+     "entry": "duktur",
+     "label": "duktur",
+     "sense": "2",
+     "gloss": "title of a physician",
+     "form_note": "Wolff's dialogue form (Beginning Cebuano lessons 1-2, the lesson spelling)"
+    },
+    {
+     "form": "Fernandez",
+     "lemma": "fernandez",
+     "source": "name",
+     "gates": false
+    }
+   ]
+  },
   "lessonPlayer.sectionLine.drill": {
    "text": "Bansay {n} sa {total}",
    "words": [
