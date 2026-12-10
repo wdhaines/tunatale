@@ -142,7 +142,7 @@ class TestCreateAgentTokenCommand:
         token = keychain.items["agent"]
         assert get_session_user(store, token) == owner
         assert token not in out + err
-        assert f"user {owner.id}" in out
+        assert f"user {owner.id} ({OWNER})" in out  # review F2: the mint names whose token it is
         assert AGENT_KEYCHAIN_SERVICE in out
 
     def test_owner_email_setting_picks_the_owner(self, auth_path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -179,6 +179,16 @@ class TestCreateAgentTokenCommand:
         assert listed.label == "bot"
         assert listed.session.expires_at - listed.session.created_at == timedelta(days=10)
         assert "bot" in keychain.items
+
+    @pytest.mark.parametrize("label", ["two words", 'q"uote', "", "a;b"])
+    def test_label_outside_the_token_charset_is_bad_input(self, auth_path, label: str) -> None:
+        """Review F6: the label goes into the `security -i` line as the account."""
+        AuthDatabase(str(auth_path)).create_user(OWNER, PASSWORD)
+        keychain = FakeKeychain()
+        with pytest.raises(SystemExit) as exc:
+            run(["create-agent-token", "--label", label], keychain)
+        assert exc.value.code == 2
+        assert keychain.items == {}
 
     def test_ttl_days_below_one_is_bad_input(self, auth_path) -> None:
         AuthDatabase(str(auth_path)).create_user(OWNER, PASSWORD)
@@ -248,6 +258,12 @@ class TestSecurityKeychain:
         binary, log = _fake_security(tmp_path)
         with pytest.raises(KeychainError):
             SecurityKeychain(binary).store("agent", 'a" -A')
+        assert not os.path.exists(log)
+
+    def test_store_refuses_an_account_that_would_break_the_line(self, tmp_path) -> None:
+        binary, log = _fake_security(tmp_path)
+        with pytest.raises(KeychainError):
+            SecurityKeychain(binary).store("a b", "tok")
         assert not os.path.exists(log)
 
     def test_delete_reports_whether_an_item_went(self, tmp_path) -> None:

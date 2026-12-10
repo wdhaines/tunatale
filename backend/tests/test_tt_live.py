@@ -8,9 +8,13 @@ minimal collection under ``tmp_path`` — never a real ``collection.anki2``.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+import ssl
 import stat
+import subprocess
 import threading
+from datetime import timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -103,13 +107,15 @@ class TestLiveClient:
 
 
 class TestMainNeverPrintsTheToken:
-    def test_health_and_errors(self, server, capsys) -> None:
+    def test_health_and_errors(self, server, capsys, tmp_path) -> None:
         url, _, responses = server
+        (tmp_path / "live.env").write_text("OWNER_EMAIL=owner@example.com\n")
+        responses[("GET", "/api/auth/me")] = (200, {"email": "owner@example.com"})
         client = LiveClient(url, TOKEN)
-        assert main(["health"], client=client) == 0
+        assert main(["health"], client=client, root=tmp_path) == 0
         responses[("POST", "/api/anki/peer-sync")] = (409, {"detail": "nope"})
-        assert main(["peer-sync", "ceb"], client=client) == 1
-        assert main(["patch-item", "ceb", "3"], client=client) == 1  # no fields
+        assert main(["peer-sync", "ceb"], client=client, root=tmp_path) == 1
+        assert main(["patch-item", "ceb", "3"], client=client, root=tmp_path) == 1  # no fields
         captured = capsys.readouterr()
         assert TOKEN not in captured.out + captured.err
         assert "409" in captured.err
@@ -197,3 +203,267 @@ class TestDeleteItem:
         root = _live_root(tmp_path, [])
         with pytest.raises(LiveError, match="no item 5"):
             plan_delete(root / "data" / "tunatale_ceb.db", 5)
+
+
+# ── Against the REAL app (review F1/F2, 2026-12-10) ─────────────────────────
+#
+# The fake server above accepts any body, which is how a one-flag patch-item
+# shipped as a 422 (UpdateItemRequest requires both fields). These tests serve
+# the real FastAPI app on a loopback socket, with the owner's Norwegian deck in
+# a FILE that tt-live reads too, exactly as on the laptop instance.
+
+OWNER_EMAIL = "owner@example.com"
+LEARNER_EMAIL = "learner@example.com"
+
+
+@pytest.fixture
+def live_app(tmp_path, monkeypatch):
+    import socket
+    import time
+
+    import uvicorn
+
+    from app.auth.database import AuthDatabase
+    from app.config import settings
+    from app.languages import get_language
+    from app.main import app
+    from app.models.syntactic_unit import SyntacticUnit
+    from app.srs.database import SRSDatabase
+    from app.storage.store import ContentStore
+
+    root = tmp_path / "live"
+    (root / "data" / ".tunatale").mkdir(parents=True)
+    (root / "live.env").write_text(f'SYNC_ENABLED=true\nOWNER_EMAIL="{OWNER_EMAIL}"\n')
+    srs = SRSDatabase(str(root / "data" / "tunatale_no.db"))
+    srs.add_collocation(SyntacticUnit(text="vann", translation="water", word_count=1, difficulty=1, source="corpus"))
+    item_id = 1  # the first row of a fresh deck
+    assert srs.get_collocation_by_id(item_id) is not None
+    auth = AuthDatabase(":memory:")
+    owner = auth.create_user(OWNER_EMAIL, "correct horse battery staple")
+    learner = auth.create_user(LEARNER_EMAIL, "correct horse battery staple")
+    owner_token, _ = auth.create_agent_session(owner.id, label="agent", ttl=timedelta(days=1))
+    learner_token, _ = auth.create_session(learner.id)
+    state = {
+        "srs_dbs": {"no": srs},
+        "content_stores": {"no": ContentStore(":memory:")},
+        "languages": {"no": get_language("no")},
+        "auth_db": auth,
+    }
+    for name, value in state.items():
+        monkeypatch.setattr(app.state, name, value, raising=False)
+    monkeypatch.setattr(settings, "auth_enabled", True)
+    monkeypatch.setattr(settings, "owner_email", "")
+    monkeypatch.setattr(settings, "target_language", "no")
+
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, lifespan="off", log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    while not server.started:
+        time.sleep(0.02)
+    url = f"http://127.0.0.1:{port}"
+    yield {
+        "root": root,
+        "srs": srs,
+        "item_id": item_id,
+        "owner": LiveClient(url, owner_token),
+        "learner": LiveClient(url, learner_token),
+    }
+    server.should_exit = True
+    thread.join(timeout=5)
+
+
+def _row(srs, item_id: int) -> tuple[str, str]:
+    _, item, _ = srs.get_collocation_by_id(item_id)
+    return item.syntactic_unit.text, item.syntactic_unit.translation
+
+
+class TestAgainstTheRealApp:
+    def test_patch_one_field_keeps_the_other_from_the_row(self, live_app, capsys) -> None:
+        """The documented example: --translation alone."""
+        rc = main(
+            ["patch-item", "no", str(live_app["item_id"]), "--translation", "a drink"],
+            client=live_app["owner"],
+            root=live_app["root"],
+        )
+        assert rc == 0, capsys.readouterr().err
+        assert _row(live_app["srs"], live_app["item_id"]) == ("vann", "a drink")
+
+    def test_patch_text_alone(self, live_app, capsys) -> None:
+        rc = main(
+            ["patch-item", "no", str(live_app["item_id"]), "--text", "vannet"],
+            client=live_app["owner"],
+            root=live_app["root"],
+        )
+        assert rc == 0, capsys.readouterr().err
+        assert _row(live_app["srs"], live_app["item_id"]) == ("vannet", "water")
+
+    def test_delete_item_end_to_end_for_an_unlinked_row(self, live_app, capsys) -> None:
+        rc = main(["delete-item", "no", str(live_app["item_id"])], client=live_app["owner"], root=live_app["root"])
+        assert rc == 0, capsys.readouterr().err
+        assert live_app["srs"].get_collocation_by_id(live_app["item_id"]) is None
+
+    def test_health_says_the_token_is_the_owners(self, live_app, capsys) -> None:
+        assert main(["health"], client=live_app["owner"], root=live_app["root"]) == 0
+        out = json.loads(capsys.readouterr().out)
+        assert out["owner"] is True
+
+
+class TestTheTokenMustBeTheOwners:
+    """Review F2: delete-item graves the OWNER's collection, so the API leg must be the owner's too."""
+
+    @pytest.mark.parametrize(
+        "argv",
+        [
+            ["delete-item", "no", "{id}"],
+            ["patch-item", "no", "{id}", "--translation", "x"],
+            ["peer-sync", "no"],
+        ],
+    )
+    def test_another_accounts_token_is_refused_before_any_write(self, live_app, capsys, argv) -> None:
+        argv = [a.format(id=live_app["item_id"]) for a in argv]
+        assert main(argv, client=live_app["learner"], root=live_app["root"]) == 1
+        err = capsys.readouterr().err
+        assert "not the owner" in err
+        assert LEARNER_EMAIL not in err and OWNER_EMAIL not in err
+        assert _row(live_app["srs"], live_app["item_id"]) == ("vann", "water")
+
+    def test_live_env_without_owner_email_is_refused(self, live_app, capsys) -> None:
+        (live_app["root"] / "live.env").write_text("SYNC_ENABLED=true\n")
+        assert (
+            main(["delete-item", "no", str(live_app["item_id"])], client=live_app["owner"], root=live_app["root"]) == 1
+        )
+        assert "OWNER_EMAIL" in capsys.readouterr().err
+        assert live_app["srs"].get_collocation_by_id(live_app["item_id"]) is not None
+
+    def test_health_reports_a_foreign_token(self, live_app, capsys) -> None:
+        assert main(["health"], client=live_app["learner"], root=live_app["root"]) == 0
+        assert json.loads(capsys.readouterr().out)["owner"] is False
+
+
+class TestReportedNeverTraced:
+    """Review F3: the realistic lock is the phone's sync holding tt_collection."""
+
+    def test_held_collection_is_a_clean_refusal(self, tmp_path, monkeypatch, capsys) -> None:
+        from app.plugins.anki_sync.safety import AnkiRunningError
+
+        root = _live_root(tmp_path, [(5, "banka", 1001)])
+        (root / "live.env").write_text(f"OWNER_EMAIL={OWNER_EMAIL}\n")
+        collection = root / "data" / ".tunatale" / "tt_collection.anki2"
+        holder = sqlite3.connect(collection)
+        holder.execute("BEGIN EXCLUSIVE")
+        try:
+            client = OwnerRecordingClient(collection)
+            assert main(["delete-item", "ceb", "5"], client=client, root=root) == 1
+        finally:
+            holder.rollback()
+            holder.close()
+        err = capsys.readouterr().err
+        assert "Traceback" not in err
+        assert "sync" in err and "nothing was written" in err
+        assert client.calls == []
+        assert AnkiRunningError  # the type the lock probe raises
+
+    def test_unknown_language_db_is_a_clean_refusal(self, tmp_path, capsys) -> None:
+        root = _live_root(tmp_path, [(5, "banka", 1001)])
+        (root / "live.env").write_text(f"OWNER_EMAIL={OWNER_EMAIL}\n")
+        client = OwnerRecordingClient(root / "data" / ".tunatale" / "tt_collection.anki2")
+        assert main(["delete-item", "xx", "5"], client=client, root=root) == 1
+        assert "tunatale_xx.db" in capsys.readouterr().err
+
+
+class OwnerRecordingClient(RecordingClient):
+    def request(self, method: str, path: str, **_: object) -> dict:
+        assert (method, path) == ("GET", "/api/auth/me")
+        return {"email": OWNER_EMAIL}
+
+
+class TestMainDeletePath:
+    def test_main_runs_the_grave_path_under_the_live_root(self, tmp_path, capsys) -> None:
+        root = _live_root(tmp_path, [(5, "banka", 1001)])
+        (root / "live.env").write_text(f"OWNER_EMAIL={OWNER_EMAIL}\n")
+        client = OwnerRecordingClient(root / "data" / ".tunatale" / "tt_collection.anki2")
+        assert main(["delete-item", "ceb", "5"], client=client, root=root) == 0
+        assert [c[0] for c in client.calls] == ["delete", "sync"]
+
+
+class TestTls:
+    """Review F4: verify the laptop's mkcert certificate instead of switching checks off."""
+
+    def test_https_verifies_with_the_given_ca(self, tmp_path) -> None:
+        client = LiveClient("https://localhost:8100", TOKEN, cafile=None)
+        assert client._ssl.verify_mode == ssl.CERT_REQUIRED
+        assert client._ssl.check_hostname is True
+
+    def test_missing_ca_file_is_loud(self, tmp_path) -> None:
+        with pytest.raises(LiveError, match="CA"):
+            LiveClient("https://localhost:8100", TOKEN, cafile=str(tmp_path / "nope.pem"))
+
+
+def _exe(directory: Path, name: str, body: str) -> None:
+    directory.mkdir(exist_ok=True)
+    path = directory / name
+    path.write_text(f"#!/bin/sh\n{body}\n")
+    path.chmod(path.stat().st_mode | stat.S_IXUSR)
+
+
+class TestWiring:
+    def test_main_builds_its_client_from_the_keychain_and_mkcert(self, server, tmp_path, monkeypatch, capsys) -> None:
+        """No injected client: the token comes from `security`, the CA from `mkcert -CAROOT`."""
+        url, seen, responses = server
+        bin_dir = tmp_path / "bin"
+        _exe(bin_dir, "security", f"echo {TOKEN}")
+        _exe(bin_dir, "mkcert", f"echo {tmp_path}")
+        subprocess.run(  # a real CA file, as mkcert's would be; the http URL never uses it
+            [
+                "openssl",
+                "req",
+                "-x509",
+                "-newkey",
+                "rsa:2048",
+                "-nodes",
+                "-days",
+                "1",
+                "-subj",
+                "/CN=tt-test",
+                "-keyout",
+                str(tmp_path / "rootCA-key.pem"),
+                "-out",
+                str(tmp_path / "rootCA.pem"),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+        monkeypatch.delenv("TT_LIVE_CA", raising=False)
+        monkeypatch.setenv("TT_LIVE_URL", url)
+        responses[("GET", "/api/auth/me")] = (200, {"email": OWNER_EMAIL})
+        (tmp_path / "live.env").write_text(f"export OWNER_EMAIL='{OWNER_EMAIL}'\n")
+        assert main(["health"], root=tmp_path) == 0
+        assert {s["cookie"] for s in seen} == {f"tt_session={TOKEN}"}
+        assert json.loads(capsys.readouterr().out)["owner"] is True
+
+    def test_ca_from_env_wins(self, monkeypatch) -> None:
+        from scripts.tt_live import mkcert_ca
+
+        monkeypatch.setenv("TT_LIVE_CA", "/x/rootCA.pem")
+        assert mkcert_ca() == "/x/rootCA.pem"
+
+    def test_no_mkcert_means_system_trust(self, tmp_path, monkeypatch) -> None:
+        from scripts.tt_live import mkcert_ca
+
+        monkeypatch.delenv("TT_LIVE_CA", raising=False)
+        monkeypatch.setenv("PATH", str(tmp_path))
+        assert mkcert_ca() is None
+
+    def test_no_live_env_is_a_refusal(self, server, tmp_path, capsys) -> None:
+        url, _, _ = server
+        assert main(["peer-sync", "ceb"], client=LiveClient(url, TOKEN), root=tmp_path) == 1
+        assert "OWNER_EMAIL" in capsys.readouterr().err
+
+    def test_patch_of_a_missing_row(self, live_app, capsys) -> None:
+        assert main(["patch-item", "no", "999", "--text", "x"], client=live_app["owner"], root=live_app["root"]) == 1
+        assert "no item 999" in capsys.readouterr().err

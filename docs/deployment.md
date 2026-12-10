@@ -729,10 +729,17 @@ so the token has to act as the owner.
 ```bash
 cd backend
 LIVE="AUTH_DATABASE_URL=sqlite:///$HOME/TunaTaleLive/data/auth.db"
-env "$LIVE" uv run python -m app.auth.cli create-agent-token   # mint, or rotate (replaces the old one)
+OWNER="OWNER_EMAIL=$(sed -n 's/^OWNER_EMAIL=//p' ~/TunaTaleLive/live.env | tr -d \"\')"
+env "$LIVE" "$OWNER" uv run python -m app.auth.cli create-agent-token   # mint, or rotate (replaces the old one)
 env "$LIVE" uv run python -m app.auth.cli list-agent-tokens
 env "$LIVE" uv run python -m app.auth.cli revoke-agent-token
 ```
+
+The mint names the account it minted for. Pass the instance's own
+`OWNER_EMAIL`, as above: run from `backend/`, the CLI otherwise reads the dev
+`.env`. Every `tt-live` command but `health` refuses a token whose
+`/api/auth/me` is not live.env's `OWNER_EMAIL`, because `delete-item` graves the
+owner's collection and the API leg must delete the owner's row.
 
 Mint it only once the laptop instance runs a commit with auth schema v4
 (`./switch.sh update` after the merge): the mint upgrades `auth.db`, and an older
@@ -740,15 +747,17 @@ instance refuses a newer schema. A password change or deactivation revokes it
 like any other session; it expires after 365 days (`--ttl-days`).
 
 ```bash
-./tt-live health                                   # API up, and whose token this is
+./tt-live health                                   # API up, whose token, and "owner": true
 ./tt-live peer-sync ceb                            # the Sync button, one language
-./tt-live patch-item ceb 812 --translation picture # PATCH /api/srs/items/812
+./tt-live patch-item ceb 812 --translation picture # the text is kept from the row
 ./tt-live delete-item ceb 812                      # grave the Anki note, delete the row, sync
 ```
 
 `delete-item` graves the note in the live `tt_collection` through `safe_open`
 before it deletes the TT row (a bare `DELETE /api/srs/items/{id}` leaves the
-Anki note alive), and refuses a note that backs another TT row. Suggested
+Anki note alive), and refuses a note that backs another TT row. A sync holding
+`tt_collection` (the phone, mid-sync) is a clean refusal with nothing written.
+TLS is verified against mkcert's root CA (`TT_LIVE_CA` overrides). Suggested
 Claude Code allow rules cover `health`, `peer-sync` and `patch-item` only, so
 a delete still asks.
 

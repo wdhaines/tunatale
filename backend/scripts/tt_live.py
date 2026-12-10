@@ -21,9 +21,18 @@ untouched), then the row is deleted, then one peer-sync carries the graves to
 AnkiWeb. A note that backs another TT row too is refused: graving it would
 delete that row's card.
 
+Every command but ``health`` first checks that the token is the OWNER's:
+``/api/auth/me`` must answer ``OWNER_EMAIL`` from ``$TT_LIVE_ROOT/live.env``
+(review F2). ``delete-item`` graves the owner's collection, so an API leg on
+another account would delete a different row with the same id.
+
+``patch-item`` sends both fields the route requires, taking the one not given
+from the row (read-only).
+
 Live paths default to ``~/TunaTaleLive`` (``TT_LIVE_ROOT``) and the API to
 ``https://localhost:8100`` (``TT_LIVE_URL``), which is where ``switch.sh``
-runs the laptop instance. Run ``./switch.sh status`` first if unsure which
+runs the laptop instance. TLS is verified against mkcert's root CA
+(``TT_LIVE_CA``, else ``$(mkcert -CAROOT)/rootCA.pem``). Run ``./switch.sh status`` first if unsure which
 side is live: this talks to the laptop only.
 """
 
@@ -45,7 +54,7 @@ from pathlib import Path
 from app.auth.cli import AGENT_KEYCHAIN_SERVICE, AGENT_LABEL
 from app.auth.session import COOKIE_NAME
 from app.plugins.anki_sync.migrate_number_clozes import bump_col_mod, grave_cloze_note
-from app.plugins.anki_sync.safety import safe_open
+from app.plugins.anki_sync.safety import AnkiRunningError, safe_open
 
 DEFAULT_URL = "https://localhost:8100"
 DEFAULT_ROOT = Path.home() / "TunaTaleLive"
@@ -77,13 +86,15 @@ def read_token(security: str = "security", label: str = AGENT_LABEL) -> str:
 class LiveClient:
     """HTTP to the live API with the agent cookie. The token never leaves here."""
 
-    def __init__(self, base_url: str, token: str) -> None:
+    def __init__(self, base_url: str, token: str, *, cafile: str | None = None) -> None:
         self._base = base_url.rstrip("/")
         self._token = token
-        # The laptop instance serves a local mkcert certificate on localhost.
-        self._ssl = ssl.create_default_context()
-        self._ssl.check_hostname = False
-        self._ssl.verify_mode = ssl.CERT_NONE
+        # Verified, hostname included: the laptop serves an mkcert certificate,
+        # and its root CA is passed in. A missing CA file is an error, never a
+        # silent fall back to unverified (review F4).
+        if cafile is not None and not Path(cafile).is_file():
+            raise LiveError(f"CA file {cafile} not found — set TT_LIVE_CA to mkcert's rootCA.pem")
+        self._ssl = ssl.create_default_context(cafile=cafile)
 
     def request(
         self, method: str, path: str, *, lang: str | None = None, body: dict | None = None, timeout: float = 60
@@ -120,6 +131,63 @@ class LiveClient:
         return self.request("DELETE", f"/api/srs/items/{item_id}", lang=lang)
 
 
+def mkcert_ca() -> str | None:
+    """``TT_LIVE_CA``, else mkcert's root CA, else None (system trust only)."""
+    if ca := os.environ.get("TT_LIVE_CA"):
+        return ca
+    try:
+        root = subprocess.run(["mkcert", "-CAROOT"], capture_output=True, text=True, check=True).stdout.strip()
+    except OSError, subprocess.CalledProcessError:
+        return None
+    return str(Path(root) / "rootCA.pem")
+
+
+def live_owner_email(root: Path) -> str | None:
+    """``OWNER_EMAIL`` from the instance's live.env. Read, compared, never printed.
+
+    Only that one line is parsed: live.env also holds SESSION_SECRET.
+    """
+    path = root / "live.env"
+    if not path.is_file():
+        return None
+    for line in path.read_text().splitlines():
+        key, sep, value = line.removeprefix("export ").partition("=")
+        if sep and key.strip() == "OWNER_EMAIL":
+            return value.strip().strip("'\"").lower() or None
+    return None
+
+
+def is_owner(client: LiveClient, root: Path) -> bool:
+    expected = live_owner_email(root)
+    if expected is None:
+        raise LiveError(f"{root / 'live.env'} sets no OWNER_EMAIL, so whose token this is cannot be checked")
+    email = str(client.request("GET", "/api/auth/me").get("email", ""))
+    return email.lower() == expected
+
+
+def require_owner(client: LiveClient, root: Path) -> None:
+    if not is_owner(client, root):
+        raise LiveError("the agent token is not the owner's (live.env OWNER_EMAIL) — re-mint it; nothing was written")
+
+
+def read_item(tt_db: Path, item_id: int) -> tuple[str, str]:
+    """(text, translation) of one row, read-only."""
+    conn = _open_ro(tt_db)
+    try:
+        row = conn.execute("SELECT text, translation FROM collocations WHERE id = ?", (item_id,)).fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        raise LiveError(f"no item {item_id} in {tt_db.name}")
+    return row[0], row[1]
+
+
+def _open_ro(tt_db: Path) -> sqlite3.Connection:
+    if not tt_db.is_file():
+        raise LiveError(f"no live database {tt_db} — is the language code right?")
+    return sqlite3.connect(f"file:{tt_db}?mode=ro", uri=True)
+
+
 @dataclass(frozen=True)
 class DeletePlan:
     item_id: int
@@ -129,7 +197,7 @@ class DeletePlan:
 
 def plan_delete(tt_db: Path, item_id: int) -> DeletePlan:
     """Read (read-only) which Anki note the row owns, refusing a shared note."""
-    conn = sqlite3.connect(f"file:{tt_db}?mode=ro", uri=True)
+    conn = _open_ro(tt_db)
     try:
         row = conn.execute("SELECT text, anki_note_id FROM collocations WHERE id = ?", (item_id,)).fetchone()
         if row is None:
@@ -162,9 +230,9 @@ def grave_note(collection: Path, backup_dir: Path, note_id: int) -> int:
         usn_before = ctx.conn.execute("SELECT usn FROM col").fetchone()[0]
         removed = grave_cloze_note(ctx.conn, note_id)
         bump_col_mod(ctx.conn)
-        if ctx.conn.execute("SELECT usn FROM col").fetchone()[0] != usn_before:  # grave_cloze_note never writes col
-            ctx.conn.rollback()
-            raise LiveError("col.usn moved while graving — rolled back")
+        # grave_cloze_note never writes col, so this holds by construction; it
+        # is asserted because a moved sync anchor arms a forced full sync.
+        assert ctx.conn.execute("SELECT usn FROM col").fetchone()[0] == usn_before
         ctx.conn.commit()
     return removed
 
@@ -210,28 +278,41 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: list[str] | None = None, *, client: LiveClient | None = None) -> int:
+def main(argv: list[str] | None = None, *, client: LiveClient | None = None, root: Path | None = None) -> int:
     args = build_parser().parse_args(argv)
+    root = root or Path(os.environ.get("TT_LIVE_ROOT", DEFAULT_ROOT))
 
     def out(line: str) -> None:
         print(line, flush=True)
 
     try:
         if client is None:
-            client = LiveClient(os.environ.get("TT_LIVE_URL", DEFAULT_URL), read_token())
+            client = LiveClient(os.environ.get("TT_LIVE_URL", DEFAULT_URL), read_token(), cafile=mkcert_ca())
         if args.command == "health":
-            out(json.dumps(client.health()))
-        elif args.command == "peer-sync":
+            report = client.health()
+            report["owner"] = is_owner(client, root)
+            out(json.dumps(report))
+            return 0
+        require_owner(client, root)
+        if args.command == "peer-sync":
             out(json.dumps(client.peer_sync(args.lang)))
         elif args.command == "patch-item":
-            fields = {k: v for k, v in (("text", args.text), ("translation", args.translation)) if v is not None}
-            if not fields:
+            if args.text is None and args.translation is None:
                 raise LiveError("patch-item needs --text and/or --translation")
+            text, translation = read_item(root / "data" / f"tunatale_{args.lang}.db", args.item_id)
+            fields = {
+                "text": text if args.text is None else args.text,
+                "translation": translation if args.translation is None else args.translation,
+            }
             out(json.dumps(client.patch_item(args.lang, args.item_id, fields)))
         else:
-            root = Path(os.environ.get("TT_LIVE_ROOT", DEFAULT_ROOT))
             delete_item(client, args.lang, args.item_id, root=root, out=out)
-    except LiveError as exc:
+    except AnkiRunningError:
+        # tt_collection is only ever held by the live API's own sync (the phone
+        # or the Sync button), never by desktop Anki (review F3).
+        print(f"tt-live {args.command}: a sync holds tt_collection; nothing was written — retry", file=sys.stderr)
+        return 1
+    except (LiveError, sqlite3.Error) as exc:
         print(f"tt-live {args.command}: {exc}", file=sys.stderr)
         return 1
     return 0

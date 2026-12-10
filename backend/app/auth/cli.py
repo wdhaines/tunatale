@@ -43,6 +43,7 @@ from __future__ import annotations
 import argparse
 import getpass
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Mapping
@@ -65,6 +66,17 @@ EXIT_BAD_INPUT = 2
 AGENT_KEYCHAIN_SERVICE = "tunatale-agent"
 AGENT_LABEL = "agent"
 AGENT_TTL_DAYS = 365
+
+# What may go unquoted into the `security -i` line: the token alphabet
+# (URL-safe base64). Labels are held to it too (review F6, 2026-12-10).
+_SAFE_WORD = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def agent_label(value: str) -> str:
+    """argparse type for --label: refuse what could break the keychain command."""
+    if not _SAFE_WORD.fullmatch(value):
+        raise argparse.ArgumentTypeError("a label is letters, digits, '_' and '-' only")
+    return value
 
 
 class InputError(Exception):
@@ -93,11 +105,12 @@ class SecurityKeychain:
         self._binary = binary
 
     def store(self, account: str, secret: str) -> None:
-        # A quote or whitespace would end the quoted word and let the rest be
-        # read as more options. Tokens are URL-safe base64, so this never fires
-        # on a real one; it is here so a future caller cannot inject.
-        if any(c in secret for c in '"\\ \n\t'):
-            raise KeychainError("secret contains characters the keychain command cannot quote")
+        # A quote or whitespace would end the word and let the rest be read as
+        # more options. Tokens are URL-safe base64 and labels are checked at
+        # parse time, so this never fires on a real one; it is here so a future
+        # caller cannot inject.
+        if not (_SAFE_WORD.fullmatch(secret) and _SAFE_WORD.fullmatch(account)):
+            raise KeychainError("account or secret has characters the keychain command cannot carry")
         command = f'add-generic-password -U -s {AGENT_KEYCHAIN_SERVICE} -a {account} -w "{secret}"\n'
         result = subprocess.run([self._binary, "-i"], input=command, capture_output=True, text=True, check=False)
         if result.returncode != 0:
@@ -255,10 +268,11 @@ def _cmd_create_agent_token(args: argparse.Namespace, env: Mapping[str, str], st
     db = _open_db()
     try:
         user_id = owner_user_id(db, settings.owner_email)
-        if user_id is None:
+        user = None if user_id is None else db.get_user_by_id(user_id)
+        if user is None:
             print("create-agent-token: no owner account (see OWNER_EMAIL)", file=args.err)
             return EXIT_FAILED
-        token, session = db.create_agent_session(user_id, label=args.label, ttl=timedelta(days=args.ttl_days))
+        token, session = db.create_agent_session(user.id, label=args.label, ttl=timedelta(days=args.ttl_days))
         try:
             args.keychain.store(args.label, token)
         except KeychainError as exc:
@@ -268,7 +282,7 @@ def _cmd_create_agent_token(args: argparse.Namespace, env: Mapping[str, str], st
     finally:
         db.close()
     print(
-        f"agent token {args.label!r} for user {user_id} stored in keychain service "
+        f"agent token {args.label!r} for user {user.id} ({user.email}) stored in keychain service "
         f"{AGENT_KEYCHAIN_SERVICE}; expires {session.expires_at.isoformat()}",
         file=out,
     )
@@ -338,12 +352,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_deactivate.set_defaults(handler=_cmd_deactivate_user)
 
     p_agent = sub.add_parser("create-agent-token", help="mint the owner's agent token into the macOS keychain")
-    p_agent.add_argument("--label", default=AGENT_LABEL)
+    p_agent.add_argument("--label", type=agent_label, default=AGENT_LABEL)
     p_agent.add_argument("--ttl-days", type=int, default=AGENT_TTL_DAYS)
     p_agent.set_defaults(handler=_cmd_create_agent_token)
 
     p_revoke = sub.add_parser("revoke-agent-token", help="revoke the agent token and drop its keychain item")
-    p_revoke.add_argument("--label", default=AGENT_LABEL)
+    p_revoke.add_argument("--label", type=agent_label, default=AGENT_LABEL)
     p_revoke.set_defaults(handler=_cmd_revoke_agent_token)
 
     p_agents = sub.add_parser("list-agent-tokens", help="list agent tokens (never prints one)")
