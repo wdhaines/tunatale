@@ -285,13 +285,42 @@ def card_word_final_stop(word: str, english: str) -> bool:
 
 
 # Wolff's letters, read as he writes them: q is the glottal stop. Every other
-# letter he uses reads as the modern table reads it (his i and u also cover the
-# modern e and o, which is a spelling of one vowel, not two sounds).
+# letter he uses reads as the modern table reads it. His i and u also cover the
+# modern e and o; the voice says the vowel the lesson writes (_with_written_vowels).
 _WOLFF_LETTER_IPA = {**{c: ipa for c, ipa in _LETTER_IPA.items() if len(c) == 1}, "q": "ʔ"}
 
 
-def wolff_reading(said: str) -> str | None:
+# A vowel of Wolff's spelling and the lesson's letters it may stand for: his i
+# also covers e, his u also covers o. A word left in modern letters keeps its e/o.
+_SAID_VOWEL_LETTERS = {"a": "a", "i": "ie", "u": "uo", "e": "e", "o": "o"}
+
+
+def _with_written_vowels(said: str, written: str) -> str:
+    """*said* with its vowel letters taken from *written*, the lesson's spelling of the word.
+
+    Owner, 2026-12-10: the voice reads the vowels the lesson shows (kapitol says
+    o, Cebu says Sebú) and Wolff's consonants and marks. The two spellings line
+    up vowel for vowel; where they do not (other counts, or a lesson vowel the
+    said one cannot stand for), *said* is returned as it came.
+    """
+    letters = list(unicodedata.normalize("NFD", said))
+    places = [i for i, c in enumerate(letters) if c.lower() in _SAID_VOWEL_LETTERS]
+    vowels = [c for c in unicodedata.normalize("NFD", written.lower()) if c in _SAID_VOWEL_LETTERS]
+    if len(places) != len(vowels):
+        return said
+    for i, vowel in zip(places, vowels, strict=True):
+        if vowel not in _SAID_VOWEL_LETTERS[letters[i].lower()]:
+            return said
+        letters[i] = vowel.upper() if letters[i].isupper() else vowel
+    return unicodedata.normalize("NFC", "".join(letters))
+
+
+def wolff_reading(said: str, written: str | None = None) -> str | None:
     """The IPA of one word written in Wolff's own spelling, or ``None`` (tunatale-h0q3.99).
+
+    *written* is the word as the lesson spells it; when given, the vowel letters
+    are its own (:func:`_with_written_vowels`), so Wolff's i and u read e and o
+    where the lesson writes them.
 
     His spelling is phonemic, so it is read with no lexicon: ``q`` is a glottal
     stop, an acute marks the stressed syllable, a grave a final glottal stop, and
@@ -302,6 +331,8 @@ def wolff_reading(said: str) -> str | None:
     Only what Wolff marks is marked: a word he prints with no accent reads with
     no stress. ``None`` for a word with no letters, as the modern reading.
     """
+    if written is not None:
+        said = _with_written_vowels(said, written)
     bare = _SENTENCE_WORD.search(unicodedata.normalize("NFC", said.lower()))
     if bare is None:
         return None

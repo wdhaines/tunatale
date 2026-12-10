@@ -382,6 +382,48 @@ def test_wolff_reading_refuses_a_word_with_nothing_to_read(said: str) -> None:
     assert wolff_reading(said) is None
 
 
+# --- The vowel letters come from the lesson's spelling (owner, 2026-12-10) ------
+#
+# Wolff's i and u also cover the modern e and o. The voice reads the vowel
+# letters of the word as the lesson spells it, and Wolff's consonants and marks
+# (stress, q): so kapitol says o, Cebu says Sebú, Fernandez says Pernándes.
+
+
+@pytest.mark.parametrize(
+    ("said", "written", "expected"),
+    [
+        ("kapitúl", "kapitol", "ka.pi.ˈtol"),
+        ("muhátud", "mohatod", "mo.ˈha.tod"),
+        ("túq", "to", "ˈtoʔ"),  # the stop and the stress survive
+        ("muqádtu", "moadto", "mo.ˈʔad.to"),
+        ("Sibú", "Cebu", "sɛ.ˈbu"),  # a name: Wolff's s, the lesson's e
+        ("Pirnándis", "Fernandez", "pɛr.ˈnan.dɛs"),  # Wolff's p, the lesson's e
+        ("kumústa", "kumusta", "ku.ˈmus.ta"),  # a u the lesson keeps stays u
+        ("dílì", "dili", "ˈdi.liʔ"),  # a grave's stop survives
+        ("ákung", "akong,", "ˈʔa.koŋ"),  # the written word's punctuation is not read
+        ("uu", "Oo", "ʔo.ʔo"),
+    ],
+)
+def test_wolff_reading_takes_its_vowel_letters_from_the_written_word(said: str, written: str, expected: str) -> None:
+    from app.plugins.languages.ceb.phoneme_plan import wolff_reading
+
+    assert wolff_reading(said, written) == expected
+
+
+@pytest.mark.parametrize(
+    ("said", "written"),
+    [
+        ("Sibú", "Cabu"),  # a vowel the said form cannot stand for: a is never i
+        ("ádtu", "dto"),  # the counts differ
+        ("sibú", "Cebuu"),
+    ],
+)
+def test_wolff_reading_keeps_its_own_vowels_when_the_written_word_does_not_line_up(said: str, written: str) -> None:
+    from app.plugins.languages.ceb.phoneme_plan import wolff_reading
+
+    assert wolff_reading(said, written) == wolff_reading(said)
+
+
 def test_wolff_reading_differs_from_the_modern_reading_where_the_letters_do() -> None:
     """The control: the same word read off its MODERN letters goes out the old way.
 
@@ -404,6 +446,11 @@ def test_plan_said_word_reads_wolffs_spelling(planner: SpelledPhonemePlanner) ->
     assert planner.plan_word("Cebu") == "kɛ.bu"  # control: the modern letters, unchanged
 
 
+def test_plan_said_word_takes_the_vowels_of_the_written_word(planner: SpelledPhonemePlanner) -> None:
+    assert planner.plan_said_word("sibú", "Cebu") == "sɛ.ˈbu"
+    assert planner.plan_said_line_word("kapitúl", written="kapitol") == "ka.pi.tol"
+
+
 def test_plan_said_word_refuses_a_said_form_with_nothing_to_read(planner: SpelledPhonemePlanner) -> None:
     assert planner.plan_said_word("...") is None
 
@@ -420,10 +467,10 @@ def test_a_planner_with_no_said_reader_reads_no_said_form() -> None:
 @pytest.mark.parametrize(
     ("source", "span", "said", "chunk", "expected"),
     [
-        ("Cebu", (0, 2), "sibú", None, "si.ˈbu"),  # the whole word keeps its stress
+        ("Cebu", (0, 2), "sibú", None, "sɛ.ˈbu"),  # the whole word keeps its stress, the lesson its e
         ("Cebu", (1, 2), "sibú", None, "ˈbu"),  # a lone syllable is marked, as every drilled piece
         ("maayong", (0, 2), "maqáyung", None, "ma.ʔa"),  # a piece of several: no stress of its own
-        ("maayong", (1, 3), "maqáyung", "ayong", "ʔa.juŋ"),
+        ("maayong", (1, 3), "maqáyung", "ayong", "ʔa.joŋ"),
         ("dili", (1, 2), "díliq", None, "ˈliʔ"),  # the final stop goes with the last syllable
     ],
 )

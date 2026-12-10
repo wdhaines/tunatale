@@ -99,19 +99,19 @@ def test_said_words_drops_a_word_said_two_ways_and_a_line_that_does_not_align() 
 
 def test_a_drill_step_is_read_from_its_said_form() -> None:
     (request,) = _plan(_section(SectionType.KEY_PHRASES, _phrase(_LINE)), said=_SAID)
-    assert request.phonemes == {"tua": "ˈtu.ʔa", "siya": "si.ˈja", "didtos": "ˈdid.tus", "cebu": "si.ˈbu"}
+    assert request.phonemes == {"tua": "ˈtu.ʔa", "siya": "si.ˈja", "didtos": "ˈdid.tos", "cebu": "sɛ.ˈbu"}
 
 
 def test_a_natural_line_is_read_from_its_said_form_without_the_stress() -> None:
     (request,) = _plan(_section(SectionType.NATURAL_SPEED, _phrase(_LINE)), said=_SAID)
-    assert request.phonemes == {"tua": "tu.ʔa", "siya": "si.ja", "didtos": "did.tus", "cebu": "si.bu"}
+    assert request.phonemes == {"tua": "tu.ʔa", "siya": "si.ja", "didtos": "did.tos", "cebu": "sɛ.bu"}
     assert request.line is True
 
 
 def test_an_enunciated_line_is_read_from_its_said_form_run_together() -> None:
     (request,) = _plan(_section(SectionType.SLOW_SPEED, _phrase(_LINE)), said=_SAID)
     assert request.phonemes is not None
-    assert request.phonemes["cebu"] == "sibu"
+    assert request.phonemes["cebu"] == "sɛbu"
     assert request.phonemes["tua"] == "tuʔa"
 
 
@@ -124,7 +124,7 @@ def test_a_chunk_is_read_from_its_words_said_form() -> None:
 def test_a_line_no_said_form_names_is_read_word_by_word_from_the_lesson() -> None:
     (request,) = _plan(_section(SectionType.KEY_PHRASES, _phrase("Tua sa Cebu.")), said=_SAID)
     assert request.phonemes is not None
-    assert request.phonemes["cebu"] == "si.ˈbu"  # from the lesson's word
+    assert request.phonemes["cebu"] == "sɛ.ˈbu"  # from the lesson's word
     assert request.phonemes["sa"] == _plan(_section(SectionType.KEY_PHRASES, _phrase("sa")))[0].phonemes["sa"]
 
 
@@ -206,7 +206,7 @@ async def test_render_and_the_cost_report_both_read_the_said_forms(tmp_path) -> 
     await renderer.render(lesson, None, section_paths=paths)
 
     readings = {dict(r[3]).get("cebu") for r in sent if r[0] == _LINE}
-    assert readings == {"si.bu"}
+    assert readings == {"sɛ.bu"}
     assert sent == {r for r in _reported(lesson) if r[3]}
 
 

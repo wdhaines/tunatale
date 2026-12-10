@@ -56,7 +56,7 @@ class SpelledPhonemePlanner:
         syllable_break: str = "",
         stress: Callable[[str], int | None] | None = None,
         final_stop: Callable[[str], bool] | None = None,
-        said_reading: Callable[[str], str | None] | None = None,
+        said_reading: Callable[[str, str | None], str | None] | None = None,
         said_line_stress: bool = False,
     ) -> None:
         """
@@ -111,7 +111,7 @@ class SpelledPhonemePlanner:
         self._syllable_break = syllable_break
         self._stress = stress or (lambda word: None)
         self._final_stop = final_stop or (lambda word: False)
-        self._said_reading = said_reading or (lambda said: None)
+        self._said_reading = said_reading or (lambda said, written: None)
         self._said_line_stress = said_line_stress
 
     def _spell(self, syllable: str) -> str:
@@ -223,24 +223,27 @@ class SpelledPhonemePlanner:
             return None
         return ipa.removeprefix("ˈ") or None
 
-    def plan_said_word(self, said: str) -> str | None:
+    def plan_said_word(self, said: str, written: str | None = None) -> str | None:
         """The IPA of a whole word read from its said form *said*, or ``None``.
+
+        *written* is the word as the lesson spells it, for a reader that takes
+        anything from it (Cebuano takes its vowel letters).
 
         The said form is the lesson's record of how the word sounds, so it
         replaces the reading of the modern letters outright, stress and final
         stop included. ``None`` when the planner has no reader or the form has
         nothing to read: the caller then reads the modern word.
         """
-        return self._said_reading(said)
+        return self._said_reading(said, written)
 
-    def plan_said_line_word(self, said: str, *, run_together: bool = False) -> str | None:
+    def plan_said_line_word(self, said: str, *, written: str | None = None, run_together: bool = False) -> str | None:
         """:meth:`plan_said_word` for one word of a spoken LINE, or ``None``.
 
         The stress stays only where the plugin asked for it in lines
         (``said_line_stress``); *run_together* drops the syllable breaks, as in
         :meth:`plan_line_word`.
         """
-        ipa = self.plan_said_word(said)
+        ipa = self.plan_said_word(said, written)
         if ipa is None:
             return None
         if not self._said_line_stress:
@@ -259,7 +262,7 @@ class SpelledPhonemePlanner:
         marked as every drilled piece is; a piece of several carries no stress,
         because the stress belongs to the word.
         """
-        reading = self.plan_said_word(said)
+        reading = self.plan_said_word(said, source_word)
         pieces = [p.lower() for p in self._syllabify(_bare(source_word))]
         start, stop = span
         if reading is None or not self._syllable_break or not 0 <= start < stop <= len(pieces):

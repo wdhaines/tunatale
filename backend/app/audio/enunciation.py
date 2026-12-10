@@ -134,7 +134,7 @@ def line_phonemes(
         bare = token.strip(_SENTENCE_PUNCTUATION)
         if not any(c.isalnum() for c in bare):
             continue
-        ipa = _said_line_word(planner, (said or {}).get(bare.lower()), run_together)
+        ipa = _said_line_word(planner, (said or {}).get(bare.lower()), bare, run_together)
         if ipa is None:
             ipa = plan_line_word(bare, run_together=True) if run_together else plan_line_word(bare)
         if not ipa:
@@ -143,9 +143,9 @@ def line_phonemes(
     return readings
 
 
-def _said_line_word(planner: object, said: str | None, run_together: bool) -> str | None:
+def _said_line_word(planner: object, said: str | None, written: str, run_together: bool) -> str | None:
     """The reading of a line's word from its said form, or ``None`` to read the word as before."""
     plan_said = getattr(planner, "plan_said_line_word", None)
     if said is None or plan_said is None:
         return None
-    return plan_said(said, run_together=run_together)
+    return plan_said(said, written=written, run_together=run_together)
