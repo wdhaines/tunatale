@@ -409,7 +409,7 @@ class TestTls:
 
 
 def _exe(directory: Path, name: str, body: str) -> None:
-    directory.mkdir(exist_ok=True)
+    directory.mkdir(parents=True, exist_ok=True)
     path = directory / name
     path.write_text(f"#!/bin/sh\n{body}\n")
     path.chmod(path.stat().st_mode | stat.S_IXUSR)
@@ -472,3 +472,32 @@ class TestWiring:
     def test_patch_of_a_missing_row(self, live_app, capsys) -> None:
         assert main(["patch-item", "no", "999", "--text", "x"], client=live_app["owner"], root=live_app["root"]) == 1
         assert "no item 999" in capsys.readouterr().err
+
+
+class TestShimRunsTheLiveCheckout:
+    """Owner 2026-12-10: the code that writes live data is the code the live instance runs."""
+
+    SHIM = Path(__file__).resolve().parents[2] / "tt-live"
+
+    def test_execs_the_live_checkouts_interpreter_in_its_backend(self, tmp_path) -> None:
+        backend = tmp_path / "app" / "backend"
+        _exe(backend / ".venv" / "bin", "python", 'echo "cwd=$(pwd) args=$*"')
+        result = subprocess.run(
+            [str(self.SHIM), "peer-sync", "ceb"],
+            env={**os.environ, "TT_LIVE_ROOT": str(tmp_path)},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert result.stdout.strip() == f"cwd={backend.resolve()} args=-m scripts.tt_live peer-sync ceb"
+
+    def test_no_live_checkout_is_loud(self, tmp_path) -> None:
+        result = subprocess.run(
+            [str(self.SHIM), "health"],
+            env={**os.environ, "TT_LIVE_ROOT": str(tmp_path)},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode != 0
+        assert "switch.sh" in result.stderr

@@ -2,6 +2,15 @@
 # tt-live: the agent's one door into the LIVE laptop instance (tunatale-v6ip).
 # Reads the owner's agent token from the macOS keychain; never prints it.
 # Usage and the delete recipe: backend/scripts/tt_live.py.
+#
+# Runs the LIVE checkout's code with its own interpreter, not this checkout's
+# (owner, 2026-12-10): the code that writes live data is the code the live
+# instance runs, whatever branch this repo is on. switch.sh update deploys it.
 set -euo pipefail
-cd "$(dirname "$0")/backend"
-exec uv run --quiet python -m scripts.tt_live "$@"
+backend="${TT_LIVE_ROOT:-$HOME/TunaTaleLive}/app/backend"
+if [ ! -x "$backend/.venv/bin/python" ]; then
+  echo "tt-live: no live checkout at $backend — ./switch.sh status, then ./switch.sh update" >&2
+  exit 1
+fi
+cd "$backend"
+exec .venv/bin/python -m scripts.tt_live "$@"

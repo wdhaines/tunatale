@@ -753,6 +753,10 @@ like any other session; it expires after 365 days (`--ttl-days`).
 ./tt-live delete-item ceb 812                      # grave the Anki note, delete the row, sync
 ```
 
+`./tt-live` runs the live checkout's code (`~/TunaTaleLive/app`, with its own
+venv), not this repo's, so a change to `tt_live.py` reaches it through
+`./switch.sh update` like any other.
+
 `delete-item` graves the note in the live `tt_collection` through `safe_open`
 before it deletes the TT row (a bare `DELETE /api/srs/items/{id}` leaves the
 Anki note alive), and refuses a note that backs another TT row. A sync holding
