@@ -208,53 +208,6 @@ function sentenceKey(text: string): string {
     .toLowerCase();
 }
 
-/** Which sentence a Say it row asks from, and which sentences it shows (its own line, and its
- * cue's). Null for a row that shows no lesson line: a drill, a word in no line. */
-function rowSentences(
-  card: GradePlanCard,
-  transcript: TranscriptData | null,
-  spellings: Record<string, string>,
-): { asks: string; shows: string[] } | null {
-  if (card.drill) return null;
-  if (card.kind === "sentence") {
-    const asks = sentenceKey(card.text);
-    return { asks, shows: card.cue ? [asks, sentenceKey(card.cue.text)] : [asks] };
-  }
-  const line = carryingLine(card, transcript);
-  if (!line) return null;
-  // As the line's sentence card spells it: the transcript's Mister is the card's Místir.
-  const plain = line.sentence ?? joinWords(line.words);
-  const asks = sentenceKey(spellings[plain] ?? plain);
-  return { asks, shows: [asks] };
-}
-
-/**
- * The Say it rows to show today, and how many wait (tunatale-o1ta, owner 2026-12-10, rule A):
- * no shown row shows another's answer. A row waits when a row before it asks from the sentence
- * it shows (its line or its cue), or shows the sentence it asks from. *rows* come soonest due
- * first, so the most overdue row of a sentence is the one shown. A waiting row keeps its due
- * date: Review still serves it, and a later day's page shows it.
- */
-export function oneRowPerSentence(
-  rows: GradePlanCard[],
-  transcript: TranscriptData | null,
-  spellings: Record<string, string> = {},
-): { shown: GradePlanCard[]; held: number } {
-  const shown: GradePlanCard[] = [];
-  const taken: { asks: string; shows: string[] }[] = [];
-  let held = 0;
-  for (const card of rows) {
-    const mine = card.direction === "production" ? rowSentences(card, transcript, spellings) : null;
-    if (mine && taken.some((t) => mine.shows.includes(t.asks) || t.shows.includes(mine.asks))) {
-      held += 1;
-      continue;
-    }
-    if (mine) taken.push(mine);
-    shown.push(card);
-  }
-  return { shown, held };
-}
-
 export function sayLine(
   card: GradePlanCard,
   transcript: TranscriptData | null,
@@ -315,6 +268,85 @@ export function sayLine(
       choice: null,
     }
   );
+}
+
+/** A stretch of text as words to compare: each word's letters and digits, accents and case
+ * dropped (Ádto is adto). */
+function wordKeys(text: string): string[] {
+  return text.split(/\s+/).map(sentenceKey).filter(Boolean);
+}
+
+/** Whether *words* holds *run* word for word, in order. */
+function holdsRun(words: string[], run: string[]): boolean {
+  if (run.length === 0) return false;
+  return words.some((_, i) => run.every((w, j) => words[i + j] === w));
+}
+
+/** What a Say it row asks and shows: the sentence it asks from (null for a word in no line),
+ * the sentences it shows (its line, its cue's), its answer's words, and the words it shows
+ * around the blank and in its cue ("" between pieces, so no run spans two of them). Null for a
+ * drill. */
+interface RowView {
+  asks: string | null;
+  shows: string[];
+  answer: string[];
+  visible: string[];
+}
+
+function rowView(
+  card: GradePlanCard,
+  transcript: TranscriptData | null,
+  spellings: Record<string, string>,
+): RowView | null {
+  if (card.drill) return null;
+  const line = sayLine(card, transcript, spellings);
+  const cue = card.cue?.text ?? "";
+  const visible = [...wordKeys(line.before), "", ...wordKeys(line.after), "", ...wordKeys(cue)];
+  const answer = wordKeys(line.hidden);
+  if (card.kind === "sentence") {
+    const asks = sentenceKey(card.text);
+    return { asks, shows: cue ? [asks, sentenceKey(cue)] : [asks], answer, visible };
+  }
+  const carried = carryingLine(card, transcript);
+  if (!carried) return { asks: null, shows: [], answer, visible };
+  // As the line's sentence card spells it: the transcript's Mister is the card's Místir.
+  const plain = carried.sentence ?? joinWords(carried.words);
+  const asks = sentenceKey(spellings[plain] ?? plain);
+  return { asks, shows: [asks], answer, visible };
+}
+
+/** Whether row *a* shows *b*'s answer: *b*'s sentence as *a*'s line or cue, or *b*'s answer
+ * word for word in what *a* shows around its blank. */
+function gives(a: RowView, b: RowView): boolean {
+  return (b.asks !== null && a.shows.includes(b.asks)) || holdsRun(a.visible, b.answer);
+}
+
+/**
+ * The Say it rows to show today, and how many wait (tunatale-o1ta, owner 2026-12-10, rule A):
+ * no shown row shows another's answer. A row waits when a row before it shows the sentence it
+ * asks from (as its line or its cue), or its answer word for word ("Ádto [na lang] ko." gives
+ * away "[Ádto] na ko."), or the other way round. *rows* come soonest due first, so the most
+ * overdue row is the one shown. A waiting row keeps its due date: Review still serves it, and a
+ * later day's page shows it.
+ */
+export function oneRowPerSentence(
+  rows: GradePlanCard[],
+  transcript: TranscriptData | null,
+  spellings: Record<string, string> = {},
+): { shown: GradePlanCard[]; held: number } {
+  const shown: GradePlanCard[] = [];
+  const taken: RowView[] = [];
+  let held = 0;
+  for (const card of rows) {
+    const mine = card.direction === "production" ? rowView(card, transcript, spellings) : null;
+    if (mine && taken.some((t) => gives(t, mine) || gives(mine, t))) {
+      held += 1;
+      continue;
+    }
+    if (mine) taken.push(mine);
+    shown.push(card);
+  }
+  return { shown, held };
 }
 
 /** Whether a Say it row has nothing to recall from but its English: no part of the line and

@@ -499,7 +499,7 @@ describe("GradePage — Say it", () => {
     expect(said).not.toContain("Mag-uná");
     expect(rows[0].querySelectorAll(".hidden-word")).toHaveLength(1);
     expect(
-      view.getByText("1 more waits for another day: its sentence is on a row above."),
+      view.getByText("1 more waits for another day: a row above shows its answer."),
     ).toBeTruthy();
     await fireEvent.click(view.getByRole("tab", { name: /Understand/ }));
     expect(view.queryByText(/waits? for another day/)).toBeNull();

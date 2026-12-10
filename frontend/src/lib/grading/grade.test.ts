@@ -647,13 +647,112 @@ describe("oneRowPerSentence", () => {
         {
           role: "male-1",
           sentence: "Kini si Mister Gamelo.",
-          words: [makeWordToken({ surface: "Kini", srs_item_id: 585 })],
+          // The row's word is Mister, which the cue spells Místir: no word match, so only
+          // the line's spelling joins them.
+          words: [
+            makeWordToken({ surface: "Kini" }),
+            makeWordToken({ surface: "Mister", srs_item_id: 585 }),
+          ],
         },
       ],
     };
     const spellings = { "Kini si Mister Gamelo.": "Kiní si Místir Gamélo." };
     expect(ids(oneRowPerSentence([after, kini], plain, spellings).shown)).toEqual([23]);
     expect(ids(oneRowPerSentence([after, kini], plain).shown)).toEqual([23, 585]); // control
+  });
+
+  it("holds a row whose answer another shown row shows in a different sentence", () => {
+    // Live, 2026-12-10: "Ádto [na lang] ko." showed Ádto, the answer of "[Ádto] na ko.".
+    const lang = makeGradePlanCard({
+      item_id: 30,
+      kind: "sentence",
+      direction: "production",
+      text: "Ádto na lang ko. Dághang salámat Místir Abáya.",
+      blank_start: 5,
+      blank_end: 12,
+      cue: { speaker: "Místir Gamélo", text: "Oh, údto na man dìáy kàáyo." },
+    });
+    const adto = makeGradePlanCard({
+      item_id: 31,
+      kind: "sentence",
+      direction: "production",
+      text: "Ádto na ko.",
+      blank_start: 0,
+      blank_end: 4,
+      cue: { speaker: "Ínting", text: "Mag-uná lang ko níya." },
+    });
+    expect(ids(oneRowPerSentence([lang, adto], null).shown)).toEqual([30]);
+    expect(ids(oneRowPerSentence([adto, lang], null).shown)).toEqual([31]);
+  });
+
+  it("holds a word row whose word another row shows, and reads the whole answer, not a part", () => {
+    const nia = makeGradePlanCard({
+      item_id: 801,
+      kind: "word",
+      direction: "production",
+      text: "nîa",
+    });
+    const shows = makeGradePlanCard({
+      item_id: 32,
+      kind: "sentence",
+      direction: "production",
+      text: "Nîa mi dínhi kay nîay ákong amígo.",
+      blank_start: 17,
+      blank_end: 21,
+    });
+    const lines: TranscriptData = {
+      lesson_id: "w",
+      key_phrases: [],
+      dialogue_lines: [
+        {
+          role: "female-1",
+          sentence: "Nia man.",
+          words: [
+            makeWordToken({ surface: "Nia", srs_item_id: 801 }),
+            makeWordToken({ surface: "man", suffix_punct: "." }),
+          ],
+        },
+      ],
+    };
+    expect(ids(oneRowPerSentence([shows, nia], lines).shown)).toEqual([32]);
+    // A word in no line is still its own answer: held where a shown row shows it.
+    expect(ids(oneRowPerSentence([shows, nia], null).shown)).toEqual([32]);
+    // Control: "na lang" is not given away by a row showing "na" and "lang" apart.
+    const naLang = makeGradePlanCard({
+      item_id: 33,
+      kind: "sentence",
+      direction: "production",
+      text: "Ádto na lang ko.",
+      blank_start: 5,
+      blank_end: 12,
+    });
+    const apart = makeGradePlanCard({
+      item_id: 34,
+      kind: "sentence",
+      direction: "production",
+      text: "Kay na ko lang.",
+      blank_start: 0,
+      blank_end: 3,
+    });
+    expect(ids(oneRowPerSentence([apart, naLang], null).shown)).toEqual([34, 33]);
+  });
+
+  it("never holds a row whose answer has no words: an empty run would match every row", () => {
+    const dash = makeGradePlanCard({
+      item_id: 35,
+      kind: "word",
+      direction: "production",
+      text: "—",
+    });
+    const any = makeGradePlanCard({
+      item_id: 36,
+      kind: "sentence",
+      direction: "production",
+      text: "Kiníng, kùán—Day.",
+      blank_start: 0,
+      blank_end: 6,
+    });
+    expect(ids(oneRowPerSentence([any, dash], null).shown)).toEqual([36, 35]);
   });
 
   it("never holds a word in no line, a drill, or a recognition row, and none of them holds another", () => {
