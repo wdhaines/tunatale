@@ -722,6 +722,10 @@ export const en = {
   "gradePage.loading": "Loading…",
   "gradePage.empty": "Nothing due in this range.",
   "gradePage.later": "{count} more due later. Widen the range to see them.",
+  "gradePage.held": {
+    one: "{count} more waits for another day: its sentence is on a row above.",
+    other: "{count} more wait for another day: each one's sentence is on a row above.",
+  },
   "gradePage.showHidden": "Show the hidden word",
   "gradePage.showEnglish": "Show the English",
   "gradePage.showMeaning": "Show the meaning",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { TranscriptData } from "#lib/api.js";
+import type { GradePlanCard, TranscriptData } from "#lib/api.js";
 import {
   NO_EXERCISE,
   makeChoiceDrill,
@@ -19,8 +19,7 @@ import {
   gradeKey,
   parseRange,
   sayLine,
-  siblingBlanks,
-  veilSiblings,
+  oneRowPerSentence,
   serializeRange,
   stepRange,
 } from "./grade";
@@ -528,84 +527,147 @@ describe("gradeHref / safeBack", () => {
   });
 });
 
-// tunatale-5i1p.14 (owner, 2026-12-04): "Two blanks of the same sentence gives away
-// both answers." Each row hides its sibling's blank too, until that row is opened.
-describe("siblingBlanks", () => {
-  const text = "Mag-uná lang ko níya.";
-  const first = makeGradePlanCard({
-    item_id: 1,
+// tunatale-o1ta (owner, 2026-12-10, rule A on the mock page): no Say it row shows another's answer.
+// At most one row per sentence, and no row whose cue is a shown row's sentence (or the other way
+// round); the most overdue goes first, the rest wait for another day.
+describe("oneRowPerSentence", () => {
+  const text = "Ákò lang ibílin ning ákong amígo dínhi.";
+  const blank = (item_id: number, s: number, e: number, more: Partial<GradePlanCard> = {}) =>
+    makeGradePlanCard({
+      item_id,
+      kind: "sentence",
+      direction: "production",
+      text,
+      line_key: "sent:w:16",
+      blank_start: s,
+      blank_end: e,
+      cue: { speaker: "Ínting", text: "Kay nagdalî man ko." },
+      ...more,
+    });
+  const next = makeGradePlanCard({
+    item_id: 20,
     kind: "sentence",
     direction: "production",
-    text,
-    line_key: "L1",
+    text: "Mag-uná lang ko níya.",
+    line_key: "sent:w:17",
     blank_start: 0,
     blank_end: 7,
+    cue: { speaker: "Ínting", text },
   });
-  const second = makeGradePlanCard({
-    item_id: 2,
+  const before = makeGradePlanCard({
+    item_id: 21,
     kind: "sentence",
     direction: "production",
-    text,
-    line_key: "L1",
-    blank_start: 16,
-    blank_end: 20,
+    text: "Kay nagdalî man ko.",
+    line_key: "sent:w:15",
+    blank_start: 12,
+    blank_end: 15,
+    cue: { speaker: "Ínting", text: "Aa, ayáw na lang." },
+  });
+  const far = makeGradePlanCard({
+    item_id: 22,
+    kind: "sentence",
+    direction: "production",
+    text: "Kumústa ka Místir Gamélo?",
+    line_key: "sent:w:11",
+    cue: { speaker: "Ínting", text: "Kiní si Místir Gamélo." },
+  });
+  const transcript: TranscriptData = {
+    lesson_id: "w",
+    key_phrases: [],
+    dialogue_lines: [
+      {
+        role: "male-1",
+        sentence: "Kay nagdali man ko.",
+        words: [
+          makeWordToken({ surface: "Kay" }),
+          makeWordToken({ surface: "nagdali" }),
+          makeWordToken({ surface: "man" }),
+          makeWordToken({ surface: "ko", suffix_punct: ".", srs_item_id: 795 }),
+        ],
+      },
+      {
+        role: "male-1",
+        sentence: "Ako lang ibilin ning akong amigo dinhi.",
+        words: [
+          makeWordToken({ surface: "Ako" }),
+          makeWordToken({ surface: "lang" }),
+          makeWordToken({ surface: "ibilin", srs_item_id: 849 }),
+          makeWordToken({ surface: "dinhi", suffix_punct: "." }),
+        ],
+      },
+    ],
+  };
+  const ids = (rows: GradePlanCard[]) => rows.map((r) => r.item_id);
+
+  it("shows one blank of a sentence and holds the others", () => {
+    const got = oneRowPerSentence([blank(1, 16, 20), blank(2, 9, 15), blank(3, 0, 3)], null);
+    expect(ids(got.shown)).toEqual([1]);
+    expect(got.held).toBe(2);
   });
 
-  it("names the other blanks of the same line, keyed by their rows", () => {
-    expect(siblingBlanks(first, [first, second])).toEqual([
-      { start: 16, end: 20, key: "2:production" },
-    ]);
-    expect(siblingBlanks(second, [first, second])).toEqual([
-      { start: 0, end: 7, key: "1:production" },
-    ]);
+  it("holds a row whose cue is a shown row's sentence, and one whose sentence is a shown row's cue", () => {
+    expect(ids(oneRowPerSentence([blank(1, 16, 20), next], null).shown)).toEqual([1]);
+    expect(ids(oneRowPerSentence([next, blank(1, 16, 20)], null).shown)).toEqual([20]);
+    expect(ids(oneRowPerSentence([blank(1, 16, 20), before], null).shown)).toEqual([1]);
   });
 
-  it("ignores another line, another direction, a word row, and an overlapping blank", () => {
-    const otherLine = { ...second, item_id: 3, line_key: "L2" };
-    const recognition = { ...second, item_id: 4, direction: "recognition" as const };
-    const wordRow = { ...second, item_id: 5, kind: "word" as const };
-    const overlapping = { ...second, item_id: 6, blank_start: 4, blank_end: 12 };
-    const noLine = { ...second, item_id: 7, line_key: null };
-    expect(siblingBlanks(first, [first, otherLine, recognition, wordRow, overlapping])).toEqual([]);
-    expect(siblingBlanks({ ...first, line_key: null }, [noLine])).toEqual([]);
-  });
-});
-
-describe("veilSiblings", () => {
-  const text = "Mag-uná lang ko níya.";
-
-  it("splits a stretch of the line around the sibling blanks that fall in it", () => {
-    // The first row's after-part is text[7:]: " lang ko níya."
-    expect(
-      veilSiblings(text, 7, text.length, [{ start: 16, end: 20, key: "2:production" }]),
-    ).toEqual([
-      { text: " lang ko ", key: null },
-      { text: "níya", key: "2:production" },
-      { text: ".", key: null },
-    ]);
+  it("shows rows that share nothing, and goes by the order given (the plan's, soonest due first)", () => {
+    // next's cue is blank 1's sentence, but next and before share nothing: both show without 1.
+    const got = oneRowPerSentence([next, before, far, blank(1, 16, 20)], null);
+    expect(ids(got.shown)).toEqual([20, 21, 22]);
+    expect(got.held).toBe(1);
   });
 
-  it("puts two siblings in line order, whatever order they come in", () => {
-    const siblings = [
-      { start: 16, end: 20, key: "c" },
-      { start: 8, end: 12, key: "b" },
-    ];
-    expect(veilSiblings(text, 7, text.length, siblings).map((p) => p.key)).toEqual([
-      null,
-      "b",
-      null,
-      "c",
-      null,
-    ]);
+  it("holds a word row whose line is a shown row's sentence or cue, matched across spellings", () => {
+    // The transcript spells the line plain (ibilin); the card spells it marked (ibílin).
+    const word = (item_id: number) =>
+      makeGradePlanCard({ item_id, kind: "word", direction: "production", text: "x" });
+    expect(ids(oneRowPerSentence([blank(1, 16, 20), word(849)], transcript).shown)).toEqual([1]);
+    expect(ids(oneRowPerSentence([word(849), blank(1, 16, 20)], transcript).shown)).toEqual([849]);
+    // ko's line is blank 1's cue: the row would show ko's whole line above its sentence.
+    expect(ids(oneRowPerSentence([word(795), blank(1, 16, 20)], transcript).shown)).toEqual([795]);
   });
 
-  it("leaves a stretch with no sibling in it whole, and drops empty pieces", () => {
-    expect(veilSiblings(text, 0, 7, [{ start: 16, end: 20, key: "2:production" }])).toEqual([
-      { text: "Mag-uná", key: null },
-    ]);
-    expect(veilSiblings(text, 16, 20, [{ start: 16, end: 20, key: "k" }])).toEqual([
-      { text: "níya", key: "k" },
-    ]);
-    expect(veilSiblings(text, 3, 3, [])).toEqual([]);
+  it("reads a word row's line as its sentence card spells it (Mister is Místir)", () => {
+    // Live, 2026-12-10: the transcript has "Kini si Mister Gamelo.", the cards "Kiní si Místir
+    // Gamélo.": a letter apart, not only accents, so only the plan's line_spellings join them.
+    const kini = makeGradePlanCard({ item_id: 585, kind: "word", direction: "production" });
+    const after = makeGradePlanCard({
+      item_id: 23,
+      kind: "sentence",
+      direction: "production",
+      text: "Kumústa ka Místir Gamélo?",
+      cue: { speaker: "Ínting", text: "Kiní si Místir Gamélo." },
+    });
+    const plain: TranscriptData = {
+      lesson_id: "w",
+      key_phrases: [],
+      dialogue_lines: [
+        {
+          role: "male-1",
+          sentence: "Kini si Mister Gamelo.",
+          words: [makeWordToken({ surface: "Kini", srs_item_id: 585 })],
+        },
+      ],
+    };
+    const spellings = { "Kini si Mister Gamelo.": "Kiní si Místir Gamélo." };
+    expect(ids(oneRowPerSentence([after, kini], plain, spellings).shown)).toEqual([23]);
+    expect(ids(oneRowPerSentence([after, kini], plain).shown)).toEqual([23, 585]); // control
+  });
+
+  it("never holds a word in no line, a drill, or a recognition row, and none of them holds another", () => {
+    const loose = makeGradePlanCard({ item_id: 40, kind: "word", direction: "production" });
+    const drill = makeGradePlanCard({
+      item_id: 41,
+      kind: "drill",
+      direction: "production",
+      text,
+      drill: makeQuestionDrill(),
+    });
+    const understand = { ...blank(42, 9, 15), direction: "recognition" as const };
+    const got = oneRowPerSentence([loose, drill, understand, blank(1, 16, 20)], transcript);
+    expect(ids(got.shown)).toEqual([40, 41, 42, 1]);
+    expect(got.held).toBe(0);
   });
 });
