@@ -254,6 +254,11 @@ def live_app(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "auth_enabled", True)
     monkeypatch.setattr(settings, "owner_email", "")
     monkeypatch.setattr(settings, "target_language", "no")
+    # /api/health probes both by writing a file. They exist on a developer's
+    # disk and not on a CI runner, so the fixture provides them (testing.md).
+    for name in ("audio_dir", "media_dir"):
+        (tmp_path / name).mkdir()
+        monkeypatch.setattr(settings, name, tmp_path / name)
 
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))
