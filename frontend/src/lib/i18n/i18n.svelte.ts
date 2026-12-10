@@ -79,6 +79,20 @@ export function messageLocale(key: MessageKey): string {
   return resolve(key)?.lang ?? "en";
 }
 
+/**
+ * *lang* when this browser can format dates and numbers in it, else English
+ * (tunatale-vt7t). A browser with no data for a language formats in the
+ * device's own instead: the owner's phone showed a Cebuano date as "10. des.",
+ * its Norwegian. Every toLocale*String / Intl call passes its locale through
+ * here (the G6 scan).
+ */
+export function formatLocale(lang: string): string {
+  const known =
+    Intl.DateTimeFormat.supportedLocalesOf([lang]).length > 0 &&
+    Intl.NumberFormat.supportedLocalesOf([lang]).length > 0;
+  return known ? lang : "en";
+}
+
 // The target entry only when the catalog has the key AND it is switched AND it
 // is not a never-switch key; otherwise English, tagged "en" so its plural rule
 // is English's.

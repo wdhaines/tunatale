@@ -94,13 +94,17 @@ export function scanTemplate(file: string, src: string): StaticHit[] {
 
 /**
  * A `toLocale*String(` or `new Intl.*(` call whose first argument is neither
- * `getLocale()` nor `messageLocale(key)`: it formats in the browser's language,
- * not the UI's. `messageLocale` is the language one message is shown in, for a
- * value formatted into that message (a date inside an English sentence).
+ * `formatLocale(getLocale())` nor `formatLocale(messageLocale(key))`: it formats
+ * in the browser's language, not the UI's. `messageLocale` is the language one
+ * message is shown in, for a value formatted into that message (a date inside an
+ * English sentence); `formatLocale` falls back to English where the browser has
+ * no data for the language (tunatale-vt7t: a phone formatted Cebuano in its own
+ * Norwegian).
  */
 export function scanLocaleCalls(file: string, src: string): StaticHit[] {
   const hits: StaticHit[] = [];
-  const re = /(?:\.toLocale\w*String|new Intl\.\w+)\(\s*(getLocale\(\)|messageLocale\(\s*['"][\w.]+['"]\s*\))?/g;
+  const re =
+    /(?:\.toLocale\w*String|new Intl\.\w+)\(\s*(formatLocale\(\s*(?:getLocale\(\)|messageLocale\(\s*['"][\w.]+['"]\s*\))\s*\))?/g;
   for (const m of src.matchAll(re))
     if (!m[1]) hits.push({ loc: `${file}:${lineAt(src, m.index)}`, kind: "locale", text: m[0] });
   return hits;

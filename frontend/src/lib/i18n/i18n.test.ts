@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { en } from "./en";
 import type { MessageKey, PluralMessage } from "./i18n.svelte";
 import {
+  formatLocale,
   getLocale,
   messageLocale,
   registerCatalog,
@@ -46,6 +47,34 @@ describe("messageLocale", () => {
     // A key the catalog lacks stays English even when switched.
     setSwitched(new Set([CANCEL]));
     expect(messageLocale(CANCEL)).toBe("en");
+  });
+});
+
+describe("formatLocale", () => {
+  // Review 2026-12-10 F2 (tunatale-vt7t): the owner's phone formatted a "ceb" date as "10. des.",
+  // the device's own Norwegian, because its Intl carries no Cebuano data. A language the browser
+  // cannot format in falls back to English, never to the device's language.
+  afterEach(() => vi.restoreAllMocks());
+
+  it("keeps a language the browser formats in", () => {
+    expect(formatLocale("sl")).toBe("sl");
+    expect(formatLocale("en")).toBe("en");
+  });
+
+  it("falls back to English when the browser has no dates for the language", () => {
+    vi.spyOn(Intl.DateTimeFormat, "supportedLocalesOf").mockReturnValue([]);
+    expect(formatLocale("ceb")).toBe("en");
+  });
+
+  it("falls back to English when the browser has no numbers for the language", () => {
+    vi.spyOn(Intl.NumberFormat, "supportedLocalesOf").mockReturnValue([]);
+    expect(formatLocale("ceb")).toBe("en");
+  });
+
+  it("asks the browser about exactly the language given", () => {
+    const dates = vi.spyOn(Intl.DateTimeFormat, "supportedLocalesOf");
+    formatLocale("ceb");
+    expect(dates).toHaveBeenCalledWith(["ceb"]);
   });
 });
 

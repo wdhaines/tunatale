@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { LessonAudio, RenderEstimate } from '#lib/api.js';
-	import { getLocale, t } from '#lib/i18n/i18n.svelte.js';
+	import { formatLocale, getLocale, t } from '#lib/i18n/i18n.svelte.js';
 
 	/**
 	 * Re-render audio from the tools menu (bd tunatale-9paa), shared by the lesson
@@ -72,7 +72,7 @@
 		void price(types);
 	});
 
-	const number = (n: number) => new Intl.NumberFormat(getLocale()).format(n);
+	const number = (n: number) => new Intl.NumberFormat(formatLocale(getLocale())).format(n);
 	const share = (e: RenderEstimate) => {
 		const pct = (e.billable_chars / e.monthly_allowance) * 100;
 		return pct > 0 && pct < 0.1 ? '<0.1%' : `${pct.toFixed(1)}%`;

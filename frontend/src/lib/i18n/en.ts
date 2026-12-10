@@ -745,6 +745,11 @@ export const en = {
     one: "Studied {count} time, last on {date}. Saving counts as studying it again today.",
     other: "Studied {count} times, last on {date}. Saving counts as studying it again today.",
   },
+  "gradePage.studiedToday": {
+    one: "Studied {count} time, last on {date}. Today's study is already counted; saving again adds none.",
+    other:
+      "Studied {count} times, last on {date}. Today's study is already counted; saving again adds none.",
+  },
   "gradePage.grades": { one: "{count} grade", other: "{count} grades" },
   "gradePage.newCards": { one: "{count} new card", other: "{count} new cards" },
   "gradePage.save": "Save · {grades} · {cards}",

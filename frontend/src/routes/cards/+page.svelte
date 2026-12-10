@@ -8,7 +8,7 @@
 	import SoundsWrongSheet from '#lib/components/SoundsWrongSheet.svelte';
 	import ClozeSentenceModal from '#lib/components/ClozeSentenceModal.svelte';
 	import { confirmDialog } from '#lib/components/ConfirmDialog.svelte';
-	import { t, getLocale, type MessageKey } from '#lib/i18n/i18n.svelte.js';
+	import { t, formatLocale, getLocale, type MessageKey } from '#lib/i18n/i18n.svelte.js';
 
 	const PAGE_SIZE = 50;
 
@@ -244,7 +244,7 @@
 		const d = new Date(iso);
 		if (isNaN(d.getTime())) return iso;
 		const day = dueStudyDay(d, state === 'learning' || state === 'relearning');
-		return new Date(day).toLocaleDateString(getLocale(), {
+		return new Date(day).toLocaleDateString(formatLocale(getLocale()), {
 			year: 'numeric',
 			month: 'short',
 			day: 'numeric',

@@ -31,13 +31,21 @@ class DbListensMixin:
         row was added.
         """
         at = at or datetime.now(UTC)
-        day = anki_today(at)
-        with self._get_conn() as conn:
-            stamps = conn.execute("SELECT listened_at FROM lesson_listens WHERE lesson_id = ?", (lesson_id,)).fetchall()
-        if any(anki_today(datetime.fromisoformat(r[0])) == day for r in stamps):
+        if self.studied_today(lesson_id, at=at):
             return False
         self.record_listen(lesson_id, at=at)
         return True
+
+    def studied_today(self, lesson_id: str, *, at: datetime | None = None) -> bool:
+        """Whether *lesson_id* already has a study on the learner day of *at* (default: now).
+
+        The day ``record_study`` counts by, so a Save that day records nothing
+        more; the Grade page says so (tunatale-zkgh).
+        """
+        day = anki_today(at or datetime.now(UTC))
+        with self._get_conn() as conn:
+            stamps = conn.execute("SELECT listened_at FROM lesson_listens WHERE lesson_id = ?", (lesson_id,)).fetchall()
+        return any(anki_today(datetime.fromisoformat(r[0])) == day for r in stamps)
 
     def has_listen(self, lesson_id: str) -> bool:
         """Return True if at least one listen exists for the given lesson."""

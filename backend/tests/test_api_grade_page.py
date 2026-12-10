@@ -886,6 +886,38 @@ class TestStudyMark:
         assert result["listen_count"] == 1
         assert _keys(db) == keys
 
+    async def test_s2_the_plan_and_the_save_say_whether_today_is_counted(self, srs_db):
+        """Review 2026-12-10 F1 (tunatale-zkgh): after today's first Save the page promised "Saving counts as
+        studying it again today" and the Saved line "counted as studied"; a second Save kept neither."""
+        _install(srs_db)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            before = (await client.get(PLAN_URL)).json()
+            first = await _grade({})
+            after_first = (await client.get(PLAN_URL)).json()
+            second = await _grade({})
+            after_second = (await client.get(PLAN_URL)).json()
+
+        assert before["studied_today"] is False
+        assert first["study_counted"] is True
+        assert after_first["studied_today"] is True
+        assert second["study_counted"] is False
+        assert after_second["studied_today"] is True
+        assert after_second["listen_count"] == 1
+
+    async def test_s2_a_save_on_a_later_day_says_it_counted(self, srs_db):
+        from datetime import UTC, datetime, timedelta
+
+        db = _install(srs_db)
+        db.record_listen("lesson-1", at=datetime.now(UTC) - timedelta(days=2))
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            before = (await client.get(PLAN_URL)).json()
+
+        result = await _grade({})
+
+        assert before["studied"] is True
+        assert before["studied_today"] is False
+        assert result["study_counted"] is True
+
     async def test_s2_a_save_on_a_later_day_counts_a_study(self, srs_db):
         """Owner 2026-12-06 (tunatale-h0q3.72, option B): no checkbox; a Save on a studied lesson is a study."""
         from datetime import UTC, datetime, timedelta

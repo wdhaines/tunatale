@@ -64,8 +64,24 @@ describe("locale-sensitive formatting (G6)", () => {
       "d.toLocaleTimeString(getLocale(), {});",
       "d.toLocaleDateString(messageLocale('gradePage.studiedAgain'), {});",
       "d.toLocaleDateString(messageLocale(key), {});",
+      "d.toLocaleDateString(formatLocale(getLocale()), {});",
+      "d.toLocaleDateString(formatLocale(messageLocale('gradePage.studiedAgain')), {});",
+      "d.toLocaleDateString(formatLocale(messageLocale(key)), {});",
+      "new Intl.NumberFormat(formatLocale(lang)).format(n);",
     ].join("\n");
+    // Every locale goes through formatLocale, which falls back to English where the phone has no
+    // data for the language (review 12-10 F2): a bare getLocale() or messageLocale() is a hit.
     // A message's own locale passes when it names its key; a variable key cannot be checked.
-    expect(scanLocaleCalls("y.ts", src).map((h) => h.loc)).toEqual(["y.ts:1", "y.ts:2", "y.ts:3", "y.ts:7"]);
+    expect(scanLocaleCalls("y.ts", src).map((h) => h.loc)).toEqual([
+      "y.ts:1",
+      "y.ts:2",
+      "y.ts:3",
+      "y.ts:4",
+      "y.ts:5",
+      "y.ts:6",
+      "y.ts:7",
+      "y.ts:10",
+      "y.ts:11",
+    ]);
   });
 });

@@ -81,6 +81,7 @@ const ok = {
   applied: 0,
   created: 0,
   listen_count: 1,
+  study_counted: true,
   not_made: [],
 };
 
@@ -779,6 +780,50 @@ describe("GradePage — Save", () => {
       setLocale("en");
       setSwitched(new Set());
     }
+  });
+
+  it("after today's study, the page and a second Save say it counts no more (review 12-10 F1)", async () => {
+    // tunatale-zkgh: a second Save the same learner day records no study (u3th), so the page no
+    // longer promises one, and the Saved line does not claim one.
+    getPlan.mockResolvedValue(
+      plan({
+        studied: true,
+        studied_today: true,
+        listen_count: 1,
+        last_studied_at: "2026-12-04T19:00:00+00:00",
+      }),
+    );
+    save.mockResolvedValue({ ...ok, applied: 1, study_counted: false });
+    const view = await ready();
+    const line = view.getByText(/^Studied 1 time, last on /);
+    expect(line.textContent).toContain("Today's study is already counted; saving again adds none.");
+    expect(line.textContent).not.toContain("Saving counts as studying it again today.");
+    expect(line.textContent).toContain(
+      new Date("2026-12-04T19:00:00+00:00").toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+      }),
+    );
+    await fireEvent.click(view.getByRole("button", { name: /^Save/ }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(await view.findByText("Saved: 1 graded")).toBeTruthy();
+    expect(view.queryByText(/counted as studied/)).toBeNull();
+  });
+
+  it("a second Save the same day with nothing in it says only Saved", async () => {
+    getPlan.mockResolvedValue(
+      plan({
+        studied: true,
+        studied_today: true,
+        listen_count: 1,
+        last_studied_at: "2026-12-04T19:00:00+00:00",
+      }),
+    );
+    save.mockResolvedValue({ ...ok, study_counted: false });
+    const view = await ready();
+    await fireEvent.click(view.getByRole("button", { name: /^Save/ }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect((await view.findByRole("status")).textContent).toBe("Saved");
   });
 
   it("the studied line names one study in the singular", async () => {
