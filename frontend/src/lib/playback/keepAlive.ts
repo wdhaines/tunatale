@@ -34,6 +34,8 @@ export interface KeepAlive {
   stop(): void;
   /** Stop for good and release the element and its URL. */
   destroy(): void;
+  /** Send later events to this reporter instead (a new owner's trace). */
+  reportTo(onEvent: (event: string) => void): void;
 }
 
 interface KeepAliveDeps {
@@ -78,7 +80,8 @@ export function silentWav(): ArrayBuffer {
 }
 
 export function createKeepAlive(deps: KeepAliveDeps = {}): KeepAlive {
-  const report = deps.onEvent ?? (() => {});
+  let onEvent = deps.onEvent ?? (() => {});
+  const report = (event: string) => onEvent(event);
   const listenerAbort = new AbortController();
   let el: HTMLAudioElement | null = null;
   let url: string | null = null;
@@ -129,5 +132,47 @@ export function createKeepAlive(deps: KeepAliveDeps = {}): KeepAlive {
       else URL.revokeObjectURL(url!);
       el = null;
     },
+    reportTo(next) {
+      onEvent = next;
+    },
   };
+}
+
+/**
+ * Carrying the keep-alive from one lesson to the next (tunatale-74yt).
+ *
+ * Hands-free's hand-off to the next lesson is a navigation: the old player is
+ * torn down, the next lesson is fetched, and a new player is built. If the old
+ * keep-alive is destroyed with the old player, nothing plays for those seconds,
+ * the media session lapses, and the next lesson opens a new one, which Android
+ * or the car can route to another output. In the car (2026-12-10) the first
+ * lesson played over the cable and the second moved to Bluetooth.
+ *
+ * So a controller destroyed in the middle of a hand-off parks its keep-alive,
+ * still playing, and the next controller adopts it. One that nobody adopts
+ * within PARK_MS is destroyed: the next lesson had no audio, or never loaded.
+ */
+export const PARK_MS = 30_000;
+
+let parked: { keepAlive: KeepAlive; timer: ReturnType<typeof setTimeout> } | null = null;
+
+export function parkKeepAlive(keepAlive: KeepAlive): void {
+  if (parked) {
+    clearTimeout(parked.timer);
+    parked.keepAlive.destroy();
+  }
+  const timer = setTimeout(() => {
+    parked = null;
+    keepAlive.destroy();
+  }, PARK_MS);
+  parked = { keepAlive, timer };
+}
+
+/** The parked keep-alive, still playing, or null. Hands it over only once. */
+export function adoptParkedKeepAlive(): KeepAlive | null {
+  if (!parked) return null;
+  clearTimeout(parked.timer);
+  const { keepAlive } = parked;
+  parked = null;
+  return keepAlive;
 }

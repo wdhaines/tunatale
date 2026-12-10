@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { createKeepAlive, silentWav } from "../keepAlive";
+import {
+  adoptParkedKeepAlive,
+  createKeepAlive,
+  parkKeepAlive,
+  PARK_MS,
+  silentWav,
+  type KeepAlive,
+} from "../keepAlive";
 
 // tunatale-bibo — hands-free with the screen LOCKED played a tiny clip of the
 // next section and stopped. See keepAlive.ts for the mechanism; these tests pin
@@ -235,5 +242,99 @@ describe("createKeepAlive", () => {
     expect(el.play).toHaveBeenCalledTimes(1);
     keepAlive.destroy();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:default");
+  });
+
+  it("reportTo sends later events to the new reporter only", () => {
+    const { el, events, keepAlive } = make();
+    keepAlive.start();
+    const later: string[] = [];
+    keepAlive.reportTo((e) => later.push(e));
+    el.dispatchEvent(new Event("pause"));
+    expect(events).toEqual([]);
+    expect(later).toEqual(["ka:pause"]);
+  });
+
+  it("reportTo also takes a refused play", async () => {
+    const { keepAlive } = make({
+      play: vi.fn(() => Promise.reject(new DOMException("blocked", "NotAllowedError"))),
+    } as Partial<HTMLAudioElement>);
+    const later: string[] = [];
+    keepAlive.reportTo((e) => later.push(e));
+    keepAlive.start();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(later).toEqual(["ka:rejected err=NotAllowedError: blocked"]);
+  });
+});
+
+// tunatale-74yt — in the car, hands-free's hand-off to the next lesson moved the
+// sound from the cable to Bluetooth. At the hand-off the page tore down its
+// lesson player AND its keep-alive, then fetched and built the next lesson: for
+// those seconds nothing played, the media session lapsed, and the next lesson
+// started a new one that Android (or the head unit) could route anew. Parking
+// carries the playing keep-alive across the navigation to the next controller.
+describe("parkKeepAlive / adoptParkedKeepAlive", () => {
+  function fake() {
+    return {
+      start: vi.fn<() => void>(),
+      stop: vi.fn<() => void>(),
+      destroy: vi.fn<() => void>(),
+      reportTo: vi.fn<KeepAlive["reportTo"]>(),
+    };
+  }
+
+  afterEach(() => {
+    // Drain whatever a test left parked, so no test leaks into the next.
+    adoptParkedKeepAlive();
+    vi.useRealTimers();
+  });
+
+  it("adopting with nothing parked gives null", () => {
+    expect(adoptParkedKeepAlive()).toBeNull();
+  });
+
+  it("a parked keep-alive is handed over still playing, and only once", () => {
+    const ka = fake();
+    parkKeepAlive(ka);
+    expect(adoptParkedKeepAlive()).toBe(ka);
+    expect(ka.stop).not.toHaveBeenCalled();
+    expect(ka.destroy).not.toHaveBeenCalled();
+    expect(adoptParkedKeepAlive()).toBeNull();
+  });
+
+  it("one nobody adopts is destroyed after PARK_MS", () => {
+    vi.useFakeTimers();
+    const ka = fake();
+    parkKeepAlive(ka);
+    vi.advanceTimersByTime(PARK_MS - 1);
+    expect(ka.destroy).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(ka.destroy).toHaveBeenCalledTimes(1);
+    expect(adoptParkedKeepAlive()).toBeNull();
+  });
+
+  it("adopting cancels the timer", () => {
+    vi.useFakeTimers();
+    const ka = fake();
+    parkKeepAlive(ka);
+    adoptParkedKeepAlive();
+    vi.advanceTimersByTime(PARK_MS * 2);
+    expect(ka.destroy).not.toHaveBeenCalled();
+  });
+
+  it("parking a second destroys the first: one silent player, never two", () => {
+    vi.useFakeTimers();
+    const first = fake();
+    const second = fake();
+    parkKeepAlive(first);
+    parkKeepAlive(second);
+    expect(first.destroy).toHaveBeenCalledTimes(1);
+    expect(adoptParkedKeepAlive()).toBe(second);
+    vi.advanceTimersByTime(PARK_MS * 2);
+    expect(second.destroy).not.toHaveBeenCalled();
+  });
+
+  it("outlasts a slow next-lesson load: at least 20 s", () => {
+    expect(PARK_MS).toBeGreaterThanOrEqual(20_000);
   });
 });

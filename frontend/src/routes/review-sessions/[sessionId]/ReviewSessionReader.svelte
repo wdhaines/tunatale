@@ -129,7 +129,9 @@
 		}
 		mediaTrace(`handoff:goto to=${next.id}`);
 		handsFreePref.armHandoff();
-		void goto(`/review-sessions/${next.id}`);
+		// Awaited: the player keeps its keep-alive playing until this settles
+		// (tunatale-74yt).
+		await goto(`/review-sessions/${next.id}`);
 	}
 
 	// Empty means UNMEASURABLE, not zero: no line at all rather than "reused 0 of

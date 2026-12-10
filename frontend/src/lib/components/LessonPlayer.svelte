@@ -41,7 +41,7 @@
 		 * unset, the run simply stops — which is the correct behaviour on the
 		 * last item and on any page with no successor.
 		 */
-		onSequenceEnd?: () => void;
+		onSequenceEnd?: () => void | Promise<unknown>;
 	}
 
 	let {
