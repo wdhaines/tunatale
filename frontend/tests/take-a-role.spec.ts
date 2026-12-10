@@ -20,13 +20,16 @@ test.use({
 const INSTRUCTIONS: Record<string, string> = {
 	Juan: "Take Juan's part. Say his lines.",
 	Maria: "Take Maria's part. Say her lines.",
-	// A long name, as Wolff's are (Doktor Fernandez, The woman at the door): the chip must show it.
-	"Doktor Fernandez": "Take Doktor Fernandez's part. Say his line.",
+	// A two-word name, as Wolff's are (Mister Abaya, Asawa ni Dodong): too wide for one line in
+	// the chip's quarter, and each word short enough for a line of its own in any font. Doktor
+	// Fernandez is not used here: whether "Fernandez" fits depends on the font (it fits on macOS
+	// and not on CI's Linux runner), and a cut long word is the owner's accepted cost.
+	"Mister Abaya": "Take Mister Abaya's part. Say his line.",
 };
 // How the narrator says each name on a names track (tunatale-h0q3.92).
-const NAMES: Record<string, string> = { Juan: "Juan", Maria: "Maria", "Doktor Fernandez": "Doktor Fernandez" };
+const NAMES: Record<string, string> = { Juan: "Juan", Maria: "Maria", "Mister Abaya": "Mister Abaya" };
 
-// Juan has 3 lines, Maria 2, Doktor Fernandez 1 (in Juan's voice): the rotation is Juan, Maria, Doktor Fernandez.
+// Juan has 3 lines, Maria 2, Mister Abaya 1 (in Juan's voice): the rotation is Juan, Maria, Mister Abaya.
 const STORY = {
 	title: "At the door",
 	key_phrases: [{ phrase: "dober dan", translation: "good day" }],
@@ -44,7 +47,7 @@ const STORY = {
 			lines: [
 				{ speaker: "female-1", character: "Maria", text: "Grem domov.", translation: "I'm going home." },
 				{ speaker: "male-1", character: "Juan", text: "Adijo.", translation: "Bye." },
-				{ speaker: "male-1", character: "Doktor Fernandez", text: "Hvala.", translation: "Thanks." },
+				{ speaker: "male-1", character: "Mister Abaya", text: "Hvala.", translation: "Thanks." },
 			],
 		},
 	],
@@ -160,7 +163,7 @@ test("Role tab: the rotation's character, a tap to the next, and English cues", 
 	// names track is the one whose phrases carry the narrator's names.
 	const roleRows = sections.filter((s) => s.section_type === "take_role");
 	expect(roleRows.map((s) => [s.role, s.english_cue, s.names])).toEqual(
-		["Juan", "Maria", "Doktor Fernandez"].flatMap((c) => [
+		["Juan", "Maria", "Mister Abaya"].flatMap((c) => [
 			[c, false, false],
 			[c, false, true],
 			[c, true, false],
@@ -258,19 +261,19 @@ test("Role chip: a long name is shown whole on two lines, and the row never jump
 	await roleChip.click();
 	await expect(roleChip).toContainText("Maria");
 	await roleChip.click();
-	await expect(roleChip).toContainText("Doktor Fernandez");
-	const doktor = await measure();
+	await expect(roleChip).toContainText("Mister Abaya");
+	const abaya = await measure();
 
-	expect(doktor.clipped).toBe(false);
-	expect(doktor.lines).toBe(2);
+	expect(abaya.clipped).toBe(false);
+	expect(abaya.lines).toBe(2);
 	// Left-aligned like the chip's label, not centred as a button's text is by default.
-	expect(doktor.left).toBeLessThanOrEqual(0.5);
+	expect(abaya.left).toBeLessThanOrEqual(0.5);
 	expect(juan.lines).toBe(1);
 	// The same height whatever the name: tapping through the cast never moves the row.
-	expect(doktor.rowHeight).toBe(juan.rowHeight);
-	expect(doktor.chipHeight).toBe(juan.chipHeight);
+	expect(abaya.rowHeight).toBe(juan.rowHeight);
+	expect(abaya.chipHeight).toBe(juan.chipHeight);
 	// A one-line name sits on the row's baseline, with the other chips' values.
 	expect(Math.abs(juan.valueBottom - juan.englishBottom)).toBeLessThanOrEqual(1);
-	expect(Math.abs(doktor.valueBottom - doktor.englishBottom)).toBeLessThanOrEqual(1);
+	expect(Math.abs(abaya.valueBottom - abaya.englishBottom)).toBeLessThanOrEqual(1);
 	await page.screenshot({ path: "test-results/take-a-role-long-name.png" });
 });

@@ -1395,7 +1395,7 @@
 	   moves the row (owner 2026-12-10, option A of tunatale-h0q3.101's follow-up).
 	   A one-line name stays on the row's baseline: the value sits at the bottom. */
 	.controls-row > :global(.role-btn) {
-		/* "Fernandez" is 71px bold; the quarter's content box at 412px is 66px
+		/* "Fernandez" is 71px bold on macOS; the quarter's content box at 412px is 66px
 		   with the shared 0.5rem padding and 74px with this. A narrower phone,
 		   or a longer word, still ends in an ellipsis: the owner's accepted cost. */
 		--setting-chip-pad-inline: 0.25rem;
