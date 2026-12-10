@@ -871,8 +871,8 @@ class TestStudyMark:
         assert result["listen_count"] == 1
         assert [k for k in _keys(db) if k.startswith("sent:")] == [k for k in _expected_keys() if k.startswith("sent:")]
 
-    async def test_s2_every_later_save_counts_as_a_study_and_mints_nothing_new(self, srs_db):
-        """Owner 2026-12-06 (tunatale-h0q3.72, option B): no checkbox; a Save on a studied lesson is a study."""
+    async def test_s2_a_later_save_the_same_day_counts_no_study_and_mints_nothing_new(self, srs_db):
+        """Owner 2026-12-10 (tunatale-u3th): a study counts once per lesson per day, however many Saves."""
         from tests.test_lesson_card_list import _story
         from tests.test_lesson_card_mint import _keys
 
@@ -882,9 +882,21 @@ class TestStudyMark:
 
         result = await _grade({})
 
+        assert db.count_listens("lesson-1") == 1
+        assert result["listen_count"] == 1
+        assert _keys(db) == keys
+
+    async def test_s2_a_save_on_a_later_day_counts_a_study(self, srs_db):
+        """Owner 2026-12-06 (tunatale-h0q3.72, option B): no checkbox; a Save on a studied lesson is a study."""
+        from datetime import UTC, datetime, timedelta
+
+        db = _install(srs_db)
+        db.record_listen("lesson-1", at=datetime.now(UTC) - timedelta(days=2))
+
+        result = await _grade({})
+
         assert db.count_listens("lesson-1") == 2
         assert result["listen_count"] == 2
-        assert _keys(db) == keys
 
     async def test_s2_the_retired_studied_flag_is_refused(self, srs_db):
         _install(srs_db)

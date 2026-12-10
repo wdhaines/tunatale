@@ -106,7 +106,7 @@ class TestListenStagedCreation:
 
         second = await self._save({})
         assert second["created"] == 0
-        assert second["listen_count"] == 2
+        assert second["listen_count"] == 1  # one study a day (tunatale-u3th)
         assert db.count_collocations() == 2
 
     async def test_introduced_today_netting_shrinks_budget(self):
@@ -142,7 +142,7 @@ class TestListenStagedCreation:
 
         second = await self._save({})
         assert second["created"] == 0
-        assert second["listen_count"] == 2
+        assert second["listen_count"] == 1  # one study a day (tunatale-u3th)
 
     async def test_backfills_still_run_at_budget_zero(self):
         from app.storage.store import ContentStore

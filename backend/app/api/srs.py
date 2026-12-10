@@ -1514,7 +1514,7 @@ def _create_ranked_words(
 def _record_study_pass(
     db, store, lesson, content_id: str, *, skip: frozenset[str] = frozenset()
 ) -> tuple[list, list, tuple[int, DrillCard] | None]:
-    """Mark *lesson* studied: mint its own card list and its pattern's affix drill card, then record one listen.
+    """Mark *lesson* studied: mint its own card list and its pattern's affix drill card, then record the day's study.
 
     Returns the minted course rows, every row of the card list (whose takes the
     listen attaches: a card minted before the lesson was rendered, or whose take
@@ -1532,7 +1532,7 @@ def _record_study_pass(
     course = mint_lesson_cards(db, lesson.language_code, story, skip=skip)
     voiced = lesson_card_rows(db, story)
     affix = mint_affix_drill_card(db, store, lesson)
-    db.record_listen(content_id)
+    db.record_study(content_id)
     return course, voiced, affix
 
 

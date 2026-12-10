@@ -525,7 +525,8 @@ async def grade_lesson(
             db.remove_sentence_card_mark(card.unit.disambig_key)
     left = frozenset(card.unit.disambig_key for card, _, _ in drills) - wanted
     # Every Save is a study pass (owner, 2026-12-06, tunatale-h0q3.72): the
-    # first marks the lesson studied, a later one counts it again.
+    # first marks the lesson studied, one on a later day counts it again; more
+    # Saves the same day count no more (owner, 2026-12-10, tunatale-u3th).
     course, voiced, affix = _record_study_pass(db, request.state.content_store, lesson, content_id, skip=left)
     made.vocab += [(cid, card.unit, card.unit.lemma) for cid, card in course if card.unit.card_type == "vocab"]
     mined, mined_voiced = _apply_sentence_rows(db, lesson, content_id, edits, glosses)

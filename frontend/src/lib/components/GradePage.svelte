@@ -187,7 +187,7 @@
 		})
 	);
 	// Every Save is a study pass (owner, 2026-12-06, tunatale-h0q3.72), so one with nothing
-	// graded still counts the lesson studied again.
+	// graded still counts the lesson studied, once a day (tunatale-u3th).
 	const canSave = $derived(plan !== null && !saving);
 	const lastStudied = $derived(
 		plan?.last_studied_at

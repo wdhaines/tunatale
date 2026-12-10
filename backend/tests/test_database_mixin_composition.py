@@ -151,4 +151,5 @@ def test_public_method_count_pinned() -> None:
     # +last_listen_at (Grade's "Studied N times, last on <date>" line — h0q3.72)
     # +set_grammar (an inflection cloze's hint becomes its verb parts, flagged for the
     #  push — h0q3.35)
-    assert count == 172
+    # +record_study (a study counts once per lesson per learner day — u3th)
+    assert count == 173

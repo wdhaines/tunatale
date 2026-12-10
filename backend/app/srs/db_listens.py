@@ -6,6 +6,8 @@ FSRS, or queue assembly.
 
 from datetime import UTC, datetime
 
+from app.srs.anki_mirror.rollover import anki_today
+
 
 class DbListensMixin:
     """lesson_listens accessors. Mixed into SRSDatabase; relies on SRSDatabaseBase infra."""
@@ -19,6 +21,23 @@ class DbListensMixin:
                 (lesson_id, listened_at, source),
             )
             self._commit(conn)
+
+    def record_study(self, lesson_id: str, *, at: datetime | None = None) -> bool:
+        """Record a study of *lesson_id* unless it already has one on that learner day.
+
+        A study counts once per lesson per day, however many Saves (tunatale-u3th,
+        owner 2026-12-10). The day is the learner day, turning at the 04:00 local
+        rollover, the same day the affix gate reads listens by. Returns whether a
+        row was added.
+        """
+        at = at or datetime.now(UTC)
+        day = anki_today(at)
+        with self._get_conn() as conn:
+            stamps = conn.execute("SELECT listened_at FROM lesson_listens WHERE lesson_id = ?", (lesson_id,)).fetchall()
+        if any(anki_today(datetime.fromisoformat(r[0])) == day for r in stamps):
+            return False
+        self.record_listen(lesson_id, at=at)
+        return True
 
     def has_listen(self, lesson_id: str) -> bool:
         """Return True if at least one listen exists for the given lesson."""

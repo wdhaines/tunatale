@@ -240,7 +240,7 @@ class TestDrillCardsChargeTheBudget:
         result = await _save({"over_cap": [_ref(EXPECTED_KEYS[2])]})
 
         assert result["created"] == 1
-        assert result["listen_count"] == 2
+        assert result["listen_count"] == 1  # one study a day (tunatale-u3th)
         assert _keys(db) == EXPECTED_KEYS[:3]
         assert _drills(await _plan()) == [(k, False) for k in EXPECTED_KEYS[3:]]
 

@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.srs.database import SRSDatabase
+from tests._helpers.localtz import local_timezone
 
 
 @pytest.fixture
@@ -98,3 +99,59 @@ class TestGetListenedLessons:
         result = db.get_listened_lessons()
         assert result[0]["lesson_id"] == "new-lesson"
         assert result[1]["lesson_id"] == "old-lesson"
+
+
+def _utc(day: int, hour: int, minute: int = 0) -> datetime:
+    return datetime(2026, 12, day, hour, minute, tzinfo=UTC)
+
+
+class TestRecordStudy:
+    """A study counts once per lesson per learner day (tunatale-u3th, owner 2026-12-10).
+
+    Pinned to UTC+2 (``Etc/GMT-2``): the learner day turns at 04:00 local, 02:00 UTC.
+    """
+
+    @pytest.fixture(autouse=True)
+    def _zone(self):
+        with local_timezone("Etc/GMT-2"):
+            yield
+
+    def test_the_first_study_of_a_day_is_recorded(self, db):
+        assert db.record_study("lesson-1", at=_utc(10, 8)) is True
+        assert db.count_listens("lesson-1") == 1
+
+    def test_a_second_study_the_same_day_is_not(self, db):
+        db.record_study("lesson-1", at=_utc(10, 8))
+        assert db.record_study("lesson-1", at=_utc(10, 20)) is False
+        assert db.count_listens("lesson-1") == 1
+        assert db.last_listen_at("lesson-1") == _utc(10, 8).isoformat()
+
+    def test_a_study_the_next_day_is(self, db):
+        db.record_study("lesson-1", at=_utc(10, 8))
+        assert db.record_study("lesson-1", at=_utc(11, 8)) is True
+        assert db.count_listens("lesson-1") == 2
+
+    def test_the_day_turns_at_the_local_rollover(self, db):
+        db.record_study("lesson-1", at=_utc(10, 1, 59))  # 03:59 local: still 9 December
+        assert db.record_study("lesson-1", at=_utc(10, 2, 1)) is True  # 04:01 local
+        assert db.count_listens("lesson-1") == 2
+
+    def test_past_midnight_before_the_rollover_is_the_same_day(self, db):
+        db.record_study("lesson-1", at=_utc(9, 21))  # 23:00 local, 9 December
+        assert db.record_study("lesson-1", at=_utc(10, 0, 30)) is False  # 02:30 local, still 9 December
+        assert db.count_listens("lesson-1") == 1
+
+    def test_each_lesson_counts_its_own_day(self, db):
+        db.record_study("lesson-1", at=_utc(10, 8))
+        assert db.record_study("lesson-2", at=_utc(10, 9)) is True
+        assert db.count_listens("lesson-2") == 1
+
+    def test_an_imported_listen_that_day_counts_as_its_study(self, db):
+        db.record_listen("lesson-1", source="import", at=_utc(10, 8))
+        assert db.record_study("lesson-1", at=_utc(10, 9)) is False
+        assert db.count_listens("lesson-1") == 1
+
+    def test_defaults_to_now(self, db):
+        assert db.record_study("lesson-1") is True
+        assert db.record_study("lesson-1") is False
+        assert db.count_listens("lesson-1") == 1

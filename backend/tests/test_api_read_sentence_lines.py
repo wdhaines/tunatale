@@ -275,9 +275,10 @@ class TestR1SameEditSameDatabase:
         return _snapshot(db)
 
     async def test_r1_read_and_grade_leave_identical_databases(self):
-        """Identical but for the study count: every Grade Save is a study pass, Read's POST never is (h0q3.72)."""
+        """Identical, study count too: Read's POST is never a study pass (h0q3.72), and a second
+        Grade Save the same day counts no study (tunatale-u3th)."""
         read, grade = await self._after(_fresh_db, True), await self._after(_fresh_db, False)
-        assert (read.pop("listens"), grade.pop("listens")) == (1, 2)
+        assert (read.pop("listens"), grade.pop("listens")) == (1, 1)
         assert read == grade
         keys = {dict(row)["disambig_key"] for row in read["rows"]}
         assert "sent:test-01:3:0-3" in keys and "sent:test-01:3" in keys  # the edit did apply
