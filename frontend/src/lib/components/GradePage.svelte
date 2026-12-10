@@ -10,7 +10,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api.js';
 	import type { GradePlan, GradePlanCard, GradeRating, GradeResponse, TranscriptData } from '#lib/api.js';
-	import { messageLocale, t } from '#lib/i18n/i18n.svelte.js';
+	import { formatLocale, messageLocale, t } from '#lib/i18n/i18n.svelte.js';
 	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import { queueStatsStore } from '#lib/stores/queueStats.svelte.js';
 	import { gradeRangePref } from '#lib/stores/gradeRangePref.svelte.js';
@@ -204,8 +204,8 @@
 		!plan?.last_studied_at
 			? ''
 			: plan.studied_today
-				? new Date(plan.last_studied_at).toLocaleDateString(messageLocale('gradePage.studiedToday'), dateShape)
-				: new Date(plan.last_studied_at).toLocaleDateString(messageLocale('gradePage.studiedAgain'), dateShape)
+				? new Date(plan.last_studied_at).toLocaleDateString(formatLocale(messageLocale('gradePage.studiedToday')), dateShape)
+				: new Date(plan.last_studied_at).toLocaleDateString(formatLocale(messageLocale('gradePage.studiedAgain')), dateShape)
 	);
 
 	function savedText(r: GradeResponse, turnedOff: number): string {
