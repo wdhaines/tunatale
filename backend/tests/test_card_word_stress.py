@@ -260,6 +260,9 @@ async def _spelling_sent(word: str, language_code: str, english: str = "gloss") 
         ("simbahan", "sim-ba-HAN"),  # Wolff: simbahán
         ("asawa", "a-SA-wa"),
         ("lubong", "lu-BONG"),  # Wolff: lubóng
+        # Wolff: hulágway, from húlad + dagway; a native C + w splits
+        # (tunatale-p5ua). It went out as "hu-LA-gway" before.
+        ("hulagway", "hu-LAG-way"),
     ],
 )
 async def test_a_word_s_reading_becomes_its_stress_spelling(word, spelling):

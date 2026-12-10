@@ -25,6 +25,13 @@ cuts made before it runs (found from one lesson's ``maglakaw``, cut
 * ``ng`` is one consonant before a consonant as well, so it closes its syllable
   whole: ``nang|la|kaw``, where the cluster rule took its ``g``
   (``nan|gla|kaw``).
+* A consonant + ``w`` between vowels splits: ``hu|lag|way``, ``sag|wan``,
+  ``as|wang`` (tunatale-p5ua). Wolff (2001: 122, quoted in Tanangkingsing
+  ch. 2): "all syllables in forms not recent borrowings from Spanish and
+  English have the shape C1(r)V(C2)", so only a loan opens a syllable with
+  C + w, and it does so where the loan word itself begins: ``gi|pwe|de``,
+  ``ki|na|gwa|pa|han``. After a consonant the cluster stays whole
+  (``es|kwe|la``), and so does a word that starts with it (``kwar|ta``).
 
 Unlike Tagalog there is no pronunciation-first pass: no Cebuano reading table is
 wired in, so the spelling rules and these two cuts are the whole answer.
@@ -100,8 +107,17 @@ _CEB_INITIAL_ONLY_ONSETS = frozenset(["by", "dy", "ky", "ly", "my", "ny", "py", 
 _G_PREFIX = re.compile(r"\W*[mnp]ag(?=[lrw])")
 _G_CLUSTERS = ("gl", "gr", "gw")
 
+# A surface that opens with a consonant + w, the loan onsets.
+_W_ONSET = re.compile(r"[bdgkpst]w")
+
 # ng with a consonant after it.
 _NG_CODA = re.compile(r"ng(?=[b-df-hj-np-tv-zñ])")
+
+# A consonant + w with a vowel on each side: the w opens the next syllable
+# unless the letters from the consonant on are a word that opens with the
+# cluster. Lookbehind vowels include Wolff's marked ones.
+_VOWEL_CLASS = "aeiouáàâéèêíìîóòôúùû"
+_GLIDE_W = re.compile(rf"(?<=[{_VOWEL_CLASS}])[bdgkpst](?=w[{_VOWEL_CLASS}])")
 
 # Sentence punctuation a key phrase leaves on its last word; the lemma table
 # lists the bare word.
@@ -111,25 +127,33 @@ _LEMMA_TABLE = Path(__file__).parent / "data" / "cebuano_lemmas.tsv.gz"
 
 
 @cache
-def _table_evidence() -> tuple[dict[str, frozenset[str]], frozenset[str]]:
-    """What the lemma table says about a g between a prefix and a root.
+def _table_evidence() -> tuple[dict[str, frozenset[str]], frozenset[str], frozenset[str]]:
+    """What the lemma table says about a cluster between a prefix and a root.
 
-    Returns the lemmas of every ``mag``/``nag``/``pag`` + l, r or w surface, and
-    every surface that itself opens with g + l, r or w. Read once from the
+    Returns the lemmas of every ``mag``/``nag``/``pag`` + l, r or w surface,
+    every surface that itself opens with g + l, r or w, and every surface that
+    opens with a consonant + w (``pwede``, ``gwapa``). Read once from the
     committed extract and held in memory (about 2,000 words), so the syllabifier
     keeps no database handle open.
     """
     lemmas: dict[str, set[str]] = {}
     cluster_words: set[str] = set()
+    w_words: set[str] = set()
     with gzip.open(_LEMMA_TABLE, "rt", encoding="utf-8") as fh:
         next(fh)  # the #source_version header
         for line in fh:
             surface, _upos, lemma, _is_default = line.rstrip("\n").lower().split("\t")
+            if _W_ONSET.match(surface):
+                w_words.add(surface)
             if surface.startswith(_G_CLUSTERS):
                 cluster_words.add(surface)
             elif _G_PREFIX.match(surface):
                 lemmas.setdefault(surface, set()).add(lemma)
-    return {surface: frozenset(found) for surface, found in lemmas.items()}, frozenset(cluster_words)
+    return (
+        {surface: frozenset(found) for surface, found in lemmas.items()},
+        frozenset(cluster_words),
+        frozenset(w_words),
+    )
 
 
 def _root_opens_with_cluster(word: str) -> bool:
@@ -142,7 +166,7 @@ def _root_opens_with_cluster(word: str) -> bool:
     (``pagwapa``). A word the table cannot speak to is a g-final prefix on an
     ordinary root, which is what these letters nearly always are.
     """
-    lemmas, cluster_words = _table_evidence()
+    lemmas, cluster_words, _ = _table_evidence()
     own = lemmas.get(word, frozenset())
     if any(word.startswith(lemma, 2) for lemma in own):
         return True
@@ -151,9 +175,22 @@ def _root_opens_with_cluster(word: str) -> bool:
     return word[2:] in cluster_words
 
 
+def _opens_a_w_word(rest: str) -> bool:
+    """Whether *rest*, which starts with a consonant + w, begins a word that
+    opens with that cluster: the word itself (``pwede`` in ``gipwede``) or one
+    of four letters or more that it carries a suffix on (``gwapa`` in
+    ``kinagwapahan``). Shorter table words are left out so that a stray
+    fragment cannot keep a native word's cluster whole."""
+    w_words = _table_evidence()[2]
+    return rest in w_words or any(rest[:n] in w_words for n in range(4, len(rest)))
+
+
 def _forced_cuts(text: str) -> list[int]:
     """Indices in *text* where a syllable must start, whatever the onsets allow."""
     cuts = {match.end() for match in _NG_CODA.finditer(text)}
+    cuts |= {
+        match.end() for match in _GLIDE_W.finditer(text) if not _opens_a_w_word(text[match.start() :].rstrip(_TRAILING))
+    }
     prefix = _G_PREFIX.match(text)
     if prefix and not _root_opens_with_cluster(text[prefix.end() - 3 :].rstrip(_TRAILING)):
         cuts.add(prefix.end())

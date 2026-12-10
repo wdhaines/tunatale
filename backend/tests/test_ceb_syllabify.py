@@ -102,7 +102,52 @@ NG_STAYS_WHOLE = [
     ("bangs", ["bangs"]),
 ]
 
-ALL_TABLES = GOLDEN + PREFIX_KEEPS_ITS_G + CLUSTER_STAYS_AN_ONSET + NG_STAYS_WHOLE
+# A consonant + w between vowels splits: the consonant closes the syllable
+# before it (tunatale-p5ua). Wolff (2001: 122, quoted in Tanangkingsing ch. 2):
+# "all syllables in forms not recent borrowings from Spanish and English have
+# the shape C1(r)V(C2)", so a native word never opens a syllable with C + w.
+# hulagway is húlad + dagway (Wolff's dictionary), and the card prompt sent it
+# as "hu-LA-gway" while the owner's labelled spelling is hu-LAG-way.
+GLIDE_W_SPLITS = [
+    ("hulagway", ["hu", "lag", "way"]),
+    ("dagway", ["dag", "way"]),
+    ("sagwan", ["sag", "wan"]),
+    ("aswang", ["as", "wang"]),
+    ("kauswagan", ["ka", "us", "wa", "gan"]),
+    ("alikway", ["a", "lik", "way"]),
+    ("bakwit", ["bak", "wit"]),
+    ("habwa", ["hab", "wa"]),
+    ("batwan", ["bat", "wan"]),
+    ("hulagway.", ["hu", "lag", "way."]),
+    # Loans read the same way once the cluster sits between vowels.
+    ("sitwasyon", ["sit", "was", "yon"]),
+    ("ritwal", ["rit", "wal"]),
+]
+
+# The cluster stays an onset where it opens the root (a prefix on a loan that
+# starts with it, a word the lemma table knows), after a consonant, or at the
+# start of the word.
+GLIDE_W_STAYS = [
+    ("gipwede", ["gi", "pwe", "de"]),
+    ("gikwarta", ["gi", "kwar", "ta"]),
+    ("kinagwapahan", ["ki", "na", "gwa", "pa", "han"]),
+    ("eskwelahan", ["es", "kwe", "la", "han"]),
+    ("kwarta", ["kwar", "ta"]),
+    ("pwede", ["pwe", "de"]),
+    ("Gipwede?", ["gi", "pwe", "de?"]),
+]
+
+ALL_TABLES = GOLDEN + PREFIX_KEEPS_ITS_G + CLUSTER_STAYS_AN_ONSET + NG_STAYS_WHOLE + GLIDE_W_SPLITS + GLIDE_W_STAYS
+
+
+@pytest.mark.parametrize(("word", "expected"), GLIDE_W_SPLITS)
+def test_a_consonant_before_w_between_vowels_closes_its_syllable(word, expected):
+    assert syllabify_cebuano_word(word) == expected
+
+
+@pytest.mark.parametrize(("word", "expected"), GLIDE_W_STAYS)
+def test_a_w_cluster_that_opens_the_root_stays_an_onset(word, expected):
+    assert syllabify_cebuano_word(word) == expected
 
 
 @pytest.mark.parametrize(("word", "expected"), PREFIX_KEEPS_ITS_G)
