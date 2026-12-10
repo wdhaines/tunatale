@@ -381,9 +381,9 @@ print('commands:', sorted(build_parser()._subparsers._group_actions[0].choices))
 
 ```output
 usage: python -m app.auth.cli [-h]
-                              {create-user,create-invite,set-password,list-users,deactivate-user} ...
+                              {create-user,create-invite,set-password,list-users,deactivate-user,create-agent-token,revoke-agent-token,list-agent-tokens} ...
 
-commands: ['create-invite', 'create-user', 'deactivate-user', 'list-users', 'set-password']
+commands: ['create-agent-token', 'create-invite', 'create-user', 'deactivate-user', 'list-agent-tokens', 'list-users', 'revoke-agent-token', 'set-password']
 ```
 
 There is **no `--password` flag**, and a test asserts the parser rejects one: a password in argv shows up in shell history, in `ps` output, and in process-accounting logs. The password comes from stdin, from `$TT_AUTH_PASSWORD`, or from a `getpass` prompt on an interactive terminal. In a container the exact invocation (`docker compose exec -T api /app/.venv/bin/python -m app.auth.cli ...`, with `-T` and the venv's interpreter rather than `uv run`) is in `docs/deployment.md` § Accounts; the reasons for both are there too.

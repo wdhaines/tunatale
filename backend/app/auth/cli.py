@@ -11,6 +11,15 @@ admin-minted invite from ``create-invite``. See ``docs/deployment.md`` §
     uv run python -m app.auth.cli set-password alice@example.com
     uv run python -m app.auth.cli list-users
     uv run python -m app.auth.cli deactivate-user alice@example.com
+    uv run python -m app.auth.cli create-agent-token      # owner session -> macOS keychain
+    uv run python -m app.auth.cli list-agent-tokens
+    uv run python -m app.auth.cli revoke-agent-token
+
+The agent token (tunatale-v6ip, owner decision 2026-12-02) is a long-lived
+session for the deployment's OWNER, labelled ``agent``. It goes straight into
+the macOS keychain (service ``tunatale-agent``, account = the label) and is
+never printed; ``tt-live`` is its only reader. Minting again replaces it, and a
+password change or deactivation revokes it like any other session.
 
 ⚠️ **There is no ``--password`` flag, and adding one would be a security bug.**
 A password in argv is visible in shell history, in ``ps`` output to every user
@@ -34,13 +43,16 @@ from __future__ import annotations
 import argparse
 import getpass
 import os
+import re
+import subprocess
 import sys
 from collections.abc import Mapping
 from datetime import timedelta
-from typing import TextIO
+from typing import Protocol, TextIO
 
 from app.auth.database import AuthDatabase, EmailExistsError, NoAccountsError
 from app.config import settings
+from app.storage.user_dbs import owner_user_id
 
 #: Environment variable read as the password when set and non-empty.
 PASSWORD_ENV = "TT_AUTH_PASSWORD"
@@ -50,8 +62,67 @@ EXIT_FAILED = 1
 EXIT_BAD_INPUT = 2
 
 
+#: Keychain service the agent token is stored under; the account is its label.
+AGENT_KEYCHAIN_SERVICE = "tunatale-agent"
+AGENT_LABEL = "agent"
+AGENT_TTL_DAYS = 365
+
+# What may go unquoted into the `security -i` line: the token alphabet
+# (URL-safe base64). Labels are held to it too (review F6, 2026-12-10).
+_SAFE_WORD = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def agent_label(value: str) -> str:
+    """argparse type for --label: refuse what could break the keychain command."""
+    if not _SAFE_WORD.fullmatch(value):
+        raise argparse.ArgumentTypeError("a label is letters, digits, '_' and '-' only")
+    return value
+
+
 class InputError(Exception):
     """The operator gave us something unusable — reported, never traced."""
+
+
+class KeychainError(Exception):
+    """The keychain refused a write."""
+
+
+class Keychain(Protocol):
+    def store(self, account: str, secret: str) -> None: ...
+
+    def delete(self, account: str) -> bool: ...
+
+
+class SecurityKeychain:
+    """The macOS login keychain through ``security(1)``.
+
+    The secret goes on ``security -i``'s STDIN, never in argv: argv is
+    readable by every process on the machine through ``ps`` for as long as the
+    command runs, which is the leak the password commands above avoid too.
+    """
+
+    def __init__(self, binary: str = "security") -> None:
+        self._binary = binary
+
+    def store(self, account: str, secret: str) -> None:
+        # A quote or whitespace would end the word and let the rest be read as
+        # more options. Tokens are URL-safe base64 and labels are checked at
+        # parse time, so this never fires on a real one; it is here so a future
+        # caller cannot inject.
+        if not (_SAFE_WORD.fullmatch(secret) and _SAFE_WORD.fullmatch(account)):
+            raise KeychainError("account or secret has characters the keychain command cannot carry")
+        command = f'add-generic-password -U -s {AGENT_KEYCHAIN_SERVICE} -a {account} -w "{secret}"\n'
+        result = subprocess.run([self._binary, "-i"], input=command, capture_output=True, text=True, check=False)
+        if result.returncode != 0:
+            raise KeychainError(f"security exited {result.returncode}")
+
+    def delete(self, account: str) -> bool:
+        result = subprocess.run(
+            [self._binary, "delete-generic-password", "-s", AGENT_KEYCHAIN_SERVICE, "-a", account],
+            capture_output=True,
+            check=False,
+        )
+        return result.returncode == 0  # 44 = errSecItemNotFound: nothing to remove
 
 
 def read_password(env: Mapping[str, str], stdin: TextIO) -> str:
@@ -186,6 +257,71 @@ def _cmd_deactivate_user(args: argparse.Namespace, env: Mapping[str, str], stdin
     return EXIT_OK
 
 
+def _cmd_create_agent_token(args: argparse.Namespace, env: Mapping[str, str], stdin: TextIO, out: TextIO) -> int:
+    """Mint the owner's agent token into the keychain. Never prints it.
+
+    If the keychain write fails the new session is revoked at once: a valid
+    token that nothing can read is a credential with no owner.
+    """
+    if args.ttl_days < 1:
+        raise InputError("--ttl-days must be at least 1")
+    db = _open_db()
+    try:
+        user_id = owner_user_id(db, settings.owner_email)
+        user = None if user_id is None else db.get_user_by_id(user_id)
+        if user is None:
+            print("create-agent-token: no owner account (see OWNER_EMAIL)", file=args.err)
+            return EXIT_FAILED
+        token, session = db.create_agent_session(user.id, label=args.label, ttl=timedelta(days=args.ttl_days))
+        try:
+            args.keychain.store(args.label, token)
+        except KeychainError as exc:
+            db.revoke_agent_sessions(args.label)
+            print(f"create-agent-token: keychain write failed ({exc}); the token was revoked", file=args.err)
+            return EXIT_FAILED
+    finally:
+        db.close()
+    print(
+        f"agent token {args.label!r} for user {user.id} ({user.email}) stored in keychain service "
+        f"{AGENT_KEYCHAIN_SERVICE}; expires {session.expires_at.isoformat()}",
+        file=out,
+    )
+    return EXIT_OK
+
+
+def _cmd_revoke_agent_token(args: argparse.Namespace, env: Mapping[str, str], stdin: TextIO, out: TextIO) -> int:
+    """Revoke the labelled sessions and drop the keychain item."""
+    db = _open_db()
+    try:
+        count = db.revoke_agent_sessions(args.label)
+    finally:
+        db.close()
+    removed = args.keychain.delete(args.label)
+    print(f"revoked {count} session(s) labelled {args.label!r}; keychain item removed: {removed}", file=out)
+    return EXIT_OK
+
+
+def _cmd_list_agent_tokens(args: argparse.Namespace, env: Mapping[str, str], stdin: TextIO, out: TextIO) -> int:
+    """List agent tokens: label, user, email, created, expires. Never a token."""
+    db = _open_db()
+    try:
+        agents = db.list_agent_sessions()
+        emails = {u.id: u.email for u in db.list_users()}
+    finally:
+        db.close()
+    if not agents:
+        print("no agent tokens", file=out)
+        return EXIT_OK
+    for agent in agents:
+        s = agent.session
+        print(
+            f"{agent.label}\t{s.user_id}\t{emails.get(s.user_id, '?')}\t"
+            f"{s.created_at.isoformat()}\t{s.expires_at.isoformat()}",
+            file=out,
+        )
+    return EXIT_OK
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m app.auth.cli",
@@ -215,6 +351,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_deactivate.add_argument("email")
     p_deactivate.set_defaults(handler=_cmd_deactivate_user)
 
+    p_agent = sub.add_parser("create-agent-token", help="mint the owner's agent token into the macOS keychain")
+    p_agent.add_argument("--label", type=agent_label, default=AGENT_LABEL)
+    p_agent.add_argument("--ttl-days", type=int, default=AGENT_TTL_DAYS)
+    p_agent.set_defaults(handler=_cmd_create_agent_token)
+
+    p_revoke = sub.add_parser("revoke-agent-token", help="revoke the agent token and drop its keychain item")
+    p_revoke.add_argument("--label", type=agent_label, default=AGENT_LABEL)
+    p_revoke.set_defaults(handler=_cmd_revoke_agent_token)
+
+    p_agents = sub.add_parser("list-agent-tokens", help="list agent tokens (never prints one)")
+    p_agents.set_defaults(handler=_cmd_list_agent_tokens)
+
     return parser
 
 
@@ -224,9 +372,13 @@ def main(
     env: Mapping[str, str] | None = None,
     stdin: TextIO | None = None,
     out: TextIO | None = None,
+    err: TextIO | None = None,
+    keychain: Keychain | None = None,
 ) -> int:
-    """Entry point. ``env``/``stdin``/``out`` are injectable so tests need no mocks."""
+    """Entry point. ``env``/``stdin``/``out``/``err``/``keychain`` are injectable so tests need no mocks."""
     args = build_parser().parse_args(argv)
+    args.err = err or sys.stderr
+    args.keychain = keychain or SecurityKeychain()
     try:
         return args.handler(
             args, os.environ if env is None else env, sys.stdin if stdin is None else stdin, out or sys.stdout

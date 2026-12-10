@@ -10,8 +10,9 @@ There is deliberately **no migration-function registry**.  The SRS package has
 one because it has 43 versions of history; auth has one version, and a registry
 with no entries is machinery whose tests would only shadow themselves.
 
-There is now a v2 (``login_attempts``, for login throttling) and a v3
-(``invites``, for invite-token registration) and neither needs a registry,
+There is now a v2 (``login_attempts``, for login throttling), a v3
+(``invites``, for invite-token registration) and a v4 (``agent_tokens``, the
+labelled long-lived sessions of tunatale-v6ip) and none needs a registry,
 because the change is a pure *addition*: the
 ``CREATE TABLE IF NOT EXISTS`` run at every open **is** the migration, and it is
 idempotent for a fresh database and an existing one alike.  The first change
@@ -27,12 +28,12 @@ from datetime import UTC, datetime, timedelta
 from functools import cache
 from pathlib import Path
 
-from app.auth.models import Invite, Session, User
+from app.auth.models import AgentSession, Invite, Session, User
 from app.auth.passwords import hash_password, needs_rehash, verify_password
 from app.auth.tokens import hash_token, mint_token
 from app.config import settings
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 def _dummy_hash() -> str:
@@ -128,6 +129,17 @@ CREATE TABLE IF NOT EXISTS invites (
     expires_at  TEXT NOT NULL,
     redeemed_at TEXT,
     redeemed_by INTEGER REFERENCES users(id)
+)
+"""
+
+# A label on a session row: the agent token (tunatale-v6ip) is an ordinary
+# session, so ``require_user`` honours it with no new code path, and every
+# session-wide revocation (password change, deactivation, expiry purge) reaches
+# it through the cascade. The label only names it, for rotation and listing.
+_CREATE_AGENT_TOKENS = """\
+CREATE TABLE IF NOT EXISTS agent_tokens (
+    token_hash TEXT PRIMARY KEY REFERENCES sessions(token_hash) ON DELETE CASCADE,
+    label      TEXT NOT NULL
 )
 """
 
@@ -250,6 +262,7 @@ class AuthDatabase:
         conn.execute(_CREATE_LOGIN_ATTEMPTS)
         conn.execute(_CREATE_INDEX_LOGIN_ATTEMPTS)
         conn.execute(_CREATE_INVITES)
+        conn.execute(_CREATE_AGENT_TOKENS)
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         conn.commit()
 
@@ -394,33 +407,38 @@ class AuthDatabase:
         """
         if ttl is None:
             ttl = timedelta(days=settings.session_ttl_days)
+        with self._get_conn() as conn:
+            token, session = self._insert_session(conn, user_id, ttl)
+            self._commit(conn)
+        return token, session
+
+    @staticmethod
+    def _insert_session(conn: sqlite3.Connection, user_id: int, ttl: timedelta) -> tuple[str, Session]:
         token = mint_token()
         token_h = hash_token(token)
         now = datetime.now(UTC)
         expires = now + ttl
-        with self._get_conn() as conn:
-            # Opportunistic purge, in the same transaction as the insert
-            # (tunatale-re7p). Nothing called ``purge_expired_sessions`` at all,
-            # so the table grew for the life of the deployment and every expired
-            # row stayed on disk as a credential the app declines to honour but
-            # has not destroyed.
-            #
-            # Login is the trigger because it needs no scheduler to own — this
-            # repo has none, and adding one for this would be disproportionate —
-            # and the work is self-limiting: it is bounded by the login rate, and
-            # it runs immediately before adding the row that would otherwise be
-            # the next thing to expire.
-            #
-            # DELETE first, INSERT second: the new row's ``expires_at`` is in the
-            # future, so ordering cannot matter for correctness — but doing it in
-            # this order means the purge can never see, let alone remove, the
-            # session this call is about to hand out.
-            conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (_to_iso(now),))
-            conn.execute(
-                "INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen_at) VALUES (?, ?, ?, ?, ?)",
-                (token_h, user_id, _to_iso(now), _to_iso(expires), _to_iso(now)),
-            )
-            self._commit(conn)
+        # Opportunistic purge, in the same transaction as the insert
+        # (tunatale-re7p). Nothing called ``purge_expired_sessions`` at all,
+        # so the table grew for the life of the deployment and every expired
+        # row stayed on disk as a credential the app declines to honour but
+        # has not destroyed.
+        #
+        # Login is the trigger because it needs no scheduler to own — this
+        # repo has none, and adding one for this would be disproportionate —
+        # and the work is self-limiting: it is bounded by the login rate, and
+        # it runs immediately before adding the row that would otherwise be
+        # the next thing to expire.
+        #
+        # DELETE first, INSERT second: the new row's ``expires_at`` is in the
+        # future, so ordering cannot matter for correctness — but doing it in
+        # this order means the purge can never see, let alone remove, the
+        # session this call is about to hand out.
+        conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (_to_iso(now),))
+        conn.execute(
+            "INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen_at) VALUES (?, ?, ?, ?, ?)",
+            (token_h, user_id, _to_iso(now), _to_iso(expires), _to_iso(now)),
+        )
         session = Session(
             token_hash=token_h,
             user_id=user_id,
@@ -429,6 +447,52 @@ class AuthDatabase:
             last_seen_at=now,
         )
         return token, session
+
+    def create_agent_session(self, user_id: int, *, label: str, ttl: timedelta) -> tuple[str, Session]:
+        """Mint a labelled long-lived session, revoking any earlier one with *label*.
+
+        One live token per label is the rotation story: a token that may have
+        leaked is killed by minting a new one. Returned once, never stored.
+        """
+        with self._get_conn() as conn:
+            conn.execute(
+                "DELETE FROM sessions WHERE token_hash IN (SELECT token_hash FROM agent_tokens WHERE label = ?)",
+                (label,),
+            )
+            token, session = self._insert_session(conn, user_id, ttl)
+            conn.execute("INSERT INTO agent_tokens (token_hash, label) VALUES (?, ?)", (session.token_hash, label))
+            self._commit(conn)
+        return token, session
+
+    def revoke_agent_sessions(self, label: str) -> int:
+        """Delete the sessions labelled *label*; returns how many went."""
+        with self._get_conn() as conn:
+            cursor = conn.execute(
+                "DELETE FROM sessions WHERE token_hash IN (SELECT token_hash FROM agent_tokens WHERE label = ?)",
+                (label,),
+            )
+            self._commit(conn)
+            return cursor.rowcount
+
+    def list_agent_sessions(self) -> list[AgentSession]:
+        """Every labelled session, oldest first. Carries hashes, never tokens."""
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                "SELECT s.*, a.label FROM agent_tokens a JOIN sessions s USING (token_hash) ORDER BY s.created_at"
+            ).fetchall()
+        return [
+            AgentSession(
+                label=row["label"],
+                session=Session(
+                    token_hash=row["token_hash"],
+                    user_id=row["user_id"],
+                    created_at=_from_iso(row["created_at"]),
+                    expires_at=_from_iso(row["expires_at"]),
+                    last_seen_at=_from_iso(row["last_seen_at"]),
+                ),
+            )
+            for row in rows
+        ]
 
     def get_session(self, token: str, *, now: datetime | None = None) -> Session | None:
         """Return the session for *token*, or ``None`` if unknown or expired.
