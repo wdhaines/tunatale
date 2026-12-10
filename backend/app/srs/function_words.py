@@ -10,13 +10,14 @@ primary signal when an analyzer is present.
 
 from __future__ import annotations
 
+import html
 import json
 import re
 from functools import cache
 
 from app.cards.pronoun_picture import is_pronoun_word
 from app.cards.spatial_picture import is_spatial_word
-from app.languages import get_a1_morphology, get_function_words_path
+from app.languages import cloze_parts_line, get_a1_morphology, get_function_words_path
 from app.srs.lemmatizer import TokenAnalysis
 
 
@@ -493,3 +494,17 @@ def format_morphology_hint(lemma: str, feature: str, language_code: str) -> str:
     if bundle is not None:
         return bundle.format_hint(lemma, feature)
     return _default_format_morphology_hint(lemma, feature)
+
+
+def inflection_cloze_grammar(surface: str, lemma: str, feature: str, language_code: str, english: str = "") -> str:
+    """An inflection cloze's grey hint: *surface* glossed by its parts, the root picked by
+    *lemma*, where the language's dictionary reads it; else the morphology hint.
+
+    The owner's choice (tunatale-h0q3.35, 2026-10-28): the parts line REPLACES the hint,
+    on TT's Review back and the Anki note's Back Extra alike, which both draw this field
+    as HTML (hence the escape).
+    """
+    line = cloze_parts_line(language_code, surface, lemma, english)
+    if line:
+        return html.escape(line, quote=False)
+    return format_morphology_hint(lemma, feature, language_code)

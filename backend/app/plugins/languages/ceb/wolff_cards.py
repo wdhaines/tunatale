@@ -1443,6 +1443,20 @@ class WolffLexicon:
         parts = self.parts(word, english, root_rows=root_rows)
         return None if parts is None else " + ".join(f"{p.text} {p.gloss}" for p in parts)
 
+    def lemma_parts_line(self, word: str, lemma: str, english: str = "") -> str | None:
+        """*word*'s parts line with its root picked by *lemma*, for an inflection cloze's
+        back (tunatale-h0q3.35); None when no reading's root is the lemma. The English
+        picks the root's sense when a reading by it agrees; when it agrees with no sense
+        (miadto 'went'), the lemma alone settles the reading."""
+        if not lemma.strip():
+            return None
+        want = letters_key(lemma)
+        for gloss in dict.fromkeys((english, "")):
+            parts = self.parts(word, gloss)
+            if parts is not None and letters_key(next(p.text for p in parts if not p.affix)) == want:
+                return " + ".join(f"{p.text} {p.gloss}" for p in parts)
+        return None
+
     def _parts_fields(self, cebuano: str, english: str) -> tuple[str, str]:
         """The parts line for a card's Meaning and its Wolff senses for Details, or ("", "")."""
         word = cebuano.split(",")[0].strip()
