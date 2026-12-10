@@ -10,7 +10,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api.js';
 	import type { GradePlan, GradePlanCard, GradeRating, GradeResponse, TranscriptData } from '#lib/api.js';
-	import { getLocale, t } from '#lib/i18n/i18n.svelte.js';
+	import { messageLocale, t } from '#lib/i18n/i18n.svelte.js';
 	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import { queueStatsStore } from '#lib/stores/queueStats.svelte.js';
 	import { gradeRangePref } from '#lib/stores/gradeRangePref.svelte.js';
@@ -191,7 +191,10 @@
 	const canSave = $derived(plan !== null && !saving);
 	const lastStudied = $derived(
 		plan?.last_studied_at
-			? new Date(plan.last_studied_at).toLocaleDateString(getLocale(), { month: 'short', day: 'numeric' })
+			? new Date(plan.last_studied_at).toLocaleDateString(messageLocale('gradePage.studiedAgain'), {
+					month: 'short',
+					day: 'numeric'
+				})
 			: ''
 	);
 
@@ -714,6 +717,17 @@
 		background: color-mix(in srgb, var(--color-primary) 18%, transparent);
 		color: transparent;
 		text-shadow: 0 0 9px var(--color-primary);
+		/* One box for every blur in a line, the row's own blank (a button) and a sibling's
+		   answer (a span) alike: a button took the line's 2.1 line-height and stood 40px
+		   beside the span's 25px (owner 2026-12-10). */
+		display: inline-block;
+		line-height: 1.2;
+		vertical-align: baseline;
+	}
+	/* The blank this row asks for, marked on purpose (the owner's call, 2026-12-10). */
+	button.hidden-word:not(.shown) {
+		outline: 2px solid var(--color-primary);
+		outline-offset: -2px;
 	}
 	.hidden-word.shown {
 		color: var(--color-primary);

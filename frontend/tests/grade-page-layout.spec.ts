@@ -136,3 +136,66 @@ for (const phone of PHONES) {
 		expect(say.rowLines, 'Say it grade row wrapped').toEqual([1]);
 	});
 }
+
+/**
+ * Two Say-it rows on one sentence (owner, 2026-12-10, from the phone): each row hides its own
+ * blank (a button) and its sibling's answer (tunatale-5i1p.14). The two blurs were different
+ * heights, a button's box beside an inline span's, which marked the asked blank by accident.
+ * Owner's call: the same size, and the asked blank marked on purpose by an outline.
+ */
+test('Say it: every blur in a line is one height, and the asked blank is outlined', async ({ page }) => {
+	await page.setViewportSize({ width: 412, height: 900 });
+	const text = 'Kay ako lang ibilin ning akong amigo dinhi.';
+	const row = (item_id: number, word: string) => ({
+		item_id,
+		direction: 'production',
+		kind: 'sentence',
+		text,
+		gloss: "I'll just leave my friend here.",
+		due_at: new Date(Date.now() + item_id * 3_600_000).toISOString(),
+		grade_class: 'ahead',
+		line_key: 'g1:0',
+		blank_start: text.indexOf(word),
+		blank_end: text.indexOf(word) + word.length,
+		drill: null,
+	});
+	await page.route('**/api/srs/content/*/grade-plan*', (route) =>
+		route.fulfill({
+			json: {
+				studied: true,
+				last_studied_at: '2026-12-04T19:00:00+00:00',
+				listen_count: 2,
+				range_days: 3,
+				cards: [row(51, 'ibilin'), row(52, 'akong')],
+				later: { recognition: 0, production: 0 },
+				waiting_new: 0,
+				suggestions: { words: [], contrast: [], drills: [], sentences: [] },
+			},
+		}),
+	);
+	await page.route('**/api/srs/content/*/transcript', (route) =>
+		route.fulfill({ json: { lesson_id: 'g1', key_phrases: [], dialogue_lines: [] } }),
+	);
+	await page.goto('/grade/g1?back=%2F&title=Siblings');
+	await page.getByRole('tab', { name: /Say it/ }).click();
+	const rows = page.locator('.say');
+	await expect(rows).toHaveCount(2);
+
+	for (const r of await rows.all()) {
+		const blurs = await r.locator('.hidden-word').evaluateAll((els) =>
+			els.map((e) => {
+				const s = getComputedStyle(e);
+				return {
+					asked: e.tagName === 'BUTTON',
+					height: Math.round(e.getBoundingClientRect().height * 10) / 10,
+					outlined: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0,
+				};
+			}),
+		);
+		expect(blurs.map((b) => b.asked).sort()).toEqual([false, true]);
+		expect(new Set(blurs.map((b) => b.height)).size, `heights ${JSON.stringify(blurs)}`).toBe(1);
+		expect(blurs.find((b) => b.asked)!.outlined).toBe(true);
+		expect(blurs.find((b) => !b.asked)!.outlined).toBe(false);
+	}
+	await page.screenshot({ path: 'test-results/grade-say-sibling-blurs.png' });
+});

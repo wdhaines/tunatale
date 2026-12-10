@@ -6,6 +6,7 @@ import { en } from "./en";
 import type { MessageKey, PluralMessage } from "./i18n.svelte";
 import {
   getLocale,
+  messageLocale,
   registerCatalog,
   setLocale,
   setSwitched,
@@ -32,6 +33,20 @@ const slCatalog = {
 afterEach(() => {
   setLocale("en");
   setSwitched(new Set());
+});
+
+describe("messageLocale", () => {
+  it("is English while a key is not switched, and the catalog's language once it is", () => {
+    registerCatalog("sl", slCatalog);
+    setLocale("sl");
+    const due = "cards.due" as MessageKey;
+    expect(messageLocale(due)).toBe("en");
+    setSwitched(new Set([due]));
+    expect(messageLocale(due)).toBe("sl");
+    // A key the catalog lacks stays English even when switched.
+    setSwitched(new Set([CANCEL]));
+    expect(messageLocale(CANCEL)).toBe("en");
+  });
 });
 
 describe("t", () => {

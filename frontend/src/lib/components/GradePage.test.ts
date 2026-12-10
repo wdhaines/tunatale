@@ -29,6 +29,8 @@ import { listenedStore } from "#lib/stores/listened.svelte.js";
 import { queueStatsStore } from "#lib/stores/queueStats.svelte.js";
 import { gradeRangePref } from "#lib/stores/gradeRangePref.svelte.js";
 import GradePage from "./GradePage.svelte";
+import type { MessageKey } from "#lib/i18n/i18n.svelte.js";
+import { registerCatalog, setLocale, setSwitched } from "#lib/i18n/i18n.svelte.js";
 
 const getPlan = vi.mocked(api.getGradePlan);
 const save = vi.mocked(api.saveGrades);
@@ -741,6 +743,43 @@ describe("GradePage — Save", () => {
     await waitFor(() => expect(save).toHaveBeenCalled());
     expect(save.mock.calls[0][1]).not.toHaveProperty("studied");
     expect(await view.findByText("Saved: counted as studied")).toBeTruthy();
+  });
+
+  it("the studied line's date follows the sentence's language, not the app's (owner's phone, 12-10)", async () => {
+    // The phone showed "last on 10. des.." in an English sentence: the date took the app
+    // language's locale, and that format's own full stop met the sentence's.
+    const key = "gradePage.studiedAgain" as MessageKey;
+    registerCatalog("sl", {
+      [key]: {
+        one: "{count} {date}",
+        two: "{count} {date}",
+        few: "{count} {date}",
+        other: "{count} {date}",
+      },
+    });
+    setLocale("sl");
+    try {
+      getPlan.mockResolvedValue(
+        plan({ studied: true, listen_count: 2, last_studied_at: "2026-12-04T19:00:00+00:00" }),
+      );
+      const english = new Date("2026-12-04T19:00:00+00:00").toLocaleDateString("en", {
+        month: "short",
+        day: "numeric",
+      });
+      const view = await ready();
+      const line = view.getByText(/^Studied 2 times, last on /);
+      expect(line.textContent).toContain(`last on ${english}. Saving`);
+      // Switched, the sentence is Slovene and so is its date.
+      setSwitched(new Set([key]));
+      const slovene = new Date("2026-12-04T19:00:00+00:00").toLocaleDateString("sl", {
+        month: "short",
+        day: "numeric",
+      });
+      await waitFor(() => expect(view.getByText(`2 ${slovene}`)).toBeTruthy());
+    } finally {
+      setLocale("en");
+      setSwitched(new Set());
+    }
   });
 
   it("the studied line names one study in the singular", async () => {

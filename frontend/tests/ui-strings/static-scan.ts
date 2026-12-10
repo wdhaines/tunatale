@@ -93,12 +93,14 @@ export function scanTemplate(file: string, src: string): StaticHit[] {
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 /**
- * A `toLocale*String(` or `new Intl.*(` call whose first argument is not
- * `getLocale()`: it formats in the browser's language, not the UI's.
+ * A `toLocale*String(` or `new Intl.*(` call whose first argument is neither
+ * `getLocale()` nor `messageLocale(key)`: it formats in the browser's language,
+ * not the UI's. `messageLocale` is the language one message is shown in, for a
+ * value formatted into that message (a date inside an English sentence).
  */
 export function scanLocaleCalls(file: string, src: string): StaticHit[] {
   const hits: StaticHit[] = [];
-  const re = /(?:\.toLocale\w*String|new Intl\.\w+)\(\s*(getLocale\(\))?/g;
+  const re = /(?:\.toLocale\w*String|new Intl\.\w+)\(\s*(getLocale\(\)|messageLocale\(\s*['"][\w.]+['"]\s*\))?/g;
   for (const m of src.matchAll(re))
     if (!m[1]) hits.push({ loc: `${file}:${lineAt(src, m.index)}`, kind: "locale", text: m[0] });
   return hits;

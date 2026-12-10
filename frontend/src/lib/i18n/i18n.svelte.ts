@@ -72,6 +72,13 @@ export function t(key: MessageKey, params?: Params): string {
   return out;
 }
 
+/** The language *key* is shown in now: the locale once it is switched and the catalog has it,
+ * else English. A value formatted into the message (a date, a number) follows it, so an English
+ * sentence never carries a date in the app language's format (owner's phone, 2026-12-10). */
+export function messageLocale(key: MessageKey): string {
+  return resolve(key)?.lang ?? "en";
+}
+
 // The target entry only when the catalog has the key AND it is switched AND it
 // is not a never-switch key; otherwise English, tagged "en" so its plural rule
 // is English's.

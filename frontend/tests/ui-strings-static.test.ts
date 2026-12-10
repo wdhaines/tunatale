@@ -62,7 +62,10 @@ describe("locale-sensitive formatting (G6)", () => {
       "new Intl.NumberFormat('en').format(n);",
       "new Intl.NumberFormat(getLocale()).format(n);",
       "d.toLocaleTimeString(getLocale(), {});",
+      "d.toLocaleDateString(messageLocale('gradePage.studiedAgain'), {});",
+      "d.toLocaleDateString(messageLocale(key), {});",
     ].join("\n");
-    expect(scanLocaleCalls("y.ts", src).map((h) => h.loc)).toEqual(["y.ts:1", "y.ts:2", "y.ts:3"]);
+    // A message's own locale passes when it names its key; a variable key cannot be checked.
+    expect(scanLocaleCalls("y.ts", src).map((h) => h.loc)).toEqual(["y.ts:1", "y.ts:2", "y.ts:3", "y.ts:7"]);
   });
 });
