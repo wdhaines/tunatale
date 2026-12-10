@@ -796,11 +796,13 @@ class GeminiTTSService:
         # One word said on its own is also heard for its stress and its sounds:
         # both were measured on single words, never on a line.
         one_word = text if not (enunciated or line) and len(text.split()) == 1 else None
-        # Careful speech is held to a listed word's s; a line at natural speed
+        # Careful speech is held to a listed word's s; speech at natural speed
         # is not, because sh there is how the word is said (owner, 2026-12-10,
-        # tunatale-82iq). Careful: an Enunciated line, a word said on its own,
-        # and a build-up step told its reading.
-        careful = enunciated or (not line and (one_word is not None or ipa is not None))
+        # tunatale-82iq). Careful: an Enunciated line, and a word said on its
+        # own (a card's, a build-up's one-word step, a piece of a word). A step
+        # of several words told its reading, an affix drill sentence or a key
+        # phrase's build-up, is natural speed (owner, option B, tunatale-7f0e).
+        careful = enunciated or one_word is not None
         audio = await self._checked(
             await draw(), text, language_code, draw, word=one_word, stress=stress, voice=name, careful=careful
         )
@@ -831,7 +833,7 @@ class GeminiTTSService:
         fixed by drawing again, up to ``TAKE_CHECK_REROLLS`` times. Every take
         is asked whether it said a word twice (tunatale-gma0), and a *careful*
         take whether it said a listed word's s as sh (tunatale-h0q3.100; a
-        natural-speed line may, tunatale-82iq). A take of
+        natural-speed line or drill sentence may, tunatale-82iq, 7f0e). A take of
         one *word* is also heard for its sounds, and for its stress when the
         voice was told it (*stress*, "la-ME-sa") and the check was measured on
         *voice* (``TakeChecker.hears_stress_on``). Every re-draw is logged with

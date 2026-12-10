@@ -1951,16 +1951,25 @@ async def test_a_take_that_says_a_word_twice_is_drawn_again_and_the_log_names_th
 
 
 # tunatale-82iq: the owner ruled sh for siya fine at natural speed (2026-12-10),
-# so only careful speech is held to s: an Enunciated line, a word said on its
-# own (a card's, a build-up's one-word step), and a build-up step told its
-# reading. Each entry is (label, text, synthesize kwargs).
+# so only careful speech is held to s: an Enunciated line, and a word said on
+# its own (a card's, a build-up's one-word step, a piece of a word told its
+# reading). tunatale-7f0e: a step of several words told its reading (an affix
+# drill sentence, a key phrase's build-up) is said at natural speed, and is
+# not held to s (owner, option B, 2026-12-10). Each entry is (label, text,
+# synthesize kwargs).
 _CAREFUL_TAKES = [
     ("enunciated line", _LINE, {"phonemes": _LINE_IPAS, "enunciation": _LINE_WORDS}),
     ("one word", "siya", {}),
     ("card word told its stress", "siya", {"stress_spelling": "si-YA"}),
-    ("build-up step told its reading", "sa Jimenez", {"phonemes": {"sa": "sa", "jimenez": "himɛnɛs"}}),
+    ("one-word build-up step told its reading", "siya", {"phonemes": {"siya": "sija"}}),
 ]
 _NATURAL_TAKES = [
+    (
+        "affix drill sentence told its reading",
+        "Hain man siya?",
+        {"phonemes": {"hain": "hain", "man": "man", "siya": "sija"}},
+    ),
+    ("build-up step of several words told its reading", "Dia siya", {"phonemes": {"dia": "dija", "siya": "sija"}}),
     ("natural-speed line told its reading", _LINE, {"phonemes": _LINE_IPAS, "line": True}),
     ("natural-speed line with a gap in its reading", _LINE, {"phonemes": {"buntag": "buntaɡ"}, "line": True}),
     ("plain line", "Dia siya diri.", {}),
