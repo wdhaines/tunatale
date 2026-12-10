@@ -20,12 +20,13 @@ test.use({
 const INSTRUCTIONS: Record<string, string> = {
 	Juan: "Take Juan's part. Say his lines.",
 	Maria: "Take Maria's part. Say her lines.",
-	Pedro: "Take Pedro's part. Say his line.",
+	// A long name, as Wolff's are (Doktor Fernandez, The woman at the door): the chip must show it.
+	"Doktor Fernandez": "Take Doktor Fernandez's part. Say his line.",
 };
 // How the narrator says each name on a names track (tunatale-h0q3.92).
-const NAMES: Record<string, string> = { Juan: "Juan", Maria: "Maria", Pedro: "Mister Pedro" };
+const NAMES: Record<string, string> = { Juan: "Juan", Maria: "Maria", "Doktor Fernandez": "Doktor Fernandez" };
 
-// Juan has 3 lines, Maria 2, Pedro 1 (in Juan's voice): the rotation is Juan, Maria, Pedro.
+// Juan has 3 lines, Maria 2, Doktor Fernandez 1 (in Juan's voice): the rotation is Juan, Maria, Doktor Fernandez.
 const STORY = {
 	title: "At the door",
 	key_phrases: [{ phrase: "dober dan", translation: "good day" }],
@@ -43,7 +44,7 @@ const STORY = {
 			lines: [
 				{ speaker: "female-1", character: "Maria", text: "Grem domov.", translation: "I'm going home." },
 				{ speaker: "male-1", character: "Juan", text: "Adijo.", translation: "Bye." },
-				{ speaker: "male-1", character: "Pedro", text: "Hvala.", translation: "Thanks." },
+				{ speaker: "male-1", character: "Doktor Fernandez", text: "Hvala.", translation: "Thanks." },
 			],
 		},
 	],
@@ -159,7 +160,7 @@ test("Role tab: the rotation's character, a tap to the next, and English cues", 
 	// names track is the one whose phrases carry the narrator's names.
 	const roleRows = sections.filter((s) => s.section_type === "take_role");
 	expect(roleRows.map((s) => [s.role, s.english_cue, s.names])).toEqual(
-		["Juan", "Maria", "Pedro"].flatMap((c) => [
+		["Juan", "Maria", "Doktor Fernandez"].flatMap((c) => [
 			[c, false, false],
 			[c, false, true],
 			[c, true, false],
@@ -213,4 +214,63 @@ test("Role tab: the rotation's character, a tap to the next, and English cues", 
 	await names.click();
 	await expect(names).toContainText("Off");
 	expect(await page.evaluate(() => localStorage.getItem("takeRoleNames"))).toBe("off");
+});
+
+test("Role chip: a long name is shown whole on two lines, and the row never jumps (owner 12-10, option A)", async ({
+	page,
+	request,
+}) => {
+	// Layout, so a real browser: the engine decides whether the name fits and how tall the row is.
+	const { curriculumId, lessonId } = await seed(request);
+	await stubAudio(page, request, lessonId);
+	await page.goto(`/c/${curriculumId}/l/${lessonId}`);
+	await page.getByRole("button", { name: "Listen", exact: true }).click();
+	await page.getByRole("button", { name: "Role", exact: true }).click();
+
+	const roleChip = page.locator(".role-btn");
+	const value = roleChip.locator(".chip-value");
+	const row = page.locator(".controls-row").first();
+	const measure = async () => ({
+		rowHeight: (await row.boundingBox())!.height,
+		chipHeight: (await roleChip.boundingBox())!.height,
+		// The text's own boxes against the value's: an ellipsis or a clamp hides overflow from
+		// scrollWidth, so the glyphs are measured, never the element (a vacuous first draft).
+		clipped: await value.evaluate((e) => {
+			const box = e.getBoundingClientRect();
+			const range = document.createRange();
+			range.selectNodeContents(e);
+			return [...range.getClientRects()].some(
+				(r) => r.left < box.left - 0.5 || r.right > box.right + 0.5 || r.bottom > box.bottom + 0.5,
+			);
+		}),
+		left: await value.evaluate((e) => {
+			const range = document.createRange();
+			range.selectNodeContents(e);
+			return range.getClientRects()[0].left - e.getBoundingClientRect().left;
+		}),
+		lines: await value.evaluate((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))),
+		valueBottom: await value.evaluate((e) => e.getBoundingClientRect().bottom),
+		englishBottom: await page.locator(".role-english-btn .chip-value").evaluate((e) => e.getBoundingClientRect().bottom),
+	});
+
+	await expect(roleChip).toContainText("Juan");
+	const juan = await measure();
+	await roleChip.click();
+	await expect(roleChip).toContainText("Maria");
+	await roleChip.click();
+	await expect(roleChip).toContainText("Doktor Fernandez");
+	const doktor = await measure();
+
+	expect(doktor.clipped).toBe(false);
+	expect(doktor.lines).toBe(2);
+	// Left-aligned like the chip's label, not centred as a button's text is by default.
+	expect(doktor.left).toBeLessThanOrEqual(0.5);
+	expect(juan.lines).toBe(1);
+	// The same height whatever the name: tapping through the cast never moves the row.
+	expect(doktor.rowHeight).toBe(juan.rowHeight);
+	expect(doktor.chipHeight).toBe(juan.chipHeight);
+	// A one-line name sits on the row's baseline, with the other chips' values.
+	expect(Math.abs(juan.valueBottom - juan.englishBottom)).toBeLessThanOrEqual(1);
+	expect(Math.abs(doktor.valueBottom - doktor.englishBottom)).toBeLessThanOrEqual(1);
+	await page.screenshot({ path: "test-results/take-a-role-long-name.png" });
 });

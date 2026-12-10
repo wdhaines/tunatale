@@ -1389,6 +1389,26 @@
 	.controls-row > button {
 		justify-content: space-between;
 	}
+	/* The Role chip names a character, and Wolff's run long (Doktor Fernandez,
+	   The woman at the door): the name takes up to two lines in its quarter,
+	   and the chip is always two lines tall, so tapping through the cast never
+	   moves the row (owner 2026-12-10, option A of tunatale-h0q3.101's follow-up).
+	   A one-line name stays on the row's baseline: the value sits at the bottom. */
+	.controls-row > :global(.role-btn) {
+		/* "Fernandez" is 71px bold; the quarter's content box at 412px is 66px
+		   with the shared 0.5rem padding and 74px with this. A narrower phone,
+		   or a longer word, still ends in an ellipsis: the owner's accepted cost. */
+		--setting-chip-pad-inline: 0.25rem;
+		min-height: calc(0.6rem * 1.25 + 0.05rem + 2 * 1.1 * 0.85rem + 0.6rem + 2px);
+	}
+	.controls-row > :global(.role-btn .chip-value) {
+		white-space: normal;
+		text-align: start;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
 	/* Below ~360px four shares are too narrow for "Natural": stack 2×2 rather
 	   than cut a value off. */
 	@media (max-width: 359px) {
