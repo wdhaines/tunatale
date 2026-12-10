@@ -9,6 +9,8 @@ import { readerEnglishPref } from "#lib/stores/readerEnglishPref.svelte.js";
 import { api } from "#lib/api.js";
 import type { Cue, LessonDetail, TranscriptData, WordToken } from "#lib/api.js";
 import type { PlaybackController } from "#lib/playback/playbackController.svelte.js";
+import type { MessageKey } from "#lib/i18n/i18n.svelte.js";
+import { registerCatalog, setLocale, setSwitched } from "#lib/i18n/i18n.svelte.js";
 
 vi.mock("#lib/api.js", () => ({
   api: { translateTerm: vi.fn() },
@@ -2481,6 +2483,33 @@ describe("Transcript", () => {
           n.textContent?.trim(),
         );
         expect(names).toEqual(["Loling", "Loling"]);
+      });
+
+      it("show a described character in the target language once its label is switched (h0q3.101)", async () => {
+        const wife = "speaker.dodongsWife" as MessageKey;
+        registerCatalog("ceb", { [wife]: "Asawa ni Dodong" });
+        setLocale("ceb");
+        try {
+          const cast: TranscriptData = {
+            ...transcriptTwoSpeakers,
+            dialogue_lines: [
+              { ...femaleLine, character: "Dodong's wife" },
+              { ...maleLine, character: "Dodong" },
+            ],
+          };
+          const { container } = render(Transcript, { props: defaultProps({ transcript: cast }) });
+          const names = () =>
+            [...container.querySelectorAll(".dialogue-speaker-name")].map((n) =>
+              n.textContent?.trim(),
+            );
+          expect(names()).toEqual(["Dodong's wife", "Dodong"]);
+          setSwitched(new Set([wife]));
+          await tick();
+          expect(names()).toEqual(["Asawa ni Dodong", "Dodong"]);
+        } finally {
+          setLocale("en");
+          setSwitched(new Set());
+        }
       });
 
       it("leave a line with no character its letter", () => {

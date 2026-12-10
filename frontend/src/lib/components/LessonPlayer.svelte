@@ -23,6 +23,7 @@
 	import { createWakeLock } from '#lib/voice/wakeLock.js';
 	import { t } from '#lib/i18n/i18n.svelte.js';
 	import type { MessageKey } from '#lib/i18n/i18n.svelte.js';
+	import { speakerLabel } from '#lib/i18n/speakerLabel.js';
 	import SettingChip from './SettingChip.svelte';
 
 	interface Props {
@@ -953,7 +954,7 @@
 					onclick={onRoleClick}
 					title={t('lessonPlayer.role.title')}
 					label={t('lessonPlayer.role')}
-					value={activeRole ?? ''}
+					value={activeRole ? speakerLabel(activeRole) : ''}
 				/>
 				<SettingChip
 					class="role-english-btn"

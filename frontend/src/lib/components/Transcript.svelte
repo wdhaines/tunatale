@@ -25,6 +25,7 @@
 		railPropsFor({ understand_band: 'solid', produce_band: 'solid' })
 	];
 	import { t } from '#lib/i18n/i18n.svelte.js';
+	import { speakerLabel } from '#lib/i18n/speakerLabel.js';
 
 	interface CreatePhraseArgs {
 		text: string;
@@ -638,7 +639,7 @@
 						<div class="dialogue-line-body">
 							{#if line.character && startsTurn(scene.lines, lineInScene)}
 								<span class="dialogue-speaker-name speaker-{speakerIndex(line) % 4}"
-									>{line.character}</span
+									>{speakerLabel(line.character)}</span
 								>
 							{/if}
 							<!-- svelte-ignore a11y_no_static_element_interactions -->

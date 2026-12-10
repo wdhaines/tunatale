@@ -16,6 +16,16 @@ export const en = {
   "lessonPlayer.role.namesTitle":
     "Hear each speaker's name before their turn, your own as the signal to speak",
   "lessonPlayer.role.pass": "Take a Role",
+  // A dialogue's described speakers (tunatale-h0q3.101): the lesson's own label is the
+  // English, so speakerLabel() finds the key by it. Proper names have no key.
+  "speaker.driver": "The driver",
+  "speaker.dodongsWife": "Dodong's wife",
+  "speaker.maid": "The maid",
+  "speaker.womanAtTheDoor": "The woman at the door",
+  "speaker.womanOnThePhone": "The woman on the phone",
+  "speaker.mrAbaya": "Mr. Abaya",
+  "speaker.mrGamelo": "Mr. Gamelo",
+  "speaker.drFernandez": "Dr. Fernandez",
   "lessonPlayer.sectionLine.drill": "Drill {n} of {total}",
   "lessonPlayer.play": "Play",
   "lessonPlayer.pause": "Pause",
