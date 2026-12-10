@@ -83,6 +83,9 @@ CONSONANT_ADAPTER = "ceb"
 # "shiya" or "sha", the Tagalog sound. Wolff writes siyá, and Wiktionary gives
 # standard Cebuano [ˈs̪ja] with no sh. A blind A/B of hints left 2 of 6 takes
 # "sh" even on Wolff's stress, so the take is measured rather than trusted.
+# Careful speech only (tunatale-82iq): the owner ruled sha fine at natural
+# speed on 2026-12-10, so the adapter asks this of Enunciated lines, words said
+# on their own and build-up steps, never of a natural-speed line.
 HUSH_WORDS = frozenset({"siya"})
 
 

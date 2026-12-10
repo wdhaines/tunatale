@@ -796,7 +796,14 @@ class GeminiTTSService:
         # One word said on its own is also heard for its stress and its sounds:
         # both were measured on single words, never on a line.
         one_word = text if not (enunciated or line) and len(text.split()) == 1 else None
-        audio = await self._checked(await draw(), text, language_code, draw, word=one_word, stress=stress, voice=name)
+        # Careful speech is held to a listed word's s; a line at natural speed
+        # is not, because sh there is how the word is said (owner, 2026-12-10,
+        # tunatale-82iq). Careful: an Enunciated line, a word said on its own,
+        # and a build-up step told its reading.
+        careful = enunciated or (not line and (one_word is not None or ipa is not None))
+        audio = await self._checked(
+            await draw(), text, language_code, draw, word=one_word, stress=stress, voice=name, careful=careful
+        )
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_bytes(audio)
@@ -816,13 +823,15 @@ class GeminiTTSService:
         word: str | None = None,
         stress: str | None = None,
         voice: str = "",
+        careful: bool,
     ) -> bytes:
         """*audio*, or a fresh take of it when the language's take check fails it (tunatale-ve4p.29, h0q3.40).
 
         Gemini is nondeterministic, so a take that says a ``t`` as ``p`` is
         fixed by drawing again, up to ``TAKE_CHECK_REROLLS`` times. Every take
-        is asked whether it said a word twice (tunatale-gma0), and whether it
-        said a listed word's s as sh (tunatale-h0q3.100). A take of
+        is asked whether it said a word twice (tunatale-gma0), and a *careful*
+        take whether it said a listed word's s as sh (tunatale-h0q3.100; a
+        natural-speed line may, tunatale-82iq). A take of
         one *word* is also heard for its sounds, and for its stress when the
         voice was told it (*stress*, "la-ME-sa") and the check was measured on
         *voice* (``TakeChecker.hears_stress_on``). Every re-draw is logged with
@@ -842,7 +851,8 @@ class GeminiTTSService:
             margin = await _off_loop(checker.margin, take, text)
             heard = await _off_loop(checker.listen, take, word, heard_stress) if word is not None else []
             heard += await _off_loop(checker.doubled, take, text)
-            heard += await _off_loop(checker.hushed, take, text)
+            if careful:
+                heard += await _off_loop(checker.hushed, take, text)
             return _Verdict(take, margin, checker.passes(margin), heard)
 
         verdict = best = await judge(audio)

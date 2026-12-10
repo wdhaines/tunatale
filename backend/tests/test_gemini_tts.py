@@ -1950,8 +1950,26 @@ async def test_a_take_that_says_a_word_twice_is_drawn_again_and_the_log_names_th
     assert "failed doubled (said 'akong' twice, -39.9); drawing take 2" in caplog.text
 
 
+# tunatale-82iq: the owner ruled sh for siya fine at natural speed (2026-12-10),
+# so only careful speech is held to s: an Enunciated line, a word said on its
+# own (a card's, a build-up's one-word step), and a build-up step told its
+# reading. Each entry is (label, text, synthesize kwargs).
+_CAREFUL_TAKES = [
+    ("enunciated line", _LINE, {"phonemes": _LINE_IPAS, "enunciation": _LINE_WORDS}),
+    ("one word", "siya", {}),
+    ("card word told its stress", "siya", {"stress_spelling": "si-YA"}),
+    ("build-up step told its reading", "sa Jimenez", {"phonemes": {"sa": "sa", "jimenez": "himɛnɛs"}}),
+]
+_NATURAL_TAKES = [
+    ("natural-speed line told its reading", _LINE, {"phonemes": _LINE_IPAS, "line": True}),
+    ("natural-speed line with a gap in its reading", _LINE, {"phonemes": {"buntag": "buntaɡ"}, "line": True}),
+    ("plain line", "Dia siya diri.", {}),
+]
+
+
+@pytest.mark.parametrize(("kind", "text", "kwargs"), _CAREFUL_TAKES, ids=[t[0] for t in _CAREFUL_TAKES])
 @respx.mock
-async def test_a_take_that_says_siya_as_shiya_is_drawn_again(tmp_path, caplog):
+async def test_careful_speech_that_says_siya_as_shiya_is_drawn_again(tmp_path, caplog, kind, text, kwargs):
     """tunatale-h0q3.100: the owner's day-6 marks, siya said "shiya" on a line every other check passed."""
     shiya = gemini_tts.Check("hushed", False, -1.2, "said 'siya' with sh (4200 Hz)")
     siya = gemini_tts.Check("hushed", True, 0.9, "said 'siya' with s (6300 Hz)")
@@ -1960,12 +1978,32 @@ async def test_a_take_that_says_siya_as_shiya_is_drawn_again(tmp_path, caplog):
 
     with caplog.at_level(logging.WARNING):
         await _svc(cache_dir=tmp_path / "c", take_checker=lambda locale: checker).synthesize(
-            "Dia siya diri.", VOICE, tmp_path / "o.mp3"
+            text, VOICE, tmp_path / "o.mp3", **kwargs
         )
 
     assert route.call_count == 2
     assert (tmp_path / "o.mp3").read_bytes() == b"siya"
     assert "failed hushed (said 'siya' with sh (4200 Hz), -1.2); drawing take 2" in caplog.text
+
+
+@pytest.mark.parametrize(("kind", "text", "kwargs"), _NATURAL_TAKES, ids=[t[0] for t in _NATURAL_TAKES])
+@respx.mock
+async def test_a_natural_speed_line_that_says_siya_as_shiya_is_kept(tmp_path, caplog, kind, text, kwargs):
+    """tunatale-82iq: seven Wolff 1-2 lines re-rolled to the limit and gave up on
+    sh, a sound the owner hears as fine at natural speed. The take is kept, and
+    the check is not asked: its verdict could only cost a re-draw."""
+    shiya = gemini_tts.Check("hushed", False, -1.2, "said 'siya' with sh (4200 Hz)")
+    route = respx.post(SYNTHESIS_URL).mock(side_effect=_takes(b"shiya", b"siya"))
+    checker = _Checker({b"shiya": 30.0, b"siya": 30.0}, hushed={b"shiya": [shiya]})
+
+    with caplog.at_level(logging.WARNING):
+        await _svc(cache_dir=tmp_path / "c", take_checker=lambda locale: checker).synthesize(
+            text, VOICE, tmp_path / "o.mp3", **kwargs
+        )
+
+    assert route.call_count == 1
+    assert (tmp_path / "o.mp3").read_bytes() == b"shiya"
+    assert "hushed" not in caplog.text
 
 
 @respx.mock
