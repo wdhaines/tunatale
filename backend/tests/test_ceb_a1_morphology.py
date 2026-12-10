@@ -237,7 +237,8 @@ class TestInflectionClozeEndpoint:
         assert resp.status_code == 200
         cloze = db.get_collocation_by_guid(compute_guid("milakaw", "ceb", "morph:verb-mi"))
         assert cloze.syntactic_unit.card_type == "cloze"
-        assert cloze.syntactic_unit.grammar == "lakaw — mi- / ni-: did (completed)"
+        # The hint is the word's verb parts, where Wolff reads it (tunatale-h0q3.35)
+        assert cloze.syntactic_unit.grammar == "mi- did + lakáw walk"
         # A prefix form shares no leading letters with its root, so the whole
         # word is the blank; the hint carries the grammar.
         assert cloze.syntactic_unit.source_sentence == "{{c1::Milakaw}} siya sa eskwelahan."

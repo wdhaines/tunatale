@@ -103,7 +103,7 @@ from app.srs.feedback import rating_from_input
 from app.srs.focus_card import FocusCard, focus
 from app.srs.fsrs import Rating, build_revlog_row, schedule
 from app.srs.function_words import (
-    format_morphology_hint,
+    inflection_cloze_grammar,
     is_clozes_only_verb,
     is_function_word_for,
     make_cloze_text,
@@ -3230,7 +3230,7 @@ async def create_inflection_cloze(body: InflectionClozeRequest, request: Request
     # 4. Build + create (mirrors /listen morphology-cloze block)
     disambig = f"morph:{body.feature.replace(':', '-')}"
     cloze_sent = make_morphology_cloze_text(body.surface, body.lemma, body.sentence)
-    grammar_hint = format_morphology_hint(body.lemma, body.feature, language_code)
+    grammar_hint = inflection_cloze_grammar(body.surface, body.lemma, body.feature, language_code, word_translation)
     unit = SyntacticUnit(
         text=body.surface,
         translation=word_translation,

@@ -358,6 +358,9 @@ class LanguageConfig:
     # the word and the English it came with, or None when the dictionary does not read
     # it as one verb (tunatale-h0q3.26). ``None`` (the default): the language has none.
     parts_fn: Callable[[str, str], str | None] | None = None
+    # The same line for an inflection cloze, from the word, its lemma and its English: the
+    # lemma picks the root (tunatale-h0q3.35). ``None`` (the default): the language has none.
+    cloze_parts_fn: Callable[[str, str, str], str | None] | None = None
     # Function giving the stressed syllable (0-based) of a card's word from the word and
     # its English, or None: for a word whose reading marks no stress because the
     # dictionary lists it under two, the card's sense picks one (tunatale-p5ua).
@@ -925,6 +928,12 @@ def parts_line(code: str, word: str, english: str = "") -> str | None:
     """*word* glossed by its parts in *code*'s dictionary, or None (no dictionary, or not one verb)."""
     fn = _facet(code, "parts_fn", None)
     return fn(word, english) if fn is not None else None
+
+
+def cloze_parts_line(code: str, word: str, lemma: str, english: str = "") -> str | None:
+    """An inflection cloze's *word* glossed by its parts, the root picked by *lemma*, or None."""
+    fn = _facet(code, "cloze_parts_fn", None)
+    return fn(word, lemma, english) if fn is not None else None
 
 
 class ChartLink(NamedTuple):

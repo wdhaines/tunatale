@@ -929,3 +929,59 @@ class TestInflectionClozes:
         with api_app_state._get_conn() as conn:
             dirty = conn.execute("SELECT dirty_fields FROM collocations WHERE guid = ?", (guid,)).fetchone()[0]
         assert (dirty or "").split(",").count("sentence_translation") <= 1
+
+
+class TestCebuanoInflectionClozeParts:
+    """tunatale-h0q3.35: a Cebuano cloze's grey hint is its verb parts, the root by its lemma."""
+
+    @pytest.fixture(autouse=True)
+    def _mock_audio(self, monkeypatch: pytest.MonkeyPatch):
+        import app.api.srs as srs_mod
+
+        monkeypatch.setattr(srs_mod, "synthesize_cloze_audios", AsyncMock())
+
+    @staticmethod
+    def _seed_base_learned(db, word: str) -> None:
+        unit = SyntacticUnit(text=word, translation=word, word_count=1, difficulty=1, source="test")
+        db.add_collocation(unit, language_code="ceb")
+        item = db.get_collocation(word)
+        db.update_direction(
+            item.guid,
+            Direction.PRODUCTION,
+            DirectionState(
+                direction=Direction.PRODUCTION,
+                due_at=datetime.combine(date.today(), time(4, 0), tzinfo=UTC),
+                stability=5.0,
+                difficulty=4.0,
+                reps=5,
+                state=SRSState.REVIEW,
+            ),
+        )
+
+    async def _mint(self, surface: str, lemma: str, feature: str, translation: str) -> str:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            resp = await client.post(
+                "/api/srs/inflection-clozes",
+                json={
+                    "surface": surface,
+                    "lemma": lemma,
+                    "feature": feature,
+                    "sentence": f"{surface} ko.",
+                    "translation": translation,
+                    "language_code": "ceb",
+                },
+            )
+        assert resp.status_code == 200
+        return resp.json()["item"]["grammar"]
+
+    async def test_went_gets_its_parts_by_the_lemma(self, api_app_state):
+        self._seed_base_learned(api_app_state, "adto")
+        grammar = await self._mint("miadto", "adto", "verb:mi", "went")
+        assert grammar == "mi- did + ádto there (far away, future) · go, bring to a place"
+        guid = compute_guid("miadto", "ceb", "morph:verb-mi")
+        assert api_app_state.get_collocation_by_guid(guid).syntactic_unit.grammar == grammar
+
+    async def test_a_word_with_no_parts_keeps_the_hint(self, api_app_state):
+        self._seed_base_learned(api_app_state, "puyo")
+        grammar = await self._mint("nagpuyo", "puyo", "verb:nag", "lived")
+        assert grammar.startswith("puyo — nag-")

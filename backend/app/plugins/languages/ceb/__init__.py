@@ -55,6 +55,14 @@ def _wolff_parts(word: str, english: str) -> str | None:
     return load_lexicon().parts_line(word, english)
 
 
+@lru_cache(maxsize=4_096)
+def _wolff_cloze_parts(word: str, lemma: str, english: str) -> str | None:
+    """An inflection cloze's *word* by its parts, the root picked by *lemma* (tunatale-h0q3.35)."""
+    from app.plugins.languages.ceb.wolff_cards import load_lexicon
+
+    return load_lexicon().lemma_parts_line(word, lemma, english)
+
+
 @lru_cache(maxsize=20_000)
 def _chart_link(word: str, english: str) -> tuple[str, tuple[str, ...], str] | None:
     """*word*'s place in the verb chart (tunatale-h0q3.47), or None. Cached like the parts line."""
@@ -216,6 +224,8 @@ register(
         dictionary_gloss_fn=_wolff_gloss,
         # A lesson word glossed by its parts, for the reader's popup (tunatale-h0q3.26).
         parts_fn=_wolff_parts,
+        # ...and on an inflection cloze's back, in place of the grammar hint (tunatale-h0q3.35).
+        cloze_parts_fn=_wolff_cloze_parts,
         # The reader's and the card's links into the verb chart (tunatale-h0q3.47).
         chart_link_fn=_chart_link,
         chart_card_html_fn=_chart_card_html,

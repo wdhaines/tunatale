@@ -149,4 +149,6 @@ def test_public_method_count_pinned() -> None:
     #  has_counting_review_today and latest_listen_at retired with Mark as Listened
     # +list_card_data_spoken (the Grade plan's line spellings — sdhu)
     # +last_listen_at (Grade's "Studied N times, last on <date>" line — h0q3.72)
-    assert count == 171
+    # +set_grammar (an inflection cloze's hint becomes its verb parts, flagged for the
+    #  push — h0q3.35)
+    assert count == 172

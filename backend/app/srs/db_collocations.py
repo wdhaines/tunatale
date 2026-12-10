@@ -640,6 +640,18 @@ class DbCollocationsMixin:
             )
             self._commit(conn)
 
+    def set_grammar(self, row_id: int, grammar: str) -> None:
+        """Replace a row's grammar hint, flagged so ``sync_push`` rebuilds the cloze's Back
+        Extra (tunatale-h0q3.35). Dirty flags are merged, never replaced."""
+        with self._get_conn() as conn:
+            cur = conn.execute("SELECT dirty_fields FROM collocations WHERE id = ?", (row_id,)).fetchone()
+            existing = {f for f in (cur["dirty_fields"] or "").split(",") if f}
+            conn.execute(
+                "UPDATE collocations SET grammar = ?, dirty_fields = ?, updated_at = datetime('now') WHERE id = ?",
+                (grammar, ",".join(sorted(existing | {"grammar"})), row_id),
+            )
+            self._commit(conn)
+
     def delete_collocation(self, row_id: int) -> None:
         with self._get_conn() as conn:
             row = conn.execute("SELECT text FROM collocations WHERE id = ?", (row_id,)).fetchone()
