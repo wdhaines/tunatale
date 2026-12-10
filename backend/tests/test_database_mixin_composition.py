@@ -152,4 +152,5 @@ def test_public_method_count_pinned() -> None:
     # +set_grammar (an inflection cloze's hint becomes its verb parts, flagged for the
     #  push — h0q3.35)
     # +record_study (a study counts once per lesson per learner day — u3th)
-    assert count == 173
+    # +studied_today (the Grade page says whether today's study is already counted — zkgh)
+    assert count == 174

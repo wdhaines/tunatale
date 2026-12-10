@@ -208,6 +208,7 @@ export function makeGradePlanCard(overrides: Partial<GradePlanCard> = {}): Grade
 export function makeGradePlan(overrides: Partial<GradePlan> = {}): GradePlan {
   return {
     studied: false,
+    studied_today: false,
     listen_count: 0,
     last_studied_at: null,
     range_days: 3,

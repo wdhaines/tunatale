@@ -1513,13 +1513,14 @@ def _create_ranked_words(
 
 def _record_study_pass(
     db, store, lesson, content_id: str, *, skip: frozenset[str] = frozenset()
-) -> tuple[list, list, tuple[int, DrillCard] | None]:
+) -> tuple[list, list, tuple[int, DrillCard] | None, bool]:
     """Mark *lesson* studied: mint its own card list and its pattern's affix drill card, then record the day's study.
 
     Returns the minted course rows, every row of the card list (whose takes the
     listen attaches: a card minted before the lesson was rendered, or whose take
-    a correction dropped, gets its sound at the next listen; tunatale-adxy), and
-    the affix drill card, if one was minted.
+    a correction dropped, gets its sound at the next listen; tunatale-adxy),
+    the affix drill card, if one was minted, and whether the study counted (a
+    second Save the same learner day counts none; tunatale-u3th, zkgh).
     The list mints all of it, NEW, outside the listen budget: the deck's
     new-card limit paces it, and the Anki writer's course region keeps the
     list's order (tunatale-h0q3.43). The affix drill card (tunatale-5i1p.6) is
@@ -1532,8 +1533,8 @@ def _record_study_pass(
     course = mint_lesson_cards(db, lesson.language_code, story, skip=skip)
     voiced = lesson_card_rows(db, story)
     affix = mint_affix_drill_card(db, store, lesson)
-    db.record_study(content_id)
-    return course, voiced, affix
+    counted = db.record_study(content_id)
+    return course, voiced, affix, counted
 
 
 def _schedule_listen_media(

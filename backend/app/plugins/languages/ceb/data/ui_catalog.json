@@ -16901,6 +16901,177 @@
    ],
    "drafted": "opus-2026-12-07"
   },
+  "gradePage.studiedToday": {
+   "text": {
+    "one": "Gitun-an og {count} ka higayon, katapusan sa {date}. Naihap na ang pagtuon karong adlawa; ang pagtipig pag-usab dili na maihap.",
+    "other": "Gitun-an og {count} ka higayon, katapusan sa {date}. Naihap na ang pagtuon karong adlawa; ang pagtipig pag-usab dili na maihap."
+   },
+   "words": [
+    {
+     "form": "Gitun-an",
+     "lemma": "tuon",
+     "source": "wolff",
+     "entry": "tuun_1",
+     "label": "tuun",
+     "sense": "2",
+     "gloss": "study",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'study'"
+    },
+    {
+     "form": "og",
+     "lemma": "og",
+     "source": "wolff",
+     "entry": "ug",
+     "label": "ug",
+     "sense": "1",
+     "gloss": "preceding non-specific goals",
+     "form_note": "og is the modern spelling of Wolff's ug",
+     "gates": false
+    },
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun",
+     "gates": false
+    },
+    {
+     "form": "higayon",
+     "lemma": "higayon",
+     "source": "wolff",
+     "entry": "gayun",
+     "label": "hi-",
+     "sense": null,
+     "gloss": "have the chance, time to do s.t.",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'time, occasion'"
+    },
+    {
+     "form": "katapusan",
+     "lemma": "tapos",
+     "source": "wolff",
+     "entry": "tápus_1",
+     "label": "tápus",
+     "sense": "1",
+     "gloss": "put an end to, finish",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'end, last'"
+    },
+    {
+     "form": "sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations",
+     "gates": false
+    },
+    {
+     "form": "Naihap",
+     "lemma": "ihap",
+     "source": "wolff",
+     "entry": "ihap",
+     "label": "ihap",
+     "sense": null,
+     "gloss": "count",
+     "form_note": "Opus-drafted wording (tunatale-zkgh, 2026-12-10); na- potential realis of Wolff's ihap: has been counted"
+    },
+    {
+     "form": "na",
+     "lemma": "na",
+     "source": "wolff",
+     "entry": "na_1",
+     "label": "na",
+     "sense": "1",
+     "gloss": "now [so-and-so] is the case by now",
+     "form_note": "Opus-drafted wording (tunatale-zkgh, 2026-12-10); already",
+     "gates": false
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "pagtuon",
+     "lemma": "tuon",
+     "source": "wolff",
+     "entry": "tuun_1",
+     "label": "tuun",
+     "sense": "2",
+     "gloss": "study",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'study'"
+    },
+    {
+     "form": "karong",
+     "lemma": "karon",
+     "source": "wolff",
+     "entry": "karun",
+     "label": "karun",
+     "sense": "1",
+     "gloss": "this time now",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'now'"
+    },
+    {
+     "form": "adlawa",
+     "lemma": "adlaw",
+     "source": "wolff",
+     "entry": "adlaw",
+     "label": "adlaw",
+     "sense": "2",
+     "gloss": "day",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'day'"
+    },
+    {
+     "form": "pagtipig",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
+    },
+    {
+     "form": "pag-usab",
+     "lemma": "usab",
+     "source": "wolff",
+     "entry": "usab",
+     "label": "usab",
+     "sense": "1b1",
+     "gloss": "again",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
+    },
+    {
+     "form": "dili",
+     "lemma": "dili",
+     "source": "wolff",
+     "entry": "dílì",
+     "label": "dílì",
+     "sense": "1",
+     "gloss": "no, not",
+     "form_note": "Opus-drafted wording (tunatale-zkgh, 2026-12-10); dili is the modern spelling of Wolff's dílì"
+    },
+    {
+     "form": "maihap",
+     "lemma": "ihap",
+     "source": "wolff",
+     "entry": "ihap",
+     "label": "ihap",
+     "sense": null,
+     "gloss": "count",
+     "form_note": "Opus-drafted wording (tunatale-zkgh, 2026-12-10); ma- potential of Wolff's ihap: can be counted"
+    }
+   ],
+   "drafted": "opus-2026-12-10"
+  },
   "gradePage.save": {
    "text": "Tipigi · {grades} · {cards}",
    "words": [

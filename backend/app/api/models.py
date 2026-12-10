@@ -2177,6 +2177,8 @@ class GradePlanResponse(BaseModel):
     """Response of GET /api/srs/content/{id}/grade-plan."""
 
     studied: bool
+    # Whether today's study is already counted: a Save today records no more (tunatale-u3th, zkgh).
+    studied_today: bool
     listen_count: int
     # The newest study pass's ISO stamp, or None before the first Save.
     last_studied_at: str | None
@@ -2253,6 +2255,8 @@ class GradeResponse(BaseModel):
     applied: int
     created: int
     listen_count: int
+    # Whether this Save counted a study: a second one the same learner day does not (tunatale-zkgh).
+    study_counted: bool
     # A blank turned on that could not be made; the page names each one.
     not_made: list[NotMadeBlank] = []
 

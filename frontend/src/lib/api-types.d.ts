@@ -3209,6 +3209,8 @@ export interface components {
       range_days: number | null;
       /** Studied */
       studied: boolean;
+      /** Studied Today */
+      studied_today: boolean;
       suggestions: components["schemas"]["GradeSuggestions"];
       /** Waiting New */
       waiting_new: number;
@@ -3260,6 +3262,8 @@ export interface components {
       not_made: components["schemas"]["NotMadeBlank"][];
       /** Status */
       status: string;
+      /** Study Counted */
+      study_counted: boolean;
     };
     /** GradeSuggestions */
     GradeSuggestions: {

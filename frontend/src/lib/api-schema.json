@@ -1644,6 +1644,10 @@
             "title": "Studied",
             "type": "boolean"
           },
+          "studied_today": {
+            "title": "Studied Today",
+            "type": "boolean"
+          },
           "suggestions": {
             "$ref": "#/components/schemas/GradeSuggestions"
           },
@@ -1654,6 +1658,7 @@
         },
         "required": [
           "studied",
+          "studied_today",
           "listen_count",
           "last_studied_at",
           "range_days",
@@ -1731,13 +1736,18 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "study_counted": {
+            "title": "Study Counted",
+            "type": "boolean"
           }
         },
         "required": [
           "status",
           "applied",
           "created",
-          "listen_count"
+          "listen_count",
+          "study_counted"
         ],
         "title": "GradeResponse",
         "type": "object"

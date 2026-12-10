@@ -195,13 +195,17 @@
 	// Every Save is a study pass (owner, 2026-12-06, tunatale-h0q3.72), so one with nothing
 	// graded still counts the lesson studied, once a day (tunatale-u3th).
 	const canSave = $derived(plan !== null && !saving);
+	// Today's study already counted: a Save today records no more (tunatale-u3th), so the line
+	// stops promising one (review 12-10 F1, tunatale-zkgh). The day is the backend's learner day.
+	const studiedKey = $derived(plan?.studied_today ? 'gradePage.studiedToday' : 'gradePage.studiedAgain');
+	// Each sentence's date is in that sentence's own language (G6 names the key it formats for).
+	const dateShape = { month: 'short', day: 'numeric' } as const;
 	const lastStudied = $derived(
-		plan?.last_studied_at
-			? new Date(plan.last_studied_at).toLocaleDateString(messageLocale('gradePage.studiedAgain'), {
-					month: 'short',
-					day: 'numeric'
-				})
-			: ''
+		!plan?.last_studied_at
+			? ''
+			: plan.studied_today
+				? new Date(plan.last_studied_at).toLocaleDateString(messageLocale('gradePage.studiedToday'), dateShape)
+				: new Date(plan.last_studied_at).toLocaleDateString(messageLocale('gradePage.studiedAgain'), dateShape)
 	);
 
 	function savedText(r: GradeResponse, turnedOff: number): string {
@@ -210,8 +214,8 @@
 		if (r.created > 0) parts.push(t('gradePage.newCards', { count: r.created }));
 		// A turned-off word went on the ignore list: say so, or it vanishes silently.
 		if (turnedOff > 0) parts.push(t('gradePage.savedTurnedOff', { count: turnedOff }));
-		parts.push(t('gradePage.savedStudied'));
-		return `${t('gradePage.saved')}: ${parts.join(' · ')}`;
+		if (r.study_counted) parts.push(t('gradePage.savedStudied'));
+		return parts.length > 0 ? `${t('gradePage.saved')}: ${parts.join(' · ')}` : t('gradePage.saved');
 	}
 
 	async function saveAll() {
@@ -484,7 +488,7 @@
 			<p class="hint">{t('gradePage.firstSaveStudies')}</p>
 		{/if}
 		{#if plan?.studied}
-			<p class="hint">{t('gradePage.studiedAgain', { count: plan.listen_count, date: lastStudied })}</p>
+			<p class="hint">{t(studiedKey, { count: plan.listen_count, date: lastStudied })}</p>
 		{/if}
 		<button class="save" disabled={!canSave} onclick={saveAll}>{saving ? t('gradePage.saving') : saveLabel}</button>
 	</footer>

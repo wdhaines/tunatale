@@ -736,6 +736,16 @@ describe("playbackController", () => {
           ctrl.repeatCue();
           expect(audioEl.currentTime).toBeCloseTo(51.928, 3);
         });
+
+        it("engaged in the last turn's pause, the loop runs on through its answer", () => {
+          // Review 2026-12-10 F4: red when roleRepeatSpan ends the last turn at cue.end_ms
+          // instead of the section's last cue end, the mutation every other case survives.
+          const ctrl = at(createController({ audio: roleAudio }), 115);
+          ctrl.toggleRepeatLatch();
+          expect(audioEl.currentTime).toBeCloseTo(109.984, 3);
+          at(ctrl, 122); // inside the last answer: still the same turn
+          expect(audioEl.currentTime).toBeCloseTo(122, 3);
+        });
       });
     });
 

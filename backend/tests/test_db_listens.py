@@ -151,6 +151,22 @@ class TestRecordStudy:
         assert db.record_study("lesson-1", at=_utc(10, 9)) is False
         assert db.count_listens("lesson-1") == 1
 
+    def test_studied_today_follows_the_learner_day(self, db):
+        """tunatale-zkgh: the Grade page says whether today's study is already counted."""
+        assert db.studied_today("lesson-1", at=_utc(10, 8)) is False
+        db.record_study("lesson-1", at=_utc(10, 1, 59))  # 03:59 local: 9 December
+        assert db.studied_today("lesson-1", at=_utc(10, 1, 59)) is True
+        assert db.studied_today("lesson-1", at=_utc(10, 2, 1)) is False  # 04:01 local: 10 December
+        db.record_study("lesson-1", at=_utc(10, 8))
+        assert db.studied_today("lesson-1", at=_utc(10, 21)) is True  # 23:00 local
+        assert db.studied_today("lesson-1", at=_utc(11, 0, 30)) is True  # 02:30 local, still 10 December
+        assert db.studied_today("lesson-2", at=_utc(10, 21)) is False
+
+    def test_studied_today_defaults_to_now(self, db):
+        assert db.studied_today("lesson-1") is False
+        db.record_study("lesson-1")
+        assert db.studied_today("lesson-1") is True
+
     def test_defaults_to_now(self, db):
         assert db.record_study("lesson-1") is True
         assert db.record_study("lesson-1") is False

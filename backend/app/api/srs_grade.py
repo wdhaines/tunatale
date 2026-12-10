@@ -235,6 +235,7 @@ async def get_grade_plan(
     drills = _drill_offers(db, lesson, plan)
     return {
         "studied": db.has_listen(content_id),
+        "studied_today": db.studied_today(content_id),
         "listen_count": db.count_listens(content_id),
         "last_studied_at": db.last_listen_at(content_id),
         "range_days": range_days,
@@ -527,7 +528,7 @@ async def grade_lesson(
     # Every Save is a study pass (owner, 2026-12-06, tunatale-h0q3.72): the
     # first marks the lesson studied, one on a later day counts it again; more
     # Saves the same day count no more (owner, 2026-12-10, tunatale-u3th).
-    course, voiced, affix = _record_study_pass(db, request.state.content_store, lesson, content_id, skip=left)
+    course, voiced, affix, counted = _record_study_pass(db, request.state.content_store, lesson, content_id, skip=left)
     made.vocab += [(cid, card.unit, card.unit.lemma) for cid, card in course if card.unit.card_type == "vocab"]
     mined, mined_voiced = _apply_sentence_rows(db, lesson, content_id, edits, glosses)
     if mined.made:
@@ -559,6 +560,7 @@ async def grade_lesson(
         "applied": applied,
         "created": made.created + len(contrast) + len(course) + (affix is not None) + len(mined.made),
         "listen_count": db.count_listens(content_id),
+        "study_counted": counted,
         "not_made": mined.not_made,
     }
 
