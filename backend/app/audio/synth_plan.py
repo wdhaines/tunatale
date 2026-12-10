@@ -146,7 +146,7 @@ def word_readings(text: str, planner: object | None, said: Mapping[str, str] | N
 
     def read(word: str) -> str | None:
         form = said.get(_said_key(word)) if plan_said is not None and said else None
-        reading = plan_said(form) if plan_said is not None and form is not None else None
+        reading = plan_said(form, word) if plan_said is not None and form is not None else None
         return reading if reading is not None else plan_word(word)
 
     planned = [(word, read(word)) for word in words]
