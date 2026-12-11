@@ -16345,6 +16345,155 @@
    ],
    "drafted": "opus-2026-12-07"
   },
+  "gradePage.held": {
+   "text": {
+    "one": "{count} pa ang maghulat og laing adlaw; usa ka linya sa ibabaw ang nagpakita sa tubag sa matag usa.",
+    "other": "{count} pa ang maghulat og laing adlaw; usa ka linya sa ibabaw ang nagpakita sa tubag sa matag usa."
+   },
+   "words": [
+    {
+     "form": "pa",
+     "lemma": "pa",
+     "source": "wolff",
+     "entry": "pa_1",
+     "label": "pa",
+     "sense": "1b2",
+     "gloss": "before",
+     "form_note": "pa 1b: after dílì or walà; 1b2 'before'",
+     "gates": false
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "maghulat",
+     "lemma": "hulat",
+     "source": "wolff",
+     "entry": "hulat",
+     "label": "hulat",
+     "sense": "1",
+     "gloss": "wait",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'wait'; mag- future/volitional, Wolff's class [A]"
+    },
+    {
+     "form": "og",
+     "lemma": "og",
+     "source": "wolff",
+     "entry": "ug",
+     "label": "ug",
+     "sense": "1",
+     "gloss": "preceding non-specific goals",
+     "form_note": "og is the modern spelling of Wolff's ug",
+     "gates": false
+    },
+    {
+     "form": "laing",
+     "lemma": "lain",
+     "source": "wolff",
+     "entry": "láin",
+     "label": "láin",
+     "sense": "1",
+     "gloss": "different, another",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'different'"
+    },
+    {
+     "form": "adlaw",
+     "lemma": "adlaw",
+     "source": "wolff",
+     "entry": "adlaw",
+     "label": "adlaw",
+     "sense": "2",
+     "gloss": "day"
+    },
+    {
+     "form": "usa",
+     "lemma": "usa",
+     "source": "wolff",
+     "entry": "usa_1",
+     "label": "usa",
+     "sense": null,
+     "gloss": "one",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'one'"
+    },
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun",
+     "gates": false
+    },
+    {
+     "form": "linya",
+     "lemma": "linya",
+     "source": "wolff",
+     "entry": "linya",
+     "label": "linya",
+     "sense": "1",
+     "gloss": "lines drawn or formed by things in a row or column",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'lines drawn row'"
+    },
+    {
+     "form": "sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations",
+     "gates": false
+    },
+    {
+     "form": "ibabaw",
+     "lemma": "ibabaw",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 27,
+      "headword": "above",
+      "quote": "ibabaw"
+     }
+    },
+    {
+     "form": "nagpakita",
+     "lemma": "pakita",
+     "source": "wolff",
+     "entry": "kítà",
+     "label": "pa-",
+     "sense": null,
+     "gloss": "show, let one see",
+     "form_note": "nag- realis of the pa- verb (Wolff's class [A; b5c] includes A, the active)"
+    },
+    {
+     "form": "tubag",
+     "lemma": "tubag",
+     "source": "wolff",
+     "entry": "tubag",
+     "label": "tubag",
+     "sense": "1",
+     "gloss": "answer"
+    },
+    {
+     "form": "matag",
+     "lemma": "matag",
+     "source": "wolff",
+     "entry": "matag",
+     "label": "matag",
+     "sense": null,
+     "gloss": "every",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'every'"
+    }
+   ],
+   "drafted": "opus-2026-12-11"
+  },
   "gradePage.showHidden": {
    "text": "Ipakita ang tinagong pulong",
    "words": [

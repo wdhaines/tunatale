@@ -50,15 +50,16 @@ def _serve_order(day: list[UiCard]) -> list[UiCard]:
 
 
 class TestUiCardsData:
-    def test_the_plan_is_132_new_notes_and_8_moves(self):
+    def test_the_plan_is_133_new_notes_and_8_moves(self):
         """27 new notes on 12-05, pass 4's six, pass 5's 62, pass 6's three, pass 7's 26 and pass 8's nine (tunatale-xqqz.8/.10, owner 12-07).
 
         Review 12-07 (tunatale-hc0x): pass 7's dautan became a move of the base list's daotan (R1), and
         galamiton 'device' got the row the owner's "add all 9" gives a cardless gate (R5). The review of
         PR #527 found pass 5's limpiyo the same case as dautan: a move of the base list's limpyo (N1).
+        gradePage.held (tunatale-oj7x, 2026-12-11) adds hulat 'wait', the one word it gates on with no card.
         """
         cards = _cards()
-        assert sum(c.planned == "new" for c in cards) == 132
+        assert sum(c.planned == "new" for c in cards) == 133
         assert sorted(c.text for c in cards if c.planned == "queued") == [
             "daotan",
             "limpyo",

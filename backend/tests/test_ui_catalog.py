@@ -240,12 +240,14 @@ class TestCitations:
         The eight described speakers (tunatale-h0q3.101, owner 2026-12-10): 468 keys, 1584 words, four of
         them drafted (Wolff prints no speaker labels; his dialogues say Drayber, Doktor and Mister).
         gradePage.studiedToday (tunatale-zkgh, 2026-12-10), drafted: 469 keys, 1600 words.
+        gradePage.held (tunatale-oj7x, 2026-12-11), drafted: 470 keys, 1614 words; one text for both
+        plural forms, since CLDR Cebuano puts 3 in "one".
         """
         cat = _load("ceb")
         assert cat["locale"] == "ceb"
-        assert len(cat["messages"]) == 469
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1600
-        assert sum(bool(e.get("drafted")) for e in cat["messages"].values()) == 364
+        assert len(cat["messages"]) == 470
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1614
+        assert sum(bool(e.get("drafted")) for e in cat["messages"].values()) == 365
 
     def test_the_described_speakers_say_what_wolffs_dialogues_say(self):
         """h0q3.101: the titles are Wolff's own (Drayber, Doktor, Mister); the person's name never gates,

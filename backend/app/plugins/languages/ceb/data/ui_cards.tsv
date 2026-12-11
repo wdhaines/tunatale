@@ -24,6 +24,8 @@
 # its day (adds come first); galamiton 'device' gets the row its gate lacked (R5), placed as pass 7.
 # Review of PR #527 (N1): pass 5's limpiyo is the base list's limpyo (a verb there), so the same; days 28
 # and 29 reordered to keep their serve order mixed.
+# gradePage.held (tunatale-oj7x, 2026-12-11): hulat 'wait', the one word its label gates on with no card
+# (not in base625 or above); appended, filling the short last day.
 text	disambig_key	english	category	planned
 usab		again	adv	new
 human	finished, done	finished, done	adj	new
@@ -165,3 +167,4 @@ hinungdanon		important	adj	new
 galamiton		device, equipment	noun	new
 suspender		suspend	verb	new
 riport		report	noun	new
+hulat		wait	verb	new
