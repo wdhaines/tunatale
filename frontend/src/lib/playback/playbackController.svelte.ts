@@ -203,11 +203,13 @@ function buildRefGroups(cues: Cue[]): number[][] {
 // the other speaker. A stop is one line with whatever cues it: a scene note; a
 // name cue with the line or English prompt after it; a prompt (a scene label,
 // the other speaker's line, or the English) with the learner's answer after
-// it; a your-turn cue with the answer; and each later line of a multi-line
-// turn from the start of its PAUSE (the previous line's end), so a step never
-// skips the learner's chance to speak. Times are seconds.
+// it; a your-turn cue with the answer; the narrator's "Next" with the later
+// line of a turn it cues (tunatale-h0q3.96); and, on tracks rendered before
+// that, each later line of a multi-line turn from the start of its PAUSE (the
+// previous line's end), so a step never skips the learner's chance to speak.
+// Times are seconds.
 const LEARNER_LINE = new Set(["answer", "answer_next"]);
-const CUES_ANSWER = new Set(["your_turn", "prompt"]);
+const CUES_ANSWER = new Set(["your_turn", "prompt", "next"]);
 const CUED_BY_NAME = new Set(["context", "prompt"]);
 function roleLineStops(cues: Cue[], sectionIndex: number | null): number[] {
   const section = cues.filter(

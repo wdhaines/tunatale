@@ -97,6 +97,13 @@ TAKE_ROLE_CONTEXT = "context"
 # it is the signal to speak, so the think pause follows it.
 TAKE_ROLE_NAME = "name"
 TAKE_ROLE_YOUR_TURN = "your_turn"
+# The narrator's "Next" before each later line of the learner's multi-line turn
+# (owner 2026-12-08/09, tunatale-h0q3.96). It is the cue for that line, so the
+# think pause follows it, and it stays in the turn's cue item. Since it exists a
+# builder makes no ANSWER_NEXT; that role and its pause remain for lessons
+# stored before it.
+TAKE_ROLE_NEXT = "next"
+TAKE_ROLE_NEXT_TEXT = "Next"
 
 
 @dataclass

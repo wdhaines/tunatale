@@ -626,6 +626,24 @@ describe("playbackController", () => {
         );
       });
 
+      // tunatale-h0q3.96: tracks rendered since the narrator says "Next" before
+      // each later line of a turn. The "Next" cues that line, so the two are one
+      // stop, starting at the "Next".
+      it("Cebuano cues with the narrator's Next: each Next and its line are one stop", () => {
+        walk(
+          [
+            [487, 59828, 62012, "prompt", 9],
+            [488, 65812, 67612, "answer", 9],
+            [489, 68612, 69100, "next", 9],
+            [490, 72900, 79140, "answer", 9],
+            [491, 85380, 85868, "next", 9],
+            [492, 89668, 93172, "answer", 9],
+            [493, 96700, 99000, "context", 10],
+          ],
+          [59.828, 68.612, 85.38, 96.7],
+        );
+      });
+
       it("English cues, no names: each English prompt starts its line's stop", () => {
         walk(
           [
