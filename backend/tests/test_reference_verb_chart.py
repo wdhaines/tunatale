@@ -7,12 +7,16 @@ shape the frontend draws from, and that the API serves the file whole.
 """
 
 import json
+import re
+import unicodedata
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.languages import get_language, get_verb_chart_path
 from app.main import app
+from app.plugins.languages.ceb.affixes import strip_marks
+from app.plugins.languages.ceb.handbook_spelling import VOWEL_OVERRIDES
 from app.srs.database import SRSDatabase
 from app.storage.store import ContentStore
 
@@ -96,6 +100,28 @@ class TestChartData:
         sources = [ex["source"] for row in _rows(chart) for c in _cells(row) if c for ex in c["examples"]]
         assert {s: sources.count(s) for s in set(sources)} == SOURCE_COUNTS
         assert set(chart["sources"]) == set(SOURCE_COUNTS)
+
+    def test_wolff_examples_follow_the_converters_settled_vowels(self):
+        """A Wolff example was respelled when the chart was built (2026-11-09); a vowel the
+        converter has settled since must reach the chart too. ``síging`` stayed after
+        ``VOWEL_OVERRIDES`` made it ``sigeng`` (12-07), so the book's appendix printed one
+        spelling in the chart and the other beside it (found 2026-12-11). Word by word:
+        each source word that is an override key spells the override's vowels."""
+        word = re.compile(r"[^\W\d_](?:[^\W\d_]|[\u0300-\u036f]|-)*")  # gisugsū́g: macron + acute
+        checked = 0
+        for row in _rows(_chart()):
+            for cell in _cells(row):
+                for ex in cell["examples"] if cell else []:
+                    if ex["source"] != "W":
+                        continue
+                    src = word.findall(unicodedata.normalize("NFC", ex["source_spelling"]))
+                    hb = word.findall(unicodedata.normalize("NFC", ex["ceb"]))
+                    assert len(src) == len(hb), ex["ceb"]
+                    for w, h in zip(src, hb, strict=True):
+                        if strip_marks(w) in VOWEL_OVERRIDES:
+                            checked += 1
+                            assert strip_marks(h) == VOWEL_OVERRIDES[strip_marks(w)], (w, h, ex["ceb"])
+        assert checked == 1  # síging is the chart's one override word today; zero means the scan broke
 
     def test_the_course_examples_were_replaced_by_wolffs(self):
         rows = {row["id"]: row for row in _rows(_chart())}
