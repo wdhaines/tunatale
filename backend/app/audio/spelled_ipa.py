@@ -259,8 +259,10 @@ class SpelledPhonemePlanner:
         the same places, and only when the two count the same syllables: where
         they do not, no piece of the reading is the caption's, and ``None``
         sends the caller back to the modern reading. A piece of one syllable is
-        marked as every drilled piece is; a piece of several carries no stress,
-        because the stress belongs to the word.
+        marked as every drilled piece is. A piece of several keeps the word's
+        stress where the stressed syllable falls inside it, and carries none
+        otherwise: left unmarked, the voice put its own stress on the piece, and
+        the owner heard nagdalî's piece said DA-li (tunatale-p5ua, 2026-12-11).
         """
         reading = self.plan_said_word(said, source_word)
         pieces = [p.lower() for p in self._syllabify(_bare(source_word))]
@@ -274,5 +276,5 @@ class SpelledPhonemePlanner:
             return None
         if (start, stop) == (0, len(pieces)):
             return reading
-        part = [syllable.replace("ˈ", "") for syllable in syllables[start:stop]]
-        return "ˈ" + part[0] if len(part) == 1 else self._syllable_break.join(part)
+        part = syllables[start:stop]
+        return "ˈ" + part[0].replace("ˈ", "") if len(part) == 1 else self._syllable_break.join(part)
