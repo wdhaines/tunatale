@@ -35,6 +35,7 @@ from app.models.language import Language
 from app.models.lesson import (
     DRILL_PROMPT_ROLE,
     TAKE_ROLE_ANSWER_NEXT,
+    TAKE_ROLE_NEXT,
     TAKE_ROLE_YOUR_TURN,
     Lesson,
     Section,
@@ -50,7 +51,7 @@ logger = logging.getLogger(__name__)
 
 # The roles whose pause holds the length of the clip after them
 # (``NaturalPauseCalculator.get_phrase_pause``'s ``next_duration_s``).
-_PACED_BY_NEXT = frozenset({DRILL_PROMPT_ROLE, TAKE_ROLE_ANSWER_NEXT, TAKE_ROLE_YOUR_TURN})
+_PACED_BY_NEXT = frozenset({DRILL_PROMPT_ROLE, TAKE_ROLE_ANSWER_NEXT, TAKE_ROLE_NEXT, TAKE_ROLE_YOUR_TURN})
 
 
 def _report_nowhere(done: int, total: int) -> None:

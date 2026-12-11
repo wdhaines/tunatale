@@ -175,7 +175,8 @@ def _opens_take_role_item(role: str, before: str) -> bool:
     A name opens the item of the turn it announces, so the line after a name stays
     in it. The learner's own name (YOUR_TURN) stays in the item of the cue before
     it, so step-back replays the cue, unless nothing precedes it but narration (the
-    scene opens with the learner's turn). tunatale-h0q3.92.
+    scene opens with the learner's turn). tunatale-h0q3.92. The narrator's "Next"
+    inside a turn opens nothing, so the turn stays one item (tunatale-h0q3.96).
     """
     if role == TAKE_ROLE_NAME:
         return True

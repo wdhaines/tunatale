@@ -18,9 +18,10 @@ from app.models.breakdown import BreakdownChunk
 from app.models.lesson import (
     DRILL_PROMPT_ROLE,
     TAKE_ROLE_ANSWER,
-    TAKE_ROLE_ANSWER_NEXT,
     TAKE_ROLE_CONTEXT,
     TAKE_ROLE_NAME,
+    TAKE_ROLE_NEXT,
+    TAKE_ROLE_NEXT_TEXT,
     TAKE_ROLE_YOUR_TURN,
     Phrase,
     Section,
@@ -711,8 +712,8 @@ def build_take_role_sections(
     their tracks (owner, 12-06).
 
     Cebuano cues: the line before the learner's is the prompt; the learner's
-    line is an answer, or an answer_next when another of theirs follows; any
-    other line is context. A learner's line that opens a scene has no line
+    line is an answer, and when another of theirs follows, the narrator's
+    "Next" cues it (tunatale-h0q3.96); any other line is context. A learner's line that opens a scene has no line
     before it to answer, so its English is the prompt there, and only there,
     in every Cebuano-cue track (owner, 2026-12-08, tunatale-h0q3.94); the
     scene label stays narration. English cues: before each of the learner's lines its English is
@@ -782,10 +783,16 @@ def build_take_role_sections(
                         if english_cue:
                             role = TAKE_ROLE_ANSWER if mine else TAKE_ROLE_CONTEXT
                         elif mine:
-                            role = TAKE_ROLE_ANSWER_NEXT if next_mine else TAKE_ROLE_ANSWER
+                            role = TAKE_ROLE_ANSWER
                         else:
                             role = DRILL_PROMPT_ROLE if next_mine and not named else TAKE_ROLE_CONTEXT
                         phrases.append(replace(line, role=role))
+                        if mine and next_mine and not english_cue:
+                            phrases.append(
+                                Phrase(
+                                    text=TAKE_ROLE_NEXT_TEXT, voice_id=narrator, language_code="en", role=TAKE_ROLE_NEXT
+                                )
+                            )
                 sections.append(
                     Section(SectionType.TAKE_ROLE, phrases=phrases, role=learner, english_cue=english_cue, names=named)
                 )

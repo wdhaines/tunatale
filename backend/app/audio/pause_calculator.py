@@ -6,6 +6,7 @@ from app.models.lesson import (
     DRILL_PROMPT_ROLE,
     TAKE_ROLE_ANSWER,
     TAKE_ROLE_ANSWER_NEXT,
+    TAKE_ROLE_NEXT,
     TAKE_ROLE_YOUR_TURN,
     SectionType,
 )
@@ -59,8 +60,9 @@ class NaturalPauseCalculator:
 
         - Take a Role (tunatale-h0q3.12), by the line's role:
           a prompt (the line or English before the learner's), or on a names
-          track the learner's own name (tunatale-h0q3.92), 2 s plus the
-          learner's line after it; the learner's line, its own length, floor
+          track the learner's own name (tunatale-h0q3.92), or the narrator's
+          "Next" inside a turn (tunatale-h0q3.96), 2 s plus the learner's line
+          after it; the learner's line, its own length, floor
           1 s; the learner's line with another of theirs after it, that room
           plus 2 s plus the next line; anything else (context, narration,
           another character's name), base 500 ms.
@@ -83,7 +85,7 @@ class NaturalPauseCalculator:
 
         if section_type == SectionType.TAKE_ROLE:
             said = max(_DRILL_REPEAT_FLOOR_MS, int(audio_duration_s * 1000))
-            if role in (DRILL_PROMPT_ROLE, TAKE_ROLE_YOUR_TURN):
+            if role in (DRILL_PROMPT_ROLE, TAKE_ROLE_YOUR_TURN, TAKE_ROLE_NEXT):
                 return _DRILL_THINK_MS + int((next_duration_s or 0.0) * 1000)
             if role == TAKE_ROLE_ANSWER_NEXT:
                 return said + _DRILL_THINK_MS + int((next_duration_s or 0.0) * 1000)

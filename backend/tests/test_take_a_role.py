@@ -114,6 +114,10 @@ def _track(section: Section) -> list[str]:
     )
     out = []
     for p in rest:
+        if p.role == "next":
+            assert (p.text, p.voice_id, p.language_code) == ("Next", _NARRATOR, "en")
+            out.append("next")
+            continue
         name = _NAMES[p.text]
         suffix = _SUFFIX[p.role]
         out.append(f"{name}{suffix}" if name.startswith("label") else f"{name}{suffix.strip()}")
@@ -160,7 +164,8 @@ def test_d2_juans_cebuano_cues_are_chosen_by_character_not_voice():
         "E1p",
         "L1a",
         "L2p",
-        "L3an",
+        "L3a",
+        "next",
         "L4a",
         "L5c",
         "label B",
@@ -213,6 +218,28 @@ def test_d6_pedros_english_cues():
     assert _track(_section(_lesson(), "Pedro", english=True)) == ["label B", "L6c", "L7c", "E8p", "L8a"]
 
 
+def test_next_marks_every_later_line_of_a_turn_and_only_on_cebuano_cue_tracks():
+    """Owner 2026-12-08/09 (tunatale-h0q3.96): the narrator says 'Next' before each later
+    line of a learner's multi-line turn. English-cue tracks already prompt each line with
+    its English, so they get none; no track makes an answer_next any more."""
+    story = _story()
+    # Juan's turn in scene A grows to three lines: L3, L4 and a new one.
+    story["scenes"][0]["lines"].insert(
+        4, {"speaker": "male-1", "character": "Juan", "text": "Dali na.", "translation": "Come on."}
+    )
+    lesson = _lesson(story)
+    for names in (False, True):
+        roles = [p.role for p in _section(lesson, "Juan", english=False, names=names).phrases]
+        texts = [p.text for p in _section(lesson, "Juan", english=False, names=names).phrases]
+        at = texts.index("Maayo man.")
+        assert texts[at : at + 5] == ["Maayo man.", "Next", "Asa ka paingon?", "Next", "Dali na."]
+        assert roles[at : at + 5] == ["answer", "next", "answer", "next", "answer"]
+    for section in _role_sections(lesson):
+        assert "answer_next" not in [p.role for p in section.phrases]
+        if section.english_cue:
+            assert "next" not in [p.role for p in section.phrases]
+
+
 # --- D7: the same take --------------------------------------------------------
 
 
@@ -241,6 +268,8 @@ def test_d7_every_take_role_phrase_is_planned_as_its_natural_or_english_before_t
     checked = 0
     for section in [s for s in _role_sections(lesson) if not s.names]:
         for phrase, request in list(zip(section.phrases, _plan(section), strict=True))[2:]:
+            if phrase.role == "next":
+                continue
             name = _NAMES[phrase.text]
             expected = english[phrase.text] if name.startswith("E") else twins[(phrase.text, phrase.language_code)]
             assert request == expected, (section.role, section.english_cue, name)
@@ -278,14 +307,15 @@ def test_d8_the_pauses():
     assert _pause("answer", 2.4) == 2400
     assert _pause("prompt", 0.9, 1.2) == 3200
     assert _pause("prompt", 0.9, 1.2, code="en") == 3200
+    assert _pause("next", 0.4, 1.5, code="en") == 3500
     assert _pause("narrator", 2.0, code="en") == 500
 
 
-def test_d8_the_assembler_sizes_an_answer_next_by_the_clip_after_it(tmp_path):
-    """The seam: an answer_next is paced by the next clip only if the assembler reads it."""
+def test_d8_the_assembler_sizes_the_next_cue_by_the_clip_after_it(tmp_path):
+    """The seam: the narrator's 'Next' is paced by the learner's next line only if the assembler reads it."""
     section = _section(_lesson(), "Juan", english=False)
-    # title, instruction, label A, E1p, L1a, L2p, L3an, L4a, L5c, label B, L6p, L7a, L8c
-    durations = [300, 1200, 700, 900, 600, 800, 600, 1500, 900, 400, 1000, 600, 700]
+    # title, instruction, label A, E1p, L1a, L2p, L3a, next, L4a, L5c, label B, L6p, L7a, L8c
+    durations = [300, 1200, 700, 900, 600, 800, 600, 400, 1500, 900, 400, 1000, 600, 700]
     files = [_wav(tmp_path / f"{i}.wav", ms) for i, ms in enumerate(durations)]
     assert _gaps(section, files) == [
         500,  # title
@@ -294,7 +324,8 @@ def test_d8_the_assembler_sizes_an_answer_next_by_the_clip_after_it(tmp_path):
         2600,  # E1, the prompt: 2000 + L1's 600
         1000,  # L1, the learner's: own 600, floor 1 s
         2600,  # L2, Maria's, prompts L3: 2000 + 600
-        4500,  # L3, answer_next: 1000 (floor) + 2000 + L4's 1500
+        1000,  # L3, answer: room to say it again, floor 1 s
+        3500,  # next: 2000 + L4's 1500
         1500,  # L4, answer: its own length
         500,  # L5, context
         500,  # label B, narration
@@ -332,7 +363,8 @@ def test_d9_cue_items_juan_cebuano():
         _item(0),  # E1p
         _item(0),  # L1a
         _item(1),  # L2p
-        _item(1),  # L3an
+        _item(1),  # L3a
+        _item(1),  # next, inside the learner's turn
         _item(1),  # L4a
         _item(2),  # L5c
         _NARRATION,  # label B
@@ -372,7 +404,10 @@ def _named(section: Section) -> list[str]:
     spoken = {v: k for k, v in _SPOKEN.items()}
     out = []
     for p in section.phrases[2:]:
-        if p.role in ("name", "your_turn"):
+        if p.role == "next":
+            assert (p.text, p.voice_id, p.language_code) == ("Next", _NARRATOR, "en")
+            out.append("next")
+        elif p.role in ("name", "your_turn"):
             assert (p.voice_id, p.language_code) == (_NARRATOR, "en")
             out.append(f"N{spoken[p.text]}" + (" t" if p.role == "your_turn" else ""))
         else:
@@ -390,7 +425,8 @@ def test_n2_juans_cebuano_track_with_names():
         "NMaria",
         "L2c",
         "NJuan t",
-        "L3an",
+        "L3a",
+        "next",
         "L4a",
         "NMaria",
         "L5c",
@@ -502,7 +538,8 @@ def test_n6_cue_items_juan_cebuano_with_names():
         _item(1),  # NMaria
         _item(1),  # L2c, after a name
         _item(1),  # NJuan t, stays with the cue
-        _item(1),  # L3an
+        _item(1),  # L3a
+        _item(1),  # next
         _item(1),  # L4a
         _item(2),  # NMaria
         _item(2),  # L5c

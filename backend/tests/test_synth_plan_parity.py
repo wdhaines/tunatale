@@ -249,8 +249,9 @@ async def test_a_take_role_render_adds_only_its_title_instructions_and_names():
     """Take a Role's lines are the dialogue sections' own clips (tunatale-h0q3.12, finding 3).
 
     The report and the renderer agree on the lesson with its TAKE_ROLE sections,
-    and the only requests those sections add are the title, the instructions, and
-    on the names tracks one narrator clip per character's name (tunatale-h0q3.92).
+    and the only requests those sections add are the title, the instructions, on
+    the names tracks one narrator clip per character's name (tunatale-h0q3.92),
+    and the narrator's "Next" inside a multi-line turn (tunatale-h0q3.96).
     """
     from app.generation.story import build_lesson_from_story
     from tests.test_take_a_role import _INSTRUCTIONS, _SPOKEN, _story
@@ -262,4 +263,4 @@ async def test_a_take_role_render_adds_only_its_title_instructions_and_names():
     rendered = await _rendered(with_roles)
     assert _reported(with_roles) == rendered
     added = {request[0] for request in rendered - await _rendered(without)}
-    assert added == {"Take a Role", *_INSTRUCTIONS.values(), *_SPOKEN.values()}
+    assert added == {"Take a Role", *_INSTRUCTIONS.values(), *_SPOKEN.values(), "Next"}
