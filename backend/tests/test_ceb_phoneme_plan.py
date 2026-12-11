@@ -469,8 +469,12 @@ def test_a_planner_with_no_said_reader_reads_no_said_form() -> None:
     [
         ("Cebu", (0, 2), "sibú", None, "sɛ.ˈbu"),  # the whole word keeps its stress, the lesson its e
         ("Cebu", (1, 2), "sibú", None, "ˈbu"),  # a lone syllable is marked, as every drilled piece
-        ("maayong", (0, 2), "maqáyung", None, "ma.ʔa"),  # a piece of several: no stress of its own
-        ("maayong", (1, 3), "maqáyung", "ayong", "ʔa.joŋ"),
+        # A piece of several keeps the word's stress when the stressed syllable is
+        # in it (tunatale-p5ua: unmarked, the voice said nagdalî's piece DA-li).
+        ("maayong", (0, 2), "maqáyung", None, "ma.ˈʔa"),
+        ("maayong", (1, 3), "maqáyung", "ayong", "ˈʔa.joŋ"),
+        ("nagdali", (1, 3), "nagdalî", "dali", "da.ˈliʔ"),  # final stress and the final stop
+        ("nagdali", (0, 2), "nagdalî", "nagda", "naɡ.da"),  # the stress is outside: no mark
         ("dili", (1, 2), "díliq", None, "ˈliʔ"),  # the final stop goes with the last syllable
     ],
 )
