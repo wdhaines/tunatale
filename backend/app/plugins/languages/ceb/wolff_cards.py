@@ -1244,6 +1244,12 @@ class WolffLexicon:
         (tunatale-h0q3.37)."""
         if not english.strip():
             return [(s, (1, 1, 1)) for s in senses]
+        # 'do' says what any verb says: nangunáy 'do by oneself' had reached unay's 'do some
+        # harm to a member of one's own family' through it alone (tunatale-tofg.17). A row
+        # that is only 'do' keeps it.
+        without_do = re.sub(r"\bdo\b", " ", english)
+        if without_do.strip():
+            english = without_do
         card = _words(english)
         scored = [(s, self.relations.score(english, card, s["gloss"])) for s in senses]
         out = [(s, t) for s, t in scored if any(t)]

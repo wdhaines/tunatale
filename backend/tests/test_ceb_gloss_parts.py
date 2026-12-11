@@ -328,10 +328,12 @@ def test_a_withheld_row_reads_right_or_says_nothing(lexicon, word, english, righ
     assert line is None or not any(w in line for w in wrong), line
 
 
-# Known wrong, still withheld from the book: each row's English reaches a verb sense only through
-# one loose word ('pay' in súhul's 'hire for wages, pay a certain wage'; 'do' in unay's 'do some
-# harm …'), and every rule tried that silences them also silenced right lines that agree the same
-# way (molakáw 'want to go out' is lakáw 'walk'). Strict: fixing them turns this red.
+# Known wrong, still withheld from the book: the row's English reaches a verb sense only through
+# one loose word ('pay' in súhul's 'hire for wages, pay a certain wage'), and every rule tried that
+# silences it also silenced right lines that agree the same way (molakáw 'want to go out' is lakáw
+# 'walk'; makâon 'something to eat' is a noun-headed English that reads well). Strict: fixing it
+# turns this red. Tried and measured (tunatale-tofg.17, 2026-12-11): a head word that never starts
+# a Wolff verb gloss (Wolff starts verb glosses with 'money': 'for money to get all crumpled').
 _LOOSE_ENGLISH = pytest.mark.xfail(
     strict=True, reason="tunatale-30t0: no rule yet separates these from rows that agree as loosely"
 )
@@ -342,12 +344,32 @@ _LOOSE_ENGLISH = pytest.mark.xfail(
     [
         # a noun: the row is 'money to pay a salary', which no inflection of súhul says
         pytest.param("isúhol", "money to pay a salary", marks=_LOOSE_ENGLISH),
-        # no sense of unay is 'do by oneself'; 'mainland' is a noun
-        pytest.param("nangunáy", "do by oneself", marks=_LOOSE_ENGLISH),
+        # no sense of unay is 'do by oneself'; it reached 'do some harm to a member of one's own
+        # family' through 'do' alone (tunatale-tofg.17)
+        ("nangunáy", "do by oneself"),
     ],
 )
 def test_a_withheld_row_with_no_reading_says_nothing(lexicon, word, english):
     assert lexicon.parts_line(word, english) is None
+
+
+# 'do' says what any verb says, so it never makes the English agree with a sense on its own
+# (tunatale-tofg.17). A row that also names the sense by another word still reads, and so does a
+# row whose English is only 'do' (búhat is 'do, do work').
+@pytest.mark.parametrize(
+    ("word", "english", "line"),
+    [
+        (
+            "mag-úna",
+            "do first",
+            "mag- will be + úna ahead, earlier · do something the first thing, or ahead of someone else",
+        ),
+        ("molábay", "will do the throwing", "mo- will + lábay throw at"),
+        ("magbúhat", "do", "mag- will be + búhat do, do work"),
+    ],
+)
+def test_do_alongside_a_word_that_agrees_still_reads(lexicon, word, english, line):
+    assert lexicon.parts_line(word, english) == line
 
 
 # ── the five rows the owner worded on 2026-11-13 (tunatale-tofg.16) ──────────────────────────
