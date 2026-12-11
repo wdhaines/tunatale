@@ -26,6 +26,7 @@ from app.models.lesson import (
     story_gloss_words,
     story_lemmas,
     story_line_characters,
+    story_markers,
     story_parts,
 )
 from app.models.srs_item import Direction, DirectionState, SRSItem, SRSState
@@ -39,7 +40,13 @@ from app.srs.function_words import (
     name_marker_short_forms,
     ud_feats_to_tt_feature,
 )
-from app.srs.lemmatizer import Lemmatizer, analyze_sentence_cached, lemmatize_surfaces_in_context, model_version_for
+from app.srs.lemmatizer import (
+    Lemmatizer,
+    analyze_sentence_cached,
+    analyze_surfaces_in_context,
+    lemmatize_surfaces_in_context,
+    model_version_for,
+)
 from app.srs.mastery import band_stability, compute_mastery_progress, direction_band, is_well_known, side_progress
 from app.srs.sense_match import sense_overlap, shared_sense_card
 from app.srs.tokenizer import tokenize
@@ -190,6 +197,76 @@ def _extract_punct_pairs(text: str, surfaces: list[str]) -> list[tuple[str, str]
         pairs.append((text[tok_start:idx], text[end:tok_end]))
         pos = end
     return pairs
+
+
+class CourseReadings(NamedTuple):
+    """What a lesson's own glosses fix for its words, by the casefolded word."""
+
+    #: A course word's lemma: its host, or itself for a name or a loan (``story_lemmas``).
+    lemmas: dict[str, str]
+    #: A course word's markers (``story_markers``). A course word not listed here has none.
+    markers: dict[str, tuple[str, ...]]
+
+
+def course_readings(story: dict) -> CourseReadings:
+    return CourseReadings(story_lemmas(story), story_markers(story))
+
+
+class LineReadings(NamedTuple):
+    """One line's words, as the reader and a listen both read them (tunatale-u8nz.37)."""
+
+    #: The lemmatizer's lemmas: a phrase card's key is these, not the lesson's (tunatale-h08n).
+    span_lemmas: list[str]
+    #: Each word's lemma, a course word's host winning.
+    lemmas: list[str]
+    #: The markers each word joined to its host (``kog``: ``("og",)``); ``()`` for every other word.
+    markers: list[tuple[str, ...]]
+
+
+def line_readings(
+    surfaces: list[str],
+    text: str,
+    lemmatizer: Lemmatizer,
+    language_code: str,
+    course: CourseReadings,
+    db: SRSDatabase | None = None,
+    model_version: str = "",
+) -> LineReadings:
+    """THE reading of one line's words, for the reader and the listen/Grade counts alike.
+
+    Both call this, so they cannot disagree about a joined word (the
+    ``build_phrase_index`` pattern). A word the course reads (a host, a name or a
+    loan) takes the course's markers or none, never the table's: the table reads
+    ``mang`` as man + nga where the book says man + ang, and the person Ting as ti + nga.
+    """
+    analysed = analyze_surfaces_in_context(surfaces, text, lemmatizer, language_code, db, model_version)
+    lemmas: list[str] = []
+    markers: list[tuple[str, ...]] = []
+    for surface, (lemma, marker) in zip(surfaces, analysed, strict=True):
+        key = surface.casefold()
+        if key in course.lemmas:
+            lemmas.append(course.lemmas[key])
+            markers.append(course.markers.get(key, ()))
+        else:
+            lemmas.append(lemma)
+            markers.append((marker,) if marker else ())
+    return LineReadings([lemma for lemma, _ in analysed], lemmas, markers)
+
+
+def joined_parts_line(surface: str, lemma: str, markers: tuple[str, ...]) -> str | None:
+    """A joined word's parts, as its tooltip shows them: ``ko + -g (og)``, ``unsa + -y`` (tunatale-u8nz.37).
+
+    The written tail is the marker's: ``y``; ``g`` for og; for nga, ``g`` after an
+    n-final host (``daghang``: daghan + g) and ``ng`` otherwise. None for a word
+    with no marker, or more than one (the course gives those their own line).
+    """
+    if len(markers) != 1:
+        return None
+    marker = markers[0]
+    if marker == "y":
+        return f"{lemma} + -y"
+    tail = "g" if marker != "nga" or surface.casefold() == f"{lemma}g" and lemma.endswith("n") else "ng"
+    return f"{lemma} + -{tail} ({marker})"
 
 
 def build_collocation_lemma_key(text: str, lemmatizer: Lemmatizer, language_code: str) -> str:
@@ -643,7 +720,7 @@ def extract_transcript(
     story = lesson_story(lesson)
     names = story_gloss_words(story, NAME_KINDS)
     # A course word's host and parts, from the book's own build-up rows (tunatale-h0q3.65).
-    hosts, course_parts = story_lemmas(story), story_parts(story)
+    course, course_parts = course_readings(story), story_parts(story)
     # A name marker that is also a short form (Cebuano ni, kini's) — its gloss below.
     short_forms = name_marker_short_forms(lesson.language_code)
 
@@ -691,12 +768,9 @@ def extract_transcript(
 
         for phrase, character in zip(l2_phrases, characters, strict=True):
             surfaces = tokenize(phrase.text)
-            lemmas = lemmatize_surfaces_in_context(
-                surfaces, phrase.text, lemmatizer, lesson.language_code, db, model_version
-            )
+            readings = line_readings(surfaces, phrase.text, lemmatizer, lesson.language_code, course, db, model_version)
             # A phrase card's key is the lemmatizer's, not the lesson's own reading (tunatale-h08n).
-            span_lemmas = lemmas
-            lemmas = [hosts.get(s.casefold(), lem) for s, lem in zip(surfaces, lemmas, strict=True)]
+            span_lemmas, lemmas = readings.span_lemmas, readings.lemmas
 
             # Extract punctuation around each surface for display (aligned to
             # surfaces, robust to standalone-punctuation tokens tokenize() drops).
@@ -937,6 +1011,7 @@ def extract_transcript(
                     if surface.casefold().replace("-", "") in names
                     else course_parts.get(surface.casefold())
                     or parts_line(lesson.language_code, surface, gloss or translation or "")
+                    or joined_parts_line(surface, lemma, readings.markers[i])
                 )
 
                 words.append(

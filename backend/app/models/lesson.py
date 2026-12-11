@@ -218,6 +218,19 @@ def story_people(story: dict) -> frozenset[str]:
     return _marked_words(story, {"person"})
 
 
+def story_markers(story: dict) -> dict[str, tuple[str, ...]]:
+    """The markers a course word joins to its host, by the casefolded word (tunatale-u8nz.37).
+
+    A course converter writes them from the book's build-up rows: ``kog`` is ko +
+    ``["og"]``, ``mang`` is man + ``["ang"]``. A word without the field names none.
+    """
+    return {
+        str(g["word"]).casefold(): tuple(str(m) for m in g["markers"])
+        for g in story.get("dialogue_glosses", [])
+        if isinstance(g, dict) and g.get("word") and isinstance(g.get("markers"), list)
+    }
+
+
 def story_parts(story: dict) -> dict[str, str]:
     """A course word's parts line, by the casefolded word ('nà that + -ng linker (nga)')."""
     return _story_reading(story, "parts")

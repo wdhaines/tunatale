@@ -78,15 +78,9 @@ def extract_readings(entries: Iterable[dict]) -> Readings:
 
 def read_default_upos(lemma_table: Path) -> dict[str, str]:
     """Each surface's default UPOS in the committed lemma table."""
-    default: dict[str, str] = {}
-    with gzip.open(lemma_table, "rt", encoding="utf-8") as fh:
-        for line in fh:
-            if line.startswith("#"):
-                continue
-            surface, upos, _lemma, is_default = line.rstrip("\n").split("\t")
-            if is_default == "1":
-                default[surface] = upos
-    return default
+    from app.srs.lemma_table import read_table_rows
+
+    return {surface: upos for surface, upos, _lemma, is_default, _marker in read_table_rows(lemma_table) if is_default}
 
 
 def table_rows(readings: Readings, default_upos: dict[str, str]) -> list[Row]:

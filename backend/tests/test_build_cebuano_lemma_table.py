@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from app.srs.lemma_table import read_table_rows
 from scripts.build_cebuano_lemma_table import (
     CORPUS_WORDS,
     _assimilate_mang,
@@ -24,12 +25,15 @@ from scripts.build_cebuano_lemma_table import (
     assign_defaults,
     base_list_headwords,
     build_from_path,
+    contracted_shapes,
+    contraction_markers,
     corpus_capitalised,
     extract,
     extract_attested,
     extract_form_of,
     generate_forms,
     linker_rows,
+    load_closed_class_markers,
 )
 
 # ── fixture helpers ───────────────────────────────────────────────────────────
@@ -520,9 +524,7 @@ def derived_entry(word: str, template: str, *args: str) -> dict:
 def built_rows(tmp_path, entries: list[dict]) -> set[tuple[str, str, str, int]]:
     out = tmp_path / "out.tsv.gz"
     build_from_path(write_fixture(tmp_path, entries), out)
-    with gzip.open(out, "rt", encoding="utf-8") as fh:
-        lines = [line.rstrip("\n").split("\t") for line in fh if not line.startswith("#")]
-    return {(s, u, lem, int(d)) for s, u, lem, d in lines}
+    return {(s, u, lem, int(d)) for s, u, lem, d, _marker in read_table_rows(out)}
 
 
 def test_a_headword_defined_only_as_a_form_names_the_word_it_is_a_form_of():
@@ -643,7 +645,7 @@ def test_build_from_path_writes_a_valid_table(tmp_path):
     assert ("kaon\tVERB\tkaon\t1") in rows
     assert ("ako\tPRON\tako\t1") in rows
     assert ("maayo\tADJ\tmaayo\t1") in rows
-    assert ("akong\tPRON\tako\t1") in rows
+    assert ("akong\tPRON\tako\t1\tnga") in rows
 
 
 def test_writing_the_same_table_twice_is_reproducible(tmp_path):
@@ -680,7 +682,7 @@ def test_the_table_contains_all_four_sources(tmp_path):
     # Generated (from lakaw)
     assert ("molakaw\tVERB\tlakaw\t1") in rows
     # Linker
-    assert ("akong\tPRON\tako\t1") in rows
+    assert ("akong\tPRON\tako\t1\tnga") in rows
     # Check that generated count is > 0
     assert stats["generated_count"] > 0
 
@@ -1131,3 +1133,152 @@ def test_no_reading_is_added_under_a_tag_the_word_already_reads():
     rows = apply_contractions(hosts | {("koy", "SCONJ", "koy", 1)})
     assert ("koy", "PRON", "ko", 0) in rows
     assert ("koy", "SCONJ", "kon", 0) not in rows
+
+
+# ── the marker in a joined word (tunatale-u8nz.37) ─────────────────────────────
+#
+# Design: .beads-tasks/briefs/design-u8nz37-contraction-markers-2026-12.md § 4.1.
+# The host reading is unchanged; the reading gains the marker it dropped. -ng is
+# nga, -g is og, -y is y (D2: the table cannot tell nga from ang or ni, nor og
+# from ug 'and'). One shape function serves rule 8 and the marker pass.
+
+
+@pytest.mark.parametrize(
+    ("host", "shapes"),
+    [
+        # a vowel: -g, -ng (rule 4's linker) and -y
+        ("ko", {("kog", "og", 0, False), ("kong", "nga", 0, True), ("koy", "y", 0, False)}),
+        # w or y: all three are rule 8's
+        ("balay", {("balayg", "og", 0, False), ("balayng", "nga", 0, False), ("balayy", "y", 0, False)}),
+        # n: the n drops before g and y; n + g is rule 4's linker (daghang)
+        ("daghan", {("daghag", "og", 1, False), ("daghay", "y", 1, False), ("daghang", "nga", 1, True)}),
+        # a postpositive drops its final consonant (ng is one consonant)
+        ("sab", {("sag", "og", 2, False), ("sang", "nga", 2, False), ("say", "y", 2, False)}),
+        ("lang", {("lag", "og", 2, False), ("lang", "nga", 2, False), ("lay", "y", 2, False)}),
+        ("tuod", {("tuog", "og", 2, False), ("tuong", "nga", 2, False), ("tuoy", "y", 2, False)}),
+        # any other final consonant takes none
+        ("lakat", set()),
+    ],
+)
+def test_a_hosts_contracted_shapes_name_their_marker(host, shapes):
+    assert set(contracted_shapes(host)) == shapes
+
+
+def test_rule_8_reads_the_shared_shapes_without_rule_4s():
+    from scripts.build_cebuano_lemma_table import _contractions
+
+    for host in ("ko", "balay", "daghan", "sab", "lang", "lakat"):
+        assert set(_contractions(host)) == {(s, r) for s, _, r, linker in contracted_shapes(host) if not linker}
+
+
+def _marked(rows, forced=None):
+    return contraction_markers(rows, forced or {})
+
+
+def test_a_contraction_reading_carries_its_marker_whichever_rule_made_it():
+    """kog came from rule 8, akong from rule 4, kadtong from Wiktionary: the shape marks all three."""
+    rows = {
+        ("ko", "PRON", "ko", 1),
+        ("ako", "PRON", "ako", 1),
+        ("kadto", "PRON", "kadto", 1),
+        ("daghan", "ADJ", "daghan", 1),
+        ("kog", "PRON", "ko", 1),
+        ("akong", "PRON", "ako", 1),
+        ("kadtong", "PRON", "kadto", 1),
+        ("daghang", "ADJ", "daghan", 1),
+        ("daghag", "ADJ", "daghan", 1),
+    }
+    assert _marked(rows) == {
+        ("kog", "PRON", "ko"): "og",
+        ("akong", "PRON", "ako"): "nga",
+        ("kadtong", "PRON", "kadto"): "nga",
+        ("daghang", "ADJ", "daghan"): "nga",
+        ("daghag", "ADJ", "daghan"): "og",
+    }
+
+
+def test_a_reading_of_its_own_and_a_lookalike_carry_no_marker():
+    """may the month is itself; tulog is no host ('tulo' + g reads tulo, not tulog)."""
+    rows = {
+        ("man", "PART", "man", 1),
+        ("may", "PROPN", "may", 1),
+        ("may", "PART", "man", 0),
+        ("tulo", "NUM", "tulo", 1),
+        ("tulog", "VERB", "tulog", 1),
+    }
+    assert _marked(rows) == {("may", "PART", "man"): "y"}
+
+
+def test_a_marker_word_is_no_host():
+    """sang's ADP sa reading: sa + nga is no contraction (sa is a marker)."""
+    rows = {("sa", "ADP", "sa", 1), ("sang", "ADP", "sa", 1), ("sab", "ADV", "usab", 1), ("sang", "ADV", "usab", 0)}
+    assert _marked(rows) == {("sang", "ADV", "usab"): "nga"}
+
+
+def test_a_shape_is_read_against_the_hosts_default_lemma():
+    """say is sab + y, and sab's default lemma is usab (rule 7)."""
+    rows = {("sab", "ADV", "usab", 1), ("say", "ADV", "usab", 1)}
+    assert _marked(rows) == {("say", "ADV", "usab"): "y"}
+
+
+def test_a_hand_row_forces_its_marker_or_none():
+    """ning is kini + nga though ni's default is ni; maay is maayo with no marker (Wolff 3 F 4)."""
+    rows = {
+        ("ni", "DET", "ni", 1),
+        ("ning", "PRON", "kini", 1),
+        ("maayo", "ADJ", "maayo", 1),
+        ("maa", "NOUN", "maa", 1),
+    }
+    rows |= {("maay", "ADJ", "maayo", 1), ("maay", "NOUN", "maa", 0)}
+    forced = {("ning", "PRON", "kini"): "nga", ("maay", "ADJ", "maayo"): ""}
+    assert _marked(rows, forced) == {("ning", "PRON", "kini"): "nga", ("maay", "NOUN", "maa"): "y"}
+
+
+def test_the_built_table_writes_the_marker_as_a_fifth_column(tmp_path):
+    """Only a marked row has five fields; every other row keeps four."""
+    out = tmp_path / "out.tsv.gz"
+    build_from_path(write_fixture(tmp_path, [entry("ako", "pron"), entry("kaon", "verb")]), out)
+    with gzip.open(out, "rt", encoding="utf-8") as fh:
+        lines = fh.read().splitlines()[1:]
+    assert "akong\tPRON\tako\t1\tnga" in lines
+    assert "kaon\tVERB\tkaon\t1" in lines
+
+
+def test_the_builder_reads_the_hand_rows_marker_column(tmp_path):
+    cc = tmp_path / "cc.tsv"
+    cc.write_text(
+        "surface\tupos\tlemma\tnote\tonly\tmarker\n"
+        "ning\tPRON\tkini\tkini + the linker\t\tnga\n"
+        "kini\tPRON\tkini\tthis\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "out.tsv.gz"
+    build_from_path(write_fixture(tmp_path, [entry("kini", "pron")]), out, closed_class=cc)
+    with gzip.open(out, "rt", encoding="utf-8") as fh:
+        lines = fh.read().splitlines()[1:]
+    assert "ning\tPRON\tkini\t1\tnga" in lines
+
+
+@pytest.mark.parametrize("value", ["ung", "+"])
+def test_load_refuses_an_unknown_marker(tmp_path, value):
+    cc = tmp_path / "cc.tsv"
+    cc.write_text(f"surface\tupos\tlemma\tnote\tonly\tmarker\nning\tPRON\tkini\tx\t\t{value}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="marker"):
+        load_closed_class_markers(cc)
+
+
+def test_load_reads_the_marker_column(tmp_path):
+    cc = tmp_path / "cc.tsv"
+    cc.write_text(
+        "surface\tupos\tlemma\tnote\tonly\tmarker\nning\tPRON\tkini\tx\t\tnga\nmaay\tADJ\tmaayo\tx\t\t-\nang\tDET\tang\ty\n",
+        encoding="utf-8",
+    )
+    assert load_closed_class_markers(cc) == {("ning", "PRON", "kini"): "nga", ("maay", "ADJ", "maayo"): ""}
+
+
+def test_committed_rows_reads_a_five_column_table(tmp_path):
+    from scripts.build_cebuano_lemma_table import committed_rows
+
+    out = tmp_path / "out.tsv.gz"
+    build_from_path(write_fixture(tmp_path, [entry("ako", "pron")]), out)
+    assert ("akong", "PRON", "ako", 1) in committed_rows(out)

@@ -151,14 +151,11 @@ def lemma_defaults_digest(table: Path) -> str:
     token and are left out, so a table rebuilt with only those changes does not
     call for a corpus rebuild.
     """
-    pairs = []
-    with gzip.open(table, "rt", encoding="utf-8") as fh:
-        for line in fh:
-            if line.startswith("#"):
-                continue
-            surface, _upos, lemma, is_default = line.rstrip("\n").split("\t")
-            if is_default == "1":
-                pairs.append(f"{surface}\t{lemma}\n")
+    from app.srs.lemma_table import read_table_rows
+
+    pairs = [
+        f"{surface}\t{lemma}\n" for surface, _upos, lemma, is_default, _marker in read_table_rows(table) if is_default
+    ]
     return hashlib.sha256("".join(sorted(pairs)).encode("utf-8")).hexdigest()
 
 
