@@ -628,3 +628,95 @@ def test_a_word_no_bare_spelling_roots_has_no_row(real, word):
 def test_the_hand_rows_read_as_themselves(real, surface, upos):
     reading = _default(real.readings(surface))
     assert (reading.upos, reading.lemma) == (upos, surface)
+
+
+# ── the marker in a joined word (tunatale-u8nz.37) ─────────────────────────────
+#
+# Design: .beads-tasks/briefs/design-u8nz37-contraction-markers-2026-12.md § 5
+# (O1-O6). The host reading is unchanged; the reading names the marker it
+# dropped: -ng is nga, -g is og, -y is y (D2: the table cannot tell nga from ang
+# or ni, so balayng's ni and basig's ug are written nga and og).
+
+
+def _default_marker(real, surface):
+    return _default(real.readings(surface)).marker
+
+
+#: O1: 3 F's written forms, on the default reading.
+MARKED_DEFAULT = {
+    **dict.fromkeys(("kog", "mog", "daghag", "bisag", "gyug", "siyag"), "og"),
+    **dict.fromkeys(("balayng", "daghang", "kining"), "nga"),
+    **dict.fromkeys(("say", "lay", "walay", "unsay"), "y"),
+    # O3: the reviewed hosts (hand rows)
+    **dict.fromkeys(("basig", "sigig", "dayog"), "og"),
+    **dict.fromkeys(("juy", "bayay", "usay", "dayoy"), "y"),
+    # O4: the other hand rows
+    **dict.fromkeys(("ning", "nang", "atong", "among"), "nga"),
+    **dict.fromkeys(("nay", "kinsay"), "y"),
+    # O6: joined forms Wiktionary lists, marked by their shape
+    **dict.fromkeys(("akong", "imong", "kadtong"), "nga"),
+    **dict.fromkeys(("naay", "niay"), "y"),
+}
+
+
+@pytest.mark.parametrize("surface,marker", MARKED_DEFAULT.items())
+def test_a_joined_words_default_reading_names_its_marker(real, surface, marker):
+    assert _default_marker(real, surface) == marker
+
+
+#: O2: homographs. (surface, upos, lemma) -> marker; the default first.
+HOMOGRAPH_MARKERS = [
+    ("may", "PROPN", "may", ""),
+    ("may", "PART", "man", "y"),
+    ("sang", "ADP", "sa", ""),
+    ("sang", "ADV", "usab", "nga"),
+    ("tuong", "NOUN", "tuo", "nga"),
+    ("tuong", "ADV", "tuod", "nga"),
+]
+
+
+@pytest.mark.parametrize("surface,upos,lemma,marker", HOMOGRAPH_MARKERS)
+def test_a_homographs_readings_each_carry_their_own_marker(real, surface, upos, lemma, marker):
+    reading = next(r for r in real.readings(surface) if (r.upos, r.lemma) == (upos, lemma))
+    assert reading.marker == marker
+
+
+def test_the_homographs_defaults_are_the_unmarked_readings(real):
+    assert (_default(real.readings("may")).upos, _default(real.readings("sang")).lemma) == ("PROPN", "sa")
+
+
+#: O5: controls. Every reading of these carries no marker.
+UNMARKED = sorted(
+    {*NOT_CONTRACTED, *NOT_CONTRACTED_REVIEWED, *NO_SECOND_READING}
+    | {"balay", "kini", "ko", "og", "nga", "maay", "tulog"}
+    # F1 (PR #556 review): kung is Wolff's kun 'if', not kun + the linker; kong is its control
+    | {"kung", "kong"}
+)
+
+
+@pytest.mark.parametrize("word", UNMARKED)
+def test_a_word_of_its_own_carries_no_marker(real, word):
+    assert [r for r in real.readings(word) if r.marker] == []
+
+
+def test_maay_is_wolffs_rapid_maayo_with_no_marker(real):
+    """3 F 4: máay is màáyo said fast, not maa + y (F1)."""
+    reading = _default(real.readings("maay"))
+    assert (reading.lemma, reading.marker) == ("maayo", "")
+
+
+def test_a_sentences_joined_word_carries_its_marker(real):
+    """O7: koy reads as ko, and names the y it dropped."""
+    from app.srs.lemmatizer import model_version_for
+
+    got = [(a.surface, a.lemma, a.marker) for a in real.analyze_sentence("Naa koy isda.", "ceb")]
+    assert got[:3] == [("Naa", "naa", ""), ("koy", "ko", "y"), ("isda", "isda", "")]
+    assert model_version_for(real).endswith("+f3")
+
+
+@pytest.mark.parametrize("sentence,surface", [("Nang, palihug.", "Nang"), ("Salamat, Nay.", "Nay")])
+def test_a_title_case_short_form_reads_the_long_word_with_no_marker(real, sentence, surface):
+    """O4: Nang is manang and Nay is nanay in title case, not kana + nga or na + y."""
+    analysis = next(a for a in real.analyze_sentence(sentence, "ceb") if a.surface == surface)
+    assert analysis.marker == ""
+    assert analysis.lemma in {"manang", "nanay"}

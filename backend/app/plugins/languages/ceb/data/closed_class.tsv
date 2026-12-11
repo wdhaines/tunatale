@@ -33,7 +33,12 @@
 # first build, each settled against the news corpus's sentences: a contraction of a host other than the one
 # rule 8 picked (usay is usab + y, not usa + y), a name or place (capitalized in every use), a loanword or
 # acronym, a word of its own, and the two hosts the table lacked (gud, nato).
-surface	upos	lemma	note	only
+#
+# The marker column (tunatale-u8nz.37): the marker a joined word dropped (nga, og, y, ...), which the
+# table names beside the host so a lesson can count it and the reader can show it. '-' means none (a word
+# that only looks joined); empty lets the builder's marker pass decide by the word's shape. Every row whose
+# note says '+ y', '+ og', '+ ug' or '+ the linker' names one (test_cebuano_closed_class.py).
+surface	upos	lemma	note	only	marker
 ang	DET	ang	topic marker (Wiktionary: article; its only other reading was a PROPN)
 mga	DET	mga	plural marker
 og	DET	og	indefinite marker (Wiktionary: article)
@@ -43,13 +48,13 @@ ka	PRON	ka	"you" (singular, enclitic); a CLOZE via function_words.json include s
 mo	PRON	mo	"you" (genitive, short)
 kanila	PRON	kanila	"to them"
 kaniya	PRON	kaniya	"to him/her"
-atong	PRON	ato	"our" (incl.): ato + the linker; was aton, which Wolff lacks (his atong is "watch"; tunatale-iiwm.14)	only
-among	PRON	amo	"our" (excl.): amo + the linker; was the verb among "drag to perdition", dropped by the owner 2026-12-05 (tunatale-iiwm.14)	only
+atong	PRON	ato	"our" (incl.): ato + the linker; was aton, which Wolff lacks (his atong is "watch"; tunatale-iiwm.14)	only	nga
+among	PRON	amo	"our" (excl.): amo + the linker; was the verb among "drag to perdition", dropped by the owner 2026-12-05 (tunatale-iiwm.14)	only	nga
 kini	PRON	kini	"this"; a vocab card; was ADV
 kana	PRON	kana	"that" (near you); was ADV
 niini	PRON	kini	"of this"
-ning	PRON	kini	"this" (short of kining)
-nang	PRON	kana	"that" + the linker (short of kanang; Wolff nà = kanà). 60 of 62 in Wolff; the news corpus's na 'already' + ng ("una nang") is the other register. Title-case Nang is manang by function_words.json (tunatale-owsq)
+ning	PRON	kini	"this" (short of kining)		nga
+nang	PRON	kana	"that" + the linker (short of kanang; Wolff nà = kanà). 60 of 62 in Wolff; the news corpus's na 'already' + ng ("una nang") is the other register. Title-case Nang is manang by function_words.json (tunatale-owsq)		nga
 niadtong	PRON	kadto	"of that (past)"
 apan	CCONJ	apan	"but"; Wiktionary's only sense is the noun "grasshopper"
 pero	CCONJ	pero	"but"
@@ -57,14 +62,14 @@ o	CCONJ	o	"or"
 aron	SCONJ	aron	"so that"
 lang	PART	lang	"just, only"
 unta	PART	unta	"hopefully"
-maoy	PART	mao	mao + y
-nay	ADV	na	na + y ("wala nay kinabuhi"); Wolff's nay (nanay) kept rule 8 from reading it. Title-case Nay is nanay by function_words.json (tunatale-2mzl)
-unsay	PRON	unsa	unsa + y (the -y particle: Wolff, headword y; tunatale-7jl1 §4). Was a card of its own, "what is"
-kinsay	PRON	kinsa	kinsa + y
-koy	PRON	ko	ko + y ("Wala koy kwarta")
-naay	VERB	naa	naa + y ("there is any")
-walay	VERB	wala	wala + y ("there isn't any"); Wiktionary heads walay as a verb of its own
-siyay	PRON	siya	siya + y
+maoy	PART	mao	mao + y		y
+nay	ADV	na	na + y ("wala nay kinabuhi"); Wolff's nay (nanay) kept rule 8 from reading it. Title-case Nay is nanay by function_words.json (tunatale-2mzl)		y
+unsay	PRON	unsa	unsa + y (the -y particle: Wolff, headword y; tunatale-7jl1 §4). Was a card of its own, "what is"		y
+kinsay	PRON	kinsa	kinsa + y		y
+koy	PRON	ko	ko + y ("Wala koy kwarta")		y
+naay	VERB	naa	naa + y ("there is any")		y
+walay	VERB	wala	wala + y ("there isn't any"); Wiktionary heads walay as a verb of its own		y
+siyay	PRON	siya	siya + y		y
 usab	ADV	usab	"also, again"
 sab	ADV	usab	"also" (short of usab)
 pud	PART	pud	"also" (short of upod, = usab as a predicate modifier: Wolff); Wiktionary lacks it; a cloze card; pod is its spelling variant
@@ -89,7 +94,7 @@ mahimo	ADV	himo	"can, may, possibly": ma- + himo. The owner moved the live card 
 bilin	VERB	bilin	"to leave behind"; Wiktionary lacks it (Wolff bílin); a vocab card (849), and the root rule 6b gives ibilin
 istorya	VERB	istorya	"to talk, tell a story"; Wiktionary lacks it (Wolff isturya); a vocab card (850), the root of nag-istorya
 nia	VERB	nia	"is here (near you and me)"; Wiktionary lacks it (Wolff nía = anía); a vocab card (801)
-niay	VERB	nia	nia + y ("here is a"), as naay is naa + y
+niay	VERB	nia	nia + y ("here is a"), as naay is naa + y		y
 natawo	VERB	natawo	"born": a word of its own (measured 2026-10-09); Wolff's táwu root block has 'be born' too, so rule 6b would file it under tawo "person"
 babae	NOUN	babae	"woman"; Wiktionary lacks it and Wolff spells it babáyi, so rule 6b read bàbà + -i
 sadya	ADJ	sadya	"merry"; rule 6b read sayal + -a
@@ -107,23 +112,26 @@ bayan	NOUN	bayan	"town, nation"; rule 6b read bay + -an
 kaysa	SCONJ	kaysa	"than"; rule 6b read kayas + -a
 basihan	NOUN	basihan	"basis" (from base); rule 6b read basi + -an
 mobilar	VERB	bilar	"will keep vigil": mo- + bilar; a lesson word the news corpus lacks, so rule 6b never sees it; the owner's cloze card (852) is on bilar
-basig	ADV	basin	basin + ug, "kay basig mobalik" ('maybe'); rule 8 read basi + ug
-juy	ADV	gyud	jud + y, "wa juy uwan"; rule 8 read jun + y
-sigig	ADV	sige	sigi (sige) + ug, "sigig ihaw og pawikan"; rule 8 read sigin + ug
-bayay	PART	baya	baya + y, "duna bayay mahimo"; rule 8 read bayan + y
-usay	ADV	usab	usab + y, "aduna pa usay uban"; rule 8 read usa + y
-dayog	ADV	dayon	dayon + og, "dayog duslak"; rule 8 read dayo 'visitor' + og
-dayoy	ADV	dayon	dayon + y, "naa na dayoy insidente"
+basig	ADV	basin	basin + ug, "kay basig mobalik" ('maybe'); rule 8 read basi + ug		og
+juy	ADV	gyud	jud + y, "wa juy uwan"; rule 8 read jun + y		y
+sigig	ADV	sige	sigi (sige) + ug, "sigig ihaw og pawikan"; rule 8 read sigin + ug		og
+bayay	PART	baya	baya + y, "duna bayay mahimo"; rule 8 read bayan + y		y
+usay	ADV	usab	usab + y, "aduna pa usay uban"; rule 8 read usa + y		y
+dayog	ADV	dayon	dayon + og, "dayog duslak"; rule 8 read dayo 'visitor' + og		og
+dayoy	ADV	dayon	dayon + y, "naa na dayoy insidente"		y
+kong	CCONJ	kon	Wolff kung = kun 'if': a spelling of kon, not kon + the linker (tunatale-u8nz.37)		-
+kung	CCONJ	kun	Wolff kung = kun 'if': not kun + the linker (tunatale-u8nz.37 review F1)		-
+maay	ADJ	maayo	Wolff 3 F 4: the rapid form of màáyo ('Maay man Doktor'), not maa + y (tunatale-u8nz.37)		-
 gud	PART	gud	particle introducing an explanation (man gud), short of ugud (Wolff); NOT a spelling of gyud. The host of gung (3 b 27)
 nato	PRON	nato	"our (including you); by us", genitive of kita; Wiktionary lacks it. The host of natog, natoy
-pasakay	VERB	pasakay	'to board' (gipugos og pasakay): a word, not pasaka + y
-atubangay	ADJ	atubangay	'face-to-face' (atubangay nga klase): a word, not atubangan + y
-bayag	NOUN	bayag	'testicles': a word, not bayan + ug
-pung	VERB	pung	'say' (Wolff púng = púlung): '"...," pung ni Uy'; not pud + nga
-humay	NOUN	humay	'rice': no human + y reading
-ubay	ADP	ubay	'along', ubay-ubay 'several': no uban + y reading
-tagay	VERB	tagay	'a round of drinks': no taga + y reading
-katulog	NOUN	katulog	'can sleep' (dili ka katulog), ka- + tulog: no katulo + ug reading (default kept as it was)
+pasakay	VERB	pasakay	'to board' (gipugos og pasakay): a word, not pasaka + y		-
+atubangay	ADJ	atubangay	'face-to-face' (atubangay nga klase): a word, not atubangan + y		-
+bayag	NOUN	bayag	'testicles': a word, not bayan + ug		-
+pung	VERB	pung	'say' (Wolff púng = púlung): '"...," pung ni Uy'; not pud + nga		-
+humay	NOUN	humay	'rice': no human + y reading		-
+ubay	ADP	ubay	'along', ubay-ubay 'several': no uban + y reading		-
+tagay	VERB	tagay	'a round of drinks': no taga + y reading		-
+katulog	NOUN	katulog	'can sleep' (dili ka katulog), ka- + tulog: no katulo + ug reading (default kept as it was)		-
 delay	NOUN	delay	English; not a contraction
 alley	NOUN	alley	English; not a contraction
 deg	PROPN	deg	an acronym (DEG, DIY, SAG) in the news; not a contraction
@@ -163,7 +171,7 @@ kalamansig	PROPN	kalamansig	a name or place, capitalized in every use in the new
 hinuon	ADV	hinuon	"instead, however" (Wolff hinûon); Wiktionary lacks it; main spelling of the short form nuon (tunatale-tofg.8)
 kumpare	NOUN	kumpare	co-godfather; pal (Wolff kumpári); Wiktionary lacks it; main spelling of the short form pare (tunatale-tofg.8)
 kumare	NOUN	kumare	co-godmother (Wolff kumári); Wiktionary lacks it; main spelling of the short form mare (tunatale-tofg.8)
-roy	PROPN	roy	the name Roy, capitalized in 752 of 777 uses in the news; not ron + y (ron reads as karon since tunatale-tofg.8)
+roy	PROPN	roy	the name Roy, capitalized in 752 of 777 uses in the news; not ron + y (ron reads as karon since tunatale-tofg.8)		-
 tiwas	VERB	tiwas	finish (Wolff tiwas) (tunatale-ysn9)
 dugang	VERB	dugang	add (Wolff dúgang); not duga "juice" + -ng (tunatale-ysn9)
 kulang	ADJ	kulang	lacking (Wolff kúlang); not kula + -ng (tunatale-ysn9)

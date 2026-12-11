@@ -6,12 +6,19 @@ committed table against the committed hand-curated list.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from app.languages import get_lemma_table_path
 from app.srs.lemma_resolver import ambiguous_items
 from app.srs.lemma_table import TableLemmatizer
-from scripts.build_cebuano_lemma_table import CLOSED_CLASS, apply_closed_class, load_closed_class
+from scripts.build_cebuano_lemma_table import (
+    CLOSED_CLASS,
+    apply_closed_class,
+    load_closed_class,
+    load_closed_class_markers,
+)
 
 # ── the rule ──────────────────────────────────────────────────────────────────
 
@@ -155,3 +162,38 @@ def test_a_word_carrying_the_y_particle_reads_as_its_host(table, surface, host):
     host_default = next(r for r in table.readings(host) if r.is_default)
     defaults = [(r.upos, r.lemma) for r in table.readings(surface) if r.is_default]
     assert defaults == [(host_default.upos, host)]
+
+
+# ── the marker column (tunatale-u8nz.37) ──────────────────────────────────────
+
+#: A note that names a joined marker: "unsa + y", "basin + ug", "+ the linker".
+_NOTE_NAMES_A_MARKER = re.compile(r"\+ (?:y|og|ug|nga|ang|the linker)\b")
+
+
+def _closed_class_rows():
+    import csv
+
+    with open(CLOSED_CLASS, encoding="utf-8") as fh:
+        body = [line for line in fh if line.strip() and not line.startswith("#")]
+    return list(csv.DictReader(body, delimiter="\t"))
+
+
+@pytest.mark.parametrize("row", _closed_class_rows(), ids=lambda r: r["surface"])
+def test_a_row_whose_note_names_a_marker_says_which_one(row):
+    """A contraction hand row names its marker (or '-', none: 'not pasaka + y'); the
+    marker pass would miss some (ning: ni's default lemma is ni, not kini)."""
+    if _NOTE_NAMES_A_MARKER.search(row["note"] or ""):
+        assert row.get("marker"), f"{row['surface']}: the note names a marker; give it, or '-'"
+
+
+def test_the_note_check_sees_a_note_that_names_a_marker():
+    """Control: the pattern finds each of the shapes the notes use, and not an affix."""
+    found = [n for n in ("unsa + y", "basin + ug", "dayon + og", "+ the linker", "mo- + gawas", "dala + -on")]
+    assert [bool(_NOTE_NAMES_A_MARKER.search(n)) for n in found] == [True, True, True, True, False, False]
+
+
+@pytest.mark.parametrize(("key", "marker"), sorted(load_closed_class_markers(CLOSED_CLASS).items()))
+def test_every_listed_marker_reaches_the_table(table, key, marker):
+    surface, upos, lemma = key
+    reading = next(r for r in table.readings(surface) if (r.upos, r.lemma) == (upos, lemma))
+    assert reading.marker == marker

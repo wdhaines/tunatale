@@ -8,7 +8,10 @@ sentence, and the live API paged out while it ran).
 ``(word, UPOS)`` alone; sentence context matters only through which UPOS the
 tagger picks. A language plugin ships a gzipped table of
 ``surface, upos, lemma, is_default`` rows produced by the real model offline
-(e.g. ``backend/scripts/build_stanza_lemma_table.py``). Each surface has exactly
+(e.g. ``backend/scripts/build_stanza_lemma_table.py``), plus an optional fifth
+field, ``marker``, that only the Cebuano builder writes: the marker a joined word
+dropped (``kog`` = ko + ``og``). Read a table file through :func:`read_table_rows`
+and nothing else. Each surface has exactly
 one default row: the tag the model gives the bare word. :class:`TableLemmatizer`
 serves the default unless the caller passes a context-chosen tag (see
 :mod:`app.srs.lemma_resolver`).
@@ -37,13 +40,20 @@ import sys
 import threading
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from app.srs.lemmatizer import _ANALYSIS_SCHEMA_REV, TokenAnalysis
+from app.srs.lemmatizer import _ANALYSIS_SCHEMA_REV, _MARKER_FREE_SCHEMA_REVS, TokenAnalysis
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 logger = logging.getLogger(__name__)
 
 _HEADER_PREFIX = "#source_version="
 _INSERT_BATCH = 50_000
+#: The built DB's shape. A build of another shape is rebuilt even from the same
+#: extract bytes (tunatale-u8nz.37: "2" added the ``marker`` column).
+_DB_SCHEMA = "2"
 
 # Word = letters/digits joined by internal hyphens or apostrophes; everything else
 # that is not whitespace is its own token. Measured against the model's own
@@ -62,6 +72,24 @@ def db_path_for(extract_path: Path) -> Path:
     return extract_path.with_name(extract_path.name.removesuffix(".tsv.gz") + ".sqlite3")
 
 
+def read_table_rows(extract_path: Path) -> Iterator[tuple[str, str, str, int, str]]:
+    """Every row of a gzipped lemma-table extract: ``(surface, upos, lemma, is_default, marker)``.
+
+    THE reader of a table file (tunatale-u8nz.37). A row has four fields, or five
+    when it names the marker a joined word dropped (only the Cebuano builder
+    writes one); a four-field row's marker is ``""``. ``#`` lines are skipped.
+    """
+    with gzip.open(extract_path, "rt", encoding="utf-8") as fh:
+        for line in fh:
+            if not line.startswith("#"):
+                yield _parse_row(line)
+
+
+def _parse_row(line: str) -> tuple[str, str, str, int, str]:
+    surface, upos, lemma, is_default, *rest = line.rstrip("\n").split("\t")
+    return surface, upos, lemma, int(is_default), rest[0] if rest else ""
+
+
 def _source_id(extract_path: Path) -> str:
     return hashlib.sha256(extract_path.read_bytes()).hexdigest()[:12]
 
@@ -78,28 +106,32 @@ def build_lemma_table_db(extract_path: Path, db_path: Path) -> None:
     conn = sqlite3.connect(tmp)
     try:
         conn.execute(
-            "CREATE TABLE lemmas (surface TEXT NOT NULL, upos TEXT NOT NULL, lemma TEXT NOT NULL, is_default INTEGER NOT NULL)"
+            "CREATE TABLE lemmas (surface TEXT NOT NULL, upos TEXT NOT NULL, lemma TEXT NOT NULL,"
+            " is_default INTEGER NOT NULL, marker TEXT NOT NULL)"
         )
         conn.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         with gzip.open(extract_path, "rt", encoding="utf-8") as fh:
             header = fh.readline().rstrip("\n")
             if not header.startswith(_HEADER_PREFIX):
                 raise ValueError(f"{extract_path}: first line must be '{_HEADER_PREFIX}<version>', got {header!r}")
-            batch: list[tuple[str, str, str, int]] = []
+            batch: list[tuple[str, str, str, int, str]] = []
             for line in fh:
-                surface, upos, lemma, is_default = line.rstrip("\n").split("\t")
-                batch.append((surface, upos, lemma, int(is_default)))
+                batch.append(_parse_row(line))
                 if len(batch) >= _INSERT_BATCH:
-                    conn.executemany("INSERT INTO lemmas VALUES (?, ?, ?, ?)", batch)
+                    conn.executemany("INSERT INTO lemmas VALUES (?, ?, ?, ?, ?)", batch)
                     batch.clear()
-            conn.executemany("INSERT INTO lemmas VALUES (?, ?, ?, ?)", batch)
+            conn.executemany("INSERT INTO lemmas VALUES (?, ?, ?, ?, ?)", batch)
         conn.execute("CREATE INDEX idx_lemmas_surface ON lemmas(surface)")
         bad = conn.execute("SELECT surface FROM lemmas GROUP BY surface HAVING SUM(is_default) != 1 LIMIT 1").fetchone()
         if bad is not None:
             raise ValueError(f"{extract_path}: surface {bad[0]!r} does not have exactly one default row")
         conn.executemany(
             "INSERT INTO meta VALUES (?, ?)",
-            [("source_version", header.removeprefix(_HEADER_PREFIX)), ("source_id", _source_id(extract_path))],
+            [
+                ("source_version", header.removeprefix(_HEADER_PREFIX)),
+                ("source_id", _source_id(extract_path)),
+                ("db_schema", _DB_SCHEMA),
+            ],
         )
         conn.commit()
     except BaseException:
@@ -114,7 +146,8 @@ def ensure_lemma_table_db(extract_path: Path) -> Path:
     """Return the built DB for *extract_path*, (re)building it if absent or stale.
 
     Stale = built from different extract bytes, so a regenerated table can never
-    be served from an old build. Raises ``FileNotFoundError`` when the extract
+    be served from an old build, or built in another shape (``_DB_SCHEMA``), so an
+    unchanged extract is never served from a build that lacks a column. Raises ``FileNotFoundError`` when the extract
     itself is missing: a missing table is an error, not an empty answer.
     """
     if not extract_path.exists():
@@ -123,12 +156,12 @@ def ensure_lemma_table_db(extract_path: Path) -> Path:
     if db_path.exists():
         conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         try:
-            row = conn.execute("SELECT value FROM meta WHERE key = 'source_id'").fetchone()
+            meta = dict(conn.execute("SELECT key, value FROM meta").fetchall())
         except sqlite3.DatabaseError:
-            row = None
+            meta = {}
         finally:
             conn.close()
-        if row is not None and row[0] == _source_id(extract_path):
+        if meta.get("source_id") == _source_id(extract_path) and meta.get("db_schema") == _DB_SCHEMA:
             return db_path
         logger.warning("Lemma table %s is stale or unreadable; rebuilding from %s", db_path, extract_path)
     build_lemma_table_db(extract_path, db_path)
@@ -142,6 +175,8 @@ class Reading:
     upos: str
     lemma: str
     is_default: bool
+    #: The marker a joined word dropped (``kog``: ko + ``og``); ``""`` for every other reading.
+    marker: str = ""
 
 
 class LemmaTable:
@@ -166,10 +201,10 @@ class LemmaTable:
         for key in dict.fromkeys((surface, surface.lower())):
             with self._lock:
                 rows = self._conn.execute(
-                    "SELECT upos, lemma, is_default FROM lemmas WHERE surface = ? ORDER BY rowid", (key,)
+                    "SELECT upos, lemma, is_default, marker FROM lemmas WHERE surface = ? ORDER BY rowid", (key,)
                 ).fetchall()
             if rows:
-                return [Reading(u, lem, bool(d)) for u, lem, d in rows]
+                return [Reading(u, lem, bool(d), m) for u, lem, d, m in rows]
         return []
 
 
@@ -201,7 +236,7 @@ def _analyze_token(token: str, readings: list[Reading], upos: str | None) -> Tok
     chosen = next((r for r in readings_by_tag(readings) if r.upos == upos), None) if upos else None
     if chosen is None:
         chosen = next(r for r in readings if r.is_default)
-    return TokenAnalysis(surface=token, lemma=chosen.lemma, upos=chosen.upos)
+    return TokenAnalysis(surface=token, lemma=chosen.lemma, upos=chosen.upos, marker=chosen.marker)
 
 
 class TableLemmatizer:
@@ -230,7 +265,9 @@ class TableLemmatizer:
                 rule = ",".join(f"{w}={long}" for w, long in sorted(forms.items()))
                 self._cache_version += f"+{rule}"
         # Rows the real model cached under the version this table was built from.
-        self.compatible_cache_versions: tuple[str, ...] = (f"{self._table.source_version}+{_ANALYSIS_SCHEMA_REV}",)
+        self.compatible_cache_versions: tuple[str, ...] = tuple(
+            f"{self._table.source_version}+{rev}" for rev in (_ANALYSIS_SCHEMA_REV, *_MARKER_FREE_SCHEMA_REVS)
+        )
 
     def close(self) -> None:
         self._table.close()

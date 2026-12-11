@@ -39,7 +39,6 @@ wired in, so the spelling rules and these two cuts are the whole answer.
 
 from __future__ import annotations
 
-import gzip
 import re
 import unicodedata
 from functools import cache
@@ -139,16 +138,16 @@ def _table_evidence() -> tuple[dict[str, frozenset[str]], frozenset[str], frozen
     lemmas: dict[str, set[str]] = {}
     cluster_words: set[str] = set()
     w_words: set[str] = set()
-    with gzip.open(_LEMMA_TABLE, "rt", encoding="utf-8") as fh:
-        next(fh)  # the #source_version header
-        for line in fh:
-            surface, _upos, lemma, _is_default = line.rstrip("\n").lower().split("\t")
-            if _W_ONSET.match(surface):
-                w_words.add(surface)
-            if surface.startswith(_G_CLUSTERS):
-                cluster_words.add(surface)
-            elif _G_PREFIX.match(surface):
-                lemmas.setdefault(surface, set()).add(lemma)
+    from app.srs.lemma_table import read_table_rows
+
+    for row in read_table_rows(_LEMMA_TABLE):
+        surface, lemma = row[0].lower(), row[2].lower()
+        if _W_ONSET.match(surface):
+            w_words.add(surface)
+        if surface.startswith(_G_CLUSTERS):
+            cluster_words.add(surface)
+        elif _G_PREFIX.match(surface):
+            lemmas.setdefault(surface, set()).add(lemma)
     return (
         {surface: frozenset(found) for surface, found in lemmas.items()},
         frozenset(cluster_words),

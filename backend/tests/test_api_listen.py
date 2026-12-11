@@ -75,11 +75,11 @@ class TestListenClozeIntegration:
         biti's per-person conjugation clozes are created by click, not auto.
         Regression: Phase 2b surface-blanking test now reflects the special-case."""
         import app.api.srs as srs_mod
+        from tests._helpers.lemmatizer import StubLemmatizer
 
-        def fake_lemmatize(surfaces, text, lemmatizer, language_code, db=None, model_version=""):
-            return ["biti" if s.lower() == "sem" else s.lower() for s in surfaces]
-
-        monkeypatch.setattr(srs_mod, "lemmatize_surfaces_in_context", fake_lemmatize)
+        stub = StubLemmatizer()
+        stub.set_lemma("Sem", "biti")
+        monkeypatch.setattr(srs_mod, "get_lemmatizer", lambda code: stub)
 
         db = await self._setup_lesson(phrase_text="Sem doma.")
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
@@ -182,11 +182,11 @@ class TestListenClozeIntegration:
         initial lookup rather than re-queried by lemma."""
         import app.api.srs as srs_mod
         from app.models.syntactic_unit import SyntacticUnit
+        from tests._helpers.lemmatizer import StubLemmatizer
 
-        def fake_lemmatize(surfaces, text, lemmatizer, language_code, db=None, model_version=""):
-            return ["pozdrav" if s.lower() == "zdravo" else s.lower() for s in surfaces]
-
-        monkeypatch.setattr(srs_mod, "lemmatize_surfaces_in_context", fake_lemmatize)
+        stub = StubLemmatizer()
+        stub.set_lemma("Zdravo", "pozdrav")
+        monkeypatch.setattr(srs_mod, "get_lemmatizer", lambda code: stub)
         audio_mock = AsyncMock()
         monkeypatch.setattr(srs_mod, "synthesize_cloze_audios", audio_mock)
 
@@ -802,14 +802,11 @@ async def test_save_repairs_an_existing_clozes_only_verb_cloze(monkeypatch):
     import app.api.srs as srs_mod
     from app.srs.database import SRSDatabase
     from app.storage.store import ContentStore
+    from tests._helpers.lemmatizer import StubLemmatizer
 
-    monkeypatch.setattr(
-        srs_mod,
-        "lemmatize_surfaces_in_context",
-        lambda surfaces, text, lemmatizer, language_code, db=None, model_version="": [
-            "biti" if s.lower() == "sem" else s.lower() for s in surfaces
-        ],
-    )
+    stub = StubLemmatizer()
+    stub.set_lemma("Sem", "biti")
+    monkeypatch.setattr(srs_mod, "get_lemmatizer", lambda code: stub)
     audio = AsyncMock()
     monkeypatch.setattr(srs_mod, "synthesize_cloze_audios", audio)
     lesson = Lesson(

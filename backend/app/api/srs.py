@@ -77,7 +77,7 @@ from app.languages import (
 from app.llm.call_sites import CallSite
 from app.llm.cloze_quality import ClozeVerdict, generate_cloze_sentence, judge_cloze
 from app.llm.translate import generate_word_gloss, translate_term
-from app.models.lesson import KeyPhraseInfo, lesson_story, project_key_phrases, story_lemmas, story_people
+from app.models.lesson import KeyPhraseInfo, lesson_story, project_key_phrases, story_people
 from app.models.srs_item import Direction, DirectionState, SRSItem, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.affix_drill_card import mint_affix_drill_card
@@ -114,7 +114,7 @@ from app.srs.function_words import (
 from app.srs.gloss_definiteness import align_gloss_definiteness
 from app.srs.gloss_verb_form import align_gloss_verb_form
 from app.srs.grade_undo import UndoNotAvailable, record_grade_snapshot, undo_last_grade
-from app.srs.lemmatizer import analyze_sentence_cached, get_lemmatizer, lemmatize_surfaces_in_context, model_version_for
+from app.srs.lemmatizer import analyze_sentence_cached, get_lemmatizer, model_version_for
 from app.srs.lesson_card_mint import attach_lesson_card_audio, lesson_card_rows, mint_lesson_cards
 from app.srs.multiword import is_trapped_occurrence
 from app.srs.note_assembly import review_note
@@ -127,7 +127,9 @@ from app.srs.transcript import (
     _build_variant_index,
     build_phrase_index,
     choose_lemma_card,
+    course_readings,
     extract_transcript,
+    line_readings,
     phrase_span_keys,
     resolve_via_inflection_index,
 )
@@ -1083,22 +1085,21 @@ def _analyze_lesson_words(lesson, db, indexes: _DeckIndexes | None = None) -> _L
     # phrase card is. `match_spans` is greedy longest-first: nested phrases
     # yield the OUTERMOST card only.
     phrase_index, exact_form = (indexes or _DeckIndexes(db)).phrases(lemmatizer, lesson.language_code)
-    # A course word's host, from the book's build-up rows: the reader reads it the same way.
-    hosts = story_lemmas(lesson_story(lesson))
+    # A course word's host and markers, from the book's build-up rows: the reader reads them the same way.
+    course = course_readings(lesson_story(lesson))
     for phrase in natural_speed.phrases:
         if phrase.language_code != lesson.language_code:
             continue
         surfaces = tokenize(phrase.text)
-        phrase_lemmas = lemmatize_surfaces_in_context(
-            surfaces, phrase.text, lemmatizer, lesson.language_code, db, model_version
-        )
+        readings = line_readings(surfaces, phrase.text, lemmatizer, lesson.language_code, course, db, model_version)
         for ta in analyze_sentence_cached(db, lemmatizer, phrase.text, lesson.language_code, model_version):
             words.surface_upos.setdefault(ta.surface.casefold(), ta.upos)
         # Spans first: a phrase card's key is the lemmatizer's, not the lesson's own reading (tunatale-h08n).
-        spans = match_spans(phrase_span_keys(surfaces, phrase_lemmas, exact_form), phrase_index)
-        phrase_lemmas = [hosts.get(s.casefold(), lem) for s, lem in zip(surfaces, phrase_lemmas, strict=True)]
+        spans = match_spans(phrase_span_keys(surfaces, readings.span_lemmas, exact_form), phrase_index)
         previous_surface = ""
-        for (surface, lemma), (span_id, _) in zip(zip(surfaces, phrase_lemmas, strict=True), spans, strict=True):
+        for surface, lemma, markers, (span_id, _) in zip(
+            surfaces, readings.lemmas, readings.markers, spans, strict=True
+        ):
             # Inside a phrase card the word is part of the phrase, not a use of
             # its own card: `gang` in "med en gang" (at once) is not the card
             # "hall" (bd tunatale-ceuc). The phrase card is graded instead — see
@@ -1116,6 +1117,11 @@ def _analyze_lesson_words(lesson, db, indexes: _DeckIndexes | None = None) -> _L
                 continue
             previous_surface = surface
             words.occurrences[lemma] += 1
+            # A joined word's marker (kog: ko + og) is counted once per use, and nothing
+            # else: no sentence, surface or spelling, so a marker used only joined is never
+            # a row or a candidate, and its cloze is never built from kog (tunatale-u8nz.37).
+            for marker in markers:
+                words.occurrences[marker] += 1
             if lemma not in words.first_sentence:
                 words.first_sentence[lemma] = phrase.text
                 words.first_surface[lemma] = surface

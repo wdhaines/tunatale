@@ -8,6 +8,7 @@ the laptop's Stanza produced — the parity the prod engine exists for.
 from __future__ import annotations
 
 import gzip
+import re
 import sqlite3
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from app.srs.lemma_table import (
     build_lemma_table_db,
     db_path_for,
     ensure_lemma_table_db,
+    read_table_rows,
     readings_by_tag,
     tokenize,
 )
@@ -198,7 +200,7 @@ class TestTableLemmatizer:
 
     def test_cache_keys(self, lem):
         assert model_version_for(lem).startswith("table-9.9.9-")
-        assert lem.compatible_cache_versions == ("9.9.9+f2",)
+        assert lem.compatible_cache_versions == ("9.9.9+f3", "9.9.9+f2")
 
 
 class TestCache:
@@ -304,7 +306,7 @@ class TestCommittedNorwegianTable:
         assert real.lemmatize("snømenn", "no") == "snøm"
 
     def test_reuses_the_rows_the_laptop_cached(self, real):
-        assert real.compatible_cache_versions == ("1.14.0+f2",)
+        assert real.compatible_cache_versions == ("1.14.0+f3", "1.14.0+f2")
 
 
 @pytest.mark.parametrize("suffix", ["", "-journal", "-wal", "-shm"])
@@ -327,3 +329,110 @@ def test_every_file_a_table_build_writes_is_gitignored(suffix):
             capture_output=True,
         )
         assert proc.returncode == 0, f"{rel} is not gitignored"
+
+
+# ── the marker column (tunatale-u8nz.37) ──────────────────────────────────────
+#
+# A Cebuano joined word's reading names the marker its host dropped (kog = ko + og).
+# Only the Cebuano builder writes a fifth column; every other table keeps four.
+
+MARKED_ROWS = [
+    ("ko", "PRON", "ko", 1),
+    ("kog", "PRON", "ko", 1, "og"),
+    ("kog", "SCONJ", "kon", 0, "og"),
+    ("may", "PROPN", "may", 1),
+    ("may", "PART", "man", 0, "y"),
+]
+
+
+def write_rows(path: Path, rows, header: str = "#source_version=9.9.9") -> Path:
+    body = header + "\n" + "".join("\t".join(map(str, r)) + "\n" for r in rows)
+    path.write_bytes(gzip.compress(body.encode("utf-8"), mtime=0))
+    return path
+
+
+class TestMarkerColumn:
+    def test_read_table_rows_gives_five_fields_with_an_empty_marker_on_a_four_field_row(self, tmp_path):
+        path = write_rows(tmp_path / "t.tsv.gz", MARKED_ROWS[:3])
+        assert list(read_table_rows(path)) == [
+            ("ko", "PRON", "ko", 1, ""),
+            ("kog", "PRON", "ko", 1, "og"),
+            ("kog", "SCONJ", "kon", 0, "og"),
+        ]
+
+    def test_a_reading_carries_its_marker(self, tmp_path):
+        table = LemmaTable(ensure_lemma_table_db(write_rows(tmp_path / "t.tsv.gz", MARKED_ROWS)))
+        try:
+            assert [(r.lemma, r.marker) for r in table.readings("kog")] == [("ko", "og"), ("kon", "og")]
+            assert [(r.lemma, r.marker) for r in table.readings("ko")] == [("ko", "")]
+        finally:
+            table.close()
+
+    def test_the_analysis_carries_the_chosen_readings_marker(self, tmp_path):
+        lem = TableLemmatizer("ceb", write_rows(tmp_path / "t.tsv.gz", MARKED_ROWS))
+        try:
+            got = lem.analyze_sentence_with_tags("Naa kog may.", "ceb", {2: "PART"})
+            assert [(a.surface, a.lemma, a.marker) for a in got] == [
+                ("Naa", "naa", ""),
+                ("kog", "ko", "og"),
+                ("may", "man", "y"),
+                (".", "$.", ""),
+            ]
+            assert lem.analyze_sentence("may", "ceb")[0].marker == ""  # the default: May the month
+        finally:
+            lem.close()
+
+    def test_a_build_without_the_schema_key_is_rebuilt_from_the_same_bytes(self, tmp_path, caplog):
+        """O8: the staleness check read only the extract's bytes, so an unchanged extract kept
+        a build with no marker column, and the new query failed on it."""
+        extract = write_rows(tmp_path / "t.tsv.gz", MARKED_ROWS[:1])
+        db = db_path_for(extract)
+        conn = sqlite3.connect(db)
+        conn.execute("CREATE TABLE lemmas (surface TEXT, upos TEXT, lemma TEXT, is_default INTEGER)")
+        conn.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        conn.execute("INSERT INTO lemmas VALUES ('ko', 'PRON', 'ko', 1)")
+        conn.executemany(
+            "INSERT INTO meta VALUES (?, ?)",
+            [("source_version", "9.9.9"), ("source_id", lemma_table._source_id(extract))],
+        )
+        conn.commit()
+        conn.close()
+        with caplog.at_level("WARNING"):
+            table = LemmaTable(ensure_lemma_table_db(extract))
+        try:
+            assert [r.marker for r in table.readings("ko")] == [""]
+        finally:
+            table.close()
+        assert "stale" in caplog.text
+
+    def test_a_current_build_is_reused_without_a_warning(self, tmp_path, caplog):
+        """Control for the test above."""
+        extract = write_rows(tmp_path / "t.tsv.gz", MARKED_ROWS[:1])
+        ensure_lemma_table_db(extract)
+        with caplog.at_level("WARNING"):
+            ensure_lemma_table_db(extract)
+        assert caplog.text == ""
+
+
+_BACKEND = Path(__file__).resolve().parents[1]
+#: A four-name unpack of a tab split: how a lemma-table line was read before the fifth column.
+_FOUR_FIELD_UNPACK = re.compile(r"^\s*\w+,\s*\w+,\s*\w+,\s*\w+\s*=.*\.split\(\"\\t\"\)", re.MULTILINE)
+
+
+def test_no_code_unpacks_a_lemma_table_line_into_four_fields():
+    """O9: five readers did, and each raised on a fifth column. They read through read_table_rows now."""
+    hits = [
+        f"{path.relative_to(_BACKEND)}: {m.group().strip()}"
+        for root in ("app", "scripts")
+        for path in sorted((_BACKEND / root).rglob("*.py"))
+        if "local" not in path.relative_to(_BACKEND).parts
+        for m in _FOUR_FIELD_UNPACK.finditer(path.read_text(encoding="utf-8"))
+    ]
+    assert hits == []
+
+
+def test_the_four_field_check_sees_the_old_reader():
+    """Control: the line every reader carried before the change."""
+    old = '            surface, upos, lemma, is_default = line.rstrip("\\n").split("\\t")\n'
+    assert _FOUR_FIELD_UNPACK.search(old)
+    assert not _FOUR_FIELD_UNPACK.search('            word, upos, _rank, ipa, is_default = line.split("\\t")\n')

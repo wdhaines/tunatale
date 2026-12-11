@@ -586,6 +586,24 @@ class TestLemmatizeSurfacesInContext:
         result = lemmatize_surfaces_in_context(["Ženeve", "Pariz"], "Ženeve Pariz", stub, "sl")
         assert result == ["ženeva", "pariz"]
 
+    def test_analyze_surfaces_in_context_gives_each_surface_its_marker(self):
+        """tunatale-u8nz.37: a joined word's analysis names the marker its host dropped;
+        a surface the analysis lacks falls back to its single-word lemma with none."""
+        from app.srs.lemmatizer import analyze_surfaces_in_context
+
+        stub = StubLemmatizer()
+        stub.set_sentence(
+            "Mopalit kog isda",
+            [
+                TokenAnalysis(surface="Mopalit", lemma="palit"),
+                TokenAnalysis(surface="kog", lemma="ko", marker="og"),
+                TokenAnalysis(surface="isda", lemma="isda"),
+            ],
+        )
+        stub.set_lemma("Bugas", "bugas")
+        got = analyze_surfaces_in_context(["Mopalit", "kog", "Bugas"], "Mopalit kog isda", stub, "no")
+        assert got == [("palit", ""), ("ko", "og"), ("bugas", "")]
+
 
 class TestAnalyzeSentenceCached:
     """Coverable caching wrapper: first call computes + persists, second is a hit."""
@@ -661,7 +679,7 @@ class TestAnalyzeSentenceCached:
         """The persistent-cache key carries the analysis-schema revision so rows
         serialized under an older TokenAnalysis shape (missing definite/tense/
         verbform) can never be replayed as full-featured analyses."""
-        assert _ANALYSIS_SCHEMA_REV == "f2"
+        assert _ANALYSIS_SCHEMA_REV == "f3"
         version = model_version_for(ClasslaLemmatizer())
         assert version != ""
         assert version.endswith(f"+{_ANALYSIS_SCHEMA_REV}")

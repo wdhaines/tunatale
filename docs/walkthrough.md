@@ -2524,9 +2524,12 @@ def _serialize_analyses(analyses: list[TokenAnalysis]) -> str:
 def _deserialize_analyses(data: str) -> list[TokenAnalysis]:
 def analyze_sentence_cached(
 def lemmatize_surfaces_in_context(
+def analyze_surfaces_in_context(
 ```
 
 `analyze_sentence(sentence, language_code)` returns one `TokenAnalysis` per token: surface, lemma, UPOS and UD features (case, number, person, gender, definiteness, tense, verb form). Lemmas are POS-dependent and only resolvable in context. Slovene `dobro` is the adverb `dobro` alone but the adjective `dober` in *Vse je dobro*, and `hotel` is the verb `hoteti` alone but a noun in *To je hotel*. `lemmatize_surfaces_in_context` therefore analyses the whole sentence once, maps each surface to its in-context lemma, and falls back to a single-word `lemmatize` only when a surface is missing from the analysis (a tokenization mismatch). Lemmas are lowercased on the way out: the card keyspace is lowercase (`import_seed` stores `front.lower()`), and classla capitalises proper-noun lemmas (`Ženeve` becomes `Ženeva`), which would otherwise miss the lowercase card.
+
+`analyze_surfaces_in_context` gives each surface its `(lemma, marker)`: the marker is what a Cebuano joined word dropped (`kog` is `ko` plus the marker `og`), named by the lemma table's fifth column, and empty for every other word and every other language. A listen counts the marker once per use, and the reader shows the parts (`ko + -g (og)`) (tunatale-u8nz.37).
 
 **Engines are a property of the language, not a global.** The plugin declares `LanguageConfig.lemmatizer_type`; `get_lemmatizer(language_code)` in `app/srs/lemmatizer.py` resolves it, caches one engine per language (a Norwegian request is never analysed by the Slovene model), and applies `settings.lemmatizer_type` as an override:
 

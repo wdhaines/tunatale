@@ -28,6 +28,9 @@ class TokenAnalysis:
     definite: str = ""
     tense: str = ""
     verbform: str = ""
+    #: The marker a joined word dropped (Cebuano ``kog`` reads as ``ko``, marker ``og``;
+    #: tunatale-u8nz.37). Only a lemma table that names it sets it; a model never does.
+    marker: str = ""
 
 
 @runtime_checkable
@@ -402,7 +405,11 @@ def get_lemmatizer(language_code: str) -> Lemmatizer:
 # row cached under an older shape would silently replay empty values for the new
 # fields unless the cache key changes. The rev rides on the model version, which
 # is already part of the (sentence, language_code, model_version) cache key.
-_ANALYSIS_SCHEMA_REV = "f2"
+_ANALYSIS_SCHEMA_REV = "f3"
+#: Earlier revisions whose rows a real model still answers exactly: f3 added only
+#: ``marker``, which no model sets, so a model's f2 row is its f3 row
+#: (tunatale-u8nz.37). A table's own rows are keyed on its own version, never these.
+_MARKER_FREE_SCHEMA_REVS = ("f2",)
 
 
 #: Sentence punctuation a one-word card may carry (Pimsleur's "Kumusta?",
@@ -518,13 +525,35 @@ def lemmatize_surfaces_in_context(
     # surface forms that lowercase to the same key, the last analysis wins. This is
     # usually correct (same surface → same lemma) but can lose distinct lemmas when
     # genuinely different words share a lowercase form.
+    return [
+        lemma
+        for lemma, _marker in analyze_surfaces_in_context(
+            surfaces, sentence, lemmatizer, language_code, db=db, model_version=model_version
+        )
+    ]
+
+
+def analyze_surfaces_in_context(
+    surfaces: list[str],
+    sentence: str,
+    lemmatizer: Lemmatizer,
+    language_code: str,
+    db: SRSDatabase | None = None,
+    model_version: str = "",
+) -> list[tuple[str, str]]:
+    """Each surface's ``(lemma, marker)`` in *sentence*, as :func:`lemmatize_surfaces_in_context` reads the lemma.
+
+    The marker is what a joined word dropped (Cebuano ``kog``: ``("ko", "og")``,
+    tunatale-u8nz.37); ``""`` for every other word, and for a surface the
+    sentence's analysis lacks (its single-word fallback names none).
+    """
     analysis = analyze_sentence_cached(db, lemmatizer, sentence, language_code, model_version)
-    context = {ta.surface.lower(): ta.lemma.lower() for ta in analysis}
-    result: list[str] = []
+    context = {ta.surface.lower(): (ta.lemma.lower(), ta.marker) for ta in analysis}
+    result: list[tuple[str, str]] = []
     for surface in surfaces:
         key = surface.lower()
         if key in context:
             result.append(context[key])
         else:
-            result.append(lemmatizer.lemmatize(surface, language_code).lower())
+            result.append((lemmatizer.lemmatize(surface, language_code).lower(), ""))
     return result

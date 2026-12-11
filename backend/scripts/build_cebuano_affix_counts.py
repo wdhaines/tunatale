@@ -97,14 +97,11 @@ def write_table(counts: dict[tuple[str, str], int], out: Path, *, source: str, m
 
 
 def _verb_roots(lemma_table: Path) -> list[str]:
-    roots: set[str] = set()
-    with gzip.open(lemma_table, "rt", encoding="utf-8") as fh:
-        for line in fh:
-            if not line.startswith("#"):
-                _surface, upos, lemma, _default = line.rstrip("\n").split("\t")
-                if upos == "VERB":
-                    roots.add(lemma)
-    return sorted(roots)
+    from app.srs.lemma_table import read_table_rows
+
+    return sorted(
+        {lemma for _surface, upos, lemma, _default, _marker in read_table_rows(lemma_table) if upos == "VERB"}
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

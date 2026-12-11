@@ -114,6 +114,14 @@ Rules, in order (see the brief for rationale):
    under that tag yet (a tag picks the first reading listed). What these gates
    still get wrong are hand rows in closed_class.tsv (rule 6 runs first, and a
    listed surface keeps its listed default).
+9. Markers (tunatale-u8nz.37), after everything: a reading whose surface is one of a
+   host's contracted shapes (rule 8's, plus rule 4's vowel + ng and n + g; one
+   function, ``contracted_shapes``, serves both) and whose lemma is that host's
+   default lemma names the marker it dropped, in a fifth column: -ng is nga, -g is
+   og, -y is y (the table cannot tell nga from ang or ni, nor og from ug 'and'; a
+   course's own text overrides). Whichever rule made the row: Wiktionary already
+   lists akong and kadtong. A hand row's ``marker`` column wins (``-`` = none). The
+   host reading itself is unchanged; a row with no marker keeps four fields.
 """
 
 from __future__ import annotations
@@ -500,6 +508,27 @@ def load_closed_class(path: Path) -> list[tuple[str, str, str, bool]]:
     return out
 
 
+def load_closed_class_markers(path: Path) -> dict[tuple[str, str, str], str]:
+    """The hand rows' ``marker`` column: ``(surface, upos, lemma)`` -> the marker, ``""`` for ``-``.
+
+    A row with the column empty is left out: the marker pass decides it. Raises on
+    a value that is neither ``-`` nor a marker word (``MARKER_WORDS``).
+    """
+    import csv
+
+    with open(path, encoding="utf-8") as fh:
+        body = [line for line in fh if line.strip() and not line.startswith("#")]
+    out: dict[tuple[str, str, str], str] = {}
+    for row in csv.DictReader(body, delimiter="\t"):
+        marker = row.get("marker") or ""
+        if not marker:
+            continue
+        if marker != "-" and marker not in MARKER_WORDS:
+            raise ValueError(f"{path}: {row['surface']}: unknown marker {marker!r}")
+        out[(row["surface"], row["upos"], row["lemma"])] = "" if marker == "-" else marker
+    return out
+
+
 def apply_closed_class(rows: Rows, entries: Iterable[tuple[str, str, str, bool]]) -> Rows:
     """Make each listed ``(upos, lemma)`` THE default of its surface.
 
@@ -786,12 +815,19 @@ def build_from_path(
         rows = apply_spelling_variants(rows, load_spelling_variants(spelling_variants))
     # Rule 8: contractions, last, so each host reads as its final default.
     before_contractions = len(rows)
+    before_rule_8 = rows
     rows = apply_contractions(
         rows,
         words=wolff_words(wolff) if wolff is not None else frozenset(),
         frequency=corpus_counts(frequency) if frequency is not None else None,
         keep={s for s, _, _, _ in listed},
     )
+    contracted_rows = rows - before_rule_8
+
+    # The marker pass (tunatale-u8nz.37): each joined reading names the marker its host dropped.
+    markers = contraction_markers(rows, load_closed_class_markers(closed_class) if closed_class is not None else {})
+    by_rule = set(linkers) | {(s, u, lem) for s, u, lem, _ in contracted_rows}
+    by_shape_only = sorted(r for r in markers if r not in by_rule and r[0] not in {s for s, *_ in listed})
 
     # Emit
     out = io.StringIO()
@@ -801,7 +837,8 @@ def build_from_path(
         by_surface[surface].append((upos, lemma, is_default))
     for surface in sorted(by_surface):
         for upos, lemma, is_default in sorted(by_surface[surface], key=lambda r: (UPOS_ORDER.index(r[0]), r[1], -r[2])):
-            out.write(f"{surface}\t{upos}\t{lemma}\t{is_default}\n")
+            marker = markers.get((surface, upos, lemma), "")
+            out.write(f"{surface}\t{upos}\t{lemma}\t{is_default}" + (f"\t{marker}\n" if marker else "\n"))
     buf = io.BytesIO()
     with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as gz:
         gz.write(out.getvalue().encode("utf-8"))
@@ -830,6 +867,8 @@ def build_from_path(
         "form_of_count": len(form_of),
         "wolff_roots": wolff_count,
         "contraction_rows": len(rows) - before_contractions,
+        "marked": len(markers),
+        "marked_by_shape_only": by_shape_only,
     }
 
     print(f"source: {source} ({sha_hex[:12]})")
@@ -842,6 +881,11 @@ def build_from_path(
     print(f"base-list headwords Wiktionary lacks: {base_added}")
     print(f"corpus words rooted by Wolff's dictionary: {wolff_count}")
     print(f"contraction rows: {stats['contraction_rows']}")
+    print(f"joined readings that name their marker: {len(markers)}")
+    # Rules 4 and 8 made the rest; these are Wiktionary's own joined forms, for review (a wrong one gets a '-' row).
+    print(f"marked by their shape alone ({len(by_shape_only)}):")
+    for surface, upos, lemma in by_shape_only:
+        print(f"  {surface}\t{upos}\t{lemma}\t{markers[(surface, upos, lemma)]}")
     print(f"total rows: {stats['rows']}; distinct surfaces: {stats['surfaces']}; surfaces with >1 lemma: {multi_lemma}")
     print(f"wrote {output} ({stats['size']} bytes)")
     return stats
@@ -864,18 +908,71 @@ _PREFIX_SPELLINGS = frozenset(
 )
 
 
-def _contractions(host: str) -> list[tuple[str, int]]:
-    """The surfaces *host* takes with a contracted marker, each with its precedence (0 = plain)."""
+#: The word each written tail stands for (tunatale-u8nz.37, D2). The table cannot tell nga
+#: from ang or ni (balayng = baláy ni), nor og from ug 'and': it writes nga and og, and a
+#: course's own text overrides (mang = man + ang).
+_TAIL_MARKER = {"g": "og", "ng": "nga", "y": "y"}
+#: The words a hand row's ``marker`` column may name; ``-`` there means none.
+MARKER_WORDS = frozenset(("nga", "og", "ug", "y", "ang", "ni", "si", "sa"))
+
+
+def contracted_shapes(host: str) -> list[tuple[str, str, int, bool]]:
+    """Each surface *host* takes with a contracted marker: ``(surface, marker, rank, linker)``.
+
+    *rank* is rule 8's precedence (0 = the plain host, 1 = an n dropped, 2 = a
+    postpositive's final consonant dropped). *linker* marks rule 4's own shapes (a
+    vowel + ng, an n + g), which rule 8 leaves to rule 4. Rule 8 and the marker
+    pass both read this, so the two cannot drift.
+    """
     if host in _POSTPOSITIVES:
         stem = host[:-2] if host.endswith("ng") else host[:-1]  # ng is one consonant: lang y -> lay
-        return [(stem + m, 2) for m in _CONTRACTED]
+        return [(stem + t, _TAIL_MARKER[t], 2, False) for t in _CONTRACTED]
     if host[-1] in VOWELS:
-        return [(host + m, 0) for m in _CONTRACTED if m != "ng"]  # vowel + ng is rule 4's
+        return [(host + t, _TAIL_MARKER[t], 0, t == "ng") for t in _CONTRACTED]
     if host[-1] in "wy":
-        return [(host + m, 0) for m in _CONTRACTED]
+        return [(host + t, _TAIL_MARKER[t], 0, False) for t in _CONTRACTED]
     if host[-1] == "n":
-        return [(host[:-1] + m, 1) for m in _CONTRACTED if m != "ng"]  # n + g is rule 4's nga
+        dropped = [(host[:-1] + t, _TAIL_MARKER[t], 1, False) for t in _CONTRACTED if t != "ng"]
+        return [*dropped, (host + "g", "nga", 1, True)]  # n + g is rule 4's nga (daghang)
     return []
+
+
+def _contractions(host: str) -> list[tuple[str, int]]:
+    """Rule 8's surfaces for *host*, each with its precedence (0 = plain): rule 4's are left out."""
+    return [(surface, rank) for surface, _, rank, linker in contracted_shapes(host) if not linker]
+
+
+def contraction_markers(
+    rows: Rows, forced: dict[tuple[str, str, str], str] | None = None
+) -> dict[tuple[str, str, str], str]:
+    """The marker pass (tunatale-u8nz.37): each joined reading ``(surface, upos, lemma)`` -> its marker.
+
+    A reading is joined when its surface is one of a host's contracted shapes and
+    the host's default lemma is the reading's lemma, whichever rule made the row
+    (Wiktionary already lists akong and kadtong, so rule 4 never made them). A
+    marker word is no host (sang is never sa + nga). *forced* are the hand rows'
+    own markers, ``""`` for none; they win over the shape.
+    """
+    shapes: dict[tuple[str, str], tuple[int, str]] = {}
+    for host, _upos, lemma, is_default in rows:
+        if not is_default or host in _MARKERS or len(host) < 2:
+            continue
+        for surface, marker, rank, _ in contracted_shapes(host):
+            key = (surface, lemma)
+            if surface != host and (key not in shapes or rank < shapes[key][0]):
+                shapes[key] = (rank, marker)
+    out: dict[tuple[str, str, str], str] = {}
+    for surface, upos, lemma, _ in rows:
+        reading = (surface, upos, lemma)
+        if forced and reading in forced:
+            marker = forced[reading]
+        elif lemma != surface and (surface, lemma) in shapes:
+            marker = shapes[(surface, lemma)][1]
+        else:
+            marker = ""
+        if marker:
+            out[reading] = marker
+    return out
 
 
 def apply_contractions(
@@ -968,9 +1065,9 @@ def corpus_words(path: Path) -> list[str]:
 
 def committed_rows(path: Path = OUTPUT) -> Rows:
     """A built table's rows."""
-    with gzip.open(path, "rt", encoding="utf-8") as fh:
-        fields = [line.rstrip("\n").split("\t") for line in fh if not line.startswith("#")]
-    return {(surface, upos, lemma, int(is_default)) for surface, upos, lemma, is_default in fields}
+    from app.srs.lemma_table import read_table_rows
+
+    return {(surface, upos, lemma, is_default) for surface, upos, lemma, is_default, _ in read_table_rows(path)}
 
 
 def wolff_lexicon() -> Lexicon:
