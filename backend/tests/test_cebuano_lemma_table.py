@@ -689,6 +689,8 @@ def test_the_homographs_defaults_are_the_unmarked_readings(real):
 UNMARKED = sorted(
     {*NOT_CONTRACTED, *NOT_CONTRACTED_REVIEWED, *NO_SECOND_READING}
     | {"balay", "kini", "ko", "og", "nga", "maay", "tulog"}
+    # F1 (PR #556 review): kung is Wolff's kun 'if', not kun + the linker; kong is its control
+    | {"kung", "kong"}
 )
 
 
