@@ -128,6 +128,10 @@ def _no_writes_to_the_real_home(tmp_path_factory, monkeypatch):
     # a live instance changes what `backup` defaults to (tunatale-98zf.6). Every
     # test starts with none; TestLiveLaptopInstance builds its own.
     monkeypatch.setattr("backup_offbox.LIVE_ROOT", home / "TunaTaleLive")
+    # The dev default TTS cache is settings.tts_cache_dir, i.e. the real
+    # ~/.tunatale/tts-cache on this Mac and absent on CI. Pin it to a fake one.
+    (home / "tts-cache").mkdir()
+    monkeypatch.setattr("backup_offbox.DEV_TTS_CACHE", home / "tts-cache")
 
 
 @pytest.fixture
@@ -607,6 +611,73 @@ class TestBackupCommand:
 
         assert rc != 0
         assert not any("backup" in c for c in run.argvs), "must not upload a partial set"
+
+    def test_uploads_the_tts_clip_cache_it_is_given(self, tmp_path, secrets, monkeypatch):
+        """The clip cache holds Gemini 2.5 takes that cannot be regenerated after
+        2027-06-15 (tunatale-tegj.7), so it goes off-box with media and output."""
+        run = FakeRun(0)
+        monkeypatch.setattr("backup_offbox._run", run)
+        src = tmp_path / "tunatale_no.db"
+        _make_db(src)
+        for d in ("media", "output", "tts-cache"):
+            (tmp_path / d).mkdir()
+
+        rc = main(
+            [
+                "backup",
+                "--bucket",
+                "b",
+                "--db",
+                str(src),
+                "--media-src",
+                str(tmp_path / "media"),
+                "--output-src",
+                str(tmp_path / "output"),
+                "--tts-cache-src",
+                str(tmp_path / "tts-cache"),
+                "--staging",
+                str(tmp_path / "staging"),
+                "--no-anki-collection",
+            ]
+        )
+
+        assert rc == 0
+        backup_cmd = next(c for c in run.argvs if "backup" in c)
+        assert str(tmp_path / "tts-cache") in backup_cmd
+
+    def test_the_tts_cache_defaults_to_the_configured_one(self, tmp_path, secrets, monkeypatch):
+        run = FakeRun(0)
+        monkeypatch.setattr("backup_offbox._run", run)
+        cache = tmp_path / "configured-cache"
+        cache.mkdir()
+        monkeypatch.setattr("backup_offbox.DEV_TTS_CACHE", cache)
+        src = tmp_path / "tunatale_no.db"
+        _make_db(src)
+        for d in ("media", "output"):
+            (tmp_path / d).mkdir()
+
+        argv = ["backup", "--bucket", "b", "--db", str(src), "--media-src", str(tmp_path / "media")]
+        argv += ["--output-src", str(tmp_path / "output"), "--staging", str(tmp_path / "staging")]
+        assert main([*argv, "--no-anki-collection"]) == 0
+
+        backup_cmd = next(c for c in run.argvs if "backup" in c)
+        assert str(cache) in backup_cmd
+
+    def test_a_missing_tts_cache_is_refused_before_anything_uploads(self, tmp_path, secrets, monkeypatch, capsys):
+        run = FakeRun(0)
+        monkeypatch.setattr("backup_offbox._run", run)
+        src = tmp_path / "tunatale_no.db"
+        _make_db(src)
+        for d in ("media", "output"):
+            (tmp_path / d).mkdir()
+
+        argv = ["backup", "--bucket", "b", "--db", str(src), "--media-src", str(tmp_path / "media")]
+        argv += ["--output-src", str(tmp_path / "output"), "--tts-cache-src", str(tmp_path / "gone")]
+        rc = main([*argv, "--staging", str(tmp_path / "staging"), "--no-anki-collection"])
+
+        assert rc != 0
+        assert not any("backup" in c for c in run.argvs), "must not upload a partial set"
+        assert str(tmp_path / "gone") in capsys.readouterr().out
 
     def test_prunes_to_a_retention_policy_after_a_successful_upload(self, tmp_path, secrets, monkeypatch):
         run = FakeRun(0)
@@ -1207,6 +1278,7 @@ class TestLiveLaptopInstance:
             _make_db(data / rel)
         (data / "media").mkdir()
         (data / "output").mkdir()
+        (data / ".tunatale/tts-cache").mkdir(parents=True)
         (root / "live.env").write_text(f"SYNC_ENABLED={sync}\n")
         monkeypatch.setattr("backup_offbox.LIVE_ROOT", root)
         return data
@@ -1224,13 +1296,16 @@ class TestLiveLaptopInstance:
         backup_cmd = next(c for c in run.argvs if "backup" in c)
         assert str(data / "media") in backup_cmd
         assert str(data / "output") in backup_cmd
+        assert str(data / ".tunatale/tts-cache") in backup_cmd
         staged = {p.name.split(".")[0] for p in (tmp_path / "staging").glob("tunatale_*.db")}
         assert staged == {"tunatale_ceb", "tunatale_no"}, "every live language DB, ceb included"
         assert list((tmp_path / "staging/identity").glob("auth.*.db"))
         assert (tmp_path / "staging/identity/users/2").is_dir()
         assert "the accounts DB and 1 learner deck(s)" in capsys.readouterr().out
 
-    @pytest.mark.parametrize("flag", ["--db", "--media-src", "--output-src", "--auth-db", "--users-dir"])
+    @pytest.mark.parametrize(
+        "flag", ["--db", "--media-src", "--output-src", "--tts-cache-src", "--auth-db", "--users-dir"]
+    )
     def test_a_source_outside_the_live_data_is_refused(self, tmp_path, secrets, monkeypatch, capsys, flag):
         self._live(tmp_path, monkeypatch)
         stray = tmp_path / "dev" / "tunatale_no.db"

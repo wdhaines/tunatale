@@ -77,6 +77,9 @@ LOG_HINT = "~/.tunatale/logs/backup.log (when run by the LaunchAgent)"
 # switch.sh's laptop instance (tunatale-qyw0). While learning runs there, ITS
 # data is the live copy, and the dev tree this script defaults to is not.
 LIVE_ROOT = Path(os.environ.get("TT_LIVE_ROOT") or "~/TunaTaleLive").expanduser()
+# The TTS clip cache. It holds Gemini 2.5 takes, which cannot be regenerated once
+# that model retires on 2027-06-15 (tunatale-tegj.7), so it ships with media.
+DEV_TTS_CACHE = settings.tts_cache_dir
 
 
 class MissingSecret(Exception):
@@ -410,7 +413,7 @@ def laptop_is_live(root: Path) -> bool:
     return "SYNC_ENABLED=true" in (line.strip() for line in lines)
 
 
-def _live_sources(args, data: Path) -> tuple[list[Path], Path, Path, Path, Path] | str:
+def _live_sources(args, data: Path) -> tuple[list[Path], Path, Path, Path, Path, Path] | str:
     """The laptop instance's sources, or the reason to refuse.
 
     The LaunchAgent runs in the dev checkout with the dev .env, so every default
@@ -422,7 +425,7 @@ def _live_sources(args, data: Path) -> tuple[list[Path], Path, Path, Path, Path]
     still ship the dev copy and report success. The desktop Anki collection is
     the same file whichever side is live, so it is exempt.
     """
-    given = [*(args.db or []), args.media_src, args.output_src, args.auth_db, args.users_dir]
+    given = [*(args.db or []), args.media_src, args.output_src, args.tts_cache_src, args.auth_db, args.users_dir]
     for path in (p.expanduser().resolve() for p in given if p is not None):
         if not path.is_relative_to(data.resolve()):
             return f"learning is on the laptop instance ({LIVE_ROOT}), and {path} is outside its data ({data})"
@@ -433,6 +436,7 @@ def _live_sources(args, data: Path) -> tuple[list[Path], Path, Path, Path, Path]
         db_paths,
         (args.media_src or data / "media").expanduser(),
         (args.output_src or data / "output").expanduser(),
+        (args.tts_cache_src or data / ".tunatale" / "tts-cache").expanduser(),
         args.auth_db or data / "auth.db",
         args.users_dir or data / "users",
     )
@@ -443,12 +447,13 @@ def _cmd_backup(args, env) -> int:
         live = _live_sources(args, LIVE_ROOT / "data")
         if isinstance(live, str):
             return _fail(f"refusing: {live}", notify=args.notify)
-        db_paths, media, output, auth_db, users_dir = live
+        db_paths, media, output, tts_cache, auth_db, users_dir = live
         print(f"learning is on the laptop instance: backing up {LIVE_ROOT / 'data'}")
     else:
         db_paths = [Path(p) for p in (args.db or _default_db_paths())]
         media = (args.media_src or _BACKEND_DIR / "media").expanduser()
         output = (args.output_src or _BACKEND_DIR / "output").expanduser()
+        tts_cache = (args.tts_cache_src or DEV_TTS_CACHE).expanduser()
         # Accounts only where there are accounts to lose; learner decks beside the
         # first DB, where the app puts them (app.storage.user_dbs).
         auth_db = args.auth_db or (
@@ -463,7 +468,7 @@ def _cmd_backup(args, env) -> int:
     # Restic treats a vanished path as a warning and exits 3 having backed up
     # the rest — a silent partial backup is precisely what this script exists
     # to prevent, so a missing tree refuses to run at all.
-    sources = [*db_paths, media, output]
+    sources = [*db_paths, media, output, tts_cache]
     if not skip_anki:
         sources.append(anki_collection)
     if auth_db is not None:
@@ -495,7 +500,7 @@ def _cmd_backup(args, env) -> int:
     # unrelated API keys the invoking shell happened to be carrying.
     print(f"uploading to {redacted(env)['RESTIC_REPOSITORY']}")
 
-    cmd = ["restic", "backup", str(staging), str(media), str(output)]
+    cmd = ["restic", "backup", str(staging), str(media), str(output), str(tts_cache)]
     if _run(cmd, env=env).returncode != 0:
         return _fail("restic backup returned non-zero", notify=args.notify)
 
@@ -535,7 +540,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p_restore.add_argument("--target", type=Path, required=True, help="directory to restore into")
     p_restore.set_defaults(handler=_cmd_restore)
 
-    p_backup = sub.add_parser("backup", parents=[common], help="stage fresh DB snapshots and upload media/output/DBs")
+    p_backup = sub.add_parser(
+        "backup", parents=[common], help="stage fresh DB snapshots and upload media/output/TTS cache/DBs"
+    )
     p_backup.add_argument(
         "--db",
         action="append",
@@ -554,6 +561,12 @@ def _build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help="output tree to upload (default: backend/output, or the live laptop instance's)",
+    )
+    p_backup.add_argument(
+        "--tts-cache-src",
+        type=Path,
+        default=None,
+        help="TTS clip cache to upload (default: TTS_CACHE_DIR, or the live laptop instance's)",
     )
     p_backup.add_argument(
         "--staging",

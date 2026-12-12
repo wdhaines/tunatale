@@ -1213,8 +1213,13 @@ which is the failure this project has already had twice.
 
 Sources are a **fresh** snapshot of each configured language DB, plus the Anki
 collection (`settings.anki_collection_path`, by default
-`~/Library/Application Support/Anki2/Will/collection.anki2`), plus `backend/media`
-and `backend/output`. Pass `--no-anki-collection` to skip the collection on a
+`~/Library/Application Support/Anki2/Will/collection.anki2`), plus `backend/media`,
+`backend/output` and the TTS clip cache (`TTS_CACHE_DIR`, by default
+`~/.tunatale/tts-cache`; `--tts-cache-src` overrides it). While the laptop
+instance is live, all three trees come from `~/TunaTaleLive/data` instead
+(`media`, `output`, `.tunatale/tts-cache`). The cache is there because its
+Gemini 2.5 takes cannot be regenerated after that model retires on 2027-06-15
+(tunatale-tegj.7). Pass `--no-anki-collection` to skip the collection on a
 deployment with no Anki, or `--anki-collection PATH` to override the default
 path.
 
