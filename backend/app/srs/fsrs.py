@@ -647,12 +647,13 @@ def _due_moved_by_tt_since_sync(prev: DirectionState, col_crt: int) -> bool:
     ``anki_due`` (tunatale-byzl, PR #563 review F4).
 
     Only sync writes ``anki_due``, so after a TT grade it names the pre-grade due
-    while ``due_at`` holds the new one. Both conditions are needed: ``dirty_fsrs``
-    alone also marks rows TT changed without regrading (an unsuspend), whose
-    ``last_review`` is still the pull's day marker that only the ``anki_due``
-    branch's index-domain count inverts; and a clean row's ``due_at`` is the
-    pull's representative of ``anki_due`` by construction. A row graded during
-    a push stays dirty (Layer 99) and is read here as TT's.
+    while ``due_at`` holds the new one. ``dirty_fsrs`` also marks rows TT changed
+    without regrading (an unsuspend); for those, and for every clean row, the
+    pull wrote ``due_at`` as the representative of ``anki_due``, so both branches
+    of ``_scheduled_days_for_grade`` agree (both decode the last answer's day the
+    same way since review F1 of PR #564). The due comparison keeps such rows on
+    Anki's own value. A row graded during a push stays dirty (Layer 99) and is
+    read here as TT's.
     """
     return prev.dirty_fsrs and col_day_for_review_due_at(col_crt, prev.due_at) != prev.anki_due
 
