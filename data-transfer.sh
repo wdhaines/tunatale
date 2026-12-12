@@ -111,6 +111,14 @@ USER_DB_RE='^users/[0-9]+/tunatale_[a-z]+\.db$'
 die() { echo "data-transfer: $*" >&2; exit 1; }
 ssh_box() { ssh -i "$SSH_KEY" -o BatchMode=yes -o ConnectTimeout=15 "${USER_AT}${HOST}" "$@"; }
 compose() { ssh_box "cd $REMOTE_DIR && sudo docker compose $*"; }
+# Dev's side of a pull is saved by an APFS clone, not rsync's --backup-dir: macOS's
+# /usr/bin/rsync is openrsync, whose --backup-dir fails once a pull overwrites a file
+# (2026-12-11: "mkdir: File exists", mode-0 backups, the switch stopped mid-audio).
+backup_local_dir() {
+  [ -d "$1" ] || return 0
+  mkdir -p "$(dirname "$2")"
+  cp -Rpc "$1" "$2"
+}
 RSYNC_REMOTE=(rsync -a --rsync-path="sudo rsync" -e "ssh -i $SSH_KEY -o BatchMode=yes")
 
 usage() { sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
@@ -317,8 +325,9 @@ to_dev() {
   done
   echo "==> copying directories"
   for e in "${DIRS[@]}"; do
+    backup_local_dir "$(field "$e" 2)" "$bk/$(field "$e" 1)"
     mkdir -p "$(field "$e" 2)"
-    "${RSYNC_REMOTE[@]}" --delete --backup --backup-dir="$bk/$(field "$e" 1)" "${USER_AT}${HOST}:$VOL/$(field "$e" 3)/" "$(field "$e" 2)/"
+    "${RSYNC_REMOTE[@]}" --delete "${USER_AT}${HOST}:$VOL/$(field "$e" 3)/" "$(field "$e" 2)/"
     echo "    $(field "$e" 1)"
   done
   for e in "${FILES[@]}"; do
