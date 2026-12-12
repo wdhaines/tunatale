@@ -400,6 +400,67 @@ def test_a_nasal_prefix_never_restores_a_loan_look_alike():
     assert choose_vowels("pamisti", _lex(**_ROOT_SPLIT_LEX)) == ("pamisti", "unknown")
 
 
+# h0q3.33: the three oracle words h0q3.30 left.
+_H33_LEX = {
+    "entries": {
+        "buhi": "alive",
+        "nabu": "x",  # what the analyser reached before: nang|i + nabu + -hi
+        "pulu": "short-sleeved sport shirt",  # Wolff's púlu_1 is Spanish polo; púlù 'ten' is native
+        "human": "finished",
+        "hum": "home base in games",
+        "ikaw": "you",
+        "kan": "x",
+    },
+    "freq": {"buhi": 1718, "kinabuhi": 5111, "polo": 114, "pulo": 96, "human": 24168},
+    "es": ["polo"],
+    "en": [("home", "hom", 300)],
+}
+
+
+@pytest.mark.parametrize(
+    ("word", "vowels"),
+    [
+        ("kinabuhi", "kinabuhi"),  # ka- with the -in- infix (kina-) + buhi
+        ("nanginabuhi", "nanginabuhi"),  # naN- + kinabuhi: N + k -> ng, then kina- + buhi
+        ("humag", "humag"),  # human + ug: the n drops before the contracted g (Wolff: humag kalígù)
+        ("kahumag", "kahumag"),  # ka- + human + ug
+    ],
+)
+def test_infixed_ka_and_the_n_dropped_before_contracted_ug(word, vowels):
+    assert choose_vowels(word, _lex(**_H33_LEX)) == (vowels, "native")
+
+
+def test_the_dropped_n_costs_a_letter():
+    # sígig is sige + ug (corpus sigeg 36 vs sigig 6), not the fish net sigin + ug
+    lex = _lex(entries=["sigi", "sigin"], freq={"sige": 1324}, es=["sigue"])
+    assert choose_vowels("sigig", lex) == ("sigeg", "loan-es")
+
+
+def test_an_infixed_prefix_reads_its_root_as_native():
+    # Wolff's bukal is Spanish vocal 'board member', but pina- + bukal is 'boiled'; muta
+    # 'eye mucus' sounds like Spanish mota. And mu- never follows kina-/pina-: pinamuhuan
+    # read as pina- + mu- + hu + -an wrote the mu as mo.
+    lex = _lex(entries=["bukal", "muta", "ta", "hu"], freq={"bokal": 50, "mota": 50}, es=["vocal", "mota"])
+    assert choose_vowels("pinabukal", lex) == ("pinabukal", "native")
+    assert choose_vowels("kinamuta", lex) == ("kinamuta", "native")
+    assert choose_vowels("pinamuhuan", lex)[0] == "pinamuhuan"
+
+
+def test_hum_alone_is_still_wolffs_loan_home():
+    # control: the contraction reading needs the g; bare hum is Wolff's 'home base'
+    assert choose_vowels("hum", _lex(**_H33_LEX))[0] == "hom"
+
+
+def test_a_word_ending_in_a_glottal_stop_is_no_loan():
+    # Spanish words end in a vowel, never a glottal stop: púlù 'ten' is native, while
+    # púlu 'polo shirt' (same letters, no glottal) stays the loan. Over Wolff's written
+    # forms the rule also fixes pisù 'chick' (not peso) and ginubà (guba, not 'goober').
+    lex = _lex(**_H33_LEX)
+    assert handbook_spelling("púlù", lex).text == "púlò"
+    assert handbook_spelling("púlu", lex).text == "pólo"
+    assert handbook_spelling("pulù", lex).text == "pulô"
+
+
 def test_words_without_vowels_and_stray_marks():
     lex = _lex()
     assert handbook_spelling("ng", lex).text == "ng"
