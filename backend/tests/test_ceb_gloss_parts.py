@@ -294,6 +294,10 @@ def test_ma_on_an_adjective_root_is_the_adjective_with_no_english_to_go_by(lexic
         # hángyò {1} [A; b5c] 'ask for s.t., request as a favor' is a verb sense with its class
         # code, and it comes first: 'haggle the price down' is {2}
         ("mohángyò", "propose, ask a favor", "mo- will + hángyò ask for, request as a favor"),
+        # Withheld as 'a noun row' by an agent's Lesson 10 review; the owner shipped it (2026-12-12,
+        # tunatale-tofg.17). Wolff names a focus form's subject ('thing made to coincide' is ìatól,
+        # 'something to eat' makâon), and súhul [A; c] licenses i- 1 'put, bring, convey'.
+        ("isúhol", "money to pay a salary", "i- will bring it + súhol hire for wages, pay a certain wage"),
     ],
 )
 def test_a_withheld_row_reads_right(lexicon, word, english, line):
@@ -328,22 +332,9 @@ def test_a_withheld_row_reads_right_or_says_nothing(lexicon, word, english, righ
     assert line is None or not any(w in line for w in wrong), line
 
 
-# Known wrong, still withheld from the book: the row's English reaches a verb sense only through
-# one loose word ('pay' in súhul's 'hire for wages, pay a certain wage'), and every rule tried that
-# silences it also silenced right lines that agree the same way (molakáw 'want to go out' is lakáw
-# 'walk'; makâon 'something to eat' is a noun-headed English that reads well). Strict: fixing it
-# turns this red. Tried and measured (tunatale-tofg.17, 2026-12-11): a head word that never starts
-# a Wolff verb gloss (Wolff starts verb glosses with 'money': 'for money to get all crumpled').
-_LOOSE_ENGLISH = pytest.mark.xfail(
-    strict=True, reason="tunatale-30t0: no rule yet separates these from rows that agree as loosely"
-)
-
-
 @pytest.mark.parametrize(
     ("word", "english"),
     [
-        # a noun: the row is 'money to pay a salary', which no inflection of súhul says
-        pytest.param("isúhol", "money to pay a salary", marks=_LOOSE_ENGLISH),
         # no sense of unay is 'do by oneself'; it reached 'do some harm to a member of one's own
         # family' through 'do' alone (tunatale-tofg.17)
         ("nangunáy", "do by oneself"),
