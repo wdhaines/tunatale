@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 
-from app.models.srs_item import Direction, DirectionState, SRSState
+from app.models.srs_item import Direction, DirectionState, Rating, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from app.plugins.anki_sync.sync import (
     AnkiSync,
@@ -4831,3 +4831,61 @@ def test_no_revlog_row_is_derived_for_a_collocation_deleted_during_the_push():
     writer = FakeWriter()
     AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
     assert "write_revlog" not in writer.action_names()
+
+
+class TestRevlogShapeOnTheIntroductionArc:
+    """tunatale-4vik (Layer 106). prior_state='new' is sticky through graduation, so
+    the fallback reads what the card was answered FROM off ``introduced_at``: a
+    review answered on the day the card graduated logs Review (1), as Anki does;
+    a brand-new card's first answer still logs Learn (0)."""
+
+    @staticmethod
+    def _answer(ratings, *, reset_introduced=False):
+        """Answer a new card through the real scheduler, seconds apart."""
+        from app.models.srs_item import SRSItem
+        from app.srs.fsrs import schedule
+
+        unit = SyntacticUnit(text="t", translation="t", word_count=1, difficulty=1, source="t")
+        now = datetime(2026, 12, 12, 15, 0, tzinfo=UTC)
+        item = SRSItem(
+            syntactic_unit=unit,
+            directions={Direction.RECOGNITION: DirectionState(direction=Direction.RECOGNITION, due_at=now)},
+            guid="g-arc",
+            anki_note_id=1,
+        )
+        for i, rating in enumerate(ratings):
+            item = schedule(
+                item,
+                rating,
+                direction=Direction.RECOGNITION,
+                now=now + timedelta(seconds=5 * i),
+                learn_steps=[1.0, 10.0],
+                relearn_steps=[10.0],
+            )
+        ds = item.directions[Direction.RECOGNITION]
+        return replace(ds, introduced_at=None) if reset_introduced else ds
+
+    def test_review_on_the_graduation_day_logs_review(self):
+        from app.plugins.anki_sync.sync import _derive_revlog_shape
+
+        ds = self._answer([Rating.GOOD, Rating.GOOD, Rating.GOOD])
+        assert (ds.state, ds.prior_state, ds.prior_left) == (SRSState.REVIEW, SRSState.NEW, None)  # the ambiguity
+        type_, _ivl, last_ivl = _derive_revlog_shape(ds, [1.0, 10.0], [10.0])
+        assert type_ == 1
+        assert last_ivl == round(ds.prior_stability)  # Layer 104's prior-review residual
+
+    def test_first_answer_easy_still_logs_learn(self):
+        """The control: same post-answer shape, but introduced by this answer."""
+        from app.plugins.anki_sync.sync import _derive_revlog_shape
+
+        ds = self._answer([Rating.EASY])
+        assert (ds.state, ds.prior_state, ds.prior_left) == (SRSState.REVIEW, SRSState.NEW, None)
+        assert ds.introduced_at == ds.last_review
+        assert _derive_revlog_shape(ds, [1.0, 10.0], [10.0])[::2] == (0, 0)
+
+    def test_without_an_introduction_stamp_it_reads_as_new(self):
+        """A legacy row with no introduced_at keeps the pre-Layer-106 reading."""
+        from app.plugins.anki_sync.sync import _derive_revlog_shape
+
+        ds = self._answer([Rating.GOOD, Rating.GOOD, Rating.GOOD], reset_introduced=True)
+        assert _derive_revlog_shape(ds, [1.0, 10.0], [10.0])[::2] == (0, 0)

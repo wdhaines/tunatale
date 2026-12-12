@@ -1540,13 +1540,20 @@ class TestLearningStepRevlogEncoding:
 class TestReviewIntervalCascade:
     """FSRS review interval cascade (Anki parity)."""
 
-    def test_greater_than_last(self):
-        from app.srs.fsrs import _greater_than_last
+    def test_minimum_review_fuzz_interval_matches_ankis_own_cases(self):
+        """Anki 26.08+ ``fuzz.rs::minimum_review_fuzz_interval``, with the three
+        cases from its own unit test (``..._preserves_previous_only_within_range``).
+        The middle branch (the interval barely grew, so fuzz may not shrink it
+        below the previous one) is what ``greater_than_last`` lacked (tunatale-4vik)."""
+        from app.srs.fsrs import _minimum_review_fuzz_interval
 
-        assert _greater_than_last(0, 0) == 0
-        assert _greater_than_last(0, 5) == 0
-        assert _greater_than_last(5, 5) == 0
-        assert _greater_than_last(6, 5) == 6
+        assert _minimum_review_fuzz_interval(2.7269483, 4, 36500) == 4
+        assert _minimum_review_fuzz_interval(2.7269483, 5, 36500) == 0
+        assert _minimum_review_fuzz_interval(4.591988, 4, 36500) == 5
+        # Grown past the previous interval: one more than it.
+        assert _minimum_review_fuzz_interval(6.0, 5, 36500) == 6
+        # No previous interval: 0 (the call site floors hard at 1).
+        assert _minimum_review_fuzz_interval(0.4, 0, 36500) == 0
 
     def test_review_good_interval_exceeds_hard_by_at_least_one(self):
         """Cascade ensures Good ≥ Hard + 1 for adjacent ratings."""
