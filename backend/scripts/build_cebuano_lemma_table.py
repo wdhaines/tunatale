@@ -123,22 +123,36 @@ Rules, in order (see the brief for rationale):
    course's own text overrides). Whichever rule made the row: Wiktionary already
    lists akong and kadtong. A hand row's ``marker`` column wins (``-`` = none). The
    host reading itself is unchanged; a row with no marker keeps four fields.
+
+The build writes ``cebuano_lemmas.inputs.json`` beside the table (tunatale-yokp): a
+digest of what it read from each committed input, through its own loaders
+(``input_digests``). ``test_the_committed_lemma_table_was_built_from_the_committed_inputs``
+compares it with the repo and names the rebuild, so a hand-list, variant, 625-list,
+surface-count, lexicon or pronoun-host change fails at the gate instead of at deploy.
+What the loaders skip (notes, comments, the surface table's header lines, the
+lexicon's Handbook spellings) moves nothing. The chain lemma -> frequency -> lexicon
+-> lemma settles in one round (measured): after a frequency or lexicon rebuild the
+guard may fire once more, and that rebuild usually changes only the record. The code
+and the kaikki extract are not in the record; deploy's
+``check_cebuano_lemma_table_fresh.py`` rebuilds and diffs for those.
 """
 
 from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import io
 import json
 import sys
 import unicodedata
 from collections import Counter, defaultdict
+from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Iterable, Mapping, Sequence
 
     from app.plugins.languages.ceb.affixes import Lexicon
 
@@ -1120,17 +1134,95 @@ def committed_rows(path: Path = OUTPUT) -> Rows:
     return {(surface, upos, lemma, is_default) for surface, upos, lemma, is_default, _ in read_table_rows(path)}
 
 
+@cache
 def wolff_lexicon() -> Lexicon:
-    """The committed Wolff lexicon, as rules 6b and 8 read it."""
+    """The committed Wolff lexicon, as rules 6b and 8 read it (read once per process)."""
     from app.plugins.languages.ceb.affixes import default_hosts, lexicon
     from app.plugins.languages.ceb.wolff_cards import load_lexicon
 
     return lexicon(load_lexicon().entries, hosts=default_hosts())
 
 
-def build_committed(source: Path, output: Path) -> dict:
-    """The committed table's build: *source* with every committed input."""
-    return build_from_path(source, output, BASE_LIST, CLOSED_CLASS, SPELLING_VARIANTS, CORPUS_WORDS, wolff_lexicon())
+def inputs_path(table: Path) -> Path:
+    """The record of what *table* was built from: cebuano_lemmas.tsv.gz -> cebuano_lemmas.inputs.json."""
+    return table.with_name(table.name.removesuffix(".tsv.gz") + ".inputs.json")
+
+
+INPUTS_PATH = inputs_path(OUTPUT)
+
+ABOUT = (
+    "Digests of the committed inputs cebuano_lemmas.tsv.gz was built from, each read through the "
+    "build's own loader. Written by scripts/build_cebuano_lemma_table.py and checked by "
+    "tests/test_build_cebuano_lemma_table.py; never edit by hand, rebuild the table."
+)
+
+STALE = (
+    "cebuano_lemmas.tsv.gz was built from other versions of {moved}, so it may be stale. Rebuild it on "
+    "the laptop (the build reads the kaikki extract in backend/scripts/local/kaikki): cd backend && uv run "
+    "python scripts/build_cebuano_lemma_table.py, then commit cebuano_lemmas.tsv.gz and "
+    "cebuano_lemmas.inputs.json together. If this fails right after a frequency or lexicon rebuild, "
+    "rebuild the lemma table once more; usually only cebuano_lemmas.inputs.json changes. If the table "
+    "itself changes, rebuild the frequency tables again (test_build_cebuano_frequency will say so)."
+)
+
+
+def _encodable(value: object) -> object:
+    """A set as a sorted list, so it encodes in one order (dicts are sorted by ``sort_keys``)."""
+    if isinstance(value, (set, frozenset)):
+        return sorted(value)
+    raise TypeError(f"cannot digest {type(value).__name__}")
+
+
+def _digest(value: object) -> str:
+    encoded = json.dumps(value, sort_keys=True, default=_encodable, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def input_digests(
+    base_list: Path = BASE_LIST,
+    closed_class: Path = CLOSED_CLASS,
+    spelling_variants: Path = SPELLING_VARIANTS,
+    corpus: Path = CORPUS_WORDS,
+    wolff: Lexicon | None = None,
+) -> dict[str, str]:
+    """Input name -> a digest of what the build reads from it, through the build's own loaders.
+
+    Measured in tunatale-yokp (2026-12-06): what a loader skips (notes, comments, the
+    surface table's header lines, the lexicon's Handbook spellings) moves no digest. The
+    closed-class rows are sorted because the build reads them as a dict; the spelling
+    variants keep file order because rule 7 applies them in order. *wolff* defaults to
+    the committed lexicon, as rule 6b reads it.
+    """
+    lex = wolff if wolff is not None else wolff_lexicon()
+    return {
+        base_list.name: _digest(base_list_headwords(base_list)),
+        closed_class.name: _digest(sorted(load_closed_class(closed_class))),
+        spelling_variants.name: _digest(load_spelling_variants(spelling_variants)),
+        corpus.name: _digest((corpus_words(corpus), corpus_counts(corpus), corpus_capitalised(corpus))),
+        "wolff_lexicon.json.gz": _digest((lex.roots, lex.written, lex.takes, lex.gloss, lex.size, lex.root_pos)),
+        "pronouns.json, spatial.json": _digest(lex.hosts),
+    }
+
+
+def stale_inputs(recorded: Mapping[str, str], current: Mapping[str, str]) -> list[str]:
+    return sorted(k for k in recorded.keys() | current.keys() if recorded.get(k) != current.get(k))
+
+
+def stale_message(moved: list[str]) -> str:
+    return STALE.format(moved=", ".join(moved))
+
+
+def build_committed(source: Path, output: Path, build=None, wolff: Lexicon | None = None) -> dict:
+    """The committed table's build: *source* with every committed input, and its record beside *output*.
+
+    *build* and *wolff* stand in for ``build_from_path`` and the committed lexicon in
+    tests (the real build takes minutes, the lexicon over a second to load).
+    """
+    lex = wolff if wolff is not None else wolff_lexicon()
+    stats = (build or build_from_path)(source, output, BASE_LIST, CLOSED_CLASS, SPELLING_VARIANTS, CORPUS_WORDS, lex)
+    record = {"about": ABOUT, "inputs": input_digests(wolff=lex)}
+    inputs_path(output).write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return stats
 
 
 def main(argv: Sequence[str] | None = None) -> int:
