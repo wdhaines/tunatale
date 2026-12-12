@@ -1352,3 +1352,228 @@ def test_the_marker_pass_marks_an_s_join_only_after_a_function_word():
     markers = contraction_markers(rows)
     assert markers.get(("siyas", "PRON", "siya")) == "sa"
     assert ("kwartos", "NOUN", "kwarto") not in markers
+
+
+# ── the record of what the committed table was built from (tunatale-yokp) ──────
+# Design and measurements: .beads-tasks/briefs/findings-yokp-lemma-table-input-guard-2026-12.md.
+# Each input is digested through the build's own loader, so a change the build does
+# not read (a note column, an hb spelling, the surface table's header) moves nothing.
+
+_BASE = [("verb", "eat", "kaon", "reviewed"), ("noun", "house", "balay", "reviewed")]
+_CLOSED = [("ang", "DET", "ang", ""), ("nay", "ADV", "na", "only")]
+_VARIANTS = [("puwede", "pwede", "spelling")]
+_SURFACE = [("sa", 9, 1), ("balay", 4, 0)]
+_SURFACE_HEADER = ("#source=x", "#total_tokens=13", "#lemma_defaults_sha256=abc")
+_WOLFF_ENTRIES = (
+    wolff_entry("kaon", ("v", "A", "eat"), subs=(("pagkaon", (("n", None, "food"),)),)),
+    wolff_entry("balay", ("n", None, "house")),
+)
+_REC_HOSTS = ("ako", "kini")
+
+
+def _write_inputs(
+    folder,
+    base=_BASE,
+    closed=_CLOSED,
+    variants=_VARIANTS,
+    surface=_SURFACE,
+    header=_SURFACE_HEADER,
+    comment="# hand-kept",
+    note="a note",
+):
+    folder.mkdir(parents=True)
+    base_path = folder / "base625.tsv"
+    base_path.write_text(
+        f"{comment}\ncategory\tenglish\tcebuano\tstatus\n" + "".join(f"{c}\t{e}\t{w}\t{s}\n" for c, e, w, s in base),
+        encoding="utf-8",
+    )
+    closed_path = folder / "closed_class.tsv"
+    closed_path.write_text(
+        f"{comment}\nsurface\tupos\tlemma\tnote\tonly\tmarker\n"
+        + "".join(f"{s}\t{u}\t{lem}\t{note}\t{o}\t\n" for s, u, lem, o in closed),
+        encoding="utf-8",
+    )
+    variants_path = folder / "spelling_variants.tsv"
+    variants_path.write_text(
+        f"{comment}\nvariant\tmain\tkind\tnote\n" + "".join(f"{v}\t{m}\t{k}\t{note}\n" for v, m, k in variants),
+        encoding="utf-8",
+    )
+    surface_path = folder / "cebuano_surface_frequency.tsv.gz"
+    with gzip.open(surface_path, "wt", encoding="utf-8") as fh:
+        fh.write("".join(f"{h}\n" for h in header) + "".join(f"{w}\t{n}\t{c}\n" for w, n, c in surface))
+    return base_path, closed_path, variants_path, surface_path
+
+
+def _lemma_inputs(folder, entries=_WOLFF_ENTRIES, hosts=_REC_HOSTS, **tables):
+    from app.plugins.languages.ceb.affixes import lexicon
+    from scripts.build_cebuano_lemma_table import input_digests
+
+    base, closed, variants, surface = _write_inputs(folder, **tables)
+    return input_digests(
+        base_list=base,
+        closed_class=closed,
+        spelling_variants=variants,
+        corpus=surface,
+        wolff=lexicon(entries, hosts=hosts),
+    )
+
+
+def test_the_lemma_build_records_exactly_the_six_measured_inputs():
+    from app.plugins.languages.ceb.affixes import lexicon
+    from scripts.build_cebuano_lemma_table import input_digests
+
+    assert set(input_digests(wolff=lexicon(_WOLFF_ENTRIES))) == {
+        "base625.tsv",
+        "closed_class.tsv",
+        "spelling_variants.tsv",
+        "cebuano_surface_frequency.tsv.gz",
+        "wolff_lexicon.json.gz",
+        "pronouns.json, spatial.json",
+    }
+
+
+@pytest.mark.parametrize(
+    ("change", "moved"),
+    [
+        ({"closed": _CLOSED[:1]}, "closed_class.tsv"),  # a row removed: the semantic test's gap
+        ({"closed": [_CLOSED[0], ("nay", "ADV", "na", "")]}, "closed_class.tsv"),  # `only` dropped
+        ({"variants": [*_VARIANTS, ("sab", "usab", "spelling")]}, "spelling_variants.tsv"),
+        ({"base": [*_BASE, ("adjective", "good", "maayo", "reviewed")]}, "base625.tsv"),
+        ({"surface": [("sa", 10, 1), ("balay", 4, 0)]}, "cebuano_surface_frequency.tsv.gz"),
+        ({"surface": [("sa", 9, 2), ("balay", 4, 0)]}, "cebuano_surface_frequency.tsv.gz"),  # capitalised
+        ({"surface": [("balay", 4, 0), ("sa", 9, 1)]}, "cebuano_surface_frequency.tsv.gz"),  # word order
+        ({"hosts": (*_REC_HOSTS, "siya")}, "pronouns.json, spatial.json"),
+    ],
+)
+def test_a_change_the_build_reads_moves_only_its_inputs_digest(tmp_path, change, moved):
+    from scripts.build_cebuano_lemma_table import stale_inputs
+
+    before = _lemma_inputs(tmp_path / "a")
+    after = _lemma_inputs(tmp_path / "b", **change)
+    assert stale_inputs(before, after) == [moved]
+
+
+def test_a_form_that_licenses_an_affix_moves_only_the_lexicons_digest(tmp_path):
+    from scripts.build_cebuano_lemma_table import stale_inputs
+
+    licensed = (
+        wolff_entry("kaon", ("v", "A", "eat"), subs=(("pagkaon", (("n", None, "food"),)), ("ka-an", ()))),
+        _WOLFF_ENTRIES[1],
+    )
+    before = _lemma_inputs(tmp_path / "a")
+    after = _lemma_inputs(tmp_path / "b", entries=licensed)
+    assert stale_inputs(before, after) == ["wolff_lexicon.json.gz"]
+
+
+def test_a_lexicon_change_the_decoder_does_not_read_moves_nothing(tmp_path):
+    """hb, short hb, phrase and attested are not in the decoder's view (the #495 -> 94738efe shape)."""
+    from scripts.build_cebuano_lemma_table import stale_inputs
+
+    changed = json.loads(json.dumps(_WOLFF_ENTRIES))
+    for e in changed:
+        e["attested"] = True
+        for f in e["forms"]:
+            f["hb"] = f["hb"] + "x"
+            f["short"] = [{"hb": "y"}]
+            for s in f["senses"]:
+                s["phrase"] = "a phrase"
+    before = _lemma_inputs(tmp_path / "a")
+    after = _lemma_inputs(tmp_path / "b", entries=changed)
+    assert stale_inputs(before, after) == []
+
+
+def test_what_the_lemma_build_does_not_read_moves_no_digest(tmp_path):
+    """Notes, comments, the variants' kind, base625's English and non-mintable rows,
+    the surface table's header lines and closed_class's row order."""
+    from scripts.build_cebuano_lemma_table import stale_inputs
+
+    before = _lemma_inputs(tmp_path / "a")
+    after = _lemma_inputs(
+        tmp_path / "b",
+        closed=list(reversed(_CLOSED)),
+        variants=[("puwede", "pwede", "regional")],
+        base=[
+            ("verb", "to eat", "kaon", "reviewed"),
+            *_BASE[1:],
+            ("noun", "two words", "ka balay", "reviewed"),
+            ("noun", "rejected", "wala", "rejected"),
+        ],
+        header=("#source=y", "#total_tokens=99", "#lemma_defaults_sha256=def"),
+        comment="# another comment",
+        note="another note",
+    )
+    assert stale_inputs(before, after) == []
+
+
+def test_a_value_the_digest_cannot_order_is_refused_loudly():
+    """A loader that starts returning another type must be digested on purpose, not by its repr."""
+    from types import MappingProxyType
+
+    from scripts.build_cebuano_lemma_table import _digest
+
+    assert _digest({"b": frozenset({"y", "x"}), "a": 1}) == _digest({"a": 1, "b": {"x", "y"}})
+    with pytest.raises(TypeError, match="mappingproxy"):
+        _digest(MappingProxyType({"a": 1}))
+
+
+def test_the_lemma_tables_record_sits_beside_it(tmp_path):
+    from scripts.build_cebuano_lemma_table import INPUTS_PATH, OUTPUT, inputs_path
+
+    assert inputs_path(OUTPUT) == INPUTS_PATH == OUTPUT.with_name("cebuano_lemmas.inputs.json")
+    assert inputs_path(tmp_path / "x.tsv.gz") == tmp_path / "x.inputs.json"
+
+
+def test_the_lemma_stale_message_names_the_inputs_the_rebuild_and_the_cycle():
+    from scripts.build_cebuano_lemma_table import stale_message
+
+    msg = stale_message(["closed_class.tsv", "spelling_variants.tsv"])
+    assert "closed_class.tsv, spelling_variants.tsv" in msg
+    assert "uv run python scripts/build_cebuano_lemma_table.py" in msg
+    assert "cebuano_lemmas.inputs.json" in msg
+    assert "rebuild the lemma table once more" in msg
+    assert "test_build_cebuano_frequency" in msg
+
+
+def test_build_committed_writes_the_record_beside_its_output(tmp_path):
+    from app.plugins.languages.ceb.affixes import lexicon
+    from scripts.build_cebuano_lemma_table import (
+        ABOUT,
+        BASE_LIST,
+        CLOSED_CLASS,
+        OUTPUT,
+        SPELLING_VARIANTS,
+        build_committed,
+        input_digests,
+    )
+
+    before = OUTPUT.read_bytes()
+    src = write_fixture(tmp_path, [entry("kaon", "verb"), entry("ako", "pron")])
+    out = tmp_path / "x.tsv.gz"
+    seen = []
+
+    def build(source, output, *inputs):
+        seen.append((source, output, inputs[:4]))
+        return build_from_path(source, output)
+
+    lex = lexicon(_WOLFF_ENTRIES, hosts=_REC_HOSTS)
+    build_committed(src, out, build=build, wolff=lex)
+    assert seen == [(src, out, (BASE_LIST, CLOSED_CLASS, SPELLING_VARIANTS, CORPUS_WORDS))]
+    assert out.exists()
+    record = json.loads((tmp_path / "x.inputs.json").read_text(encoding="utf-8"))
+    assert record == {"about": ABOUT, "inputs": input_digests(wolff=lex)}
+    assert OUTPUT.read_bytes() == before
+
+
+def test_build_from_path_writes_no_record(tmp_path):
+    """The unit tests' builds use their own tables: only build_committed records the committed inputs."""
+    src = write_fixture(tmp_path, [entry("kaon", "verb")])
+    build_from_path(src, tmp_path / "x.tsv.gz")
+    assert not (tmp_path / "x.inputs.json").exists()
+
+
+def test_the_committed_lemma_table_was_built_from_the_committed_inputs():
+    from scripts.build_cebuano_lemma_table import INPUTS_PATH, input_digests, stale_inputs, stale_message
+
+    recorded = json.loads(INPUTS_PATH.read_text(encoding="utf-8"))["inputs"]
+    moved = stale_inputs(recorded, input_digests())
+    assert moved == [], stale_message(moved)

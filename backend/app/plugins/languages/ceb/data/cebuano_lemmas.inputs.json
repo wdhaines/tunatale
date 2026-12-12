@@ -1,0 +1,11 @@
+{
+  "about": "Digests of the committed inputs cebuano_lemmas.tsv.gz was built from, each read through the build's own loader. Written by scripts/build_cebuano_lemma_table.py and checked by tests/test_build_cebuano_lemma_table.py; never edit by hand, rebuild the table.",
+  "inputs": {
+    "base625.tsv": "eb95a4e5c4ca335f3a1ad3c41b13e27fd226d3ecdfbb0ca9b00a44b655c244cd",
+    "closed_class.tsv": "f433c5d6980184911195db554e513615268e9dca1d0055b99c927e331f89395b",
+    "spelling_variants.tsv": "c66dac1b83a0bc4251e5b47f07f349f16e136e24b43bbc4e3e3a8b2def3b0207",
+    "cebuano_surface_frequency.tsv.gz": "1be030088a495fdc9dd35ce4900826d91efbfa3e7a36b891233ac2a7da03bb16",
+    "wolff_lexicon.json.gz": "9ab1499c01a9306260bda4715f9856be1899aee485aeb558e26751a9bb8f9f4f",
+    "pronouns.json, spatial.json": "bbbbe4ea38fbb5f9670923b629ff1858c7cfb2eae5a1d4e6ceb2d4a9c1a5d451"
+  }
+}
