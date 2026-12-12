@@ -28,10 +28,10 @@ floored the wall-clock gap to it, a day short for a real crt in every zone measu
 TT's answer replays at Anki's own answer time (the revlog id), so a step near the
 cutoff meets the same ``secs_until_rollover`` on both sides.
 
-Answers in one case land seconds apart, so a case never puts a review answer on a card
-that graduated the same day: TT schedules that a day short of Anki (8 days for 9, with
-the encoder right), a scheduler question filed on its own, and it is left out of this
-table.
+Answers in one case land seconds apart, so a review answer in a case lands on the day
+its card graduated. TT scheduled those a day short of Anki (8 days for 9) until it ported
+Anki 26.08.1's ``minimum_review_fuzz_interval`` (tunatale-4vik, Layer 106); the
+``graduate-then-*-same-day`` cases pin it.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ from datetime import UTC, datetime
 import numpy as np
 import pytest
 
-from app.models.srs_item import Direction, DirectionState, Rating, SRSItem, SRSState
+from app.models.srs_item import Direction, DirectionState, Rating, SRSItem
 from app.models.syntactic_unit import SyntacticUnit
 from app.plugins.anki_sync.sync import _derive_revlog_shape
 from app.srs.anki_mirror.protobuf_wire import anki_today_col_day
@@ -89,6 +89,10 @@ CASES = [
     ("f32-50s-again", (50 / 60, 10.0), _RELEARN_SHORT, [1]),
     ("f32-70s-good", (1.0, 70 / 60), _RELEARN_SHORT, [3]),
     ("f32-0.7min-again", (0.7, 10.0), _RELEARN_SHORT, [1]),
+    # A review answered on the day the card graduated (tunatale-4vik).
+    ("graduate-then-good-same-day", _SHORT, _RELEARN_SHORT, [3, 3, 3]),
+    ("graduate-then-hard-same-day", _SHORT, _RELEARN_SHORT, [3, 3, 2]),
+    ("graduate-then-easy-same-day", _SHORT, _RELEARN_SHORT, [3, 3, 4]),
 ]
 
 
@@ -173,11 +177,13 @@ def test_learning_revlog_interval_matches_anki(
 
     # The sync fallback sees only the post-answer state. Its lastIvl for a prior
     # REVIEW comes from prior_stability (it has no prior due), so only the
-    # learning-footing priors are compared there.
+    # learning-footing priors are compared there. A review answered on the day the
+    # card graduated still carries the sticky prior_state='new', so the footing is
+    # read off Anki's row type, not prior_state.
     fb_type, fb_ivl, fb_last = _derive_revlog_shape(final, _f32_steps(learn), _f32_steps(relearn), coll.col_crt)
     kind, ivl, last_ivl = anki_rows[-1]
     assert (fb_type, fb_ivl) == (kind, ivl), "_derive_revlog_shape"
-    if final.prior_state != SRSState.REVIEW:
+    if kind != 1:
         assert fb_last == last_ivl, "_derive_revlog_shape lastIvl"
 
     if anki_card["queue"] == 3:  # interday (re)learning: due is a day number

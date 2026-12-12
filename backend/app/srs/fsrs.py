@@ -506,13 +506,26 @@ def stability_for_interval(target_interval: int, desired_retention: float, decay
     return float(_F32(target_interval) * factor / (np.power(dr, 1 / d) - 1))
 
 
-def _greater_than_last(interval: int, scheduled_days: int) -> int:
-    """Anki's greater_than_last: returns scheduled_days + 1 if interval > scheduled_days else 0.
+def _minimum_review_fuzz_interval(interval: float, previous_interval: int, maximum_interval: int) -> int:
+    """Port of Anki 26.08.1+ ``minimum_review_fuzz_interval`` (rslib/.../states/fuzz.rs).
 
-    Mirrors rslib/src/scheduler/states/review.rs ``greater_than_last``.
+    The floor a passing review's fuzz may not go below, from the previously
+    scheduled interval: one more than it once the rounded interval has grown
+    past it; the previous interval itself while it is still inside the fuzz
+    range (so fuzz cannot shrink an interval that barely grew); otherwise 0
+    (the interval shrank, e.g. after an FSRS parameter or retention change).
+
+    It replaced ``greater_than_last``, which had only the first and last
+    branches. That older rule left a review answered on the day its card
+    graduated a day short (tunatale-4vik, Layer 106). AnkiDroid's older backend
+    still runs ``greater_than_last``; TT mirrors desktop.
     """
-    if interval > scheduled_days:
-        return scheduled_days + 1
+    rounded = _rust_round_half_away(interval)
+    _, upper = _constrained_fuzz_bounds(interval, 1, maximum_interval)
+    if rounded > previous_interval:
+        return previous_interval + 1
+    if previous_interval <= upper:
+        return previous_interval
     return 0
 
 
@@ -532,7 +545,7 @@ def _passing_intervals_with_fuzz(
 
     Anki's ``passing_fsrs_review_intervals`` (rslib/.../states/review.rs:178-211)
     computes for each rating in (hard, good, easy) order:
-        ``minimum = max(greater_than_last(round(raw_i), scheduled_days), prev_fuzzed + 1)``
+        ``minimum = max(minimum_review_fuzz_interval(raw_i, scheduled_days), prev_fuzzed + 1)``
         ``result_i = with_review_fuzz(raw_i_float, minimum, max_interval)``
 
     The same ``fuzz_factor`` (sampled once via ``ChaCha12Rng(card.id + reps)``)
@@ -561,11 +574,11 @@ def _passing_intervals_with_fuzz(
         lower, upper = _constrained_fuzz_bounds(interval_raw, minimum, max_interval)
         return lower + int(factor * (1 + upper - lower))
 
-    hard_min = max(_greater_than_last(_rust_round_half_away(raw_hard), scheduled_days), 1)
+    hard_min = max(_minimum_review_fuzz_interval(raw_hard, scheduled_days, max_interval), 1)
     hard = _fuzz(raw_hard, hard_min)
-    good_min = max(_greater_than_last(_rust_round_half_away(raw_good), scheduled_days), hard + 1)
+    good_min = max(_minimum_review_fuzz_interval(raw_good, scheduled_days, max_interval), hard + 1)
     good = _fuzz(raw_good, good_min)
-    easy_min = max(_greater_than_last(_rust_round_half_away(raw_easy), scheduled_days), good + 1)
+    easy_min = max(_minimum_review_fuzz_interval(raw_easy, scheduled_days, max_interval), good + 1)
     easy = _fuzz(raw_easy, easy_min)
     return (hard, good, easy)
 
@@ -1208,7 +1221,7 @@ def schedule(
     # Layer 51 (scheduled_days fix): mirror Anki's `card.interval` via
     # `anki_due - col_day(last_review)` instead of `(due_at - last_review).days`.
     scheduled_days = _scheduled_days_for_grade(prev, col_crt)
-    # Layer 51: Anki interleaves cascade + fuzz — minimum from greater_than_last
+    # Layer 51: Anki interleaves cascade + fuzz — minimum from minimum_review_fuzz_interval (Layer 106)
     # is passed into with_review_fuzz, which clamps the fuzz lower bound. TT's
     # pre-Layer-51 two-step (cascade first, then fuzz with minimum=1) let fuzz
     # drop intervals below the cascade floor. Pass pre-fuzz floats (Anki's

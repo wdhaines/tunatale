@@ -327,7 +327,23 @@ def _derive_revlog_shape(
             type_ = 1
         return (type_, stability_days, stability_days)
 
-    type_ = _compute_review_kind(ds.prior_state)
+    # prior_state='new' is sticky over the whole introduction arc (queue-parity
+    # rule 7), so on its own it cannot say what the card was answered FROM. A prior
+    # ``left`` marks a learning step. With none, the answer came from REVIEW when the
+    # card was introduced before this answer: a review answered on the day the card
+    # graduated (tunatale-4vik). A first answer is stamped ``introduced_at`` with
+    # its own time, and a reset clears the stamp.
+    answered_from = ds.prior_state
+    if ds.prior_state == SRSState.NEW and ds.prior_left:
+        answered_from = SRSState.LEARNING
+    elif (
+        ds.prior_state == SRSState.NEW
+        and ds.introduced_at is not None
+        and ds.last_review is not None
+        and ds.introduced_at < ds.last_review
+    ):
+        answered_from = SRSState.REVIEW
+    type_ = _compute_review_kind(answered_from)
 
     if ds.state in (SRSState.LEARNING, SRSState.RELEARNING):
         new_ivl = _learning_revlog_interval(
@@ -345,16 +361,14 @@ def _derive_revlog_shape(
     else:
         new_ivl = stability_days
 
-    # prior_state='new' is sticky over the whole introduction arc (queue-parity
-    # rule 7), so on its own it cannot say the answer came from a learning step. A
-    # prior ``left`` can: a card that is really new has none.
-    prior_state = SRSState.LEARNING if ds.prior_state == SRSState.NEW and ds.prior_left else ds.prior_state
-    if prior_state == SRSState.NEW:
+    if answered_from == SRSState.NEW:
         last_ivl = 0
-    elif prior_state in (SRSState.LEARNING, SRSState.RELEARNING):
-        prior = _learning_revlog_interval(prior_state, ds.prior_left, None, learn_steps, relearn_steps, ds.last_review)
+    elif answered_from in (SRSState.LEARNING, SRSState.RELEARNING):
+        prior = _learning_revlog_interval(
+            answered_from, ds.prior_left, None, learn_steps, relearn_steps, ds.last_review
+        )
         last_ivl = prior if prior is not None else 0
-    elif ds.prior_state == SRSState.REVIEW:
+    elif answered_from == SRSState.REVIEW:
         last_ivl = max(1, round(ds.prior_stability)) if ds.prior_stability is not None else stability_days
     else:
         last_ivl = stability_days
