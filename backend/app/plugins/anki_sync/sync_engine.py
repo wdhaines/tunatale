@@ -75,6 +75,7 @@ from app.srs.fsrs import (
     _compute_revlog_interval,
     _learning_revlog_interval,
     _parse_left,
+    _step_secs,
     is_day_level_last_review,
     manual_revlog_row,
     review_interval_for_due,
@@ -308,9 +309,9 @@ def _derive_revlog_shape(
     one from ``fsrs._compute_revlog_interval``. ``revlog.type`` is the queue the
     card was *in* at rating time — the prior state, not the new state.
 
-    What the fallback cannot know: the prior state's last rating (a prior Hard on
-    the first step reads as that step) and a prior review's interval (it uses the
-    prior stability).
+    A prior learning step is read with no rating, as Anki reads it: the step at the
+    card's index, never the Hard delay (current.rs: current_delay_secs). What the
+    fallback cannot know is a prior review's interval (it uses the prior stability).
     """
     stability_days = max(1, round(ds.stability))
 
@@ -335,7 +336,7 @@ def _derive_revlog_shape(
         if new_ivl is None:
             if ds.state == SRSState.RELEARNING and relearn_steps:
                 new_ivl = revlog_secs_interval(
-                    int(relearn_steps[0] * 60), secs_until_rollover(ds.last_review) if ds.last_review else None
+                    _step_secs(relearn_steps[0]), secs_until_rollover(ds.last_review) if ds.last_review else None
                 )
             else:
                 new_ivl = stability_days

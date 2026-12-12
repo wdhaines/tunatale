@@ -898,8 +898,13 @@ _DAY_SECS = 86_400
 
 
 def _step_secs(minutes: float) -> int:
-    """Anki's ``to_secs``: a step in minutes to whole seconds, truncated (states/steps.rs)."""
-    return int(minutes * 60)
+    """Anki's ``to_secs``: a step in minutes to whole seconds, ``(v * 60.0) as u32`` (states/steps.rs).
+
+    The multiply is f32, as Anki's is, and the steps TT holds are the deck config's f32
+    values: a 50 s step is 0.8333333135 min, which f64 multiplies to 49.9999988 and
+    truncates to 49, where f32 rounds the product to 50.0.
+    """
+    return int(np.float32(minutes) * np.float32(60.0))
 
 
 def _maybe_round_in_days(secs: int) -> int:
@@ -1786,7 +1791,7 @@ def _compute_revlog_interval(
     interval is col_days from the grade's study day to the due's, the value the load-balancer session
     replay (``get_load_balancer_session_replay``) reads as the card's day offset. A
     (re)learning one is the unfuzzed step (``_learning_revlog_interval``): negative
-    seconds, or days once it reaches the next cutoff. Measured against Anki 25.09 in
+    seconds, or days once it reaches the next cutoff. Measured against Anki 26.09.5 in
     ``test_parity_revlog_interval.py``; it used to be ``due_at - now``, which carried
     the learning fuzz (-74 for a 1m step) and stayed in seconds past a day.
 
@@ -1828,9 +1833,10 @@ def _compute_revlog_last_interval(
     and ``as_revlog_interval`` (answering/revlog.rs, interval_kind.rs) — days-positive
     for a card on interday footing, seconds-negative for an intraday step.
 
-    A (re)learning card's is the step it was last scheduled with
-    (``_learning_revlog_interval``), measured against the cutoff from *now*, the
-    answer time, exactly as the next interval is.
+    A (re)learning card's is the step at its index (``_learning_revlog_interval``
+    with no rating: Anki's ``current_delay_secs``, so a Hard answered again logs the
+    step, not the Hard delay), measured against the cutoff from *now*, the answer
+    time, exactly as the next interval is.
 
     Layer 78: a REVIEW card's interval kind is ``InDays(card.interval)``
     (states/review.rs:50-54), always >= 1 — NOT the wall-clock ``due_at -
@@ -1847,7 +1853,10 @@ def _compute_revlog_last_interval(
     if prev.state in (SRSState.LEARNING, SRSState.RELEARNING):
         learn = learn_steps if learn_steps is not None else _get_steps_for_state(SRSState.LEARNING)[0]
         relearn = relearn_steps if relearn_steps is not None else _get_steps_for_state(SRSState.RELEARNING)[0]
-        step = _learning_revlog_interval(prev.state, prev.left, prev.last_rating, learn, relearn, now)
+        # No rating: Anki rebuilds the current state from the card row, whose delay is
+        # the step at its index (current.rs: current_delay_secs), never the Hard delay
+        # the last answer used.
+        step = _learning_revlog_interval(prev.state, prev.left, None, learn, relearn, now)
         if step is not None:
             return step
     if prev.last_review and prev.due_at:

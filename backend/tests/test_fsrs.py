@@ -1289,6 +1289,17 @@ class TestLearningStepRevlogEncoding:
         # assert_delay_secs!([1.0, 10.0, 100.0], 2, Some(60), Some(600), Some(6000))
         assert (d([1.0, 10.0, 100.0], 2, Rating.HARD), d([1.0, 10.0, 100.0], 2, Rating.GOOD)) == (600, 6000)
 
+    def test_step_seconds_multiply_in_f32_like_ankis_to_secs(self):
+        """TT holds the deck config's f32 steps; Anki's to_secs multiplies in f32 (review F3).
+        f64 truncated a 50 s step to 49."""
+        import numpy as np
+
+        from app.srs.fsrs import _step_secs
+
+        for secs in (50, 70, 42, 30, 60, 600):
+            assert _step_secs(float(np.float32(secs / 60))) == secs
+        assert int(float(np.float32(50 / 60)) * 60) == 49  # the f64 product this replaced
+
     def test_hard_on_first_step_rounds_to_days_past_a_day(self):
         """maybe_round_in_days: 1.5 days → 2 (rounding_days test); a day minus one stays."""
         from app.srs.fsrs import _maybe_round_in_days, learning_step_delay_secs

@@ -1,6 +1,6 @@
 """Revlog ``ivl`` / ``lastIvl`` for (re)learning answers — Anki oracle parity (tunatale-ux66.6).
 
-Anki 25.09 writes a learning answer's interval from the step it scheduled, never from
+Anki 26.09.5 writes a learning answer's interval from the step it scheduled, never from
 the card's due (``LearnState::interval_kind`` is ``InSecs(scheduled_secs)``,
 rslib/src/scheduler/states/learning.rs), so the up-to-25% learning fuzz that
 ``apply_learning_state`` adds to ``card.due`` is not in the row. Both intervals then
@@ -38,6 +38,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+import numpy as np
 import pytest
 
 from app.models.srs_item import Direction, DirectionState, Rating, SRSItem, SRSState
@@ -77,7 +78,23 @@ CASES = [
     ("relearn-interday", _SHORT, (1440.0,), [3, 3, 1]),
     ("relearn-interday-hard-rounded", _SHORT, (1440.0,), [3, 3, 1, 2]),
     ("relearn-interday-again", _SHORT, (1440.0,), [3, 3, 1, 1]),
+    # After a Hard on the first step, the next lastIvl is the step itself
+    # (current.rs: current_delay_secs), not the Hard delay (review F1).
+    ("hard-then-good", _SHORT, _RELEARN_SHORT, [2, 3]),
+    ("hard-then-again", _SHORT, _RELEARN_SHORT, [2, 1]),
+    ("hard-then-hard", _SHORT, _RELEARN_SHORT, [2, 2]),
+    ("relearn-hard-single-step-then-good", _SHORT, _RELEARN_SHORT, [3, 3, 1, 2, 3]),
+    ("hard-single-step-then-good", (10.0,), _RELEARN_SHORT, [2, 3]),
+    # Steps f32 cannot hold exactly: Anki's to_secs multiplies in f32 (review F3).
+    ("f32-50s-again", (50 / 60, 10.0), _RELEARN_SHORT, [1]),
+    ("f32-70s-good", (1.0, 70 / 60), _RELEARN_SHORT, [3]),
+    ("f32-0.7min-again", (0.7, 10.0), _RELEARN_SHORT, [1]),
 ]
+
+
+def _f32_steps(steps: tuple) -> list[float]:
+    """Steps as TT's cache holds them: the deck config's packed f32 values (queue_stats unpacks ``<f``)."""
+    return [float(np.float32(m)) for m in steps]
 
 
 def _replay_tt(
@@ -101,7 +118,12 @@ def _replay_tt(
         now = datetime.fromtimestamp(answered_ms / 1000, tz=UTC)
         prev = item.directions[Direction.RECOGNITION]
         item = schedule(
-            item, Rating(answer), now=now, col_crt=col_crt, learn_steps=list(learn), relearn_steps=list(relearn)
+            item,
+            Rating(answer),
+            now=now,
+            col_crt=col_crt,
+            learn_steps=_f32_steps(learn),
+            relearn_steps=_f32_steps(relearn),
         )
         row = build_revlog_row(
             1,
@@ -112,8 +134,8 @@ def _replay_tt(
             0,
             now=now,
             col_crt=col_crt,
-            learn_steps=list(learn),
-            relearn_steps=list(relearn),
+            learn_steps=_f32_steps(learn),
+            relearn_steps=_f32_steps(relearn),
         )
         rows.append((row.review_kind, row.interval, row.last_interval))
     return rows, item.directions[Direction.RECOGNITION]
@@ -152,7 +174,7 @@ def test_learning_revlog_interval_matches_anki(
     # The sync fallback sees only the post-answer state. Its lastIvl for a prior
     # REVIEW comes from prior_stability (it has no prior due), so only the
     # learning-footing priors are compared there.
-    fb_type, fb_ivl, fb_last = _derive_revlog_shape(final, list(learn), list(relearn), coll.col_crt)
+    fb_type, fb_ivl, fb_last = _derive_revlog_shape(final, _f32_steps(learn), _f32_steps(relearn), coll.col_crt)
     kind, ivl, last_ivl = anki_rows[-1]
     assert (fb_type, fb_ivl) == (kind, ivl), "_derive_revlog_shape"
     if final.prior_state != SRSState.REVIEW:
