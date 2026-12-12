@@ -187,19 +187,20 @@ def _make_revlog_cards_db(common_blob: bytes | None = None) -> sqlite3.Connectio
     return conn
 
 
-def _ins_revlog(conn: sqlite3.Connection, rid: int, cid: int, type_: int, last_ivl: int) -> None:
+def _ins_revlog(conn: sqlite3.Connection, rid: int, cid: int, type_: int, last_ivl: int, ivl: int = 1) -> None:
     conn.execute(
         "INSERT INTO revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) "
-        "VALUES (?, ?, -1, 3, 1, ?, 2000, 1500, ?)",
-        (rid, cid, last_ivl, type_),
+        "VALUES (?, ?, -1, 3, ?, ?, 2000, 1500, ?)",
+        (rid, cid, ivl, last_ivl, type_),
     )
 
 
 class TestCountReviewsTodayForDeck:
     """Mirror Anki 25.09 ``review_today``: count answers from the Review or
-    DayLearn (interday) queue. The revlog-only discriminator is the pre-answer
-    interval sign — ``lastIvl >= 1`` ⟺ interday footing — over revlog types
-    ``0,1,2`` (excludes filtered=3 / manual=4). See sync_writer docstring.
+    DayLearn (interday) queue, over revlog types ``0,1,2`` (excludes filtered=3 /
+    manual=4). A row with no earlier row for its card keys on its own
+    ``lastIvl >= 1``; a (re)learning row with one keys on that row's ``ivl``
+    sign (Layer 108). See sync_writer docstring.
     """
 
     def test_counts_review_daylearn_and_interday_learn(self):
@@ -245,6 +246,46 @@ class TestCountReviewsTodayForDeck:
         conn.commit()
         writer = OfflineWriter(conn)
         assert writer.count_reviews_today_for_deck(1, 1000) == 2
+
+    def test_a_learning_answer_keys_on_the_previous_answers_queue(self):
+        """tunatale-01y8: a (re)learning answer is charged by the queue its card's
+        previous answer put it in (``ivl > 0`` = DayLearn), not by its own lastIvl,
+        which is measured against the cutoff at the current answer's time."""
+        conn = _make_revlog_cards_db()
+        conn.execute("INSERT INTO cards VALUES (10, 1), (11, 1), (12, 1), (13, 1), (14, 1)")
+        # Over-count: intraday step (ivl -600) answered once it reached the cutoff
+        # (lastIvl 1). Anki answers it from Learn -> not charged.
+        _ins_revlog(conn, 1100, 10, 0, -60, ivl=-600)
+        _ins_revlog(conn, 1110, 10, 0, 1, ivl=1)
+        # Under-count: yesterday's answer put the card in DayLearn (ivl 1); today's
+        # answer reads the 12h step as seconds (lastIvl -43200) -> charged.
+        _ins_revlog(conn, 900, 11, 0, -60, ivl=1)
+        _ins_revlog(conn, 1200, 11, 0, -43200, ivl=-600)
+        # A lapse into an interday relearn step decides the relearn answer too.
+        _ins_revlog(conn, 800, 12, 1, 20, ivl=1)
+        _ins_revlog(conn, 1300, 12, 2, -43200, ivl=3)
+        # No previous row of its own (another card's row does not count): lastIvl.
+        _ins_revlog(conn, 1400, 13, 0, -60, ivl=1)
+        _ins_revlog(conn, 1410, 14, 0, -60, ivl=-600)
+        conn.commit()
+        writer = OfflineWriter(conn)
+        # 11 and 12's answers today; 10's two (first and intraday), 13, 14 are not.
+        assert writer.count_reviews_today_for_deck(1, 1000) == 2
+
+    def test_a_new_card_answer_after_a_positive_predecessor_is_not_charged(self):
+        """PR #567 review F1: after TT's Cards-page reset no Forget row reaches Anki,
+        so the first answer (type 0, lastIvl 0: answered from New) follows the
+        pre-reset review row. Anki charges it to new_today only. Control: with
+        Anki's own Forget row (type 4, ivl 0) between, it is not charged either."""
+        conn = _make_revlog_cards_db()
+        conn.execute("INSERT INTO cards VALUES (10, 1), (11, 1)")
+        _ins_revlog(conn, 500, 10, 1, 3, ivl=9)  # yesterday's review
+        _ins_revlog(conn, 1100, 10, 0, 0, ivl=-600)  # first answer after the TT reset
+        _ins_revlog(conn, 500, 11, 1, 3, ivl=9)
+        _ins_revlog(conn, 900, 11, 4, 9, ivl=0)  # Anki's Forget
+        _ins_revlog(conn, 1200, 11, 0, 0, ivl=-600)
+        conn.commit()
+        assert OfflineWriter(conn).count_reviews_today_for_deck(1, 1000) == 0
 
     def test_zero_when_no_rows(self):
         conn = _make_revlog_cards_db()

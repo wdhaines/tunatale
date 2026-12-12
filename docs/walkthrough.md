@@ -3212,7 +3212,7 @@ A TT-only refinement sits on top. `budget_neutral` is a flag from the retired "C
 | Load balancer | 53, 55 | The residual `due_at` gap, the live port |
 | New-card gather, bury and order | 14, 24, 25, 28, 32, 33, 64, 65, 83, 84 | Gather order, cross-direction bury, Template sort, production gate, writer positions |
 | Sibling bury and unbury | 27, 35, 47, 56, 64, 67, 93 | `bury_kind`, the daily sweep, the 04:00 window, siblings keyed on the note (`sibling_group`) |
-| Badges and daily caps | 8a, 16, 26, 36, 73, 75 to 77, 79, 95 | Counts from TT state only, `introduced_at`, review budget, new cap, review-ahead grades |
+| Badges and daily caps | 8a, 16, 26, 36, 73, 75 to 77, 79, 95, 108 | Counts from TT state only, `introduced_at`, review budget, new cap, review-ahead grades |
 | Sync merge and push/pull seams | 17 to 22, 30, 37, 58, 60 to 61, 68 to 74, 80, 86 to 90 | What the diff compares, Anki-ahead deferral, graves, revlog ids, per-grade push, suspension round trip, what a change nobody graded writes to Anki |
 | Pending bucket and isolation | 81 (retired), 82 | Staged grades, per-language injection |
 | Seeded starter cards | 85 | A review card with no reps |
@@ -3222,10 +3222,10 @@ grep "^## Layer" docs/anki-parity-layers.md | tail -4 | python3 -c 'import sys; 
 ```
 
 ```output
-## Layer 104 — TT's revlog rows logged a learning step with its fuzz, and a review interval a day short
 ## Layer 105 — a synced review card graded twice in TT before a sync took its floor from a stale anki_due
 ## Layer 106 — a review answered on the day its card graduated was scheduled a day short
 ## Layer 107 — an interday learning step landing just before 04:00 was due a day late
+## Layer 108 — a learning answer charged the review budget by its own lastIvl, not by the queue it was answere
 ```
 
 Layers 96-98 (2026-11-16) are one read of the push and pull. 96: the pull's recency guard compared TT's microsecond grade time with Anki's whole-second `lrt`, so it never released and an Anki Optimize never reached a card TT graded last; it now compares in seconds. 97: the push of a review-state grade defers to a later answer or suspension made in Anki, and still sends TT's own revlog rows. 98: a direction graded while a sync is running is left dirty for the next sync, not merged as clean. Layer 100 (2026-11-20) closes the same class for the (re)learning branch: a TT lapse defers to Anki's graduated card only when Anki's revlog holds an answer newer than the lapse, not merely a newer `cards.mod`. Layer 101 (2026-12-08): a new card whose learning step crosses 04:00 sits in Anki's day-learning queue (3) with type 1, and the pull now reads it as learning, not relearning. Layer 102 (2026-12-08): the sync's recompute detector replayed a review made between 04:00 and 19:00 local one day short whenever the sync ran on a later day, because `schedule()` backdated a passed grade instant to midnight UTC. It now grades at the instant. Layer 104 (2026-12-12): TT's own revlog rows logged a learning step with its fuzz and in seconds past a day, where Anki logs the unfuzzed step and switches to days once it reaches the next cutoff, and they logged a review interval a day short by flooring the wall-clock gap to TT's 04:00-UTC due representative. One encoder now writes both TT's rows and the push fallback's, from the same step rule the scheduler uses. Layer 105 (2026-12-12): a synced review card graded twice in TT before a sync took its cascade floor, and its next row's `lastIvl`, from the stale `anki_due`, so Hard often landed a day short; a dirty row whose `due_at` moved off `anki_due` now counts the floor on `due_at`. Layer 106 (2026-12-12): a review answered on the day its card graduated was scheduled a day short, because TT floored the review fuzz with Anki's pre-26.08 `greater_than_last`; it now ports `minimum_review_fuzz_interval`, which keeps a barely-grown interval from shrinking.

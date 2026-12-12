@@ -1758,12 +1758,12 @@ class TestCountNewIntroducedToday:
 
 class TestCountReviewsCompletedToday:
     """count_reviews_completed_today mirrors Anki's per-deck ``review_today``
-    counter from ``tt_revlog`` (Layer 73): an interday-queue answer today, i.e.
-    ``review_kind IN (0,1,2) AND last_interval >= 1`` within the 4am window.
+    counter from ``tt_revlog`` (Layer 73): an answer from the Review or DayLearn
+    queue today, within the 4am window.
 
-    Keys on the *pre-answer* interval sign (``last_interval``, days-positive /
-    seconds-negative) — the discriminator that distinguishes interday from
-    intraday (re)learning, which current direction state cannot recover. Counts
+    These rows have no previous row, so they key on their own ``last_interval``
+    (days-positive / seconds-negative), the fallback; the previous-row rule
+    (Layer 108) is ``TestReviewCountKeysOnPreAnswerQueue``. Counts
     both TT-native rows (written at grade time) and Anki-pulled rows (ingested at
     sync_pull), with no ``last_rating`` dependency.
     """
@@ -1940,6 +1940,296 @@ class TestCountReviewsCompletedToday:
         )
         # Only the listen's grade charges the budget; the re-grade is neutral.
         assert srs_db.count_reviews_completed_today(today) == 1
+
+
+class TestReviewCountKeysOnPreAnswerQueue:
+    """tunatale-01y8: a (re)learning answer charges ``review_today`` by the queue the
+    card was in BEFORE the answer, which the card's previous answer decided.
+
+    Anki: ``update_deck_stats_from_answer`` bumps ``review_delta`` for
+    ``original.queue`` in ``Review | DayLearn`` (answering/mod.rs). ``apply_learning_state``
+    puts a card in DayLearn exactly when that answer's step went through
+    ``maybe_as_days`` as ``InDays``, which is also when the answer's revlog ``ivl`` is
+    positive (answering/learning.rs, states/interval_kind.rs). The row's own ``lastIvl``
+    is ``maybe_as_days`` at the CURRENT answer's time, so it disagrees whenever the
+    rollover got closer (or passed) between the answers. The discriminator is the sign
+    of the previous row's ``interval`` for the same card; ``lastIvl >= 1`` stays the rule
+    for review rows and the fallback when there is no previous row.
+    """
+
+    def _card(self, srs_db, text: str) -> int:
+        srs_db.add_collocation(_unit(text, "x"), language_code="no")
+        return _id_for_text(srs_db, text)
+
+    def _row(self, srs_db, cid, when, *, kind, interval, last_interval, direction=Direction.RECOGNITION):
+        from app.models.srs_item import RevlogRow
+
+        srs_db.append_revlog(
+            RevlogRow(
+                id=int(when.timestamp() * 1000),
+                collocation_id=cid,
+                direction=direction,
+                button_chosen=3,
+                interval=interval,
+                last_interval=last_interval,
+                factor=0,
+                taken_millis=1500,
+                review_kind=kind,
+            )
+        )
+
+    @pytest.mark.parametrize("kind", [0, 2])
+    def test_intraday_previous_answer_is_not_charged_even_with_a_day_last_interval(self, srs_db, kind):
+        """Over-count: the previous answer left the card intraday (interval < 0); this
+        answer came once its step reached the cutoff, so its lastIvl reads 1 day."""
+        today = date.today()
+        start = anki_day_anchor(today)
+        cid = self._card(srs_db, f"over{kind}")
+        self._row(srs_db, cid, start, kind=kind, interval=-600, last_interval=-60)
+        self._row(srs_db, cid, start + timedelta(minutes=16), kind=kind, interval=1, last_interval=1)
+        assert srs_db.count_reviews_completed_today(today) == 0
+
+    @pytest.mark.parametrize("kind", [0, 2])
+    def test_day_learning_previous_answer_is_charged_even_with_a_seconds_last_interval(self, srs_db, kind):
+        """Under-count: yesterday's answer put the card in DayLearn (interval > 0);
+        today's answer reads the sub-day step back as negative seconds."""
+        today = date.today()
+        cid = self._card(srs_db, f"under{kind}")
+        self._row(srs_db, cid, anki_prev_day_anchor(today), kind=kind, interval=1, last_interval=-60)
+        self._row(srs_db, cid, anki_day_anchor(today), kind=kind, interval=-600, last_interval=-43200)
+        assert srs_db.count_reviews_completed_today(today) == 1
+
+    def test_a_lapse_into_day_relearning_charges_the_relearn_answer(self, srs_db):
+        """The lapse row (kind 1) decides the relearn answer's queue too."""
+        today = date.today()
+        cid = self._card(srs_db, "lapse")
+        self._row(srs_db, cid, anki_prev_day_anchor(today), kind=1, interval=1, last_interval=20)
+        self._row(srs_db, cid, anki_day_anchor(today), kind=2, interval=3, last_interval=-43200)
+        assert srs_db.count_reviews_completed_today(today) == 1
+
+    def test_the_previous_row_is_the_same_card_not_its_other_direction(self, srs_db):
+        """The other direction's row is another card; with no row of its own the answer
+        falls back to its lastIvl."""
+        today = date.today()
+        start = anki_day_anchor(today)
+        cid = self._card(srs_db, "dirs")
+        self._row(srs_db, cid, start, kind=0, interval=1, last_interval=-60, direction=Direction.PRODUCTION)
+        self._row(srs_db, cid, start + timedelta(seconds=5), kind=0, interval=-600, last_interval=-60)
+        # PRODUCTION: first row, lastIvl -60 -> 0. RECOGNITION: no previous row of its
+        # own (the PRODUCTION row does not count), lastIvl -60 -> 0.
+        assert srs_db.count_reviews_completed_today(today) == 0
+
+    def test_the_previous_row_is_the_latest_one_before_the_answer(self, srs_db):
+        """Only the nearest earlier row decides: an older day-learning row does not."""
+        today = date.today()
+        start = anki_day_anchor(today)
+        cid = self._card(srs_db, "latest")
+        self._row(srs_db, cid, anki_prev_day_anchor(today) - timedelta(days=2), kind=0, interval=1, last_interval=-60)
+        self._row(srs_db, cid, anki_prev_day_anchor(today), kind=0, interval=-600, last_interval=1)
+        self._row(srs_db, cid, start, kind=0, interval=-600, last_interval=1)
+        assert srs_db.count_reviews_completed_today(today) == 0
+
+    def test_another_cards_row_is_not_the_previous_row(self, srs_db):
+        today = date.today()
+        start = anki_day_anchor(today)
+        other = self._card(srs_db, "other")
+        mine = self._card(srs_db, "mine")
+        self._row(srs_db, other, start, kind=0, interval=1, last_interval=-60)
+        self._row(srs_db, mine, start + timedelta(seconds=5), kind=0, interval=-600, last_interval=-60)
+        # other: first row (fallback, -60) -> 0; mine: no previous row of its own -> 0.
+        assert srs_db.count_reviews_completed_today(today) == 0
+
+    def test_a_review_row_still_keys_on_its_last_interval(self, srs_db):
+        """Kind 1 is always answered from the Review queue: lastIvl >= 1 counts even
+        when the previous row was an intraday learning step (a graduation)."""
+        today = date.today()
+        start = anki_day_anchor(today)
+        cid = self._card(srs_db, "review")
+        self._row(srs_db, cid, anki_prev_day_anchor(today), kind=0, interval=3, last_interval=-600)
+        self._row(srs_db, cid, start, kind=1, interval=8, last_interval=3)
+        assert srs_db.count_reviews_completed_today(today) == 1
+
+
+class TestReviewCountOnTheRowsTTWrites:
+    """tunatale-01y8 end to end: grade through ``schedule()`` + ``build_revlog_row`` at
+    pinned local instants, append the rows TT writes, and count.
+
+    The expected counts are Anki's ``review_today`` from source (the pre-answer queue,
+    answering/mod.rs), and each case states the queue. The real-time oracle harness
+    cannot pin an answer near the cutoff (Anki answers at the wall clock), so these
+    cases pin TT's whole writer chain instead; the encoder's ``ivl`` sign is
+    oracle-pinned against Anki by ``test_parity_revlog_interval.py``.
+    Instants are local wall-clock on a past day, so the count's window is fixed in any
+    zone.
+    """
+
+    _DAY = date(2026, 11, 10)
+
+    def _local(self, day_offset: int, hh: int, mm: int) -> datetime:
+        return datetime.combine(self._DAY + timedelta(days=day_offset), time(hh, mm)).astimezone(UTC)
+
+    def _grade(self, srs_db, text, answers, *, learn, relearn):
+        from app.models.srs_item import Rating, SRSItem
+        from app.srs.fsrs import build_revlog_row, schedule
+
+        crt = int(datetime(2024, 1, 1, 4, 0).astimezone().timestamp())
+        unit = _unit(text, "x")
+        srs_db.add_collocation(unit, language_code="no")
+        cid = _id_for_text(srs_db, text)
+        item = SRSItem(
+            syntactic_unit=unit,
+            directions={
+                Direction.RECOGNITION: DirectionState(
+                    direction=Direction.RECOGNITION, due_at=datetime(2026, 1, 1, tzinfo=UTC), anki_card_id=cid
+                )
+            },
+            guid=f"g-{text}",
+            anki_note_id=cid,
+        )
+        for rating, now in answers:
+            prev = item.directions[Direction.RECOGNITION]
+            item = schedule(item, Rating(rating), now=now, col_crt=crt, learn_steps=learn, relearn_steps=relearn)
+            row = build_revlog_row(
+                cid,
+                Direction.RECOGNITION,
+                prev,
+                item.directions[Direction.RECOGNITION],
+                Rating(rating),
+                0,
+                now=now,
+                col_crt=crt,
+                learn_steps=learn,
+                relearn_steps=relearn,
+            )
+            srs_db.append_revlog(row)
+
+    def test_a_ten_minute_step_answered_at_the_cutoff_is_not_charged(self, srs_db):
+        """Good 03:40 leaves the 10m step intraday (20 min to go, queue 1); Good 03:56
+        logs lastIvl 1 but Anki answers it from queue 1: review_today 0."""
+        self._grade(
+            srs_db,
+            "cutoff10",
+            [(3, self._local(1, 3, 40)), (3, self._local(1, 3, 56))],
+            learn=[1.0, 10.0, 60.0],
+            relearn=[10.0],
+        )
+        assert srs_db.count_reviews_completed_today(self._DAY) == 0
+
+    def test_the_same_answers_mid_day_are_not_charged(self, srs_db):
+        """Control: 13:40 / 14:00, intraday both times."""
+        self._grade(
+            srs_db,
+            "midday",
+            [(3, self._local(0, 13, 40)), (3, self._local(0, 14, 0))],
+            learn=[1.0, 10.0, 60.0],
+            relearn=[10.0],
+        )
+        assert srs_db.count_reviews_completed_today(self._DAY) == 0
+
+    def test_a_twelve_hour_step_answered_late_the_same_day_is_not_charged(self, srs_db):
+        """Good 09:00 schedules 12h with 19h to the cutoff (queue 1); Good 21:05."""
+        self._grade(
+            srs_db,
+            "twelve-same-day",
+            [(3, self._local(0, 9, 0)), (3, self._local(0, 21, 5))],
+            learn=[720.0, 720.0],
+            relearn=[10.0],
+        )
+        assert srs_db.count_reviews_completed_today(self._DAY) == 0
+
+    def test_a_twelve_hour_step_that_crossed_the_cutoff_is_charged_the_next_day(self, srs_db):
+        """Good 21:00 schedules 12h with 7h to the cutoff (queue 3, DayLearn); Good at
+        10:00 the next day logs lastIvl -43200 but Anki answers it from DayLearn."""
+        self._grade(
+            srs_db,
+            "twelve-overnight",
+            [(3, self._local(0, 21, 0)), (3, self._local(1, 10, 0))],
+            learn=[720.0, 720.0],
+            relearn=[10.0],
+        )
+        assert srs_db.count_reviews_completed_today(self._DAY + timedelta(days=1)) == 1
+
+    def test_an_overnight_relearn_step_is_charged_the_next_day(self, srs_db):
+        """Graduate, lapse at 21:00 into a 12h relearn step (DayLearn), relearn Good the
+        next morning: Anki charges the relearn answer."""
+        self._grade(
+            srs_db,
+            "relearn-overnight",
+            [(3, self._local(-5, 12, 0)), (1, self._local(0, 21, 0)), (3, self._local(1, 10, 0))],
+            learn=[1.0],
+            relearn=[720.0],
+        )
+        assert srs_db.count_reviews_completed_today(self._DAY + timedelta(days=1)) == 1
+
+    def test_the_first_answer_after_a_cards_page_reset_is_not_charged(self, srs_db):
+        """PR #567 review F1: ``reset_collocation`` writes no revlog row, so the first
+        answer after it finds the pre-reset review row (ivl > 0) as its predecessor.
+        The card answers from the New queue (lastIvl 0), which Anki charges to
+        new_today only."""
+        from app.models.srs_item import Rating, SRSItem
+        from app.srs.fsrs import build_revlog_row, schedule
+
+        crt = int(datetime(2024, 1, 1, 4, 0).astimezone().timestamp())
+        learn, relearn = [1.0, 10.0], [10.0]
+        unit = _unit("reset", "x")
+        srs_db.add_collocation(unit, language_code="no")
+        cid = _id_for_text(srs_db, "reset")
+        item = SRSItem(
+            syntactic_unit=unit,
+            directions={
+                Direction.RECOGNITION: DirectionState(
+                    direction=Direction.RECOGNITION, due_at=datetime(2026, 1, 1, tzinfo=UTC), anki_card_id=cid
+                )
+            },
+            guid="g-reset",
+            anki_note_id=cid,
+        )
+
+        def answer(item, rating, now):
+            prev = item.directions[Direction.RECOGNITION]
+            item = schedule(item, Rating(rating), now=now, col_crt=crt, learn_steps=learn, relearn_steps=relearn)
+            row = build_revlog_row(
+                cid,
+                Direction.RECOGNITION,
+                prev,
+                item.directions[Direction.RECOGNITION],
+                Rating(rating),
+                0,
+                now=now,
+                col_crt=crt,
+                learn_steps=learn,
+                relearn_steps=relearn,
+            )
+            srs_db.append_revlog(row)
+            return item, row
+
+        item, _ = answer(item, 3, self._local(-10, 12, 0))
+        item, _ = answer(item, 3, self._local(-10, 12, 11))
+        item, review = answer(item, 3, self._local(-1, 12, 0))
+        assert review.interval > 0  # the predecessor the reset leaves behind
+        srs_db.reset_collocation(cid)
+        _, reset_item, _ = srs_db.get_collocation_by_id(cid)
+        item = SRSItem(
+            syntactic_unit=unit,
+            directions={Direction.RECOGNITION: reset_item.directions[Direction.RECOGNITION]},
+            guid="g-reset",
+            anki_note_id=cid,
+        )
+        _, first = answer(item, 3, self._local(0, 10, 0))
+        assert (first.review_kind, first.last_interval) == (0, 0)
+        assert srs_db.count_reviews_completed_today(self._DAY) == 0
+
+    def test_a_same_day_relearn_step_answered_late_is_not_charged(self, srs_db):
+        """Lapse at 09:00 into a 12h relearn step (queue 1), relearn Good at 21:05: only
+        the lapse (a Review-queue answer) is charged."""
+        self._grade(
+            srs_db,
+            "relearn-same-day",
+            [(3, self._local(-5, 12, 0)), (1, self._local(0, 9, 0)), (3, self._local(0, 21, 5))],
+            learn=[1.0],
+            relearn=[720.0],
+        )
+        assert srs_db.count_reviews_completed_today(self._DAY) == 1
 
 
 class TestCountInterdayLearningDue:
