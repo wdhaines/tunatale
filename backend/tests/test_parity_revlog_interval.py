@@ -30,7 +30,7 @@ cutoff meets the same ``secs_until_rollover`` on both sides.
 
 Answers in one case land seconds apart, so a review answer in a case lands on the day
 its card graduated. TT scheduled those a day short of Anki (8 days for 9) until it ported
-Anki 26.08.1's ``minimum_review_fuzz_interval`` (tunatale-4vik, Layer 106); the
+Anki 26.08's ``minimum_review_fuzz_interval`` (tunatale-4vik, Layer 106); the
 ``graduate-then-*-same-day`` cases pin it.
 """
 

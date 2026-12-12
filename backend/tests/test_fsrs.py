@@ -1541,7 +1541,7 @@ class TestReviewIntervalCascade:
     """FSRS review interval cascade (Anki parity)."""
 
     def test_minimum_review_fuzz_interval_matches_ankis_own_cases(self):
-        """Anki 26.08.1+ ``fuzz.rs::minimum_review_fuzz_interval``, with the three
+        """Anki 26.08+ ``fuzz.rs::minimum_review_fuzz_interval``, with the three
         cases from its own unit test (``..._preserves_previous_only_within_range``).
         The middle branch (the interval barely grew, so fuzz may not shrink it
         below the previous one) is what ``greater_than_last`` lacked (tunatale-4vik)."""

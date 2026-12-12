@@ -507,7 +507,7 @@ def stability_for_interval(target_interval: int, desired_retention: float, decay
 
 
 def _minimum_review_fuzz_interval(interval: float, previous_interval: int, maximum_interval: int) -> int:
-    """Port of Anki 26.08.1+ ``minimum_review_fuzz_interval`` (rslib/.../states/fuzz.rs).
+    """Port of Anki 26.08+ ``minimum_review_fuzz_interval`` (rslib/.../states/fuzz.rs).
 
     The floor a passing review's fuzz may not go below, from the previously
     scheduled interval: one more than it once the rounded interval has grown
