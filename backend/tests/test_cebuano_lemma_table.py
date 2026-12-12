@@ -693,6 +693,8 @@ UNMARKED = sorted(
     | {"kung", "kong"}
     # iiwm.16: names (Ting = Ínting, Antoy, Maring, Ling), an interjection, English and Tagalog words
     | {"ting", "antoy", "maring", "ling", "daoy", "taking", "singing", "yung", "iyong", "itong", "ibang"}
+    # 07zk: words the -s join must not take (existing words; English, Tagalog, Spanish shapes)
+    | {"alas", "bas", "paras", "ubas", "basis", "says", "guys", "maayos", "delas", "las", "ways"}
 )
 
 
@@ -751,3 +753,13 @@ def test_the_host_controls_keep_their_readings(real):
         s: (_default(real.readings(s)).lemma, _default(real.readings(s)).marker) for s in ("akong", "daghang", "bisag")
     }
     assert got == {"akong": ("ako", "nga"), "daghang": ("daghan", "nga"), "bisag": ("bisan", "og")}
+
+
+#: 07zk: sa -> s joined to a function word (Wolff 3 F 2: Dídtos baláy, nátos baláy).
+S_JOINS = {"siyas": ("siya", "sa"), "didtos": ("didto", "sa"), "natos": ("nato", "sa"), "silas": ("sila", "sa")}
+
+
+@pytest.mark.parametrize("surface,expected", S_JOINS.items())
+def test_an_s_join_reads_as_its_host_plus_sa(real, surface, expected):
+    reading = _default(real.readings(surface))
+    assert (reading.lemma, reading.marker) == expected

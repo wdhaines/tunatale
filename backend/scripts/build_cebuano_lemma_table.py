@@ -95,9 +95,10 @@ Rules, in order (see the brief for rationale):
 8. Contractions (Wolff, Beginning Cebuano 3 F; tunatale-u8nz.36), last, so each
    host reads as its final default (say = sab + y reaches sab's main spelling
    usab). The WRITTEN contractions only: ug/og -> g, nga/ang/ni -> ng, and the
-   y particle -> y join the word before (sa/si -> s is "spoken but not
-   written", 3 F 2, and as a rule it read bukas 'tomorrow' and the Spanish
-   plurals as contractions): after a vowel, w or y (kog, balayng; a vowel's
+   y particle -> y join the word before; sa/si -> s ("spoken but not written",
+   3 F 2) joins a function word only, and only as a word the table lacks
+   (siyas, didtos; tunatale-07zk), since as a rule for every host it read
+   bukas 'tomorrow' and the Spanish plurals as contractions: after a vowel, w or y (kog, balayng; a vowel's
    -ng is rule 4's); after n the n drops (daghag, may); a postpositive drops
    its final consonant (gyug, say, lay). The surface reads as its host, the
    marker dropped, as rule 4 and the hand rows unsay/kinsay do. Hosts are
@@ -118,7 +119,7 @@ Rules, in order (see the brief for rationale):
    host's contracted shapes (rule 8's, plus rule 4's vowel + ng and n + g; one
    function, ``contracted_shapes``, serves both) and whose lemma is that host's
    default lemma names the marker it dropped, in a fifth column: -ng is nga, -g is
-   og, -y is y (the table cannot tell nga from ang or ni, nor og from ug 'and'; a
+   og, -y is y, -s is sa after a function word (the table cannot tell nga from ang or ni, nor og from ug 'and'; a
    course's own text overrides). Whichever rule made the row: Wiktionary already
    lists akong and kadtong. A hand row's ``marker`` column wins (``-`` = none). The
    host reading itself is unchanged; a row with no marker keeps four fields.
@@ -955,6 +956,22 @@ def contracted_shapes(host: str) -> list[tuple[str, str, int, bool]]:
     return []
 
 
+def s_shapes(host: str) -> list[tuple[str, str, int, bool]]:
+    """The -s join *host* takes (sa -> s, Wolff 3 F 2: Dídtos baláy), shaped as ``contracted_shapes``.
+
+    Only a function-word host takes it (tunatale-07zk), and only as a word the table lacks: as a
+    rule for every host it read bukas and the Spanish plurals as joins (rule 8's first build). The
+    table writes sa; it cannot tell sa from si (kinís Mis Wílby).
+    """
+    if host in _POSTPOSITIVES:
+        return [((host[:-2] if host.endswith("ng") else host[:-1]) + "s", "sa", 2, False)]
+    if host[-1] in VOWELS or host[-1] in "wy":
+        return [(host + "s", "sa", 0, False)]
+    if host[-1] == "n":
+        return [(host[:-1] + "s", "sa", 1, False)]
+    return []
+
+
 def _contractions(host: str) -> list[tuple[str, int]]:
     """Rule 8's surfaces for *host*, each with its precedence (0 = plain): rule 4's are left out."""
     return [(surface, rank) for surface, _, rank, linker in contracted_shapes(host) if not linker]
@@ -972,10 +989,10 @@ def contraction_markers(
     own markers, ``""`` for none; they win over the shape.
     """
     shapes: dict[tuple[str, str], tuple[int, str]] = {}
-    for host, _upos, lemma, is_default in rows:
+    for host, upos, lemma, is_default in rows:
         if not is_default or host in _MARKERS or len(host) < 2:
             continue
-        for surface, marker, rank, _ in contracted_shapes(host):
+        for surface, marker, rank, _ in contracted_shapes(host) + (s_shapes(host) if upos in _FUNCTION_UPOS else []):
             key = (surface, lemma)
             if surface != host and (key not in shapes or rank < shapes[key][0]):
                 shapes[key] = (rank, marker)
@@ -1031,6 +1048,21 @@ def apply_contractions(
             ):
                 continue
             found[surface].append((rank, host, upos, lemma))
+        if upos in _FUNCTION_UPOS:
+            surfaces = {s for s, _, _ in readings}
+            for surface, _, rank, _ in s_shapes(host):
+                # a new word only (alas 'o'clock' is no ala + sa), under the same gates as the written joins
+                if (
+                    surface in surfaces
+                    or surface in kept
+                    or surface in _PREFIX_SPELLINGS
+                    or (
+                        (rank < 2 and wolff_letters(surface) in words)
+                        or counts.get(surface, 0) > max(counts.get(host, 0), counts.get(lemma, 0))
+                    )
+                ):
+                    continue
+                found[surface].append((rank, host, upos, lemma))
     tags = {(s, u) for s, u, _ in readings}
     out: Rows = set(rows)
     for surface, hosts in found.items():

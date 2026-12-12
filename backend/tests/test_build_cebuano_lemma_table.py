@@ -1085,10 +1085,13 @@ def test_a_reading_already_present_is_not_added_twice():
     }
 
 
-def test_sa_and_si_are_not_contracted():
-    """kiní si -> kinís is speech; written, an -s rule reads bukas 'tomorrow' as bukan + sa."""
-    rows = apply_contractions(_HOSTS | {("bukan", "NOUN", "bukan", 1)})
-    assert not any(s.endswith("s") for s, *_ in rows - _HOSTS)
+def test_sa_joins_only_a_function_word():
+    """An -s rule for every host read bukas 'tomorrow' as bukan + sa; since tunatale-07zk only a
+    function word takes it (kini + sa -> kinis, Wolff 3 F 2)."""
+    hosts = _HOSTS | {("bukan", "NOUN", "bukan", 1)}
+    made = {(s, u) for s, u, *_ in apply_contractions(hosts) - hosts if s.endswith("s")}
+    assert ("bukas", "NOUN") not in made
+    assert made and all(u in {"PRON", "PART", "ADV", "SCONJ", "CCONJ", "ADP", "DET"} for _, u in made)
 
 
 def test_a_word_wolff_lists_is_no_contraction():
@@ -1300,3 +1303,52 @@ def test_the_builder_ranks_the_marked_defaults_by_corpus_use(tmp_path):
 def test_without_a_corpus_the_builder_ranks_nothing(tmp_path):
     stats = build_from_path(write_fixture(tmp_path, [entry("ako", "pron")]), tmp_path / "out.tsv.gz")
     assert stats["commonest_marked"] == []
+
+
+# ── -s joins (tunatale-07zk): sa -> s after a function-word host (Wolff 3 F 2) ─────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("host", "shapes"),
+    [
+        ("siya", [("siyas", "sa", 0, False)]),  # a vowel: siyás (3 F 2: Dídtos baláy)
+        ("daghan", [("daghas", "sa", 1, False)]),  # n drops: kadaghánas
+        ("lang", [("las", "sa", 2, False)]),  # a postpositive drops its final consonant
+        ("lakat", []),
+    ],
+)
+def test_a_hosts_s_shape(host, shapes):
+    from scripts.build_cebuano_lemma_table import s_shapes
+
+    assert s_shapes(host) == shapes
+
+
+def test_only_a_function_word_takes_the_s_join():
+    """Rule 8 left -s out because as a rule it read Spanish plurals as joins: a noun host takes none."""
+    from scripts.build_cebuano_lemma_table import apply_contractions
+
+    rows = apply_contractions({("siya", "PRON", "siya", 1), ("kwarto", "NOUN", "kwarto", 1)})
+    assert ("siyas", "PRON", "siya", 1) in rows
+    assert not any(s == "kwartos" for s, *_ in rows)
+
+
+def test_an_existing_word_gains_no_s_reading():
+    """alas 'o'clock' is no ala + sa: the -s join only makes a word the table lacks."""
+    from scripts.build_cebuano_lemma_table import apply_contractions
+
+    rows = {("ala", "ADV", "ala", 1), ("alas", "ADV", "alas", 1)}
+    assert {r for r in apply_contractions(rows) if r[0] == "alas"} == {("alas", "ADV", "alas", 1)}
+
+
+def test_the_marker_pass_marks_an_s_join_only_after_a_function_word():
+    from scripts.build_cebuano_lemma_table import contraction_markers
+
+    rows = {
+        ("siya", "PRON", "siya", 1),
+        ("siyas", "PRON", "siya", 1),
+        ("kwarto", "NOUN", "kwarto", 1),
+        ("kwartos", "NOUN", "kwarto", 1),  # a Spanish plural, not kwarto + sa
+    }
+    markers = contraction_markers(rows)
+    assert markers.get(("siyas", "PRON", "siya")) == "sa"
+    assert ("kwartos", "NOUN", "kwarto") not in markers

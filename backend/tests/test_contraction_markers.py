@@ -210,6 +210,8 @@ def _parts(line: str, db, lemmatizer, glosses=None) -> dict[str, str | None]:
         # F4 (PR #556 review): the tail comes from the host, not from surface == lemma + g
         ("Ang akong igsoong babaye.", "igsoong", "igsuon + -g (nga)"),
         ("Moadto pang kita.", "pang", "pa + -ng (nga)"),
+        # 07zk: sa -> s after a function word
+        ("Mopuyo siyas Sugbo.", "siyas", "siya + -s (sa)"),
     ],
 )
 def test_a_joined_word_shows_its_parts(srs_db, ceb, line, surface, parts):
