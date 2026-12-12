@@ -31,17 +31,16 @@ people	president	presidente	dictionary
 location	town	lungsod	dictionary
 verb	carry; bring	dala	usage
 location	place; location	lugar	usage
-verb	kill; die; dead	patay	dictionary
 adjective	new	bag-o	dictionary
-verb	follow	sunod	dictionary
+verb	kill; die; dead	patay	dictionary
 people	family	pamilya	usage
+verb	follow	sunod	dictionary
 location	house	balay	dictionary
 number	three	tulo	dictionary
 job	job; work	trabaho	dictionary
 direction	below; down; low	ubos	dictionary
 job	police	pulis	accepted
 time	morning	buntag	dictionary
-food	bread	pan	dictionary
 people	child	bata	dictionary
 time	evening; night	gabii	dictionary
 transportation	vehicle	sakyanan	variant
@@ -390,6 +389,7 @@ animal	wing	pako	dictionary
 home	bathroom	banyo	dictionary
 body	tongue	dila	dictionary
 home	ceiling	kisame	variant
+food	bread	pan	dictionary
 misc	hole	lungag	dictionary
 home	key	yawe	variant
 verb	dig	kalot	dictionary

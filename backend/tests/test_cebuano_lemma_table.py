@@ -691,6 +691,8 @@ UNMARKED = sorted(
     | {"balay", "kini", "ko", "og", "nga", "maay", "tulog"}
     # F1 (PR #556 review): kung is Wolff's kun 'if', not kun + the linker; kong is its control
     | {"kung", "kong"}
+    # iiwm.16: names (Ting = Ínting, Antoy, Maring, Ling), an interjection, English and Tagalog words
+    | {"ting", "antoy", "maring", "ling", "daoy", "taking", "singing", "yung", "iyong", "itong", "ibang"}
 )
 
 
@@ -720,3 +722,32 @@ def test_a_title_case_short_form_reads_the_long_word_with_no_marker(real, senten
     analysis = next(a for a in real.analyze_sentence(sentence, "ceb") if a.surface == surface)
     assert analysis.marker == ""
     assert analysis.lemma in {"manang", "nanay"}
+
+
+#: iiwm.16: rule 4's wrong hosts, as the reader's parts line showed them (pang = pan + nga, pan 'bread').
+#: surface -> (default lemma, marker). Wolff 3 F 2: -ng after a vowel can be nga, ang or ni, so a -ng
+#: word keeps the table's nga; only the host is corrected (mang, gung stay man/gud + nga by design).
+HOST_FIXES = {
+    "pang": ("pa", "nga"),
+    "kinsang": ("kinsa", "nga"),
+    "bagong": ("bag-o", "nga"),
+    "tang": ("ta", "nga"),
+    "gog": ("gud", "og"),
+    "ining": ("kini", "nga"),
+    "iniy": ("kini", "y"),
+    "presyong": ("presyo", "nga"),
+}
+
+
+@pytest.mark.parametrize("surface,expected", HOST_FIXES.items())
+def test_a_joined_words_default_reading_has_its_true_host(real, surface, expected):
+    reading = _default(real.readings(surface))
+    assert (reading.lemma, reading.marker) == expected
+
+
+def test_the_host_controls_keep_their_readings(real):
+    """Rows the review read as right, beside the fixed ones: akong, daghang, bisag."""
+    got = {
+        s: (_default(real.readings(s)).lemma, _default(real.readings(s)).marker) for s in ("akong", "daghang", "bisag")
+    }
+    assert got == {"akong": ("ako", "nga"), "daghang": ("daghan", "nga"), "bisag": ("bisan", "og")}

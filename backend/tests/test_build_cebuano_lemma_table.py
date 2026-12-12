@@ -1282,3 +1282,21 @@ def test_committed_rows_reads_a_five_column_table(tmp_path):
     out = tmp_path / "out.tsv.gz"
     build_from_path(write_fixture(tmp_path, [entry("ako", "pron")]), out)
     assert ("akong", "PRON", "ako", 1) in committed_rows(out)
+
+
+def test_the_builder_ranks_the_marked_defaults_by_corpus_use(tmp_path):
+    """iiwm.16: the marked defaults the corpus uses most, for review. 'marked by their shape alone' was empty
+    for rule 4's wrong hosts (pang = pan + nga, 5,085 uses), so only a ranking by use could show them."""
+    frequency = tmp_path / "freq.tsv.gz"
+    with gzip.open(frequency, "wt", encoding="utf-8") as fh:
+        fh.write("#total_tokens=20\nakoy\t3\nakong\t9\nako\t8\n")
+    stats = build_from_path(
+        write_fixture(tmp_path, [entry("ako", "pron")]), tmp_path / "out.tsv.gz", frequency=frequency
+    )
+    assert stats["commonest_marked"][:2] == [("akong", "PRON", "ako", "nga", 9), ("akoy", "PRON", "ako", "y", 3)]
+    assert all(row[0] != "ako" for row in stats["commonest_marked"])
+
+
+def test_without_a_corpus_the_builder_ranks_nothing(tmp_path):
+    stats = build_from_path(write_fixture(tmp_path, [entry("ako", "pron")]), tmp_path / "out.tsv.gz")
+    assert stats["commonest_marked"] == []

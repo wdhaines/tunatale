@@ -22,7 +22,7 @@ from app.languages import get_lemma_table_path
 from app.models.lesson import Lesson, Phrase, Section, SectionType, story_markers
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.lemma_table import TableLemmatizer
-from app.srs.transcript import extract_transcript
+from app.srs.transcript import extract_transcript, joined_parts_line
 
 
 @pytest.fixture(scope="module")
@@ -134,8 +134,8 @@ def test_story_markers_are_keyed_by_the_casefolded_word():
         ({"word": "kog", "host": "ko", "markers": ["og"]}, "Mopalit kog isda.", "og", None),
         # the table reads mang as man + nga; the book says man + ang
         ({"word": "mang", "host": "man", "markers": ["ang"]}, "Unsa mang ngalan nimo?", "ang", "nga"),
-        # Ting is a person: the table's ti + nga is no reading of it
-        ({"word": "Ting", "kind": "person"}, "Salamat, Ting.", None, "nga"),
+        # Asay is a person (a speaker in Wolff's book): the table's asa + y is no reading of it
+        ({"word": "Asay", "kind": "person"}, "Salamat, Asay.", None, "y"),
         # a course host with no markers yet takes none until its re-import
         ({"word": "kog", "host": "ko"}, "Mopalit kog isda.", None, "og"),
     ],
@@ -148,7 +148,7 @@ def test_a_course_word_takes_the_books_markers_or_none(srs_db, gloss, line, coun
         assert not_counted not in words.occurrences
 
 
-@pytest.mark.parametrize(("line", "marker"), [("Unsa mang ngalan nimo?", "nga"), ("Salamat, Ting.", "nga")])
+@pytest.mark.parametrize(("line", "marker"), [("Unsa mang ngalan nimo?", "nga"), ("Salamat, Asay.", "y")])
 def test_control_without_the_course_reading_the_table_marks_it(srs_db, line, marker):
     assert _words(_lesson(line), srs_db).occurrences[marker] == 1
 
@@ -207,6 +207,9 @@ def _parts(line: str, db, lemmatizer, glosses=None) -> dict[str, str | None]:
         ("Ang akong balay.", "akong", "ako + -ng (nga)"),
         ("Daghang salamat.", "Daghang", "daghan + -g (nga)"),
         ("Naa pa say isda.", "say", "usab + -y"),
+        # F4 (PR #556 review): the tail comes from the host, not from surface == lemma + g
+        ("Ang akong igsoong babaye.", "igsoong", "igsuon + -g (nga)"),
+        ("Moadto pang kita.", "pang", "pa + -ng (nga)"),
     ],
 )
 def test_a_joined_word_shows_its_parts(srs_db, ceb, line, surface, parts):
@@ -227,3 +230,19 @@ def test_a_plain_word_keeps_todays_line(srs_db, ceb):
     """isda has no parts; the joined line adds nothing to a word with no marker."""
     assert _parts("Mopalit kog isda.", srs_db, ceb)["isda"] is None
     assert _parts("Mopalit kog isda.", srs_db, _NoMarkers(ceb))["kog"] is None
+
+
+@pytest.mark.parametrize(
+    ("lemma", "marker", "line"),
+    [
+        ("kini", "si", "kini + -s (si)"),  # kinis
+        ("didto", "sa", "didto + -s (sa)"),  # didtos
+        ("balay", "ni", "balay + -ng (ni)"),  # balayng
+        ("kini", "ang", "kini + -ng (ang)"),  # kining
+        ("bisan", "ug", "bisan + -g (ug)"),  # bisag
+        ("daghan", "ang", "daghan + -g (ang)"),  # daghang
+    ],
+)
+def test_each_marker_writes_its_own_contraction(lemma, marker, line):
+    """Wolff 3 F 2: ug -> g, sa and si -> s, nga, ang and ni -> ng (g after an n-final host)."""
+    assert joined_parts_line(lemma, (marker,)) == line

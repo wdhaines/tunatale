@@ -253,19 +253,26 @@ def line_readings(
     return LineReadings([lemma for lemma, _ in analysed], lemmas, markers)
 
 
-def joined_parts_line(surface: str, lemma: str, markers: tuple[str, ...]) -> str | None:
+def joined_parts_line(lemma: str, markers: tuple[str, ...]) -> str | None:
     """A joined word's parts, as its tooltip shows them: ``ko + -g (og)``, ``unsa + -y`` (tunatale-u8nz.37).
 
-    The written tail is the marker's: ``y``; ``g`` for og; for nga, ``g`` after an
-    n-final host (``daghang``: daghan + g) and ``ng`` otherwise. None for a word
-    with no marker, or more than one (the course gives those their own line).
+    The written tail is the marker's contraction (Wolff 3 F 2): ``y``; ``g`` for og and
+    ug; ``s`` for sa and si; for nga, ang and ni, ``g`` after an n-final host
+    (``daghang``: daghan + g) and ``ng`` otherwise. The host decides, not the surface:
+    ``igsoong`` is igsuon + g (tunatale-iiwm.16, F4). None for a word with no marker,
+    or more than one (the course gives those their own line).
     """
     if len(markers) != 1:
         return None
     marker = markers[0]
     if marker == "y":
         return f"{lemma} + -y"
-    tail = "g" if marker != "nga" or surface.casefold() == f"{lemma}g" and lemma.endswith("n") else "ng"
+    if marker in ("og", "ug"):
+        tail = "g"
+    elif marker in ("sa", "si"):
+        tail = "s"
+    else:
+        tail = "g" if lemma.endswith("n") else "ng"
     return f"{lemma} + -{tail} ({marker})"
 
 
@@ -1011,7 +1018,7 @@ def extract_transcript(
                     if surface.casefold().replace("-", "") in names
                     else course_parts.get(surface.casefold())
                     or parts_line(lesson.language_code, surface, gloss or translation or "")
-                    or joined_parts_line(surface, lemma, readings.markers[i])
+                    or joined_parts_line(lemma, readings.markers[i])
                 )
 
                 words.append(
