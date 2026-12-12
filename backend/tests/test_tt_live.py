@@ -501,3 +501,80 @@ class TestShimRunsTheLiveCheckout:
         )
         assert result.returncode != 0
         assert "switch.sh" in result.stderr
+
+
+class RenderClient:
+    """Answers /api/auth/me as the owner and the two render routes, recording each call."""
+
+    def __init__(self, gemini_usd: float = 0.0004, new_clips: int = 4) -> None:
+        self.calls: list[tuple[str, str, str | None, dict | None]] = []
+        self._estimate = {
+            "billable_chars": 0,
+            "new_clips": new_clips,
+            "cached_clips": 80,
+            "gemini_usd": gemini_usd,
+            "monthly_allowance": 500000,
+        }
+
+    def request(self, method: str, path: str, *, lang=None, body=None, timeout: float = 60) -> dict:
+        if path == "/api/auth/me":
+            return {"email": OWNER_EMAIL}
+        self.calls.append((method, path, lang, body))
+        if path == "/api/audio/render-estimate":
+            return self._estimate
+        assert path == "/api/audio/rerender", path
+        assert timeout >= 600, "a render takes minutes; the default 60 s would abandon it mid-way"
+        return {"audio_id": "a1", "lesson_id": body["lesson_id"], "sections": [], "cues": []}
+
+
+class TestRerender:
+    """``rerender`` prices first and refuses over the cap (AGENTS.md: price a render before running it)."""
+
+    def _root(self, tmp_path: Path) -> Path:
+        root = tmp_path / "live"
+        root.mkdir()
+        (root / "live.env").write_text(f"OWNER_EMAIL={OWNER_EMAIL}\n")
+        return root
+
+    def test_prices_then_renders_only_the_named_sections(self, tmp_path, capsys) -> None:
+        client = RenderClient()
+        argv = ["rerender", "ceb", "les-1", "--section", "key_phrases", "--max-usd", "0.01"]
+        assert main(argv, client=client, root=self._root(tmp_path)) == 0
+        body = {"lesson_id": "les-1", "section_types": ["key_phrases"]}
+        assert client.calls == [
+            ("POST", "/api/audio/render-estimate", "ceb", body),
+            ("POST", "/api/audio/rerender", "ceb", body),
+        ]
+        out = capsys.readouterr().out
+        assert '"gemini_usd": 0.0004' in out and '"audio_id": "a1"' in out
+
+    def test_over_the_cap_is_refused_before_any_render(self, tmp_path, capsys) -> None:
+        client = RenderClient(gemini_usd=0.02)
+        argv = ["rerender", "ceb", "les-1", "--section", "key_phrases", "--max-usd", "0.01"]
+        assert main(argv, client=client, root=self._root(tmp_path)) == 1
+        assert [c[1] for c in client.calls] == ["/api/audio/render-estimate"]
+        err = capsys.readouterr().err
+        assert "0.02" in err and "0.01" in err and "nothing was rendered" in err
+
+    def test_no_section_means_the_whole_lesson(self, tmp_path) -> None:
+        client = RenderClient()
+        assert main(["rerender", "ceb", "les-1", "--max-usd", "0.01"], client=client, root=self._root(tmp_path)) == 0
+        assert all(c[3] == {"lesson_id": "les-1", "section_types": None} for c in client.calls)
+
+    def test_the_cap_is_required(self, tmp_path) -> None:
+        with pytest.raises(SystemExit):
+            main(["rerender", "ceb", "les-1"], client=RenderClient(), root=self._root(tmp_path))
+
+    def test_render_estimate_alone_never_renders(self, tmp_path, capsys) -> None:
+        client = RenderClient()
+        argv = ["render-estimate", "ceb", "les-1", "--section", "key_phrases", "--section", "dialogue"]
+        assert main(argv, client=client, root=self._root(tmp_path)) == 0
+        assert client.calls == [
+            (
+                "POST",
+                "/api/audio/render-estimate",
+                "ceb",
+                {"lesson_id": "les-1", "section_types": ["key_phrases", "dialogue"]},
+            )
+        ]
+        assert '"new_clips": 4' in capsys.readouterr().out

@@ -9,6 +9,8 @@ token's only reader, and it never prints it, logs it, or puts it in argv.
     tt-live peer-sync ceb
     tt-live patch-item ceb 812 --translation "picture"
     tt-live delete-item ceb 812          # graves the Anki note, deletes the row, syncs
+    tt-live render-estimate ceb <lesson> --section key_phrases
+    tt-live rerender ceb <lesson> --section key_phrases --max-usd 0.01
 
 The suggested permission rules allow ``health``, ``peer-sync`` and
 ``patch-item`` and leave ``delete-item`` to ask (owner: deletes still ask).
@@ -25,6 +27,13 @@ Every command but ``health`` first checks that the token is the OWNER's:
 ``/api/auth/me`` must answer ``OWNER_EMAIL`` from ``$TT_LIVE_ROOT/live.env``
 (review F2). ``delete-item`` graves the owner's collection, so an API leg on
 another account would delete a different row with the same id.
+
+``rerender`` is the tools menu's Re-render audio (tunatale-9paa): it asks the
+server's own estimate first and refuses, rendering nothing, when the Gemini
+price exceeds ``--max-usd``, which it requires (AGENTS.md: price a render
+before running it). ``--section`` (repeatable) names section types; none means
+the whole lesson. A re-render after ``reroll_tts_clip.py`` evicts a take is how
+that take is redrawn on the live instance.
 
 ``patch-item`` sends both fields the route requires, taking the one not given
 from the row (read-only).
@@ -59,6 +68,7 @@ from app.plugins.anki_sync.safety import AnkiRunningError, safe_open
 DEFAULT_URL = "https://localhost:8100"
 DEFAULT_ROOT = Path.home() / "TunaTaleLive"
 SYNC_TIMEOUT_S = 1700  # a first sync that mints many cards spends minutes on media
+RENDER_TIMEOUT_S = 1700  # a whole-lesson render with take checks spends minutes
 
 
 class LiveError(Exception):
@@ -129,6 +139,27 @@ class LiveClient:
 
     def delete_item(self, lang: str, item_id: int) -> dict:
         return self.request("DELETE", f"/api/srs/items/{item_id}", lang=lang)
+
+
+def _selection(lesson_id: str, sections: list[str] | None) -> dict:
+    return {"lesson_id": lesson_id, "section_types": sections or None}
+
+
+def render_estimate(client: LiveClient, lang: str, lesson_id: str, sections: list[str] | None) -> dict:
+    return client.request("POST", "/api/audio/render-estimate", lang=lang, body=_selection(lesson_id, sections))
+
+
+def rerender(client: LiveClient, lang: str, lesson_id: str, sections: list[str] | None, *, max_usd: float, out) -> dict:
+    """Price, refuse over *max_usd*, then render: the price is the server's, read the moment before."""
+    estimate = render_estimate(client, lang, lesson_id, sections)
+    out(json.dumps({"estimate": estimate}))
+    if estimate["gemini_usd"] > max_usd:
+        raise LiveError(
+            f"estimate ${estimate['gemini_usd']} ({estimate['new_clips']} new clips) is over --max-usd "
+            f"${max_usd}; nothing was rendered"
+        )
+    body = _selection(lesson_id, sections)
+    return client.request("POST", "/api/audio/rerender", lang=lang, body=body, timeout=RENDER_TIMEOUT_S)
 
 
 def mkcert_ca() -> str | None:
@@ -275,6 +306,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_delete = sub.add_parser("delete-item", help="grave the Anki note, delete the TT row, sync")
     p_delete.add_argument("lang")
     p_delete.add_argument("item_id", type=int)
+    for name, help_ in (
+        ("render-estimate", "what re-rendering a lesson (or some sections) would cost"),
+        ("rerender", "re-render a lesson (or some sections), refused over --max-usd"),
+    ):
+        p_render = sub.add_parser(name, help=help_)
+        p_render.add_argument("lang")
+        p_render.add_argument("lesson_id")
+        p_render.add_argument("--section", action="append", dest="sections", help="a section type (repeatable)")
+        if name == "rerender":
+            p_render.add_argument("--max-usd", type=float, required=True, help="refuse above this Gemini estimate")
     return parser
 
 
@@ -305,6 +346,11 @@ def main(argv: list[str] | None = None, *, client: LiveClient | None = None, roo
                 "translation": translation if args.translation is None else args.translation,
             }
             out(json.dumps(client.patch_item(args.lang, args.item_id, fields)))
+        elif args.command == "render-estimate":
+            out(json.dumps(render_estimate(client, args.lang, args.lesson_id, args.sections)))
+        elif args.command == "rerender":
+            done = rerender(client, args.lang, args.lesson_id, args.sections, max_usd=args.max_usd, out=out)
+            out(json.dumps(done))
         else:
             delete_item(client, args.lang, args.item_id, root=root, out=out)
     except AnkiRunningError:
