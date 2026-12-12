@@ -662,7 +662,12 @@ class TestScheduledDaysForGradeLAYER_51:
             anki_card_id=1775264031860,
             anki_due=4521,
         )
-        assert _scheduled_days_for_grade(prev, col_crt=1388836800) == 22
+        from tests._helpers.localtz import local_timezone
+
+        # A real answer time is counted on Anki's study day (PR #564 review F1), a
+        # local fact: the measurement's zone, where 02:23 UTC is 22:23 the evening before.
+        with local_timezone("America/New_York"):
+            assert _scheduled_days_for_grade(prev, col_crt=1388836800) == 22
 
     def test_counts_col_days_when_anki_due_unset(self):
         """TT-only state pre-sync (tunatale-ux66.6): the due is TT's own 04:00-UTC
@@ -777,6 +782,55 @@ class TestScheduledDaysAfterAnUnsyncedTTGrade:
             stale = days_out(replace(prev, dirty_fsrs=False))  # the old branch, forced
             assert stale == lockstep - 1  # the control: this cell discriminates
             assert days_out(prev) == lockstep
+
+    def test_clean_row_answered_before_the_rollover_counts_the_study_day(self):
+        """PR #564 review F1. A pulled card keeps Anki's real answer time (lrt). One
+        made at 01:30 local belongs to the previous study day; the index-domain count
+        read it a day late, so the floor came out one short of card.ivl."""
+        from app.srs.anki_mirror.protobuf_wire import (
+            anki_today_col_day,
+            compute_anki_day_index,
+            review_due_at_for_col_day,
+        )
+        from app.srs.fsrs import _compute_revlog_last_interval, _scheduled_days_for_grade
+        from tests._helpers.localtz import local_timezone
+
+        ivl = 13
+        with local_timezone("America/New_York"):
+            crt = int(datetime(2024, 1, 1, 4, 0).astimezone().timestamp())
+            lr = datetime(2026, 12, 1, 6, 30, tzinfo=UTC)  # 01:30 EST
+            day = anki_today_col_day(crt, lr)
+            assert compute_anki_day_index(crt, 4, lr) == day + 1  # the control: the two counts disagree
+            prev = DirectionState(
+                direction=Direction.RECOGNITION,
+                state=SRSState.REVIEW,
+                last_review=lr,
+                due_at=review_due_at_for_col_day(crt, day + ivl),
+                anki_card_id=5,
+                anki_due=day + ivl,
+            )
+            assert _scheduled_days_for_grade(prev, crt) == ivl
+            assert _compute_revlog_last_interval(prev, crt) == ivl
+
+    @pytest.mark.parametrize(
+        "anki_due",
+        [57, 1_796_135_535],
+        ids=["new-card-position", "learning-timestamp"],
+    )
+    def test_anki_due_that_is_not_a_review_day(self, anki_due):
+        """PR #564 review F2. The pull stores cards.due for every queue: a new card's
+        position or an intraday-learning timestamp. Graduated in TT and graded again
+        before a sync, the floor was anki_due minus a day count (1,796,135,535 for a
+        timestamp, which also went into the pushed lastIvl)."""
+        from app.srs.fsrs import _compute_revlog_last_interval, _scheduled_days_for_grade
+        from tests._helpers.localtz import local_timezone
+
+        with local_timezone("America/New_York"):
+            crt = int(datetime(2024, 1, 1, 4, 0).astimezone().timestamp())
+            prev, _ = self._graded_in_tt(crt, 4, dirty=True)
+            prev = replace(prev, anki_due=anki_due)
+            assert _scheduled_days_for_grade(prev, crt) == 4
+            assert _compute_revlog_last_interval(prev, crt) == 4
 
     def test_dirty_row_whose_due_is_still_ankis_keeps_the_anki_due_branch(self):
         """A dirty row the TT grade has not moved (e.g. an unsuspend) carries the
@@ -1200,17 +1254,19 @@ class TestBuildRevlogRow:
         """With ``anki_due`` + ``col_crt`` available, the REVIEW branch uses the
         ``_scheduled_days_for_grade`` col-day reconstruction (exactly ``card.ivl``
         at sync time), not the truncating wall-clock delta."""
-        from app.srs.anki_mirror.protobuf_wire import compute_anki_day_index
+        from app.srs.anki_mirror.protobuf_wire import anki_today_col_day
         from app.srs.fsrs import _compute_revlog_last_interval
 
         col_crt = int(datetime(2024, 1, 1, tzinfo=UTC).timestamp())
         lr = datetime(2026, 7, 10, 15, 0, tzinfo=UTC)
+        # Anki's due for a review answer is the study day of the answer plus ivl
+        # (the review of PR #564, F1); lr is a real answer time, not a day marker.
         prev = DirectionState(
             direction=Direction.RECOGNITION,
             state=SRSState.REVIEW,
             last_review=lr,
             due_at=lr + timedelta(hours=2),
-            anki_due=compute_anki_day_index(col_crt, 4, lr) + 30,
+            anki_due=anki_today_col_day(col_crt, lr) + 30,
         )
         assert _compute_revlog_last_interval(prev, col_crt) == 30
 
