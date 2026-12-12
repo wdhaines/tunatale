@@ -323,6 +323,17 @@ if [ "$backend_rc" -ne 0 ] || [ "$frontend_rc" -ne 0 ] || [ "$peer_sync_rc" -ne 
   rm -f "$TT_SENTINEL"
   echo "=== FAILED (backend=$backend_rc frontend=$frontend_rc peer_sync=$peer_sync_rc) ==="
   echo "Full log (never truncated): $full_log"
+  # The history log above records THAT a step went red on a tree, never WHICH
+  # test: the full log is overwritten by the next run, which is exactly the
+  # re-run that shows a red to be a flake. 18 same-tree backend reds through
+  # 2026-12-12 had no test name left to triage (tunatale-fcbq was named only
+  # because CI kept its log). Append the failing-test lines, keyed by the same
+  # tree id, so a pattern across runs is a grep. `|| true`: never masks a red.
+  {
+    grep -E '^(FAILED|ERROR) tests/|^ *[0-9]+\) \[chromium\]|^ *FAIL +' "$full_log" \
+      | sed "s|^|$(date -u +%Y-%m-%dT%H:%M:%SZ)	$tt_tree_id	|" >>"$TT_COMMON_DIR/tt-test-failures.log"
+  } 2>/dev/null || true
+  echo "Failing tests appended to: $TT_COMMON_DIR/tt-test-failures.log"
   # Toolchain versions, because a red run is sometimes the TOOLCHAIN, not the
   # tree (bd tunatale-1l26.3). A Node upgrade installed mid-session broke the
   # whole vitest suite while CI stayed green on its own pinned Node, and the

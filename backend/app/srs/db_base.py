@@ -8,6 +8,7 @@ column/state constants, and the row->model mappers every concern mixin uses.
 from __future__ import annotations
 
 import sqlite3
+import threading
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
@@ -280,6 +281,11 @@ class SRSDatabaseBase:
         self._in_memory = db_path == ":memory:"
         if self._in_memory:
             self._conn = sqlite3.connect(":memory:", check_same_thread=False)
+            # One connection serves every caller, and tests drive it from
+            # worker threads (asyncio.to_thread under gather): two threads
+            # stepping it at once corrupt each other's cursors (tunatale-fcbq).
+            # Reentrant, because a method holding the connection calls others.
+            self._mem_lock = threading.RLock()
             self._conn.row_factory = sqlite3.Row
             _configure_connection(self._conn)
             self._init_schema(self._conn)
@@ -327,7 +333,8 @@ class SRSDatabaseBase:
         if txn is not None:
             yield txn
         elif self._in_memory:
-            yield self._conn
+            with self._mem_lock:
+                yield self._conn
         else:
             with self._file_conn() as conn:
                 yield conn
