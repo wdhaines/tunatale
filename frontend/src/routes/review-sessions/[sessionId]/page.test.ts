@@ -53,7 +53,11 @@ vi.mock("#lib/stores/listened.svelte.js", () => ({
 }));
 
 vi.mock("#lib/api.js", () => ({
+  // The loader's 404 path asks the other languages first (languageOwner.ts);
+  // none is configured here, so a missing session still 404s.
+  LANGUAGE_STORAGE_KEY: "tt-language",
   api: {
+    getLanguages: vi.fn().mockResolvedValue({ languages: [], active: "no" }),
     getReviewSession: vi.fn(),
     getLessonAudio: vi.fn(),
     renderReviewSession: vi.fn(),

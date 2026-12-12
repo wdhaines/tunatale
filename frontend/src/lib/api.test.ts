@@ -262,6 +262,24 @@ describe("TunaTaleAPI", () => {
       expect(result.session_date).toBe("2026-09-02");
     });
 
+    it("getReviewSession asks another language when given its code", async () => {
+      localStorage.setItem("tt-language", "no");
+      try {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk({ id: "sess-1" })));
+
+        await api.getReviewSession("sess-1", "sl");
+
+        expect(fetch).toHaveBeenCalledWith(
+          `${BASE}/api/review-sessions/sess-1`,
+          expect.objectContaining({
+            headers: expect.objectContaining({ "X-TT-Language": "sl" }),
+          }),
+        );
+      } finally {
+        localStorage.removeItem("tt-language");
+      }
+    });
+
     it("getTranscript resolves a session through the shared content route", async () => {
       // One route for both surfaces: the backend's get_readable_content tries
       // lessons then review sessions, so there is no session-specific
@@ -555,6 +573,27 @@ describe("TunaTaleAPI", () => {
 
       expect(fetch).toHaveBeenCalledWith(`${BASE}/api/curriculum/abc`);
       expect(result.id).toBe("abc");
+    });
+
+    // A curriculum lives in one language's database, so finding which language
+    // holds a linked id means asking each one under its own header.
+    it("getCurriculum asks another language when given its code", async () => {
+      localStorage.setItem("tt-language", "sl");
+      try {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk({ id: "abc" })));
+
+        await api.getCurriculum("abc", "ceb");
+
+        expect(fetch).toHaveBeenCalledWith(
+          `${BASE}/api/curriculum/abc`,
+          expect.objectContaining({
+            headers: expect.objectContaining({ "X-TT-Language": "ceb" }),
+          }),
+        );
+      } finally {
+        // A failed assertion must not leave the header on later tests' requests.
+        localStorage.removeItem("tt-language");
+      }
     });
 
     it("getCurriculum throws on 404", async () => {

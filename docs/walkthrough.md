@@ -4335,7 +4335,7 @@ cd frontend/src/routes && find . -name '+page.svelte' | sort; grep -n "adapter("
 | `/settings`, `/login` | Per-device preferences; sign-in |
 | `/invite` | Redeem an invite: the token is read from the URL fragment, the person picks an email and password (§2.7) |
 
-`frontend/src/routes/+layout.svelte` owns the global chrome: brand, nav (Review, Lessons, Cards, Settings), the `LanguageSelector` code pill, the `SyncButton`, the theme and the banners. It also registers the two API-client callbacks from §13.2 and, when the instance is parked, replaces the whole UI with the parked screen. `LanguageSelector` stores the code and reloads, except on a page that belongs to one language (`/c/…`, `/review-sessions/…`), where it navigates home because that id would 404 in the other language's database.
+`frontend/src/routes/+layout.svelte` owns the global chrome: brand, nav (Review, Lessons, Cards, Settings), the `LanguageSelector` code pill, the `SyncButton`, the theme and the banners. It also registers the two API-client callbacks from §13.2 and, when the instance is parked, replaces the whole UI with the parked screen. `LanguageSelector` stores the code and reloads, except on a page that belongs to one language (`/c/…`, `/review-sessions/…`), where it navigates home because that id would 404 in the other language's database. The reverse case, a link to such a page opened while another language is active (a bookmark, a note, another device), is the page loader's: before it 404s, it asks the other configured languages for the id and, if one holds it, stores that code and reloads (`lib/languageOwner.ts::reloadInOwningLanguage`).
 
 ### 13.2 The API client and generated types
 
@@ -4356,12 +4356,14 @@ let parkedHandler: ((url: string) => void) | null = null;
       const retryAfter = res.headers.get("Retry-After");
       if (retryAfter) (err as Error & { retryAfter?: number }).retryAfter = Number(retryAfter);
       (err as Error & { status?: number }).status = res.status;
+      ? this.request(`/api/review-sessions/${id}`, { headers: { "X-TT-Language": languageCode } })
+      ? this.request(`/api/curriculum/${id}`, { headers: { "X-TT-Language": languageCode } })
         ...(languageCode ? { "X-TT-Language": languageCode } : {}),
 ```
 
 `TunaTaleAPI::request` is the single funnel and encodes four policies:
 
-1. **Language.** Every request carries `X-TT-Language` from the `tt-language` localStorage key, so the backend middleware (§12.1) picks the right per-language connection. SSR or no selection sends no header and gets the default.
+1. **Language.** Every request carries `X-TT-Language` from the `tt-language` localStorage key, so the backend middleware (§12.1) picks the right per-language connection. SSR or no selection sends no header and gets the default. `getCurriculum`, `getReviewSession` and `importListens` take an optional code that overrides it for one request.
 2. **Session expiry.** A 401 outside `/api/auth/*` fires a registered `unauthorizedHandler`. The client cannot navigate itself (it must stay importable in bare jsdom tests), so it reports and `stores/auth.svelte.ts` decides. `/api/auth/*` is excluded because a 401 there is an ordinary answer (wrong password; "not logged in").
 3. **Parked.** A 503 whose body has `parked_at` fires `parkedHandler`, which swaps in the parked screen.
 4. **Errors carry a status.** The thrown `Error` has `.status` and, from `Retry-After`, `.retryAfter`; the message is the server's `detail`, including FastAPI's 422 list flattened into `field: message` lines. Callers branch on `.status` to tell a refusal (409 nothing due, 429 quota) from a failure, never on the wording, which is written for the learner and changes.

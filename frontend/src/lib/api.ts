@@ -843,7 +843,12 @@ export class TunaTaleAPI {
     return body.sessions;
   }
 
-  async getReviewSession(id: string): Promise<{
+  /** `languageCode` asks that language's database instead of the active one's
+   *  (a session lives in one language: see languageOwner.ts). */
+  async getReviewSession(
+    id: string,
+    languageCode?: string,
+  ): Promise<{
     id: string;
     session_date: string;
     title: string;
@@ -864,7 +869,9 @@ export class TunaTaleAPI {
     // nobody ever looked. The page keys its notice off `=== 0` for that reason.
     gloss_entry_count: number | null;
   }> {
-    return this.request(`/api/review-sessions/${id}`);
+    return languageCode
+      ? this.request(`/api/review-sessions/${id}`, { headers: { "X-TT-Language": languageCode } })
+      : this.request(`/api/review-sessions/${id}`);
   }
 
   /**
@@ -972,8 +979,12 @@ export class TunaTaleAPI {
     });
   }
 
-  async getCurriculum(id: string): Promise<CurriculumSummary> {
-    return this.request(`/api/curriculum/${id}`);
+  /** `languageCode` asks that language's database instead of the active one's
+   *  (a curriculum lives in one language: see languageOwner.ts). */
+  async getCurriculum(id: string, languageCode?: string): Promise<CurriculumSummary> {
+    return languageCode
+      ? this.request(`/api/curriculum/${id}`, { headers: { "X-TT-Language": languageCode } })
+      : this.request(`/api/curriculum/${id}`);
   }
 
   async getCurriculumProgress(id: string): Promise<DayProgress[]> {
