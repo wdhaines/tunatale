@@ -297,6 +297,16 @@ class TestLoadBalancerDBHelpers:
         rows = db.get_load_balancer_session_replay()
         assert rows == [(100, 10, 7)]
 
+    def test_session_replay_leaves_out_a_direction_in_learning(self):
+        """An interday learning step is written in days (Anki's maybe_as_days), so a
+        dirty direction still in (re)learning must not replay as a review day."""
+        db = SRSDatabase(":memory:")
+        _insert_direction(db, coll_id=1, note_id=10, card_id=100, anki_due=_TODAY, dirty_fsrs=1, state="learning")
+        _insert_revlog(db, rid=1000, coll_id=1, direction="recognition", interval=1, card_id=100)
+        _insert_direction(db, coll_id=2, note_id=20, card_id=200, anki_due=_TODAY, dirty_fsrs=1, state="relearning")
+        _insert_revlog(db, rid=2000, coll_id=2, direction="recognition", interval=2, card_id=200)
+        assert db.get_load_balancer_session_replay() == []
+
 
 class TestBuildLiveLoadBalancer:
     def _enable(self, db: SRSDatabase, *, enabled: bool = True) -> None:

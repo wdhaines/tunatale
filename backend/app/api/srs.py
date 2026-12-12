@@ -137,13 +137,18 @@ from app.srs.transcript import (
 _logger = logging.getLogger(__name__)
 
 
-def _balancer_add(balancer: object | None, *, card_id: int | None, note_id: int | None, interval: int) -> None:
+def _balancer_add(
+    balancer: object | None, *, card_id: int | None, note_id: int | None, interval: int, state: SRSState
+) -> None:
     """Feed a just-graded card back into the live load-balancer histogram (Layer 55).
 
     Mirrors Anki's per-answer ``load_balancer.add_card`` so later grades in the
     same request see this one. No-op when the balancer is absent (LB off / pre-sync).
+    A card left in (re)learning is never added: its revlog interval is a step, which
+    is written in days once it reaches the next cutoff (``fsrs._compute_revlog_interval``)
+    and would otherwise read as a review day.
     """
-    if balancer is not None:
+    if balancer is not None and state not in (SRSState.LEARNING, SRSState.RELEARNING):
         balancer.add_card(card_id or 0, note_id or 0, interval)
 
 
@@ -477,12 +482,20 @@ async def drill_feedback(item_id: int, direction: str, body: DrillRequest, reque
         now=now,
         col_crt=col_crt,
         review_kind=review_kind,
+        learn_steps=learn_steps,
+        relearn_steps=relearn_steps,
     )
     db.append_revlog(row)
     # Single-level undo: snapshot the verbatim pre-grade state so the popover's
     # "Got it ✓" can cycle back via "Undo ↩" (see app.srs.grade_undo).
     record_grade_snapshot(db, item_id=item_id, direction=dir_enum, prior=prev_dir, revlog_id=row.id)
-    _balancer_add(balancer, card_id=prev_dir.anki_card_id, note_id=item.anki_note_id, interval=row.interval)
+    _balancer_add(
+        balancer,
+        card_id=prev_dir.anki_card_id,
+        note_id=item.anki_note_id,
+        interval=row.interval,
+        state=updated.directions[dir_enum].state,
+    )
     # Anki parity: advance the learning cutoff at grade time. The next /review-queue
     # call uses this snapshot (not live `now`) to decide which queue=1 cards are
     # ready, so a learning card whose timer expired between this grade and the
@@ -1660,9 +1673,17 @@ def _apply_grade_now(
         now=now,
         col_crt=col_crt,
         review_kind=_review_ahead_kind(prev_dir),
+        learn_steps=learn_steps,
+        relearn_steps=relearn_steps,
     )
     db.append_revlog(row)
-    _balancer_add(balancer, card_id=prev_dir.anki_card_id, note_id=item.anki_note_id, interval=row.interval)
+    _balancer_add(
+        balancer,
+        card_id=prev_dir.anki_card_id,
+        note_id=item.anki_note_id,
+        interval=row.interval,
+        state=updated.directions[dir_enum].state,
+    )
     return now, last_grade_ms
 
 

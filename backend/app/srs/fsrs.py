@@ -5,6 +5,7 @@ Reference: https://github.com/open-spaced-repetition/fsrs5
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from functools import cache
@@ -16,6 +17,7 @@ from app.models.srs_item import Direction, DirectionState, Rating, RevlogRow, SR
 from app.srs.anki_mirror._anki_rng import ChaCha12Rng, random_range_f32, random_range_u32
 from app.srs.anki_mirror.protobuf_wire import (
     anki_today_col_day,
+    col_day_for_review_due_at,
     compute_anki_day_index,
     review_due_at_for_col_day,
 )
@@ -656,9 +658,10 @@ def _scheduled_days_for_grade(prev: DirectionState, col_crt: int | None) -> int:
     UTC due_at anchor — off by 1 for every sub-day-precise card. Fine before
     Layer 51 (cascade floor wasn't carried into fuzz), bad after.
 
-    Fallback when ``anki_due`` is unset (TT-only state pre-sync): keep the
-    legacy timestamp-diff. Inaccurate for sub-day lrt but the only signal we
-    have without an Anki round-trip.
+    Fallback when ``anki_due`` is unset (TT-only state pre-sync): the due is
+    TT's own representative (``review_due_at_for_col_day``), so with ``col_crt``
+    it is counted in col_days from the grade's study day; without one, the
+    legacy timestamp-diff.
     """
     if prev.last_review is None:
         return 0
@@ -670,6 +673,11 @@ def _scheduled_days_for_grade(prev: DirectionState, col_crt: int | None) -> int:
     if col_crt is not None and prev.anki_due is not None:
         review_col_day = compute_anki_day_index(col_crt, 4, lr)
         return max(0, prev.anki_due - review_col_day)
+    if col_crt is not None:
+        # Graded in TT, not synced yet: the due is TT's own day-level
+        # representative, so count col_days on it (tunatale-ux66.6). A
+        # wall-clock floor to it was a day short for a real 04:00-local crt.
+        return max(0, col_day_for_review_due_at(col_crt, prev.due_at) - anki_today_col_day(col_crt, lr))
     return max(0, (prev.due_at - lr).days)
 
 
@@ -884,6 +892,86 @@ def _pack_left(total_remaining: int) -> int:
     not produced. Anki's `Card.remaining_steps % 1000` decodes both.
     """
     return total_remaining
+
+
+_DAY_SECS = 86_400
+
+
+def _step_secs(minutes: float) -> int:
+    """Anki's ``to_secs``: a step in minutes to whole seconds, truncated (states/steps.rs)."""
+    return int(minutes * 60)
+
+
+def _maybe_round_in_days(secs: int) -> int:
+    """Anki's ``maybe_round_in_days`` (states/steps.rs): past one day, round to whole days.
+
+    Applied only to the Hard-on-first-step delay. ``f32::round`` rounds half away
+    from zero, so 1.5 days becomes 2.
+    """
+    if secs > _DAY_SECS:
+        return math.floor(secs / _DAY_SECS + 0.5) * _DAY_SECS
+    return secs
+
+
+def learning_step_delay_secs(steps: list[float], left: int | None, rating: Rating) -> int | None:
+    """The unfuzzed delay Anki's ``LearningSteps`` gives *rating* on a card at *left* (pre-answer).
+
+    Mirrors states/steps.rs: Again is the first step; Hard is the current step, except
+    on the first step, where it is the average of the first two steps or, with one
+    step, 50% more than it but at most a day more, either way rounded to whole days
+    past a day; Good is the next step, None when it graduates. The step index strips
+    Anki's ``today_left`` thousands and clamps into range (``get_index``). The fuzz
+    Anki adds to the card's due (``_learning_step_fuzz_seconds``) is not in it.
+    """
+    total = len(steps)
+    if not total:
+        return None
+    idx = min(max(total - _parse_left(left), 0), total - 1)
+    if rating == Rating.AGAIN:
+        return _step_secs(steps[0])
+    if rating == Rating.HARD:
+        current = _step_secs(steps[idx])
+        if idx > 0:
+            return current
+        if total > 1:
+            return _maybe_round_in_days((current + _step_secs(steps[1])) // 2)
+        return _maybe_round_in_days(min(current * 3 // 2, current + _DAY_SECS))
+    if idx + 1 < total:
+        return _step_secs(steps[idx + 1])
+    return None
+
+
+def scheduled_step_secs(steps: list[float], left: int | None, last_rating: int | None) -> int | None:
+    """The unfuzzed delay a (re)learning card at *left* was last scheduled with.
+
+    Anki keeps it as ``LearnState.scheduled_secs``; TT reads it back from the state the
+    answer left: ``left`` names the step, and ``last_rating`` says whether it was the
+    Hard delay (an Again or a Good lands on the step's own delay). None when there is
+    no ``left`` to read or no steps.
+    """
+    if not left or not steps:
+        return None
+    if last_rating == Rating.HARD.value:
+        return learning_step_delay_secs(steps, left, Rating.HARD)
+    total = len(steps)
+    return _step_secs(steps[min(max(total - _parse_left(left), 0), total - 1)])
+
+
+def secs_until_rollover(now: datetime) -> int:
+    """Anki's ``secs_until_rollover``: whole seconds from *now* to the next day cutoff (answering/mod.rs)."""
+    return int(local_next_rollover(now).timestamp()) - int(now.timestamp())
+
+
+def revlog_secs_interval(secs: int, until_rollover: int | None) -> int:
+    """A (re)learning delay as Anki's revlog writes it: ``maybe_as_days`` then ``as_revlog_interval``.
+
+    A delay that reaches the next day cutoff is written in days, ``(secs - until) //
+    86400 + 1``; a shorter one as negative seconds (states/interval_kind.rs). With no
+    answer time to measure from (*until_rollover* None), it stays in seconds.
+    """
+    if until_rollover is not None and secs >= until_rollover:
+        return (secs - until_rollover) // _DAY_SECS + 1
+    return -secs
 
 
 def _grade_prior_state(prev: DirectionState, new_state: SRSState) -> SRSState:
@@ -1219,16 +1307,13 @@ def _schedule_new(
 
     # total_remaining = steps left until graduation = total_steps - step_index
     new_left = _pack_left(total_steps - step_index)
-    # Anki's Hard-on-first-step delay (rslib/.../scheduler/states/steps.rs:38-66):
-    #   - ≥2 steps: avg of first two steps (e.g. [1,10] → 330s)
-    #   - 1 step:   min(again*1.5, again + 1 day) (e.g. [10] → 900s)
-    # Again uses step[0] verbatim regardless.
-    if rating == Rating.HARD:
-        again_secs = steps[0] * 60
-        delay_min = (steps[0] + steps[1]) / 2 if total_steps > 1 else min(again_secs * 1.5, again_secs + 86400) / 60
-    else:
-        delay_min = steps[step_index]
-    new_due_at = _due_at_after_step(now, prev, delay_min)
+    # The delay is Anki's LearningSteps rule (learning_step_delay_secs), including
+    # Hard-on-first-step: avg of the first two steps ([1,10] → 330s), or with one
+    # step min(again*1.5, again + 1 day) ([10] → 900s), rounded to days past a day.
+    # A NEW card stands before its first step: all of them remain (Anki's
+    # remaining_steps on a new card), so Again/Hard read step 0 and Good step 1.
+    delay_secs = learning_step_delay_secs(steps, total_steps, rating)
+    new_due_at = _due_at_after_step(now, prev, delay_secs / 60)
 
     new_dir = replace(
         prev,
@@ -1403,9 +1488,8 @@ def _schedule_with_steps(
     # treat as fresh entry with all steps still ahead.
     if total_remaining <= 0 or total_remaining > total_steps:
         total_remaining = total_steps
-    # Anki's step index for the CURRENT card (rslib/.../states/steps.rs:23):
-    # idx = total_steps - total_remaining. idx=0 means first step.
-    current_step_index = total_steps - total_remaining
+    # The step index (Anki's get_index, states/steps.rs) is read from total_remaining
+    # inside learning_step_delay_secs.
 
     # Memory-state update (Anki: learning.rs:40 sets memory_state unconditionally
     # from fsrs_next_states). The fsrsShortTermWithStepsEnabled deck option only
@@ -1423,7 +1507,7 @@ def _schedule_with_steps(
     if rating == Rating.AGAIN:
         # Reset to step 0 (all steps remaining)
         new_left = _pack_left(total_steps)
-        new_due_at = _due_at_after_step(now, prev, steps[0])
+        new_due_at = _due_at_after_step(now, prev, learning_step_delay_secs(steps, total_remaining, rating) / 60)
 
         new_dir = replace(
             prev,
@@ -1443,21 +1527,12 @@ def _schedule_with_steps(
         )
 
     elif rating == Rating.HARD:
-        # Stay on same step — total_remaining unchanged.
-        # Anki's rslib special-cases Hard on the first step (idx==0):
-        #   - With ≥2 steps: delay = avg of first two steps.
-        #     [1,10] → 330s (confirmed by Anki's unit test + TT revlog).
-        #   - With 1 step:   delay = min(again*1.5, again + 1 day).
-        #     [10] → 900s (Anki unit test: `assert_delay_secs!([10.0], 1, Some(600), Some(900), None)`,
-        #     rslib/.../scheduler/states/steps.rs:55-66, 119).
-        # On any later step (idx > 0): delay = current step verbatim.
+        # Stay on same step — total_remaining unchanged. The delay is the current
+        # step, or Anki's Hard-on-first-step special case on step 0 (see
+        # learning_step_delay_secs; Anki unit test
+        # `assert_delay_secs!([10.0], 1, Some(600), Some(900), None)`, states/steps.rs).
         new_left = _pack_left(total_remaining)
-        if current_step_index == 0:
-            again_secs = steps[0] * 60
-            delay_min = (steps[0] + steps[1]) / 2 if len(steps) > 1 else min(again_secs * 1.5, again_secs + 86400) / 60
-        else:
-            delay_min = steps[current_step_index]
-        new_due_at = _due_at_after_step(now, prev, delay_min)
+        new_due_at = _due_at_after_step(now, prev, learning_step_delay_secs(steps, total_remaining, rating) / 60)
 
         new_dir = replace(
             prev,
@@ -1500,9 +1575,8 @@ def _schedule_with_steps(
             )
 
         # Decrement total_remaining; advance to next step.
-        next_step_index = current_step_index + 1
         new_left = _pack_left(total_remaining - 1)
-        new_due_at = _due_at_after_step(now, prev, steps[next_step_index])
+        new_due_at = _due_at_after_step(now, prev, learning_step_delay_secs(steps, total_remaining, rating) / 60)
 
         new_dir = replace(
             prev,
@@ -1675,14 +1749,46 @@ def _compute_review_kind(prev_state: SRSState) -> int:
     return 1
 
 
-def _compute_revlog_interval(new_dir: DirectionState, now: datetime) -> int:
-    """Compute interval for tt_revlog: +days for review, -seconds for learning.
+def _learning_revlog_interval(
+    state: SRSState,
+    left: int | None,
+    last_rating: int | None,
+    learn_steps: list[float],
+    relearn_steps: list[float],
+    now: datetime | None,
+) -> int | None:
+    """A (re)learning state's revlog interval: its unfuzzed step through ``maybe_as_days``.
 
-    Mirrors Anki's ``revlog.ivl`` — the **new** interval this grade assigns,
-    measured from the grade time (``now``): positive days for review-state
-    transitions, negative seconds for sub-day (re)learning steps. This is the
-    value the load-balancer session replay (``get_load_balancer_session_replay``)
-    reads as the card's day-offset-from-today.
+    The one encoder for a learning ``ivl`` / ``lastIvl``: TT's own rows
+    (``build_revlog_row``) and the sync fallback (``sync_engine._derive_revlog_shape``)
+    both call it. Anki writes ``LearnState::interval_kind()``, the scheduled step
+    without the fuzz its due carries, and converts a step that reaches the next
+    cutoff to days (answering/revlog.rs). *now* is the answer time. None when the
+    step cannot be read (no ``left``).
+    """
+    steps = relearn_steps if state == SRSState.RELEARNING else learn_steps
+    secs = scheduled_step_secs(steps, left, last_rating)
+    if secs is None:
+        return None
+    return revlog_secs_interval(secs, secs_until_rollover(now) if now is not None else None)
+
+
+def _compute_revlog_interval(
+    new_dir: DirectionState,
+    now: datetime,
+    learn_steps: list[float] | None = None,
+    relearn_steps: list[float] | None = None,
+    col_crt: int | None = None,
+) -> int:
+    """Compute interval for tt_revlog: +days for review, the step for (re)learning.
+
+    Mirrors Anki's ``revlog.ivl`` — the **new** interval this grade assigns. A review
+    interval is col_days from the grade's study day to the due's, the value the load-balancer session
+    replay (``get_load_balancer_session_replay``) reads as the card's day offset. A
+    (re)learning one is the unfuzzed step (``_learning_revlog_interval``): negative
+    seconds, or days once it reaches the next cutoff. Measured against Anki 25.09 in
+    ``test_parity_revlog_interval.py``; it used to be ``due_at - now``, which carried
+    the learning fuzz (-74 for a 1m step) and stayed in seconds past a day.
 
     Anchored on ``now`` (== ``new_dir.last_review`` after ``schedule``), NOT the
     *previous* review. The previous interval belongs in ``last_interval``
@@ -1692,18 +1798,39 @@ def _compute_revlog_interval(new_dir: DirectionState, now: datetime) -> int:
     ``LOAD_BALANCE_DAYS``, dropping it from the histogram entirely.
     """
     if new_dir.state in (SRSState.LEARNING, SRSState.RELEARNING):
+        learn = learn_steps if learn_steps is not None else _get_steps_for_state(SRSState.LEARNING)[0]
+        relearn = relearn_steps if relearn_steps is not None else _get_steps_for_state(SRSState.RELEARNING)[0]
+        step = _learning_revlog_interval(new_dir.state, new_dir.left, new_dir.last_rating, learn, relearn, now)
+        if step is not None:
+            return step
         delta_s = (new_dir.due_at - now).total_seconds()
         return -max(1, int(delta_s))
-    days = (new_dir.due_at - now).days
-    return max(1, days)
+    if col_crt is not None:
+        # Anki logs InDays(scheduled_days). TT's review due_at is a day-level
+        # representative (04:00 UTC of the due date), so count col_days to it:
+        # a wall-clock floor was a day short for a real 04:00-local crt.
+        return max(1, col_day_for_review_due_at(col_crt, new_dir.due_at) - anki_today_col_day(col_crt, now))
+    # No crt: schedule() wrote UTC midnight of anki_today() + interval.
+    return max(1, (new_dir.due_at.astimezone(UTC).date() - anki_today(now)).days)
 
 
-def _compute_revlog_last_interval(prev: DirectionState, col_crt: int | None = None) -> int:
+def _compute_revlog_last_interval(
+    prev: DirectionState,
+    col_crt: int | None = None,
+    *,
+    now: datetime | None = None,
+    learn_steps: list[float] | None = None,
+    relearn_steps: list[float] | None = None,
+) -> int:
     """Compute last_interval for tt_revlog from the pre-answer state.
 
-    Mirrors Anki's ``lastIvl``: ``current.interval_kind()`` encoded via
-    ``as_revlog_interval`` (interval_kind.rs:32-37) — days-positive for a card
-    on interday footing, seconds-negative for an intraday step.
+    Mirrors Anki's ``lastIvl``: ``current.interval_kind()`` through ``maybe_as_days``
+    and ``as_revlog_interval`` (answering/revlog.rs, interval_kind.rs) — days-positive
+    for a card on interday footing, seconds-negative for an intraday step.
+
+    A (re)learning card's is the step it was last scheduled with
+    (``_learning_revlog_interval``), measured against the cutoff from *now*, the
+    answer time, exactly as the next interval is.
 
     Layer 78: a REVIEW card's interval kind is ``InDays(card.interval)``
     (states/review.rs:50-54), always >= 1 — NOT the wall-clock ``due_at -
@@ -1717,6 +1844,12 @@ def _compute_revlog_last_interval(prev: DirectionState, col_crt: int | None = No
     """
     if prev.state == SRSState.REVIEW:
         return max(1, _scheduled_days_for_grade(prev, col_crt))
+    if prev.state in (SRSState.LEARNING, SRSState.RELEARNING):
+        learn = learn_steps if learn_steps is not None else _get_steps_for_state(SRSState.LEARNING)[0]
+        relearn = relearn_steps if relearn_steps is not None else _get_steps_for_state(SRSState.RELEARNING)[0]
+        step = _learning_revlog_interval(prev.state, prev.left, prev.last_rating, learn, relearn, now)
+        if step is not None:
+            return step
     if prev.last_review and prev.due_at:
         days = (prev.due_at - prev.last_review).days
         if days >= 1:
@@ -1738,6 +1871,8 @@ def build_revlog_row(
     col_crt: int | None = None,
     review_kind: int | None = None,
     budget_neutral: bool = False,
+    learn_steps: list[float] | None = None,
+    relearn_steps: list[float] | None = None,
 ) -> RevlogRow:
     """Construct a RevlogRow from the outcome of a ``schedule()`` call.
 
@@ -1756,6 +1891,9 @@ def build_revlog_row(
     retired in tunatale-5i1p.16): the row replays through FSRS and syncs
     normally, but ``count_reviews_completed_today`` excludes it so the daily
     review budget is not charged twice for the same card.
+
+    *learn_steps* / *relearn_steps* are the steps the grade was scheduled with
+    (pass what ``schedule()`` got): a (re)learning interval is read off them.
     """
     if now is None:
         now = datetime.now(tz=UTC)
@@ -1771,8 +1909,10 @@ def build_revlog_row(
         collocation_id=collocation_id,
         direction=direction,
         button_chosen=rating.value,
-        interval=_compute_revlog_interval(new_dir, now),
-        last_interval=_compute_revlog_last_interval(prev, col_crt),
+        interval=_compute_revlog_interval(new_dir, now, learn_steps, relearn_steps, col_crt),
+        last_interval=_compute_revlog_last_interval(
+            prev, col_crt, now=now, learn_steps=learn_steps, relearn_steps=relearn_steps
+        ),
         factor=factor,
         taken_millis=time_ms,
         review_kind=review_kind if review_kind is not None else _compute_review_kind(prev.state),

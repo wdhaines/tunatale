@@ -84,7 +84,8 @@ class DbRevlogMixin:
         review (owner, 2026-12-01): neither the Again nor the answer that ends the
         relearning it starts moves the drill. "Left it in REVIEW" is a positive
         ``interval`` (days), as Anki writes it and as ``fsrs._compute_revlog_interval``
-        does for TT's own grades; a (re)learning answer is negative (seconds).
+        does for TT's own grades; a (re)learning answer is negative (seconds) unless
+        its step reaches the next cutoff (below).
 
         Kind 3 counts: it is a review graded before it was due, what the Grade page logs
         (``api/srs.py::_review_ahead_kind``) and Anki's rescheduling filtered deck does. A drill
@@ -96,7 +97,8 @@ class DbRevlogMixin:
 
         A learning answer (kind 0) in positive days did not always leave learning:
         Anki writes a learning step whose due falls past its next 04:00 cutoff in days
-        too (``maybe_as_days``), and so a step of a day or more (tunatale-w4i1). It
+        too (``maybe_as_days``), and so a step of a day or more (tunatale-w4i1); TT's
+        own rows do the same since tunatale-ux66.6. It
         passes only when the card left learning: the row after it is not another
         learning answer, and, when it is the last row, the card is not (re)learning
         now.
