@@ -828,6 +828,17 @@ def build_from_path(
     markers = contraction_markers(rows, load_closed_class_markers(closed_class) if closed_class is not None else {})
     by_rule = set(linkers) | {(s, u, lem) for s, u, lem, _ in contracted_rows}
     by_shape_only = sorted(r for r in markers if r not in by_rule and r[0] not in {s for s, *_ in listed})
+    # Every marked default by corpus use (tunatale-iiwm.16): rule 4's wrong hosts (pang = pan + nga) are made by
+    # a rule, so the shape-only list never shows them; the commonest are where a wrong parts line costs most.
+    uses = corpus_counts(frequency) if frequency is not None else {}
+    commonest_marked = sorted(
+        (
+            (s, u, lem, markers[(s, u, lem)], uses[s])
+            for s, u, lem, d in rows
+            if d and (s, u, lem) in markers and s in uses
+        ),
+        key=lambda r: (-r[4], r[0]),
+    )[:COMMONEST_MARKED]
 
     # Emit
     out = io.StringIO()
@@ -869,6 +880,7 @@ def build_from_path(
         "contraction_rows": len(rows) - before_contractions,
         "marked": len(markers),
         "marked_by_shape_only": by_shape_only,
+        "commonest_marked": commonest_marked,
     }
 
     print(f"source: {source} ({sha_hex[:12]})")
@@ -886,10 +898,16 @@ def build_from_path(
     print(f"marked by their shape alone ({len(by_shape_only)}):")
     for surface, upos, lemma in by_shape_only:
         print(f"  {surface}\t{upos}\t{lemma}\t{markers[(surface, upos, lemma)]}")
+    print(f"the {len(commonest_marked)} commonest marked defaults, by corpus use (review the host and marker):")
+    for surface, upos, lemma, marker, n in commonest_marked:
+        print(f"  {n}\t{surface}\t{upos}\t{lemma}\t{marker}")
     print(f"total rows: {stats['rows']}; distinct surfaces: {stats['surfaces']}; surfaces with >1 lemma: {multi_lemma}")
     print(f"wrote {output} ({stats['size']} bytes)")
     return stats
 
+
+#: How many of the commonest marked defaults the build prints for review (tunatale-iiwm.16).
+COMMONEST_MARKED = 200
 
 #: Rule 8's markers, as written contracted: ug/og, nga/ang/ni, and the y particle.
 _CONTRACTED = ("g", "ng", "y")
