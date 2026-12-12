@@ -70,6 +70,23 @@ def _driver(command: dict, timeout: int = _DRIVER_TIMEOUT_S) -> dict:
     return result
 
 
+@pytest.fixture
+def _midday_local():
+    """Pin local time to noon for a test whose learning step must stay inside today.
+
+    r1 answers a card whose 10-minute learning step is not yet due (Anki's learn-ahead
+    serves it). Started within ~10 minutes of the 04:00 local rollover, the step lands in
+    the next study day, Anki leaves it out of today's queue, and the driver's answer_card
+    fails 'not at top of queue'. ./test.sh runs with TZ=UTC, so this hit the gate at
+    04:00 UTC (tunatale-jgvv; reproduced at local 03:56, control green at 03:30). The
+    driver subprocess inherits TZ, so both sides agree on the day.
+    """
+    from tests._helpers.localtz import local_timezone, timezone_with_local_hour
+
+    with local_timezone(timezone_with_local_hour(12)):
+        yield
+
+
 def _login() -> dict:
     return _driver(
         {
@@ -465,7 +482,7 @@ class TestPeerSyncSelfHost:
             peer2.close()
         assert any("{{c1::" in f for f in flds), f"TT-added cloze note never reached the server — peer2 notes: {flds}"
 
-    def test_r1_a_drill_note_rotates_while_the_peer_reviews(self, tmp_path: Path):
+    def test_r1_a_drill_note_rotates_while_the_peer_reviews(self, tmp_path: Path, _midday_local):
         """Oracle R1 (tunatale-5i1p.5, reshaped for 5i1p.10): a drill card reviewed on another
         device. A learning answer leaves the note; the graduating one reaches TT and TT
         rotates the note in that sync, and the peer gets the step with its own reviews
