@@ -65,6 +65,11 @@ describe("load", () => {
 });
 
 describe("the sessions index", () => {
+  it("sets the document title", () => {
+    page(session());
+    expect(document.title).toBe("Review sessions · TunaTale");
+  });
+
   it("is titled for what it lists", () => {
     const { getByRole } = page(session());
 

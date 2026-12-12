@@ -425,6 +425,20 @@ describe("the transcript's ▶ buttons across a lesson-to-lesson navigation", ()
   });
 });
 
+describe("the document title", () => {
+  it("leads with the lesson's title", () => {
+    render(Page, { props: { data: { curriculum, lesson, audio, transcript: null } } });
+    expect(document.title).toBe("Day 1: Coffee · TunaTale");
+  });
+
+  it("falls back to the generic lesson title when the title is empty", () => {
+    render(Page, {
+      props: { data: { curriculum, lesson: { ...lesson, title: "" }, audio, transcript: null } },
+    });
+    expect(document.title).toBe("Lesson · TunaTale");
+  });
+});
+
 describe("prev/next lesson links in the player header", () => {
   it("renders both neighbours with the correct hrefs", async () => {
     mockGetProgress.mockResolvedValue([d(1, 1, "lid-1"), d(2, 2, "lid-2"), d(3, 3, "lid-3")]);

@@ -93,6 +93,11 @@ describe("Lessons library (home)", () => {
     expect(getByRole("heading", { name: "Lessons", level: 1 })).toBeTruthy();
   });
 
+  it("sets the document title", () => {
+    render(Page);
+    expect(document.title).toBe("Lessons · TunaTale");
+  });
+
   it("shows loading state initially", () => {
     mockListCurricula.mockReturnValue(new Promise(() => {})); // never resolves
     const { getByText } = render(Page);

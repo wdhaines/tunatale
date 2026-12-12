@@ -634,6 +634,7 @@ export const en = {
   "reviewSessionPage.confirmDelete": "Confirm delete",
 
   // c/[curriculumId]/plan/+page.svelte
+  "plan.pageTitle": "Plan",
   "plan.daysCommittedSoFar": "{count} days committed so far.",
   "plan.pressureNatural": "Theme first",
   "plan.pressureBalanced": "Balanced",
@@ -657,6 +658,7 @@ export const en = {
   "plan.resetChat": "Reset chat",
 
   // c/[curriculumId]/+page.svelte
+  "curriculum.pageTitle": "Course",
   "curriculum.backToLessons": "Lessons",
   "curriculum.dayCount": { one: "{count} day", other: "{count} days" },
   "curriculum.planLink": "Plan next days",
@@ -858,5 +860,6 @@ export const en = {
   "curriculum.notFound": "Curriculum not found",
 
   // routes/c/[curriculumId]/l/[lessonId]/+page.ts
+  "lesson.pageTitle": "Lesson",
   "lesson.notFound": "Lesson not found",
 } satisfies Record<string, Message>;

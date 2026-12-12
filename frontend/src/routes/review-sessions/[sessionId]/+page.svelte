@@ -17,6 +17,8 @@
 	let { data }: { data: PageData } = $props();
 </script>
 
+<svelte:head><title>{data.session.title} · TunaTale</title></svelte:head>
+
 {#key data.session.id}
 	<ReviewSessionReader {data} />
 {/key}

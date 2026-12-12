@@ -88,6 +88,11 @@ beforeEach(() => {
 });
 
 describe("/c/[curriculumId]/plan page", () => {
+  it("sets the document title", () => {
+    render(Page, { props: { data: { curriculum: makeCurriculum() } } });
+    expect(document.title).toBe("Plan · TunaTale");
+  });
+
   it("renders topic, CEFR level, and a back link to the curriculum", () => {
     const { getByText, container } = render(Page, {
       props: { data: { curriculum: makeCurriculum() } },

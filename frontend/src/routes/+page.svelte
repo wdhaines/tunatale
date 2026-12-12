@@ -285,6 +285,8 @@
 	}
 </script>
 
+<svelte:head><title>{t('home.pageTitle')} · TunaTale</title></svelte:head>
+
 <main>
 	<header class="page-head">
 		<div>

@@ -143,6 +143,8 @@
 	}
 </script>
 
+<svelte:head><title>{data.curriculum.topic || t('curriculum.pageTitle')} · TunaTale</title></svelte:head>
+
 <main>
 	<div class="back-row"><BackLink href="/" label={t('curriculum.backToLessons')} /></div>
 	<section class="curriculum-section card">

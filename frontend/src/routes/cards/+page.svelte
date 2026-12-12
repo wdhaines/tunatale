@@ -280,6 +280,8 @@
 	});
 </script>
 
+<svelte:head><title>{t('cards.pageTitle')} · TunaTale</title></svelte:head>
+
 <main>
 	<div class="toolbar">
 		<h1>{t('cards.pageTitle')} <span class="muted">· {total} {t('cards.statTotal')}{#if queueStats} · {queueStats.new} {t('cards.statNew')} · {queueStats.learning} {t('cards.statLearning')} · {queueStats.review} {t('cards.statReview')}{/if}</span></h1>

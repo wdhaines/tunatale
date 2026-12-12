@@ -65,6 +65,11 @@ describe("review/+page.svelte", () => {
     expect(container.textContent).toContain("Loading");
   });
 
+  it("sets the document title", () => {
+    render(ReviewPage);
+    expect(document.title).toBe("Review · TunaTale");
+  });
+
   it("shows done state when queue is empty", async () => {
     const { findByText } = render(ReviewPage);
     expect(await findByText(/Done for today/)).toBeTruthy();

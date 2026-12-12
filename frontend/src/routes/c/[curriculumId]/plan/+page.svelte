@@ -224,6 +224,8 @@
 	});
 </script>
 
+<svelte:head><title>{t('plan.pageTitle')} · TunaTale</title></svelte:head>
+
 <main>
 	<BackLink href="/c/{data.curriculum.id}" label={data.curriculum.topic} />
 	<section class="card">

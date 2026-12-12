@@ -76,6 +76,11 @@ beforeEach(() => {
 });
 
 describe("cards/+page.svelte", () => {
+  it("sets the document title", () => {
+    render(CardsPage);
+    expect(document.title).toBe("Cards · TunaTale");
+  });
+
   it("renders rows returned from listSRSItems", async () => {
     mockList.mockResolvedValue({
       items: [

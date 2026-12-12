@@ -315,6 +315,12 @@ describe("the reader", () => {
     ...overrides,
   });
 
+  it("sets the document title to the session's own title", () => {
+    render(Page, { props: { data: data() } });
+
+    expect(document.title).toBe("A Missed Train · TunaTale");
+  });
+
   it("names the session by date, never by a day", () => {
     const { getByText, queryByText } = render(Page, {
       props: { data: data() },

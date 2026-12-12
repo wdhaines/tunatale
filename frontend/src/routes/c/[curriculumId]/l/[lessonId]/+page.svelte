@@ -442,6 +442,8 @@
 
 </script>
 
+<svelte:head><title>{data.lesson.title || t('lesson.pageTitle')} · TunaTale</title></svelte:head>
+
 <svelte:window onresize={measureNav} />
 
 <main>

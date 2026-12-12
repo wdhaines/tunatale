@@ -116,6 +116,16 @@ beforeEach(() => {
 });
 
 describe("/c/[curriculumId] page", () => {
+  it("sets the document title to the curriculum's topic", () => {
+    render(Page, { props: { data: { curriculum } } });
+    expect(document.title).toBe("Coffee · TunaTale");
+  });
+
+  it("falls back to the generic course title when the topic is empty", () => {
+    render(Page, { props: { data: { curriculum: { ...curriculum, topic: "" } } } });
+    expect(document.title).toBe("Course · TunaTale");
+  });
+
   it("renders curriculum topic and day buttons", () => {
     const { getByText, getByTestId } = render(Page, { props: { data: { curriculum } } });
     expect(getByText("Coffee")).toBeTruthy();

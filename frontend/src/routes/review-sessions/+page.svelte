@@ -14,6 +14,8 @@
 	const ordered = $derived(orderSessions(data.sessions).reverse());
 </script>
 
+<svelte:head><title>{t('reviewSessionsIndex.title')} · TunaTale</title></svelte:head>
+
 <main>
 	<div class="back-row"><BackLink href="/" label={t('curriculum.backToLessons')} /></div>
 	<h1>{t('reviewSessionsIndex.title')}</h1>

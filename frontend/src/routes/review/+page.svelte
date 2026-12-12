@@ -93,6 +93,8 @@
 	}
 </script>
 
+<svelte:head><title>{t('review.pageTitle')} · TunaTale</title></svelte:head>
+
 <main>
 	<h1>{t('review.pageTitle')}</h1>
 
