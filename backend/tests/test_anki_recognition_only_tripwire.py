@@ -37,7 +37,8 @@ import pytest
 
 from app.cards.field_map import get_profile
 from app.cards.vocab_notetype import build_notetype_config
-from app.plugins.anki_sync.add_production_template import add_production_template, recognition_only_share
+from app.plugins.anki_sync.add_production_template import add_production_template
+from app.plugins.anki_sync.production_card import recognition_only_share
 from app.plugins.anki_sync.sync import AnkiSync, OfflineReader, OfflineWriter
 from app.srs.database import SRSDatabase
 

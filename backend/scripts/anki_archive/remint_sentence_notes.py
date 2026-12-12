@@ -33,8 +33,8 @@ is not a one-card Cloze note, rows sharing a note, a half-migrated line. Sync fi
 AnkiWeb through peer-sync), NOT the desktop collection. A data-only change: graves
 and ``col.mod``; never ``col.usn`` (Layer 61), never ``col.scm``.
 
-    uv run python -m app.plugins.anki_sync.remint_sentence_notes --language ceb --line sent:wolff-01b:4
-    uv run python -m app.plugins.anki_sync.remint_sentence_notes --language ceb --line sent:wolff-01b:4 --apply
+    uv run python -m scripts.anki_archive.remint_sentence_notes --language ceb --line sent:wolff-01b:4
+    uv run python -m scripts.anki_archive.remint_sentence_notes --language ceb --line sent:wolff-01b:4 --apply
 """
 
 from __future__ import annotations
@@ -49,8 +49,8 @@ from pathlib import Path
 
 from app.config import settings, tt_home
 from app.languages import resolve_language_context
-from app.plugins.anki_sync.migrate_number_clozes import bump_col_mod
-from app.plugins.anki_sync.migrate_number_clozes import grave_cloze_note as grave_note
+from app.plugins.anki_sync.note_graves import bump_col_mod
+from app.plugins.anki_sync.note_graves import grave_cloze_note as grave_note
 from app.plugins.anki_sync.safety import safe_open
 from app.srs.anki_mirror.queue_stats import clear_session_main_queue
 from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc

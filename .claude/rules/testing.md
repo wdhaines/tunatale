@@ -240,8 +240,8 @@ uv run pytest --llm-mode=patch
 ## Coverage
 
 Target: 100% line coverage (`fail_under = 100` in pyproject.toml). Run with
-`uv run pytest`. The CLI generator script `build_function_word_list.py` is
-excluded via `coverage.run.omit`.
+`uv run pytest`. The CLI generator script `build_function_word_list.py` lives in
+`backend/scripts/`, outside `coverage.run.source`, so it needs no omit.
 
 ### Pragma Discipline
 

@@ -27,14 +27,13 @@ import pytest
 from app.plugins.anki_sync.migrate_number_clozes import (
     InheritedState,
     apply_inheritance,
-    bump_col_mod,
     delete_tt_clozes,
-    grave_cloze_note,
     is_inheritable,
     plan_migration,
     state_from_json,
     state_to_json,
 )
+from app.plugins.anki_sync.note_graves import bump_col_mod, grave_cloze_note
 
 _ANKI_SCHEMA = """
 CREATE TABLE col (id INTEGER PRIMARY KEY, mod INTEGER, scm INTEGER, usn INTEGER);

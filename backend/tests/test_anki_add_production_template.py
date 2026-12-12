@@ -17,13 +17,8 @@ from pathlib import Path
 import pytest
 
 from app.cards.field_map import BackFieldSpec, NotetypeProfile, get_profile
-from app.plugins.anki_sync.add_production_template import (
-    IMAGE_FIELD,
-    add_production_template,
-    build_production_template,
-    find_recognition_only_notetypes,
-    run,
-)
+from app.plugins.anki_sync.add_production_template import add_production_template, build_production_template, run
+from app.plugins.anki_sync.production_card import IMAGE_FIELD, find_recognition_only_notetypes
 
 SEED_MID = 1694414741634
 TT_MID = 1782678240500

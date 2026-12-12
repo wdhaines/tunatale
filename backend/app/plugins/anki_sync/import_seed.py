@@ -21,7 +21,7 @@ from app.languages import card_surface_variants, get_deck_id, get_l2_css_class, 
 from app.media.importer import compute_sha256, copy_media_file
 from app.models.srs_item import Direction, DirectionState
 from app.models.syntactic_unit import BackField, SyntacticUnit
-from app.plugins.anki_sync.add_production_template import IMAGE_FIELD
+from app.plugins.anki_sync.production_card import IMAGE_FIELD
 from app.plugins.anki_sync.safety import safe_open
 from app.plugins.anki_sync.sqlite_reader import (
     AnkiCard,

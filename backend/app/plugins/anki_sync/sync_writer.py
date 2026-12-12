@@ -19,7 +19,7 @@ from app.cards.field_map import get_profile
 from app.cards.sentence_notetype import NAME as SENTENCE_NOTETYPE
 from app.cards.vocab_notetype import ALSO_FIELD
 from app.common.guid import compute_guid
-from app.plugins.anki_sync.add_production_template import IMAGE_FIELD, PRODUCTION_TEMPLATE
+from app.plugins.anki_sync.production_card import IMAGE_FIELD, PRODUCTION_TEMPLATE
 from app.plugins.anki_sync.sqlite_reader import find_deck_id
 from app.plugins.anki_sync.sync_common import DuplicateNoteError
 from app.srs.anki_mirror.protobuf_wire import (

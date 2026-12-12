@@ -18,11 +18,11 @@ import sqlite3
 import pytest
 
 from app.models.srs_item import Direction
-from app.plugins.anki_sync import remint_sentence_notes as remint
 from app.plugins.anki_sync.add_sentence_notetype import add_sentence_notetype
 from app.plugins.anki_sync.sync import AnkiSync, OfflineReader, OfflineWriter
 from app.srs.database import SRSDatabase
 from app.srs.sentence_card import Cue, Gloss, SentenceCard, blank_span
+from scripts.anki_archive import remint_sentence_notes as remint
 from tests.anki_oracle.harness_fixtures import run_oracle
 from tests.anki_oracle.synthetic_collection import SyntheticCollection
 

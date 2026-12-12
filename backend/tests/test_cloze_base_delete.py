@@ -19,7 +19,7 @@ from httpx import ASGITransport, AsyncClient
 from app.main import app
 from app.models.syntactic_unit import SyntacticUnit
 from app.plugins.anki_sync import sync as sync_mod
-from app.plugins.anki_sync.migrate_number_clozes import grave_cloze_note
+from app.plugins.anki_sync.note_graves import grave_cloze_note
 from app.plugins.anki_sync.sync import run_full_sync
 from app.srs.database import SRSDatabase
 from tests._helpers.ui_cards import ui_cards_already_released

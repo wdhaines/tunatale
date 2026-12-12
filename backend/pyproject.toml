@@ -223,7 +223,6 @@ omit = [
     # Retired one-shot migration/repair/analysis scripts now live under
     # scripts/anki_archive/ (outside source=["app"]), so they need no omit here.
     # See scripts/anki_archive/__init__.py.
-    "app/srs/build_function_word_list.py",
     "app/plugins/anki_sync/sync_driver.py",
     # CLI audio-preview glue: pure TTS-process + filesystem I/O. Testable logic
     # lives in norwegian_breakdown / breakdown_preview (both fully covered).

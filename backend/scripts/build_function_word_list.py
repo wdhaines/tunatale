@@ -1,7 +1,7 @@
 """Generate a candidate function-word ``include`` list from a curriculum's lessons.
 
 Usage:
-    uv run python -m app.srs.build_function_word_list --curriculum-id <id>
+    uv run python -m scripts.build_function_word_list --curriculum-id <id>
 
 Prints (to stdout) a JSON array of casefolded tokens that occur frequently across
 NATURAL_SPEED phrases and pass cheap heuristics — review, strip obvious content

@@ -31,7 +31,7 @@ from app.cards.media import vocab_media
 from app.cards.picture_redraw import apply_redraws, plan_redraws
 from app.common.guid import compute_guid
 from app.languages import dictionary_note_fields
-from app.plugins.anki_sync.migrate_number_clozes import bump_col_mod, grave_cloze_note
+from app.plugins.anki_sync.note_graves import bump_col_mod, grave_cloze_note
 from app.plugins.anki_sync.sync_writer import OfflineWriter
 
 _AUDIO_KINDS = ("audio_forvo", "audio_tts")

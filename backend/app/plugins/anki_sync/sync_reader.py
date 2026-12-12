@@ -13,7 +13,7 @@ from app.cards.field_map import get_profile
 from app.cards.sentence_notetype import NAME as SENTENCE_NOTETYPE
 from app.languages import get_l2_css_class, get_l2_scorer
 from app.models.syntactic_unit import BackField
-from app.plugins.anki_sync.add_production_template import IMAGE_FIELD
+from app.plugins.anki_sync.production_card import IMAGE_FIELD
 from app.plugins.anki_sync.sqlite_reader import (
     extract_disambig_from_fields,
     extract_l2_from_fields,
@@ -97,7 +97,7 @@ class OfflineReader:
         the deck name and the connection, so the tripwire on ``AnkiSync`` does
         not have to be handed either.
         """
-        from app.plugins.anki_sync.add_production_template import recognition_only_share
+        from app.plugins.anki_sync.production_card import recognition_only_share
 
         return recognition_only_share(self._conn, self._deck_name)
 

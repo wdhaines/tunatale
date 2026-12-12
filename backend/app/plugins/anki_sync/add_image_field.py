@@ -44,7 +44,7 @@ from pathlib import Path
 from app.cards.field_map import NotetypeProfile, get_profile
 from app.cards.vocab_notetype import build_field_config
 from app.config import settings
-from app.plugins.anki_sync.add_production_template import IMAGE_FIELD
+from app.plugins.anki_sync.production_card import IMAGE_FIELD
 from app.plugins.anki_sync.safety import safe_open
 from app.srs.anki_mirror.protobuf_wire import find_len_field, pb_replace_or_insert_len
 

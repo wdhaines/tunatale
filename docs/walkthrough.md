@@ -3384,7 +3384,7 @@ sed -n '/^def bump_col_mod/,/^class OfflineWriter/p' backend/app/plugins/anki_sy
 2. After Anki closes, `uv run python -m app.plugins.anki_sync.normalize_usns` clamps `cards.usn`, `notes.usn` and `revlog.usn` that exceed `col.usn` back to `col.usn`. A forced upload keeps local row USNs but resets `col.usn`, so any row left above it is dirty forever.
 3. TT's mirror collection is now behind the server, and the next peer-sync correctly aborts on its pull leg with `AnkiWeb requires a one-way FULL_SYNC`. `uv run python -m app.plugins.anki_sync.sync_orchestrator --bootstrap` re-downloads the mirror (download only, never an upload, never the desktop file).
 
-Data-only migrations (rewriting GUIDs with `usn = -1`) stay inside incremental sync and need none of this. The one-shot modules that exist today are `add_vocab_notetype`, `add_production_template`, `add_image_field`, `reposition_production_cards`, `migrate_number_clozes` (retires number-word clozes, written but not run against production) and `replay_fsrs_from_revlog` (a read-only replay). The schema-changing ones open the collection through `safe_open(mode="rw")`. Older one-shots (GUID backfill, homonym migration, duplicate merging, grave scripts) live in `backend/scripts/anki_archive/`. `add_production_template` is what gives an imported recognition-only notetype the capability that §11.6 relies on.
+Data-only migrations (rewriting GUIDs with `usn = -1`) stay inside incremental sync and need none of this. The one-shot modules that exist today are `add_vocab_notetype`, `add_production_template`, `add_image_field`, `reposition_production_cards`, and `migrate_number_clozes` (retires number-word clozes, written but not run against production). `replay_fsrs_from_revlog` (a read-only replay) and `remint_sentence_notes` are finished and archived. The names sync needs live in two leaf modules: `production_card.py` (`IMAGE_FIELD`, `PRODUCTION_TEMPLATE`, the recognition-only measure) and `note_graves.py` (`grave_cloze_note`, `bump_col_mod`), so no production path imports a migration. The schema-changing ones open the collection through `safe_open(mode="rw")`. Older one-shots (GUID backfill, homonym migration, duplicate merging, grave scripts) live in `backend/scripts/anki_archive/`. `add_production_template` is what gives an imported recognition-only notetype the capability that §11.6 relies on.
 
 ### 10.4 One sync path: peer-sync, `main`, `run_full_sync`
 
@@ -3573,10 +3573,10 @@ import_seed.py
 merge_pair_cards.py
 migrate_number_clozes.py
 normalize_usns.py
+note_graves.py
+production_card.py
 refresh_dictionary_css.py
 refresh_sentence_notetype.py
-remint_sentence_notes.py
-replay_fsrs_from_revlog.py
 reposition_production_cards.py
 safety.py
 secrets.py
@@ -3588,7 +3588,7 @@ Six of those arrived with the Cebuano dictionary and short-form work, and they s
 
 `add_sentence_notetype` creates the "TT Sentence" notetype (`app/cards/sentence_notetype.py`), a cloze notetype TT owns: one note per lesson line, whose whole line is cloze 1 wrapping the blanks, so Anki buries a line's cards as siblings. Its CSS shows each card only its own blank's gloss by the active cloze's `data-ordinal`, with no template script. It is a schema change (§10.3); `app/srs/sentence_note.py` builds a note's fields from the line's cards. A later change to its look needs no full upload: `refresh_sentence_notetype` replaces the live notetype's CSS and template with the current ones, a data-only write that reaches the other devices at their next sync.
 
-`remint_sentence_notes` moves the lines minted before that notetype (each card on its own c1 Cloze note) onto it: per line it graves the old notes in `tt_collection`, unlinks the line's TT rows and groups them, and resets each to a fresh NEW row, dropping its `tt_revlog` history into a capture file; the next sync mints the line as one note. TT is unlinked before any sync can read the graves, because `detect_and_reset_orphans` deletes a TT row whose note it finds graved, and the history leaves TT because a new card's empty Anki revlog would otherwise let the first grade push all of it.
+`remint_sentence_notes` (finished, now in `scripts/anki_archive/`: on 2026-11-19 neither learner had an ungrouped `sent:` row left) moved the lines minted before that notetype (each card on its own c1 Cloze note) onto it: per line it graves the old notes in `tt_collection`, unlinks the line's TT rows and groups them, and resets each to a fresh NEW row, dropping its `tt_revlog` history into a capture file; the next sync mints the line as one note. TT is unlinked before any sync can read the graves, because `detect_and_reset_orphans` deletes a TT row whose note it finds graved, and the history leaves TT because a new card's empty Anki revlog would otherwise let the first grade push all of it.
 
 Finished one-shots live under `backend/scripts/anki_archive/`; they are kept as worked examples of the `graves` and USN recipes (the canonical delete pattern mirrors `delete_phonology_demos.py`) rather than as tools to run again.
 

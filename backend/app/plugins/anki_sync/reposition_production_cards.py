@@ -44,7 +44,7 @@ import time as _time
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from app.plugins.anki_sync.add_production_template import PRODUCTION_TEMPLATE
+from app.plugins.anki_sync.production_card import PRODUCTION_TEMPLATE
 from app.plugins.anki_sync.sync_writer import _PRODUCTION_BAND_CEILING, _PRODUCTION_BAND_FLOOR, bump_col_mod
 
 #: NEW cards TunaTale minted as a production direction: one at the notetype's
