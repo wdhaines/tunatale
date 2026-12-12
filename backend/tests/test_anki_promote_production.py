@@ -48,7 +48,8 @@ from app.common.guid import compute_guid
 from app.models.srs_item import Direction, DirectionState, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from app.plugins.anki_sync import sync as sync_mod
-from app.plugins.anki_sync.add_production_template import IMAGE_FIELD, add_production_template
+from app.plugins.anki_sync.add_production_template import add_production_template
+from app.plugins.anki_sync.production_card import IMAGE_FIELD
 from app.plugins.anki_sync.sync import AnkiSync, OfflineReader, OfflineWriter
 from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
 from app.srs.database import SRSDatabase

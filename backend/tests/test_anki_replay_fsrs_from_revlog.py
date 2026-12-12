@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 from app.models.srs_item import Direction, DirectionState, SRSState
-from app.plugins.anki_sync.replay_fsrs_from_revlog import _parse_stored_due, _states_match, replay_fsrs_from_revlog
 from app.srs.database import SRSDatabase
+from scripts.anki_archive.replay_fsrs_from_revlog import _parse_stored_due, _states_match, replay_fsrs_from_revlog
 from tests.conftest import seed_direction
 
 
@@ -544,7 +544,7 @@ class TestRebuildPreFSRS:
         ]
         anki, tt, card_id, row_id = _make_anki_linked_scenario(tmp_path, revlog_rows)
 
-        from app.plugins.anki_sync.replay_fsrs_from_revlog import _has_pre_fsrs_rows
+        from scripts.anki_archive.replay_fsrs_from_revlog import _has_pre_fsrs_rows
 
         conn = _open_tt(tt)
         assert _has_pre_fsrs_rows(conn, row_id, "recognition")
@@ -790,7 +790,7 @@ class TestReplayScript:
         monkeypatch.setattr("app.config.settings.anki_collection_path", str(anki))
         monkeypatch.setattr("app.config.settings.database_url", f"sqlite:///{tt}")
 
-        from app.plugins.anki_sync.replay_fsrs_from_revlog import main
+        from scripts.anki_archive.replay_fsrs_from_revlog import main
 
         assert main(["--dry-run"]) == 0
 
@@ -811,7 +811,7 @@ class TestReplayScript:
         # emptying it this reads a different (empty) db and finds no orphan.
         monkeypatch.setattr("app.config.settings.database_urls", {})
 
-        from app.plugins.anki_sync.replay_fsrs_from_revlog import main
+        from scripts.anki_archive.replay_fsrs_from_revlog import main
 
         assert main(["--dry-run"]) == 0
         captured = capsys.readouterr()
@@ -824,7 +824,7 @@ class TestReplayScript:
         tt = _build_tt_db(tmp_path)
         seed_direction(SRSDatabase(str(tt)), text="test", anki_card_id=None)
 
-        caplog.set_level("WARNING", logger="app.plugins.anki_sync.replay_fsrs_from_revlog")
+        caplog.set_level("WARNING", logger="scripts.anki_archive.replay_fsrs_from_revlog")
         replay_fsrs_from_revlog(tt, anki, dry_run=True)
 
         assert any("Using default FSRS params" in record.message for record in caplog.records), (
@@ -846,7 +846,7 @@ class TestReplayScript:
             json.dumps({"weights": list(_DEFAULT_WEIGHTS), "desired_retention": 0.9}),
         )
 
-        caplog.set_level("WARNING", logger="app.plugins.anki_sync.replay_fsrs_from_revlog")
+        caplog.set_level("WARNING", logger="scripts.anki_archive.replay_fsrs_from_revlog")
         replay_fsrs_from_revlog(tt, anki, dry_run=True)
 
         assert not any("Using default FSRS params" in record.message for record in caplog.records), (

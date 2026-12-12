@@ -41,11 +41,8 @@ import pytest
 from app.cards.field_map import get_profile
 from app.models.srs_item import Direction, DirectionState, SRSState
 from app.models.syntactic_unit import SyntacticUnit
-from app.plugins.anki_sync.add_production_template import (
-    IMAGE_FIELD,
-    PRODUCTION_TEMPLATE,
-    add_production_template,
-)
+from app.plugins.anki_sync.add_production_template import add_production_template
+from app.plugins.anki_sync.production_card import IMAGE_FIELD, PRODUCTION_TEMPLATE
 from app.plugins.anki_sync.sync import OfflineWriter
 from app.plugins.anki_sync.sync_writer import _PRODUCTION_BAND_CEILING, _PRODUCTION_BAND_FLOOR
 from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc

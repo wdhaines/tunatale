@@ -19,7 +19,7 @@ import pytest
 from app.cards.field_map import get_profile
 from app.cards.vocab_notetype import build_notetype_config, build_template_config
 from app.plugins.anki_sync.add_image_field import IMAGE_BLOCK, IMAGE_CSS, add_image_field, run
-from app.plugins.anki_sync.add_production_template import IMAGE_FIELD
+from app.plugins.anki_sync.production_card import IMAGE_FIELD
 from app.srs.anki_mirror.protobuf_wire import find_len_field
 
 PIMSLEUR_MID = 1695000000001

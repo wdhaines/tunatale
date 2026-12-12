@@ -44,11 +44,8 @@ from __future__ import annotations
 import pytest
 
 from app.cards.field_map import get_profile
-from app.plugins.anki_sync.add_production_template import (
-    IMAGE_FIELD,
-    PRODUCTION_TEMPLATE,
-    build_production_template,
-)
+from app.plugins.anki_sync.add_production_template import build_production_template
+from app.plugins.anki_sync.production_card import IMAGE_FIELD, PRODUCTION_TEMPLATE
 from tests.anki_oracle.harness_fixtures import run_oracle
 from tests.anki_oracle.synthetic_collection import SyntheticCollection
 

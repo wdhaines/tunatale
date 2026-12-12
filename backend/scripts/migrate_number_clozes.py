@@ -46,13 +46,12 @@ from app.config import settings
 from app.languages import resolve_language_context
 from app.plugins.anki_sync.migrate_number_clozes import (
     apply_inheritance,
-    bump_col_mod,
     delete_tt_clozes,
-    grave_cloze_note,
     plan_migration,
     state_from_json,
     state_to_json,
 )
+from app.plugins.anki_sync.note_graves import bump_col_mod, grave_cloze_note
 from app.plugins.anki_sync.safety import safe_open
 from app.srs.database import SRSDatabase
 
