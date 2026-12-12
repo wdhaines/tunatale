@@ -642,6 +642,22 @@ def _graduation_intervals_with_fuzz(
     return (hard, good, easy)
 
 
+def _due_moved_by_tt_since_sync(prev: DirectionState, col_crt: int) -> bool:
+    """Whether a TT grade moved this review card's due after the last sync read
+    ``anki_due`` (tunatale-byzl, PR #563 review F4).
+
+    Only sync writes ``anki_due``, so after a TT grade it names the pre-grade due
+    while ``due_at`` holds the new one. ``dirty_fsrs`` also marks rows TT changed
+    without regrading (an unsuspend); for those, and for every clean row, the
+    pull wrote ``due_at`` as the representative of ``anki_due``, so both branches
+    of ``_scheduled_days_for_grade`` agree (both decode the last answer's day the
+    same way since review F1 of PR #564). The due comparison keeps such rows on
+    Anki's own value. A row graded during a push stays dirty (Layer 99) and is
+    read here as TT's.
+    """
+    return prev.dirty_fsrs and col_day_for_review_due_at(col_crt, prev.due_at) != prev.anki_due
+
+
 def _scheduled_days_for_grade(prev: DirectionState, col_crt: int | None) -> int:
     """Layer 51 (companion to interleaved fuzz). Mirror Anki's ``ReviewState
     .scheduled_days = card.interval`` (rslib/.../answering/current.rs:107):
@@ -649,16 +665,18 @@ def _scheduled_days_for_grade(prev: DirectionState, col_crt: int | None) -> int:
     cascade.
 
     TT doesn't store ``ivl`` separately. The reconstruction is
-    ``anki_due - col_day(last_review)`` — both endpoints in Anki's col_day
-    arithmetic. With ``anki_due`` available (synced) and ``last_review`` as
-    a real lrt timestamp, this exactly matches ``card.ivl`` at sync time.
+    ``anki_due - col_day(last_review)``, where the last answer's day is counted
+    in the index domain for the pull's day marker and on Anki's study day for a
+    real answer time (PR #564 review F1). With ``anki_due`` available (synced),
+    this matches ``card.ivl`` at sync time.
 
     Pre-Layer-51 used ``(prev.due_at - prev.last_review).days``. That formula
     truncates ~32 hours to 1 day for sub-day-precise lrt + Layer 49's 04:00
     UTC due_at anchor — off by 1 for every sub-day-precise card. Fine before
     Layer 51 (cascade floor wasn't carried into fuzz), bad after.
 
-    Fallback when ``anki_due`` is unset (TT-only state pre-sync): the due is
+    Fallback when ``anki_due`` is unset (TT-only state pre-sync), or stale
+    because a TT grade moved the due since the last sync: the due is
     TT's own representative (``review_due_at_for_col_day``), so with ``col_crt``
     it is counted in col_days from the grade's study day; without one, the
     legacy timestamp-diff.
@@ -670,14 +688,26 @@ def _scheduled_days_for_grade(prev: DirectionState, col_crt: int | None) -> int:
         if isinstance(prev.last_review, datetime)
         else datetime.combine(prev.last_review, time(0, 0), tzinfo=UTC)
     )
-    if col_crt is not None and prev.anki_due is not None:
-        review_col_day = compute_anki_day_index(col_crt, 4, lr)
+    if col_crt is not None:
+        # The study day of the last answer. The pull's midnight-UTC day marker
+        # decodes only in the index domain (it is that function's inverse); a real
+        # answer time (Anki's lrt, or TT's own grade) is counted as Anki counts
+        # today. The index domain read one made in [local midnight, 04:00) a day
+        # late, a floor one short of card.ivl (PR #564 review F1).
+        review_col_day = (
+            compute_anki_day_index(col_crt, 4, lr)
+            if is_day_level_last_review(prev.last_review)
+            else anki_today_col_day(col_crt, lr)
+        )
+    if col_crt is not None and prev.anki_due is not None and not _due_moved_by_tt_since_sync(prev, col_crt):
         return max(0, prev.anki_due - review_col_day)
     if col_crt is not None:
         # Graded in TT, not synced yet: the due is TT's own day-level
         # representative, so count col_days on it (tunatale-ux66.6). A
         # wall-clock floor to it was a day short for a real 04:00-local crt.
-        return max(0, col_day_for_review_due_at(col_crt, prev.due_at) - anki_today_col_day(col_crt, lr))
+        # A synced card graded in TT lands here too (tunatale-byzl): its
+        # anki_due is the pre-grade value until the next sync writes it.
+        return max(0, col_day_for_review_due_at(col_crt, prev.due_at) - review_col_day)
     return max(0, (prev.due_at - lr).days)
 
 
