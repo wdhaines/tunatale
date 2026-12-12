@@ -272,6 +272,21 @@ class TestCountReviewsTodayForDeck:
         # 11 and 12's answers today; 10's two (first and intraday), 13, 14 are not.
         assert writer.count_reviews_today_for_deck(1, 1000) == 2
 
+    def test_a_new_card_answer_after_a_positive_predecessor_is_not_charged(self):
+        """PR #567 review F1: after TT's Cards-page reset no Forget row reaches Anki,
+        so the first answer (type 0, lastIvl 0: answered from New) follows the
+        pre-reset review row. Anki charges it to new_today only. Control: with
+        Anki's own Forget row (type 4, ivl 0) between, it is not charged either."""
+        conn = _make_revlog_cards_db()
+        conn.execute("INSERT INTO cards VALUES (10, 1), (11, 1)")
+        _ins_revlog(conn, 500, 10, 1, 3, ivl=9)  # yesterday's review
+        _ins_revlog(conn, 1100, 10, 0, 0, ivl=-600)  # first answer after the TT reset
+        _ins_revlog(conn, 500, 11, 1, 3, ivl=9)
+        _ins_revlog(conn, 900, 11, 4, 9, ivl=0)  # Anki's Forget
+        _ins_revlog(conn, 1200, 11, 0, 0, ivl=-600)
+        conn.commit()
+        assert OfflineWriter(conn).count_reviews_today_for_deck(1, 1000) == 0
+
     def test_zero_when_no_rows(self):
         conn = _make_revlog_cards_db()
         conn.execute("INSERT INTO cards VALUES (10, 1)")

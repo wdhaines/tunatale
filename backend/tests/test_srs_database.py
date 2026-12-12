@@ -2161,6 +2161,64 @@ class TestReviewCountOnTheRowsTTWrites:
         )
         assert srs_db.count_reviews_completed_today(self._DAY + timedelta(days=1)) == 1
 
+    def test_the_first_answer_after_a_cards_page_reset_is_not_charged(self, srs_db):
+        """PR #567 review F1: ``reset_collocation`` writes no revlog row, so the first
+        answer after it finds the pre-reset review row (ivl > 0) as its predecessor.
+        The card answers from the New queue (lastIvl 0), which Anki charges to
+        new_today only."""
+        from app.models.srs_item import Rating, SRSItem
+        from app.srs.fsrs import build_revlog_row, schedule
+
+        crt = int(datetime(2024, 1, 1, 4, 0).astimezone().timestamp())
+        learn, relearn = [1.0, 10.0], [10.0]
+        unit = _unit("reset", "x")
+        srs_db.add_collocation(unit, language_code="no")
+        cid = _id_for_text(srs_db, "reset")
+        item = SRSItem(
+            syntactic_unit=unit,
+            directions={
+                Direction.RECOGNITION: DirectionState(
+                    direction=Direction.RECOGNITION, due_at=datetime(2026, 1, 1, tzinfo=UTC), anki_card_id=cid
+                )
+            },
+            guid="g-reset",
+            anki_note_id=cid,
+        )
+
+        def answer(item, rating, now):
+            prev = item.directions[Direction.RECOGNITION]
+            item = schedule(item, Rating(rating), now=now, col_crt=crt, learn_steps=learn, relearn_steps=relearn)
+            row = build_revlog_row(
+                cid,
+                Direction.RECOGNITION,
+                prev,
+                item.directions[Direction.RECOGNITION],
+                Rating(rating),
+                0,
+                now=now,
+                col_crt=crt,
+                learn_steps=learn,
+                relearn_steps=relearn,
+            )
+            srs_db.append_revlog(row)
+            return item, row
+
+        item, _ = answer(item, 3, self._local(-10, 12, 0))
+        item, _ = answer(item, 3, self._local(-10, 12, 11))
+        item, review = answer(item, 3, self._local(-1, 12, 0))
+        assert review.interval > 0  # the predecessor the reset leaves behind
+        srs_db.reset_collocation(cid)
+        _, reset_item, _ = srs_db.get_collocation_by_id(cid)
+        item = SRSItem(
+            syntactic_unit=unit,
+            directions={Direction.RECOGNITION: reset_item.directions[Direction.RECOGNITION]},
+            guid="g-reset",
+            anki_note_id=cid,
+        )
+        _, first = answer(item, 3, self._local(0, 10, 0))
+        assert (first.review_kind, first.last_interval) == (0, 0)
+        assert srs_db.count_reviews_completed_today(self._DAY) == 0
+
     def test_a_same_day_relearn_step_answered_late_is_not_charged(self, srs_db):
         """Lapse at 09:00 into a 12h relearn step (queue 1), relearn Good at 21:05: only
         the lapse (a Review-queue answer) is charged."""

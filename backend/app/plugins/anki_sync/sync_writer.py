@@ -1506,7 +1506,10 @@ class OfflineWriter:
         ``maybe_as_days`` at the *current* answer's time, so an intraday step answered
         once it reached the cutoff reads 1 (Anki does not charge it) and a DayLearn
         step answered the next day reads negative seconds (Anki charges it). With
-        no previous row (history cut short) the row's ``lastIvl`` decides.
+        no previous row (history cut short) the row's ``lastIvl`` decides. A
+        (re)learning row with ``lastIvl = 0`` was answered from New and is never
+        charged: after TT's Cards-page reset no Forget row reaches Anki, so the
+        pre-reset review is still the previous row (PR #567 review F1).
         ``type IN (0, 1, 2)`` excludes filtered/cram (3) and manual (4), which are
         never answer-driven counter events. Counts **rows** (per-answer), matching
         Anki's per-button increment, not distinct cards. TT's own mirror is
@@ -1520,6 +1523,7 @@ class OfflineWriter:
                 WHERE r.id >= ? AND r.type IN (0, 1, 2)
                   AND CASE
                     WHEN r.type = 1 THEN r.lastIvl >= 1
+                    WHEN r.lastIvl = 0 THEN 0
                     ELSE COALESCE(
                       (SELECT p.ivl > 0 FROM revlog p
                        WHERE p.cid = r.cid AND p.id < r.id

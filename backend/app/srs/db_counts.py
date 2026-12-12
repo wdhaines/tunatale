@@ -233,8 +233,11 @@ class DbCountsMixin:
         *current* answer's time, so it was the wrong witness both ways: an
         intraday step answered once it reached the cutoff reads 1 (Anki does not
         charge it), and a DayLearn step answered the next day reads negative
-        seconds (Anki charges it). With no previous row, ``last_interval >= 1``
-        decides. The Anki-side twin, which writes the deck's ``review_today``, is
+        seconds (Anki charges it). A (re)learning row with ``last_interval = 0``
+        was answered from New (Anki logs ``NewState`` as ``InSecs(0)``) and is
+        never charged, whatever came before: a Cards-page reset writes no revlog
+        row, so the pre-reset review is still the previous row (PR #567 review F1).
+        With no previous row, ``last_interval >= 1`` decides. The Anki-side twin, which writes the deck's ``review_today``, is
         ``OfflineWriter.count_reviews_today_for_deck``; keep the two in step.
         ``tt_revlog`` holds both TT-native grades (written at grade time) and
         Anki-pulled grades (ingested in ``sync_pull``), so this needs no
@@ -269,6 +272,7 @@ class DbCountsMixin:
                   AND r.budget_neutral = 0
                   AND CASE
                     WHEN r.review_kind = 1 THEN r.last_interval >= 1
+                    WHEN r.last_interval = 0 THEN 0
                     ELSE COALESCE(
                       (SELECT p.interval > 0 FROM tt_revlog AS p
                        WHERE p.collocation_id = r.collocation_id
