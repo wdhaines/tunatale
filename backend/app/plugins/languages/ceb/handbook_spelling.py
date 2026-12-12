@@ -150,6 +150,9 @@ _PREFIXES = sorted(
         "taga",
         "tag",
         "ika",
+        # ka- and pa- with the -in- infix: kinabuhi 'life' is ka- + -in- + buhi (h0q3.33)
+        "kina",
+        "pina",
         "maki",
         "naki",
     ],
@@ -318,6 +321,8 @@ def _root_ok(root: str, lex: SpellingLexicon) -> tuple[bool, bool] | None:
 #: b -> m, N + t, d or s -> n. So pangusì is paN- + kusì and mahimulag is
 #: mahiN- + bulag; without this the analyser reads them as obscure roots
 #: (pangus + -i, himul + -a) and puts the o in the wrong syllable (h0q3.30).
+#: ka- and pa- with the -in- infix (kinabuhi = ka- + -in- + buhi); the verb prefix mu- never follows them.
+_INFIXED = {"kina", "pina"}
 _NASAL_BASES = ("pa", "ma", "na", "hi", "mahi", "nahi", "pani", "mani", "nani")
 _NASAL_RESTORES = (("ng", ("k", "")), ("m", ("p", "b")), ("n", ("t", "d", "s")))
 
@@ -330,28 +335,54 @@ def _root_freq(root: str, lex: SpellingLexicon) -> int:
     return max(lex.freq.get(root, 0), lex.freq.get(_last_syllable_o(root), 0))
 
 
-def _splits(b2: str) -> list[tuple[str, str, str]]:
-    """Every (prefix, root, restored consonant) split of an affix-stripped base."""
+def _splits(b2: str) -> list[tuple[str, str, str, str]]:
+    """Every (prefix, root, restored consonant, guard) split of an affix-stripped base.
+
+    *guard* says how much the split guesses (h0q3.33). ``"assimilated"``: a
+    nasal prefix replaced a consonant, of the root (*restored*) or of a second
+    prefix (nanginabuhi is naN- + kina- + buhi, the k of kina- gone into the
+    ng), so only a native headword may complete it. ``"infixed"``: the prefix
+    carries the -in- infix, a nominal form, so the root is read as native even
+    where it sounds like a loan (pinabukal is not Spanish vocal 'board member').
+    """
     pres = [""]
     for p1 in _PREFIXES:
         if b2.startswith(p1):
             pres.append(p1)
-            pres.extend(p1 + "|" + p2 for p2 in _PREFIXES if b2[len(p1) :].startswith(p2))
-    out = [(pre, b2[len(pre.replace("|", "")) :], "") for pre in pres]
+            pres.extend(
+                p1 + "|" + p2
+                for p2 in _PREFIXES
+                if b2[len(p1) :].startswith(p2) and not (p1 in _INFIXED and p2 == "mu")
+            )
+    out = [
+        (pre, b2[len(pre.replace("|", "")) :], "", "infixed" if _INFIXED & set(pre.split("|")) else "") for pre in pres
+    ]
     for base in _NASAL_BASES:
         for nasal, restores in _NASAL_RESTORES:
             head = base + nasal
             rest = b2[len(head) :]
             if b2.startswith(head) and rest[:1] in ("a", "i", "u"):
-                out.extend((head, c + rest, c) for c in restores)
+                for c in restores:
+                    out.append((head, c + rest, c, "assimilated" if c else ""))
+                    out.extend(
+                        (head + "|" + p2[len(c) :], (c + rest)[len(p2) :], "", "assimilated")
+                        for p2 in _PREFIXES
+                        if c and len(p2) > len(c) and (c + rest).startswith(p2)
+                    )
     return out
 
 
-def _analyse(base: str, lex: SpellingLexicon):
-    """base (lowercase, no accents) -> (prefix, root, suffix, clitic, kind, doubled, restored), or None.
+def _analyse(base: str, lex: SpellingLexicon, final_glottal: bool = False):
+    """base (lowercase, no accents) -> (prefix, root, suffix, clitic, kind, doubled, restored, dropped), or None.
 
     *restored* is the consonant a nasal prefix replaced (see ``_NASAL_BASES``):
-    part of the root, absent from the written word.
+    part of the root, absent from the written word. *dropped* is the root's
+    final n, gone before the contracted ug: humag is human + ug (Wolff: humag
+    kalígù 'after bathing', h0q3.33).
+
+    *final_glottal*: the word ends in a glottal stop. A Spanish word ends in a
+    vowel, so a root ending the word there is no loan: púlù 'ten' is native,
+    púlu 'polo shirt' Spanish (h0q3.33).
 
     Among the splits that find a root, one of Wolff's headwords beats a loan
     sound-match, then the word itself with no affix (kuha is kuha, not ku + -ha),
@@ -360,15 +391,15 @@ def _analyse(base: str, lex: SpellingLexicon):
     na- + kuha (8364); Muduha as mudu (0) + -ha, not mu- + duha (h0q3.30).
     """
     best = None
-    for cl in ["", *_CLITIC]:
-        if cl and not base.endswith(cl):
-            continue
-        b1 = base[: len(base) - len(cl)]
+    clitics = [(cl, base[: len(base) - len(cl)], "") for cl in ["", *_CLITIC] if base.endswith(cl)]
+    if base.endswith("g"):
+        clitics.append(("g", base[:-1] + "n", "n"))
+    for cl, b1, dropped in clitics:
         for dv in ["", *_DERIV]:
-            if dv and not b1.endswith(dv):
+            if dv and (dropped or not b1.endswith(dv)):
                 continue
             b2 = b1[: len(b1) - len(dv)]
-            for pre, r, restored in _splits(b2):
+            for pre, r, restored, guard in _splits(b2):
                 hy = ""
                 if pre and r.startswith("-"):
                     r, hy = r[1:], "-"
@@ -380,16 +411,20 @@ def _analyse(base: str, lex: SpellingLexicon):
                         doubled = True
                 if ok and cl in ("s", "g") and not ok[0]:
                     ok = None  # contracted sa / ug follows real words (kwártus), not loan look-alikes
-                if ok and restored and (ok[1] or not ok[0]):
+                if ok and guard == "assimilated" and (ok[1] or not ok[0]):
                     ok = None  # an assimilated split needs a native headword: a loan look-alike guesses vowels
+                if ok and guard == "infixed":
+                    ok = (True, False) if ok[0] else None
+                if ok and ok[1] and final_glottal and not (dv or cl):
+                    ok = (True, False) if ok[0] else None
                 if ok:
                     kind = "loan" if ok[1] else "wolff"
                     # a split whose root is one of Wolff's headwords beats a longer
                     # Spanish-only match (librung = libru + ng, not 'lebrón' + g)
                     bare = not (pre or dv or cl)
-                    score = (ok[0], bare, -len(dv) - len(cl), len(r), _root_freq(r, lex), -len(pre))
+                    score = (ok[0], bare, -len(dv) - len(cl) - len(dropped), len(r), _root_freq(r, lex), -len(pre))
                     if best is None or score > best[0]:
-                        best = (score, (pre + hy, r, dv, cl, kind, doubled, restored))
+                        best = (score, (pre + hy, r, dv, cl, kind, doubled, restored, dropped))
     return best[1] if best else None
 
 
@@ -414,11 +449,14 @@ def _affix_o(pre: str, dv: str) -> tuple[str, str]:
     return pre2, {"un": "on", "hun": "hon"}.get(dv, dv)
 
 
-def choose_vowels(base: str, lex: SpellingLexicon) -> tuple[str, str]:
-    """Choose e/o in an accent-free lowercase base. -> (new base, how)."""
+def choose_vowels(base: str, lex: SpellingLexicon, *, final_glottal: bool = False) -> tuple[str, str]:
+    """Choose e/o in an accent-free lowercase base. -> (new base, how).
+
+    *final_glottal*: Wolff's spelling ends the word in a glottal stop (see ``_analyse``).
+    """
     if base in VOWEL_OVERRIDES:
         return VOWEL_OVERRIDES[base], "override"
-    a = _analyse(base, lex)
+    a = _analyse(base, lex, final_glottal)
     if not a:
         # No Wolff or loan root: follow the corpus where it clearly attests a spelling.
         rule = _last_syllable_o(base)
@@ -430,7 +468,7 @@ def choose_vowels(base: str, lex: SpellingLexicon) -> tuple[str, str]:
             if _clear(lex.word_count(best), lex.word_count(rule), UNKNOWN_FLOOR, UNKNOWN_RATIO) == 1:
                 return best, "unknown-corpus"
         return rule, "unknown"
-    pre, r, dv, cl, kind, doubled, restored = a
+    pre, r, dv, cl, kind, doubled, restored, dropped = a
     pre2, dv2 = _affix_o(pre, dv)
     if kind == "loan" and not doubled:
         loan = lex.loans[sound_key(r)]
@@ -459,7 +497,7 @@ def choose_vowels(base: str, lex: SpellingLexicon) -> tuple[str, str]:
         how = "native+doubled"
     else:
         r2, how = _last_syllable_o(r), "native"
-    return pre2 + r2[len(restored) :] + dv2 + cl, how
+    return pre2 + r2[len(restored) : len(r2) - len(dropped)] + dv2 + cl, how
 
 
 # --- stress and glottal stop ------------------------------------------------------------------
@@ -512,7 +550,9 @@ def handbook_spelling(token: str, lex: SpellingLexicon) -> HandbookSpelling:
     if "e" in base or "o" in base:
         new_base, how = base, "as-written"  # not Wolff's three vowels (a name such as José)
     else:
-        new_base, how = choose_vowels(base, lex)
+        new_base, how = choose_vowels(
+            base, lex, final_glottal=bool(low and low[-1] in _VOWELS and marks[-1] & _GLOTTAL_MARKS)
+        )
     stress, glottal = _stress_and_glottals(low, marks)
     out = []
     for i, (c, _) in enumerate(letters):
