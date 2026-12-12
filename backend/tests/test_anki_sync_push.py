@@ -2180,29 +2180,10 @@ class TestSyncPushRevlogTransitions:
         assert last_ivl == 10  # round(10.0)
 
 
-# ── B6: helper functions (branch coverage for _step_minutes_from_left and _derive_revlog_shape) ──
+# ── B6: helper functions (branch coverage for _derive_revlog_shape) ──
 
 
 class TestRevlogShapeHelpers:
-    def test_step_minutes_from_left_returns_none_for_missing_inputs(self):
-        from app.plugins.anki_sync.sync import _step_minutes_from_left
-
-        assert _step_minutes_from_left(None, [1.0, 10.0]) is None
-        assert _step_minutes_from_left(0, [1.0, 10.0]) is None
-        assert _step_minutes_from_left(2002, []) is None
-
-    def test_step_minutes_from_left_returns_none_for_zero_packed_fields(self):
-        from app.plugins.anki_sync.sync import _step_minutes_from_left
-
-        # total_steps == 0 (lower 3 digits are zero)
-        assert _step_minutes_from_left(2000, [1.0, 10.0]) is None
-
-    def test_step_minutes_from_left_returns_none_for_out_of_range_step_index(self):
-        from app.plugins.anki_sync.sync import _step_minutes_from_left
-
-        # left=1003 → steps_remaining=1, total_steps=3, step_index=2; only 2 steps configured
-        assert _step_minutes_from_left(1003, [1.0, 10.0]) is None
-
     def test_derive_shape_falls_back_for_legacy_learning_state(self):
         """prior_state=None + state=LEARNING uses Learning revlog kind (0)."""
         from app.plugins.anki_sync.sync import _derive_revlog_shape
@@ -2250,6 +2231,22 @@ class TestRevlogShapeHelpers:
         assert type_ == 1
         assert ivl == -600  # fallback to relearn_steps[0]
         assert last_ivl == 5
+
+    def test_derive_shape_learning_with_unreadable_left_keeps_the_stability_ivl(self):
+        """state=LEARNING with no left to read its step from: the legacy stability ivl,
+        and a prior learning step without left is 0."""
+        from app.plugins.anki_sync.sync import _derive_revlog_shape
+
+        ds = DirectionState(
+            direction=Direction.RECOGNITION,
+            due_at=datetime.combine(date.today(), time(4, 0), tzinfo=UTC),
+            stability=3.0,
+            state=SRSState.LEARNING,
+            left=None,
+            prior_state=SRSState.LEARNING,
+            prior_left=None,
+        )
+        assert _derive_revlog_shape(ds, [1.0, 10.0], [10.0]) == (0, 3, 0)
 
     def test_derive_shape_unexpected_prior_state_uses_fallback_last_ivl(self):
         """A prior_state outside the four known transitions (e.g. BURIED) falls

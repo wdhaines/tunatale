@@ -71,9 +71,16 @@ from app.srs.direction_fields import SYNC_COMPARABLE_MODEL_FIELDS
 from app.srs.drill_card import DrillCard, drill_card, is_drill_key
 from app.srs.fsrs import (
     MANUAL_REVIEW_KIND,
+    _compute_review_kind,
+    _compute_revlog_interval,
+    _learning_revlog_interval,
+    _parse_left,
+    _step_secs,
     is_day_level_last_review,
     manual_revlog_row,
     review_interval_for_due,
+    revlog_secs_interval,
+    secs_until_rollover,
 )
 from app.srs.function_words import is_function_word, make_cloze_text, uncloze_text
 from app.srs.grade_undo import drop_snapshot_if_pushed
@@ -210,8 +217,8 @@ def _anki_step_ahead(anki_left: int | None, local_left: int | None) -> bool:
     Returns False when either value is missing or zero — there's no "ahead"
     relationship to compare against.
     """
-    anki_tr = (anki_left or 0) % 1000
-    local_tr = (local_left or 0) % 1000
+    anki_tr = _parse_left(anki_left)
+    local_tr = _parse_left(local_left)
     return anki_tr > 0 and local_tr > 0 and anki_tr < local_tr
 
 
@@ -286,35 +293,25 @@ def _bury_kind_from_queue(queue: int) -> str | None:
     return None
 
 
-def _step_minutes_from_left(left: int | None, steps: list[float]) -> float | None:
-    """Decode Anki's `cards.left` to the current step's duration in minutes.
-
-    Anki encodes `left = today_left * 1000 + total_remaining`; the low 3 digits
-    drive state. Step index = `len(steps) - total_remaining` (matches
-    rslib/.../states/steps.rs:23 `get_index`). Returns None when `left`/`steps`
-    is missing or out of range.
-    """
-    if not left or not steps:
-        return None
-    total_remaining = left % 1000
-    if total_remaining <= 0 or total_remaining > len(steps):
-        return None
-    step_index = len(steps) - total_remaining
-    return steps[step_index]
-
-
 def _derive_revlog_shape(
     ds: DirectionState,
     learn_steps: list[float],
     relearn_steps: list[float],
+    col_crt: int | None = None,
 ) -> tuple[int, int, int]:
     """Compute (type_, ivl, last_ivl) for a revlog row reflecting the actual
-    transition. Anki encodes sub-day intervals as negative seconds (e.g. -60
-    for 1 min, -600 for 10 min) and day-scale intervals as positive ints.
+    transition, from the post-answer state alone (the push's fallback when no
+    tt_revlog row is there to send).
 
-    `revlog.type`: 0=Learning, 1=Review, 2=Relearning. The type recorded is
-    determined by the queue the card was *in* at rating time — i.e. the prior
-    state, not the new state.
+    The intervals come from the fsrs encoder that writes TT's own rows: a
+    (re)learning interval from ``fsrs._learning_revlog_interval`` (the unfuzzed
+    step, in days once it reaches the next cutoff from the answer time), a review
+    one from ``fsrs._compute_revlog_interval``. ``revlog.type`` is the queue the
+    card was *in* at rating time — the prior state, not the new state.
+
+    A prior learning step is read with no rating, as Anki reads it: the step at the
+    card's index, never the Hard delay (current.rs: current_delay_secs). What the
+    fallback cannot know is a prior review's interval (it uses the prior stability).
     """
     stability_days = max(1, round(ds.stability))
 
@@ -330,43 +327,33 @@ def _derive_revlog_shape(
             type_ = 1
         return (type_, stability_days, stability_days)
 
-    if ds.prior_state in (SRSState.NEW, SRSState.LEARNING):
-        type_ = 0
-    elif ds.prior_state == SRSState.RELEARNING:
-        type_ = 2
-    else:
-        type_ = 1
+    type_ = _compute_review_kind(ds.prior_state)
 
     if ds.state in (SRSState.LEARNING, SRSState.RELEARNING):
-        # Anki's revlog records the **unfuzzed** step (e.g. -60 for a 1m step,
-        # -330 for Hard-on-first-step's 5.5m avg) — not `due_at - last_review`,
-        # which would include the up-to-25%-of-step fuzz applied at scheduling
-        # time. Decode the base step from `left` + steps; override for
-        # Hard-on-first-step where Anki uses `(steps[0] + steps[1]) / 2`.
-        steps = learn_steps if ds.state == SRSState.LEARNING else relearn_steps
-        step_min = _step_minutes_from_left(ds.left, steps)
-        if step_min is None and ds.state == SRSState.RELEARNING and relearn_steps:
-            step_min = relearn_steps[0]
-        if (
-            step_min is not None
-            and ds.last_rating == Rating.HARD.value
-            and ds.left is not None
-            and (ds.left % 1000) == len(steps)
-            and len(steps) > 1
-        ):
-            step_min = (steps[0] + steps[1]) / 2
-        new_ivl = -int(round(step_min * 60)) if step_min is not None else stability_days
+        new_ivl = _learning_revlog_interval(
+            ds.state, ds.left, ds.last_rating, learn_steps, relearn_steps, ds.last_review
+        )
+        if new_ivl is None:
+            if ds.state == SRSState.RELEARNING and relearn_steps:
+                new_ivl = revlog_secs_interval(
+                    _step_secs(relearn_steps[0]), secs_until_rollover(ds.last_review) if ds.last_review else None
+                )
+            else:
+                new_ivl = stability_days
+    elif ds.last_review is not None:
+        new_ivl = _compute_revlog_interval(ds, ds.last_review, learn_steps, relearn_steps, col_crt)
     else:
         new_ivl = stability_days
 
-    if ds.prior_state == SRSState.NEW:
+    # prior_state='new' is sticky over the whole introduction arc (queue-parity
+    # rule 7), so on its own it cannot say the answer came from a learning step. A
+    # prior ``left`` can: a card that is really new has none.
+    prior_state = SRSState.LEARNING if ds.prior_state == SRSState.NEW and ds.prior_left else ds.prior_state
+    if prior_state == SRSState.NEW:
         last_ivl = 0
-    elif ds.prior_state == SRSState.LEARNING:
-        prior_step_min = _step_minutes_from_left(ds.prior_left, learn_steps)
-        last_ivl = -int(round(prior_step_min * 60)) if prior_step_min is not None else 0
-    elif ds.prior_state == SRSState.RELEARNING:
-        prior_step_min = _step_minutes_from_left(ds.prior_left, relearn_steps)
-        last_ivl = -int(round(prior_step_min * 60)) if prior_step_min is not None else 0
+    elif prior_state in (SRSState.LEARNING, SRSState.RELEARNING):
+        prior = _learning_revlog_interval(prior_state, ds.prior_left, None, learn_steps, relearn_steps, ds.last_review)
+        last_ivl = prior if prior is not None else 0
     elif ds.prior_state == SRSState.REVIEW:
         last_ivl = max(1, round(ds.prior_stability)) if ds.prior_stability is not None else stability_days
     else:
@@ -1449,7 +1436,7 @@ class AnkiSync:
             return False
         learn_steps, _ = resolve_learning_steps(self._db)
         relearn_steps, _ = resolve_relearning_steps(self._db)
-        type_, ivl, last_ivl = _derive_revlog_shape(ds, learn_steps, relearn_steps)
+        type_, ivl, last_ivl = _derive_revlog_shape(ds, learn_steps, relearn_steps, self._anki_col_crt)
         ease = ds.last_rating if ds.last_rating is not None else 3
         # Anki writes factor = round(difficulty_shifted × 1000) where
         # difficulty_shifted = (difficulty − 1.0)/9.0 + 0.1 (rslib/src/card/mod.rs:115-125).

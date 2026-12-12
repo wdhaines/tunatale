@@ -11,7 +11,8 @@ from learning to review, then rotates."
 
 The step is the number of steps passed, mod the drill's steps, read from ``tt_revlog``: an
 answer passes a step when it is Hard, Good or Easy, it left the card in review (a positive
-``interval``, days; a learning or relearning answer is negative, seconds) and the card was not
+``interval``, days; a learning or relearning answer is negative, seconds, unless its step reaches
+the next cutoff, which ``count_steps_passed`` reads from the row after it) and the card was not
 relearning (kind 2), in TT's own rows (``fsrs._compute_revlog_interval``) and in the ones pulled
 from Anki. Rows that are not answers (manual, Forget, reschedule: button 0) never move it; a
 budget-neutral lesson re-grade is an answer.

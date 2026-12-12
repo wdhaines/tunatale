@@ -293,3 +293,14 @@ def review_due_at_for_col_day(col_crt: int, col_day: int, rollover_hour: int = A
     """
     due_date = datetime.fromtimestamp(col_crt, tz=UTC).date() + timedelta(days=col_day)
     return datetime.combine(due_date, time(rollover_hour, 0), tzinfo=UTC)
+
+
+def col_day_for_review_due_at(col_crt: int, due_at: datetime) -> int:
+    """The col_day a review ``due_at`` stands for: the inverse of :func:`review_due_at_for_col_day`.
+
+    A review ``due_at`` is a representative instant, ``rollover_hour`` UTC on the due
+    date, not the moment the card surfaces, so a wall-clock difference to it
+    (``(due_at - now).days``) lands a day short or long depending on the reader's
+    zone and hour. Count days on the stored date instead.
+    """
+    return (due_at.astimezone(UTC).date() - datetime.fromtimestamp(col_crt, tz=UTC).date()).days

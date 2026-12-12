@@ -518,10 +518,26 @@ class TestDrillLoadBalancerWiring:
         rows, _ = db.list_collocations(search="voda", limit=1)
         item_id = rows[0][0]
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-            r = await c.post(f"/api/srs/items/{item_id}/direction/recognition/feedback", json={"rating": "good"})
+            r = await c.post(f"/api/srs/items/{item_id}/direction/recognition/feedback", json={"rating": "easy"})
         assert r.status_code == 200
         assert captured["lb"] is spy
-        assert len(spy.added) == 1  # the graded card was fed back into the histogram
+        assert len(spy.added) == 1  # the graduated card was fed back into the histogram
+
+    async def test_an_answer_left_in_learning_is_not_added(self, monkeypatch):
+        """A learning answer's revlog interval is a step, written in days once it
+        reaches the next cutoff, so it must never reach the histogram as a review day."""
+        import app.api.srs as srs_mod
+
+        spy = _SpyBalancer()
+        monkeypatch.setattr(srs_mod, "build_live_load_balancer", lambda db, **k: spy)
+        db = _db()
+        db.add_collocation(_unit("voda"), language_code="sl")
+        rows, _ = db.list_collocations(search="voda", limit=1)
+        item_id = rows[0][0]
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+            r = await c.post(f"/api/srs/items/{item_id}/direction/recognition/feedback", json={"rating": "good"})
+        assert r.status_code == 200
+        assert spy.added == []
 
     async def test_disabled_passes_none(self, monkeypatch):
         import app.api.srs as srs_mod

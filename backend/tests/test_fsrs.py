@@ -1,5 +1,6 @@
 """FSRS algorithm tests."""
 
+from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
@@ -663,9 +664,13 @@ class TestScheduledDaysForGradeLAYER_51:
         )
         assert _scheduled_days_for_grade(prev, col_crt=1388836800) == 22
 
-    def test_falls_back_to_timestamp_diff_when_anki_due_unset(self):
-        """TT-only state pre-sync. Inaccurate for sub-day lrt but unchanged."""
+    def test_counts_col_days_when_anki_due_unset(self):
+        """TT-only state pre-sync (tunatale-ux66.6): the due is TT's own 04:00-UTC
+        representative of its date, so the interval is col_days from the grade's study
+        day to it — graded 05-19, due 05-22: 3, as Anki's ivl would be. The wall-clock
+        floor this replaced said 2 (2 days 16 hours)."""
         from app.srs.fsrs import _scheduled_days_for_grade
+        from tests._helpers.localtz import local_timezone
 
         prev = DirectionState(
             direction=Direction.RECOGNITION,
@@ -677,8 +682,8 @@ class TestScheduledDaysForGradeLAYER_51:
             anki_card_id=12345,
             anki_due=None,
         )
-        # (2026-05-22 04:00) - (2026-05-19 12:00) = 2 days 16 hours → .days = 2
-        assert _scheduled_days_for_grade(prev, col_crt=1388836800) == 2
+        with local_timezone("America/New_York"):  # 05-19 08:00 local: study day 05-19
+            assert _scheduled_days_for_grade(prev, col_crt=1388836800) == 3
 
     def test_falls_back_when_col_crt_none(self):
         """Pre-sync TT state without col_crt cache."""
@@ -1009,14 +1014,41 @@ class TestBuildRevlogRow:
         time (a 30-day interval answered 10 days late stored 40). ``revlog.ivl``
         is the newly-assigned interval; the previous one lives in last_interval.
         """
+        from app.srs.anki_mirror.rollover import anki_today
         from app.srs.fsrs import _compute_revlog_interval
 
         now = datetime(2026, 5, 19, tzinfo=UTC)
-        new_dir = DirectionState(
-            direction=Direction.RECOGNITION, state=SRSState.REVIEW, due_at=now + timedelta(days=30)
-        )
+        # With no col_crt, schedule() writes UTC midnight of anki_today() + interval.
+        due_at = datetime.combine(anki_today(now) + timedelta(days=30), time(0, 0), tzinfo=UTC)
+        new_dir = DirectionState(direction=Direction.RECOGNITION, state=SRSState.REVIEW, due_at=due_at)
         interval = _compute_revlog_interval(new_dir, now)
         assert interval == 30
+
+    def test_compute_revlog_interval_review_counts_col_days_to_the_due(self):
+        """With col_crt the due is review_due_at_for_col_day's 04:00-UTC representative;
+        the interval is col_days to it, in any zone and at any hour (tunatale-ux66.6).
+        A wall-clock floor said 29 here for a New York grade at 13:00 local."""
+        from app.srs.anki_mirror.protobuf_wire import anki_today_col_day, review_due_at_for_col_day
+        from app.srs.fsrs import _compute_revlog_interval
+        from tests._helpers.localtz import local_timezone
+
+        for zone, now in (
+            ("America/New_York", datetime(2026, 5, 19, 17, 0, tzinfo=UTC)),
+            ("Asia/Tokyo", datetime(2026, 5, 19, 14, 0, tzinfo=UTC)),
+            ("Etc/GMT+12", datetime(2026, 5, 19, 3, 0, tzinfo=UTC)),
+        ):
+            with local_timezone(zone):
+                crt = int(datetime(2024, 1, 1, 4, 0).astimezone().timestamp())
+                due_at = review_due_at_for_col_day(crt, anki_today_col_day(crt, now) + 30)
+                new_dir = DirectionState(direction=Direction.RECOGNITION, state=SRSState.REVIEW, due_at=due_at)
+                assert _compute_revlog_interval(new_dir, now, col_crt=crt) == 30, zone
+
+    def test_col_day_for_review_due_at_inverts_review_due_at_for_col_day(self):
+        from app.srs.anki_mirror.protobuf_wire import col_day_for_review_due_at, review_due_at_for_col_day
+
+        crt = 1388836800
+        for col_day in (0, 1, 365, 4500):
+            assert col_day_for_review_due_at(crt, review_due_at_for_col_day(crt, col_day)) == col_day
 
     def test_compute_revlog_interval_review_min_one(self):
         """A same-day review interval floors at 1 day."""
@@ -1236,6 +1268,109 @@ class TestBuildRevlogRow:
         # Pin exact value
         expected = int(_round_to_places_f32(((9.001 - 1.0) / 9.0 + 0.1) * 1000, 0))
         assert row.factor == expected
+
+
+class TestLearningStepRevlogEncoding:
+    """The one (re)learning interval encoder (tunatale-ux66.6). Oracle-pinned against
+    Anki 25.09 in ``test_parity_revlog_interval.py``; these pin the branches by value.
+    ``states/steps.rs`` unit tests are quoted where they apply."""
+
+    def test_step_delays_match_ankis_own_unit_tests(self):
+        from app.srs.fsrs import learning_step_delay_secs as d
+
+        day = 86_400
+        # assert_delay_secs!([10.0], 1, Some(600), Some(900), None)
+        assert (d([10.0], 1, Rating.AGAIN), d([10.0], 1, Rating.HARD), d([10.0], 1, Rating.GOOD)) == (600, 900, None)
+        # assert_delay_secs!([3 days], 1, Some(3d), Some(4d), None): at most a day more
+        assert d([3 * day / 60], 1, Rating.HARD) == 4 * day
+        # assert_delay_secs!([1.0, 10.0], 2 / 1, ...)
+        assert (d([1.0, 10.0], 2, Rating.HARD), d([1.0, 10.0], 2, Rating.GOOD)) == (330, 600)
+        assert (d([1.0, 10.0], 1, Rating.HARD), d([1.0, 10.0], 1, Rating.GOOD)) == (600, None)
+        # assert_delay_secs!([1.0, 10.0, 100.0], 2, Some(60), Some(600), Some(6000))
+        assert (d([1.0, 10.0, 100.0], 2, Rating.HARD), d([1.0, 10.0, 100.0], 2, Rating.GOOD)) == (600, 6000)
+
+    def test_step_seconds_multiply_in_f32_like_ankis_to_secs(self):
+        """TT holds the deck config's f32 steps; Anki's to_secs multiplies in f32 (review F3).
+        f64 truncated a 50 s step to 49."""
+        import numpy as np
+
+        from app.srs.fsrs import _step_secs
+
+        for secs in (50, 70, 42, 30, 60, 600):
+            assert _step_secs(float(np.float32(secs / 60))) == secs
+        assert int(float(np.float32(50 / 60)) * 60) == 49  # the f64 product this replaced
+
+    def test_hard_on_first_step_rounds_to_days_past_a_day(self):
+        """maybe_round_in_days: 1.5 days → 2 (rounding_days test); a day minus one stays."""
+        from app.srs.fsrs import _maybe_round_in_days, learning_step_delay_secs
+
+        assert learning_step_delay_secs([1440.0], 1, Rating.HARD) == 2 * 86_400
+        assert _maybe_round_in_days(86_400 - 1) == 86_400 - 1
+        assert _maybe_round_in_days(int(1.5 * 86_400)) == 2 * 86_400
+
+    def test_step_index_strips_today_left_and_clamps(self):
+        from app.srs.fsrs import learning_step_delay_secs
+
+        assert learning_step_delay_secs([1.0, 10.0], 1002, Rating.HARD) == 330  # legacy today_left*1000 form
+        assert learning_step_delay_secs([1.0, 10.0], 7, Rating.HARD) == 330  # more left than steps → first step
+        assert learning_step_delay_secs([], 1, Rating.AGAIN) is None
+
+    def test_scheduled_step_reads_the_state_an_answer_left(self):
+        from app.srs.fsrs import scheduled_step_secs
+
+        assert scheduled_step_secs([1.0, 10.0], 2, Rating.AGAIN.value) == 60
+        assert scheduled_step_secs([1.0, 10.0], 2, Rating.HARD.value) == 330
+        assert scheduled_step_secs([1.0, 10.0], 1, Rating.GOOD.value) == 600
+        assert scheduled_step_secs([1.0, 10.0], 1, None) == 600
+        assert scheduled_step_secs([1.0, 10.0], None, Rating.GOOD.value) is None
+        assert scheduled_step_secs([], 1, Rating.GOOD.value) is None
+
+    def test_revlog_interval_is_days_once_the_step_reaches_the_cutoff(self):
+        """maybe_as_days: (secs - until) // 86400 + 1 at or past the cutoff, else -secs."""
+        from app.srs.fsrs import revlog_secs_interval
+
+        assert revlog_secs_interval(600, 57_600) == -600
+        assert revlog_secs_interval(57_600, 57_600) == 1
+        assert revlog_secs_interval(132_000, 57_600) == 1
+        assert revlog_secs_interval(180_000, 57_600) == 2
+        assert revlog_secs_interval(600, 300) == 1  # a 10-minute step five minutes before 04:00
+        assert revlog_secs_interval(90_000, None) == -90_000  # no answer time: stays in seconds
+
+    def test_secs_until_rollover_is_whole_seconds_to_the_next_cutoff(self):
+        from app.srs.anki_mirror.rollover import local_next_rollover
+        from app.srs.fsrs import secs_until_rollover
+
+        now = datetime(2026, 12, 12, 17, 0, 0, 500_000, tzinfo=UTC)
+        assert secs_until_rollover(now) == int(local_next_rollover(now).timestamp()) - int(now.timestamp())
+        assert 0 < secs_until_rollover(now) <= 86_400
+
+    def test_build_revlog_row_writes_the_unfuzzed_step(self):
+        """The fuzz is in due_at, never in the row: Anki logs -60 for a 1m Again."""
+        from app.srs.fsrs import build_revlog_row
+
+        now = datetime(2026, 12, 12, 17, 0, tzinfo=UTC)
+        prev = DirectionState(direction=Direction.RECOGNITION, state=SRSState.NEW, due_at=now, anki_card_id=7)
+        new_dir = replace(
+            prev, state=SRSState.LEARNING, left=2, last_rating=Rating.AGAIN.value, due_at=now + timedelta(seconds=74)
+        )
+        row = build_revlog_row(
+            1, Direction.RECOGNITION, prev, new_dir, Rating.AGAIN, 0, now=now, learn_steps=[1.0, 10.0]
+        )
+        assert (row.interval, row.last_interval) == (-60, 0)
+
+    def test_last_interval_of_a_learning_card_is_its_unfuzzed_step(self):
+        from app.srs.fsrs import _compute_revlog_last_interval
+
+        now = datetime(2026, 12, 12, 17, 0, tzinfo=UTC)
+        prev = DirectionState(
+            direction=Direction.RECOGNITION,
+            state=SRSState.RELEARNING,
+            left=1,
+            last_rating=Rating.AGAIN.value,
+            last_review=now - timedelta(minutes=12),
+            due_at=now - timedelta(seconds=129),
+        )
+        assert _compute_revlog_last_interval(prev, now=now, relearn_steps=[10.0]) == -600
 
 
 class TestReviewIntervalCascade:

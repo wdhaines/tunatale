@@ -44,6 +44,8 @@ class DbHistogramMixin:
         (never-remove). ``interval`` is days-from-grade, which equals days-from-today
         for the common intraday session; a cross-day-unsynced grade is at most ±1 day
         stale and self-heals at the next sync (bounded drift, queue-parity rule 1).
+        A direction in (re)learning is left out: its interval is a step, in days
+        once the step reaches the next cutoff, not a review day.
         """
         with self._get_conn() as conn:
             rows = conn.execute(
@@ -56,6 +58,7 @@ class DbHistogramMixin:
                     WHERE collocation_id = cd.collocation_id AND direction = cd.direction
                 )
                 WHERE cd.dirty_fsrs = 1 AND cd.anki_card_id IS NOT NULL
+                  AND cd.state NOT IN ('learning', 'relearning')
                 """,
             ).fetchall()
         return [(r[0], r[1], r[2]) for r in rows]
