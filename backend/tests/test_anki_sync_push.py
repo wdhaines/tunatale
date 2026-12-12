@@ -3130,19 +3130,20 @@ class TestSyncPushBumpNewToday:
         today_4am_ms = int(_local_today_4am().timestamp() * 1000)
         rows = [
             # First grade YESTERDAY for both → neither counts as new_today.
-            (today_4am_ms - 100_000, rec_cid, 1, 10),
-            (today_4am_ms - 100_000 + 1, prod_cid, 1, 8),
-            # Today's interday reviews → review_today counts both.
-            (today_4am_ms + 100, rec_cid, 1, 30),
-            (today_4am_ms + 200, prod_cid, 1, 20),
-            # Today's intraday relearn (lastIvl < 1) → excluded.
-            (today_4am_ms + 300, rec_cid, 2, -600),
+            (today_4am_ms - 100_000, rec_cid, 1, 10, 30),
+            (today_4am_ms - 100_000 + 1, prod_cid, 1, 8, 20),
+            # Today's interday reviews → review_today counts both. rec_cid's is a
+            # lapse into the 10m relearn step (ivl -600: intraday, queue 1).
+            (today_4am_ms + 100, rec_cid, 1, 30, -600),
+            (today_4am_ms + 200, prod_cid, 1, 20, 25),
+            # Today's intraday relearn (the lapse queued it intraday) → excluded.
+            (today_4am_ms + 300, rec_cid, 2, -600, 1),
         ]
-        for rid, cid, type_, last_ivl in rows:
+        for rid, cid, type_, last_ivl, ivl in rows:
             anki_conn.execute(
                 "INSERT INTO revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) "
-                "VALUES (?, ?, -1, 3, 1, ?, 2000, 1500, ?)",
-                (rid, cid, last_ivl, type_),
+                "VALUES (?, ?, -1, 3, ?, ?, 2000, 1500, ?)",
+                (rid, cid, ivl, last_ivl, type_),
             )
         anki_conn.commit()
 

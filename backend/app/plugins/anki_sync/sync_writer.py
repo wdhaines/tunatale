@@ -1496,21 +1496,36 @@ class OfflineWriter:
         (re)learning queue — interday learning and interday relearning both count;
         *intraday* learning/relearning (``CardQueue::Learn``) does not.
 
-        A revlog-only reconstruction keys on the pre-answer interval sign. ``lastIvl``
-        stores the pre-answer interval encoded days-positive / seconds-negative
-        (``states/interval_kind.rs`` ``as_revlog_interval``), so ``lastIvl >= 1`` ⟺
-        the card was on interday footing (Review or DayLearn). ``type IN (0, 1, 2)``
-        keeps review (1), relearn (2) and interday-learn (0) while excluding
-        filtered/cram (3) and manual (4), which are never answer-driven counter
-        events. Counts **rows** (per-answer), matching Anki's per-button increment,
-        not distinct cards.
+        A revlog-only reconstruction reads the pre-answer queue off the card's
+        previous answer (Layer 108, tunatale-01y8). A review row (type 1) is always
+        answered from the Review queue: ``lastIvl >= 1``. A (re)learning row (type 0
+        or 2) was in DayLearn exactly when the previous row's ``ivl`` is positive:
+        ``apply_learning_state`` queues DayLearn when the step went through
+        ``maybe_as_days`` as ``InDays``, the same decision that writes the row's
+        ``ivl`` in days. The row's own ``lastIvl`` is not that decision: it is
+        ``maybe_as_days`` at the *current* answer's time, so an intraday step answered
+        once it reached the cutoff reads 1 (Anki does not charge it) and a DayLearn
+        step answered the next day reads negative seconds (Anki charges it). With
+        no previous row (history cut short) the row's ``lastIvl`` decides.
+        ``type IN (0, 1, 2)`` excludes filtered/cram (3) and manual (4), which are
+        never answer-driven counter events. Counts **rows** (per-answer), matching
+        Anki's per-button increment, not distinct cards. TT's own mirror is
+        ``db_counts.count_reviews_completed_today``; keep the two in step.
         """
         try:
             row = self._conn.execute(
                 """
                 SELECT COUNT(*) FROM revlog r
                 JOIN cards c ON c.id = r.cid AND c.did = ?
-                WHERE r.id >= ? AND r.type IN (0, 1, 2) AND r.lastIvl >= 1
+                WHERE r.id >= ? AND r.type IN (0, 1, 2)
+                  AND CASE
+                    WHEN r.type = 1 THEN r.lastIvl >= 1
+                    ELSE COALESCE(
+                      (SELECT p.ivl > 0 FROM revlog p
+                       WHERE p.cid = r.cid AND p.id < r.id
+                       ORDER BY p.id DESC LIMIT 1),
+                      r.lastIvl >= 1)
+                  END
                 """,
                 (deck_id, today_4am_ms),
             ).fetchone()

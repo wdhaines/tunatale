@@ -221,12 +221,21 @@ class DbCountsMixin:
         relearning both count; *intraday* (re)learning does not. The revlog `type`
         alone can't reproduce this (a lapse writes type=1, interday relearn type=2,
         interday learn type=0 — all increment), so the discriminator is the
-        pre-answer interval sign.
+        pre-answer queue, read off the revlog.
 
-        ``tt_revlog`` carries that sign in ``last_interval`` (days-positive /
-        seconds-negative, the Anki ``lastIvl`` convention — see
-        ``_compute_revlog_last_interval`` and the sync ingest), so the mirror is
-        ``review_kind IN (0,1,2) AND last_interval >= 1`` over the 4am window.
+        Layer 108 (tunatale-01y8): a review row (kind 1) is always answered from
+        the Review queue, so ``last_interval >= 1``. A (re)learning row (kind 0 or
+        2) was answered from DayLearn exactly when the card's PREVIOUS row (same
+        collocation and direction) has a positive ``interval``: Anki queues
+        DayLearn when ``maybe_as_days`` turned that answer's step into days, the
+        same decision that wrote its ``ivl`` in days (TT's rows carry it since
+        Layer 104). The row's own ``last_interval`` is ``maybe_as_days`` at the
+        *current* answer's time, so it was the wrong witness both ways: an
+        intraday step answered once it reached the cutoff reads 1 (Anki does not
+        charge it), and a DayLearn step answered the next day reads negative
+        seconds (Anki charges it). With no previous row, ``last_interval >= 1``
+        decides. The Anki-side twin, which writes the deck's ``review_today``, is
+        ``OfflineWriter.count_reviews_today_for_deck``; keep the two in step.
         ``tt_revlog`` holds both TT-native grades (written at grade time) and
         Anki-pulled grades (ingested in ``sync_pull``), so this needs no
         ``last_rating`` and no ``introduced_at`` exclusion — a new-card intro is
@@ -254,11 +263,20 @@ class DbCountsMixin:
         with self._get_conn() as conn:
             row = conn.execute(
                 """
-                SELECT COUNT(*) FROM tt_revlog
-                WHERE id >= ? AND id < ?
-                  AND review_kind IN (0, 1, 2)
-                  AND last_interval >= 1
-                  AND budget_neutral = 0
+                SELECT COUNT(*) FROM tt_revlog AS r
+                WHERE r.id >= ? AND r.id < ?
+                  AND r.review_kind IN (0, 1, 2)
+                  AND r.budget_neutral = 0
+                  AND CASE
+                    WHEN r.review_kind = 1 THEN r.last_interval >= 1
+                    ELSE COALESCE(
+                      (SELECT p.interval > 0 FROM tt_revlog AS p
+                       WHERE p.collocation_id = r.collocation_id
+                         AND p.direction = r.direction
+                         AND p.id < r.id
+                       ORDER BY p.id DESC LIMIT 1),
+                      r.last_interval >= 1)
+                  END
                 """,
                 (start_ms, end_ms),
             ).fetchone()
