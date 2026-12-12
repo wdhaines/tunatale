@@ -702,6 +702,114 @@ class TestScheduledDaysForGradeLAYER_51:
         assert _scheduled_days_for_grade(prev, col_crt=None) == 2
 
 
+class TestScheduledDaysAfterAnUnsyncedTTGrade:
+    """tunatale-byzl (PR #563 review F4). A TT grade moves ``due_at`` and never
+    ``anki_due`` (only sync writes it), so a synced review card graded twice in TT
+    before a sync must read its floor off ``due_at``: Anki's ``card.interval`` in
+    lockstep is the interval the first TT grade chose. A row whose due is still
+    Anki's keeps the ``anki_due`` branch, whose day count is the exact inverse of
+    the pulled last-review marker."""
+
+    @staticmethod
+    def _graded_in_tt(crt, ivl, *, dirty, **kw):
+        from app.srs.anki_mirror.protobuf_wire import anki_today_col_day, review_due_at_for_col_day
+
+        g1 = datetime(2026, 12, 1, 15, 0, tzinfo=UTC)  # 10:00 New York: the card was due that day
+        d = anki_today_col_day(crt, g1)
+        return DirectionState(
+            direction=Direction.RECOGNITION,
+            state=SRSState.REVIEW,
+            last_review=g1,
+            due_at=review_due_at_for_col_day(crt, d + ivl),
+            anki_card_id=kw.pop("anki_card_id", 5),
+            anki_due=d,  # what the last sync read: stale after the TT grade
+            dirty_fsrs=dirty,
+            **kw,
+        ), g1
+
+    def test_floor_is_the_tt_grades_interval_not_the_stale_anki_due(self):
+        from app.srs.fsrs import _scheduled_days_for_grade
+        from tests._helpers.localtz import local_timezone
+
+        with local_timezone("America/New_York"):
+            crt = int(datetime(2024, 1, 1, 4, 0).astimezone().timestamp())
+            prev, _ = self._graded_in_tt(crt, 9, dirty=True)
+            assert _scheduled_days_for_grade(prev, crt) == 9
+            # Control: the same row with no anki_due already counts 9.
+            assert _scheduled_days_for_grade(replace(prev, anki_due=None), crt) == 9
+
+    def test_last_interval_pushed_to_anki_is_the_tt_grades_interval(self):
+        from app.srs.fsrs import _compute_revlog_last_interval
+        from tests._helpers.localtz import local_timezone
+
+        with local_timezone("America/New_York"):
+            crt = int(datetime(2024, 1, 1, 4, 0).astimezone().timestamp())
+            prev, _ = self._graded_in_tt(crt, 9, dirty=True)
+            assert _compute_revlog_last_interval(prev, crt) == 9
+
+    @pytest.mark.parametrize(
+        ("ivl", "rating", "stability"),
+        [(3, Rating.HARD, 1.5), (3, Rating.GOOD, 3.0), (9, Rating.HARD, 4.5), (20, Rating.HARD, 10.0)],
+    )
+    def test_second_tt_grade_lands_where_anki_would(self, ivl, rating, stability):
+        """The probe's first differing cell per interval: with the stale floor the
+        due landed a day short (Hard 3->3, Good 3->4, Hard 9->10, Hard 20->21)."""
+        from app.srs.anki_mirror.protobuf_wire import anki_today_col_day, col_day_for_review_due_at
+        from tests._helpers.localtz import local_timezone
+
+        with local_timezone("America/New_York"):
+            crt = int(datetime(2024, 1, 1, 4, 0).astimezone().timestamp())
+            difficulty = 9.5 if rating == Rating.GOOD else 7.0
+            prev, g1 = self._graded_in_tt(
+                crt, ivl, dirty=True, stability=stability, difficulty=difficulty, anki_card_id=2000, reps=5
+            )
+            g2 = g1 + timedelta(days=ivl)
+            unit = SyntacticUnit(text="t", translation="t", word_count=1, difficulty=1, source="t")
+
+            def days_out(ds):
+                item = SRSItem(syntactic_unit=unit, directions={Direction.RECOGNITION: ds}, guid="g", anki_note_id=1)
+                new = schedule(item, rating, now=g2, col_crt=crt, learn_steps=[1.0, 10.0], relearn_steps=[10.0])
+                return col_day_for_review_due_at(
+                    crt, new.directions[Direction.RECOGNITION].due_at
+                ) - anki_today_col_day(crt, g2)
+
+            lockstep = days_out(replace(prev, anki_due=None))
+            stale = days_out(replace(prev, dirty_fsrs=False))  # the old branch, forced
+            assert stale == lockstep - 1  # the control: this cell discriminates
+            assert days_out(prev) == lockstep
+
+    def test_dirty_row_whose_due_is_still_ankis_keeps_the_anki_due_branch(self):
+        """A dirty row the TT grade has not moved (e.g. an unsuspend) carries the
+        pull's midnight-UTC last-review marker. Only the index-domain day count
+        inverts it; the local-day count is a day off where the marker falls before
+        the local rollover, as it does at UTC+2."""
+        from app.plugins.anki_sync.sqlite_reader import _compute_last_review
+        from app.srs.anki_mirror.protobuf_wire import (
+            anki_today_col_day,
+            compute_anki_day_index,
+            review_due_at_for_col_day,
+        )
+        from app.srs.fsrs import _scheduled_days_for_grade
+        from tests._helpers.localtz import local_timezone
+
+        ivl, due = 12, 1000
+        with local_timezone("Etc/GMT-2"):  # UTC+2, no DST
+            crt = int(datetime(2024, 1, 1, 4, 0).astimezone().timestamp())
+            marker = _compute_last_review(2, due, ivl, crt)
+            # The control: the two day counts disagree on this marker.
+            assert anki_today_col_day(crt, marker) != compute_anki_day_index(crt, 4, marker)
+            prev = DirectionState(
+                direction=Direction.RECOGNITION,
+                state=SRSState.REVIEW,
+                last_review=marker,
+                due_at=review_due_at_for_col_day(crt, due),
+                anki_card_id=5,
+                anki_due=due,
+                dirty_fsrs=True,
+            )
+            assert _scheduled_days_for_grade(prev, crt) == ivl
+
+
 class TestDifficultyAdjustment:
     """Tests for FSRS difficulty adjustment logic."""
 
