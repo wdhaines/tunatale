@@ -70,8 +70,17 @@ def _learning_step_fuzz_seconds(anki_card_id: int | None, reps: int, step_second
 
 
 def _due_at_after_step(now: datetime, prev: DirectionState, delay_min: float) -> datetime:
-    """Schedule a learning-step due_at with Anki-parity fuzz applied to the step."""
+    """Schedule a learning-step due_at with Anki-parity fuzz applied to an intraday step.
+
+    Anki's ``apply_learning_state`` (answering/learning.rs) runs
+    ``maybe_as_days(secs_until_rollover)`` on the unfuzzed step first: a step that
+    reaches the next cutoff is due on a day, ``today + (secs - until) // 86400 + 1``,
+    with no fuzz at all. Fuzzing it first moved a step landing within the fuzz before
+    04:00 onto the next day (tunatale-ggk1, Layer 107). ``now + step`` falls on that day.
+    """
     step_seconds = int(round(delay_min * 60))
+    if step_seconds >= secs_until_rollover(now):
+        return now + timedelta(seconds=step_seconds)
     fuzzed = _learning_step_fuzz_seconds(prev.anki_card_id, prev.reps, step_seconds)
     return now + timedelta(seconds=fuzzed)
 

@@ -36,7 +36,7 @@ Anki 26.08's ``minimum_review_fuzz_interval`` (tunatale-4vik, Layer 106); the
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import numpy as np
 import pytest
@@ -45,6 +45,7 @@ from app.models.srs_item import Direction, DirectionState, Rating, SRSItem
 from app.models.syntactic_unit import SyntacticUnit
 from app.plugins.anki_sync.sync import _derive_revlog_shape
 from app.srs.anki_mirror.protobuf_wire import anki_today_col_day
+from app.srs.anki_mirror.rollover import local_next_rollover
 from app.srs.fsrs import DEFAULT_FSRS5_PARAMS, build_revlog_row, schedule
 from tests.anki_oracle.harness_fixtures import run_oracle
 from tests.anki_oracle.synthetic_collection import SyntheticCollection
@@ -188,3 +189,41 @@ def test_learning_revlog_interval_matches_anki(
 
     if anki_card["queue"] == 3:  # interday (re)learning: due is a day number
         assert anki_today_col_day(coll.col_crt, final.due_at) == anki_card["due"], "schedule() due day"
+
+
+@pytest.mark.oracle
+def test_interday_step_near_the_cutoff_matches_anki(synthetic_collection: SyntheticCollection) -> None:
+    """A step chosen to land 2-3 min before a cutoff, inside card 20010's 284 s fuzz (tunatale-ggk1).
+
+    Anki decides the day on the unfuzzed step (``maybe_as_days`` before fuzz,
+    answering/learning.rs), so the fuzz may not push the card onto the next day. Steps
+    are set from the real clock, so this case meets the window on every run instead of
+    one CI run in twelve.
+    """
+    coll = synthetic_collection
+    now = datetime.now(UTC)
+    second_cutoff = local_next_rollover(local_next_rollover(now) + timedelta(seconds=1))
+    minutes = int((second_cutoff - now).total_seconds() - 120) // 60
+    assert 120 <= (second_cutoff - now).total_seconds() - minutes * 60 < 240 < 284
+    coll.enable_fsrs(weights=DEFAULT_FSRS5_PARAMS.weights, retention=0.9)
+    coll.set_learning_steps(learn_steps=(1.0, float(minutes)), relearn_steps=_RELEARN_SHORT)
+    card_id, note_id = 20010, 2001
+    coll.add_note(id=note_id, guid="g-ivl", fields=["f", "b"])
+    coll.add_card(id=card_id, note_id=note_id, ord=0, type=0, queue=0, due=1)
+    coll.save()
+
+    raw = run_oracle(
+        coll.path,
+        [
+            {"op": "answer_card", "card_id": card_id, "rating": 3},
+            {"op": "get_revlog", "card_id": card_id},
+            {"op": "get_card_row", "card_id": card_id},
+        ],
+    ).raw()
+    anki_card = raw["get_card_row_2"]
+    _, final = _replay_tt(
+        card_id, note_id, (1.0, float(minutes)), _RELEARN_SHORT, [3], coll.col_crt, [raw["get_revlog_1"][0]["id"]]
+    )
+
+    assert anki_card["queue"] == 3
+    assert anki_today_col_day(coll.col_crt, final.due_at) == anki_card["due"]
