@@ -6284,9 +6284,9 @@
      "source": "wolff",
      "entry": "pa_1",
      "label": "pa",
-     "sense": "1b2",
-     "gloss": "before",
-     "form_note": "pa 1b: after dílì or walà; 1b2 'before'",
+     "sense": "1b1",
+     "gloss": "not yet",
+     "form_note": "pa 1b: after dílì or walà; 1b1 'not yet'",
      "gates": false
     },
     {
@@ -6406,9 +6406,9 @@
      "source": "wolff",
      "entry": "pa_1",
      "label": "pa",
-     "sense": "1b2",
-     "gloss": "before",
-     "form_note": "pa 1b: after dílì or walà; 1b2 'before'",
+     "sense": "1b1",
+     "gloss": "not yet",
+     "form_note": "pa 1b: after dílì or walà; 1b1 'not yet'",
      "gates": false
     },
     {
@@ -6455,9 +6455,9 @@
      "source": "wolff",
      "entry": "pa_1",
      "label": "pa",
-     "sense": "1b2",
-     "gloss": "before",
-     "form_note": "pa 1b: after dílì or walà; 1b2 'before'",
+     "sense": "2",
+     "gloss": "else, in addition",
+     "form_note": "uban pa, 'others besides' (Wolff pa 2 'else, in addition')",
      "gates": false
     }
    ],
@@ -6761,9 +6761,9 @@
      "source": "wolff",
      "entry": "pa_1",
      "label": "pa",
-     "sense": "1b2",
-     "gloss": "before",
-     "form_note": "pa 1b: after dílì or walà; 1b2 'before'",
+     "sense": "1b1",
+     "gloss": "not yet",
+     "form_note": "pa 1b: after dílì or walà; 1b1 'not yet'",
      "gates": false
     },
     {
@@ -7797,9 +7797,9 @@
      "source": "wolff",
      "entry": "pa_1",
      "label": "pa",
-     "sense": "1b2",
-     "gloss": "before",
-     "form_note": "pa 1b: after dílì or walà; 1b2 'before'",
+     "sense": "2",
+     "gloss": "else, in addition",
+     "form_note": "uban pa, 'others besides' (Wolff pa 2 'else, in addition')",
      "gates": false
     }
    ],
@@ -16257,9 +16257,9 @@
      "source": "wolff",
      "entry": "pa_1",
      "label": "pa",
-     "sense": "1b2",
-     "gloss": "before",
-     "form_note": "pa 1b: after dílì or walà; 1b2 'before'",
+     "sense": "2",
+     "gloss": "else, in addition",
+     "form_note": "numeral + pa, 'N more' (Wolff pa 2 'else, in addition')",
      "gates": false
     },
     {
@@ -16357,9 +16357,9 @@
      "source": "wolff",
      "entry": "pa_1",
      "label": "pa",
-     "sense": "1b2",
-     "gloss": "before",
-     "form_note": "pa 1b: after dílì or walà; 1b2 'before'",
+     "sense": "2",
+     "gloss": "else, in addition",
+     "form_note": "numeral + pa, 'N more' (Wolff pa 2 'else, in addition')",
      "gates": false
     },
     {
@@ -16851,9 +16851,9 @@
      "source": "wolff",
      "entry": "pa_1",
      "label": "pa",
-     "sense": "1b2",
-     "gloss": "before",
-     "form_note": "pa 1b: after dílì or walà; 1b2 'before'",
+     "sense": "1",
+     "gloss": "still, yet",
+     "form_note": "adjective + pa, 'still [so]' (Wolff pa 1 'still, yet')",
      "gates": false
     },
     {

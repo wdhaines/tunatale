@@ -57,3 +57,51 @@ def test_the_pull_to_dev_carries_no_backup_dir_and_the_push_keeps_one():
     assert pull and push, lines
     assert all("--backup-dir" not in ln for ln in pull), pull
     assert all("--backup-dir" in ln for ln in push), push
+
+
+def _shims(tmp_path: Path, system: str) -> Path:
+    """A uname that answers `system`, and a cp that, given -c, makes $2 and then fails (12-11 review F1)."""
+    shims = tmp_path / "shims"
+    shims.mkdir()
+    (shims / "uname").write_text(f"#!/bin/bash\necho {system}\n")
+    (shims / "cp").write_text(
+        "#!/bin/bash\n"
+        'if [[ "$1" == *c* ]]; then mkdir -p "${@: -1}"; echo "cp: clone failed" >&2; exit 1; fi\n'
+        'exec /bin/cp "$@"\n'
+    )
+    for f in shims.iterdir():
+        f.chmod(0o755)
+    return shims
+
+
+def _tree(tmp_path: Path) -> tuple[Path, Path]:
+    dest, bk = tmp_path / "audio", tmp_path / "bk"
+    (dest / "sub").mkdir(parents=True)
+    (dest / "a.opus").write_bytes(b"old")
+    (dest / "sub" / "b.opus").write_bytes(b"older")
+    return dest, bk
+
+
+def _run_with(shims: Path, body: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["/bin/bash", "-c", f"set -euo pipefail\n{_function()}\n{body}"],
+        capture_output=True,
+        text=True,
+        env={"PATH": f"{shims}:/usr/bin:/bin"},
+    )
+
+
+def test_a_clone_that_fails_partway_on_macos_fails_loudly_and_never_nests_a_second_copy(tmp_path):
+    dest, bk = _tree(tmp_path)
+    out = _run_with(_shims(tmp_path, "Darwin"), f'backup_local_dir "{dest}" "{bk}/audio"')
+    assert out.returncode != 0
+    assert "clone failed" in out.stderr
+    assert not (bk / "audio" / "audio").exists()
+
+
+def test_off_macos_the_copy_is_plain_and_single(tmp_path):
+    dest, bk = _tree(tmp_path)
+    out = _run_with(_shims(tmp_path, "Linux"), f'backup_local_dir "{dest}" "{bk}/audio"')
+    assert out.returncode == 0, out.stderr
+    assert (bk / "audio" / "sub" / "b.opus").read_bytes() == b"older"
+    assert not (bk / "audio" / "audio").exists()

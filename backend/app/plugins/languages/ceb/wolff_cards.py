@@ -1247,7 +1247,7 @@ class WolffLexicon:
         # 'do' says what any verb says: nangunáy 'do by oneself' had reached unay's 'do some
         # harm to a member of one's own family' through it alone (tunatale-tofg.17). A row
         # that is only 'do' keeps it.
-        without_do = re.sub(r"\bdo\b", " ", english)
+        without_do = re.sub(r"\bdo\b", " ", english, flags=re.IGNORECASE)
         if without_do.strip():
             english = without_do
         card = _words(english)

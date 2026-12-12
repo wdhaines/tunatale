@@ -347,6 +347,9 @@ _LOOSE_ENGLISH = pytest.mark.xfail(
         # no sense of unay is 'do by oneself'; it reached 'do some harm to a member of one's own
         # family' through 'do' alone (tunatale-tofg.17)
         ("nangunáy", "do by oneself"),
+        # and capitalised, as 85 card translations are (12-11 review F2)
+        ("nangunáy", "Do by oneself"),
+        ("nangunáy", "DO by oneself"),
     ],
 )
 def test_a_withheld_row_with_no_reading_says_nothing(lexicon, word, english):
@@ -366,6 +369,11 @@ def test_a_withheld_row_with_no_reading_says_nothing(lexicon, word, english):
         ),
         ("molábay", "will do the throwing", "mo- will + lábay throw at"),
         ("magbúhat", "do", "mag- will be + búhat do, do work"),
+        (
+            "mag-úna",
+            "Do first",
+            "mag- will be + úna ahead, earlier · do something the first thing, or ahead of someone else",
+        ),
     ],
 )
 def test_do_alongside_a_word_that_agrees_still_reads(lexicon, word, english, line):

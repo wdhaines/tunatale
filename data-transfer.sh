@@ -117,8 +117,10 @@ compose() { ssh_box "cd $REMOTE_DIR && sudo docker compose $*"; }
 backup_local_dir() {
   [ -d "$1" ] || return 0
   mkdir -p "$(dirname "$2")"
-  # -c (APFS clone) is macOS cp only; GNU cp (the tests on CI's Linux) refuses it, so copy plainly there
-  cp -Rpc "$1" "$2" 2>/dev/null || cp -Rp "$1" "$2"
+  # -c (APFS clone) is macOS cp only; GNU cp (the tests on CI's Linux) refuses it, so copy plainly there.
+  # Chosen once, never retried: a clone that fails partway has already made $2, and a second cp
+  # would nest a plain copy inside it (12-11 review F1). A failed clone stops the run, loudly.
+  if [ "$(uname)" = Darwin ]; then cp -Rpc "$1" "$2"; else cp -Rp "$1" "$2"; fi
 }
 RSYNC_REMOTE=(rsync -a --rsync-path="sudo rsync" -e "ssh -i $SSH_KEY -o BatchMode=yes")
 

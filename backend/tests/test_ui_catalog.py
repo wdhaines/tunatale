@@ -150,12 +150,22 @@ def source_errors(code: str, catalog: dict) -> list[str]:
     return errors
 
 
+# C6g's one open class: usab 1b is 'na —', so 1b1 'again' is na usab, yet 25 keys cite it on a bare
+# Usab (the Again button) or on a verb form (nausab, pag-usab). Which sense each should cite is a
+# grounding question of its own (tunatale-3yg4 comment, 12-11). Pinned below: fixing it turns red.
+C6G_OPEN = {("usab", "1b1")}
+
+
 def wolff_errors(catalog: dict, lexicon) -> list[str]:
     """C6: a Cebuano citation resolves in the shipped lexicon.
 
     The entry id exists, a form with `label` exists in it, and SOME sense of that
     form has `n == sense` AND a gloss containing `gloss`. Sense numbers repeat
     within a form (usab has two sense "1"), so the pair is matched, never n alone.
+
+    C6g: a sense under a parent whose label is only governing words (pa 1b 'dílì, walà —') needs
+    one of those words in the text. Eight citations of pa 1b2 'before' sat on 'Uban pa' and
+    '{count} pa' until the 12-11 review (tunatale-3yg4).
     """
     by_id: dict[str, list[dict]] = {}
     for rec in lexicon.entries:
@@ -179,6 +189,18 @@ def wolff_errors(catalog: dict, lexicon) -> list[str]:
                 errors.append(
                     f"C6 {key}: no sense n={word['sense']!r} glossing {word['gloss']!r} in {word['entry']}/{word['label']}"
                 )
+                continue
+            text, sense = set(re.findall(r"\w+", fold(" ".join(_texts(entry))))), word["sense"] or ""
+            if (word["entry"], sense) in C6G_OPEN:
+                continue
+            for f in forms:
+                for parent in f["senses"]:
+                    n, gloss = parent["n"] or "", parent["gloss"] or ""
+                    governing = re.fullmatch(r"([^—]+) —", gloss)
+                    if not (n and sense != n and sense.startswith(n) and governing):
+                        continue
+                    if not text & {fold(w) for w in governing.group(1).split(", ")}:
+                        errors.append(f"C6g {key}: {word['entry']} {sense} needs {governing.group(1)!r} in the text")
     return errors
 
 
@@ -818,6 +840,27 @@ class TestCitationChecksDiscriminate:
         cat = self._ceb()
         cat["messages"]["grade.again"]["words"][0]["gloss"] = "play a game"
         assert wolff_errors(cat, lexicon) == ["C6 grade.again: no sense n='1b1' glossing 'play a game' in usab/usab"]
+
+    def test_c6g_refuses_a_sense_whose_governing_word_is_not_in_the_text(self, lexicon):
+        cat = self._ceb()
+        word = next(w for w in cat["messages"]["soundsWrong.label.other"]["words"] if w["form"] == "pa")
+        word.update(sense="1b2", gloss="before")
+        assert wolff_errors(cat, lexicon) == ["C6g soundsWrong.label.other: pa_1 1b2 needs 'dílì, walà' in the text"]
+
+    def test_c6g_passes_a_governed_sense_with_its_word_in_the_text(self, lexicon):
+        cat = self._ceb()
+        word = next(w for w in cat["messages"]["drillForms.progressHeading"]["words"] if w["form"] == "pa")
+        assert (word["sense"], fold("Sa dili pa")) == ("1b2", "sa dili pa")
+        assert [e for e in wolff_errors(cat, lexicon) if "progressHeading" in e] == []
+
+    def test_c6g_open_class_is_still_open(self, lexicon):
+        cat = self._ceb()
+        C6G_OPEN.clear()
+        try:
+            found = {e.split(": ")[1].split(" needs")[0] for e in wolff_errors(cat, lexicon)}
+        finally:
+            C6G_OPEN.add(("usab", "1b1"))
+        assert found == {"usab 1b1"}
 
     def test_c6_refuses_an_unknown_entry_and_form(self, lexicon):
         cat = self._ceb()
