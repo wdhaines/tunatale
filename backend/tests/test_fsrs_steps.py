@@ -22,7 +22,6 @@ def _make_item(state: SRSState = SRSState.NEW, left: int = None, due_at: datetim
     return SRSItem(syntactic_unit=unit, directions={Direction.RECOGNITION: rec_dir}, guid="test-guid-123")
 
 
-@pytest.mark.usefixtures("local_noon")  # a sub-day step crosses 04:00 from ~03:15 local
 class TestLearningStepSemantics:
     """Tests for scheduler with learning steps."""
 
