@@ -521,10 +521,9 @@ def lemmatize_surfaces_in_context(
     When *db* and *model_version* are provided the sentence analysis is routed through
     the persistent ``lemma_analysis_cache`` table so the result survives restarts.
     """
-    # note: this dict collapses on lowercase key. If the sentence contains multiple
-    # surface forms that lowercase to the same key, the last analysis wins. This is
-    # usually correct (same surface → same lemma) but can lose distinct lemmas when
-    # genuinely different words share a lowercase form.
+    # Each surface takes the analysis token at ITS position (``align_analyses``), so
+    # one spelling read two ways in a line ('Nay, wala nay bugas.') keeps both
+    # readings (tunatale-xe2y).
     return [
         lemma
         for lemma, _marker in analyze_surfaces_in_context(
@@ -548,12 +547,35 @@ def analyze_surfaces_in_context(
     sentence's analysis lacks (its single-word fallback names none).
     """
     analysis = analyze_sentence_cached(db, lemmatizer, sentence, language_code, model_version)
-    context = {ta.surface.lower(): (ta.lemma.lower(), ta.marker) for ta in analysis}
-    result: list[tuple[str, str]] = []
+    return [
+        (ta.lemma.lower(), ta.marker) if ta is not None else (lemmatizer.lemmatize(surface, language_code).lower(), "")
+        for surface, ta in zip(surfaces, align_analyses(surfaces, analysis), strict=True)
+    ]
+
+
+def align_analyses(surfaces: list[str], analysis: list[TokenAnalysis]) -> list[TokenAnalysis | None]:
+    """Each surface's own token in *analysis*, by position (tunatale-xe2y).
+
+    A table reads a spelling by its context, so one line can read it two ways
+    (Cebuano ``Nay`` mother and ``nay`` the particle, or ``ni`` this and ``ni`` the
+    marker). Keying the analysis by the lowercased surface gave every occurrence
+    the LAST reading; this walks both lists in order instead, pairing each surface
+    with the next analysis token of the same (lowercased) spelling. The analysis
+    may carry tokens the surfaces lack (punctuation), which are skipped.
+
+    A surface the walk cannot place (the tokenizations disagree) takes its
+    spelling's last reading, as the old lookup did; ``None`` when no token has
+    that spelling at all.
+    """
+    by_spelling = {ta.surface.lower(): ta for ta in analysis}
+    aligned: list[TokenAnalysis | None] = []
+    start = 0
     for surface in surfaces:
         key = surface.lower()
-        if key in context:
-            result.append(context[key])
+        index = next((k for k in range(start, len(analysis)) if analysis[k].surface.lower() == key), None)
+        if index is None:
+            aligned.append(by_spelling.get(key))
         else:
-            result.append((lemmatizer.lemmatize(surface, language_code).lower(), ""))
-    return result
+            aligned.append(analysis[index])
+            start = index + 1
+    return aligned
