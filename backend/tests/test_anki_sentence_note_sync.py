@@ -685,7 +685,10 @@ class TestACardStaysWithItsBlank:
 
     async def test_a_card_deleted_in_anki_is_put_back_at_its_number(self, no_tts):
         """One card gone, its note alive: the row is not unlinked, so no mint reaches it, and
-        nothing was flagged, so no push did. It sat cardless, still served by TT."""
+        nothing was flagged, so no push did. It sat cardless, still served by TT.
+
+        Missing WITHOUT a grave (a wipe). With a type-0 grave the learner deleted it, and the
+        row goes instead (Layer 111, ``test_anki_sentence_card_delete.py``)."""
         from dataclasses import replace
 
         db = SRSDatabase(":memory:")
@@ -696,7 +699,6 @@ class TestACardStaysWithItsBlank:
         await _mint(db, anki_conn)
         ba_card, others = _card_of(db, ba), (_card_of(db, naa), _card_of(db, whole))
         note_id = db.get_collocation_by_guid(ba).anki_note_id
-        anki_conn.execute("INSERT INTO graves (oid, type, usn) VALUES (?, 0, -1)", (ba_card,))
         anki_conn.execute("DELETE FROM cards WHERE id = ?", (ba_card,))
         anki_conn.commit()
 

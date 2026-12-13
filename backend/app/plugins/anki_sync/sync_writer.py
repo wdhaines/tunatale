@@ -674,6 +674,23 @@ class OfflineWriter:
         where = " AND type IN (0, 1, 2, 3)" if reviews_only else ""
         return {r[0] for r in self._conn.execute(f"SELECT id FROM revlog WHERE cid = ?{where}", (card_id,))}
 
+    def restore_card_counts(self, card_id: int, *, reps: int, lapses: int) -> None:
+        """Raise a card's ``reps``/``lapses`` to TT's, writing no revlog row (Layer 111).
+
+        For a card put back under its old id: its revlog survived the delete, so
+        there is no review to send, only the counts the re-insert left at 0. Never
+        lowers a count, and touches the row (usn -1, mod now) only when one moves.
+        """
+        ts = int(_time.time())
+        cur = self._conn.execute(
+            "UPDATE cards SET reps = MAX(reps, ?), lapses = MAX(lapses, ?), mod = ?, usn = -1"
+            " WHERE id = ? AND (reps < ? OR lapses < ?)",
+            (reps, lapses, ts, card_id, reps, lapses),
+        )
+        if cur.rowcount:
+            self._bump_col(ts)
+            self._conn.commit()
+
     def write_revlog(
         self,
         *,

@@ -127,6 +127,21 @@ class OfflineReader:
             return set()
         return {int(r[0]) for r in rows}
 
+    def get_grave_card_ids(self) -> set[int]:
+        """Return the card ids in Anki's ``graves`` table (``type=0``).
+
+        `detect_and_reset_orphans` honours a card grave only for a sentence row
+        whose card is also missing (Layer 111): the learner edited its cloze out
+        and ran Empty Cards. Card ids are ``note_id + ord`` and graves are never
+        pruned, so a grave alone does not mean the card is gone. Returns an empty
+        set when the table is absent (minimal/synthetic collections).
+        """
+        try:
+            rows = self._conn.execute("SELECT oid FROM graves WHERE type = 0").fetchall()
+        except sqlite3.OperationalError:
+            return set()
+        return {int(r[0]) for r in rows}
+
     def get_note_records(self) -> list[NoteRecord]:
         # The whole tree: a language's cards may live only in subdecks
         # (tunatale-w4m7.8). A deck with no subdecks reads exactly as before.

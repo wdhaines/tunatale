@@ -154,4 +154,5 @@ def test_public_method_count_pinned() -> None:
     # +record_study (a study counts once per lesson per learner day — u3th)
     # +studied_today (the Grade page says whether today's study is already counted — zkgh)
     # +day_level_directions (a (re)learning row is day-level by its latest answer — pvqn, Layer 109)
-    assert count == 175
+    # +delete_sentence_rows_for_card_graves (a sentence card deleted in Anki is honoured — x6xn, Layer 111)
+    assert count == 176

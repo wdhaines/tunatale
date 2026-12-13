@@ -325,6 +325,41 @@ class DbSyncMixin:
             self._commit(conn)
             return [r["guid"] for r in rows]
 
+    def delete_sentence_rows_for_card_graves(self, *, deleted_card_ids: set[int]) -> list[tuple[str, int, int]]:
+        """Hard-delete sentence rows whose card the learner deleted in Anki (Layer 111).
+
+        *deleted_card_ids* are cards both missing from Anki and carrying a type-0
+        grave; the caller builds that set. Only sentence rows (``sibling_group``
+        set) are deleted, and the line is NOT flagged for a rewrite: the learner's
+        Text already lacks the cloze, and the line's other rows keep their cards.
+        Returns (sibling_group, card id, collocation id) for each deleted row.
+        """
+        if not deleted_card_ids:
+            return []
+        placeholders = ",".join("?" * len(deleted_card_ids))
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT DISTINCT c.id, c.text, c.sibling_group, d.anki_card_id
+                FROM collocations c JOIN collocation_directions d ON d.collocation_id = c.id
+                WHERE c.sibling_group IS NOT NULL AND d.anki_card_id IN ({placeholders})
+                ORDER BY c.id
+                """,
+                list(deleted_card_ids),
+            ).fetchall()
+            if not rows:
+                return []
+            delete_collocation_rows(conn, [r["id"] for r in rows])
+            # A line's rows can share one text, so a violation goes only with the last row carrying it.
+            texts = [r["text"] for r in rows]
+            conn.execute(
+                f"DELETE FROM violations WHERE collocation_text IN ({','.join('?' * len(texts))})"
+                " AND collocation_text NOT IN (SELECT text FROM collocations)",
+                texts,
+            )
+            self._commit(conn)
+            return [(r["sibling_group"], r["anki_card_id"], r["id"]) for r in rows]
+
     def reset_orphaned_anki_ids(
         self,
         *,
