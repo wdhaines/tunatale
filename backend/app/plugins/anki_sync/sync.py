@@ -263,7 +263,10 @@ def _write_sync_soak_log(
         # tunatale-resh. This is also the only caller of `list_sync_conflicts`,
         # which vulture nominated as dead because nothing read the table it
         # guards; deleting the reader would have cemented the silence.
-        f"pull_dirs={pull.directions_updated} conflicts={len(pull.conflicts)} "
+        # `pull_placeholder_dues`: new cards whose placeholder due_at alone moved,
+        # not written (Layer 110). Thousands on the day's first sync is normal.
+        f"pull_dirs={pull.directions_updated} pull_placeholder_dues={pull.placeholder_dues} "
+        f"conflicts={len(pull.conflicts)} "
         f"conflicts_total={conflicts_total} "
         f"recompute_divergences={len(pull.recompute_divergences)} "
         f"push_notes={push.notes_pushed} push_dirs={push.directions_pushed}"

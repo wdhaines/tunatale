@@ -941,7 +941,10 @@ class TestSyncSoakLog:
         assert "SYNC_SOAK pull_notes=2" in text
         # `conflicts_total=?` and not `=0`: this caller passes db=None, and a 0
         # would assert "this has never happened" on no evidence (bd tunatale-resh).
-        assert "pull_notes=2 pull_dirs=5 conflicts=0 conflicts_total=? recompute_divergences=1" in text
+        assert (
+            "pull_notes=2 pull_dirs=5 pull_placeholder_dues=0 conflicts=0 conflicts_total=? recompute_divergences=1"
+            in text
+        )
         assert "push_notes=1 push_dirs=3" in text
         assert "RECOMPUTE_DIVERGENCE cid=785 dir=production" in text
         assert "replay_s=11.9706 anki_s=2.5138 replay_d=7.3830 anki_d=7.3830" in text
@@ -1078,7 +1081,10 @@ class TestSyncSoakLog:
         # `=0` here, `=?` in the test above: THIS caller threads a real db, that
         # one passes None. The two spellings are the point — a measured zero and
         # "not asked" must not read the same (bd tunatale-resh).
-        assert "SYNC_SOAK pull_notes=0 pull_dirs=1 conflicts=0 conflicts_total=0 recompute_divergences=1" in text
+        assert (
+            "SYNC_SOAK pull_notes=0 pull_dirs=1 pull_placeholder_dues=0 conflicts=0 conflicts_total=0 "
+            "recompute_divergences=1" in text
+        )
         assert "RECOMPUTE_DIVERGENCE cid=1 dir=recognition" in text
         assert "anki_s=21.5000" in text
         # And TT's row now carries Anki's state — the pull actually wrote.

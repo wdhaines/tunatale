@@ -67,7 +67,7 @@ from app.srs.anki_mirror.rollover import anki_day_bounds_utc_dt, anki_today
 from app.srs.contrast_card import cloze_note_text
 from app.srs.database import SRSDatabase
 from app.srs.db_sync import pushed_view
-from app.srs.direction_fields import SYNC_COMPARABLE_MODEL_FIELDS
+from app.srs.direction_fields import SyncDiff, sync_diff
 from app.srs.drill_card import DrillCard, drill_card, is_drill_key
 from app.srs.fsrs import (
     MANUAL_REVIEW_KIND,
@@ -136,9 +136,10 @@ def _direction_differs(local: DirectionState, candidate: DirectionState) -> bool
     per-field reasons there). Excluded fields (e.g. last_synced_at,
     last_rating) don't trigger a write on their own, so benign bookkeeping
     updates stay no-ops. Never hand-enumerate fields here again — Layers
-    17/35/37 were each a field missing from this list.
+    17/35/37 were each a field missing from this list. A new card's placeholder
+    ``due_at`` moving alone is not a change either (Layer 110, ``sync_diff``).
     """
-    return any(getattr(local, name) != getattr(candidate, name) for name in SYNC_COMPARABLE_MODEL_FIELDS)
+    return sync_diff(local, candidate) is SyncDiff.CHANGED
 
 
 def _resolve_prior_state(
@@ -1193,7 +1194,13 @@ class AnkiSync:
                             anki_difficulty=card_rec.difficulty,
                         )
 
-                differs = _direction_differs(local_dir, new_dir_state)
+                # Layer 110: a new card whose placeholder due_at alone moved (every new
+                # card, on the day's first sync) is not written; it is counted on its own
+                # soak field so pull_dirs means real changes.
+                diff = sync_diff(local_dir, new_dir_state)
+                differs = diff is SyncDiff.CHANGED
+                if diff is SyncDiff.PLACEHOLDER_ONLY:
+                    report.placeholder_dues += 1
                 # Forensic trace for any direction whose Anki state OR TT state
                 # touches BURIED. Lets future investigators reconstruct exactly
                 # which queue value Anki returned (sched vs user vs released),

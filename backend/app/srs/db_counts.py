@@ -279,6 +279,16 @@ class DbCountsMixin:
         back in the home queue it had before (PR #567 review F3, measured on
         the binary). With no previous row, ``last_interval >= 1`` decides. The Anki-side twin, which writes the deck's ``review_today``, is
         ``OfflineWriter.count_reviews_today_for_deck``; keep the two in step.
+        Three filtered-deck gaps are dormant, since the live collection had no
+        filtered deck on 2026-12-13 (tunatale-kjv0): Grade Now on a suspended or
+        buried card (Anki charges nothing; both twins count 1); a type-3 answer in a
+        filtered deck nested under the home deck (Anki charges home; both twins one
+        short); any answer in a top-level rescheduling filtered deck (Anki charges
+        the filtered deck; both twins one over). A type-3 row with a real factor on
+        a home-deck card is TT's own review-ahead grade
+        (``api/srs.py::_review_ahead_kind``), deliberately uncharged: Anki never
+        logs type 3 from a normal deck, because ``current.rs::current_card_state``
+        clamps a review card's due to today there.
         ``tt_revlog`` holds both TT-native grades (written at grade time) and
         Anki-pulled grades (ingested in ``sync_pull``), so this needs no
         ``last_rating`` and no ``introduced_at`` exclusion — a new-card intro is

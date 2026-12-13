@@ -128,6 +128,10 @@ class RecomputeDivergence:
 class PullReport:
     notes_updated: int = 0
     directions_updated: int = 0
+    #: Directions NOT written because only a new card's placeholder ``due_at``
+    #: moved (Layer 110): every new card on the day's first sync. Counted apart so
+    #: ``directions_updated`` (soak ``pull_dirs``) means real Anki-side changes.
+    placeholder_dues: int = 0
     conflicts: list[SyncConflict] = field(default_factory=list)
     recompute_divergences: list[RecomputeDivergence] = field(default_factory=list)
     skipped_unknown_guid: int = 0

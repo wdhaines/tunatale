@@ -125,4 +125,33 @@ describe("cards due date is the study day", () => {
     await findByText("Bog");
     expect(await findByText(/Sep\s*26,?\s*2026/)).toBeTruthy();
   });
+
+  it("a new card shows no due date; a review card beside it keeps its date (Layer 110)", async () => {
+    // A new card's due_at is a placeholder the sync no longer refreshes daily, so a
+    // date there would read as overdue weeks later. Anki's browser shows a position.
+    mockList.mockResolvedValue({
+      items: [
+        makeSRSItemDetail({
+          id: 1,
+          text: "Bog",
+          state: "new",
+          due_at: "2026-12-13T04:00:00+00:00",
+        }),
+        makeSRSItemDetail({
+          id: 2,
+          text: "Hus",
+          state: "review",
+          due_at: "2026-09-26T04:00:00+00:00",
+        }),
+      ],
+      total: 2,
+    });
+    const { findByText, queryByText, container } = render(CardsPage);
+    await findByText("Bog");
+    expect(await findByText(/Sep\s*26,?\s*2026/)).toBeTruthy();
+    expect(queryByText(/Dec\s*13,?\s*2026/)).toBeNull();
+    const newRow = container.querySelector('[data-item-id="1"] .col-due');
+    expect(newRow).not.toBeNull();
+    expect(newRow!.textContent).toBe("");
+  });
 });

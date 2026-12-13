@@ -242,7 +242,9 @@
 	// A day-level (re)learning step's due_at names a day, as a review's does: read by its
 	// UTC date, not as an instant (PR #570 review F3).
 	function formatDue(iso: string | null | undefined, state: string, dayLevel = false): string {
-		if (!iso) return '';
+		// A new card has no due date, only a queue position (Anki's browser shows "New #n");
+		// its stored due_at is a placeholder the sync stops refreshing (Layer 110).
+		if (!iso || state === 'new') return '';
 		const d = new Date(iso);
 		if (isNaN(d.getTime())) return iso;
 		const day = dueStudyDay(d, !dayLevel && (state === 'learning' || state === 'relearning'));

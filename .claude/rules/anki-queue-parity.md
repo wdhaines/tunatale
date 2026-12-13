@@ -222,7 +222,10 @@ frequent.
    derive from the field registry `app/srs/direction_fields.py`: register a new
    column there with an explicit `sync_comparable` decision and never hand-edit
    either list (`tests/test_direction_fields.py` pins registry ↔ schema ↔ model ↔
-   diff).
+   diff). One exception: a new card's placeholder `due_at` moving alone (both sides
+   unscheduled-new) is not a difference: not written, counted as
+   `pull_placeholder_dues` (Layer 110; `new_card_placeholder` and `sync_diff` in
+   `direction_fields.py`).
 
 7. **`prior_state='new'` is sticky.** Set on introduction by `_resolve_prior_state`
    (sync) or `_grade_prior_state` (TT). It persists across same-state-class grades

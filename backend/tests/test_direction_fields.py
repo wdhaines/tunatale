@@ -23,8 +23,12 @@ from app.srs.database import SRSDatabase
 from app.srs.db_base import _DIR_COLUMNS
 from app.srs.direction_fields import (
     DIRECTION_FIELDS,
+    NEW_CARD_PLACEHOLDER_MODEL_FIELDS,
     NON_STATE_COLUMNS,
     SYNC_COMPARABLE_MODEL_FIELDS,
+    SyncDiff,
+    is_unscheduled_new,
+    sync_diff,
 )
 
 _BASE_DUE_AT = datetime(2026, 1, 1, 4, 0, tzinfo=UTC)
@@ -102,12 +106,87 @@ def test_direction_differs_per_field_matches_registry() -> None:
     X as `sync_comparable`. A field missing from the diff (Layers 17/35/37)
     or a stray field that shouldn't be there both fail this test."""
     base = DirectionState(direction=Direction.RECOGNITION, due_at=_BASE_DUE_AT)
+    # A scheduled base too: on a NEW base a placeholder field alone is not a
+    # change (Layer 110), so the NEW loop alone would never see it compared.
+    scheduled = DirectionState(
+        direction=Direction.RECOGNITION, due_at=_BASE_DUE_AT, state=SRSState.LEARNING, reps=1, left=1002
+    )
 
-    assert _direction_differs(base, dataclasses.replace(base)) is False
+    for b in (base, scheduled):
+        assert _direction_differs(b, dataclasses.replace(b)) is False
 
     for f in DIRECTION_FIELDS:
         mutated = dataclasses.replace(base, **{f.model_field: _ALTERNATES[f.model_field]})
-        assert _direction_differs(base, mutated) == f.sync_comparable, (
+        expected = f.sync_comparable and not f.new_card_placeholder
+        assert _direction_differs(base, mutated) == expected, (
             f"field {f.model_field!r} (column {f.column!r}): expected "
-            f"_direction_differs to return {f.sync_comparable} — {f.reason}"
+            f"_direction_differs to return {expected} on a NEW base — {f.reason}"
         )
+        mutated = dataclasses.replace(scheduled, **{f.model_field: _ALTERNATES[f.model_field]})
+        assert _direction_differs(scheduled, mutated) == f.sync_comparable, (
+            f"field {f.model_field!r} (column {f.column!r}): expected "
+            f"_direction_differs to return {f.sync_comparable} on a scheduled base — {f.reason}"
+        )
+
+
+# ── Layer 110: a new card's placeholder due_at (tunatale-n3ti) ───────────────
+
+
+def test_only_due_at_is_a_new_card_placeholder() -> None:
+    """The reader writes a placeholder only for ``due_at`` (``compute_due_at``'s
+    queue-0 branch); every other field of a new card is real. Pinned so a second
+    placeholder field is a deliberate registry decision, not a drive-by."""
+    assert NEW_CARD_PLACEHOLDER_MODEL_FIELDS == ("due_at",)
+    assert tuple(f.model_field for f in DIRECTION_FIELDS if f.new_card_placeholder) == NEW_CARD_PLACEHOLDER_MODEL_FIELDS
+    # A placeholder flag on a field the diff never compares would mean nothing.
+    assert all(f.sync_comparable for f in DIRECTION_FIELDS if f.new_card_placeholder)
+
+
+_SEEDED_LR = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
+
+
+def test_is_unscheduled_new_truth_table() -> None:
+    """NEW always; buried or suspended only with no schedule underneath, the rule
+    ``unbury_if_needed`` and ``set_suspended`` use to send a row back to NEW."""
+    d = Direction.RECOGNITION
+    cases = [
+        (DirectionState(direction=d, due_at=_BASE_DUE_AT, state=SRSState.NEW), True),
+        (
+            DirectionState(direction=d, due_at=_BASE_DUE_AT, state=SRSState.NEW, reps=2),
+            True,
+        ),  # Anki Forget keeping its count
+        (DirectionState(direction=d, due_at=_BASE_DUE_AT, state=SRSState.BURIED, bury_kind="sched"), True),
+        (DirectionState(direction=d, due_at=_BASE_DUE_AT, state=SRSState.SUSPENDED), True),
+        (DirectionState(direction=d, due_at=_BASE_DUE_AT, state=SRSState.BURIED, bury_kind="sched", reps=3), False),
+        (
+            DirectionState(direction=d, due_at=_BASE_DUE_AT, state=SRSState.SUSPENDED, last_review=_SEEDED_LR),
+            False,
+        ),  # seeded starter
+        (DirectionState(direction=d, due_at=_BASE_DUE_AT, state=SRSState.LEARNING, reps=1), False),
+        (DirectionState(direction=d, due_at=_BASE_DUE_AT, state=SRSState.REVIEW, reps=3), False),
+        (DirectionState(direction=d, due_at=_BASE_DUE_AT, state=SRSState.KNOWN), False),
+    ]
+    for ds, expected in cases:
+        assert is_unscheduled_new(ds) is expected, ds
+
+
+def test_sync_diff_classifies_a_placeholder_only_difference() -> None:
+    d = Direction.RECOGNITION
+    new = DirectionState(direction=d, due_at=_BASE_DUE_AT, anki_due=10)
+    next_day = _BASE_DUE_AT + timedelta(days=1)
+
+    assert sync_diff(new, dataclasses.replace(new)) is SyncDiff.SAME
+    assert sync_diff(new, dataclasses.replace(new, due_at=next_day)) is SyncDiff.PLACEHOLDER_ONLY
+    buried = dataclasses.replace(new, state=SRSState.BURIED, bury_kind="sched")
+    assert sync_diff(buried, dataclasses.replace(buried, due_at=next_day)) is SyncDiff.PLACEHOLDER_ONLY
+    # The placeholder moves along with a real change: the real change wins.
+    assert sync_diff(new, dataclasses.replace(new, due_at=next_day, anki_due=11)) is SyncDiff.CHANGED
+    # One side scheduled: the due is a real one.
+    learning = dataclasses.replace(new, due_at=next_day, state=SRSState.LEARNING, reps=1)
+    assert sync_diff(new, learning) is SyncDiff.CHANGED
+    assert sync_diff(learning, new) is SyncDiff.CHANGED
+    # Buried with a schedule underneath: its due_at is Anki's real due.
+    buried_review = dataclasses.replace(buried, reps=4)
+    assert sync_diff(buried_review, dataclasses.replace(buried_review, due_at=next_day)) is SyncDiff.CHANGED
+    # Buried-new released to new: the state moved.
+    assert sync_diff(buried, dataclasses.replace(new, due_at=next_day)) is SyncDiff.CHANGED
