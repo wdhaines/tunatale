@@ -187,11 +187,13 @@ def _make_revlog_cards_db(common_blob: bytes | None = None) -> sqlite3.Connectio
     return conn
 
 
-def _ins_revlog(conn: sqlite3.Connection, rid: int, cid: int, type_: int, last_ivl: int, ivl: int = 1) -> None:
+def _ins_revlog(
+    conn: sqlite3.Connection, rid: int, cid: int, type_: int, last_ivl: int, ivl: int = 1, factor: int = 2000
+) -> None:
     conn.execute(
         "INSERT INTO revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) "
-        "VALUES (?, ?, -1, 3, ?, ?, 2000, 1500, ?)",
-        (rid, cid, ivl, last_ivl, type_),
+        "VALUES (?, ?, -1, 3, ?, ?, ?, 1500, ?)",
+        (rid, cid, ivl, last_ivl, factor, type_),
     )
 
 
@@ -286,6 +288,30 @@ class TestCountReviewsTodayForDeck:
         _ins_revlog(conn, 1200, 11, 0, 0, ivl=-600)
         conn.commit()
         assert OfflineWriter(conn).count_reviews_today_for_deck(1, 1000) == 0
+
+    def test_a_review_row_with_a_zero_last_interval_is_charged(self):
+        """PR #567 review F2 (binary): a type-1 answer after Set Due Date "0" on a new
+        card logs lastIvl 0; Anki answers it from the Review queue and charges it."""
+        conn = _make_revlog_cards_db()
+        conn.execute("INSERT INTO cards VALUES (10, 1)")
+        _ins_revlog(conn, 900, 10, 4, 0, ivl=0)  # Set Due Date "0"
+        _ins_revlog(conn, 1100, 10, 1, 0, ivl=4)
+        conn.commit()
+        assert OfflineWriter(conn).count_reviews_today_for_deck(1, 1000) == 1
+
+    def test_a_preview_row_is_not_the_previous_answer(self):
+        """PR #567 review F3 (binary): a no-reschedule preview (type 3, factor 0) leaves
+        the card in DayLearn; the answer after it is charged. An early review (type 3,
+        real factor) that lapsed into an intraday relearn step is a real predecessor."""
+        conn = _make_revlog_cards_db()
+        conn.execute("INSERT INTO cards VALUES (10, 1), (11, 1)")
+        _ins_revlog(conn, 1100, 10, 0, 0, ivl=1, factor=579)
+        _ins_revlog(conn, 1200, 10, 3, -60, ivl=0, factor=0)  # preview
+        _ins_revlog(conn, 1300, 10, 0, 1, ivl=3, factor=566)
+        _ins_revlog(conn, 1100, 11, 3, 5, ivl=-600, factor=650)  # early-review lapse
+        _ins_revlog(conn, 1300, 11, 2, 1, ivl=3, factor=640)
+        conn.commit()
+        assert OfflineWriter(conn).count_reviews_today_for_deck(1, 1000) == 1
 
     def test_zero_when_no_rows(self):
         conn = _make_revlog_cards_db()

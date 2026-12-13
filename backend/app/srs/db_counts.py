@@ -224,7 +224,8 @@ class DbCountsMixin:
         pre-answer queue, read off the revlog.
 
         Layer 108 (tunatale-01y8): a review row (kind 1) is always answered from
-        the Review queue, so ``last_interval >= 1``. A (re)learning row (kind 0 or
+        the Review queue, so it is always charged, even with ``last_interval`` 0
+        (Set Due Date "0" on a new card under FSRS; PR #567 review F2). A (re)learning row (kind 0 or
         2) was answered from DayLearn exactly when the card's PREVIOUS row (same
         collocation and direction) has a positive ``interval``: Anki queues
         DayLearn when ``maybe_as_days`` turned that answer's step into days, the
@@ -237,7 +238,11 @@ class DbCountsMixin:
         was answered from New (Anki logs ``NewState`` as ``InSecs(0)``) and is
         never charged, whatever came before: a Cards-page reset writes no revlog
         row, so the pre-reset review is still the previous row (PR #567 review F1).
-        With no previous row, ``last_interval >= 1`` decides. The Anki-side twin, which writes the deck's ``review_today``, is
+        A preview answer (type 3, factor 0, Anki's own
+        ``RevlogEntry::is_cramming()``, rslib/src/revlog/mod.rs) is never the
+        previous row: emptying the no-reschedule filtered deck puts the card
+        back in the home queue it had before (PR #567 review F3, measured on
+        the binary). With no previous row, ``last_interval >= 1`` decides. The Anki-side twin, which writes the deck's ``review_today``, is
         ``OfflineWriter.count_reviews_today_for_deck``; keep the two in step.
         ``tt_revlog`` holds both TT-native grades (written at grade time) and
         Anki-pulled grades (ingested in ``sync_pull``), so this needs no
@@ -271,13 +276,14 @@ class DbCountsMixin:
                   AND r.review_kind IN (0, 1, 2)
                   AND r.budget_neutral = 0
                   AND CASE
-                    WHEN r.review_kind = 1 THEN r.last_interval >= 1
+                    WHEN r.review_kind = 1 THEN 1
                     WHEN r.last_interval = 0 THEN 0
                     ELSE COALESCE(
                       (SELECT p.interval > 0 FROM tt_revlog AS p
                        WHERE p.collocation_id = r.collocation_id
                          AND p.direction = r.direction
                          AND p.id < r.id
+                         AND NOT (p.review_kind = 3 AND p.factor = 0)
                        ORDER BY p.id DESC LIMIT 1),
                       r.last_interval >= 1)
                   END

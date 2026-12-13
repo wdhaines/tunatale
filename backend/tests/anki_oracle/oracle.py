@@ -340,6 +340,37 @@ def _op_set_due_date(col: Any, op: dict) -> dict:
     return {"ok": True}
 
 
+def _op_build_filtered_deck(col: Any, op: dict) -> dict:
+    """Build a filtered deck from *search*, Anki's own Create Filtered Deck.
+
+    ``reschedule`` is the dialog's "Reschedule cards based on my answers" box: off,
+    every answer in the deck is a preview (revlog type 3, factor 0) and the card
+    goes back to its home deck unchanged when the deck is emptied.
+    """
+    deck = col.sched.get_or_create_filtered_deck(deck_id=0)
+    deck.name = op.get("name", "Filtered")
+    deck.config.reschedule = bool(op.get("reschedule", True))
+    deck.config.search_terms[0].search = op["search"]
+    deck.config.search_terms[0].limit = 100
+    did = col.sched.add_or_update_filtered_deck(deck).id
+    return {"deck_id": did, "card_count": len(col.find_cards(f"did:{did}"))}
+
+
+def _op_empty_filtered_deck(col: Any, op: dict) -> dict:
+    """Empty a filtered deck, returning its cards to their home decks.
+
+    ``deck_id`` None empties every filtered deck (a test's ops are written before
+    the deck's id exists).
+    """
+    if op.get("deck_id") is not None:
+        ids = [op["deck_id"]]
+    else:
+        ids = [d.id for d in col.decks.all_names_and_ids() if col.decks.is_filtered(d.id)]
+    for did in ids:
+        col.sched.empty_filtered_deck(did)
+    return {"emptied": ids}
+
+
 def _op_forget_cards(col: Any, op: dict) -> dict:
     """Run Anki's Forget on *card_ids* (cards go back to new).
 
@@ -477,6 +508,8 @@ _OPERATIONS: dict[str, Any] = {
     "get_revlog": _op_get_revlog,
     "set_due_date": _op_set_due_date,
     "forget_cards": _op_forget_cards,
+    "build_filtered_deck": _op_build_filtered_deck,
+    "empty_filtered_deck": _op_empty_filtered_deck,
     "get_card_row": _op_get_card_row,
     "get_today": _op_get_today,
     "deck_today": _op_deck_today,

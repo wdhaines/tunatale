@@ -1498,7 +1498,8 @@ class OfflineWriter:
 
         A revlog-only reconstruction reads the pre-answer queue off the card's
         previous answer (Layer 108, tunatale-01y8). A review row (type 1) is always
-        answered from the Review queue: ``lastIvl >= 1``. A (re)learning row (type 0
+        answered from the Review queue and always charged, even with ``lastIvl`` 0
+        (Set Due Date "0" on a new card under FSRS; PR #567 review F2). A (re)learning row (type 0
         or 2) was in DayLearn exactly when the previous row's ``ivl`` is positive:
         ``apply_learning_state`` queues DayLearn when the step went through
         ``maybe_as_days`` as ``InDays``, the same decision that writes the row's
@@ -1510,8 +1511,15 @@ class OfflineWriter:
         (re)learning row with ``lastIvl = 0`` was answered from New and is never
         charged: after TT's Cards-page reset no Forget row reaches Anki, so the
         pre-reset review is still the previous row (PR #567 review F1).
-        ``type IN (0, 1, 2)`` excludes filtered/cram (3) and manual (4), which are
-        never answer-driven counter events. Counts **rows** (per-answer), matching
+        A preview answer (type 3, factor 0, Anki's own
+        ``RevlogEntry::is_cramming()``, rslib/src/revlog/mod.rs) is never the
+        previous row: emptying the no-reschedule filtered deck puts the card
+        back in the home queue it had before (PR #567 review F3, measured on
+        the binary).
+        ``type IN (0, 1, 2)`` excludes manual rows (4), which are no answers, and
+        filtered-deck rows (3), which Anki charges to the filtered deck and its
+        ancestors rather than to the home deck this counts for (a filtered deck
+        nested under it is a known gap, PR #568 review (c)). Counts **rows** (per-answer), matching
         Anki's per-button increment, not distinct cards. TT's own mirror is
         ``db_counts.count_reviews_completed_today``; keep the two in step.
         """
@@ -1522,11 +1530,12 @@ class OfflineWriter:
                 JOIN cards c ON c.id = r.cid AND c.did = ?
                 WHERE r.id >= ? AND r.type IN (0, 1, 2)
                   AND CASE
-                    WHEN r.type = 1 THEN r.lastIvl >= 1
+                    WHEN r.type = 1 THEN 1
                     WHEN r.lastIvl = 0 THEN 0
                     ELSE COALESCE(
                       (SELECT p.ivl > 0 FROM revlog p
                        WHERE p.cid = r.cid AND p.id < r.id
+                         AND NOT (p.type = 3 AND p.factor = 0)
                        ORDER BY p.id DESC LIMIT 1),
                       r.lastIvl >= 1)
                   END
