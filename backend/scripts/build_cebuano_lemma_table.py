@@ -154,7 +154,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
 
-    from app.plugins.languages.ceb.affixes import Lexicon
+    from app.plugins.languages.ceb.affixes import Analysis, Lexicon
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -561,6 +561,42 @@ def apply_closed_class(rows: Rows, entries: Iterable[tuple[str, str, str, bool]]
     return out
 
 
+_POOL_LEXICON: Lexicon | None = None
+
+
+def _set_pool_lexicon(lex: Lexicon) -> None:
+    global _POOL_LEXICON
+    _POOL_LEXICON = lex
+
+
+def _first_analysis(surface: str) -> Analysis | None:
+    from app.plugins.languages.ceb.affixes import analyse
+
+    if _POOL_LEXICON is None:
+        raise RuntimeError("_set_pool_lexicon was not called in this process")
+    return next(iter(analyse(surface, _POOL_LEXICON)), None)
+
+
+def _first_analyses(surfaces: list[str], lex: Lexicon, jobs: int) -> list[Analysis | None]:
+    """Each of *surfaces*' best analysis, in order: rule 6b's whole cost (about 2.2M root and
+    affix generations for the corpus), so it is what *jobs* > 1 spreads over processes.
+
+    The workers get the words sorted, in a few long runs each: the generations are cached
+    per (root, affix) and found by the root's first letter, so neighbouring words share
+    them. Dealt out in corpus order, each worker regenerated most of them and ten took
+    as long as one (tunatale-1l26.17: 98 s alone; 123 s dealt out, 30 s sorted)."""
+    if jobs <= 1:
+        _set_pool_lexicon(lex)
+        return [_first_analysis(surface) for surface in surfaces]
+    from concurrent.futures import ProcessPoolExecutor
+
+    words = sorted(set(surfaces))
+    chunk = max(1, -(-len(words) // (jobs * 4)))
+    with ProcessPoolExecutor(jobs, initializer=_set_pool_lexicon, initargs=(lex,)) as pool:
+        best = dict(zip(words, pool.map(_first_analysis, words, chunksize=chunk), strict=True))
+    return [best[surface] for surface in surfaces]
+
+
 def _wolff_root_affixes() -> frozenset[str]:
     from app.plugins.languages.ceb.affixes import CHART_AFFIXES
 
@@ -600,12 +636,14 @@ def apply_wolff_roots(
     keep: Iterable[str] = (),
     counts: dict[str, int] | None = None,
     capitalised: dict[str, int] | None = None,
+    jobs: int = 1,
 ) -> Rows:
     """Rule 6b: root each of *surfaces* that has no row, or reads as its own VERB or ADJ,
     by Wolff's dictionary (see the module docstring for the gates). *keep* (the
     hand-listed surfaces) are never touched. *counts* and *capitalised* are the corpus's
-    uses of each word, all and capitalised: the substring path's name and contraction gates."""
-    from app.plugins.languages.ceb.affixes import analyse, licensed, wolff_letters
+    uses of each word, all and capitalised: the substring path's name and contraction gates.
+    *jobs* > 1 decodes the words in that many processes; the rows are the same."""
+    from app.plugins.languages.ceb.affixes import licensed, wolff_letters
 
     affixes = _wolff_root_affixes()
     default = {r[0]: r for r in rows if r[3] == 1}
@@ -648,13 +686,17 @@ def apply_wolff_roots(
 
     out: Rows = set(rows)
     keep = set(keep)
-    for surface in surfaces:
+
+    def _candidate(surface: str) -> bool:
         own = default.get(surface)
         if surface in keep or len(surface) < 5 or own and not (own[2] == surface and own[1] in ("VERB", "ADJ")):
-            continue
-        if surface.endswith("ng") and surface[-3] in "aeiou" and surface[:-2] in known:
-            continue  # a word + the linker (nakitang), not a root ending in -ng
-        best = next(iter(analyse(surface, lex)), None)
+            return False
+        # a word + the linker (nakitang), not a root ending in -ng
+        return not (surface.endswith("ng") and surface[-3] in "aeiou" and surface[:-2] in known)
+
+    candidates = [surface for surface in surfaces if _candidate(surface)]
+    for surface, best in zip(candidates, _first_analyses(candidates, lex, jobs), strict=True):
+        own = default.get(surface)
         if best is None or best.affix not in affixes or not licensed(best, lex):
             continue
         # Wolff's i is also the table's e: bílin is belen as well as bilin, and the word's
