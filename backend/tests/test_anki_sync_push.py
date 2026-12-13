@@ -2147,7 +2147,18 @@ class TestSyncPushRevlogTransitions:
         assert last_ivl == 10
 
     def test_schedule_then_push_review_again_emits_relearn_step(self):
-        """End-to-end: schedule(REVIEW, AGAIN) → DB → push writes type=1, ivl=-600."""
+        """End-to-end: schedule(REVIEW, AGAIN) → DB → push writes type=1, ivl=-600.
+
+        Pinned to local noon: the grade reads the wall clock, and within 10 minutes
+        before 04:00 the 10m relearn step reaches the cutoff and is logged in days
+        (ivl 1), as Anki logs it (red in backend-hostile-tz at local 03:58, PR #568).
+        """
+        from tests._helpers.localtz import local_timezone, timezone_with_local_hour
+
+        with local_timezone(timezone_with_local_hour(12)):
+            self._schedule_then_push_review_again()
+
+    def _schedule_then_push_review_again(self):
         from dataclasses import replace as dc_replace
 
         from app.models.srs_item import Rating

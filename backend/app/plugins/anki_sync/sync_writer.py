@@ -1516,8 +1516,10 @@ class OfflineWriter:
         previous row: emptying the no-reschedule filtered deck puts the card
         back in the home queue it had before (PR #567 review F3, measured on
         the binary).
-        ``type IN (0, 1, 2)`` excludes filtered/cram (3) and manual (4), which are
-        never answer-driven counter events. Counts **rows** (per-answer), matching
+        ``type IN (0, 1, 2)`` excludes manual rows (4), which are no answers, and
+        filtered-deck rows (3), which Anki charges to the filtered deck and its
+        ancestors rather than to the home deck this counts for (a filtered deck
+        nested under it is a known gap, PR #568 review (c)). Counts **rows** (per-answer), matching
         Anki's per-button increment, not distinct cards. TT's own mirror is
         ``db_counts.count_reviews_completed_today``; keep the two in step.
         """
