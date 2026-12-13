@@ -104,7 +104,15 @@ _FAILED_PYTEST = re.compile(r"^FAILED (?P<nodeid>\S+?(?:\[.*?\])?)(?: - (?P<erro
 # truncated with no signal, so it is refused rather than reported.
 GITHUB_FILTERED_RESULT_CAP = 1000
 
-_TEST_STEPS = {"E2E tests", "Test", "Unit tests", "Oracle parity gate", "Peer-sync gate"}
+_TEST_STEPS = {
+    "E2E tests",
+    "Test",
+    "Unit tests",
+    "Oracle parity gate",
+    "Oracle parity gate before the rollover",
+    "Peer-sync gate",
+    "Rollover readers, 30 s before 04:00",
+}
 
 
 class GhError(Exception):

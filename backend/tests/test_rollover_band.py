@@ -133,6 +133,8 @@ def test_readers_are_recorded_with_and_without_xdist(pytester: pytest.Pytester):
     )
     workers.assert_outcomes(passed=2)
     assert _readers(pytester) == serial
+    # A recorded reader must also mark its watched function hit, or the run exits red.
+    assert plain.ret == workers.ret == pytest.ExitCode.OK
 
     assert len(serial) == 1
     assert serial[0].endswith("::test_reads_the_rollover")
@@ -178,6 +180,33 @@ def test_a_local_noon_pin_still_wins_under_the_band(pytester: pytest.Pytester):
     result = pytester.runpytest_subprocess("-p", "no:cacheprovider", "--rollover-band")
 
     result.assert_outcomes(passed=1)
+
+
+#: Appended to the inner conftest: the zone the band leaves behind once every test is done.
+_TZ_AT_FINISH = """
+
+def pytest_sessionfinish(session):
+    import os
+
+    with open("tz-after.txt", "w") as out:
+        out.write(repr(os.environ.get("TZ")))
+"""
+
+
+@pytest.mark.parametrize("before", [None, "Etc/GMT-5"])
+def test_the_band_restores_the_zone_it_found(pytester: pytest.Pytester, monkeypatch, before):
+    """Absent stays absent, and a set zone comes back, after each band-placed test."""
+    if before is None:
+        monkeypatch.delenv("TZ", raising=False)
+    else:
+        monkeypatch.setenv("TZ", before)
+    pytester.makeconftest(_CONFTEST.format(backend=str(_BACKEND)) + _TZ_AT_FINISH)
+    pytester.makepyfile(_BAND_PROBE)
+
+    result = pytester.runpytest_subprocess("-p", "no:cacheprovider", "--rollover-band")
+
+    result.assert_outcomes(passed=1)
+    assert (pytester.path / "tz-after.txt").read_text() == repr(before)
 
 
 def test_both_flags_together_are_a_usage_error(pytester: pytest.Pytester):

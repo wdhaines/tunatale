@@ -45,7 +45,7 @@ from pathlib import Path
 
 import pytest
 
-#: ``sys.monitoring`` tool id. Coverage owns 3 on Python 3.12+; 4 is idle here, and the
+#: ``sys.monitoring`` tool id. Coverage owns ``COVERAGE_ID`` (1); 4 is idle here, and the
 #: id is freed at session end so a pytester run can register again in the same process.
 TOOL_ID = 4
 #: How long before the 04:00 rollover each band-placed test starts.

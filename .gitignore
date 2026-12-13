@@ -121,3 +121,5 @@ docs/briefs/
 # reached this public repo that way on 2026-09-05, swept up by `git add -A`.
 *.db.*
 *.db-*
+# The rollover-band recorder output (tests/_helpers/rollover_band.py; CI writes it in backend/)
+backend/rollover-readers.txt

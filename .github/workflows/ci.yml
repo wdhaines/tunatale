@@ -407,6 +407,7 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: frontend
@@ -450,6 +451,7 @@ jobs:
       # child of the final step's shell; `set +e` keeps a failing check from
       # aborting the subshell before it can record the code.
       - name: Start the Cebuano lemma roots check
+        id: ceb_start
         working-directory: backend
         run: |
           ( set +e
@@ -484,12 +486,21 @@ jobs:
       # failing lemma check, and a slow one must not short-circuit it. The process
       # was started by an earlier step, so it is not this shell's child and `wait`
       # cannot reach it: poll for its exit-code file. The 10-minute cap is
-      # generous against the check's measured ~122 s in CI and stops a lost
+      # generous against the check's measured ~122 s alone (~160-210 s beside
+      # vitest) and stops a lost
       # process from burning the job's 20-minute timeout with no explanation.
+      # When a setup step failed, the Start step never ran: say so at once rather
+      # than poll for 10 minutes and blame the check.
       - name: Cebuano lemma roots check
         if: ${{ !cancelled() }}
         working-directory: backend
+        env:
+          START_OUTCOME: ${{ steps.ceb_start.outcome }}
         run: |
+          if [ "$START_OUTCOME" != "success" ]; then
+            echo "::error::the Cebuano lemma roots check never started (Start step: ${START_OUTCOME:-skipped}); see the setup steps above"
+            exit 1
+          fi
           set -uo pipefail
           for _ in $(seq 1 120); do
             if [ -f ceb-lemma-roots.exit ]; then
