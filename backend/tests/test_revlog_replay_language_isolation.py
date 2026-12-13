@@ -109,6 +109,7 @@ def _replay_first_step_minutes(db: SRSDatabase, path) -> float:
     return (state.due_at - graded_at).total_seconds() / 60
 
 
+@pytest.mark.usefixtures("local_noon")  # a 25m first step reaches 04:00 from 03:35 local (round-2 G1)
 class TestReplayUsesTheRequestLanguageSteps:
     def test_norwegian_replay_uses_norwegian_learning_steps(self, two_language_dbs):
         """A Norwegian replay must rebuild on Norwegian steps, not Slovene's.

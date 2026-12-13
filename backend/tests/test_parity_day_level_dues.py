@@ -39,6 +39,9 @@ from tests._helpers.localtz import local_timezone
 from tests.anki_oracle.harness_fixtures import BASIC_NOTETYPE_MID, run_oracle
 from tests.anki_oracle.synthetic_collection import SyntheticCollection
 
+# Every test here spawns Anki: run by anki-gates and ./test.sh (--run-oracle), round-2 G2.
+pytestmark = pytest.mark.oracle
+
 _OFFSETS = list(range(-12, 15))  # every whole-hour UTC offset Etc/GMT names
 
 
