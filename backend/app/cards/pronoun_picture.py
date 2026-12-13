@@ -245,6 +245,18 @@ def shared_card_senses(language_code: str) -> frozenset[tuple[str, str]]:
     )
 
 
+def merged_card(text: str, language_code: str, disambig: str) -> tuple[str, str] | None:
+    """The long word ``(long, long_key)`` whose card holds the short sense ``(text, disambig)``, or ``None``.
+
+    Only a :func:`shared_card_senses` sense has one: ``mo`` keyed ``genitive`` is ``nimo``'s card.
+    """
+    card = (text.strip().casefold(), disambig.strip())
+    for row in _load_data(language_code).get("short_forms", []):
+        if row.get("shares_card") and (str(row["short"]), str(row.get("short_key", ""))) == card:
+            return str(row["long"]), str(row.get("long_key", ""))
+    return None
+
+
 def sense_evidence(text: str, language_code: str, disambig: str = "") -> str:
     """What a lesson gloss is compared with to tell the sense ``(text, disambig)`` from another (tunatale-hum0).
 
@@ -343,6 +355,21 @@ def is_pronoun_word(text: str, language_code: str) -> bool:
 def gloss_matches(concept: str, gloss: str) -> bool:
     """True if the English *gloss* names *concept* in one of its whole words."""
     return bool(_CONCEPT_GLOSSES[concept] & {w.casefold() for w in _WORD.findall(gloss)})
+
+
+def second_sense_for(text: str, language_code: str, gloss: str) -> str | None:
+    """The ``disambig_key`` of *text*'s listed second sense that *gloss* names, or ``None``.
+
+    The reader's "different meaning" action makes a key from the gloss it is
+    given ("our"), and a second sense is only drawn and glossed as one when its
+    key is the table's ("genitive", tunatale-y68q). A nominative gloss confirms
+    no possessive (:func:`gloss_matches`), so "me" on ``ako`` names none.
+    """
+    word = text.strip().casefold()
+    for (candidate, key), (concept, _, _) in load_senses(language_code).items():
+        if candidate == word and gloss_matches(concept, gloss):
+            return key
+    return None
 
 
 def pronoun_picture(text: str, language_code: str, gloss: str, disambig: str = "") -> NumberPicture | None:
