@@ -44,7 +44,7 @@ import pytest
 from app.models.srs_item import Direction, DirectionState, Rating, SRSItem
 from app.models.syntactic_unit import SyntacticUnit
 from app.plugins.anki_sync.sync import _derive_revlog_shape
-from app.srs.anki_mirror.protobuf_wire import anki_today_col_day
+from app.srs.anki_mirror.protobuf_wire import col_day_for_review_due_at, review_due_at_for_col_day
 from app.srs.anki_mirror.rollover import local_next_rollover
 from app.srs.fsrs import DEFAULT_FSRS5_PARAMS, build_revlog_row, schedule
 from tests.anki_oracle.harness_fixtures import run_oracle
@@ -188,7 +188,9 @@ def test_learning_revlog_interval_matches_anki(
         assert fb_last == last_ivl, "_derive_revlog_shape lastIvl"
 
     if anki_card["queue"] == 3:  # interday (re)learning: due is a day number
-        assert anki_today_col_day(coll.col_crt, final.due_at) == anki_card["due"], "schedule() due day"
+        # A day-level due is the representative of its day (Layer 109), read by date.
+        assert col_day_for_review_due_at(coll.col_crt, final.due_at) == anki_card["due"], "schedule() due day"
+        assert final.due_at == review_due_at_for_col_day(coll.col_crt, anki_card["due"]), "day-level representative"
 
 
 @pytest.mark.oracle
@@ -226,4 +228,7 @@ def test_interday_step_near_the_cutoff_matches_anki(synthetic_collection: Synthe
     )
 
     assert anki_card["queue"] == 3
-    assert anki_today_col_day(coll.col_crt, final.due_at) == anki_card["due"]
+    # Layer 109: stored as the day-level representative of Anki's day, the encoding the pull
+    # writes for the same card, so the push sends back queue 3 with this very col-day.
+    assert final.due_at == review_due_at_for_col_day(coll.col_crt, anki_card["due"])
+    assert col_day_for_review_due_at(coll.col_crt, final.due_at) == anki_card["due"]

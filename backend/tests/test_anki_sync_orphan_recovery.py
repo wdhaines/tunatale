@@ -45,7 +45,7 @@ class FakeWriter:
     def set_due_date(self, card_ids, days, ivl=None):
         self.due_dates.append((list(card_ids), days))
 
-    def set_learning_state(self, card_id, left, due, type_):
+    def set_learning_state(self, card_id, left, due, type_, queue=1):
         self.learning_state_calls.append((card_id, left, due, type_))
 
     def write_revlog(

@@ -69,18 +69,29 @@ def _learning_step_fuzz_seconds(anki_card_id: int | None, reps: int, step_second
     return step_seconds + random_range_u32(rng, 0, upper_offset)
 
 
-def _due_at_after_step(now: datetime, prev: DirectionState, delay_min: float) -> datetime:
+def _due_at_after_step(now: datetime, prev: DirectionState, delay_min: float, col_crt: int | None) -> datetime:
     """Schedule a learning-step due_at with Anki-parity fuzz applied to an intraday step.
 
     Anki's ``apply_learning_state`` (answering/learning.rs) runs
     ``maybe_as_days(secs_until_rollover)`` on the unfuzzed step first: a step that
     reaches the next cutoff is due on a day, ``today + (secs - until) // 86400 + 1``,
     with no fuzz at all. Fuzzing it first moved a step landing within the fuzz before
-    04:00 onto the next day (tunatale-ggk1, Layer 107). ``now + step`` falls on that day.
+    04:00 onto the next day (tunatale-ggk1, Layer 107).
+
+    That day is stored as a day-level due (Layer 109): the representative instant
+    of ``review_due_at_for_col_day``, which every day-level reader compares by date
+    (Anki's queue 3). ``now + step`` falls on the right day but is an instant, which
+    the readers served early or late, and which is a day late on a spring-forward
+    eve (PR #566 review F1). With no collection (*col_crt* None) there is no Anki
+    day to name, and the instant stays.
     """
     step_seconds = int(round(delay_min * 60))
-    if step_seconds >= secs_until_rollover(now):
-        return now + timedelta(seconds=step_seconds)
+    until = secs_until_rollover(now)
+    if step_seconds >= until:
+        if col_crt is None:
+            return now + timedelta(seconds=step_seconds)
+        days = (step_seconds - until) // 86400 + 1
+        return review_due_at_for_col_day(col_crt, anki_today_col_day(col_crt, now) + days)
     fuzzed = _learning_step_fuzz_seconds(prev.anki_card_id, prev.reps, step_seconds)
     return now + timedelta(seconds=fuzzed)
 
@@ -1370,7 +1381,7 @@ def _schedule_new(
     # A NEW card stands before its first step: all of them remain (Anki's
     # remaining_steps on a new card), so Again/Hard read step 0 and Good step 1.
     delay_secs = learning_step_delay_secs(steps, total_steps, rating)
-    new_due_at = _due_at_after_step(now, prev, delay_secs / 60)
+    new_due_at = _due_at_after_step(now, prev, delay_secs / 60, col_crt)
 
     new_dir = replace(
         prev,
@@ -1465,7 +1476,7 @@ def _schedule_review_again(
     # Start at step 0 of relearning: total_remaining = full count
     total_steps = len(steps)
     new_left = _pack_left(total_steps)
-    new_due_at = _due_at_after_step(now, prev, steps[0])
+    new_due_at = _due_at_after_step(now, prev, steps[0], col_crt)
 
     new_dir = replace(
         prev,
@@ -1564,7 +1575,9 @@ def _schedule_with_steps(
     if rating == Rating.AGAIN:
         # Reset to step 0 (all steps remaining)
         new_left = _pack_left(total_steps)
-        new_due_at = _due_at_after_step(now, prev, learning_step_delay_secs(steps, total_remaining, rating) / 60)
+        new_due_at = _due_at_after_step(
+            now, prev, learning_step_delay_secs(steps, total_remaining, rating) / 60, col_crt
+        )
 
         new_dir = replace(
             prev,
@@ -1589,7 +1602,9 @@ def _schedule_with_steps(
         # learning_step_delay_secs; Anki unit test
         # `assert_delay_secs!([10.0], 1, Some(600), Some(900), None)`, states/steps.rs).
         new_left = _pack_left(total_remaining)
-        new_due_at = _due_at_after_step(now, prev, learning_step_delay_secs(steps, total_remaining, rating) / 60)
+        new_due_at = _due_at_after_step(
+            now, prev, learning_step_delay_secs(steps, total_remaining, rating) / 60, col_crt
+        )
 
         new_dir = replace(
             prev,
@@ -1633,7 +1648,9 @@ def _schedule_with_steps(
 
         # Decrement total_remaining; advance to next step.
         new_left = _pack_left(total_remaining - 1)
-        new_due_at = _due_at_after_step(now, prev, learning_step_delay_secs(steps, total_remaining, rating) / 60)
+        new_due_at = _due_at_after_step(
+            now, prev, learning_step_delay_secs(steps, total_remaining, rating) / 60, col_crt
+        )
 
         new_dir = replace(
             prev,

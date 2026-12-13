@@ -43,8 +43,12 @@ So the helpers live in two *separate, internally-consistent domains*:
 Do NOT "fix" ``review_due_at_for_col_day`` to round-trip. Making it land on the
 true local rollover would require threading the local UTC offset everywhere and
 would shift every stored ``due_at`` by that offset — a one-time mass sync
-write-back for zero correctness gain (the calendar date is already right). The
-tests below fail loudly if someone tries.
+write-back for zero correctness gain. The tests below fail loudly if someone tries.
+
+Layer 109 (tunatale-pvqn) corrected one claim above: "the calendar date is already
+right" held only where crt's UTC and local dates agree. The anchor is now crt's
+LOCAL date (the date ``anki_today_col_day`` counts from); for this crt that is the
+same date from UTC-12 to UTC+11, so every constant below is unchanged.
 """
 
 from __future__ import annotations

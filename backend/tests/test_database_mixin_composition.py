@@ -153,4 +153,5 @@ def test_public_method_count_pinned() -> None:
     #  push — h0q3.35)
     # +record_study (a study counts once per lesson per learner day — u3th)
     # +studied_today (the Grade page says whether today's study is already counted — zkgh)
-    assert count == 174
+    # +day_level_directions (a (re)learning row is day-level by its latest answer — pvqn, Layer 109)
+    assert count == 175

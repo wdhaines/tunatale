@@ -24,6 +24,7 @@ from app.plugins.anki_sync.sqlite_reader import (
 from app.plugins.languages.no.l2_scoring import score_norwegian_l2 as _NO_SCORER  # noqa: E402
 from app.plugins.languages.sl.l2_scoring import score_slovene_l2 as _SL_SCORER  # noqa: E402
 from app.srs.anki_mirror.rollover import anki_today
+from tests._helpers.localtz import local_timezone
 
 
 class TestComputeDueAt:
@@ -404,19 +405,23 @@ class TestFsrsMemoryStatePresent:
         assert state.last_review == expected
 
     def test_queue_2_card_due_at_uses_col_crt(self):
-        """queue=2 (review): due_at = datetime based on col_crt + due_raw days + 4h UTC."""
+        """queue=2 (review): due_at = col_crt's LOCAL date + due_raw days, at 04:00 UTC (Layer 109).
+
+        Pinned to UTC, where this crt's local date is its UTC date; the zone-dependent
+        cases are ``test_day_level_dues.py::TestAnchorOnCrtLocalDate``."""
         col_crt = 1704067200  # 2024-01-01 00:00:00 UTC
         due_raw = 10
-        state = parse_fsrs_data(
-            card_id=1,
-            direction=Direction.RECOGNITION,
-            data_str=json.dumps({"s": 5.0, "d": 5.0}),
-            queue=2,
-            reps=3,
-            lapses=0,
-            col_crt=col_crt,
-            due_raw=due_raw,
-        )
+        with local_timezone("UTC"):
+            state = parse_fsrs_data(
+                card_id=1,
+                direction=Direction.RECOGNITION,
+                data_str=json.dumps({"s": 5.0, "d": 5.0}),
+                queue=2,
+                reps=3,
+                lapses=0,
+                col_crt=col_crt,
+                due_raw=due_raw,
+            )
         expected = datetime(2024, 1, 11, 4, 0, tzinfo=UTC)
         assert state.due_at == expected
 
@@ -1061,7 +1066,15 @@ class TestExtractInlineImages:
 
 
 class TestLeftAndDueAtFromCards:
-    """Tests that left column and due_at are correctly read from Anki cards table."""
+    """Tests that left column and due_at are correctly read from Anki cards table.
+
+    Pinned to UTC: a day-level due is anchored on crt's LOCAL date (Layer 109), and
+    these fixtures' crt is midnight UTC, the previous date west of UTC."""
+
+    @pytest.fixture(autouse=True)
+    def _utc(self):
+        with local_timezone("UTC"):
+            yield
 
     def _make_db(self, tmp_path, cards_rows):
         """Create a minimal Anki DB with given cards rows.

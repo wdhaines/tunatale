@@ -67,8 +67,8 @@ class FakeWriter:
     def forget_card(self, card_id: int) -> None:
         self.calls.append(("forget_card", card_id))
 
-    def set_learning_state(self, card_id: int, left: int, due_at: int, *, type_: int = 1) -> None:
-        self.calls.append(("set_learning_state", card_id, left, due_at, type_))
+    def set_learning_state(self, card_id: int, left: int, due_at: int, *, type_: int = 1, queue: int = 1) -> None:
+        self.calls.append(("set_learning_state", card_id, left, due_at, type_, queue))
 
     def write_revlog(
         self,
