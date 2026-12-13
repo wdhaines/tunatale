@@ -316,7 +316,8 @@ frequent.
     (`gathering.rs:35-61`, the same `decrement()` that re-mins new), pinned by
     `test_parity_daily_caps.py::test_anki_interday_learning_charges_review_limit`.
     TT charges `count_interday_learning_due(today)` (state learning/relearning,
-    `due_at − last_review ≥ 1` day, due within today's 04:00 window) inside
+    latest answer day-level by `day_level_answer_sql`, due DATE on or before
+    today; Layer 109) inside
     `effective_review_budget`; those cards still show in the *learning* badge and
     serve from the learning queue uncapped. Known residual: when the interday count
     exceeds the budget, Anki gathers only budget-many (its learning count shrinks),
@@ -386,6 +387,12 @@ one-day slip that self-heals, so none announces itself; the failures seen so far
 were an FSRS elapsed off by one, a daily cap silently uncharged, ~8–9% stability
 drift on grades near the boundary, and review cards scheduled a day late in both
 apps.
+
+**A day-level due (queue 2 or 3) is a date, not an instant.** `due_at` holds
+04:00 UTC on crt's LOCAL date + `due` (`review_due_at_for_col_day`, Layer 109), so
+read it by date against today's Anki date, never against `now` or a cutoff. A
+(re)learning row is day-level when its latest answer was
+(`db.day_level_directions`); `due_at` alone cannot tell you.
 
 **When chasing a one-day discrepancy, first check which of the three the call site
 uses.** `scripts/check_anki_day_index.py` fails any `compute_anki_day_index` call in

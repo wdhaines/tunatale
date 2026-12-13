@@ -910,14 +910,30 @@ class TestReviewQueue:
         for i in range(5):
             _add_review_due_collocation(db, f"rev{i}", today)
         due = anki_day_anchor(today) + timedelta(hours=8)
+        from app.models.srs_item import RevlogRow
+
         for i in range(2):
-            seed_direction(
+            row_id = seed_direction(
                 db,
                 text=f"interday{i}",
                 state=SRSState.LEARNING,
                 due_at=due,
                 last_review=due - timedelta(days=1),
                 left=1001,
+            )
+            # The day-level witness (Layer 109): the answer that put it on a 1-day step.
+            db.append_revlog(
+                RevlogRow(
+                    id=int((due - timedelta(days=1)).timestamp() * 1000) + i,
+                    collocation_id=row_id,
+                    direction=Direction.RECOGNITION,
+                    button_chosen=3,
+                    interval=1,
+                    last_interval=0,
+                    factor=0,
+                    taken_millis=1500,
+                    review_kind=0,
+                )
             )
         db.add_collocation(
             SyntacticUnit(text="newbie", translation="nb", word_count=1, difficulty=1, source="test"),
@@ -950,14 +966,30 @@ class TestReviewQueue:
         for i in range(5):
             _add_review_due_collocation(db, f"rev{i}", today)
         due = anki_day_anchor(today) + timedelta(hours=8)
+        from app.models.srs_item import RevlogRow
+
         for i in range(2):
-            seed_direction(
+            row_id = seed_direction(
                 db,
                 text=f"interday{i}",
                 state=SRSState.LEARNING,
                 due_at=due,
                 last_review=due - timedelta(days=1),
                 left=1001,
+            )
+            # The day-level witness (Layer 109): the answer that put it on a 1-day step.
+            db.append_revlog(
+                RevlogRow(
+                    id=int((due - timedelta(days=1)).timestamp() * 1000) + i,
+                    collocation_id=row_id,
+                    direction=Direction.RECOGNITION,
+                    button_chosen=3,
+                    interval=1,
+                    last_interval=0,
+                    factor=0,
+                    taken_millis=1500,
+                    review_kind=0,
+                )
             )
         db.add_collocation(
             SyntacticUnit(text="newbie", translation="nb", word_count=1, difficulty=1, source="test"),
@@ -3383,6 +3415,7 @@ class TestSessionMainQueueFreeze:
             )
 
 
+@pytest.mark.usefixtures("local_noon")  # a sub-day step crosses 04:00 from ~03:15 local
 class TestLearningStepFeedback:
     """Tests for feedback returning learning state with due_at, and queue filtering."""
 

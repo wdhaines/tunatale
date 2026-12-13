@@ -1631,6 +1631,62 @@ class TestSyncPushGuardsAgainstAnkiAhead:
 
         assert any(c[0] == "set_learning_state" for c in writer.calls)
 
+    # ── Layer 109 (tunatale-pvqn): a day-level step is pushed as queue 3 ──────
+
+    def _push_learning(self, *, interval: int, due_at):
+        from app.models.srs_item import RevlogRow
+
+        db = _make_tt_db()
+        guid, _, rec_cid, _ = _add_banka_with_anki_ids(db)
+        answered = due_at - timedelta(hours=10)
+        db.update_direction(
+            guid,
+            Direction.RECOGNITION,
+            DirectionState(
+                direction=Direction.RECOGNITION,
+                state=SRSState.LEARNING,
+                left=1001,
+                due_at=due_at,
+                reps=3,
+                anki_card_id=rec_cid,
+                dirty_fsrs=True,
+                last_rating=3,
+                last_review=answered,
+            ),
+        )
+        db.append_revlog(
+            RevlogRow(
+                id=int(answered.timestamp() * 1000),
+                collocation_id=db.get_collocation_id_by_guid(guid),
+                direction=Direction.RECOGNITION,
+                button_chosen=3,
+                interval=interval,
+                last_interval=-60,
+                factor=0,
+                taken_millis=1500,
+                review_kind=0,
+            )
+        )
+        writer = FakeWriter()
+        writer.current_states[rec_cid] = {"queue": 1, "type": 1, "left": 1002}  # Anki behind
+        AnkiSync(db=db, _reader=FakeReader(), _writer=writer, _anki_col_crt=1388836800).sync_push()
+        return [c for c in writer.calls if c[0] == "set_learning_state"]
+
+    def test_day_level_step_pushes_queue_3_with_its_col_day(self):
+        """A step Anki turned into days is DayLearn: queue 3, ``due`` a col-day, not a timestamp."""
+        from app.srs.anki_mirror.protobuf_wire import review_due_at_for_col_day
+
+        due_at = review_due_at_for_col_day(1388836800, 4700)
+        [call] = self._push_learning(interval=1, due_at=due_at)
+        assert (call[3], call[5]) == (4700, 3)
+
+    def test_intraday_step_still_pushes_queue_1_with_a_timestamp(self):
+        from datetime import datetime as _dt
+
+        due_at = _dt.now(UTC).replace(microsecond=0) + timedelta(minutes=10)
+        [call] = self._push_learning(interval=-600, due_at=due_at)
+        assert (call[3], call[5]) == (int(due_at.timestamp()), 1)
+
     # ── Recency guard (Layer 69): a NEWER TT grade must not defer to Anki ──────
 
     def test_push_relearning_when_tt_graded_after_anki(self):

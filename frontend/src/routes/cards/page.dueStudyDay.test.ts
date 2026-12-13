@@ -62,6 +62,53 @@ describe("cards due date is the study day", () => {
     expect(queryByText(/Sep\s*26,?\s*2026/)).toBeNull();
   });
 
+  it("a day-level learning step shows its UTC due date, not the evening before (PR #570 F3)", async () => {
+    // A 10m step answered 03:55 local on 12-12 crosses 04:00 and is due on day 12-12, stored
+    // as that day's representative 04:00Z. Read as an instant it is 23:00 on 12-11 here.
+    mockList.mockResolvedValue({
+      items: [
+        makeSRSItemDetail({
+          id: 1,
+          text: "Bog",
+          state: "learning",
+          due_at: "2026-12-12T04:00:00+00:00",
+          due_day_level: true,
+        }),
+        makeSRSItemDetail({
+          id: 2,
+          text: "Hus",
+          state: "relearning",
+          due_at: "2026-12-13T04:00:00+00:00",
+          due_day_level: true,
+        }),
+      ],
+      total: 2,
+    });
+    const { findByText, queryByText } = render(CardsPage);
+    await findByText("Bog");
+    expect(await findByText(/Dec\s*12,?\s*2026/)).toBeTruthy();
+    expect(await findByText(/Dec\s*13,?\s*2026/)).toBeTruthy();
+    expect(queryByText(/Dec\s*11,?\s*2026/)).toBeNull();
+  });
+
+  it("the same instant on an intraday step is still read on the local clock (control)", async () => {
+    mockList.mockResolvedValue({
+      items: [
+        makeSRSItemDetail({
+          id: 1,
+          text: "Bog",
+          state: "learning",
+          due_at: "2026-12-12T04:00:00+00:00",
+          due_day_level: false,
+        }),
+      ],
+      total: 1,
+    });
+    const { findByText } = render(CardsPage);
+    await findByText("Bog");
+    expect(await findByText(/Dec\s*11,?\s*2026/)).toBeTruthy();
+  });
+
   it("a review card keeps its UTC due date (04:00Z convention)", async () => {
     mockList.mockResolvedValue({
       items: [

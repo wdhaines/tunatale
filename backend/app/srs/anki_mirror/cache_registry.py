@@ -105,7 +105,9 @@ REGISTRY: Final[dict[str, CacheKeySpec]] = {
         day_scoped=True,
         # 3: siblings keyed on the note (sibling_group), not the row (tunatale-h0q3.55).
         # 4: new cards ranked by the card's own Anki ord, not its direction (tunatale-h0q3.60).
-        logic_version=4,
+        # 5: the review cap charges day-level learning by its date and the shared
+        #    witness (Layer 109, tunatale-pvqn; PR #570 review F7).
+        logic_version=5,
     ),
     # ANKI_CONFIG keys (18 total)
     "daily_new_cap": CacheKeySpec(

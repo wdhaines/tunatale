@@ -37,6 +37,22 @@ _FNV_OFFSET_BASIS_64 = 0xCBF29CE484222325
 _FNV_PRIME_64 = 0x100000001B3
 
 
+def _learning_ripe(ds: DirectionState, cutoff: datetime.datetime, today: datetime.date, *, day_level: bool) -> bool:
+    """Whether a (re)learning direction is in today's learning queue at *cutoff*.
+
+    An intraday step (Anki queue 1) ripens at its instant against the frozen
+    cutoff. A day-level one (queue 3, ``db.day_level_directions``) is gathered by
+    DATE, ``due <= today``, the whole Anki day from 04:00 local (Layer 109): its
+    ``due_at`` is a representative 04:00 UTC on the due date, so the instant
+    served it early west of UTC and late east of it. A row with no due is ripe.
+    """
+    if ds.due_at is None:
+        return True
+    if day_level:
+        return ds.due_at.astimezone(datetime.UTC).date() <= today
+    return ds.due_at <= cutoff
+
+
 def _fnv1a_64_i64(*args: int) -> int:
     """Compute Anki's `fnvhash(args...)` over the i64 little-endian bytes.
 
@@ -451,11 +467,18 @@ def assemble_review_queue(db, *, session_start: bool) -> list[tuple[int, SRSItem
     # learning card whose timer expires *between* grades stays pending until the
     # next grade — matching Anki's "card on screen is sticky" behavior.
     cutoff = resolve_learning_cutoff(db, fallback=now)
+    # A day-level card not due today is not in Anki's queue at all (queue 3 has no
+    # learn-ahead), so it is not pending either: it waits for its day.
+    day_level = db.day_level_directions({t[0] for t in learning_cards})
+    learning_cards = [
+        t
+        for t in learning_cards
+        if (t[0], t[3]) not in day_level or _learning_ripe(t[1].directions[t[3]], cutoff, today, day_level=True)
+    ]
     ready_learning: list[tuple[int, SRSItem, str, Direction]] = []
     pending_learning: list[tuple[int, SRSItem, str, Direction]] = []
     for t in learning_cards:
-        ds = t[1].directions[t[3]]
-        if ds.due_at is None or ds.due_at <= cutoff:
+        if _learning_ripe(t[1].directions[t[3]], cutoff, today, day_level=(t[0], t[3]) in day_level):
             ready_learning.append(t)
         else:
             pending_learning.append(t)
@@ -518,8 +541,7 @@ def assemble_review_queue(db, *, session_start: bool) -> list[tuple[int, SRSItem
             ready_learning = []
             new_pending = []
             for t in learning_cards:
-                ds = t[1].directions[t[3]]
-                if ds.due_at is None or ds.due_at <= cutoff:
+                if _learning_ripe(t[1].directions[t[3]], cutoff, today, day_level=(t[0], t[3]) in day_level):
                     ready_learning.append(t)
                 else:
                     new_pending.append(t)

@@ -541,6 +541,9 @@ export interface SRSItemDetail {
   word_audio_url?: string | null;
   /** Where a word card's audio_url came from: a Forvo recording or the app's voice (tunatale-n4hj). */
   audio_source?: "forvo" | "tts" | string | null;
+  /** Whether due_at names a DAY, not an instant: a day-level (re)learning step (Anki's
+   *  queue 3, Layer 109). Read by its UTC date, as a review's is (PR #570 review F3). */
+  due_day_level?: boolean;
   /** Whether "Sounds wrong?" could draw a different take (tunatale-mtmt): a Forvo clip or a
    *  Gemini take. An Azure re-draw returns the identical clip, so it is false for those. */
   audio_redraws?: boolean;

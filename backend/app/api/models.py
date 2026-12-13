@@ -1043,14 +1043,14 @@ class SrsItemResponse(BaseModel):
     """Response of create_item, patch_item, reset_item, restore_known_item,
     set_item_state, and suspend_item; the element of list_items and untrack_item.
 
-    Exactly 31 keys, one per ``_item_to_dict`` output key.
+    Exactly 32 keys, one per ``_item_to_dict`` output key.
     """
 
     id: int
     text: str
     translation: str
     word_count: int
-    # ── the 7 **flat keys — from flat_src, which is None-able, so due_at and
+    # ── the 8 **flat keys — from flat_src, which is None-able, so due_at and
     #    last_review are nullable here even though they are not on the direction
     state: str
     due_at: str | None
@@ -1059,6 +1059,9 @@ class SrsItemResponse(BaseModel):
     reps: int
     lapses: int
     last_review: str | None
+    # Whether ``due_at`` names a day (a day-level (re)learning step, Anki's queue 3), read by
+    # its UTC date as a review's is, not as an instant (Layer 109, PR #570 review F3).
+    due_day_level: bool
     # ── the rest
     language_code: str
     guid: str | None

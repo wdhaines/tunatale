@@ -9,7 +9,7 @@ and FIXED64 (1).
 from __future__ import annotations
 
 import time as _time
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 from app.config import ANKI_ROLLOVER_HOUR
 
@@ -275,23 +275,26 @@ def anki_today_col_day(col_crt: int, now: datetime | None = None) -> int:
     """
     from app.srs.anki_mirror.rollover import anki_today
 
-    crt_local_date = datetime.fromtimestamp(col_crt, tz=UTC).astimezone().date()
-    return (anki_today(now) - crt_local_date).days
+    return (anki_today(now) - _crt_local_date(col_crt)).days
 
 
 def review_due_at_for_col_day(col_crt: int, col_day: int, rollover_hour: int = ANKI_ROLLOVER_HOUR) -> datetime:
     """Convert an Anki review-state col_day index to a UTC datetime (Layer 49).
 
     For queue 2/3 cards, ``cards.due`` is the col_day index when the card next
-    surfaces. The actual UTC time of that surfacing is ``rollover_hour`` UTC on
-    the calendar date matching ``col_crt``'s UTC date + ``col_day`` days.
+    surfaces. TT represents that day as ``rollover_hour`` UTC on ``col_crt``'s
+    **local** date + ``col_day`` days: the date domain :func:`anki_today_col_day`
+    counts in, so a due's date and today's date compare directly. Anchored on the
+    UTC date until Layer 109 (tunatale-pvqn), which put a modern crt (04:00 local)
+    read at UTC+5 and east a day early; the live crt (12:00 UTC) has the same
+    date both ways from UTC-12 to UTC+11, so no live row moved.
 
     Single source of truth for the convention. Both ``compute_due_at`` (sync_pull
     writeback) and ``schedule()`` (TT-side grading) must use it — otherwise the
     derived and stored due_at disagree by ``rollover_hour`` hours plus any day
     offset from grading near the col_day boundary.
     """
-    due_date = datetime.fromtimestamp(col_crt, tz=UTC).date() + timedelta(days=col_day)
+    due_date = _crt_local_date(col_crt) + timedelta(days=col_day)
     return datetime.combine(due_date, time(rollover_hour, 0), tzinfo=UTC)
 
 
@@ -303,4 +306,9 @@ def col_day_for_review_due_at(col_crt: int, due_at: datetime) -> int:
     (``(due_at - now).days``) lands a day short or long depending on the reader's
     zone and hour. Count days on the stored date instead.
     """
-    return (due_at.astimezone(UTC).date() - datetime.fromtimestamp(col_crt, tz=UTC).date()).days
+    return (due_at.astimezone(UTC).date() - _crt_local_date(col_crt)).days
+
+
+def _crt_local_date(col_crt: int) -> date:
+    """``col.crt``'s local calendar date: the day both Anki day domains count from."""
+    return datetime.fromtimestamp(col_crt, tz=UTC).astimezone().date()

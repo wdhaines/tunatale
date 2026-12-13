@@ -27,6 +27,30 @@ _WITH_SIBLING_KEY = """
 """
 
 
+def day_level_answer_sql(collocation: str, direction: str, before_id: str | None = None) -> str:
+    """Whether a direction's latest answer (before *before_id*, when given) was day-level: SQL, 1/0/NULL.
+
+    Anki's own decision at that answer: ``maybe_as_days`` turned the step into days
+    (a positive ``ivl``; seconds are negative, states/interval_kind.rs), so the card
+    went to queue 3 (DayLearn). ``tt_revlog`` holds TT's grades and every pulled Anki
+    answer (``_ingest_anki_revlog_for_card`` copies them before the merge), so phone
+    answers count too. A preview (type 3, factor 0, ``RevlogEntry::is_cramming``)
+    leaves the card where it was and is never the witness (PR #567 review F3).
+    NULL when there is no such answer. Shared by the review count (Layer 108, the
+    answer before the one counted) and every day-level reader (Layer 109); the
+    stored ``due_at`` cannot say it, because a day-level due is a representative
+    instant and the span ``due_at - last_review`` misses a 1-day step answered the
+    evening before (tunatale-pvqn D1).
+    """
+    before = f"AND p.id < {before_id}" if before_id else ""
+    return f"""(SELECT p.interval > 0 FROM tt_revlog AS p
+                WHERE p.collocation_id = {collocation}
+                  AND p.direction = {direction}
+                  {before}
+                  AND NOT (p.review_kind = 3 AND p.factor = 0)
+                ORDER BY p.id DESC LIMIT 1)"""
+
+
 class DbCountsMixin:
     """Badge counters. Mixed into SRSDatabase; relies on SRSDatabaseBase infra."""
 
@@ -89,19 +113,30 @@ class DbCountsMixin:
                 (start_iso, end_iso, today.isoformat(), end_of_day_utc),
             ).fetchone()[0]
 
-    def count_learning(self) -> int:
+    def count_learning(self, today: date | None = None) -> int:
         """Count every learning/relearning direction (Anki red badge).
 
-        Matches Anki deck-browser semantics exactly: every queue=1 card is
-        counted, regardless of due_date or whether the next step has elapsed.
-        This is the same filter as `get_learning_items` — the count and the
-        list must agree.
+        Matches Anki deck-browser semantics: every queue=1 card is counted,
+        regardless of due_date or whether the next step has elapsed. This is the
+        same filter as `get_learning_items` — the count and the list must agree.
+
+        Given *today* (the badge), a day-level row (queue 3,
+        :func:`day_level_answer_sql`) is counted only when due on or before it, as
+        Anki gathers queue 3 and as ``assemble_review_queue`` drops the rest (PR
+        #570 review F6: "Done for today" beside a learning badge of 1). Without it
+        (the planner prompt's vocabulary count) every row counts.
         """
         placeholders = ",".join("?" * len(_LEARNING_STATES))
+        not_tomorrow = ""
+        params: tuple = _LEARNING_STATES
+        if today is not None:
+            not_tomorrow = f"""AND NOT (d.due_at IS NOT NULL AND date(d.due_at) > ?
+                     AND COALESCE({day_level_answer_sql("d.collocation_id", "d.direction")}, 0))"""
+            params = (*_LEARNING_STATES, today.isoformat())
         with self._get_conn() as conn:
             return conn.execute(
-                f"SELECT COUNT(*) FROM collocation_directions WHERE state IN ({placeholders})",
-                _LEARNING_STATES,
+                f"SELECT COUNT(*) FROM collocation_directions AS d WHERE d.state IN ({placeholders}) {not_tomorrow}",
+                params,
             ).fetchone()[0]
 
     def count_review_due_collocations(self, today: date) -> int:
@@ -270,7 +305,7 @@ class DbCountsMixin:
         end_ms = int(datetime.fromisoformat(end_iso).timestamp() * 1000)
         with self._get_conn() as conn:
             row = conn.execute(
-                """
+                f"""
                 SELECT COUNT(*) FROM tt_revlog AS r
                 WHERE r.id >= ? AND r.id < ?
                   AND r.review_kind IN (0, 1, 2)
@@ -279,12 +314,7 @@ class DbCountsMixin:
                     WHEN r.review_kind = 1 THEN 1
                     WHEN r.last_interval = 0 THEN 0
                     ELSE COALESCE(
-                      (SELECT p.interval > 0 FROM tt_revlog AS p
-                       WHERE p.collocation_id = r.collocation_id
-                         AND p.direction = r.direction
-                         AND p.id < r.id
-                         AND NOT (p.review_kind = 3 AND p.factor = 0)
-                       ORDER BY p.id DESC LIMIT 1),
+                      {day_level_answer_sql("r.collocation_id", "r.direction", "r.id")},
                       r.last_interval >= 1)
                   END
                 """,
@@ -303,29 +333,52 @@ class DbCountsMixin:
         ``learn_count``, builder/mod.rs:189-218). Oracle-pinned by
         ``test_parity_daily_caps.py::test_anki_interday_learning_charges_review_limit``.
 
-        "Interday footing" mirrors the ``lastIvl`` sign convention
-        (interval_kind.rs): the scheduled step spans >= 1 day of wall clock
-        (``due_at - last_review``); sub-day steps are queue=1 (intraday), exempt
-        from the budget. Rows without ``last_review`` (listen-first
-        ``promote_to_learning``) stay out — Anki keeps those at queue=0. The due
-        bound is the end of today's 4am-rollover window: queue=3 dues are
-        day-level, so anything due this Anki day (or overdue) is gathered
-        regardless of intra-day time.
+        Day-level is the row's latest answer (:func:`day_level_answer_sql`, Layer
+        109): sub-day steps are queue=1 (intraday), exempt from the budget, and a
+        row with no answer (listen-first ``promote_to_learning``) stays out — Anki
+        keeps those at queue=0. Read by DATE, as Anki gathers queue 3
+        (``due <= today``): a day-level ``due_at`` is the representative 04:00 UTC
+        on its due date, anchored on crt's local date like ``today`` itself, so
+        its UTC date is the due date. Until Layer 109 the test was the span
+        ``due_at - last_review >= 1 day`` against the end of today's window, which
+        missed a 1-day step answered the evening before and a 10-minute step that
+        crossed 04:00, and charged a 2-day step due tomorrow (tunatale-pvqn D1).
         """
-        _, end_iso = _anki_day_bounds_utc(today)
+
         with self._get_conn() as conn:
             row = conn.execute(
-                """
-                SELECT COUNT(*) FROM collocation_directions
-                WHERE state IN ('learning', 'relearning')
-                  AND due_at IS NOT NULL
-                  AND last_review IS NOT NULL
-                  AND due_at < ?
-                  AND julianday(due_at) - julianday(last_review) >= 1.0
+                f"""
+                SELECT COUNT(*) FROM collocation_directions AS d
+                WHERE d.state IN ('learning', 'relearning')
+                  AND d.due_at IS NOT NULL
+                  AND date(d.due_at) <= ?
+                  AND {day_level_answer_sql("d.collocation_id", "d.direction")}
                 """,
-                (end_iso,),
+                (today.isoformat(),),
             ).fetchone()
             return row[0] if row else 0
+
+    def day_level_directions(self, collocation_ids) -> set[tuple[int, Direction]]:
+        """The (re)learning ``(collocation_id, direction)`` pairs among *collocation_ids* whose latest answer was day-level.
+
+        One query for a reader that classifies many rows (the Grade page, the
+        queue's learning split); the witness is :func:`day_level_answer_sql`.
+        """
+        ids = list(collocation_ids)
+        if not ids:
+            return set()
+        marks = ",".join("?" * len(ids))
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT d.collocation_id, d.direction FROM collocation_directions AS d
+                WHERE d.collocation_id IN ({marks})
+                  AND d.state IN ('learning', 'relearning')
+                  AND {day_level_answer_sql("d.collocation_id", "d.direction")}
+                """,
+                ids,
+            ).fetchall()
+        return {(r[0], Direction(r[1])) for r in rows}
 
     def count_due_collocations(
         self,

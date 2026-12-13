@@ -23,11 +23,26 @@ from app.plugins.anki_sync.sqlite_reader import (
 #: scored with another language's letters is tunatale-yaan.
 from app.plugins.languages.no.l2_scoring import score_norwegian_l2 as _NO_SCORER  # noqa: E402
 from app.plugins.languages.sl.l2_scoring import score_slovene_l2 as _SL_SCORER  # noqa: E402
+from app.srs.anki_mirror.protobuf_wire import review_due_at_for_col_day
 from app.srs.anki_mirror.rollover import anki_today
+from tests._helpers.localtz import local_timezone
 
 
 class TestComputeDueAt:
-    """Tests for compute_due_at overflow handling."""
+    """Tests for compute_due_at overflow handling.
+
+    Zone-pinned: the live crt (2014-01-04 12:00 UTC) is Jan 4 locally from UTC-12
+    to UTC+11 and Jan 5 from UTC+12 east, and the col-day anchor reads crt's local
+    date (Layer 109), so the date constants below declare a western zone (PR #570
+    review F1).
+    """
+
+    @pytest.fixture(autouse=True)
+    def _pin_zone(self):
+        from tests._helpers.localtz import local_timezone
+
+        with local_timezone("America/New_York"):
+            yield
 
     def test_queue_2_normal_days(self):
         """queue 2: due_raw is days since col_crt → midnight + 4h UTC."""
@@ -115,6 +130,26 @@ class TestComputeDueAt:
         result = compute_due_at(queue=-2, due_raw=4522, col_crt=col_crt, card_type=3)
         expected = datetime(2026, 5, 23, 4, 0, tzinfo=UTC)
         assert result == expected
+
+    @pytest.mark.parametrize("queue", [-1, -2, -3])
+    @pytest.mark.parametrize("card_type", [1, 3])
+    def test_suspended_or_buried_day_learning_reads_a_col_day(self, queue, card_type):
+        """PR #570 review F4: a type-1 card held at -1/-2/-3 with a col-day ``due`` is DayLearn.
+
+        Anki decides by magnitude, not type (``Card::restore_queue_from_type``,
+        rslib/src/scheduler/filtered/card.rs: ``Learn`` when ``is_unix_epoch_timestamp(due)``,
+        else ``DayLearn``). Reading type 1 as an epoch second decoded day 4726 to 1970.
+        """
+        col_crt = 1388836800
+        result = compute_due_at(queue=queue, due_raw=4726, col_crt=col_crt, card_type=card_type)
+        assert result == review_due_at_for_col_day(col_crt, 4726)
+        assert result.year == 2026
+
+    @pytest.mark.parametrize("card_type", [1, 3])
+    def test_suspended_intraday_learning_reads_a_timestamp(self, card_type):
+        """Control for F4: the same queues with an epoch-second ``due`` stay instants."""
+        result = compute_due_at(queue=-1, due_raw=1777999998, col_crt=1388836800, card_type=card_type)
+        assert result == datetime.fromtimestamp(1777999998, tz=UTC)
 
     def test_queue_minus_2_buried_new_falls_back(self):
         """Buried new card (queue=-2, card_type=0): due_raw is a position, fall back."""
@@ -404,19 +439,23 @@ class TestFsrsMemoryStatePresent:
         assert state.last_review == expected
 
     def test_queue_2_card_due_at_uses_col_crt(self):
-        """queue=2 (review): due_at = datetime based on col_crt + due_raw days + 4h UTC."""
+        """queue=2 (review): due_at = col_crt's LOCAL date + due_raw days, at 04:00 UTC (Layer 109).
+
+        Pinned to UTC, where this crt's local date is its UTC date; the zone-dependent
+        cases are ``test_day_level_dues.py::TestAnchorOnCrtLocalDate``."""
         col_crt = 1704067200  # 2024-01-01 00:00:00 UTC
         due_raw = 10
-        state = parse_fsrs_data(
-            card_id=1,
-            direction=Direction.RECOGNITION,
-            data_str=json.dumps({"s": 5.0, "d": 5.0}),
-            queue=2,
-            reps=3,
-            lapses=0,
-            col_crt=col_crt,
-            due_raw=due_raw,
-        )
+        with local_timezone("UTC"):
+            state = parse_fsrs_data(
+                card_id=1,
+                direction=Direction.RECOGNITION,
+                data_str=json.dumps({"s": 5.0, "d": 5.0}),
+                queue=2,
+                reps=3,
+                lapses=0,
+                col_crt=col_crt,
+                due_raw=due_raw,
+            )
         expected = datetime(2024, 1, 11, 4, 0, tzinfo=UTC)
         assert state.due_at == expected
 
@@ -1061,7 +1100,15 @@ class TestExtractInlineImages:
 
 
 class TestLeftAndDueAtFromCards:
-    """Tests that left column and due_at are correctly read from Anki cards table."""
+    """Tests that left column and due_at are correctly read from Anki cards table.
+
+    Pinned to UTC: a day-level due is anchored on crt's LOCAL date (Layer 109), and
+    these fixtures' crt is midnight UTC, the previous date west of UTC."""
+
+    @pytest.fixture(autouse=True)
+    def _utc(self):
+        with local_timezone("UTC"):
+            yield
 
     def _make_db(self, tmp_path, cards_rows):
         """Create a minimal Anki DB with given cards rows.

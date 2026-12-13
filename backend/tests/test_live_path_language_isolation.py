@@ -266,6 +266,7 @@ async def _grade_again_via_route(db: SRSDatabase, text: str) -> tuple[datetime, 
     return before, datetime.fromisoformat(body["new_due_at"])
 
 
+@pytest.mark.usefixtures("local_noon")  # a sub-day step crosses 04:00 from ~03:15 local
 class TestGradingUsesTheRequestLanguageSteps:
     """``drill_feedback`` must resolve learn/relearn steps from the request db.
 

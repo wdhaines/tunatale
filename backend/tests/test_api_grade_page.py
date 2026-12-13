@@ -710,6 +710,50 @@ class TestGradesRefused:
         assert resp.status_code == 409
         assert resp.json()["detail"]["rows"][0]["reason"] == "not_ripe"
 
+    async def test_a_day_level_row_due_today_is_planned_and_saved_while_its_instant_is_ahead(self, srs_db):
+        """D2 at the route (PR #570 review F2): Anki gathers queue 3 by date, so a day-level
+        step due today is gradable before its instant. UTC+14 and the last instant of
+        today's date keep the instant ahead at every wall-clock hour; the intraday twin is
+        the control (the same instant read as an instant is not ripe)."""
+        from datetime import time
+
+        from tests._helpers.localtz import local_timezone
+
+        with local_timezone("Etc/GMT-14"):
+            db = _install(srs_db)
+            for w in ("katt", "hund"):
+                _card(db, w)
+            now = datetime.now(UTC)
+            due = datetime.combine(anki_today(), time(23, 59, 59), tzinfo=UTC)
+            assert due > now
+            for w, interval in (("katt", 1), ("hund", -600)):
+                _set_state(db, w, REC, SRSState.LEARNING, due_at=due)
+                db.append_revlog(
+                    RevlogRow(
+                        id=int((now - timedelta(hours=10)).timestamp() * 1000) + (interval > 0),
+                        collocation_id=db.get_collocation_id_by_guid(db.get_collocation(w).guid),
+                        direction=REC,
+                        button_chosen=3,
+                        interval=interval,
+                        last_interval=-60,
+                        factor=0,
+                        taken_millis=1500,
+                        review_kind=0,
+                    )
+                )
+            katt = db.get_collocation_id_by_guid(db.get_collocation("katt").guid)
+            hund = db.get_collocation_id_by_guid(db.get_collocation("hund").guid)
+
+            plan = await _plan()
+            assert {(c["item_id"], c["grade_class"]) for c in plan["cards"]} == {(katt, "learning")}
+
+            refused = await _post(GRADE_URL, {"card_grades": [_g(hund, "good")]})
+            assert refused.status_code == 409
+            assert refused.json()["detail"]["rows"][0]["reason"] == "not_ripe"
+
+            await _grade({"card_grades": [_g(katt, "good")]})
+            assert len(_revlog(db, katt)) == 2
+
     async def test_an_unknown_id_is_422_and_nothing_applies(self, srs_db):
         db, good, *_ = await self._setup(srs_db)
 

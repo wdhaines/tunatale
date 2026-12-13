@@ -621,13 +621,14 @@ class OfflineWriter:
             return None
         return {"queue": row[0], "type": row[1], "left": row[2], "mod": row[3], "due": row[4], "ivl": row[5]}
 
-    def set_learning_state(self, card_id: int, left: int, due_at: int, *, type_: int = 1) -> None:
+    def set_learning_state(self, card_id: int, left: int, due_at: int, *, type_: int = 1, queue: int = 1) -> None:
         """Update a learning/relearning card's left, due, queue, type.
 
         ``type_``: 1 for LEARNING (new card walking through learn_steps),
         3 for RELEARNING (review card lapsed and walking through relearn_steps).
-        ``queue`` is always 1 (intra-day learning queue) — Anki uses queue=3 only
-        when the next step is ≥1 day, which TunaTale doesn't currently emit.
+        ``queue``: 1 (intraday learning, ``due_at`` an epoch-seconds timestamp) or 3
+        (DayLearn, ``due_at`` a col-day number), Anki's choice when the step reaches
+        the next cutoff (Layer 109; TT wrote 1 for both until then).
 
         Suspended cards (queue=-1) keep their suspension; left/due/type/mod still
         update so the card resumes correctly when later unsuspended.
@@ -638,13 +639,13 @@ class OfflineWriter:
             UPDATE cards
             SET left = ?,
                 due = ?,
-                queue = CASE WHEN queue = -1 THEN queue ELSE 1 END,
+                queue = CASE WHEN queue = -1 THEN queue ELSE ? END,
                 type = ?,
                 mod = ?,
                 usn = -1
             WHERE id = ?
             """,
-            (left, due_at, type_, ts, card_id),
+            (left, due_at, queue, type_, ts, card_id),
         )
         self._bump_col(ts)
         self._conn.commit()

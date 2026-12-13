@@ -172,12 +172,15 @@ def _as_utc(value: datetime.datetime) -> datetime.datetime:
     return value.replace(tzinfo=datetime.UTC) if value.tzinfo is None else value.astimezone(datetime.UTC)
 
 
-def _grade_class(rec: DirectionState, window: _Window) -> tuple[str | None, str | None]:
+def _grade_class(rec: DirectionState, window: _Window, day_level: bool = False) -> tuple[str | None, str | None]:
     """``(grade_class, None)`` when the page may grade *rec* now, else ``(None, reason)``.
 
     REVIEW: once per Anki day (graded today → refused), then due or ahead by
     the same boundary ``count_review_due_collocations`` uses. (Re)learning: only
-    once its step is ripe. Every other state (new, suspended, buried, known) is
+    once its step is ripe: an intraday step at its instant, a *day_level* one
+    (``db.day_level_directions``, Anki's queue 3) on its date, as Anki gathers
+    ``due <= today`` from 04:00 local (Layer 109; the instant made a card due
+    today wait for 04:00 UTC east of UTC+3). Every other state (new, suspended, buried, known) is
     never a row. A REVIEW or (re)learning row with no due date is not either:
     ``due_at`` is NOT NULL in a fresh schema, but migration 451 added it
     nullable and the live decks were built through it.
@@ -186,7 +189,8 @@ def _grade_class(rec: DirectionState, window: _Window) -> tuple[str | None, str 
     if rec.state in gradable and rec.due_at is None:
         return None, "no_due_date"
     if rec.state in (SRSState.LEARNING, SRSState.RELEARNING):
-        if _as_utc(rec.due_at) <= window.now:
+        due = _as_utc(rec.due_at)
+        if (due.date() <= window.today) if day_level else (due <= window.now):
             return "learning", None
         return None, "not_ripe"
     if rec.state == SRSState.REVIEW:
@@ -379,12 +383,14 @@ def _plan_rows(db, lesson, plan: _ListenPlan, window: _Window, range_days: int |
     rows: list[dict] = []
     later = {Direction.RECOGNITION.value: 0, Direction.PRODUCTION.value: 0}
     waiting_new = 0
-    for card in _lesson_cards(db, lesson, plan, content_id).values():
+    cards = _lesson_cards(db, lesson, plan, content_id)
+    day_level = db.day_level_directions(cards)
+    for card in cards.values():
         for direction, rec in card.item.directions.items():
             if rec.state == SRSState.NEW:
                 waiting_new += 1
                 continue
-            grade_class, reason = _grade_class(rec, window)
+            grade_class, reason = _grade_class(rec, window, (card.item_id, direction) in day_level)
             if grade_class is None:
                 if reason == "not_ripe":
                     later[direction.value] += 1
@@ -426,6 +432,7 @@ def _refusals(db, cards: dict[int, _LessonCard], body: GradeRequest, window: _Wi
     """Every row of *body* that cannot be applied, in request order, and the status to refuse with (0 = none)."""
     rows: list[dict] = []
     seen: set[tuple[int, str]] = set()
+    day_level = db.day_level_directions(cards)
     for grade in body.card_grades:
         key = (grade.item_id, grade.direction)
         reason = None
@@ -435,7 +442,8 @@ def _refusals(db, cards: dict[int, _LessonCard], body: GradeRequest, window: _Wi
             reason = "unknown" if db.get_collocation_by_id(grade.item_id) is None else "not_in_lesson"
         else:
             rec = cards[grade.item_id].item.directions.get(Direction(grade.direction))
-            reason = "no_direction" if rec is None else _grade_class(rec, window)[1]
+            day = (grade.item_id, Direction(grade.direction)) in day_level
+            reason = "no_direction" if rec is None else _grade_class(rec, window, day)[1]
         seen.add(key)
         if reason is not None:
             rows.append({"item_id": grade.item_id, "direction": grade.direction, "reason": reason})

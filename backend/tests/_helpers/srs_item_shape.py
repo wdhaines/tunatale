@@ -37,6 +37,7 @@ SRS_ITEM_KEYS = {
     "reps",
     "lapses",
     "last_review",
+    "due_day_level",
     "language_code",
     "guid",
     "anki_note_id",

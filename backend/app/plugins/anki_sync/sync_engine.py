@@ -56,7 +56,7 @@ from app.plugins.anki_sync.sync_common import (
     _local_today_4am,
     build_cloze_back_extra,
 )
-from app.srs.anki_mirror.protobuf_wire import anki_today_col_day
+from app.srs.anki_mirror.protobuf_wire import anki_today_col_day, col_day_for_review_due_at
 from app.srs.anki_mirror.queue_stats import (
     resolve_bury_new,
     resolve_bury_review,
@@ -1361,6 +1361,22 @@ class AnkiSync:
             review_count = self._writer.count_reviews_today_for_deck(deck_id, today_4am_ms)
             self._writer.set_deck_studied_today(deck_id, day_index, new_count, review_count)
 
+    def _learning_push_due(self, guid: str, direction: Direction, ds: DirectionState) -> tuple[int, int]:
+        """The ``(queue, due)`` a (re)learning card is pushed with.
+
+        Day-level (its latest answer was, ``day_level_answer_sql``): queue 3 and the
+        col-day its representative ``due_at`` stands for. Otherwise queue 1 and the
+        epoch second. With no collection crt there is no col-day to name.
+        """
+        coll_id = self._db.get_collocation_id_by_guid(guid)
+        if (
+            self._anki_col_crt is not None
+            and coll_id is not None
+            and (coll_id, direction) in self._db.day_level_directions([coll_id])
+        ):
+            return 3, col_day_for_review_due_at(self._anki_col_crt, ds.due_at)
+        return 1, int(ds.due_at.timestamp())
+
     def _push_revlog_for_direction(
         self, guid: str, direction: Direction, ds: DirectionState, *, manual: bool = False, behind_anki: bool = False
     ) -> bool:
@@ -1955,10 +1971,12 @@ class AnkiSync:
                                 anki_ahead = False
 
                     if not anki_ahead:
-                        # queue=1 for both; type=1 for LEARNING, type=3 for RELEARNING (lapse)
-                        due_timestamp = int(ds.due_at.timestamp())
+                        # type=1 for LEARNING, type=3 for RELEARNING (lapse). queue=3 with a
+                        # col-day due when the step is day-level (Layer 109), else queue=1
+                        # with a timestamp.
                         type_ = 3 if ds.state == SRSState.RELEARNING else 1
-                        self._writer.set_learning_state(ds.anki_card_id, ds.left, due_timestamp, type_=type_)
+                        queue, due = self._learning_push_due(guid, direction, ds)
+                        self._writer.set_learning_state(ds.anki_card_id, ds.left, due, type_=type_, queue=queue)
                     else:
                         # Skip both the card update and the revlog: TT's grade
                         # is being discarded in favour of Anki's. mark_direction_clean

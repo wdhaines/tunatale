@@ -110,7 +110,7 @@ class _FakeWriter:
     ) -> None:
         pass
 
-    def set_learning_state(self, card_id: int, left: int, due_timestamp: int, type_: int) -> None:
+    def set_learning_state(self, card_id: int, left: int, due_timestamp: int, type_: int, queue: int = 1) -> None:
         self.set_learning_state_calls.append((card_id, left, due_timestamp, type_))
 
     def bury_siblings(

@@ -17,7 +17,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.models.srs_item import Direction, DirectionState, Rating, SRSItem
 from app.models.syntactic_unit import SyntacticUnit
-from app.srs.anki_mirror.protobuf_wire import anki_today_col_day
+from app.srs.anki_mirror.protobuf_wire import anki_today_col_day, review_due_at_for_col_day
 from app.srs.fsrs import _learning_step_fuzz_seconds, schedule, secs_until_rollover
 from tests._helpers.localtz import local_timezone
 
@@ -52,7 +52,8 @@ def test_interday_step_landing_just_before_the_cutoff_keeps_ankis_day() -> None:
         due = item.directions[Direction.RECOGNITION].due_at
         anki_day = anki_today_col_day(col_crt, now) + (step_secs - until) // 86400 + 1
         assert anki_today_col_day(col_crt, due) == anki_day
-        assert due == now + timedelta(seconds=step_secs)
+        # Layer 109: stored as the day-level representative of that day, not the instant.
+        assert due == review_due_at_for_col_day(col_crt, anki_day)
 
 
 def test_intraday_step_still_carries_ankis_fuzz() -> None:

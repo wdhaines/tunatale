@@ -260,6 +260,18 @@ def _audio_redraws(audio_source: str | None, language_code: str) -> bool:
     return audio_source == "tts" and provider_for(get_tts_voice(language_code)) == "gemini"
 
 
+def _due_day_level(db, row_id: int, direction: Direction, ds: DirectionState | None) -> bool:
+    """Whether *ds*'s ``due_at`` names a day, not an instant: a (re)learning step Anki
+    put in queue 3 (``db.day_level_directions``, Layer 109). A screen reads such a due
+    by its UTC date, as it reads a review's; read as an instant, the 04:00-UTC
+    representative showed the previous day west of UTC (PR #570 review F3). Review
+    dues are always day-level and every reader already knows it, so this is False there.
+    """
+    if ds is None or ds.state not in (SRSState.LEARNING, SRSState.RELEARNING):
+        return False
+    return (row_id, direction) in db.day_level_directions([row_id])
+
+
 def _item_to_dict(
     row_id: int,
     item: SRSItem,
@@ -280,7 +292,8 @@ def _item_to_dict(
     """
     rec = item.directions.get(Direction.RECOGNITION)
     prod = item.directions.get(Direction.PRODUCTION)
-    flat_src = prod if item.syntactic_unit.card_type == "cloze" else rec
+    flat_dir = Direction.PRODUCTION if item.syntactic_unit.card_type == "cloze" else Direction.RECOGNITION
+    flat_src = item.directions.get(flat_dir)
     flat: dict[str, object] = {
         "state": flat_src.state.value if flat_src else SRSState.NEW.value,
         "due_at": flat_src.due_at.isoformat() if flat_src else None,
@@ -289,6 +302,7 @@ def _item_to_dict(
         "reps": flat_src.reps if flat_src else 0,
         "lapses": flat_src.lapses if flat_src else 0,
         "last_review": flat_src.last_review.isoformat() if flat_src and flat_src.last_review else None,
+        "due_day_level": _due_day_level(db, row_id, flat_dir, flat_src),
     }
     audio_source = db.get_audio_source(row_id) if item.syntactic_unit.card_type == "vocab" else None
     return {
@@ -2477,7 +2491,7 @@ async def get_queue_stats(request: Request, response: Response):
         new_badge = min(new_badge, max(0, review_budget - review_remaining))
     return {
         "new": new_badge,
-        "learning": db.count_learning(),
+        "learning": db.count_learning(today),
         "review": review_remaining,
         "daily_new_cap": new_cap,
         "cap_source": new_cap_source,
@@ -3206,6 +3220,7 @@ def _queue_item_to_dict(
     base["reps"] = ds.reps
     base["lapses"] = ds.lapses
     base["last_review"] = ds.last_review.isoformat() if ds.last_review else None
+    base["due_day_level"] = _due_day_level(db, row_id, direction, ds)
     return base
 
 

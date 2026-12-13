@@ -65,7 +65,7 @@ class _FakeWriter:
     def set_due_date(self, card_ids: list[int], days: str, ivl: int | None = None) -> None:
         self.set_due_date_calls.append((list(card_ids), days))
 
-    def set_learning_state(self, card_id: int, left: int, due_at: int, *, type_: int = 1) -> None:
+    def set_learning_state(self, card_id: int, left: int, due_at: int, *, type_: int = 1, queue: int = 1) -> None:
         self.set_learning_state_calls.append((card_id, left, due_at))
 
     def max_revlog_id_for_card(self, card_id: int) -> int:
