@@ -37,6 +37,9 @@ from app.srs.database import SRSDatabase
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
 from tests.anki_oracle.synthetic_collection import SyntheticCollection
 
+# A 10m relearn step pushes as queue 3 once it crosses 04:00 (~03:50 local on): pin noon.
+pytestmark = pytest.mark.usefixtures("local_noon")
+
 NOTE_ID, CARD_ID = 5001, 50010
 REPS = 5
 REC = Direction.RECOGNITION

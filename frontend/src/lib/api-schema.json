@@ -3978,6 +3978,10 @@
             ],
             "title": "Due At"
           },
+          "due_day_level": {
+            "title": "Due Day Level",
+            "type": "boolean"
+          },
           "extras": {
             "items": {
               "$ref": "#/components/schemas/ItemExtra"
@@ -4133,6 +4137,7 @@
           "reps",
           "lapses",
           "last_review",
+          "due_day_level",
           "language_code",
           "guid",
           "anki_note_id",
@@ -5481,7 +5486,7 @@
         "type": "object"
       },
       "SrsItemResponse": {
-        "description": "Response of create_item, patch_item, reset_item, restore_known_item,\nset_item_state, and suspend_item; the element of list_items and untrack_item.\n\nExactly 31 keys, one per ``_item_to_dict`` output key.",
+        "description": "Response of create_item, patch_item, reset_item, restore_known_item,\nset_item_state, and suspend_item; the element of list_items and untrack_item.\n\nExactly 32 keys, one per ``_item_to_dict`` output key.",
         "properties": {
           "anki_note_id": {
             "anyOf": [
@@ -5548,6 +5553,10 @@
               }
             ],
             "title": "Due At"
+          },
+          "due_day_level": {
+            "title": "Due Day Level",
+            "type": "boolean"
           },
           "extras": {
             "items": {
@@ -5683,6 +5692,7 @@
           "reps",
           "lapses",
           "last_review",
+          "due_day_level",
           "language_code",
           "guid",
           "anki_note_id",

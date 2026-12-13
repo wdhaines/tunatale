@@ -68,6 +68,27 @@ _ANKI_TODAY = 4523  # col.sched.today at _NOW
 _NEXT_DAY_AT = datetime(2026, 5, 25, 8, 0, tzinfo=UTC)  # Anki next_day_at == 4am EDT
 
 
+@pytest.fixture(autouse=True)
+def _pin_captured_zone():
+    """Pin the zone every constant here was captured in.
+
+    ⚠️ ZONE-PINNED, and it has to be. The fixtures were captured on an EDT machine
+    (``next_day_at == 2026-05-25 08:00 UTC``, i.e. 4am at UTC-4). The native grade
+    path reads the local 04:00 rollover, and since Layer 109 (tunatale-pvqn)
+    ``review_due_at_for_col_day`` anchors on crt's LOCAL date, which for this crt
+    (12:00 UTC) is Jan 5 from UTC+12 eastward: every date constant below is a day
+    early there (PR #570 review F1, red at UTC+12..+14 in ``backend-hostile-hour``).
+
+    ``Etc/GMT+4`` is UTC-4 (POSIX inverts the sign) and is a FIXED offset, so it
+    pins the captured zone without importing a DST transition into a fixture set
+    that has none.
+    """
+    from tests._helpers.localtz import local_timezone
+
+    with local_timezone("Etc/GMT+4"):
+        yield
+
+
 class TestComputeAnkiDayIndexGroundTruth:
     """compute_anki_day_index must equal Anki's days_elapsed bit-exact."""
 
@@ -101,25 +122,9 @@ class TestReviewDueAtDateCorrectness:
 class TestNativeGradeMatchesSyncWriteback:
     """The two due_at writers must agree — this is what prevents sync churn.
 
-    ⚠️ ZONE-PINNED, and it has to be. Every fixture in this module was captured
-    on an EDT machine (see the module docstring: ``next_day_at == 2026-05-25
-    08:00 UTC``, i.e. 4am at UTC-4), but only this class routes through the
-    NATIVE GRADE path, which reads the local 04:00 rollover — the other classes
-    call ``compute_anki_day_index`` with an explicit ``rollover_hour`` and are
-    zone-blind by construction. So only these two tests inherited the module's
-    undeclared wall-clock assumption, and only they reddened at other offsets.
-
-    ``Etc/GMT+4`` is UTC-4 (POSIX inverts the sign) and is a FIXED offset, so it
-    pins the captured zone without importing a DST transition into a fixture set
-    that has none.
+    Zone-pinned by the module's ``_pin_captured_zone``: this class routes through
+    the NATIVE GRADE path, which reads the local 04:00 rollover.
     """
-
-    @pytest.fixture(autouse=True)
-    def _pin_captured_zone(self):
-        from tests._helpers.localtz import local_timezone
-
-        with local_timezone("Etc/GMT+4"):
-            yield
 
     def test_native_equals_sync_for_each_interval(self):
         today = compute_anki_day_index(_COL_CRT, 4, _NOW)

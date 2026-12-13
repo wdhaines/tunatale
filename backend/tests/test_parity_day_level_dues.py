@@ -135,3 +135,44 @@ def test_day_level_dues_follow_ankis_gathering(tmp_path, offset: int, shape: str
         assert tt_in == anki_in, f"Grade page vs Anki's queue, {context}"
         charged = sum(anki_in[k] for k, c in cards.items() if c[0] == 3)
         assert db.count_interday_learning_due(anki_today()) == charged, f"review budget, {context}"
+
+
+def test_a_day_level_push_onto_a_suspended_card_pulls_back_its_day(tmp_path) -> None:
+    """PR #570 review F4, the oracle row: push day-level, suspended, pull.
+
+    Anki suspended the card while it was in learning (queue -1, type 1). TT's queue-3 push
+    keeps the suspension (``set_learning_state``'s ``keep_suspended`` CASE) and writes the
+    col-day. Anki reads that row back unchanged; the next pull must decode the same day,
+    not 1970 (it read type 1 as an epoch second). Control: the queue-1 push of an epoch
+    second still decodes to its instant.
+    """
+    import sqlite3
+
+    from app.plugins.anki_sync.sync_writer import OfflineWriter
+    from app.srs.anki_mirror.protobuf_wire import review_due_at_for_col_day
+
+    crt, day, cid = 1388836800, 4726, 70510
+    col = SyntheticCollection(tmp_path / "collection.anki2")
+    col.col_crt = crt
+    col.set_deck("Default", 1)
+    col.add_notetype(BASIC_NOTETYPE_MID, "Basic", ("Front", "Back"), template_count=1)
+    col.add_note(id=cid // 10, guid=f"g-{cid}", fields=["front", "back"])
+    for k, c in enumerate((cid, cid + 1)):
+        col.add_card(id=c, note_id=cid // 10, ord=k, type=1, queue=-1, due=1700000000, ivl=0, reps=2, left=1001)
+    col.save()
+
+    conn = sqlite3.connect(str(col.path))
+    writer = OfflineWriter(conn)
+    writer.set_learning_state(cid, 1001, day, type_=1, queue=3)
+    writer.set_learning_state(cid + 1, 1001, 1777999998, type_=1, queue=1)  # control: intraday push
+    conn.close()
+
+    raw = run_oracle(
+        col.path, [{"op": "get_card_row", "card_id": cid}, {"op": "get_card_row", "card_id": cid + 1}]
+    ).raw()
+    day_row, instant_row = raw["get_card_row_0"], raw["get_card_row_1"]
+    assert (day_row["queue"], day_row["type"], day_row["due"]) == (-1, 1, day), "Anki holds the suspension"
+    assert compute_due_at(day_row["queue"], day_row["due"], crt, day_row["type"]) == review_due_at_for_col_day(crt, day)
+    assert compute_due_at(instant_row["queue"], instant_row["due"], crt, instant_row["type"]) == datetime.fromtimestamp(
+        1777999998, UTC
+    )

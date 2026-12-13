@@ -113,19 +113,30 @@ class DbCountsMixin:
                 (start_iso, end_iso, today.isoformat(), end_of_day_utc),
             ).fetchone()[0]
 
-    def count_learning(self) -> int:
+    def count_learning(self, today: date | None = None) -> int:
         """Count every learning/relearning direction (Anki red badge).
 
-        Matches Anki deck-browser semantics exactly: every queue=1 card is
-        counted, regardless of due_date or whether the next step has elapsed.
-        This is the same filter as `get_learning_items` — the count and the
-        list must agree.
+        Matches Anki deck-browser semantics: every queue=1 card is counted,
+        regardless of due_date or whether the next step has elapsed. This is the
+        same filter as `get_learning_items` — the count and the list must agree.
+
+        Given *today* (the badge), a day-level row (queue 3,
+        :func:`day_level_answer_sql`) is counted only when due on or before it, as
+        Anki gathers queue 3 and as ``assemble_review_queue`` drops the rest (PR
+        #570 review F6: "Done for today" beside a learning badge of 1). Without it
+        (the planner prompt's vocabulary count) every row counts.
         """
         placeholders = ",".join("?" * len(_LEARNING_STATES))
+        not_tomorrow = ""
+        params: tuple = _LEARNING_STATES
+        if today is not None:
+            not_tomorrow = f"""AND NOT (d.due_at IS NOT NULL AND date(d.due_at) > ?
+                     AND COALESCE({day_level_answer_sql("d.collocation_id", "d.direction")}, 0))"""
+            params = (*_LEARNING_STATES, today.isoformat())
         with self._get_conn() as conn:
             return conn.execute(
-                f"SELECT COUNT(*) FROM collocation_directions WHERE state IN ({placeholders})",
-                _LEARNING_STATES,
+                f"SELECT COUNT(*) FROM collocation_directions AS d WHERE d.state IN ({placeholders}) {not_tomorrow}",
+                params,
             ).fetchone()[0]
 
     def count_review_due_collocations(self, today: date) -> int:

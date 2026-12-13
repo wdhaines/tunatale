@@ -196,6 +196,38 @@ class TestBudgetCountReadsTheWitness:
         assert srs_db.day_level_directions([]) == set()
 
 
+class TestLearningBadgeLeavesTomorrowsDayLevelCards:
+    """PR #570 review F6: the queue drops a day-level card not due today, so the badge does too.
+
+    Anki's learning count holds queue 3 only when ``due <= today``; TT counted every
+    (re)learning row, so a learner whose only learning card was due tomorrow saw
+    "Done for today" beside a learning badge of 1.
+    """
+
+    def test_day_level_due_tomorrow_is_not_counted(self, srs_db):
+        due = _rep(_TODAY + timedelta(days=1))
+        _seed(srs_db, "b", due_at=due, answers=[(due - timedelta(hours=5), 1, 0)])
+        assert srs_db.count_learning(_TODAY) == 0
+
+    def test_day_level_due_today_or_overdue_is_counted(self, srs_db):
+        for text, day in (("a", _TODAY), ("o", _TODAY - timedelta(days=2))):
+            due = _rep(day)
+            _seed(srs_db, text, due_at=due, answers=[(due - timedelta(hours=10), 1, 0)])
+        assert srs_db.count_learning(_TODAY) == 2
+
+    def test_an_intraday_step_is_counted_whatever_its_instant(self, srs_db):
+        """Control: an intraday row past tomorrow's representative stays counted, as before."""
+        due = _rep(_TODAY + timedelta(days=1)) + timedelta(hours=1)
+        _seed(srs_db, "i", due_at=due, answers=[(due - timedelta(minutes=10), -600, 0)])
+        assert srs_db.count_learning(_TODAY) == 1
+
+    def test_without_a_day_every_row_counts(self, srs_db):
+        """The planner prompt's vocabulary count is not a badge and stays date-free."""
+        due = _rep(_TODAY + timedelta(days=1))
+        _seed(srs_db, "b", due_at=due, answers=[(due - timedelta(hours=5), 1, 0)])
+        assert srs_db.count_learning() == 1
+
+
 # --- D2: the Grade page -------------------------------------------------------------------
 
 
@@ -269,8 +301,182 @@ class TestStepWriterStoresTheDay:
             due = _due_at_after_step(now, prev, 3 * 1440, _LIVE_CRT)
             assert due == _rep(date(2026, 6, 13))
 
-    def test_no_collection_keeps_the_instant(self):
+    def test_no_collection_still_stores_the_day(self):
+        """PR #570 review F5: with no crt the readers still read a day-level due by date
+        (the witness is the revlog interval, which needs no crt), so the writer stores the
+        same day as with one, not ``now + step`` (a 1-day step at 20:00 was a day late)."""
         with local_timezone("America/New_York"):
-            now = datetime(2026, 6, 10, 7, 55, tzinfo=UTC)
+            now = datetime(2026, 6, 10, 7, 55, tzinfo=UTC)  # 03:55 EDT: a 10m step crosses 04:00
             prev = DirectionState(direction=Direction.RECOGNITION, state=SRSState.LEARNING, due_at=now, anki_card_id=1)
-            assert _due_at_after_step(now, prev, 10, None) == now + timedelta(minutes=10)
+            assert _due_at_after_step(now, prev, 10, None) == _rep(date(2026, 6, 10))
+            assert _due_at_after_step(now, prev, 10, None) == _due_at_after_step(now, prev, 10, _LIVE_CRT)
+            evening = datetime(2026, 6, 13, 0, 0, tzinfo=UTC)  # 20:00 EDT June 12, a 1-day step
+            assert _due_at_after_step(evening, prev, 1440, None) == _rep(date(2026, 6, 13))
+            assert _due_at_after_step(evening, prev, 1440, None) == _due_at_after_step(evening, prev, 1440, _LIVE_CRT)
+
+
+# --- the routes the learner meets (PR #570 review F2) ---------------------------------------
+#
+# The rows above pin ``_learning_ripe`` and ``_grade_class`` with a witness the test
+# computes. These pin the callers that look the witness up: with ``day_level = set()`` in
+# ``assemble_review_queue`` (or in ``srs_grade._plan_rows`` / ``_refusals``) the full
+# suite stayed green. Each row below goes red under that drill.
+#
+# "Due today, its instant still ahead" is the UTC+7-before-04:00Z shape. On the real clock
+# a 04:00-UTC representative is ahead of now only while UTC is before 04:00 on today's
+# local date, which no zone gives between 04:00 and 14:00 UTC. So the rows pin UTC+14 and
+# store the latest instant of today's date (23:59:59 UTC), ahead of now at every hour,
+# and read by date it is the same day as the representative.
+
+
+def _queue_texts(session_start: bool = True) -> list[str]:
+    import asyncio
+
+    from httpx import ASGITransport, AsyncClient
+
+    from app.main import app
+
+    async def go():
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            resp = await client.get(f"/api/srs/review-queue?session_start={int(session_start)}")
+            assert resp.status_code == 200, resp.text
+            return [q["text"] for q in resp.json()["queue"]]
+
+    return asyncio.run(go())
+
+
+def _seed_review_due_today(db, text: str) -> None:
+    from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
+
+    now = datetime.now(UTC)
+    db.add_collocation(_unit(text), language_code="no")
+    item = db.get_collocation(text)
+    db.update_direction(
+        item.guid,
+        Direction.RECOGNITION,
+        DirectionState(
+            direction=Direction.RECOGNITION,
+            state=SRSState.REVIEW,
+            due_at=due_at_rollover_utc(anki_today()),
+            last_review=now - timedelta(days=5),
+            stability=10.0,
+            difficulty=5.0,
+            reps=5,
+        ),
+    )
+
+
+class TestReviewQueueRoute:
+    def test_a_day_level_card_due_tomorrow_is_not_served(self, api_app_state):
+        """Before Layer 109 it sat in the pending tail and the Review page served it as queue[0]."""
+        from app.srs.anki_mirror.rollover import anki_today
+
+        with local_timezone("America/New_York"):
+            now = datetime.now(UTC)
+            _seed(api_app_state, "b", due_at=_rep(anki_today() + timedelta(days=1)), answers=[(now, 1, 0)])
+            _seed(  # control: an intraday step not ripe yet stays in the pending tail
+                api_app_state, "i", due_at=now + timedelta(minutes=9), answers=[(now, -600, 0)]
+            )
+            assert _queue_texts() == ["i"]
+
+    def test_a_day_level_card_due_today_is_ready_while_its_instant_is_ahead(self, api_app_state):
+        """Ready learning leads the queue; read as an instant it fell behind the review, as pending."""
+        from app.srs.anki_mirror.rollover import anki_today
+
+        with local_timezone("Etc/GMT-14"):
+            now = datetime.now(UTC)
+            due = datetime.combine(anki_today(), time(23, 59, 59), tzinfo=UTC)
+            assert due > now  # the instant is ahead: only the date makes it ripe
+            _seed(api_app_state, "a", due_at=due, answers=[(now - timedelta(hours=10), 1, 0)])
+            _seed_review_due_today(api_app_state, "rev")
+            assert _queue_texts() == ["a", "rev"]
+
+
+def _queue_stats() -> dict:
+    import asyncio
+
+    from httpx import ASGITransport, AsyncClient
+
+    from app.main import app
+
+    async def go():
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            resp = await client.get("/api/srs/queue-stats")
+            assert resp.status_code == 200, resp.text
+            return resp.json()
+
+    return asyncio.run(go())
+
+
+class TestLearningBadgeRoute:
+    def test_the_badge_leaves_out_a_day_level_card_the_queue_leaves_out(self, api_app_state):
+        """F6 at the route: the queue serves nothing, so the badge says 0, not 1."""
+        from app.srs.anki_mirror.rollover import anki_today
+
+        with local_timezone("America/New_York"):
+            now = datetime.now(UTC)
+            _seed(api_app_state, "b", due_at=_rep(anki_today() + timedelta(days=1)), answers=[(now, 1, 0)])
+            assert _queue_texts() == []
+            assert _queue_stats()["learning"] == 0
+            _seed(api_app_state, "i", due_at=now + timedelta(minutes=9), answers=[(now, -600, 0)])  # control
+            assert _queue_stats()["learning"] == 1
+
+
+# --- the Cards page payload (PR #570 review F3) ---------------------------------------------
+
+
+def _items() -> dict[str, dict]:
+    import asyncio
+
+    from httpx import ASGITransport, AsyncClient
+
+    from app.main import app
+
+    async def go():
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            resp = await client.get("/api/srs/items")
+            assert resp.status_code == 200, resp.text
+            return {i["text"]: i for i in resp.json()["items"]}
+
+    return asyncio.run(go())
+
+
+class TestCardsPayloadSaysWhichDuesAreDays:
+    """The Cards page read every (re)learning due_at as an instant, so a day-level step's
+    04:00-UTC representative showed the previous day west of UTC. The row now says which
+    learning dues name a day; the page reads those by UTC date, as it reads a review."""
+
+    def test_a_day_level_step_is_flagged_and_an_intraday_one_is_not(self, api_app_state):
+        from app.srs.anki_mirror.rollover import anki_today
+
+        now = datetime.now(UTC)
+        _seed(api_app_state, "day", due_at=_rep(anki_today() + timedelta(days=1)), answers=[(now, 1, 0)])
+        _seed(api_app_state, "intra", due_at=now + timedelta(minutes=9), answers=[(now, -600, 0)])
+        _seed_review_due_today(api_app_state, "rev")
+        items = _items()
+        assert {t: items[t]["due_day_level"] for t in ("day", "intra", "rev")} == {
+            "day": True,
+            "intra": False,
+            "rev": False,
+        }
+
+    def test_the_queue_flags_the_queued_direction(self, api_app_state):
+        """The served card overwrites every per-direction key with its own direction's."""
+        from app.srs.anki_mirror.rollover import anki_today
+
+        with local_timezone("Etc/GMT-14"):
+            now = datetime.now(UTC)
+            due = datetime.combine(anki_today(), time(23, 59, 59), tzinfo=UTC)
+            _seed(api_app_state, "a", due_at=due, answers=[(now - timedelta(hours=10), 1, 0)])
+            import asyncio
+
+            from httpx import ASGITransport, AsyncClient
+
+            from app.main import app
+
+            async def go():
+                async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+                    return (await client.get("/api/srs/review-queue?session_start=1")).json()["queue"]
+
+            [card] = asyncio.run(go())
+            assert (card["text"], card["direction"], card["due_day_level"]) == ("a", "recognition", True)

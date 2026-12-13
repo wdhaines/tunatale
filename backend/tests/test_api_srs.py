@@ -3415,6 +3415,7 @@ class TestSessionMainQueueFreeze:
             )
 
 
+@pytest.mark.usefixtures("local_noon")  # a sub-day step crosses 04:00 from ~03:15 local
 class TestLearningStepFeedback:
     """Tests for feedback returning learning state with due_at, and queue filtering."""
 

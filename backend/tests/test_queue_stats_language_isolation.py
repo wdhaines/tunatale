@@ -187,6 +187,7 @@ class TestResolversReadTheRequestDatabase:
         assert resolve_fsrs_params(db_no)[0].desired_retention == pytest.approx(0.7)
 
 
+@pytest.mark.usefixtures("local_noon")  # a sub-day step crosses 04:00 from ~03:15 local
 class TestGradingUsesTheRequestLanguageSteps:
     """`schedule()` must take its steps by injection, like `params`."""
 

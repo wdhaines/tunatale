@@ -73,10 +73,13 @@ def compute_due_at(queue: int, due_raw: int, col_crt: int, card_type: int = 0) -
     if queue in (-1, -2, -3):
         if card_type == 2:
             effective_queue = 2
-        elif card_type == 3:
-            effective_queue = 3
-        elif card_type == 1:
-            effective_queue = 1
+        elif card_type in (1, 3):
+            # (Re)learning: intraday (queue 1, an epoch second) or day-level (queue 3, a
+            # col-day). Anki decides by the due's magnitude, not the type
+            # (``Card::restore_queue_from_type``, rslib/src/scheduler/filtered/card.rs:
+            # ``is_unix_epoch_timestamp(due)``). Mapping type 1 to queue 1 decoded a
+            # suspended day-level card to 1970 (PR #570 review F4).
+            effective_queue = 1 if due_raw > 1000000000 else 3
 
     if effective_queue in (2, 3):
         if due_raw > 1000000000:

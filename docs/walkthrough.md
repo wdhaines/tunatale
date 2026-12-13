@@ -3007,7 +3007,7 @@ last_unbury_day       TT_STATE    day_scoped=True  logic_version=None
 last_grade_undo       TT_STATE    day_scoped=False logic_version=None
 last_preset_change    TT_STATE    day_scoped=False logic_version=None
 learning_cutoff       TT_SESSION  day_scoped=True  logic_version=None
-session_main_queue    TT_SESSION  day_scoped=True  logic_version=4
+session_main_queue    TT_SESSION  day_scoped=True  logic_version=5
 ANKI_CONFIG: daily_new_cap, daily_review_cap, desired_retention, new_spread, new_card_sort_order, new_card_gather_priority, bury_new, bury_review, col_crt, fsrs_params, fsrs_preset_snapshot, learn_steps, relearn_steps, easy_days_percentages, load_balancer_enabled, new_cards_ignore_review_limit, fsrs_short_term_with_steps_enabled, maximum_review_interval
 ```
 
@@ -4812,6 +4812,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 def llm_mode(request: pytest.FixtureRequest) -> str:
 def api_app_state():
 async def cassette_llm(request: pytest.FixtureRequest, llm_mode: str):
+def local_noon():
 def sociable_tt_collection(monkeypatch):
 def fake_driver(monkeypatch):
 ```

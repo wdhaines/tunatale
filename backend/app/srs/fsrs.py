@@ -21,7 +21,7 @@ from app.srs.anki_mirror.protobuf_wire import (
     compute_anki_day_index,
     review_due_at_for_col_day,
 )
-from app.srs.anki_mirror.rollover import anki_today, local_next_rollover
+from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc, local_next_rollover
 
 # fsrs-rs (rslib/.../fsrs/model.rs) computes stability + difficulty in f32 end-to-end
 # via Burn tensors. TT mirrors that precision by casting all arithmetic operands and
@@ -82,15 +82,17 @@ def _due_at_after_step(now: datetime, prev: DirectionState, delay_min: float, co
     of ``review_due_at_for_col_day``, which every day-level reader compares by date
     (Anki's queue 3). ``now + step`` falls on the right day but is an instant, which
     the readers served early or late, and which is a day late on a spring-forward
-    eve (PR #566 review F1). With no collection (*col_crt* None) there is no Anki
-    day to name, and the instant stays.
+    eve (PR #566 review F1). With no collection (*col_crt* None) the same day is
+    named from ``anki_today``: the readers decide day-level from the revlog, not the
+    crt, so an instant here was read by its UTC date, a day late (PR #570 review F5),
+    as ``_review_due_at_from_interval`` falls back for reviews.
     """
     step_seconds = int(round(delay_min * 60))
     until = secs_until_rollover(now)
     if step_seconds >= until:
-        if col_crt is None:
-            return now + timedelta(seconds=step_seconds)
         days = (step_seconds - until) // 86400 + 1
+        if col_crt is None:
+            return due_at_rollover_utc(anki_today(now) + timedelta(days=days))
         return review_due_at_for_col_day(col_crt, anki_today_col_day(col_crt, now) + days)
     fuzzed = _learning_step_fuzz_seconds(prev.anki_card_id, prev.reps, step_seconds)
     return now + timedelta(seconds=fuzzed)

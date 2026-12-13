@@ -1724,6 +1724,15 @@ class TestReviewDueAtRolloverConvention:
 
     _COL_CRT = 1388836800  # 2014-01-04 12:00 UTC — real user collection value.
 
+    @pytest.fixture(autouse=True)
+    def _pin_zone(self):
+        """crt's local date is Jan 5 from UTC+12 east (Layer 109 anchors on it), and the
+        tests below count days from its UTC date: declare a western zone (PR #570 F1)."""
+        from tests._helpers.localtz import local_timezone
+
+        with local_timezone("America/New_York"):
+            yield
+
     def _review_prev(self) -> DirectionState:
         return DirectionState(
             direction=Direction.RECOGNITION,

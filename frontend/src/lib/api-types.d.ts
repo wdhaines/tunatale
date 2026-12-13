@@ -4296,6 +4296,8 @@ export interface components {
       drill?: components["schemas"]["ItemDrill"] | null;
       /** Due At */
       due_at: string | null;
+      /** Due Day Level */
+      due_day_level: boolean;
       /** Extras */
       extras: components["schemas"]["ItemExtra"][];
       focus?: components["schemas"]["ItemFocus"] | null;
@@ -4912,7 +4914,7 @@ export interface components {
      * @description Response of create_item, patch_item, reset_item, restore_known_item,
      *     set_item_state, and suspend_item; the element of list_items and untrack_item.
      *
-     *     Exactly 31 keys, one per ``_item_to_dict`` output key.
+     *     Exactly 32 keys, one per ``_item_to_dict`` output key.
      */
     SrsItemResponse: {
       /** Anki Note Id */
@@ -4933,6 +4935,8 @@ export interface components {
       drill?: components["schemas"]["ItemDrill"] | null;
       /** Due At */
       due_at: string | null;
+      /** Due Day Level */
+      due_day_level: boolean;
       /** Extras */
       extras: components["schemas"]["ItemExtra"][];
       focus?: components["schemas"]["ItemFocus"] | null;

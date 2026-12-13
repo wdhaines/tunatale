@@ -1117,6 +1117,23 @@ SOCIABLE_NORMAL_SYNC = {"required": 1, "server_message": "OK"}
 
 
 @pytest.fixture
+def local_noon():
+    """Pin a zone whose local clock reads 12:xx now.
+
+    A test that grades on the real clock with a sub-day learning step expects an
+    intraday due (queue 1, an instant). From ~03:15 local a step reaches the 04:00
+    rollover, and Anki makes it day-level (queue 3, a day: Layers 107 and 109), so such
+    a test failed in that band and passed everywhere else. ``backend-hostile-hour``
+    samples 04:xx, after the band, so CI never saw it (PR #570, found at 03:54 in
+    Pacific/Marquesas). Noon is twelve hours from either rollover side.
+    """
+    from tests._helpers.localtz import local_timezone, timezone_with_local_hour
+
+    with local_timezone(timezone_with_local_hour(12)):
+        yield
+
+
+@pytest.fixture
 def sociable_tt_collection(monkeypatch):
     """Create a real on-disk Anki collection at settings.tt_collection_path.
 

@@ -239,11 +239,13 @@
 
 	/** The due date as a STUDY day: a learning/relearning due_at is an intraday
 	 *  instant, and its UTC date is a day late in the evening west of UTC. */
-	function formatDue(iso: string | null | undefined, state: string): string {
+	// A day-level (re)learning step's due_at names a day, as a review's does: read by its
+	// UTC date, not as an instant (PR #570 review F3).
+	function formatDue(iso: string | null | undefined, state: string, dayLevel = false): string {
 		if (!iso) return '';
 		const d = new Date(iso);
 		if (isNaN(d.getTime())) return iso;
-		const day = dueStudyDay(d, state === 'learning' || state === 'relearning');
+		const day = dueStudyDay(d, !dayLevel && (state === 'learning' || state === 'relearning'));
 		return new Date(day).toLocaleDateString(formatLocale(getLocale()), {
 			year: 'numeric',
 			month: 'short',
@@ -342,7 +344,7 @@
 						<input class="col-text" bind:value={editText} />
 						<input class="col-trans" bind:value={editTranslation} />
 						<span class="col-state">{t(STATE_LABEL[item.state])}</span>
-						<span class="col-due">{formatDue(item.due_at, item.state)}</span>
+						<span class="col-due">{formatDue(item.due_at, item.state, item.due_day_level)}</span>
 						<span class="col-reps">{item.reps}</span>
 						<span class="col-actions">
 							<button onclick={() => saveEdit(item.id)}>{t('cards.save')}</button>
@@ -366,7 +368,7 @@
 						<span class="col-text">{stripSoundTags(item.text)}</span>
 						<span class="col-trans">{stripSoundTags(item.translation)}</span>
 						<span class="col-state state-{item.state}">{t(STATE_LABEL[item.state])}</span>
-						<span class="col-due">{formatDue(item.due_at, item.state)}</span>
+						<span class="col-due">{formatDue(item.due_at, item.state, item.due_day_level)}</span>
 						<span class="col-reps">{item.reps}</span>
 						<span class="col-actions actions-menu">
 							<button
