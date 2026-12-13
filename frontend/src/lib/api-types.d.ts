@@ -4278,6 +4278,8 @@ export interface components {
       anki_note_id: number | null;
       /** Article */
       article: string;
+      /** Audio Redraws */
+      audio_redraws: boolean;
       /** Audio Source */
       audio_source: string | null;
       /** Audio Url */
@@ -4910,13 +4912,15 @@ export interface components {
      * @description Response of create_item, patch_item, reset_item, restore_known_item,
      *     set_item_state, and suspend_item; the element of list_items and untrack_item.
      *
-     *     Exactly 30 keys, one per ``_item_to_dict`` output key.
+     *     Exactly 31 keys, one per ``_item_to_dict`` output key.
      */
     SrsItemResponse: {
       /** Anki Note Id */
       anki_note_id: number | null;
       /** Article */
       article: string;
+      /** Audio Redraws */
+      audio_redraws: boolean;
       /** Audio Url */
       audio_url: string | null;
       /** Card Type */

@@ -98,6 +98,7 @@ export function makeSRSItemDetail(overrides: Partial<SRSItemDetail> = {}): SRSIt
     source_sentence: "",
     image_url: "/api/media/banka.jpg",
     audio_url: null,
+    audio_redraws: false,
     grammar: "",
     note: "",
     directions: {

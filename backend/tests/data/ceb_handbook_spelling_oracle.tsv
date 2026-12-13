@@ -12,9 +12,9 @@
 #   rule          the corpus splits; the Raisanen rule decides
 #   neutral       the corpus splits and both spellings are fine
 #   residual      KEEP is wrong, REJECT right: a known miss, explained. Fixing it turns this test red; flip the row.
+# Removed 2026-12-12 (tunatale-p05j): adúlts. It came only from Wolff's akip example, whose English half ('an adults’ conversation is ill-mannered') was glued into the Cebuano half; read as English it is no Cebuano word.
 keep	reject	verdict	why
 abríhan	abréhan	corpus	whole words: abríhan 32, abréhan 7
-adúlts	adólts	corpus	whole words: adúlts 12, adólts 0
 alimpús	alimpós	corpus	whole words: alimpús 10, alimpós 0
 amerkáno	amirkáno	corpus	whole words: amerkáno 18, amirkáno 0
 balíg	balég	corpus	whole words: balíg 36, balég 5
