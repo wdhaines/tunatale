@@ -186,8 +186,8 @@ log_step() {
 
   log_step backend "Sentence card template check" uv run python scripts/dump_sentence_template.py --check
 
-  # About 100 s when its inputs changed, instant when they did not (the stamp). CI
-  # runs it unconditionally, in its own job.
+  # About 100 s of decoding, spread over every core, when its inputs changed;
+  # instant when they did not (the stamp). CI runs it unconditionally, beside vitest.
   log_step backend "Cebuano lemma roots check" uv run python scripts/check_cebuano_lemma_roots.py \
     --stamp "$(git rev-parse --absolute-git-dir)/tt-ceb-lemma-roots.stamp"
 

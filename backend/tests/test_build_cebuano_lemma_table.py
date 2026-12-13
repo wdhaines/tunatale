@@ -1577,3 +1577,28 @@ def test_the_committed_lemma_table_was_built_from_the_committed_inputs():
     recorded = json.loads(INPUTS_PATH.read_text(encoding="utf-8"))["inputs"]
     moved = stale_inputs(recorded, input_digests())
     assert moved == [], stale_message(moved)
+
+
+def test_rule_6b_reads_the_same_across_a_process_pool():
+    """jobs > 1 decodes the words in worker processes (the CI check's ~120 s, tunatale-1l26.17);
+    the rows must be exactly those of one process, gates and spelling order included."""
+    lex = wolff(
+        APIL,
+        wolff_entry("kúyug", ("v", "A; a", "go along")),
+        wolff_entry("kítà", ("v", "A; b", "see")),
+        wolff_entry("hurut", ("v", "B; a", "be used up")),
+    )
+    rows = {
+        ("kita", "PRON", "kita", 1),
+        ("hurot", "DET", "hurot", 1),
+        ("hurot", "VERB", "hurot", 0),
+        ("kuyug", "VERB", "kuyug", 1),
+    }
+    surfaces = ["moapil", "apil", "apel", "mokuyog", "kuyog", "nakit-an", "nahurot", "napud", "magda"]
+    serial = apply_wolff_roots(rows, surfaces, lex, counts={"moapil": 6})
+    assert serial - rows >= {
+        ("moapil", "VERB", "apil", 1),
+        ("nakit-an", "VERB", "kita", 1),
+        ("nahurot", "VERB", "hurot", 1),
+    }
+    assert apply_wolff_roots(rows, surfaces, lex, counts={"moapil": 6}, jobs=3) == serial

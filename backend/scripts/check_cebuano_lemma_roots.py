@@ -6,14 +6,17 @@ But rule 6b run on the committed rows, with the committed words, must add
 nothing. A table built from the wrong words lacks rows: 118 in the hand-patched
 table this check was written on, 4,000+ in the rebuild that read its own output.
 
-It decodes about 33,000 words, about 100 s. ``--stamp FILE`` (test.sh) skips a run
-whose inputs are exactly those of the last pass. CI never passes it.
+It decodes about 33,000 words, about 100 s in one process, so it spreads them over
+every core (tunatale-1l26.17). ``--stamp FILE`` (test.sh) skips a run whose inputs
+are exactly those of the last pass. CI never passes it: the verdict reads about 45
+app modules beyond the plugin, so a sound key would change on most commits.
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -51,9 +54,10 @@ def unrooted(
     keep: Iterable[str],
     counts: dict[str, int] | None = None,
     capitalised: dict[str, int] | None = None,
+    jobs: int = 1,
 ) -> Rows:
     """The readings rule 6b would still add to *rows*, given the corpus counts the build read."""
-    return apply_wolff_roots(rows, surfaces, lex, keep, counts=counts, capitalised=capitalised) - rows
+    return apply_wolff_roots(rows, surfaces, lex, keep, counts=counts, capitalised=capitalised, jobs=jobs) - rows
 
 
 def input_files() -> list[Path]:
@@ -79,6 +83,7 @@ def committed_unrooted() -> Rows:
         keep,
         counts=corpus_counts(CORPUS_WORDS),
         capitalised=corpus_capitalised(CORPUS_WORDS),
+        jobs=os.cpu_count() or 1,
     )
 
 
