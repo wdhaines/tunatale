@@ -41,15 +41,6 @@ Two main packages:
   - `app/cards/` — vocab-card notetypes (`vocab_notetype`, `field_map`) + media-fetch pipeline (Forvo/Pixabay/TTS); no `anki` runtime dep
   - `app/plugins/anki_sync/` — optional Anki collection reading & USN sync (use `safety.safe_open`, never raw sqlite3); gated on `sync_enabled` + package presence
   - `app/plugins/languages/` — language plugins (each subfolder is self-contained: registration, preprocessor, syllabifier, audio breakdown, vocab notetype); core never imports these directly
-  - `app/api/` — FastAPI route modules
-  - `app/common/` — cross-cutting helpers (guid generation)
-  - `app/audio/` — TTS (Azure, Gemini) + audio assembly pipeline
-  - `app/generation/` — Curriculum + story generation
-  - `app/llm/` — Groq LLM client + cassette system
-  - `app/media/` — in-app media import (Anki media → TT cache)
-  - `app/models/` — Pure domain models (no I/O)
-  - `app/srs/` — FSRS spaced repetition engine
-  - `app/storage/` — File/DB storage layer
 
 - **`frontend/`** — SvelteKit + TypeScript, Vite, Vitest, Playwright
   - **Needs Node ≥ 22.19** (`engines` in `frontend/package.json`): bun runs vitest under the system `node`, and jsdom's undici dies on Node 20 with `TypeError: webidl.util.markAsUncloneable is not a function` before any test starts — a version problem that does not look like one. (jsdom 30.1 declares `^22.22.2`; 22.22.0 was measured working.)
