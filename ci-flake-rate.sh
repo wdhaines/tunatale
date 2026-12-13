@@ -32,7 +32,7 @@ REPO=wdhaines/tunatale
 LIMIT="${1:-60}"
 
 # Jobs that run the SAME backend suite. Two or more red together is a break.
-SUITE_SIBLINGS='backend|backend-hostile-tz|backend-hostile-hour'
+SUITE_SIBLINGS='backend|backend-hostile-hour'
 
 echo "Scanning the last $LIMIT runs of ci.yml on $REPO (all attempts)…" >&2
 

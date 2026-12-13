@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 
+import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.main import app
@@ -86,6 +87,7 @@ async def _listed_drill(c: AsyncClient, cid: int) -> dict:
 
 
 class TestReviewPayload:
+    @pytest.mark.usefixtures("local_noon")  # a 1m step reaches 04:00 from 03:59 local (band step, 1l26.15)
     async def test_a1_a_learning_answer_keeps_the_step_graduating_moves_it_and_undo_takes_it_back(self):
         """S9 (5i1p.10), through the real routes: the step moves when the card lands in review."""
         db = _install(_mixed_story())

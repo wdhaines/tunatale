@@ -943,6 +943,18 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         default=1.0,
         help="Multiply every CPU budget: an environment's measured residual after calibration (CI passes it).",
     )
+    parser.addoption(
+        "--record-rollover-readers",
+        default=None,
+        metavar="PATH",
+        help="Write the node ids of tests that read the Anki rollover to PATH (tests/_helpers/rollover_band.py).",
+    )
+    parser.addoption(
+        "--rollover-band",
+        action="store_true",
+        default=False,
+        help="Run each test with the local clock 30 s before the 04:00 rollover (tests/_helpers/rollover_band.py).",
+    )
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -956,6 +968,12 @@ def pytest_configure(config: pytest.Config) -> None:
             ),
             "cpu-budget",
         )
+    rollover_record = config.getoption("--record-rollover-readers")
+    rollover_band = config.getoption("--rollover-band")
+    if rollover_record or rollover_band:
+        from tests._helpers.rollover_band import RolloverBand
+
+        config.pluginmanager.register(RolloverBand(rollover_record, rollover_band), "rollover-band")
     config.addinivalue_line(
         "markers",
         "slow(reason): a test that must be slow; raises its CPU budget (tests/_helpers/cpu_budget.py).",
@@ -989,11 +1007,12 @@ def pytest_configure(config: pytest.Config) -> None:
     # ffmpeg/ffprobe into a scratch dir and running with PATH set to just that:
     #     TZ=UTC PATH="$CLEAN" uv run pytest -n 4 --no-cov -q -m "not ffmpeg"
     # It must report zero failures.
-    # It exists so CI's two hostile-TIMEZONE jobs can deselect them with
+    # It exists so CI's `backend-hostile-hour` job can deselect them with
     # `-m "not ffmpeg"` and skip installing ffmpeg altogether (12 modules, 236
     # tests as of 2026-09-19 — read the current figure with
     # `uv run pytest --collect-only -q -m ffmpeg`, since a written count rots).
-    # Marking a test with it therefore REMOVES timezone coverage from it;
+    # Marking a test with it therefore REMOVES the 04:xx clock run and the rollover
+    # band from it (CI's `backend`, at UTC+3, still runs it);
     # mark only tests that genuinely shell out to the binary.
     #
     # ⚠️ PIN SYNC_ENABLED=true WHEN RUNNING THE PROBE ABOVE, exactly as test.sh
@@ -1124,7 +1143,8 @@ def local_noon():
     intraday due (queue 1, an instant). From ~03:15 local a step reaches the 04:00
     rollover, and Anki makes it day-level (queue 3, a day: Layers 107 and 109), so such
     a test failed in that band and passed everywhere else. ``backend-hostile-hour``
-    samples 04:xx, after the band, so CI never saw it (PR #570, found at 03:54 in
+    samples 04:xx, after the band, so its band step re-runs every test that reads the
+    rollover at 03:59:30 (tests/_helpers/rollover_band.py) (PR #570, found at 03:54 in
     Pacific/Marquesas). Noon is twelve hours from either rollover side.
     """
     from tests._helpers.localtz import local_timezone, timezone_with_local_hour

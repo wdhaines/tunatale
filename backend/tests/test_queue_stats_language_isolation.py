@@ -353,6 +353,7 @@ class TestSingularSettingIsUnreachable:
         with pytest.raises(TypeError):
             _merge_by_retrievability_ascending([], [], date.today())
 
+    @pytest.mark.usefixtures("local_noon")  # at 03:59:30 the 1m default step is a day, not intraday (1l26.15)
     def test_schedule_without_injected_steps_never_reads_the_singular_db(self, two_language_dbs):
         """LOAD-BEARING, and it must FAIL before the fix.
 

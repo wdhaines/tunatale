@@ -92,10 +92,9 @@ sequence, file bytes), not mock-call shapes.
 
 ## What a green gate means
 
-**CI is authoritative, and `./test.sh` is a strict subset of it by construction:**
-green locally is necessary but not sufficient, and green in CI is the claim that
-counts. The subset direction is what makes that true, and it is maintained by
-hand:
+**CI is authoritative, and it runs every check `./test.sh` runs:** green locally
+is necessary but not sufficient, and green in CI is the claim that counts. The
+check-subset direction is what makes that true, and it is maintained by hand:
 
 - **Adding a check to `./test.sh` obliges you to add it to
   `.github/workflows/ci.yml` in the same commit.** The reverse is not required.
@@ -106,10 +105,15 @@ hand:
 
 | CI-only | why it is not local |
 |---|---|
-| `backend-hostile-tz` (one instance, `Etc/GMT-3`) | another full suite run would multiply the local gate for an axis that changes only when a fixture does date arithmetic |
-| `backend-hostile-hour` (computed 04:xx zone) | same, and its point is varying with wall-clock time, which a pre-commit gate cannot meaningfully sample |
+| `backend` at `Etc/GMT-3` (the local gate runs `backend` at UTC) | a second full suite run is still not local; the pre-commit gate tests one offset, CI adds the other |
+| `backend-hostile-hour` (computed 04:xx zone, then the rollover band) | same, and its point is varying with wall-clock time, which a pre-commit gate cannot meaningfully sample |
 
-**Local-only: nothing.** Keep it that way.
+| local-only | why it is not in CI |
+|---|---|
+| the backend suite at UTC | the deliberate price of 7 jobs to 5 (PR #572, owner 2026-12-13): `backend` moved to `Etc/GMT-3` to absorb `backend-hostile-tz`. A merge commit is never gated locally, so the merged tree is tested at UTC by nothing; a UTC-only failure shows up at the next local gate |
+
+No other local-only *check* or sample point. Keep it that way: a new check in
+`./test.sh` goes into `ci.yml` in the same commit.
 
 ### CI installs only the `dev` group
 
@@ -125,7 +129,7 @@ test ran in.
 declares. Anything arriving transitively through `slovene`/`norwegian`/
 `alignment` — `yaml` via transformers is the usual example — is present locally
 and missing in CI, so the suite goes green on your machine and dies at collection
-in all four backend jobs with `ModuleNotFoundError`. Declare the package in
+in all three backend jobs with `ModuleNotFoundError`. Declare the package in
 `dev`; don't widen CI's groups.
 
 To reproduce CI's environment before pushing:
@@ -149,12 +153,12 @@ Three smaller points are deliberate, not bugs:
   those tests `--no-cov`. Both reach 100%, so CI's is the stricter claim (100%
   without oracle tests contributing).
 - **ffmpeg** is installed on `backend` and `e2e` only. `anki-gates` never touches
-  the audio pipeline, and the two hostile jobs run `pytest -m "not ffmpeg"` on
-  runners without the binary (`ci.yml` says why at the step that used to
+  the audio pipeline, and `backend-hostile-hour` runs `pytest -m "not ffmpeg"` on
+  a runner without the binary (`ci.yml` says why at the step that used to
   install it). So **a test that reaches ffmpeg must carry the marker**
   (`pytestmark = pytest.mark.ffmpeg`, as `test_renderer.py` does), and the local
   gate cannot tell you when one does not: ffmpeg is always on your machine, so
-  the test passes here and fails only in those two jobs, with
+  the test passes here and fails only in that job, with
   `FileNotFoundError: 'ffmpeg'` (PR #311, 2026-10-13). When app code that an
   unmarked test already runs starts calling ffmpeg, give that test a stand-in at
   the seam instead of marking its whole module. To check before pushing, put a
@@ -171,13 +175,15 @@ the sabotage-drill criterion for when a test comes down — see
 1. **`./test.sh`** (pre-commit, mandatory) — three parallel groups: backend (lint
    + format + checkers + full pytest incl. `--run-oracle`, with coverage),
    frontend (fmt + lint + svelte-check + vitest + Playwright e2e), and peer-sync.
-2. **CI** (every push to `main` and every PR) — seven parallel jobs: `backend`
-   (unit + coverage + boundary check), `backend-hostile-tz`,
-   `backend-hostile-hour`, `frontend`, `e2e`, and `anki-gates` (oracle parity +
-   peer-sync). An oracle or peer-sync failure is a parity/round-trip regression,
-   not a unit bug — debug it as such. A hostile-tz/hour failure is usually a
-   fixture doing date arithmetic across `ANKI_ROLLOVER_HOUR` — suspect the test
-   before the product code.
+2. **CI** (every push to `main` and every PR) — five parallel jobs: `backend`
+   (unit + coverage + boundary check, at `Etc/GMT-3` in CI only),
+   `backend-hostile-hour` (the full suite at a computed 04:xx zone, then the
+   rollover band), `frontend` (plus the Cebuano lemma table check in the
+   background), `e2e`, and `anki-gates` (oracle parity + peer-sync). An oracle or
+   peer-sync failure is a parity/round-trip regression, not a unit bug — debug it
+   as such. A red `backend` (offset) or hostile-hour failure is usually a fixture
+   doing date arithmetic across `ANKI_ROLLOVER_HOUR` — suspect the test before
+   the product code.
 
    **A fixture that asserts a day fact must declare its zone**, with
    `tests/_helpers/localtz.py` (`local_timezone`, `timezone_with_local_hour`).
@@ -187,10 +193,16 @@ the sabotage-drill criterion for when a test comes down — see
    whole module: over-pinning blinds the hostile jobs to the real zone bugs they
    exist for.
 
-   **`backend-hostile-hour` samples one offset per run, not the band.**
-   `.github/actions/hostile-hour-tz` derives its zone from the current UTC hour so
-   that local time is 04:00 — 16:0x UTC gives `Etc/GMT-12`, 18:43 UTC gives
-   `Etc/GMT-10`. A history of green runs is therefore not evidence that a
+   **`backend-hostile-hour` samples one offset per run, and its band step samples
+   the band the full run sits just after.** `.github/actions/hostile-hour-tz`
+   derives its zone from the current UTC hour so that local time is 04:00 —
+   16:0x UTC gives `Etc/GMT-12`, 18:43 UTC gives `Etc/GMT-10`. The full run is
+   therefore at 04:xx, AFTER the band, so a band step re-runs every test that read
+   the rollover with each placed 30 s before 04:00 (`--record-rollover-readers`
+   then `--rollover-band`, `tests/_helpers/rollover_band.py`). What that step does
+   not catch: a test sensitive without passing through `local_next_rollover`,
+   steps under 30 s, and tests the recording run skips (ffmpeg-marked, oracle,
+   peer-sync). A history of green runs is still not evidence that a
    zone-dependent fixture is sound: fixtures red at 5 of 27 offsets have stayed
    green in CI until a push happened to land on a failing hour. Sweeping offsets
    in CI was rejected because job count drives CI's tail latency, so the defence

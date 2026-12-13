@@ -46,7 +46,7 @@ def _clean_settings(monkeypatch, tmp_path, **overrides) -> Settings:
     depending on whose machine ran it.
 
     ``TZ`` is in the list for a sharper reason than the others: CI's
-    ``backend-hostile-tz`` and ``backend-hostile-hour`` jobs EXPORT it, so
+    ``backend`` and ``backend-hostile-hour`` jobs EXPORT it, so
     without this the tz assertions below would read the runner's zone and mean
     something different in every job.
     """

@@ -75,7 +75,7 @@ cd backend && uv run pytest            # backend only (~19,000 tests, 100% cover
 cd frontend && bun run test:coverage   # frontend only (100% per-file via a custom Svelte 5 phantom-filter coverage gate)
 ```
 
-CI runs seven parallel jobs: backend (lint + the checker scripts + pytest), two hostile-clock backend runs (a far-off timezone and an hour near Anki's 04:00 rollover), frontend (svelte-check + vitest), e2e (Playwright), anki-gates (the oracle parity suite at the rollover and before it, then peer-sync), and ceb-lemma-roots (the Cebuano lemma table check, minutes of CPU). `./test.sh` is a strict subset of CI. The Anki oracle harness (`--run-oracle`) spawns Anki's actual scheduler in a subprocess via `uv run --with anki python` — production code never imports Anki.
+CI runs five parallel jobs: backend (lint + the checker scripts + pytest, at a far-off timezone), backend-hostile-hour (the suite at an hour just after Anki's 04:00 rollover, then every test that reads the rollover re-run 30 s before it), frontend (svelte-check + vitest, plus the Cebuano lemma table check in the background), e2e (Playwright), and anki-gates (the oracle parity suite at the rollover and before it, then peer-sync). CI runs every check `./test.sh` runs (the backend suite runs at UTC only locally). The Anki oracle harness (`--run-oracle`) spawns Anki's actual scheduler in a subprocess via `uv run --with anki python` — production code never imports Anki.
 
 ## Deployment (Docker Compose)
 

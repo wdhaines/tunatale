@@ -4647,7 +4647,7 @@ TunaTale's tests are not only a regression net; they are how the architectural r
 
 `./test.sh` is the pre-commit gate. It runs three groups concurrently, each in its own subshell with buffered output, and aggregates exit codes at the end so one red group does not hide another: **backend** (ruff, the checker scripts, pytest with coverage), **frontend** (format, lint, OpenAPI type check, svelte-check, vitest with a coverage gate, Playwright e2e) and **peer-sync** (round-trips against a throwaway `anki.syncserver`). It pins `TZ=UTC` and `SYNC_ENABLED=true` so the gate does not inherit a developer's host offset or `.env`; both pins came from incidents (a UTC+5 fixture bug nobody could see from UTC-4, and an `.env` that unmounted the Anki router and reddened the OpenAPI check).
 
-CI is authoritative and `test.sh` is a strict subset of it. Adding a check to `test.sh` obliges the same commit to add it to `ci.yml`; the reverse is not required. The CI-only checks are the clock and offset jobs, which vary the timezone, and nothing is local-only. The reasoning (job count, not job speed, drives tail latency; why a matrix at the extremes misses the one offset bug this repo has found) is in `.claude/rules/gate-and-ci.md` and `.claude/rules/testing.md` § "What a green gate means".
+CI is authoritative and runs every check `test.sh` runs; the one local-only sample point is the backend suite at UTC, which CI runs at `Etc/GMT-3` since `backend-hostile-tz` folded into `backend`. Adding a check to `test.sh` obliges the same commit to add it to `ci.yml`; the reverse is not required. The CI-only checks are the clock and offset jobs, which vary the timezone. The reasoning (job count, not job speed, drives tail latency; why a matrix at the extremes misses the one offset bug this repo has found) is in `.claude/rules/gate-and-ci.md` and `.claude/rules/testing.md` § "What a green gate means".
 
 The jobs, parsed from the workflow:
 
@@ -4657,25 +4657,21 @@ awk '/^jobs:/{j=1;next} j && /^  [a-z0-9-]+:$/{sub(":","",$1); print $1}' .githu
 
 ```output
 backend
-backend-hostile-tz
 backend-hostile-hour
 frontend
 e2e
 anki-gates
-ceb-lemma-roots
 ```
 
 The workflow runs on pushes to `main` and on every pull request. What each job is for:
 
 | Job | Purpose |
 |---|---|
-| `backend` | ruff, checkers, pytest at 100% coverage, no `--run-oracle` |
-| `backend-hostile-tz` | whole suite at `Etc/GMT-3` (the UTC+2..+4 band where the known offset bug reproduces) |
-| `backend-hostile-hour` | whole suite in a zone computed so local time is 04:00, the Anki rollover |
-| `frontend` | format, lint, `check:api`, svelte-check, vitest and the coverage gate |
+| `backend` | ruff, checkers, pytest at 100% coverage, no `--run-oracle`; at `Etc/GMT-3` in CI (the UTC+2..+4 band where the known offset bug reproduces), while the local gate stays UTC |
+| `backend-hostile-hour` | whole suite in a zone computed so local time is 04:00, the Anki rollover, recording which tests read the rollover; then those tests again, each placed 30 s before 04:00 (`tests/_helpers/rollover_band.py`) |
+| `frontend` | format, lint, `check:api`, svelte-check, vitest and the coverage gate, plus the Cebuano lemma roots check in the background (rule 6b run on the committed lemma table; CPU-bound, so `./test.sh` skips it when its inputs have not changed) |
 | `e2e` | Playwright against per-worker backends |
 | `anki-gates` | oracle parity and peer-sync, at the 04:00 rollover, via `.github/actions/hostile-hour-tz` |
-| `ceb-lemma-roots` | rule 6b run on the committed Cebuano lemma table adds nothing; CPU-bound, so `./test.sh` skips it when its inputs have not changed |
 
 ```bash
 sed -n '/^on:/,/^$/p' .github/workflows/ci.yml; ls .github/actions .github/workflows
@@ -4696,11 +4692,11 @@ ci.yml
 deploy.yml
 ```
 
-Two details change how a red run is read. `anki-gates` runs at the rollover, so if it is red while `backend` is green, suspect product code first: only it has an oracle that can tell "TT and Anki disagree about the day" from "a fixture encodes a wall-clock assumption". For `backend-hostile-tz` and `-hour` the guidance is the opposite: suspect the fixture. And CI installs lean, which is the next section.
+Two details change how a red run is read. `anki-gates` runs at the rollover, so if it is red while `backend` is green, suspect product code first: only it has an oracle that can tell "TT and Anki disagree about the day" from "a fixture encodes a wall-clock assumption". For CI's `backend` (red while the local gate is green) and `backend-hostile-hour` the guidance is the opposite: suspect the fixture. And CI installs lean, which is the next section.
 
 ### 14.2 Lean CI installs and the `dev` group
 
-Every backend job runs `uv sync --no-default-groups --group dev` with `UV_NO_SYNC: "1"` at job level (five jobs; `e2e` uses a similar variant that drops the language groups), so classla, stanza, torch and transformers are absent. The job-level variable matters: a bare `uv run` inside the suite would otherwise re-sync to `[tool.uv] default-groups` mid-run, and an install-step flag alone proves nothing about the environment a test ran in. The consequence for test authors is that a test may import only what the `dev` group declares. A package that arrives transitively through a language group (`yaml` via transformers is the usual one) passes locally and fails all four backend jobs at collection with `ModuleNotFoundError`. Declare it in `dev`; never widen CI's groups.
+Every backend job runs `uv sync --no-default-groups --group dev` with `UV_NO_SYNC: "1"` at job level (four jobs; `e2e` uses a similar variant that drops the language groups), so classla, stanza, torch and transformers are absent. The job-level variable matters: a bare `uv run` inside the suite would otherwise re-sync to `[tool.uv] default-groups` mid-run, and an install-step flag alone proves nothing about the environment a test ran in. The consequence for test authors is that a test may import only what the `dev` group declares. A package that arrives transitively through a language group (`yaml` via transformers is the usual one) passes locally and fails every backend job at collection with `ModuleNotFoundError`. Declare it in `dev`; never widen CI's groups.
 
 The same constraint is why this document's own probes avoid importing modules that need torch at import time.
 
@@ -4709,8 +4705,8 @@ grep -c "UV_NO_SYNC: \"1\"" .github/workflows/ci.yml; grep "run: uv sync" .githu
 ```
 
 ```output
-7
-5         run: uv sync --no-default-groups --group dev
+6
+4         run: uv sync --no-default-groups --group dev
 1         run: uv sync --no-group slovene --no-group norwegian --no-group alignment
 ```
 
@@ -4842,6 +4838,8 @@ sed -n '/^def pytest_addoption/,/^def pytest_configure/p' backend/tests/conftest
 "--run-peer-sync"
 "--cpu-budget"
 "--cpu-budget-scale"
+"--record-rollover-readers"
+"--rollover-band"
 ```
 
 `--run-oracle` (drives Anki's real scheduler in a `uv run --with anki` subprocess, §9), `--run-peer-sync`, `--run-classla` and `--run-stanza` gate their `@pytest.mark` equivalents. `test.sh` passes `--run-oracle -n 6` to pytest; peer-sync is its own group. `-n 6` was measured against the other concurrent groups rather than guessed.
@@ -4868,6 +4866,7 @@ llm_rate_limit_shape.py
 localtz.py
 pattern_gate.py
 protobuf.py
+rollover_band.py
 srs_image_shape.py
 srs_item_shape.py
 sync_server.py
