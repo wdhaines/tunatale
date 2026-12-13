@@ -42,6 +42,8 @@ from app.srs.function_words import (
 )
 from app.srs.lemmatizer import (
     Lemmatizer,
+    TokenAnalysis,
+    align_analyses,
     analyze_sentence_cached,
     analyze_surfaces_in_context,
     lemmatize_surfaces_in_context,
@@ -437,18 +439,16 @@ def _overdue_ratio(ds: DirectionState, today: date) -> float | None:
 
 
 def _inflection_feature_for(
-    surface: str,
-    analysis_by_surface: dict[str, object],
+    ta: TokenAnalysis | None,
     language_code: str,
 ) -> str:
-    """Compute the A1 morphology feature string for *surface*, or ``""`` if none.
+    """Compute the A1 morphology feature string for a token's analysis *ta*, or ``""`` if none.
 
-    Looks up the surface in the per-phrase analysis map, maps UD features via
-    ``ud_feats_to_tt_feature`` (per *language_code*), and returns the feature
-    string if valid. Returns ``""`` when no analysis is available or the feature
-    is not mappable.
+    *ta* is the token's own analysis, aligned by position (``align_analyses``).
+    Maps UD features via ``ud_feats_to_tt_feature`` (per *language_code*), and
+    returns the feature string if valid. Returns ``""`` when no analysis is
+    available or the feature is not mappable.
     """
-    ta = analysis_by_surface.get(surface.lower())
     if ta is not None:
         feature = ud_feats_to_tt_feature(ta, language_code)
         return feature if feature is not None else ""
@@ -785,15 +785,14 @@ def extract_transcript(
 
             # Run lemmatizer analyze_sentence once per phrase for inflectable detection
             phrase_analyses = analyze_sentence_cached(db, lemmatizer, phrase.text, lesson.language_code, model_version)
-            analysis_by_surface: dict[str, object] = {}
-            for ta in phrase_analyses:
-                analysis_by_surface[ta.surface.lower()] = ta
+            # By position, not spelling: one spelling can read two ways in a line (tunatale-xe2y).
+            token_analyses = align_analyses(surfaces, phrase_analyses)
 
             # Resolve per-token SRS state and item id
             words: list[WordToken] = []
             for i, (surface, lemma) in enumerate(zip(surfaces, lemmas, strict=True)):
                 prefix_punct, suffix_punct = punct_pairs[i]
-                token_analysis = analysis_by_surface.get(surface.lower())
+                token_analysis = token_analyses[i]
                 token_upos = getattr(token_analysis, "upos", "") or ""
                 # The lesson's own gloss — prefer surface-specific (e.g. "boste" →
                 # "you will") over lemma-generic (e.g. "biti" → "am"). Read BEFORE
@@ -973,7 +972,7 @@ def extract_transcript(
                     progress_val = compute_mastery_progress(valid_components)
 
                     if surface.lower() != lemma.lower():
-                        feature_str = _inflection_feature_for(surface, analysis_by_surface, lesson.language_code)
+                        feature_str = _inflection_feature_for(token_analysis, lesson.language_code)
                         if feature_str and is_a1_morphology_feature(feature_str, lesson.language_code):
                             base_prod = item.directions.get(Direction.PRODUCTION)
                             if base_prod is None:
@@ -1000,7 +999,7 @@ def extract_transcript(
                     and is_clozes_only_verb(lemma, lesson.language_code)
                     and surface.lower() != lemma.lower()
                 ):
-                    feature_str = _inflection_feature_for(surface, analysis_by_surface, lesson.language_code)
+                    feature_str = _inflection_feature_for(token_analysis, lesson.language_code)
                     if (
                         feature_str
                         and is_a1_morphology_feature(feature_str, lesson.language_code)

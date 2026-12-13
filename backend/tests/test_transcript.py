@@ -1732,7 +1732,7 @@ class TestTranscriptEnrichment:
             assert w.active_direction == "production"
 
     def test_inflectable_else_branch_when_analysis_missing(self):
-        """Surface!=lemma but no analysis_by_surface entry → feature_str='' (line 242)."""
+        """Surface!=lemma but no aligned analysis → feature_str='' (line 242)."""
 
         class _MockNoAnalysis:
             def lemmatize(self, word, language_code):
@@ -1758,7 +1758,7 @@ class TestTranscriptEnrichment:
         lesson = _make_lesson([("female-1", "hodim")])
         result = extract_transcript(lesson, self.db, _MockNoAnalysis(), today=self.today)
         word = result.dialogue_lines[0].words[0]
-        # analysis_by_surface is empty → ta=None → feature_str="" → no inflectable detection
+        # no aligned analysis → ta=None → feature_str="" → no inflectable detection
         assert word.inflectable is False
         assert word.inflection_feature is None
         assert word.srs_state != "unknown"
@@ -2044,7 +2044,7 @@ class TestBitiTranscriptSpecialCase:
         assert word.inflectable is False  # surface==lemma
 
     def test_biti_surface_no_analysis_no_inflectable(self):
-        """biti surface with no analysis_by_surface entry → feature_str='' → inflectable=False."""
+        """biti surface with no aligned analysis → feature_str='' → inflectable=False."""
         from app.srs.lemmatizer import TokenAnalysis as _TA
 
         class _MockNoAnalysis:
