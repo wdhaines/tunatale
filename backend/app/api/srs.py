@@ -57,7 +57,7 @@ from app.audio.affix_card_audio import synthesize_drill_card_audio
 from app.audio.cloze_tts import synthesize_cloze_audios
 from app.cards.field_map import upos_for_disambig
 from app.cards.media.langeek import base_forms
-from app.cards.pronoun_picture import pronoun_gloss
+from app.cards.pronoun_picture import load_senses, merged_card, pronoun_gloss, second_sense_for
 from app.cards.spatial_picture import spatial_gloss
 from app.common.guid import compute_guid
 from app.config import settings
@@ -2899,6 +2899,12 @@ async def create_sense_card(body: CreateSenseCardRequest, request: Request) -> d
         if unit.card_type == "vocab" and names_same_sense(gloss, unit.translation or ""):
             return _card_response(db, cid, item, lang, was_created=False)
 
+    listed = second_sense_for(first.text, lang, gloss)
+    if listed is not None:
+        # A sense the language's table lists is keyed and glossed as the table
+        # says, or it is drawn and glossed as nothing (tunatale-y68q).
+        return await _listed_sense_card(db, request, first, lang, listed, body.sentence)
+
     analysis = await _analyze_surface(db, lang, body.sentence, body.surface)
     regloss = await _dictionary_gloss(
         request,
@@ -2914,6 +2920,30 @@ async def create_sense_card(body: CreateSenseCardRequest, request: Request) -> d
     # first card's ("noun"), and would be resolved as a class besides.
     if upos_for_disambig(key) is not None:
         key = f"sense:{key}"
+    return await _mint_sense_card(db, request, first, lang, translation, key, body.sentence)
+
+
+async def _listed_sense_card(db, request: Request, first: SyntacticUnit, lang: str, key: str, sentence: str) -> dict:
+    """The card for *first*'s listed second sense *key*: an existing one, its long word's, or a new one."""
+    merged = merged_card(first.text, lang, key)
+    if merged is not None:
+        # Its meaning is the long word's card (tunatale-h0q3.71); a card of its own would undo the merge.
+        cid = db.get_collocation_id_by_guid(compute_guid(merged[0], lang, merged[1]))
+        if cid is None:
+            raise HTTPException(
+                status_code=409, detail=f"This meaning is the card for {merged[0]}, which is not in the deck"
+            )
+        return _card_response(db, cid, db.get_collocation_by_id(cid)[1], lang, was_created=False)
+    cid = db.get_collocation_id_by_guid(compute_guid(first.text, lang, key))
+    if cid is not None:
+        return _card_response(db, cid, db.get_collocation_by_id(cid)[1], lang, was_created=False)
+    translation = load_senses(lang)[(first.text.strip().casefold(), key)][2]
+    return await _mint_sense_card(db, request, first, lang, translation, key, sentence)
+
+
+async def _mint_sense_card(
+    db, request: Request, first: SyntacticUnit, lang: str, translation: str, key: str, sentence: str
+) -> dict:
     unit = SyntacticUnit(
         text=first.text,
         translation=translation,
@@ -2925,7 +2955,7 @@ async def create_sense_card(body: CreateSenseCardRequest, request: Request) -> d
         disambig_key=key,
         # The line the meaning was met in, which is what tells the two cards
         # apart for a reader of either.
-        source_sentence=body.sentence,
+        source_sentence=sentence,
         article=first.article,
     )
     return await _persist_new_card(db, unit, lang, synthesize=False, llm=app_state.llm(request), media_word=first.lemma)

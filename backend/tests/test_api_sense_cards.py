@@ -396,3 +396,114 @@ class TestASenseCardReachesAnki:
         await self._sync(api_app_state, anki_conn)
         assert anki_conn.execute("SELECT COUNT(*) FROM notes").fetchone()[0] == 2
         assert len(_rows(api_app_state, "ura")) == 2
+
+
+@pytest.mark.usefixtures("lemmatizer")
+class TestAPronounsListedSecondSense:
+    """bd tunatale-y68q. A pronoun's second senses are the table's
+    (``pronouns.json`` ``senses``): Cebuano ``ta`` keyed ``genitive`` is "our",
+    drawn as the bag picture. A key made from the gloss ("our") would name a
+    sense the table does not list, so the card drew a photo instead.
+
+    Cebuano, because no other language lists second senses.
+    """
+
+    CEB = "ceb"
+
+    async def _ask(self, item_id: int, gloss: str, surface: str):
+        return await _post(
+            item_id=item_id, surface=surface, sentence="Ang among balay.", language_code=self.CEB, translation=gloss
+        )
+
+    async def test_a_gloss_naming_a_listed_sense_takes_the_tables_key_and_gloss(self, api_app_state):
+        from app.cards.pronoun_picture import pronoun_gloss, pronoun_picture
+
+        ta = _seed(api_app_state, "ta", "we (including you)", "", lang=self.CEB)
+
+        resp = await self._ask(ta, "our", "ta")
+
+        assert resp.status_code == 200
+        assert resp.json()["was_created"] is True
+        table_gloss = pronoun_gloss("ta", self.CEB, "genitive")
+        assert _rows(api_app_state, "ta") == [("", "we (including you)"), ("genitive", table_gloss)]
+        # What the learner sees: the owner drawing, not a photo search.
+        picture = pronoun_picture("ta", self.CEB, table_gloss, "genitive")
+        assert picture is not None and picture.filename.startswith("pronoun_we_incl_poss_")
+        # And the lesson's "our" now lands on it, which is what the reader re-reads.
+        picked = choose_lemma_card(api_app_state, "ta", "PRON", "our")
+        assert (picked.card[0], picked.undecided) == (resp.json()["id"], False)
+
+    async def test_ako_my_is_its_possessive_sense(self, api_app_state):
+        ako = _seed(api_app_state, "ako", "I", "", lang=self.CEB)
+
+        resp = await self._ask(ako, "my", "ako")
+
+        assert resp.json()["was_created"] is True
+        assert [key for key, _ in _rows(api_app_state, "ako")] == ["", "possessive"]
+        # Its recognition front would be the bare word, the "I" card's front, so it
+        # starts suspended — which only the table's key tells the add path.
+        card = api_app_state.get_collocation_by_guid(compute_guid("ako", self.CEB, "possessive"))
+        assert card.directions[Direction.RECOGNITION].state == SRSState.SUSPENDED
+        assert card.directions[Direction.PRODUCTION].state == SRSState.NEW
+
+    async def test_asking_twice_makes_one_card(self, api_app_state):
+        ta = _seed(api_app_state, "ta", "we (including you)", "", lang=self.CEB)
+
+        first = await self._ask(ta, "our", "ta")
+        second = await self._ask(ta, "ours", "ta")
+
+        assert (first.json()["was_created"], second.json()["was_created"]) == (True, False)
+        assert first.json()["id"] == second.json()["id"]
+        assert len(_rows(api_app_state, "ta")) == 2
+
+    async def test_a_merged_sense_answers_with_its_long_words_card(self, api_app_state):
+        """``mo`` keyed genitive is ``nimo``'s card (tunatale-h0q3.71): its meaning
+        has no card of its own, so nothing is minted."""
+        mo = _seed(api_app_state, "mo", "you (many)", "", lang=self.CEB)
+        nimo = _seed(api_app_state, "nimo", "your; by you (one person)", "", lang=self.CEB)
+
+        resp = await self._ask(mo, "your", "mo")
+
+        assert resp.status_code == 200
+        assert (resp.json()["id"], resp.json()["was_created"]) == (nimo, False)
+        assert _rows(api_app_state, "mo") == [("", "you (many)")]
+
+    async def test_a_merged_sense_whose_long_card_is_missing_makes_nothing(self, api_app_state):
+        mo = _seed(api_app_state, "mo", "you (many)", "", lang=self.CEB)
+
+        resp = await self._ask(mo, "your", "mo")
+
+        assert resp.status_code == 409
+        assert "nimo" in resp.json()["detail"]
+        assert _rows(api_app_state, "mo") == [("", "you (many)")]
+
+    async def test_a_gloss_naming_no_listed_sense_keeps_its_own_key(self, api_app_state):
+        """ "me" is a nominative gloss and does not confirm ``i_poss``."""
+        ako = _seed(api_app_state, "ako", "I", "", lang=self.CEB)
+
+        await self._ask(ako, "me", "ako")
+
+        assert [key for key, _ in _rows(api_app_state, "ako")] == ["", "me"]
+
+
+class TestSecondSenseFor:
+    @pytest.mark.parametrize(
+        ("text", "gloss", "found"),
+        [
+            ("ta", "our", "genitive"),
+            ("TA ", "ours", "genitive"),
+            ("ako", "my", "possessive"),
+            ("ako", "me", None),
+            ("ako", "", None),
+            ("gang", "time", None),
+        ],
+    )
+    def test_names_the_listed_sense_the_gloss_confirms(self, text, gloss, found):
+        from app.cards.pronoun_picture import second_sense_for
+
+        assert second_sense_for(text, "ceb", gloss) == found
+
+    def test_a_language_with_no_table_has_none(self):
+        from app.cards.pronoun_picture import second_sense_for
+
+        assert second_sense_for("ta", "no", "our") is None
