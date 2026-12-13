@@ -50,7 +50,7 @@ main (Layer 91). A test that asserts a day fact in that band should still pin it
 with `timezone_with_local_hour(1)`, so it fails on every run and not only on CI's
 pass.
 
-**Triage is the opposite of `backend-hostile-tz`.** There, a boundary-only failure
+**Triage is the opposite of CI's `backend` (at UTC+3) and `backend-hostile-hour`.** There, a boundary-only failure
 is usually a fixture encoding a wall-clock assumption. Here, suspect product code
 first: these tests compare against the real Anki backend, so a failure at the
 boundary means TT and Anki genuinely disagree about what day it is. Only this job

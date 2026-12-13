@@ -624,6 +624,7 @@ class TestReviewPayload:
         )
         assert (drill["kind"], drill["cue"], drill["before"]) == ("substitution", "hun", "Han er her.")
 
+    @pytest.mark.usefixtures("local_noon")  # a 1m step reaches 04:00 from 03:59 local (band step, 1l26.15)
     async def test_a1_good_moves_to_the_next_step_and_again_keeps_it(self):
         db = _install(_story())
         cid = dict((c.unit.disambig_key, i) for i, c in mint_lesson_cards(db, "no", _story()))["sent:test-01:ex-1"]

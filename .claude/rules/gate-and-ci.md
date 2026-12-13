@@ -39,20 +39,28 @@ CI is authoritative and `./test.sh` is a strict subset of it, so green locally i
 necessary but not sufficient. Adding a check to `test.sh` obliges you to add it to
 `ci.yml` in the same commit; the reverse is not required.
 
-`.github/workflows/ci.yml` runs seven parallel jobs: `backend` (ruff → checkers →
-pytest with the CPU budget), `backend-hostile-tz`, `backend-hostile-hour`, `frontend`, `e2e`,
-`anki-gates` (oracle parity and peer-sync, then the walkthrough's Showboat blocks), and
-`ceb-lemma-roots` (the Cebuano lemma table check, minutes of CPU: as a step it would double any job it joined; local runs stamp-skip it).
-Job count, not job speed, drives CI's tail latency — which is why the two Anki
-gates share a job, why none of these is a matrix, and why the walkthrough check
-moved into `anki-gates` rather than a job of its own: `backend` is the longest job,
-and the check's ~31 s at its end set CI's wall-clock (tunatale-1l26.14).
+`.github/workflows/ci.yml` runs five parallel jobs: `backend` (ruff → checkers →
+pytest with the CPU budget, at `Etc/GMT-3` in CI), `backend-hostile-hour`
+(the full suite in a computed 04:xx zone, then the rollover band), `frontend`
+(format, lint, `check:api`, svelte-check, vitest and the coverage gate, plus the
+Cebuano lemma table check in the background), `e2e`, and `anki-gates` (oracle
+parity and peer-sync, then the walkthrough's Showboat blocks). Job count, not job
+speed, drives CI's tail latency — which is why the two Anki gates share a job,
+why none of these is a matrix, why the walkthrough check moved into `anki-gates`
+rather than a job of its own (`backend` is the longest job, and the check's ~31 s
+at its end set CI's wall-clock, tunatale-1l26.14), and why the offset and lemma
+jobs were folded into `backend` and `frontend` (tunatale-1l26.16).
 
-- `backend-hostile-tz` runs one instance at `Etc/GMT-3`, inside UTC+2..+4. That
-  band is where the only offset bug this repo has found reproduces; a matrix at
-  the extremes (UTC+14, UTC−12) passes it. The measurement and the redundancy
-  argument are in the comment above the job.
-- Three jobs override the workflow's `TZ: UTC`: `backend-hostile-tz` (offset),
+- `backend` runs its pytest at `Etc/GMT-3` (UTC+3) in CI only; the local gate
+  stays UTC, so every change is still tested at both offsets. That band is where
+  the only offset bug this repo has found reproduces; a matrix at the extremes
+  (UTC+14, UTC−12) passes it. The measurement is in the comment on the job's
+  Test step. A red here while the local gate is green means a fixture encodes an
+  offset assumption.
+- `backend-hostile-hour`'s full run sits at 04:xx, and after it a band step
+  re-runs every test that read the rollover, each placed 30 s before 04:00
+  (`tests/_helpers/rollover_band.py`); see `.claude/rules/testing.md`.
+- Three jobs override the workflow's `TZ: UTC`: `backend` (offset),
   `backend-hostile-hour` (clock), and `anki-gates`, which runs both Anki gates at
   the 04:00 rollover via `.github/actions/hostile-hour-tz`, then the oracle gate
   again at 01:00 (`hour: "1"`), the side of the rollover where the local date and
@@ -63,16 +71,16 @@ and the check's ~31 s at its end set CI's wall-clock (tunatale-1l26.14).
   parity job left at `TZ: UTC` would reach the band about once in 600 runs.
 - If `anki-gates` is red at the boundary while `backend` is green, suspect
   product code first. That is the opposite of the guidance for
-  `backend-hostile-tz`, because only `anki-gates` has an oracle that can tell "TT
+  `backend`, because only `anki-gates` has an oracle that can tell "TT
   and Anki disagree about the day" from "a fixture encodes a wall-clock
   assumption".
-- The clock/offset jobs are the only CI-only checks; there are no local-only
+- The clock/offset checks are the only CI-only checks; there are no local-only
   ones.
 - CI installs lean: every backend job runs `uv sync --no-default-groups --group
   dev` with `UV_NO_SYNC: "1"` at job level, so classla, stanza, torch and
   transformers are absent. A test may import only what the `dev` group declares;
   anything transitive through the language groups (e.g. `yaml` via transformers)
-  passes locally and fails all four backend jobs with `ModuleNotFoundError`.
+  passes locally and fails all three backend jobs with `ModuleNotFoundError`.
   Declare it in `dev` and never widen CI's groups.
 
 ## Hooks (`.claude/settings.json`)

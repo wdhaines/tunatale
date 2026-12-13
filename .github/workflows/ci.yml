@@ -21,10 +21,11 @@ on:
 # Pinned workflow-wide, to the SAME value test.sh pins, so a future job cannot
 # silently reintroduce the divergence by forgetting it. Exactly THREE jobs
 # deliberately override it, and they are the only ones that should:
-# `backend-hostile-tz` (varies the OFFSET), `backend-hostile-hour` (varies the
-# local CLOCK), and `anki-gates` (the Anki parity gates, also at the clock — see
-# below). Reproducibility comes from the pin, tolerance from those — and offset
-# and clock are orthogonal, so neither substitutes for the other.
+# `backend` (varies the OFFSET; its Test step sets Etc/GMT-3 in CI only, while the
+# local gate stays UTC), `backend-hostile-hour` (varies the local CLOCK and re-runs
+# the pre-rollover band), and `anki-gates` (the Anki parity gates, also at the clock
+# — see below). Reproducibility comes from the pin, tolerance from those — and
+# offset and clock are orthogonal, so neither substitutes for the other.
 #
 # ⚠️ `anki-gates` joined that list on 2026-09-03, and the reason is worth
 # keeping: the two defences were orthogonal in the WRONG direction. The job that
@@ -210,7 +211,50 @@ jobs:
       # residual (measured 2026-11-05 on two tests; the pre-fix regression this gate
       # exists for would read ~2.2x the budget's 1 s and still fail). Only this job: the
       # hostile-clock jobs re-run the same tests for timezone coverage, not cost.
+      #
+      # ── TZ: Etc/GMT-3 (CI ONLY; ./test.sh stays UTC) ──────────────────────────
+      # This job carried the OFFSET axis as the separate `backend-hostile-tz` job
+      # until 2026-12-13. It moved here (tunatale-1l26.16) because job count, not
+      # job duration, drives CI's tail: two full suite runs were never the point —
+      # one UTC and one at a hostile offset was. Now every change is tested at UTC
+      # in the local gate and at UTC+3 here, and the ffmpeg-marked audio tests
+      # (which the hostile job skipped) gain the offset probe too.
+      #
+      # Why +3: the only offset bug this repo has measured (tunatale-vnf.9)
+      # reproduces in the UTC+2..+4 band and PASSES at both extremes and at UTC.
+      # Reintroducing the pre-fix
+      # `test_unbury_idempotent_across_midnight_same_anki_day` (two naive datetimes
+      # stamped UTC) gives:
+      #
+      #   UTC (the local gate) ................ PASSES — misses it
+      #   Pacific/Kiritimati (UTC+14) .......... PASSES — a matrix of extremes missed it
+      #   Etc/GMT+12 (UTC-12) .................. PASSES
+      #   Etc/GMT-2 / -3 / -4, Europe/Berlin ... FAILS — caught
+      #
+      # Etc/GMT-3 has NO DST, so the probed offset is the same every run; Berlin
+      # also reproduces the bug but swings +1/+2 across the year. Do not widen this
+      # to a matrix: the band, not the extreme, is the probe. When touching date
+      # arithmetic across ANKI_ROLLOVER_HOUR, run the 27-offset sweep locally
+      # (~8 min):
+      #
+      #   cd backend
+      #   for o in $(seq -14 12); do
+      #     [ "$o" -ge 0 ] && z="Etc/GMT+$o" || z="Etc/GMT-$(( -o ))"
+      #     echo "$z $(TZ=$z uv run pytest -n auto --no-cov -q 2>&1 | tail -1)"
+      #   done
+      #
+      # TRIAGE: CI's `backend` red while `./test.sh` is green means a fixture
+      # encodes an offset assumption — look for date arithmetic across
+      # ANKI_ROLLOVER_HOUR before suspecting product code. This is the verdict that
+      # `backend-hostile-tz` used to report separately. `anki-gates` reads the
+      # opposite way (suspect product code) because only it has an oracle.
+      #
+      # The clock axis is still a separate job by design: `backend-hostile-hour`
+      # pins the local HOUR and lets the offset fall where it may. Serialising the
+      # two would defeat both (see the note above `anki-gates`).
       - name: Test
+        env:
+          TZ: Etc/GMT-3
         run: uv run pytest -n auto --cpu-budget=enforce --cpu-budget-scale=1.8
 
       # The walkthrough check used to run here, after Test, adding ~31 s to the
@@ -218,148 +262,8 @@ jobs:
       # which has the same lean environment and finished ~1.5 min sooner
       # (tunatale-1l26.14).
 
-  # Runs the backend suite at a deliberately hostile UTC offset, because pinning
-  # TZ everywhere else makes both gates blind to time-zone fragility rather than
-  # free of it.
-  #
-  # This is not hypothetical. A /listen rollover fixture mixed UTC literals with
-  # locally-derived Anki-day bounds and failed from UTC+5 eastward; local (-0400)
-  # and CI (UTC) both sat inside the passing band, so it survived every gate
-  # until someone went looking (tunatale-3oz).
-  #
-  # ⚠️ THIS JOB PROBED UTC+14 AND UTC-12 UNTIL 2026-08-31, AND THAT WAS WRONG.
-  # It ran two instances at the two extreme zones as "prophylactic symmetric
-  # coverage" of an offset-regime theory that vnf.6 had already falsified. The
-  # extremes were then MEASURED against the one real offset bug this repo has
-  # (tunatale-vnf.9): reintroduce the pre-fix form of
-  # `test_unbury_idempotent_across_midnight_same_anki_day` (stamp its two naive
-  # datetimes `tzinfo=UTC`) and run it across offsets:
-  #
-  #   UTC (the `backend` job) .......... PASSES  — misses it
-  #   Pacific/Kiritimati (UTC+14) ...... PASSES  — the old matrix missed it
-  #   Etc/GMT+12 (UTC-12) .............. PASSES  — the old matrix missed it
-  #   Etc/GMT-2 / -3 / -4, Europe/Berlin  FAILS  — caught
-  #   Etc/GMT-5 (UTC+5), America/New_York PASSES
-  #
-  # So both old instances were blind to the only offset bug we have ever found,
-  # and the populated CEST/Moscow/Gulf band that DOES catch it went unprobed.
-  # The job now runs ONE instance inside that band. This is strictly better
-  # coverage than the pair it replaced AND one job instance cheaper, which
-  # matters because job COUNT drives the CI tail: eight jobs do not all get
-  # runners at once and serialize (run-level p90 586s with a max JOB of 125s).
-  #
-  # Redundancy check before cutting it — `backend-hostile-hour` computes, on
-  # every run, a zone whose LOCAL time is inside [04:00, 05:00), so the rollover
-  # BAND that originally forced this job into existence is covered there
-  # deterministically. That is what makes the extremes droppable rather than
-  # merely expensive. The two jobs are still orthogonal: hostile-hour pins the
-  # local hour and lets the offset fall where it may, this one pins the offset.
-  #
-  # The original bug that forced this job into existence: a test
-  # seeding revlog timestamps at `now`/`now-1h` straddles the 4 AM Anki-day
-  # rollover inside [04:00, 05:00) local, a wall-clock flake that hits every
-  # timezone for one hour a day. UTC+14 alone missed it only because the run
-  # happened to land outside that band; UTC-12 fails the SAME clock hour
-  # (tunatale-vnf.6). So the offsets are not the probe — the band is. If this
-  # goes red while `backend` is green, the bug is a test encoding a local
-  # wall-clock assumption — look for a fixture doing date arithmetic across
-  # ANKI_ROLLOVER_HOUR before suspecting product code.
-  #
-  # History of the offset bug named above, kept because it is the reason this
-  # job's zone is what it is: `test_unbury_idempotent_across_midnight_same_anki_day`
-  # expressed two LOCAL wall-clock times as UTC literals 3 hours apart, so a
-  # 4 AM local rollover falls between them only at UTC+2, +3 and +4 (found
-  # 2026-08-14 by the 27-offset sweep below, fixed in the same commit).
-  #
-  # ONE FIXED ZONE IS STILL NOT A MAXIMAL PROBE. It is chosen to cover the one
-  # band with a demonstrated failure, not to prove the suite is offset-clean.
-  # Do not widen this matrix reflexively — a full sweep is a local command, not
-  # a CI job — but do not read "green here" as "green everywhere" either. When
-  # touching anything that does date arithmetic across ANKI_ROLLOVER_HOUR, run
-  # the sweep locally. ~8 min:
-  #
-  #   cd backend
-  #   for o in $(seq -14 12); do
-  #     [ "$o" -ge 0 ] && z="Etc/GMT+$o" || z="Etc/GMT-$(( -o ))"
-  #     echo "$z $(TZ=$z uv run pytest -n auto --no-cov -q 2>&1 | tail -1)"
-  #   done
-  #
-  # Separate job (not a matrix dimension on `backend`) so it runs in parallel
-  # and adds no wall-clock time; --no-cov because `backend` already owns the
-  # coverage gate; this job exists to answer one question only.
-  backend-hostile-tz:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      matrix:
-        # ONE zone, in the band that actually catches things — see the
-        # 2026-08-31 measurement in the comment above. Etc/GMT-3 is UTC+3 and
-        # has NO DST, so the offset this job probes is the same every run;
-        # Europe/Berlin also reproduces the bug but swings +1/+2 across the
-        # year, which would make the probe's offset a function of the date.
-        tz: [Etc/GMT-3]
-    defaults:
-      run:
-        working-directory: backend
-
-    # ⚠️ Required for the lean sync below to STICK, and it must be job-level —
-    # a `--no-sync` flag does not propagate to the bare `uv run` the suite
-    # shells out to. Full reasoning in the header block (tunatale-ouk.6).
-    env:
-      UV_NO_SYNC: "1"
-
-    steps:
-      - uses: actions/checkout@v7
-
-      # ⚠️ NO ffmpeg STEP HERE, deliberately — do not "restore" it. This job runs
-      # `pytest -m "not ffmpeg"`, which deselects the only tests needing the
-      # binary. Running those is the `backend` job's business, and it does.
-      #
-      # Why: `Install ffmpeg` has a 7-8s floor but a long tail — across 8 runs x
-      # 4 jobs at least one instance took >=15s in 5 of them, spiking to 29s
-      # (30-46s historically). Total CI is MAX(job), so the tail is the cost and
-      # the exposure compounds with the number of jobs installing it. Four jobs
-      # installed it on 2026-09-01; one does now.
-      #
-      # ⚠️ WHAT THIS COSTS, so it reads as a decision and not an accident: this
-      # job no longer exercises those 204 audio/render tests under a hostile
-      # offset. "Audio code has no dates, so it cannot carry an offset bug" is a
-      # plausible argument, NOT a measured one. If an offset bug is ever found in
-      # audio code, this is what let it through — and the fix then is to narrow
-      # the marker, not to reinstate a 94 MB install in two more jobs.
-      - name: Install uv
-        uses: astral-sh/setup-uv@v10.4.2  # exact: astral-sh stopped publishing floating major tags after v7 (no v8/v9/v10 alias exists)
-        with:
-          version: "latest"
-          # Same fix as the e2e job below/above, extended to this job: the uv
-          # cache key hashes platform + python + LOCKFILE, never the install
-          # flags, so `--no-default-groups --group dev` shrank what is INSTALLED
-          # while this job kept restoring (and re-saving) the pre-lean 2.5 GB
-          # cache. Measured 2026-09-01 over 11 main runs: 2517 MB restored here
-          # vs 90 MB in e2e, `Install uv` median 23-39s vs 3s.
-          cache-suffix: lean-py
-
-      - name: Set up Python
-        run: uv python install 3.14
-
-      - name: Install dependencies
-        run: uv sync --no-default-groups --group dev
-
-      - name: Build NST lexicon
-        run: uv run python scripts/build_nst_lexicon.py build
-
-      - name: Test at ${{ matrix.tz }}
-        # `-m "not ffmpeg"` deselects the 10 audio/render modules (204 tests) that
-        # shell out to a real ffmpeg binary, which is what lets this job skip the
-        # ffmpeg install entirely — see the note where that step used to be.
-        # The `backend` job still runs them, so nothing goes unrun, and the 100%
-        # coverage gate is untouched because this job is --no-cov anyway.
-        run: uv run pytest -n auto --no-cov -m "not ffmpeg"
-        env:
-          TZ: ${{ matrix.tz }}
-
   # Runs the backend suite at a deliberately hostile HOUR — the axis no other
-  # gate covers. `backend-hostile-tz` varies the offset; this varies the local
+  # gate covers. `backend` holds a fixed UTC+3 offset; this varies the local
   # clock, and they are orthogonal.
   #
   # THE TRICK: the danger band is a LOCAL wall-clock band, so a timezone can put
@@ -387,7 +291,7 @@ jobs:
   # class of finding. Verified clean at filing time: the suite passes at all 24
   # local hours, all 27 whole-hour offsets, and 6 fractional-offset zones.
   #
-  # ⚠️ CI-only, like `backend-hostile-tz` — ./test.sh does not run it, because a
+  # ⚠️ CI-only — ./test.sh does not run it, because a
   # second full suite would double the local gate. Gate parity is `tunatale-as5`.
   #
   # If this goes red while `backend` is green, suspect a fixture doing date
@@ -459,7 +363,47 @@ jobs:
         # ffmpeg install entirely — see the note where that step used to be.
         # The `backend` job still runs them, so nothing goes unrun, and the 100%
         # coverage gate is untouched because this job is --no-cov anyway.
-        run: TZ="$HOSTILE_TZ" uv run pytest -n auto --no-cov -m "not ffmpeg"
+        #
+        # `--record-rollover-readers` writes the node ids of the tests that read
+        # `local_next_rollover` (tests/_helpers/rollover_band.py); the next step
+        # band-runs that list. Recording is observation only — `sys.monitoring`
+        # PY_START on that code object, nothing patched — so this run's verdict is
+        # unchanged.
+        run: TZ="$HOSTILE_TZ" uv run pytest -n auto --no-cov -m "not ffmpeg" --record-rollover-readers=rollover-readers.txt
+
+      # ── The pre-rollover band (tunatale-1l26.15) ──────────────────────────────
+      # WHAT THIS IS: the step above recorded every test that read the Anki
+      # rollover (228 at the measured oracle, 2026-12-13, with only
+      # `local_next_rollover` watched). This step re-runs exactly those tests with
+      # each test's local clock placed at 03:59:30 — `--rollover-band` sets TZ per
+      # test before its setup and restores it after teardown — so any step of 30 s
+      # or more crosses the 04:00 day cutoff. The subset is computed by the run,
+      # never hand-picked: a new test, or an old one a product change makes
+      # band-sensitive, joins by itself.
+      #
+      # WHY HERE: this job's full run is the only one that can record the list
+      # without a cross-job dependency, the band runs for free (~7 s locally,
+      # 0 failed after the three band-sensitive tests in this change were pinned),
+      # and no job sat in the band before: this job runs at 04:xx (after it), UTC
+      # runs reach it about once in 32.
+      #
+      # WHAT IT DOES NOT CATCH (read green as this, not more): a test sensitive
+      # without passing through `local_next_rollover`; steps under 30 s (Anki's
+      # practical minimum is 1 minute); tests the recording run does not run
+      # (ffmpeg-marked, oracle, peer-sync); and a window that ends before
+      # 03:59:30.
+      #
+      # `test -s` IS REQUIRED. Measured: an empty @file collects the WHOLE suite,
+      # which is the rejected "run everything twice" option arriving by accident.
+      # A missing file is already a loud usage error; an empty one is not.
+      #
+      # TRIAGE: a red here is a test assuming no rollover within its next minute —
+      # pin it at TEST scope with `@pytest.mark.usefixtures("local_noon")`, or pass
+      # `now` to the helper it calls. It is product code only if the diff changed
+      # rollover semantics.
+      - name: Rollover readers, 30 s before 04:00
+        if: ${{ !cancelled() }}
+        run: test -s rollover-readers.txt && uv run pytest -n auto --no-cov --rollover-band @rollover-readers.txt
 
   frontend:
     runs-on: ubuntu-latest
@@ -467,8 +411,53 @@ jobs:
       run:
         working-directory: frontend
 
+    # ⚠️ Required for the lean backend sync below to STICK, and it must be
+    # job-level — a `--no-sync` flag does not propagate to the bare `uv run` the
+    # background check shells out to. Full reasoning in the header block
+    # (tunatale-ouk.6).
+    env:
+      UV_NO_SYNC: "1"
+
     steps:
       - uses: actions/checkout@v7
+
+      # ── Rule 6b, running in the background (tunatale-1l26.16) ────────────────
+      # It decodes ~33,000 words against the committed Cebuano lemma table: CPU
+      # only, minutes on a runner. It is not a step in a backend job because that
+      # would lengthen the job that sets CI's wall-clock (`backend`); it is not a
+      # job of its own any more because job count drives CI's tail just as much
+      # (tunatale-ysn9, tunatale-1l26.16). `frontend` is the shortest job and the
+      # check is a single-threaded loop, so `nice -n 10` on one of the runner's
+      # cores overlaps with `bun` work and the final step below reports its
+      # verdict — a failing check still fails the job, just later.
+      # `./test.sh` runs the same script, stamp-skipped when its inputs did not
+      # change.
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "latest"
+          cache-suffix: lean-py
+
+      - name: Set up Python
+        run: uv python install 3.14
+
+      - name: Install backend dependencies (rule 6b check)
+        working-directory: backend
+        run: uv sync --no-default-groups --group dev
+
+      # Started here, before the frontend install, so the check overlaps the whole
+      # `bun` sequence. The exit code goes to a file because the process is not a
+      # child of the final step's shell; `set +e` keeps a failing check from
+      # aborting the subshell before it can record the code.
+      - name: Start the Cebuano lemma roots check
+        working-directory: backend
+        run: |
+          ( set +e
+            nice -n 10 uv run python scripts/check_cebuano_lemma_roots.py > ceb-lemma-roots.log 2>&1
+            echo $? > ceb-lemma-roots.exit
+          ) > /dev/null 2>&1 &
+          # Detached from the step's stdout: a background child that still holds
+          # it can keep the step waiting until the child exits.
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -490,6 +479,30 @@ jobs:
 
       - name: Unit tests
         run: bun run test:coverage
+
+      # LAST, and `if: !cancelled()`: a red `bun` step above must not hide a
+      # failing lemma check, and a slow one must not short-circuit it. The process
+      # was started by an earlier step, so it is not this shell's child and `wait`
+      # cannot reach it: poll for its exit-code file. The 10-minute cap is
+      # generous against the check's measured ~122 s in CI and stops a lost
+      # process from burning the job's 20-minute timeout with no explanation.
+      - name: Cebuano lemma roots check
+        if: ${{ !cancelled() }}
+        working-directory: backend
+        run: |
+          set -uo pipefail
+          for _ in $(seq 1 120); do
+            if [ -f ceb-lemma-roots.exit ]; then
+              break
+            fi
+            sleep 5
+          done
+          cat ceb-lemma-roots.log || true
+          if [ ! -f ceb-lemma-roots.exit ]; then
+            echo "::error::the Cebuano lemma roots check did not record an exit code within 10 minutes"
+            exit 1
+          fi
+          exit "$(cat ceb-lemma-roots.exit)"
 
   # Playwright, which until now ran ONLY on a developer's laptop. It was the
   # largest single hole in the gate: 40 specs — including `cors-lockdown.spec.ts`,
@@ -913,10 +926,10 @@ jobs:
   # they are ~57s (~10s shared setup + ~24s + ~23s), still well under the pole,
   # so total CI ≈ MAX(job) does not move.
   #
-  # ⚠️ DO NOT EXTEND THIS TO THE backend-* JOBS. They look similarly duplicative
-  # and are not: they run the same suite under DIFFERENT ambient clocks, so
-  # serialising them would defeat their entire purpose. See the redundancy
-  # argument in the comment block above `backend-hostile-tz`.
+  # ⚠️ DO NOT MERGE `backend` INTO `backend-hostile-hour`. They look similarly
+  # duplicative and are not: they run the same suite under DIFFERENT ambient
+  # clocks, so serialising them would defeat their entire purpose. See the
+  # redundancy argument in the comment on `backend`'s Test step.
   anki-gates:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -968,11 +981,11 @@ jobs:
       - uses: ./.github/actions/hostile-hour-tz
 
       # ⚠️ IF THIS GOES RED WHILE `backend` IS GREEN, suspect PRODUCT code
-      # first. That is the opposite of the guidance on `backend-hostile-tz`, and
+      # first. That is the opposite of the guidance on `backend`, and
       # deliberately so: these tests compare TT against the real Anki backend, so
       # a boundary-only failure here is TT and Anki genuinely disagreeing about
-      # what day it is, which is a user-visible scheduling bug. On the hostile-tz
-      # job the same shape is far more often a fixture doing date arithmetic
+      # what day it is, which is a user-visible scheduling bug. At a hostile
+      # offset the same shape is far more often a fixture doing date arithmetic
       # across ANKI_ROLLOVER_HOUR. Both readings exist; the oracle is what tells
       # them apart, and only this job has one.
       - name: Oracle parity gate
@@ -1023,27 +1036,3 @@ jobs:
         working-directory: .
         run: uvx showboat@0.6.1 verify docs/walkthrough.md
 
-  # Rule 6b decodes ~33,000 words against the committed lemma table: CPU only, minutes on a
-  # runner, so it is a job of its own rather than a step that lengthens `backend`
-  # (tunatale-ysn9). test.sh runs the same script, skipped when its inputs did not change.
-  ceb-lemma-roots:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: backend
-    env:
-      UV_NO_SYNC: "1"
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install uv
-        uses: astral-sh/setup-uv@v10.4.2
-        with:
-          version: "latest"
-          cache-suffix: lean-py
-      - name: Set up Python
-        run: uv python install 3.14
-      - name: Install dependencies
-        run: uv sync --no-default-groups --group dev
-      - name: Cebuano lemma roots check
-        run: uv run python scripts/check_cebuano_lemma_roots.py
