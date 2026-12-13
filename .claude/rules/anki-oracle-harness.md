@@ -82,6 +82,12 @@ post-grade `stability`/`difficulty`), `get_card`, `get_revlog`, `note_ords`,
   leaves; Forget's is the `factor = 0` one (Layer 88). `forget_cards` takes the
   dialog's two checkboxes, `reset_counts` and `restore_position`, both off by
   default as in the Python API.
+- `build_filtered_deck` / `empty_filtered_deck` — Anki's Create Filtered Deck on a
+  `search`, with `reschedule` (the dialog's "Reschedule cards based on my answers"),
+  and emptying it (`deck_id` None empties every filtered deck, since ops are written
+  before the id exists). With `reschedule` off every answer is a preview: type 3,
+  factor 0, card left in its queue (`test_parity_review_today.py`). Reading counts
+  (`deck_today`, `get_queue`) between answers builds the queue and trips gotcha 13.
 - `get_card_row` — the card's stored columns (`type`, `queue`, `due`, `ivl`,
   `factor`, `reps`, `lapses`, `left`, `odue`, `odid`, `data`). `get_card` is the
   scheduler's view; this is the row another program would have to write.

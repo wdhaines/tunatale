@@ -1961,7 +1961,7 @@ class TestReviewCountKeysOnPreAnswerQueue:
         srs_db.add_collocation(_unit(text, "x"), language_code="no")
         return _id_for_text(srs_db, text)
 
-    def _row(self, srs_db, cid, when, *, kind, interval, last_interval, direction=Direction.RECOGNITION):
+    def _row(self, srs_db, cid, when, *, kind, interval, last_interval, direction=Direction.RECOGNITION, factor=0):
         from app.models.srs_item import RevlogRow
 
         srs_db.append_revlog(
@@ -1972,7 +1972,7 @@ class TestReviewCountKeysOnPreAnswerQueue:
                 button_chosen=3,
                 interval=interval,
                 last_interval=last_interval,
-                factor=0,
+                factor=factor,
                 taken_millis=1500,
                 review_kind=kind,
             )
@@ -2039,7 +2039,7 @@ class TestReviewCountKeysOnPreAnswerQueue:
         # other: first row (fallback, -60) -> 0; mine: no previous row of its own -> 0.
         assert srs_db.count_reviews_completed_today(today) == 0
 
-    def test_a_review_row_still_keys_on_its_last_interval(self, srs_db):
+    def test_a_review_row_is_charged_after_a_learning_predecessor(self, srs_db):
         """Kind 1 is always answered from the Review queue: lastIvl >= 1 counts even
         when the previous row was an intraday learning step (a graduation)."""
         today = date.today()
@@ -2047,6 +2047,33 @@ class TestReviewCountKeysOnPreAnswerQueue:
         cid = self._card(srs_db, "review")
         self._row(srs_db, cid, anki_prev_day_anchor(today), kind=0, interval=3, last_interval=-600)
         self._row(srs_db, cid, start, kind=1, interval=8, last_interval=3)
+        assert srs_db.count_reviews_completed_today(today) == 1
+
+    def test_a_review_row_with_a_zero_last_interval_is_charged(self, srs_db):
+        """PR #567 review F2 (binary): Set Due Date "0" on a new card under FSRS leaves
+        a review-queue card with ivl 0, so its next answer is kind 1 with lastIvl 0.
+        Anki answers it from the Review queue and charges it."""
+        today = date.today()
+        cid = self._card(srs_db, "sdd0")
+        self._row(srs_db, cid, anki_prev_day_anchor(today), kind=4, interval=0, last_interval=0)
+        self._row(srs_db, cid, anki_day_anchor(today), kind=1, interval=4, last_interval=0)
+        assert srs_db.count_reviews_completed_today(today) == 1
+
+    def test_a_preview_row_is_not_the_previous_answer(self, srs_db):
+        """PR #567 review F3 (binary): a preview in a no-reschedule filtered deck logs
+        type 3 with factor 0 and leaves the card in DayLearn, so the answer after it is
+        still charged. An early review (type 3, real factor) is a real predecessor."""
+        today = date.today()
+        start = anki_day_anchor(today)
+        previewed = self._card(srs_db, "previewed")
+        self._row(srs_db, previewed, start, kind=0, interval=1, last_interval=0, factor=579)
+        self._row(srs_db, previewed, start + timedelta(seconds=2), kind=3, interval=0, last_interval=-60)
+        self._row(srs_db, previewed, start + timedelta(seconds=3), kind=0, interval=3, last_interval=1, factor=566)
+        early = self._card(srs_db, "early")
+        self._row(srs_db, early, start, kind=3, interval=-600, last_interval=5, factor=650)
+        self._row(srs_db, early, start + timedelta(seconds=3), kind=2, interval=3, last_interval=1, factor=640)
+        # previewed: its home answer is charged. early: the early-review lapse queued
+        # an intraday relearn step, so the relearn answer is not.
         assert srs_db.count_reviews_completed_today(today) == 1
 
 
