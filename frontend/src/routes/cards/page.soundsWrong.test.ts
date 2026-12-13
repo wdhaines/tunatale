@@ -30,6 +30,7 @@ function word(overrides = {}) {
     card_type: "vocab",
     audio_url: "/api/srs/media/tts_hus_old.mp3",
     audio_source: "tts",
+    audio_redraws: true,
     ...overrides,
   });
 }
@@ -77,6 +78,14 @@ describe("Cards page: Sounds wrong? in the row menu", () => {
     const r = render(CardsPage);
     await openMenu();
     expect(r.getByRole("menuitem", { name: "Reset" })).toBeTruthy();
+    expect(r.queryByRole("menuitem", { name: "Sounds wrong?" })).toBeNull();
+  });
+
+  it("is not offered on an Azure take (a re-draw returns the identical clip)", async () => {
+    mockList.mockResolvedValue({ items: [word({ audio_redraws: false })], total: 1 });
+    const r = render(CardsPage);
+    await openMenu();
+    expect(r.getByRole("menuitem", { name: "Reset" })).toBeTruthy(); // control: the menu is open
     expect(r.queryByRole("menuitem", { name: "Sounds wrong?" })).toBeNull();
   });
 

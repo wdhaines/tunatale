@@ -245,10 +245,44 @@ def _is_cebuano(clause: str) -> bool:
     words = re.findall(r"[^\W\d_][\ẁ-ͯ\-’']*", unicodedata.normalize("NFD", clause))
     if not words:
         return False
-    if any(re.search(r"[̀́̂̄̌]", w) or re.search(r"\w-\w", w) for w in words):
+    if any(re.search(r"[̀́̂̄̌]", w) or (re.search(r"\w-\w", w) and not _english_compound(w)) for w in words):
         return True
-    english = sum(strip_marks(w).lower().strip("’'") in _english() for w in words)
+    english = sum(_english_token(w) for w in words)
     return english * 2 < len(words)
+
+
+def _english_token(word: str) -> bool:
+    """One word of a clause, for the English majority: a listed English word, a cut-off
+    compound half ('Hand-' in 'Hand-, foot-operated'), or an English compound."""
+    plain = strip_marks(word).lower().strip("’'-")
+    return plain in _english() or ("-" in plain and _english_compound(plain))
+
+
+# Verb prefixes Wolff writes with a glottal hyphen before a vowel stem (nag-una, ting-ani).
+_HYPHEN_PREFIXES = frozenset({"nag", "mag", "pag", "nang", "mang", "pang", "ting", "naka", "maka", "paka"})
+
+
+def _english_compound(word: str) -> bool:
+    """Whether a hyphened *word* is an English compound (knee-deep, foot-operated), not a
+    Cebuano glottal hyphen (lut-ud, tan-aw, bag-u) (tunatale-p05j).
+
+    Every part is a common English word of three letters or more (wordfreq zipf >= 3),
+    and the word is not Cebuano: not a Wolff headword or a corpus word with or without
+    its hyphen (tab-ang, ang-ang), and not a verb prefix before a vowel stem (nag-una).
+    Measured on Wolff's dictionary 2026-12-12: of 5,387 hyphened forms, the 1,070 this
+    calls English are English compounds; the glottal hyphens all fail a part test
+    (short or rare fragments) or the Cebuano test. ``_english_word``'s corpus bar is
+    too strict here: 'foot' occurs 22 times in the Cebuano news corpus.
+    """
+    import wordfreq
+
+    plain = strip_marks(word).lower().strip(".,;:()’'\"")
+    parts = plain.split("-")
+    if not all(len(p) >= 3 and p.isalpha() and wordfreq.zipf_frequency(p, "en") >= 3 for p in parts):
+        return False
+    if parts[0] in _HYPHEN_PREFIXES:
+        return False
+    return not any(f in _wolff_heads() or _cebuano_counts().get(f, 0) >= 20 for f in (plain, plain.replace("-", "")))
 
 
 @cache

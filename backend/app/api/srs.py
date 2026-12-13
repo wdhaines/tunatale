@@ -55,6 +55,7 @@ from app.api.models import (
 )
 from app.audio.affix_card_audio import synthesize_drill_card_audio
 from app.audio.cloze_tts import synthesize_cloze_audios
+from app.audio.tts_router import provider_for
 from app.cards.field_map import upos_for_disambig
 from app.cards.media.langeek import base_forms
 from app.cards.pronoun_picture import load_senses, merged_card, pronoun_gloss, second_sense_for
@@ -247,6 +248,18 @@ def _drill_dict(unit: SyntacticUnit, db, row_id: int) -> dict | None:
     }
 
 
+def _audio_redraws(audio_source: str | None, language_code: str) -> bool:
+    """Whether a fresh draw would give a different take (tunatale-mtmt).
+
+    True for a Forvo recording, and for a Gemini take — both re-draw. An Azure
+    (``*Neural``) take is deterministic: the same voice returns the same clip,
+    so 'Sounds wrong?' is hidden for it (owner, 2026-12-06, option b).
+    """
+    if audio_source == "forvo":
+        return True
+    return audio_source == "tts" and provider_for(get_tts_voice(language_code)) == "gemini"
+
+
 def _item_to_dict(
     row_id: int,
     item: SRSItem,
@@ -277,6 +290,7 @@ def _item_to_dict(
         "lapses": flat_src.lapses if flat_src else 0,
         "last_review": flat_src.last_review.isoformat() if flat_src and flat_src.last_review else None,
     }
+    audio_source = db.get_audio_source(row_id) if item.syntactic_unit.card_type == "vocab" else None
     return {
         "id": row_id,
         "text": item.syntactic_unit.text,
@@ -295,6 +309,7 @@ def _item_to_dict(
         "source_sentence_translation": item.syntactic_unit.source_sentence_translation,
         "image_url": image_url,
         "audio_url": audio_url,
+        "audio_redraws": _audio_redraws(audio_source, language_code),
         "grammar": item.syntactic_unit.grammar,
         "paradigm": _paradigm_dict(language_code, item.syntactic_unit),
         "focus": _focus_dict(language_code, item.syntactic_unit),

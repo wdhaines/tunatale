@@ -2024,6 +2024,65 @@ class TestReviewQueue:
         assert hit["last_review"] is not None, "last_review must come from production (graded yesterday), not None"
 
 
+def _review_due_vocab_with_take(db, text: str, today, *, lang: str, kind: str) -> int:
+    """A REVIEW-due vocab card whose word audio is *kind*, in *lang*."""
+    _add_review_due_with_pos(db, text, today, lang=lang)
+    with db._get_conn() as conn:
+        row_id = conn.execute("SELECT id FROM collocations WHERE text = ?", (text,)).fetchone()["id"]
+    db.add_media(
+        row_id,
+        kind=kind,
+        filename=f"{text}.mp3",
+        path=f"/tmp/{text}.mp3",
+        anki_filename=f"{text}.mp3",
+        sha256="abc",
+        size_bytes=100,
+    )
+    return row_id
+
+
+class TestAudioRedraws:
+    """``audio_redraws``: whether 'Sounds wrong?' can draw a different take (tunatale-mtmt).
+
+    An Azure (Neural) re-draw returns the identical take, so the menu item is
+    hidden for those; Forvo takes and Gemini-voiced takes stay (owner, 2026-12-06).
+    The Cards page reads the list, so the list items carry it too (they carry no
+    ``audio_source`` today, B1).
+    """
+
+    async def test_cards_list_azure_tts_take_does_not_redraw(self, api_app_state):
+        _review_due_vocab_with_take(api_app_state, "hus", anki_today(), lang="no", kind="audio_tts")
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            data = (await client.get("/api/srs/items")).json()
+        item = next(i for i in data["items"] if i["text"] == "hus")
+        assert item["audio_redraws"] is False
+
+    async def test_cards_list_forvo_take_redraws(self, api_app_state):
+        _review_due_vocab_with_take(api_app_state, "bil", anki_today(), lang="no", kind="audio_forvo")
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            data = (await client.get("/api/srs/items")).json()
+        item = next(i for i in data["items"] if i["text"] == "bil")
+        assert item["audio_redraws"] is True
+
+    async def test_cards_list_gemini_tts_take_redraws(self, api_app_state):
+        _review_due_vocab_with_take(api_app_state, "balay", anki_today(), lang="ceb", kind="audio_tts")
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            data = (await client.get("/api/srs/items")).json()
+        item = next(i for i in data["items"] if i["text"] == "balay")
+        assert item["audio_redraws"] is True
+
+    async def test_queue_item_carries_the_same_answer(self, api_app_state):
+        _review_due_vocab_with_take(api_app_state, "hus", anki_today(), lang="no", kind="audio_tts")
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            queue = (await client.get("/api/srs/review-queue")).json()["queue"]
+        item = next(q for q in queue if q["text"] == "hus")
+        assert item["audio_redraws"] is False
+
+
 class TestAudioUrlGrammarNote:
     """Tests for audio_url, grammar, note in API responses."""
 

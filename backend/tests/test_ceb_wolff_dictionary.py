@@ -19,6 +19,8 @@ import pytest
 
 from app.plugins.languages.ceb.wolff_dictionary import (
     Example,
+    _english_compound,
+    _is_cebuano,
     compose,
     decode_classes,
     is_affix_label,
@@ -206,6 +208,45 @@ def test_split_examples_handles_questions_and_multi_sentence_translations():
     ]
     assert split_examples("Unsay ímung natan-awan ni Piyuks? What do you see in Piux?") == [
         Example("Unsay ímung natan-awan ni Piyuks?", "What do you see in Piux?")
+    ]
+
+
+def test_an_english_hyphened_compound_is_not_cebuano():
+    # An inner hyphen is Wolff's glottal mark (lut-ud, tan-aw), not a Cebuano word: an
+    # English compound (knee-deep, foot-operated) must not make the clause Cebuano.
+    assert _is_cebuano("The water is nearly knee-deep.") is False
+    assert _is_cebuano("He is knee-deep in work.") is False
+    assert _is_cebuano("Hand-, foot-operated machine.") is False
+
+
+@pytest.mark.parametrize(
+    ("word", "english"),
+    [
+        ("knee-deep", True),
+        ("foot-operated", True),  # 'foot' is in the Cebuano corpus 22 times: _english_word refuses it
+        ("worn-out", True),
+        ("lut-ud", False),  # glottal hyphens: a short or rare fragment
+        ("tan-aw", False),
+        ("bag-u", False),
+        ("tab-ang", False),  # every part English, but a Wolff headword
+        ("ang-ang", False),
+        ("nag-ali", False),  # a verb prefix before a vowel stem
+        ("ting-ani", False),
+    ],
+)
+def test_english_compound_tells_english_from_a_glottal_hyphen(word, english):
+    assert _english_compound(word) is english
+
+
+def test_cebuano_marked_and_hyphened_clauses_stay_cebuano():
+    assert _is_cebuano("Mutúhud ang túbig,") is True
+    assert _is_cebuano("Ang lut-ud sa káhuy.") is True
+    assert _is_cebuano("Tan-awa ang bátà.") is True
+
+
+def test_an_english_hyphened_compound_does_not_swallow_the_translation():
+    assert split_examples("Mutúhud ang túbig, The water is nearly knee-deep (lit. will become knee-deep).") == [
+        Example("Mutúhud ang túbig", "The water is nearly knee-deep (lit. will become knee-deep).")
     ]
 
 

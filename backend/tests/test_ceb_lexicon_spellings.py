@@ -76,7 +76,7 @@ def test_handbook_words_skip_wolffs_own_spelling():
 
 def test_the_oracle_covers_the_rebuild():
     rows = oracle_rows()
-    assert len(rows) == 179
+    assert len(rows) == 178  # adúlts removed 2026-12-12 (tunatale-p05j): see the oracle file
     assert {r[2] for r in rows} == {
         "corpus",
         "corpus-root",

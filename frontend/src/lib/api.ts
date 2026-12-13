@@ -541,6 +541,9 @@ export interface SRSItemDetail {
   word_audio_url?: string | null;
   /** Where a word card's audio_url came from: a Forvo recording or the app's voice (tunatale-n4hj). */
   audio_source?: "forvo" | "tts" | string | null;
+  /** Whether "Sounds wrong?" could draw a different take (tunatale-mtmt): a Forvo clip or a
+   *  Gemini take. An Azure re-draw returns the identical clip, so it is false for those. */
+  audio_redraws?: boolean;
   grammar?: string;
   /** A contrast card's grid, served with the card; null or absent on every other card. */
   paradigm?: components["schemas"]["ItemParadigm"] | null;
