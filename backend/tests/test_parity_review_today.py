@@ -82,6 +82,14 @@ CASES = [
         1,
     ),
     (
+        # tunatale-kjv0 control: a not-due card graded at home logs type 1 and charges revToday.
+        "early-review-in-the-home-deck",
+        _LIVE_STEPS,
+        _add_review_card,
+        [{"op": "set_due_date", "card_ids": [_CID], "days": "5"}, *_answers(3)],
+        1,
+    ),
+    (
         "day-learning-previewed-then-answered-at-home",
         _DAY_STEP,
         _add_new_card,

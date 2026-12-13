@@ -31,6 +31,13 @@ the field-list bug, this time for rules 7/8/10:
   ⊆ SRSState), single-sourced into BOTH the pure validator here
   (`iter_direction_invariant_violations`, swept per-sync into `INVARIANT_TRACE`
   soak lines) AND the v35 SQL CHECK constraint (`migrations.py`).
+
+`new_card_placeholder` (Layer 110) marks a sync-comparable field whose value is a
+placeholder while the card has no schedule: the reader gives such a card's
+``due_at`` today's 04:00 UTC (``sqlite_reader.compute_due_at``), so the value moves
+every day with nothing behind it. `sync_diff` reads a difference in those fields
+alone, between two unscheduled-new snapshots (`is_unscheduled_new`), as
+`SyncDiff.PLACEHOLDER_ONLY`: not written, counted on its own soak field.
 """
 
 from __future__ import annotations
@@ -70,6 +77,9 @@ class DirectionField:
     # At-rest allowed value set (stored/SQL form; includes None when nullable).
     # Drives the pure validator AND the v35 SQL CHECK constraint; None = unconstrained.
     domain: tuple[object, ...] | None = None
+    # Layer 110: a placeholder while the card is unscheduled-new (no schedule in
+    # either app), so a difference between two such snapshots is not a change.
+    new_card_placeholder: bool = False
 
 
 # Domains are single-sourced here, NOT hand-listed at each use. bury_kind's
@@ -89,7 +99,9 @@ DIRECTION_FIELDS: tuple[DirectionField, ...] = (
         "due_at",
         "due_at",
         True,
-        "rule 6: grading-drift convergence + learning step advances would be silently skipped without it",
+        "rule 6: grading-drift convergence + learning step advances would be silently skipped without it; "
+        "Layer 110: a new card's due is a placeholder (its place is anki_due), so it moves daily alone",
+        new_card_placeholder=True,
     ),
     DirectionField("reps", "reps", True, "FSRS counter; feeds revlog + graduation checks"),
     DirectionField("lapses", "lapses", True, "FSRS counter; feeds relearning detection"),
@@ -176,6 +188,52 @@ NON_STATE_COLUMNS: frozenset[str] = frozenset(
 # Derived views — consume these instead of re-enumerating fields.
 SYNC_COMPARABLE_MODEL_FIELDS: tuple[str, ...] = tuple(f.model_field for f in DIRECTION_FIELDS if f.sync_comparable)
 DOMAIN_CONSTRAINED_FIELDS: tuple[DirectionField, ...] = tuple(f for f in DIRECTION_FIELDS if f.domain is not None)
+NEW_CARD_PLACEHOLDER_MODEL_FIELDS: tuple[str, ...] = tuple(
+    f.model_field for f in DIRECTION_FIELDS if f.sync_comparable and f.new_card_placeholder
+)
+
+#: States that hold a card out of the queue without changing what is underneath.
+_HELD_STATES = (SRSState.BURIED, SRSState.SUSPENDED)
+
+
+class SyncDiff(Enum):
+    """How a sync candidate differs from the stored direction (Layer 110)."""
+
+    SAME = "same"  # no sync-comparable field differs
+    PLACEHOLDER_ONLY = "placeholder_only"  # only new-card placeholders differ, both sides unscheduled-new
+    CHANGED = "changed"  # a real change: write it
+
+
+def is_unscheduled_new(state: DirectionState) -> bool:
+    """True for a direction with no schedule: NEW, or buried/suspended with nothing under it.
+
+    "Nothing under it" is no reps and no last review, the rule ``unbury_if_needed``
+    and ``set_suspended`` use to send a held row back to NEW (a seeded starter card
+    has a last review and no reps, and a real due). The reader's placeholder due
+    covers the same cards: queue 0, and a held card of type 0.
+    """
+    if state.state is SRSState.NEW:
+        return True
+    return state.state in _HELD_STATES and state.reps == 0 and state.last_review is None
+
+
+def sync_diff(local: DirectionState, candidate: DirectionState) -> SyncDiff:
+    """Classify the candidate against the stored direction over the sync-comparable fields.
+
+    A difference only in ``new_card_placeholder`` fields, with both sides
+    unscheduled-new, is ``PLACEHOLDER_ONLY``: the day's first sync used to rewrite
+    every new card for its placeholder ``due_at`` alone (Layer 110).
+    """
+    differing = [name for name in SYNC_COMPARABLE_MODEL_FIELDS if getattr(local, name) != getattr(candidate, name)]
+    if not differing:
+        return SyncDiff.SAME
+    if (
+        all(name in NEW_CARD_PLACEHOLDER_MODEL_FIELDS for name in differing)
+        and is_unscheduled_new(local)
+        and is_unscheduled_new(candidate)
+    ):
+        return SyncDiff.PLACEHOLDER_ONLY
+    return SyncDiff.CHANGED
 
 
 def _stored_value(state: DirectionState, model_field: str) -> object:

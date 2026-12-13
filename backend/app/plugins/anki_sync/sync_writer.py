@@ -1520,7 +1520,18 @@ class OfflineWriter:
         ``type IN (0, 1, 2)`` excludes manual rows (4), which are no answers, and
         filtered-deck rows (3), which Anki charges to the filtered deck and its
         ancestors rather than to the home deck this counts for (a filtered deck
-        nested under it is a known gap, PR #568 review (c)). Counts **rows** (per-answer), matching
+        nested under it is a known gap, PR #568 review (c)).
+        Three filtered-deck gaps are dormant, since the live collection had no
+        filtered deck on 2026-12-13 (tunatale-kjv0): Grade Now on a suspended or
+        buried card (Anki charges nothing; both twins count 1); a type-3 answer in a
+        filtered deck nested under the home deck (Anki charges home; both twins one
+        short); any answer in a top-level rescheduling filtered deck (Anki charges
+        the filtered deck; both twins one over). A type-3 row with a real factor on
+        a home-deck card is TT's own review-ahead grade
+        (``api/srs.py::_review_ahead_kind``), deliberately uncharged: Anki never
+        logs type 3 from a normal deck, because ``current.rs::current_card_state``
+        clamps a review card's due to today there.
+        Counts **rows** (per-answer), matching
         Anki's per-button increment, not distinct cards. TT's own mirror is
         ``db_counts.count_reviews_completed_today``; keep the two in step.
         """
