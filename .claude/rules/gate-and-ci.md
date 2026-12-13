@@ -35,8 +35,9 @@ fingerprint matches the tree, and you should not click past it.
 
 ## CI job layout
 
-CI is authoritative and `./test.sh` is a strict subset of it, so green locally is
-necessary but not sufficient. Adding a check to `test.sh` obliges you to add it to
+CI is authoritative and runs every check `./test.sh` runs, so green locally is
+necessary but not sufficient. One sample point is local-only: the backend suite at
+UTC (CI runs it at `Etc/GMT-3`; see `testing.md` § "The asymmetries"). Adding a check to `test.sh` obliges you to add it to
 `ci.yml` in the same commit; the reverse is not required.
 
 `.github/workflows/ci.yml` runs five parallel jobs: `backend` (ruff → checkers →
@@ -74,8 +75,9 @@ jobs were folded into `backend` and `frontend` (tunatale-1l26.16).
   `backend`, because only `anki-gates` has an oracle that can tell "TT
   and Anki disagree about the day" from "a fixture encodes a wall-clock
   assumption".
-- The clock/offset checks are the only CI-only checks; there are no local-only
-  ones.
+- The clock/offset checks are the only CI-only checks. The one local-only sample
+  point is the backend suite at UTC, given up when `backend-hostile-tz` folded into
+  `backend` (PR #572, owner 2026-12-13).
 - CI installs lean: every backend job runs `uv sync --no-default-groups --group
   dev` with `UV_NO_SYNC: "1"` at job level, so classla, stanza, torch and
   transformers are absent. A test may import only what the `dev` group declares;

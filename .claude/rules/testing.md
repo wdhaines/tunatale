@@ -92,10 +92,9 @@ sequence, file bytes), not mock-call shapes.
 
 ## What a green gate means
 
-**CI is authoritative, and `./test.sh` is a strict subset of it by construction:**
-green locally is necessary but not sufficient, and green in CI is the claim that
-counts. The subset direction is what makes that true, and it is maintained by
-hand:
+**CI is authoritative, and it runs every check `./test.sh` runs:** green locally
+is necessary but not sufficient, and green in CI is the claim that counts. The
+check-subset direction is what makes that true, and it is maintained by hand:
 
 - **Adding a check to `./test.sh` obliges you to add it to
   `.github/workflows/ci.yml` in the same commit.** The reverse is not required.
@@ -109,7 +108,12 @@ hand:
 | `backend` at `Etc/GMT-3` (the local gate runs `backend` at UTC) | a second full suite run is still not local; the pre-commit gate tests one offset, CI adds the other |
 | `backend-hostile-hour` (computed 04:xx zone, then the rollover band) | same, and its point is varying with wall-clock time, which a pre-commit gate cannot meaningfully sample |
 
-**Local-only: nothing.** Keep it that way.
+| local-only | why it is not in CI |
+|---|---|
+| the backend suite at UTC | the deliberate price of 7 jobs to 5 (PR #572, owner 2026-12-13): `backend` moved to `Etc/GMT-3` to absorb `backend-hostile-tz`. A merge commit is never gated locally, so the merged tree is tested at UTC by nothing; a UTC-only failure shows up at the next local gate |
+
+No other local-only *check* or sample point. Keep it that way: a new check in
+`./test.sh` goes into `ci.yml` in the same commit.
 
 ### CI installs only the `dev` group
 
