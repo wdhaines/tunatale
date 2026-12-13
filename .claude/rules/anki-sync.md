@@ -133,8 +133,12 @@ grave means hard-delete the TT collocation (`db.delete_collocations_for_graves`)
 a note missing *without* a grave means resurrect (reset pointers and re-mint, the
 force-full-download net). **Don't "simplify" `detect_and_reset_orphans` to recover
 every missing card** — that reintroduces the resurrection loop, where deleted
-cards keep coming back. This is note-level only; a bare card grave on a
-still-live note keeps the recovery path.
+cards keep coming back. One card-level case (Layer 111): a sentence row
+(`sibling_group` set) whose card is missing AND has a type-0 grave
+(`OfflineReader.get_grave_card_ids`) was deleted by the learner in Anki, and its
+row is hard-deleted (`SENTENCE_CARD_DELETE_HONOURED`), its line not flagged. Both
+conditions: card ids are `note_id + ord` and graves are never pruned, so a graved
+id can be live again. Any other card grave on a still-live note keeps the recovery path.
 
 ## Diagnostic (safe while Anki is open — read-only)
 

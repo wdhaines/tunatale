@@ -10,6 +10,7 @@ preserves FSRS state on the recreated card.
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
@@ -111,9 +112,10 @@ class FakeWriter:
 
 
 class FakeReader:
-    def __init__(self, records, grave_note_ids=None):
+    def __init__(self, records, grave_note_ids=None, grave_card_ids=None):
         self._records = records
         self._grave_note_ids = set(grave_note_ids or ())
+        self._grave_card_ids = set(grave_card_ids or ())
 
     def get_note_records(self):
         return self._records
@@ -123,6 +125,9 @@ class FakeReader:
 
     def get_grave_note_ids(self) -> set[int]:
         return self._grave_note_ids
+
+    def get_grave_card_ids(self) -> set[int]:
+        return self._grave_card_ids
 
 
 def _make_db_with_link(text: str, *, note_id: int, rec_cid: int, prod_cid: int) -> tuple[SRSDatabase, str]:
@@ -372,6 +377,25 @@ class TestGraveHonoring:
         assert item is not None
         assert item.anki_note_id == 999
 
+    def test_a_graved_vocab_card_on_a_live_note_is_recovered_not_deleted(self, caplog):
+        """Layer 111 honours a card grave for sentence rows only. A vocab card graved and
+        missing on a live note keeps today's recovery (reset the pointer, keep the row)."""
+        db, _ = _make_db_with_link("zdravo", note_id=999, rec_cid=998, prod_cid=997)
+        anchors = _add_anchor_rows(db, count=4)
+        rec = make_note_record(
+            anki_note_id=999, l2_text="zdravo", translation="zdravo_t", cards=[make_card_record(anki_card_id=998)]
+        )
+        sync = AnkiSync(db=db, _reader=FakeReader([*anchors, rec], grave_card_ids={997}), _writer=FakeWriter())
+
+        with caplog.at_level(logging.WARNING):
+            sync.detect_and_reset_orphans()
+
+        item = db.get_collocation("zdravo")
+        assert item is not None and item.anki_note_id == 999
+        assert item.directions[Direction.PRODUCTION].anki_card_id is None
+        assert item.directions[Direction.RECOGNITION].anki_card_id == 998
+        assert "SENTENCE_CARD_DELETE_HONOURED" not in caplog.text
+
 
 class TestOfflineReaderGraves:
     """OfflineReader.get_grave_note_ids reads Anki's graves table (type=1 notes)."""
@@ -394,6 +418,7 @@ class TestOfflineReaderGraves:
         conn.commit()
         reader = OfflineReader(conn, "0. Slovene", language_code="sl")
         assert reader.get_grave_note_ids() == {111, 222}
+        assert reader.get_grave_card_ids() == {333}
 
     def test_empty_set_when_graves_table_absent(self):
         import sqlite3
@@ -403,3 +428,4 @@ class TestOfflineReaderGraves:
         conn = sqlite3.connect(":memory:")  # minimal collection, no graves table
         reader = OfflineReader(conn, "0. Slovene", language_code="sl")
         assert reader.get_grave_note_ids() == set()
+        assert reader.get_grave_card_ids() == set()

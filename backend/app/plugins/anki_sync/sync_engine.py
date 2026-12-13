@@ -604,6 +604,22 @@ class AnkiSync:
             _log.info(
                 "Honored %d Anki note grave(s); hard-deleted TT collocations: %s", len(deleted_guids), deleted_guids
             )
+        # Layer 111: one card of a live "TT Sentence" note deleted in Anki (its cloze
+        # edited out of Text, then Empty Cards). MISSING and graved, both: card ids are
+        # note_id + ord and graves are never pruned, so a blank re-added in TT can land
+        # on a graved id and must survive. Sentence rows only; the line is not flagged,
+        # since the learner's Text already lacks the cloze. A card missing without a
+        # grave falls through to the put-back below.
+        for line, card_id, collocation_id in self._db.delete_sentence_rows_for_card_graves(
+            deleted_card_ids=self._reader.get_grave_card_ids() - live_card_ids
+        ):
+            _log.warning(
+                "SENTENCE_CARD_DELETE_HONOURED key=%s cid=%d collocation=%d"
+                " — deleted in Anki (card graved); TT row removed, the line's other cards kept",
+                line,
+                card_id,
+                collocation_id,
+            )
 
         tt_card_ids = self._db.list_anki_card_ids()
         if tt_card_ids:
@@ -1482,9 +1498,19 @@ class AnkiSync:
         difficulty_shifted = (ds.difficulty - 1.0) / 9.0 + 0.1
         factor = round(difficulty_shifted * 1000)
         preferred_id = int(ds.last_review.timestamp() * 1000) if ds.last_review else None
-        if preferred_id is not None and preferred_id in self._writer.revlog_ids_for_card(ds.anki_card_id):
-            # The grade is already in Anki under its own id: an earlier push sent its tt_revlog row (a grade
-            # made during that push, Layer 99). Deriving another row would log the review twice.
+        if preferred_id is not None and preferred_id // 1000 in {
+            i // 1000 for i in self._writer.revlog_ids_for_card(ds.anki_card_id)
+        }:
+            # The grade is already in Anki: an earlier push sent its tt_revlog row (a grade made during that
+            # push, Layer 99), or the card was put back under its old id and its history re-attached (Layer
+            # 111). Deriving another row would log the review twice. Compared at second precision: a grade
+            # that came from the phone reaches TT as cards.data.lrt (whole seconds), while its revlog id has
+            # a millisecond part, and the exact-ms test wrote a fake learn row a few hundred ms before it.
+            if (guid, direction.value) in self._recovered_directions:
+                # Nothing to push, but the put-back card was inserted with reps/lapses 0, and they reached
+                # it only as a side effect of writing a row: the pull then copied 0/0 into TT, and a second
+                # loss returned the card NEW in both apps.
+                self._writer.restore_card_counts(ds.anki_card_id, reps=ds.reps, lapses=ds.lapses)
             return False
         is_lapse = ds.prior_state == SRSState.REVIEW and ds.last_rating == Rating.AGAIN.value
         self._writer.write_revlog(
