@@ -1043,7 +1043,7 @@ class SrsItemResponse(BaseModel):
     """Response of create_item, patch_item, reset_item, restore_known_item,
     set_item_state, and suspend_item; the element of list_items and untrack_item.
 
-    Exactly 30 keys, one per ``_item_to_dict`` output key.
+    Exactly 31 keys, one per ``_item_to_dict`` output key.
     """
 
     id: int
@@ -1069,6 +1069,9 @@ class SrsItemResponse(BaseModel):
     source_sentence_translation: str
     image_url: str | None
     audio_url: str | None
+    # Whether 'Sounds wrong?' can draw a different take (tunatale-mtmt): a Forvo
+    # clip, or a Gemini take. An Azure re-draw returns the identical take.
+    audio_redraws: bool
     grammar: str
     # Set on a contrast card only; the review screen draws it above the sentence.
     paradigm: ItemParadigm | None = None

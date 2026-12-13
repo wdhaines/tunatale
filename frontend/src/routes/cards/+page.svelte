@@ -389,7 +389,7 @@
 									{#if !item.lesson_line && !item.drill}
 										<button role="menuitem" onclick={() => startEdit(item)}>{t('cards.edit')}</button>
 									{/if}
-									{#if item.card_type === 'vocab' && item.audio_url}
+									{#if item.card_type === 'vocab' && item.audio_url && item.audio_redraws}
 										<button role="menuitem" onclick={() => { closeMenu(); reportItem = item; }}>{t('soundsWrong.button')}</button>
 									{/if}
 									<button role="menuitem" onclick={() => { closeMenu(); resetItem(item.id); }}>{t('cards.reset')}</button>

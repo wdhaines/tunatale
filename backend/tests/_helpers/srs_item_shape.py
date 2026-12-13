@@ -46,6 +46,7 @@ SRS_ITEM_KEYS = {
     "source_sentence_translation",
     "image_url",
     "audio_url",
+    "audio_redraws",
     "grammar",
     "paradigm",
     "focus",

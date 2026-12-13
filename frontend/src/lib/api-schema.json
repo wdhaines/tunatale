@@ -3912,6 +3912,10 @@
             "title": "Article",
             "type": "string"
           },
+          "audio_redraws": {
+            "title": "Audio Redraws",
+            "type": "boolean"
+          },
           "audio_source": {
             "anyOf": [
               {
@@ -4138,6 +4142,7 @@
           "source_sentence_translation",
           "image_url",
           "audio_url",
+          "audio_redraws",
           "grammar",
           "note",
           "article",
@@ -5476,7 +5481,7 @@
         "type": "object"
       },
       "SrsItemResponse": {
-        "description": "Response of create_item, patch_item, reset_item, restore_known_item,\nset_item_state, and suspend_item; the element of list_items and untrack_item.\n\nExactly 30 keys, one per ``_item_to_dict`` output key.",
+        "description": "Response of create_item, patch_item, reset_item, restore_known_item,\nset_item_state, and suspend_item; the element of list_items and untrack_item.\n\nExactly 31 keys, one per ``_item_to_dict`` output key.",
         "properties": {
           "anki_note_id": {
             "anyOf": [
@@ -5492,6 +5497,10 @@
           "article": {
             "title": "Article",
             "type": "string"
+          },
+          "audio_redraws": {
+            "title": "Audio Redraws",
+            "type": "boolean"
           },
           "audio_url": {
             "anyOf": [
@@ -5683,6 +5692,7 @@
           "source_sentence_translation",
           "image_url",
           "audio_url",
+          "audio_redraws",
           "grammar",
           "note",
           "article",
