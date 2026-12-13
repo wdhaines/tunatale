@@ -86,7 +86,8 @@ post-grade `stability`/`difficulty`), `get_card`, `get_revlog`, `note_ords`,
   `search`, with `reschedule` (the dialog's "Reschedule cards based on my answers"),
   and emptying it (`deck_id` None empties every filtered deck, since ops are written
   before the id exists). With `reschedule` off every answer is a preview: type 3,
-  factor 0, card left in its queue (`test_parity_review_today.py`). Reading counts
+  factor 0 (`is_cramming()`), charged to the filtered deck; emptying it restores the
+  card's home queue (`test_parity_review_today.py`). Reading counts
   (`deck_today`, `get_queue`) between answers builds the queue and trips gotcha 13.
 - `get_card_row` — the card's stored columns (`type`, `queue`, `due`, `ivl`,
   `factor`, `reps`, `lapses`, `left`, `odue`, `odid`, `data`). `get_card` is the

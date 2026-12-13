@@ -13,8 +13,9 @@ cutoff; the near-cutoff rows are pinned from source in ``test_srs_database.py``
 writes, including one TT never writes itself: Set Due Date "0" on a new card under FSRS
 leaves a review-queue card with ``ivl`` 0, so its next answer is a type-1 row with
 ``lastIvl`` 0, which Anki charges (PR #567 review F2). A preview in a filtered deck with
-rescheduling off logs type 3 / factor 0 and leaves a DayLearn card in DayLearn, so the
-home answer after it is charged and the preview row is no predecessor (F3).
+rescheduling off logs type 3 / factor 0 (Anki's ``is_cramming()``) and is charged to the
+filtered deck, not the home deck; emptying the deck puts a DayLearn card back in DayLearn,
+so the home answer after it is charged and the preview row is no predecessor (F3).
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ from app.plugins.anki_sync.sync_writer import OfflineWriter
 from app.srs.anki_mirror.rollover import anki_today, local_today_rollover
 from app.srs.database import SRSDatabase
 from app.srs.fsrs import DEFAULT_FSRS5_PARAMS
+from tests._helpers.localtz import local_timezone, timezone_with_local_hour
 from tests.anki_oracle.harness_fixtures import run_oracle
 from tests.anki_oracle.synthetic_collection import DEFAULT_DESIRED_RETENTION, SyntheticCollection
 
@@ -141,26 +143,30 @@ def _anki_side_count(rows: list[dict]) -> int:
 @pytest.mark.oracle
 @pytest.mark.parametrize(("steps", "setup", "ops", "expected"), [c[1:] for c in CASES], ids=[c[0] for c in CASES])
 def test_both_counters_match_ankis_review_today(synthetic_collection: SyntheticCollection, steps, setup, ops, expected):
-    coll = synthetic_collection
-    coll.enable_fsrs(weights=DEFAULT_FSRS5_PARAMS.weights, retention=DEFAULT_DESIRED_RETENTION)
-    coll.set_learning_steps(learn_steps=steps[0], relearn_steps=steps[1])
-    coll.add_note(id=_NID, guid="g-review-today", fields=["front", "back"])
-    setup(coll)
-    coll.save()
+    # Pinned to local 01:xx: within 10 minutes before 04:00 the 10m step reaches the
+    # cutoff and becomes InDays, which moves Anki's own count for the live-step cases
+    # (PR #568 review G2). The TZ is inherited by the oracle subprocess.
+    with local_timezone(timezone_with_local_hour(1)):
+        coll = synthetic_collection
+        coll.enable_fsrs(weights=DEFAULT_FSRS5_PARAMS.weights, retention=DEFAULT_DESIRED_RETENTION)
+        coll.set_learning_steps(learn_steps=steps[0], relearn_steps=steps[1])
+        coll.add_note(id=_NID, guid="g-review-today", fields=["front", "back"])
+        setup(coll)
+        coll.save()
 
-    raw = run_oracle(
-        coll.path,
-        [*ops, {"op": "get_revlog", "card_id": _CID}, {"op": "deck_today", "deck_id": 1}],
-    ).raw()
-    n = len(ops)
-    for i in range(n):
-        assert "error" not in raw[f"{ops[i]['op']}_{i}"], raw[f"{ops[i]['op']}_{i}"]
-    rows = raw[f"get_revlog_{n}"]
-    deck = raw[f"deck_today_{n + 1}"]
-    day, anki_count = deck["rev_today"]
-    assert day == deck["today"], f"Anki's revToday is stamped for another day: {deck}"
-    assert anki_count == expected, f"Anki's own review_today moved: {deck}, rows {rows}"
+        raw = run_oracle(
+            coll.path,
+            [*ops, {"op": "get_revlog", "card_id": _CID}, {"op": "deck_today", "deck_id": 1}],
+        ).raw()
+        n = len(ops)
+        for i in range(n):
+            assert "error" not in raw[f"{ops[i]['op']}_{i}"], raw[f"{ops[i]['op']}_{i}"]
+        rows = raw[f"get_revlog_{n}"]
+        deck = raw[f"deck_today_{n + 1}"]
+        day, anki_count = deck["rev_today"]
+        assert day == deck["today"], f"Anki's revToday is stamped for another day: {deck}"
+        assert anki_count == expected, f"Anki's own review_today moved: {deck}, rows {rows}"
 
-    shape = [(r["type"], r["ivl"], r["lastIvl"]) for r in rows]
-    assert _tt_count(rows) == anki_count, f"TT count_reviews_completed_today vs Anki; rows {shape}"
-    assert _anki_side_count(rows) == anki_count, f"OfflineWriter.count_reviews_today_for_deck vs Anki; rows {shape}"
+        shape = [(r["type"], r["ivl"], r["lastIvl"]) for r in rows]
+        assert _tt_count(rows) == anki_count, f"TT count_reviews_completed_today vs Anki; rows {shape}"
+        assert _anki_side_count(rows) == anki_count, f"OfflineWriter.count_reviews_today_for_deck vs Anki; rows {shape}"

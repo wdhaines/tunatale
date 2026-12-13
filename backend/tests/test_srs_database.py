@@ -2070,8 +2070,10 @@ class TestReviewCountKeysOnPreAnswerQueue:
         self._row(srs_db, previewed, start + timedelta(seconds=2), kind=3, interval=0, last_interval=-60)
         self._row(srs_db, previewed, start + timedelta(seconds=3), kind=0, interval=3, last_interval=1, factor=566)
         early = self._card(srs_db, "early")
-        self._row(srs_db, early, start, kind=3, interval=-600, last_interval=5, factor=650)
-        self._row(srs_db, early, start + timedelta(seconds=3), kind=2, interval=3, last_interval=1, factor=640)
+        # Distinct instants: tt_revlog's id is the answer's millisecond, and a row on
+        # another card's instant is dropped (INSERT OR IGNORE).
+        self._row(srs_db, early, start + timedelta(seconds=1), kind=3, interval=-600, last_interval=5, factor=650)
+        self._row(srs_db, early, start + timedelta(seconds=4), kind=2, interval=3, last_interval=1, factor=640)
         # previewed: its home answer is charged. early: the early-review lapse queued
         # an intraday relearn step, so the relearn answer is not.
         assert srs_db.count_reviews_completed_today(today) == 1

@@ -238,9 +238,11 @@ class DbCountsMixin:
         was answered from New (Anki logs ``NewState`` as ``InSecs(0)``) and is
         never charged, whatever came before: a Cards-page reset writes no revlog
         row, so the pre-reset review is still the previous row (PR #567 review F1).
-        A preview answer (type 3, factor 0: a no-reschedule filtered deck)
-        is never the previous row: it leaves the card's queue as it was (PR #567
-        review F3, measured on the binary). With no previous row, ``last_interval >= 1`` decides. The Anki-side twin, which writes the deck's ``review_today``, is
+        A preview answer (type 3, factor 0, Anki's own
+        ``RevlogEntry::is_cramming()``, rslib/src/revlog/mod.rs) is never the
+        previous row: emptying the no-reschedule filtered deck puts the card
+        back in the home queue it had before (PR #567 review F3, measured on
+        the binary). With no previous row, ``last_interval >= 1`` decides. The Anki-side twin, which writes the deck's ``review_today``, is
         ``OfflineWriter.count_reviews_today_for_deck``; keep the two in step.
         ``tt_revlog`` holds both TT-native grades (written at grade time) and
         Anki-pulled grades (ingested in ``sync_pull``), so this needs no
