@@ -244,6 +244,50 @@ beforeEach(async () => {
 });
 
 describe("Role tab (h0q3.88)", () => {
+  // tunatale-h0q3.104 (owner 12-14, option B): the Role tab's caption marks a
+  // speaker's name and your turn with a colon, styled apart from spoken lines,
+  // and the narrator's directions as directions; the title keeps the plain text.
+  it("h0q3.104: the caption marks names, your turn and directions", async () => {
+    const audio = lessonAudio();
+    const track = audio.sections!.find((s) => s.audio_id === "role-Juan-ceb")!;
+    const rows: [string, string, string][] = [
+      ["name", "en", "The woman"],
+      ["context", "ceb", "Maayong buntag."],
+      ["your_turn", "en", "Juan"],
+      ["answer", "ceb", "Maayo man."],
+      ["next", "en", "Next"],
+      ["narrator", "en", "Earlier: John visits."],
+    ];
+    track.cues = rows.map(([role, language_code, text], k) => ({
+      ...cue(track.section_index, "take_role", { kind: "drill", target_index: k }, text),
+      index: k,
+      role,
+      language_code,
+      start_ms: k * 3000,
+      end_ms: k * 3000 + 2500,
+    }));
+    const m = mount(audio);
+    await tick();
+    await fireEvent.click(m.tab("Role")!);
+    await tick();
+    const seen: [string, string, string][] = [];
+    for (let k = 0; k < rows.length; k++) {
+      el().currentTime = k * 3 + 0.5;
+      await tick();
+      const caption = m.container.querySelector<HTMLElement>(".current-line")!;
+      const kind = [...caption.classList].find((c) => c.startsWith("cue-")) ?? "";
+      seen.push([caption.textContent!.trim(), kind, caption.title]);
+    }
+    expect(seen).toEqual([
+      ["The woman:", "cue-name", "The woman"],
+      ["Maayong buntag.", "", "Maayong buntag."],
+      ["Juan:", "cue-your-turn", "Juan"],
+      ["Maayo man.", "", "Maayo man."],
+      ["Next", "cue-direction", "Next"],
+      ["Earlier: John visits.", "cue-direction", "Earlier: John visits."],
+    ]);
+  });
+
   it("F1: is shown only when the lesson has take-a-role tracks", async () => {
     const withRoles = mount();
     await tick();

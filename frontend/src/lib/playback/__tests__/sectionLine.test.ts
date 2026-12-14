@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Cue } from "#lib/api.js";
-import { sectionLineParts, shownText, storyDrills } from "../sectionLine.js";
+import {
+  captionKind,
+  captionText,
+  sectionLineParts,
+  shownText,
+  storyDrills,
+} from "../sectionLine.js";
 
 /** The line as Listen reads it: the two parts joined. */
 function sectionLine(cues: Cue[] | null, current: Cue | null, title: string): string {
@@ -202,5 +208,54 @@ describe("the written spelling (tunatale-h0q3.82)", () => {
     expect(shownText(c)).toBe("Drill");
     expect(shownText({ ...c, written: "Drîll" })).toBe("Drîll");
     expect(shownText(null)).toBe("");
+  });
+});
+
+// tunatale-h0q3.104 (owner 12-14, option B): on a take-a-role track the caption
+// marks what kind of cue it is. A speaker's name reads "Inting:", your turn too
+// (styled apart), and the narrator's Next and scene notes are directions. Every
+// spoken line, the English prompt included, stays a plain line.
+describe("captionKind / captionText (h0q3.104)", () => {
+  const role = (r: string, text: string, lang = "en", type = "take_role") =>
+    cue(8, 0, r, lang, text, type);
+
+  it.each([
+    ["name", "The woman", "name", "The woman:"],
+    ["your_turn", "Inting", "your-turn", "Inting:"],
+    ["next", "Next", "direction", "Next"],
+    [
+      "narrator",
+      "Earlier: John and Vincent visit Mr. Abaya.",
+      "direction",
+      "Earlier: John and Vincent visit Mr. Abaya.",
+    ],
+  ])("a %s cue (%s) is marked", (r, text, kind, shown) => {
+    const c = role(r, text);
+    expect(captionKind(c)).toBe(kind);
+    expect(captionText(c)).toBe(shown);
+  });
+
+  it.each([
+    ["context", "ceb", "Maayong buntag."],
+    ["answer", "ceb", "Maayo man."],
+    ["answer_next", "ceb", "Karon pa gyud."],
+    ["prompt", "en", "Is Mr. Abaya there?"],
+    ["prompt", "ceb", "Unsa may ato?"],
+  ])("a %s line (%s) stays a plain line", (r, lang, text) => {
+    const c = role(r, text, lang);
+    expect(captionKind(c)).toBeNull();
+    expect(captionText(c)).toBe(text);
+  });
+
+  it("off a take-a-role track nothing is marked, the narrator included", () => {
+    const c = role("narrator", "Key phrases", "en", "key_phrases");
+    expect(captionKind(c)).toBeNull();
+    expect(captionText(c)).toBe("Key phrases");
+  });
+
+  it("a name's written spelling gets the colon; no cue gives an empty caption", () => {
+    expect(captionText({ ...role("name", "Doktor"), written: "Doktór" })).toBe("Doktór:");
+    expect(captionKind(null)).toBeNull();
+    expect(captionText(null)).toBe("");
   });
 });

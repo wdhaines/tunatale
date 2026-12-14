@@ -18,7 +18,7 @@
 	import { takeRoleNamesPref } from '#lib/stores/takeRoleNamesPref.svelte.js';
 	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import { splitCaption, activeChunkIndex } from '#lib/captionChunks.js';
-	import { sectionLineParts, shownText } from '#lib/playback/sectionLine.js';
+	import { captionKind, captionText, sectionLineParts, shownText } from '#lib/playback/sectionLine.js';
 	import type { SectionType } from '#lib/sectionTypes.js';
 	import { createWakeLock } from '#lib/voice/wakeLock.js';
 	import { t } from '#lib/i18n/i18n.svelte.js';
@@ -287,7 +287,12 @@
 	});
 
 	// --- Chunked caption state ---
-	const captionChunks = $derived(ctrl.currentCue ? splitCaption(shownText(ctrl.currentCue)) : []);
+	const captionChunks = $derived(ctrl.currentCue ? splitCaption(captionText(ctrl.currentCue)) : []);
+	// A take-a-role cue's kind styles its caption apart from spoken lines (h0q3.104).
+	const captionCueClass = $derived.by(() => {
+		const kind = captionKind(ctrl.currentCue);
+		return kind ? `cue-${kind}` : '';
+	});
 	// The separator is a value, not template text: Svelte trims whitespace at a block's edge.
 	const SECTION_LINE_SEP = ' · ';
 	const sectionLineText = $derived(sectionLineParts(ctrl.activeCues, ctrl.currentCue, ctrl.currentSectionTitle));
@@ -1067,7 +1072,7 @@
 		     synced transcript is the subtitle there. -->
 		{#if captionBlurPref.enabled}
 			<button
-				class="current-line blurred"
+				class="current-line blurred {captionCueClass}"
 				class:revealed={captionRevealed}
 				title={shownText(ctrl.currentCue)}
 				onclick={revealCaption}
@@ -1076,7 +1081,7 @@
 				{captionChunks[captionIdx] ?? ''}
 			</button>
 		{:else}
-			<div class="current-line" title={shownText(ctrl.currentCue)}>
+			<div class="current-line {captionCueClass}" title={shownText(ctrl.currentCue)}>
 				{captionChunks[captionIdx] ?? ''}
 			</div>
 		{/if}
@@ -1121,6 +1126,26 @@
 		/* Movie-caption line breaks: when a chunk needs two lines, split them
 		   evenly instead of filling line 1 and orphaning the last word. */
 		text-wrap: balance;
+	}
+	/* Take-a-role cue kinds (h0q3.104, owner's option B): a name and the
+	   narrator's directions sit smaller and muted under the spoken line's size;
+	   your turn's name in the primary colour. */
+	.current-line.cue-name,
+	.current-line.cue-your-turn,
+	.current-line.cue-direction {
+		font-size: 1rem;
+	}
+	.current-line.cue-name {
+		color: var(--color-muted);
+		font-weight: 600;
+	}
+	.current-line.cue-your-turn {
+		color: var(--color-primary);
+	}
+	.current-line.cue-direction {
+		color: var(--color-muted);
+		font-weight: 500;
+		font-style: italic;
 	}
 	.current-line.blurred {
 		filter: blur(8px);

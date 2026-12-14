@@ -25,6 +25,32 @@ export function shownText(cue: Cue | null): string {
   return cue?.written ?? cue?.text ?? "";
 }
 
+// tunatale-h0q3.104 (owner 12-14, option B): on a take-a-role track a caption
+// says what kind of cue it is. A speaker's name ("name") and your character's
+// name cueing your line ("your_turn") read "Inting:"; the narrator's "Next" and
+// scene notes are directions. Spoken lines, the English prompt included, stay
+// plain, as does every cue off a take-a-role track.
+export type CaptionKind = "name" | "your-turn" | "direction";
+const CAPTION_KINDS: Record<string, CaptionKind> = {
+  name: "name",
+  your_turn: "your-turn",
+  next: "direction",
+  narrator: "direction",
+};
+
+/** What kind of take-a-role cue a caption shows, or null for a spoken line. */
+export function captionKind(cue: Cue | null): CaptionKind | null {
+  if (cue?.section_type !== "take_role") return null;
+  return CAPTION_KINDS[cue.role] ?? null;
+}
+
+/** The words the caption prints: a speaker's name ends with a colon. */
+export function captionText(cue: Cue | null): string {
+  const kind = captionKind(cue);
+  const text = shownText(cue);
+  return kind === "name" || kind === "your-turn" ? `${text}:` : text;
+}
+
 /** One step of a story drill: the cue you hear, and the sentence you say. */
 export interface StoryDrillStep {
   prompt: Cue;
