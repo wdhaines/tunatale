@@ -104,6 +104,32 @@ describe("SentenceLineEditor", () => {
     expect(bilen.querySelector(".part")?.className).toContain("declined");
   });
 
+  it("a word with a stem has two taps: the stem blanks the stem, the part toggles the part (h0q3.70)", async () => {
+    const l = line({
+      text: "Bilen er rød.",
+      tokens: [
+        tok(0, 5, {
+          part: [3, 5],
+          state: "on",
+          origin: "lesson",
+          stem: tok(0, 3, { gloss: "car" }),
+        }),
+        tok(6, 8),
+      ],
+    });
+    const { view, stage } = mount(l);
+    const stem = view.getByRole("button", { name: "Bil" });
+    const part = view.getByRole("button", { name: "en" });
+    expect(part.className).toContain("on");
+    await fireEvent.click(stem);
+    expect(stage.cards["0-3"].on).toBe(true);
+    expect(stage.cards["3-5"].on).toBe(true);
+    expect(stem.className).toContain("mine");
+    await fireEvent.click(part);
+    expect(stage.cards["3-5"].on).toBe(false);
+    expect(part.className).toContain("declined");
+  });
+
   it("the whole-sentence pill toggles", async () => {
     const { view } = mount();
     const pill = view.getByRole("button", { name: "whole sentence" });

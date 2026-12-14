@@ -5310,6 +5310,16 @@
             "title": "State",
             "type": "string"
           },
+          "stem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SentenceLineToken"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "suggested": {
             "title": "Suggested",
             "type": "boolean"

@@ -78,7 +78,18 @@
 				{@const token = piece.token}
 				{@const key = tokenKey(token)}
 				{@const [s, e] = tokenSpan(token)}
-				{#if token.part}
+				{#if token.part && token.stem}
+					{@const stemKey = tokenKey(token.stem)}
+					<span class="word"
+						><button
+							class="tok stem {cardClass(stemKey)}"
+							aria-pressed={Boolean(stage.cards[stemKey]?.on)}
+							onclick={() => tap(stemKey)}>{line.text.slice(token.start, s)}</button
+						><button class="tok part {cardClass(key)}" aria-pressed={Boolean(stage.cards[key]?.on)} onclick={() => tap(key)}
+							>{line.text.slice(s, e)}</button
+						></span
+					>
+				{:else if token.part}
 					<button class="tok" aria-pressed={Boolean(stage.cards[key]?.on)} onclick={() => tap(key)}
 						>{line.text.slice(token.start, s)}<span class="part {cardClass(key)}">{line.text.slice(s, e)}</span
 						>{line.text.slice(e, token.end)}</button
@@ -179,6 +190,14 @@
 	.part {
 		border-radius: 5px;
 		padding: 0.3rem 0.1rem;
+	}
+	/* A word with two taps (stem, part) still reads as one word: no gap, no wrap between them. */
+	.word {
+		white-space: nowrap;
+	}
+	.word .tok,
+	.word .tok.on {
+		padding-inline: 0.06rem;
 	}
 	.tok.mine::after,
 	.part.mine::after {

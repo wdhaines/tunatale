@@ -89,7 +89,13 @@ def _line(db, line_key: str, base: SentenceCard | None = None) -> tuple[list[tup
     return rows, base
 
 
-def _check_whole_words(text: str, span: tuple[int, int]) -> None:
+def _check_whole_words(text: str, span: tuple[int, int], part: tuple[int, int] | None = None) -> None:
+    """Refuse *span* unless it is whole words; or, given the list *part* that follows it inside
+    its word, unless it is that word's stem (span and part together are whole words)."""
+    if part is not None:
+        if span[1] != part[0]:
+            raise NotWholeWords(f"{span} is not the stem before {part} in {text!r}")
+        span = (span[0], part[1])
     s, e = span
     ok = (
         0 <= s < e <= len(text)
@@ -103,13 +109,16 @@ def _check_whole_words(text: str, span: tuple[int, int]) -> None:
         raise NotWholeWords(f"{span} is not whole words of {text!r}")
 
 
-def plan_blank(db, line_key: str, span: tuple[int, int], base: SentenceCard | None = None) -> BlankPlan:
+def plan_blank(
+    db, line_key: str, span: tuple[int, int], base: SentenceCard | None = None, *, part: tuple[int, int] | None = None
+) -> BlankPlan:
     """The line's card, and the row that already blanks *span*; raise when *span* cannot be a blank.
 
     *base*: the line's whole-line card when it has no row yet (``sentence_lines.line_card``).
+    *part*: the list part *span* is the stem of (tunatale-h0q3.70), which lets *span* end inside a word.
     """
     rows, card = _line(db, line_key, base)
-    _check_whole_words(card.text, span)
+    _check_whole_words(card.text, span, part)
     for (_, _, row_id), c in rows:
         if c.blank is None:
             continue
@@ -127,10 +136,17 @@ def own_gloss(card: SentenceCard, span: tuple[int, int]) -> str:
 
 
 def add_blank(
-    db, language_code: str, line_key: str, span: tuple[int, int], gloss: str, *, base: SentenceCard | None = None
+    db,
+    language_code: str,
+    line_key: str,
+    span: tuple[int, int],
+    gloss: str,
+    *,
+    base: SentenceCard | None = None,
+    part: tuple[int, int] | None = None,
 ) -> int:
     """Add the blank *span* to the line; return its row id (the existing row's, when it has one)."""
-    plan = plan_blank(db, line_key, span, base)
+    plan = plan_blank(db, line_key, span, base, part=part)
     if plan.existing is not None:
         return plan.existing
     return _add_row(db, language_code, line_key, plan.card.with_blank(span, gloss))
@@ -173,6 +189,8 @@ class LineEditPlan:
     marks_off: list[str] = field(default_factory=list)  # list cards turned on: clear their marks
     removals: list[int] = field(default_factory=list)
     adds: list[tuple[ListLine, Span]] = field(default_factory=list)  # mined cards to write
+    # A mined stem's list part, by (line_key, stem span): the part lets the stem end inside its word.
+    stem_parts: dict[tuple[str, tuple[int, int]], tuple[int, int]] = field(default_factory=dict)
     list_on: list[str] = field(default_factory=list)  # list cards turned on that the deck lacks
     needs_gloss: list[GlossNeed] = field(default_factory=list)
     linked_after: dict[str, int] = field(default_factory=dict)  # a linked line's card count after the edit
@@ -219,6 +237,8 @@ def plan_line_edits(db, lesson: Lesson, content_id: str, edits: list[dict]) -> L
         seen.add(line_key)
         read = read_line(db, listed, marks)
         tokens = {t.span: t for t in read.tokens}
+        stems = {t.stem.span: t.part for t in read.tokens if t.stem is not None}
+        tokens.update({t.stem.span: t.stem for t in read.tokens if t.stem is not None})
         on, off = _spans(edit.get("on", [])), _spans(edit.get("off", []))
         for span in on + off:
             if span is not None and span not in tokens:
@@ -262,7 +282,9 @@ def plan_line_edits(db, lesson: Lesson, content_id: str, edits: list[dict]) -> L
             if span is not None:
                 # The same check ``add_blank`` makes, here, so ``apply_rows`` cannot raise after
                 # the grades, marks and study pass are written (review F3).
-                plan_blank(db, line_key, span, listed.card)
+                plan_blank(db, line_key, span, listed.card, part=stems.get(span))
+                if span in stems:
+                    plan.stem_parts[(line_key, span)] = stems[span]
             plan.adds.append((listed, span))
             if span is not None:
                 word = read.text[span[0] : span[1]]
@@ -324,7 +346,9 @@ def apply_rows(
                 word = listed.card.text[span[0] : span[1]]
                 result.not_made.append({"line_key": line_key, "start": span[0], "end": span[1], "word": word})
                 continue
-            row_id = add_blank(db, language_code, line_key, span, gloss, base=listed.card)
+            row_id = add_blank(
+                db, language_code, line_key, span, gloss, base=listed.card, part=plan.stem_parts.get((line_key, span))
+            )
         result.made.append(row_id)
         unit = db.get_collocation_by_id(row_id)[1].syntactic_unit
         result.voice.append((row_id, LessonCard(unit=unit, role=listed.role, cue_role=listed.cue_role)))

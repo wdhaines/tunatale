@@ -4811,6 +4811,7 @@ export interface components {
        * @enum {string}
        */
       state: "on" | "off" | "declined";
+      stem?: components["schemas"]["SentenceLineToken"] | null;
       /** Suggested */
       suggested: boolean;
     };

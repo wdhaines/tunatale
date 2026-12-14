@@ -3,7 +3,8 @@
  *
  * The server sends each line's tokens (`sentence_lines`, never split here); a
  * stage is the learner's copy of which cards are on. A token toggles its blank,
- * or the part of the word the lesson blanks (a linker suffix); the whole-line
+ * or the part of the word the lesson blanks (a linker suffix); such a word's stem
+ * is a card of its own (tunatale-h0q3.70); the whole-line
  * card toggles like a blank (owner, 2026-11-20). Two refusals happen on the page
  * before Save, and the server enforces both again:
  *
@@ -54,6 +55,11 @@ export function tokenSpan(token: SentenceLineToken): [number, number] {
   return token.part ?? [token.start, token.end];
 }
 
+/** Every card a line's words carry: each token, and the stem beside a word's part (tunatale-h0q3.70). */
+export function cardTokens(line: SentenceLine): SentenceLineToken[] {
+  return line.tokens.flatMap((t) => (t.stem ? [t.stem, t] : [t]));
+}
+
 export function tokenKey(token: SentenceLineToken): string {
   const [s, e] = tokenSpan(token);
   return `${s}-${e}`;
@@ -79,7 +85,7 @@ function keepsTheNote(card: StagedCard): boolean {
 /** The line as the server read it; with *offer*, those suggested tokens' keys staged on (Grade's budget). */
 export function initStage(line: SentenceLine, offer: ReadonlySet<string> = new Set()): LineStage {
   const cards: Record<string, StagedCard> = {};
-  for (const token of line.tokens) {
+  for (const token of cardTokens(line)) {
     const card = staged(token);
     const key = tokenKey(token);
     if (card) cards[key] = card;
@@ -195,7 +201,7 @@ export function addedBlanks(
   stage: LineStage,
 ): { key: string; word: string; gloss: string }[] {
   const was = initStage(line).cards;
-  return line.tokens
+  return cardTokens(line)
     .filter((t) => {
       const c = stage.cards[tokenKey(t)];
       return c?.on && c.origin !== "lesson" && !was[tokenKey(t)]?.on;

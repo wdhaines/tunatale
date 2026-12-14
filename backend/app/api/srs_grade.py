@@ -322,6 +322,7 @@ def _token_dict(token) -> dict:
         "gloss": token.gloss,
         "in_deck": token.in_deck,
         "suggested": token.suggested,
+        "stem": _token_dict(token.stem) if token.stem is not None else None,
     }
 
 

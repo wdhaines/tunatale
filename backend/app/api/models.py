@@ -2142,6 +2142,9 @@ class SentenceLineToken(BaseModel):
     # The word says a form of the day's pattern (tunatale-ve4p.37): Grade offers it as a blank,
     # on within ``sentence_budget``. Its state stays ``off`` until it is a card.
     suggested: bool
+    # A word with a ``part``: the rest of it before the part, a card of its own that a tap on
+    # the stem toggles (tunatale-h0q3.70). Null for every other token.
+    stem: SentenceLineToken | None = None
 
 
 class SentenceLine(BaseModel):
