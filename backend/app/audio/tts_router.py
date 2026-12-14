@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from app.audio.ports import Enunciation, TTSService
 
@@ -80,6 +80,7 @@ class RoutingTTSService:
         line: bool = False,
         stressed: tuple[int, int] | None = None,
         stress_spelling: str | None = None,
+        **ladder: Any,
     ) -> None:
         """Hand *voice_id* to the adapter that serves it.
 
@@ -101,8 +102,13 @@ class RoutingTTSService:
                 adapter's own business.
             stress_spelling: A word's syllables, the stressed one in capitals,
                 passed through uninterpreted.
+            ladder: ``ladder`` and ``ladder_index``, a 3.8 lesson's build-up
+                (tunatale-tegj.5), passed to Gemini only when given; an adapter
+                that knows nothing of ladders is called exactly as before.
         """
         adapter = self._adapter_for(voice_id)
+        if ladder and provider_for(voice_id) != "gemini":
+            raise ValueError(f"{voice_id!r} is not a Gemini voice, and only gemini-3.8 says a build-up ladder")
         await adapter.synthesize(
             text,
             voice_id,
@@ -114,6 +120,7 @@ class RoutingTTSService:
             line=line,
             stressed=stressed,
             stress_spelling=stress_spelling,
+            **ladder,
         )
 
     async def list_voices(self, language_code: str | None = None) -> list[dict]:

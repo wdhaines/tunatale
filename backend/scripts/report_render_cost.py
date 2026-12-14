@@ -25,7 +25,11 @@ AUDIO that comes back, measured in audio tokens. So those legs are an ESTIMATE,
 second, divided by the speaking rate, priced at
 ``_GEMINI_USD_PER_MILLION_AUDIO_TOKENS`` — three named constants, because the
 honest thing about this number is that it is derived, and a reader is entitled
-to see the derivation and disagree with a term. Hit-vs-miss is NOT estimated:
+to see the derivation and disagree with a term. A lesson pinned to gemini-3.8 is
+priced per request the 3.8 adapter sends instead (``Gemini38TTSService.planned``:
+one per ladder, one per distinct slow-line word), at that style's own pace, $9
+per 1M audio tokens until 2026-12-31 and $18 after, plus its text tokens
+(``render_cost._gemini_leg_stats``). Hit-vs-miss is NOT estimated:
 it is the same ``.exists()`` against the same shared cache directory, for both
 providers, so ``--cache-dir <empty dir>`` still gives the true cold price and the
 differing numbers between the two providers are the providers', not this
@@ -91,6 +95,7 @@ from app.audio.render_cost import (  # noqa: E402, F401
     _SynthValue,
     collect_keys,
     gemini_cache_path,
+    gemini_files,
     price_lessons,
 )
 from app.audio.slicer import PARENT_RATE, alignment_installed  # noqa: E402

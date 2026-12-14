@@ -45,9 +45,10 @@ import httpx
 from app.audio.model_pin import (
     _PIN,
     GEMINI_MODEL_RETIRES,
+    is_v38_model,
     pinned_model_now,
 )
-from app.audio.ports import Enunciation, TTSExhausted
+from app.audio.ports import Enunciation, Ladder, TTSExhausted, TTSService
 from app.audio.speech_length import longest_pause as measure_longest_pause
 from app.audio.speech_length import speech_seconds as measure_speech_seconds
 from app.audio.take_check import TAKE_CHECK_REROLLS, Check, TakeChecker
@@ -644,6 +645,7 @@ class GeminiTTSService:
         rewrite_gaps: Callable[[bytes, int], bytes | None] | None = None,
         take_checker: Callable[[str], TakeChecker | None] | None = None,
         today: Callable[[], date] | None = None,
+        v38: TTSService | None = None,
     ) -> None:
         if model is None or min_delay is None:
             from app.config import settings
@@ -694,6 +696,9 @@ class GeminiTTSService:
         self._take_checker = take_checker
         # Injected like the clocks: the retirement check reads the calendar.
         self._today = today if today is not None else date.today
+        # The adapter a lesson pinned to a 3.8 model renders through (tunatale-tegj.5):
+        # another endpoint and other request shapes, so its own class.
+        self._v38 = v38
 
     # ------------------------------------------------------------------
     # TTSService Protocol implementation
@@ -711,6 +716,8 @@ class GeminiTTSService:
         line: bool = False,
         stressed: tuple[int, int] | None = None,
         stress_spelling: str | None = None,
+        ladder: Ladder | None = None,
+        ladder_index: int | None = None,
     ) -> None:
         """Synthesize *text* to *output_path* using Google Cloud TTS.
 
@@ -750,6 +757,30 @@ class GeminiTTSService:
                 word said twice. Ignored for a line, which has its own
                 instructions.
         """
+        if is_v38_model(self.current_model()):
+            if self._v38 is None:
+                raise RuntimeError(
+                    f"The lesson rendering now is pinned to {self.current_model()}, and this adapter was built "
+                    "with no 3.8 adapter to send it to (tts_factory builds one)."
+                )
+            await self._v38.synthesize(
+                text,
+                voice_id,
+                output_path,
+                rate=rate,
+                phonemes=phonemes,
+                speak_locale=speak_locale,
+                enunciation=enunciation,
+                line=line,
+                stressed=stressed,
+                stress_spelling=stress_spelling,
+                **({"ladder": ladder, "ladder_index": ladder_index} if ladder is not None else {}),
+            )
+            return
+        if ladder is not None:
+            raise ValueError(
+                f"{text[:40]!r} came with a build-up ladder on {self.current_model()}: only gemini-3.8 says one"
+            )
         language_code, name = _parse_voice_id(voice_id)
         speaking_rate = _speaking_rate(rate)
         enunciated = enunciates(enunciation)
@@ -826,6 +857,7 @@ class GeminiTTSService:
         stress: str | None = None,
         voice: str = "",
         careful: bool,
+        line: bool = False,
     ) -> bytes:
         """*audio*, or a fresh take of it when the language's take check fails it (tunatale-ve4p.29, h0q3.40).
 
@@ -855,6 +887,7 @@ class GeminiTTSService:
             heard += await _off_loop(checker.doubled, take, text)
             if careful:
                 heard += await _off_loop(checker.hushed, take, text)
+            heard += await self._more_checks(checker, take, text, line=line)
             return _Verdict(take, margin, checker.passes(margin), heard)
 
         verdict = best = await judge(audio)
@@ -876,6 +909,10 @@ class GeminiTTSService:
             best.failures,
         )
         return best.take
+
+    async def _more_checks(self, checker: TakeChecker, take: bytes, text: str, *, line: bool) -> list[Check]:
+        """Checks a subclass asks of a take besides these (*line*: the take is a whole line): none on 2.5."""
+        return []
 
     async def list_voices(self, language_code: str | None = None) -> list[dict]:
         """Return no voices.
@@ -1117,15 +1154,19 @@ class GeminiTTSService:
         enunciated: bool = False,
         stress: str | None = None,
     ) -> bytes:
+        return await self._with_retry(
+            lambda: self._do_synthesize(text, language_code, name, speaking_rate, ipa, phrase, enunciated, stress)
+        )
+
+    async def _with_retry(self, attempt_once: Callable[[], Awaitable[bytes]]) -> bytes:
+        """*attempt_once* until it answers: 429/5xx/transport retried on the ladder, a 401 refreshed once."""
         last_error: Exception | None = None
         # One forced refresh per CALL, not per service: a long render outlives
         # more than one token, and each request is entitled to its own.
         refreshed = False
         for attempt in range(MAX_RETRIES):
             try:
-                return await self._do_synthesize(
-                    text, language_code, name, speaking_rate, ipa, phrase, enunciated, stress
-                )
+                return await attempt_once()
             except httpx.HTTPStatusError as exc:
                 status = exc.response.status_code
                 if status == _UNAUTHORIZED and not refreshed:
@@ -1179,13 +1220,19 @@ class GeminiTTSService:
         enunciated: bool = False,
         stress: str | None = None,
     ) -> bytes:
+        body = self._request_body(text, language_code, name, speaking_rate, ipa, phrase, enunciated, stress)
+        payload = await self._post(_SYNTHESIS_URL, body)
+        return base64.b64decode(payload["audioContent"])
+
+    async def _post(self, url: str, body: dict, extra_headers: Mapping[str, str] | None = None) -> dict:
+        """POST *body* to *url* under the request lock, paced, and return the JSON reply."""
         token = await self._token_provider()
         headers = {
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
             "User-Agent": "tunatale",
+            **(extra_headers or {}),
         }
-        body = self._request_body(text, language_code, name, speaking_rate, ipa, phrase, enunciated, stress)
         # The pacing delay is paid on EVERY attempt — success or failure — so
         # that consecutive request STARTS are at least min_delay apart. A
         # throttled request that exits instantly is what turns a burst into a
@@ -1206,7 +1253,7 @@ class GeminiTTSService:
                 await self._sleep(cooldown)
             try:
                 async with httpx.AsyncClient(timeout=self._timeout) as http:
-                    response = await http.post(_SYNTHESIS_URL, headers=headers, json=body)
+                    response = await http.post(url, headers=headers, json=body)
                 response.raise_for_status()
             except httpx.HTTPStatusError as exc:
                 if exc.response.status_code == _THROTTLED:
@@ -1221,4 +1268,4 @@ class GeminiTTSService:
                 raise
             else:
                 await self._sleep(self._min_delay)
-                return base64.b64decode(response.json()["audioContent"])
+                return response.json()

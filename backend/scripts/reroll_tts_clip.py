@@ -27,7 +27,7 @@ rather than a policy the user has to know:
   send a second request for byte-identical audio and bill it again. A selection
   that resolves to Azure keys is refused, not performed.
 - **The digest is never recomputed.** Every path here comes from
-  ``report_render_cost.gemini_cache_path`` — the adapter's own ``resolve_ipa`` +
+  ``report_render_cost.gemini_files`` — the adapter's own ``resolve_ipa`` +
   ``_cache_path`` pair. A hand-rolled digest is a silent miss, and a silent miss
   in a re-roll evicts a clip from nowhere while the bad one stays.
 - **Evicted, never deleted.** The file is MOVED to ``tts-cache-rerolled/`` and
@@ -67,7 +67,7 @@ from app.languages import (  # noqa: E402
     resolve_db_path,
 )
 from app.storage.store import ContentStore  # noqa: E402
-from scripts.report_render_cost import _SynthValue, collect_keys, gemini_cache_path  # noqa: E402
+from scripts.report_render_cost import _SynthValue, collect_keys, gemini_files  # noqa: E402
 
 # Where evicted clips go, and where the log that records them sits. A SIBLING of
 # the cache dir, not a subdirectory: the cache directory is walked by anything
@@ -84,7 +84,7 @@ _NEAR_MATCH_LIMIT = 20
 def _describe(path: Path, value: _SynthValue) -> str:
     """One key as a block of ``field<TAB>value`` lines — the shape this repo's
     reports already print, so it diffs and greps like the rest."""
-    text, voice_id, rate, phonemes, _speak_locale, enunciation, line, _stressed, spelling, model = value
+    text, voice_id, rate, phonemes, _speak_locale, enunciation, line, _stressed, spelling, model, *_ladder = value
     ipa, _phrase = resolve_ipa(text, phonemes, enunciation, line)
     return "\n".join(
         [
@@ -176,9 +176,16 @@ def main(argv: list[str] | None = None, *, now: Callable[[], datetime] | None = 
     )
     gemini = GeminiTTSService(cache_dir=cache_dir)
     candidates: list[_SynthValue] = list(keys.gemini_values)
+    # Each Gemini request with its files: one for a 2.5 key, a 3.8 ladder's every piece.
+    entries = [
+        (identity, files, spoken, value)
+        for value in candidates
+        for identity, files, spoken in gemini_files(gemini, value)
+    ]
 
     if args.text is not None:
-        selected = [value for value in candidates if value[0] == args.text]
+        # A 3.8 slow line's word is its own request, found by what it says.
+        selected = [entry for entry in entries if entry[3][0] == args.text or entry[2] == args.text]
         if not selected:
             if any(value[0] == args.text for value in keys.azure_values):
                 print(
@@ -202,7 +209,7 @@ def main(argv: list[str] | None = None, *, now: Callable[[], datetime] | None = 
                 print("no near matches", file=sys.stderr)
             return 1
     else:
-        selected = [value for value in candidates if gemini_cache_path(gemini, value).stem == args.key]
+        selected = [entry for entry in entries if entry[0].stem == args.key]
         if not selected:
             print(
                 f"no Gemini key in {args.lesson} has digest {args.key!r}. The digest is the cache FILE's "
@@ -214,21 +221,22 @@ def main(argv: list[str] | None = None, *, now: Callable[[], datetime] | None = 
     # Two renderer keys can be ONE file: this adapter ignores the speak locale, so
     # a phrase and a narrator line with the same voice and text are one request.
     # Ambiguity is therefore counted in FILES, not in keys.
-    by_path: dict[Path, _SynthValue] = {}
-    for value in selected:
-        by_path.setdefault(gemini_cache_path(gemini, value), value)
+    by_path: dict[Path, tuple[Path, tuple[Path, ...], str, _SynthValue]] = {}
+    for entry in selected:
+        by_path.setdefault(entry[0], entry)
 
     if len(by_path) > 1:
         print(
             f"{len(by_path)} different cached files match in {args.lesson}; re-run with --key DIGEST:",
             file=sys.stderr,
         )
-        for path, value in by_path.items():
-            print(_describe(path, value), file=sys.stderr)
+        for path, entry in by_path.items():
+            print(_describe(path, entry[3]), file=sys.stderr)
         return 2
 
-    ((source, value),) = by_path.items()
-    if not source.exists():
+    ((source, (_identity, files, _spoken, value)),) = by_path.items()
+    present = [f for f in files if f.exists()]
+    if not present:
         print(
             f"{source.stem} ({value[0]!r}) is not in the cache: already a miss: the next render draws a "
             f"fresh take. Nothing to re-roll.",
@@ -241,17 +249,19 @@ def main(argv: list[str] | None = None, *, now: Callable[[], datetime] | None = 
     # instant, or the record would name a file its own timestamp does not match.
     evicted_at = clock()
     stamp = evicted_at.strftime("%Y%m%dT%H%M%SZ")
-    destination = reroll_dir / f"{source.stem}.{stamp}.mp3"
+    moves = [(f, reroll_dir / f"{f.stem}.{stamp}.mp3") for f in present]
+    destination = moves[0][1]
 
     print(_describe(source, value))
-    print(f"source\t{source}")
-    print(f"destination\t{destination}")
+    for f, to in moves:
+        print(f"source\t{f}")
+        print(f"destination\t{to}")
     print("re-roll cost: 1 Gemini clip")
     if not args.apply:
-        print(f"DRY RUN — nothing was moved. Re-run with --apply to evict {source.name}.")
+        print(f"DRY RUN — nothing was moved. Re-run with --apply to evict {', '.join(f.name for f in present)}.")
         return 0
 
-    if destination.exists():
+    if any(to.exists() for _f, to in moves):
         # Two re-rolls in the same second share a destination name, and the file
         # already there is the only copy of the take evicted by the first one.
         # Overwriting it would destroy the revert path for the very clip this
@@ -260,7 +270,8 @@ def main(argv: list[str] | None = None, *, now: Callable[[], datetime] | None = 
         return 1
 
     reroll_dir.mkdir(parents=True, exist_ok=True)
-    source.rename(destination)
+    for f, to in moves:
+        f.rename(to)
     record = {
         "at": evicted_at.isoformat(),
         "language": code,
@@ -272,16 +283,19 @@ def main(argv: list[str] | None = None, *, now: Callable[[], datetime] | None = 
         "model": value[9],
         "ipa": resolve_ipa(value[0], value[3], value[5], value[6])[0],
         "evicted_to": str(destination),
+        **({"evicted": [str(to) for _f, to in moves]} if len(moves) > 1 else {}),
     }
     with (reroll_dir / LOG_NAME).open("a", encoding="utf-8") as log:
         log.write(json.dumps(record, ensure_ascii=False) + "\n")
 
-    print(f"rerolled\t{source.name} -> {destination}")
+    for f, to in moves:
+        print(f"rerolled\t{f.name} -> {to}")
     print(
         f"next: re-render the lesson, POST /api/audio/render for lesson {args.lesson}. "
         f"That draws one fresh take for this key and reuses every other cached clip."
     )
-    print(f"revert: mv {destination} {source}")
+    for f, to in moves:
+        print(f"revert: mv {to} {f}")
     return 0
 
 

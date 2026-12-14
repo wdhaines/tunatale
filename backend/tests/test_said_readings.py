@@ -207,7 +207,7 @@ async def test_render_and_the_cost_report_both_read_the_said_forms(tmp_path) -> 
 
     readings = {dict(r[3]).get("cebu") for r in sent if r[0] == _LINE}
     assert readings == {"sɛ.bu"}
-    assert sent == {r for r in _reported(lesson) if r[3]}
+    assert sent == {r[:9] for r in _reported(lesson) if r[3]}
 
 
 @pytest.mark.ffmpeg

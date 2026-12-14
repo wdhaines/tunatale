@@ -720,6 +720,9 @@ def build_lesson_from_story(data: dict, language: Language, *, review_words: Seq
         sections=sections,
         narrator_voice=narrator_voice,
         key_phrases=kp_infos,
+        # The lesson file's own model, pinned at import (tunatale-tegj.5); else
+        # the configured one at its first render (model_pin).
+        gemini_model=data.get("gemini_model"),
         generation_metadata={
             "token_glosses": token_glosses,
             "verb_base_glosses": verb_base_glosses,

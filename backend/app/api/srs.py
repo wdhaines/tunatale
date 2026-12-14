@@ -3385,6 +3385,8 @@ async def get_review_queue(
             db,
             language_code=request.state.language_code,
             limit=settings.prestage_audio_limit,
+            # A lesson card's TTS follows its lesson's model pin (tunatale-tegj.5).
+            store=getattr(request.state, "content_store", None),
         )
 
     # POS is a disambiguator: show it only where a surface spans >=2 word classes;

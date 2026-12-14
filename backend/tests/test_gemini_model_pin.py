@@ -42,6 +42,7 @@ SYNTHESIS_URL = "https://texttospeech.googleapis.com/v1/text:synthesize"
 VOICE = "ceb-PH-KoreGemini"
 AZURE_VOICE = "nb-NO-PernilleNeural"
 NEW_MODEL = "gemini-3.8-flash-tts"
+SAME_ENDPOINT_MODEL = "gemini-2.5-pro-tts"
 
 
 async def _fake_token() -> str:
@@ -136,11 +137,13 @@ async def test_a_pinned_lesson_sends_and_caches_under_its_own_model(tmp_path):
     )
     svc = _svc(cache_dir=tmp_path, model=LEGACY_GEMINI_MODEL)
 
-    with pinned_model(NEW_MODEL, "Day 3"):
+    # A model served on this endpoint: a 3.8 pin goes to its own adapter
+    # instead (tests/test_gemini38_tts.py, tunatale-tegj.5).
+    with pinned_model(SAME_ENDPOINT_MODEL, "Day 3"):
         await svc.synthesize("Maayong buntag.", VOICE, tmp_path / "o.mp3")
         expected = svc._cache_path("Maayong buntag.", VOICE, "+0%")
 
-    assert json.loads(route.calls[0].request.content)["voice"]["model_name"] == NEW_MODEL
+    assert json.loads(route.calls[0].request.content)["voice"]["model_name"] == SAME_ENDPOINT_MODEL
     assert expected.exists()
     assert expected != svc._cache_path("Maayong buntag.", VOICE, "+0%")
 

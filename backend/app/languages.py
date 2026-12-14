@@ -15,7 +15,7 @@ import importlib
 import pkgutil
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, NamedTuple, Protocol, runtime_checkable
 
 import app.plugins.languages as _plugins_pkg
 from app.audio.preprocessing.base import TextPreprocessor
@@ -104,6 +104,13 @@ class TakeCheckConfig:
     # model places each one in a take and its s's hiss is measured
     # (``TakeChecker.hushed``); it needs ``word_break``. Empty asks nothing.
     hush_words: frozenset[str] = frozenset()
+    # Asked on the consonant model's pass, of gemini-3.8 takes only (tunatale-tegj.5,
+    # design § 2.3): how many letters the take's greedy transcript has beyond the
+    # text's (> 0 is an added word), and the text's log-likelihood minus its best
+    # rival with a contraction said in full (< 0 is said in full; ``None`` when the
+    # text holds no known contraction). Each is (log_probs, vocab, blank, text).
+    added_letters_fn: Callable[[Any, Mapping[str, int], int, str], int] | None = None
+    contraction_fn: Callable[[Any, Mapping[str, int], int, str], float | None] | None = None
 
 
 class LexiconOutcome(enum.StrEnum):
@@ -468,6 +475,10 @@ class LanguageConfig:
     # How a Gemini take is checked for a consonant said as another one, or
     # ``None`` for a language whose takes are not checked (``app.audio.take_check``).
     take_check: TakeCheckConfig | None = None
+    # (word, its IPA) -> the word spelled with its stress marked for a voice that
+    # reads no IPA (gemini-3.8, tunatale-tegj.5); raises ValueError when the
+    # reading does not fit the spelling. ``None``: words are sent as written.
+    spelling_marks_fn: Callable[[str, str], str] | None = None
     # A worked planner example day written IN THIS language, shown to the planner
     # when some OTHER language is the target. See ``get_planner_example``.
     # ``None`` for languages that supply no example (``en``).
@@ -1024,6 +1035,13 @@ def get_take_check_for_tts_locale(locale: str) -> TakeCheckConfig | None:
     discover()
     found = [c for c in _CONFIGS.values() if c.language.tts_locale == locale]
     return found[0].take_check if len(found) == 1 else None
+
+
+def get_spelling_marks_for_tts_locale(locale: str) -> Callable[[str, str], str] | None:
+    """The marks converter of the one language served at *locale*, or ``None`` (as the take check)."""
+    discover()
+    found = [c for c in _CONFIGS.values() if c.language.tts_locale == locale]
+    return found[0].spelling_marks_fn if len(found) == 1 else None
 
 
 def get_slow_word(code: str) -> Callable[[str], str] | None:

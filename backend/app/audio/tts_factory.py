@@ -18,6 +18,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from app.audio.azure_tts import AzureTTSService
+from app.audio.gemini38_tts import Gemini38TTSService
 from app.audio.gemini_tts import GeminiTTSService
 from app.audio.ports import TTSService
 from app.audio.take_check import checkers_by_locale
@@ -40,5 +41,9 @@ def get_tts_service(cache_dir: Path | None = None) -> TTSService:
     ledger = AzureCharacterLedger(settings.azure_tts_usage_ledger_path, reset_tz=settings.azure_tts_quota_reset_tz)
     azure = AzureTTSService(cache_dir=cache_dir, ledger=ledger)
     # Gemini only: it is the nondeterministic provider, so a re-drawn take can differ.
-    gemini = GeminiTTSService(cache_dir=cache_dir, take_checker=checkers_by_locale())
+    # One checker lookup for both Gemini adapters, so each model loads once.
+    checkers = checkers_by_locale()
+    # A lesson pinned to a 3.8 model renders through this one (tunatale-tegj.5).
+    v38 = Gemini38TTSService(cache_dir=cache_dir, take_checker=checkers)
+    gemini = GeminiTTSService(cache_dir=cache_dir, take_checker=checkers, v38=v38)
     return RoutingTTSService(azure, gemini, cache_dir=cache_dir)

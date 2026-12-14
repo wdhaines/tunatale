@@ -82,6 +82,8 @@ def lesson_cards(story: dict) -> list[LessonCard]:
                         source=COURSE_SOURCE,
                         lemma=item.get("lemma") or form,
                         card_type="vocab",
+                        # Its TTS follows this list's lesson pin (tunatale-tegj.5).
+                        source_lesson_id=cards["set"],
                     )
                 )
             )

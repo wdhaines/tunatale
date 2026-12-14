@@ -91,8 +91,10 @@ def _value(text: str, voice: str = KORE, rate: str = "+0%", phonemes=None, speak
             None,
             None,
             None,
+            None,
+            None,
         )
-    return (text, voice, rate, phonemes, speak_locale, None, False, None, None, None)
+    return (text, voice, rate, phonemes, speak_locale, None, False, None, None, None, None, None)
 
 
 def _seed(lesson: Lesson, db_path: Path, lesson_id: str = "lesson-1") -> None:
@@ -457,7 +459,7 @@ def test_o7_gemini_cache_path_agrees_with_the_adapter_itself(tmp_path: Path) -> 
     assert not resolve_ipa("Maayong buntag.", readings)[0].endswith(".")
 
     for value in (plain, prompted, enunciated, spoken):
-        text, voice, rate, phonemes, _locale, enunciation, line, _stressed, _spelling, _model = value
+        text, voice, rate, phonemes, _locale, enunciation, line, _stressed, *_rest = value
         ipa, _phrase_flag = resolve_ipa(text, phonemes, enunciation, line)
         assert gemini_cache_path(gemini, value) == GeminiTTSService(cache_dir=tmp_path / "cache")._cache_path(
             text, voice, rate, ipa, enunciation is not None
@@ -637,3 +639,117 @@ def test_the_filename_stamp_and_the_log_time_are_one_instant(tmp_path: Path) -> 
     record = json.loads(_log_lines(tmp_path / REROLLED_DIR)[0])
     assert evicted.name.endswith(".20260928T120000Z.mp3")
     assert record["at"] == T0.isoformat()
+
+
+# ---------------------------------------------------------------------------
+# gemini-3.8 (tunatale-tegj.5 step 6): a ladder piece evicts its whole ladder,
+# and a slow-line word evicts that word's one take, wherever it plays.
+# ---------------------------------------------------------------------------
+
+
+def _v38_lesson() -> Lesson:
+    from app.generation.section_builder import build_key_phrases_section
+    from app.languages import get_language
+
+    voices = get_language(LANGUAGE).tts_voice_map
+    key_phrases = build_key_phrases_section(
+        [{"phrase": "Salamat.", "translation": "Thank you."}], voices, voices["narrator"], LANGUAGE
+    )
+    slow = Section(SectionType.SLOW_SPEED, [_phrase("Salamat, Liza.")])
+    return Lesson(
+        title="A 3.8 lesson",
+        language_code=LANGUAGE,
+        sections=[key_phrases, slow],
+        narrator_voice=voices["narrator"],
+        gemini_model="gemini-3.8-flash-tts",
+    )
+
+
+def _warm_all(lesson: Lesson, cache_dir: Path) -> dict[str, tuple[Path, ...]]:
+    """Every 3.8 file the lesson's render writes, created; keyed by what each request says."""
+    from scripts.report_render_cost import gemini_files
+
+    gemini = GeminiTTSService(cache_dir=cache_dir)
+    out: dict[str, tuple[Path, ...]] = {}
+    for value in _price_keys(lesson).gemini_values:
+        for _identity, files, spoken in gemini_files(gemini, value):
+            out[spoken] = files
+            for f in files:
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_bytes(BYTES)
+    return out
+
+
+def _price_keys(lesson: Lesson):
+    from app.languages import get_slow_word
+
+    return collect_keys(
+        [lesson],
+        language_code=LANGUAGE,
+        preprocessor=get_preprocessor(LANGUAGE),
+        planner=get_phoneme_planner(LANGUAGE),
+        target_locale=LOCALE,
+        syllabify_fn=None,
+        slicer_enabled=False,
+        parent_rate=PARENT_RATE,
+        slow_word_fn=get_slow_word(LANGUAGE),
+    )
+
+
+def test_a_3_8_ladder_piece_evicts_its_whole_ladder_and_nothing_else(tmp_path: Path) -> None:
+    db_path, cache_dir = tmp_path / "content.db", tmp_path / "tts-cache"
+    lesson = _v38_lesson()
+    _seed(lesson, db_path)
+    files = _warm_all(lesson, cache_dir)
+    ladder = files["mat la lamat sa Salamat."]
+    assert len(ladder) == 5
+    others = [f for spoken, fs in files.items() if spoken != "mat la lamat sa Salamat." for f in fs]
+    assert others, "nothing outside the ladder: the test would pass vacuously"
+
+    rc = main(_args(db_path, cache_dir, "--text", "la", "--apply"), now=_at())
+
+    assert rc == 0
+    assert not any(f.exists() for f in ladder)
+    assert all(f.exists() for f in others)
+    assert len(_mp3s(tmp_path / REROLLED_DIR)) == 5
+    (record,) = (json.loads(line) for line in _log_lines(tmp_path / REROLLED_DIR))
+    assert len(record["evicted"]) == 5
+
+
+def test_a_3_8_slow_line_word_evicts_that_words_one_take(tmp_path: Path) -> None:
+    db_path, cache_dir = tmp_path / "content.db", tmp_path / "tts-cache"
+    lesson = _v38_lesson()
+    _seed(lesson, db_path)
+    files = _warm_all(lesson, cache_dir)
+    (word,) = files["Liza"]
+
+    rc = main(_args(db_path, cache_dir, "--text", "Liza", "--apply"), now=_at())
+
+    assert rc == 0
+    assert not word.exists()
+    assert all(f.exists() for spoken, fs in files.items() if spoken != "Liza" for f in fs)
+    (record,) = (json.loads(line) for line in _log_lines(tmp_path / REROLLED_DIR))
+    assert "evicted" not in record
+
+
+def test_a_3_8_slow_line_named_whole_is_ambiguous_across_its_words(tmp_path: Path, capsys) -> None:
+    db_path, cache_dir = tmp_path / "content.db", tmp_path / "tts-cache"
+    lesson = _v38_lesson()
+    _seed(lesson, db_path)
+    _warm_all(lesson, cache_dir)
+
+    assert main(_args(db_path, cache_dir, "--text", "Salamat, Liza."), now=_at()) == 2
+    assert "different cached files match" in capsys.readouterr().err
+
+
+def test_a_3_8_ladder_dry_run_lists_every_piece_and_moves_none(tmp_path: Path, capsys) -> None:
+    db_path, cache_dir = tmp_path / "content.db", tmp_path / "tts-cache"
+    lesson = _v38_lesson()
+    _seed(lesson, db_path)
+    ladder = _warm_all(lesson, cache_dir)["mat la lamat sa Salamat."]
+
+    assert main(_args(db_path, cache_dir, "--text", "lamat"), now=_at()) == 0
+
+    out = capsys.readouterr().out
+    assert out.count("source\t") == 5
+    assert all(f.exists() for f in ladder)
