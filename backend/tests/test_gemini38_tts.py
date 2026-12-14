@@ -1,0 +1,542 @@
+"""Gemini38TTSService: gemini-3.8-flash-tts on Vertex generateContent (tunatale-tegj.5).
+
+Same boundaries as ``test_gemini_tts.py``: the network is intercepted with respx
+at the httpx transport, the token is an injected coroutine, and the ffmpeg steps
+(WAV to MP3, speech length, the pause inside a word) are injected callables. No
+``app.*`` patch, no vendor call.
+
+The request shapes are the design's (``.beads-tasks/briefs/design-wolff3-38-test-2026-12.md``
+§ 2.2), and each style string is the research scripts' constant verbatim, with
+the language named from the voice's locale.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import logging
+
+import httpx
+import pytest
+import respx
+
+from app.audio import gemini38_tts
+from app.audio.gemini38_tts import Gemini38TTSService
+from app.audio.gemini_tts import GeminiTTSService
+from app.audio.model_pin import pinned_model
+from app.audio.ports import TTSExhausted
+
+MODEL = "gemini-3.8-flash-tts"
+PROJECT = "test-project"
+URL = (
+    f"https://aiplatform.googleapis.com/v1/projects/{PROJECT}/locations/global/"
+    f"publishers/google/models/{MODEL}:generateContent"
+)
+VOICE = "ceb-PH-KoreGemini"
+
+STYLE_L = "Say exactly this Cebuano phrase, once, with nothing before or after it."
+STYLE_D = STYLE_L + " Speak clearly and unhurriedly, like a teacher modelling the phrase for a beginner."
+STYLE_PIECE = "Say only this one Cebuano syllable or word, exactly once, with nothing before or after it."
+STYLE_FRAG = "Say only these Cebuano words, exactly as written, once, with nothing before or after them."
+
+
+def _reply(audio: bytes = b"RIFF-wav") -> httpx.Response:
+    return httpx.Response(
+        200,
+        json={
+            "candidates": [
+                {
+                    "content": {
+                        "parts": [{"inlineData": {"mimeType": "audio/wav", "data": base64.b64encode(audio).decode()}}]
+                    },
+                    "finishReason": "STOP",
+                }
+            ],
+            "usageMetadata": {"promptTokenCount": 20, "candidatesTokenCount": 50},
+        },
+    )
+
+
+async def _fake_token() -> str:
+    return "test-access-token"
+
+
+def _marks(word: str, ipa: str) -> str:
+    """A stand-in for the language's converter: an acute on the vowel after a stress mark."""
+    if "ˈ" not in ipa:
+        return word
+    syllables = ipa.split(".")
+    at = next(i for i, s in enumerate(syllables) if "ˈ" in s)
+    vowels = [i for i, c in enumerate(word) if c in "aeiou"]
+    if len(vowels) != len(syllables):
+        raise ValueError(f"{word!r} does not match {ipa!r}")
+    i = vowels[at]
+    return word[:i] + {"a": "á", "e": "é", "i": "í", "o": "ó", "u": "ú"}[word[i]] + word[i + 1 :]
+
+
+def _svc(**kw) -> Gemini38TTSService:
+    kw.setdefault("min_delay", 0)
+    kw.setdefault("token_provider", _fake_token)
+    kw.setdefault("project", PROJECT)
+    kw.setdefault("model", MODEL)
+    kw.setdefault("to_mp3", lambda wav: b"MP3:" + wav)
+    kw.setdefault("speech_seconds", lambda audio: 0.0)
+    kw.setdefault("longest_pause", lambda audio: 0.0)
+    kw.setdefault("marks", lambda locale: _marks)
+    return Gemini38TTSService(**kw)
+
+
+def _body(route, i: int = 0) -> dict:
+    return json.loads(route.calls[i].request.content)
+
+
+def _expected(text: str, style: str, voice: str = "Kore") -> dict:
+    return {
+        "contents": [{"role": "user", "parts": [{"text": text, "speechMetadata": {"style": style}}]}],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}, "languageCode": "ceb-PH"},
+        },
+    }
+
+
+# --- the route and the body ---------------------------------------------------
+
+
+@respx.mock
+async def test_a_line_is_sent_as_written_with_the_line_style(tmp_path):
+    route = respx.post(URL).mock(return_value=_reply())
+
+    await _svc().synthesize("Pila bay plete?", VOICE, tmp_path / "o.mp3", phonemes={"pila": "ˈpi.la"}, line=True)
+
+    assert _body(route) == _expected("Pila bay plete?", STYLE_D)
+    assert (tmp_path / "o.mp3").read_bytes() == b"MP3:RIFF-wav"
+
+
+@respx.mock
+async def test_the_token_and_the_quota_project_travel_with_the_request(tmp_path):
+    route = respx.post(URL).mock(return_value=_reply())
+
+    await _svc().synthesize("Pila bay plete?", VOICE, tmp_path / "o.mp3", line=True)
+
+    headers = route.calls[0].request.headers
+    assert headers["Authorization"] == "Bearer test-access-token"
+    assert headers["x-goog-user-project"] == PROJECT
+
+
+@respx.mock
+async def test_a_drill_sentence_is_a_line_even_without_the_line_flag(tmp_path):
+    """An affix drill sentence arrives with per-word readings and line=False; on 3.8 it is a line (§ 2.2)."""
+    route = respx.post(URL).mock(return_value=_reply())
+
+    await _svc().synthesize(
+        "Nia si Huwan dinhi.", VOICE, tmp_path / "o.mp3", phonemes={"Nia": "ˈni.ja", "si": "si", "Huwan": "ˈhu.wan"}
+    )
+
+    assert _body(route) == _expected("Nia si Huwan dinhi.", STYLE_D)
+
+
+@respx.mock
+async def test_one_word_is_a_piece_said_through_the_marks(tmp_path):
+    route = respx.post(URL).mock(return_value=_reply())
+
+    await _svc().synthesize("dayon?", VOICE, tmp_path / "o.mp3", phonemes={"dayon": "da.ˈjon"})
+
+    assert _body(route) == _expected("dayón", STYLE_PIECE)
+
+
+@respx.mock
+async def test_a_fragment_of_several_words_has_the_fragment_style_and_marks_on_each_word(tmp_path):
+    route = respx.post(URL).mock(return_value=_reply())
+
+    await _svc().synthesize("si Huwan", VOICE, tmp_path / "o.mp3", phonemes={"si": "si", "Huwan": "ˈhu.wan"})
+
+    assert _body(route) == _expected("si Húwan", STYLE_FRAG)
+
+
+@respx.mock
+async def test_a_word_the_marks_cannot_read_goes_unmarked_and_is_logged(tmp_path, caplog):
+    route = respx.post(URL).mock(return_value=_reply())
+
+    with caplog.at_level(logging.INFO, logger="app.audio.gemini38_tts"):
+        await _svc().synthesize("baay", VOICE, tmp_path / "o.mp3", phonemes={"baay": "ˈbaaj"})
+
+    assert _body(route)["contents"][0]["parts"][0]["text"] == "baay"
+    assert "MARKS_UNREAD 'baay'" in caplog.text
+
+
+@respx.mock
+async def test_a_step_with_no_reading_is_sent_unmarked(tmp_path):
+    route = respx.post(URL).mock(return_value=_reply())
+
+    await _svc().synthesize("ta", VOICE, tmp_path / "o.mp3")
+
+    assert _body(route) == _expected("ta", STYLE_PIECE)
+
+
+@respx.mock
+async def test_a_word_named_its_stress_uses_the_stress_prompt_and_the_marks(tmp_path):
+    route = respx.post(URL).mock(return_value=_reply())
+
+    await _svc().synthesize("sila", VOICE, tmp_path / "o.mp3", phonemes={"sila": "si.ˈla"}, stress_spelling="si-LA")
+
+    style = 'Say only this one Cebuano word, exactly once, with nothing before or after it. Put the stress on the LAST syllable, "la": si-LA.'
+    assert _body(route) == _expected("silá", style)
+
+
+# --- refusals ----------------------------------------------------------------
+
+
+async def test_a_rate_other_than_zero_is_refused_before_anything_is_sent(tmp_path):
+    with respx.mock(assert_all_called=False) as mock:
+        route = mock.post(URL).mock(return_value=_reply())
+        with pytest.raises(ValueError, match=r"-20%.*3\.8"):
+            await _svc().synthesize("Pila bay plete?", VOICE, tmp_path / "o.mp3", rate="-20%", line=True)
+    assert not route.called
+
+
+async def test_a_locale_no_language_names_is_refused(tmp_path):
+    with respx.mock(assert_all_called=False) as mock:
+        route = mock.post(URL).mock(return_value=_reply())
+        with pytest.raises(ValueError, match="names no language"):
+            await _svc().synthesize("hello", "xx-XX-KoreGemini", tmp_path / "o.mp3", line=True)
+    assert not route.called
+
+
+@respx.mock
+async def test_a_reply_with_no_audio_part_is_a_loud_error(tmp_path):
+    respx.post(URL).mock(
+        return_value=httpx.Response(
+            200, json={"candidates": [{"content": {"parts": [{"text": "no"}]}, "finishReason": "OTHER"}]}
+        )
+    )
+
+    with pytest.raises(RuntimeError, match="no audio"):
+        await _svc().synthesize("Pila bay plete?", VOICE, tmp_path / "o.mp3", line=True)
+
+
+# --- retries: the parent's ladder, on the new route ----------------------------
+
+
+@respx.mock
+async def test_a_5xx_is_retried_and_a_400_is_not(tmp_path):
+    route = respx.post(URL).mock(side_effect=[httpx.Response(503), _reply()])
+    await _svc(sleep=_no_sleep).synthesize("Pila bay plete?", VOICE, tmp_path / "a.mp3", line=True)
+    assert route.call_count == 2
+
+    respx.post(URL).mock(return_value=httpx.Response(400, text="bad style"))
+    with pytest.raises(RuntimeError, match="bad style"):
+        await _svc(sleep=_no_sleep).synthesize("Asa ka?", VOICE, tmp_path / "b.mp3", line=True)
+
+
+@respx.mock
+async def test_exhaustion_raises_tts_exhausted(tmp_path):
+    respx.post(URL).mock(return_value=httpx.Response(500))
+    with pytest.raises(TTSExhausted):
+        await _svc(sleep=_no_sleep).synthesize("Pila bay plete?", VOICE, tmp_path / "o.mp3", line=True)
+
+
+async def _no_sleep(delay: float) -> None:
+    return None
+
+
+# --- the cache -----------------------------------------------------------------
+
+
+@respx.mock
+async def test_a_cache_hit_sends_nothing_and_each_kind_has_its_own_file(tmp_path):
+    route = respx.post(URL).mock(return_value=_reply())
+    svc = _svc(cache_dir=tmp_path / "c")
+
+    await svc.synthesize("Dayon.", VOICE, tmp_path / "a.mp3", line=True)
+    await svc.synthesize("Dayon.", VOICE, tmp_path / "b.mp3", line=True)
+    await svc.synthesize("Dayon.", VOICE, tmp_path / "c.mp3")
+
+    assert route.call_count == 2
+    assert len(list((tmp_path / "c").iterdir())) == 2
+
+
+def test_cache_digest_oracle(tmp_path):
+    """A key change re-renders every cached 3.8 clip: pinned here so it is never an accident."""
+    svc = _svc(cache_dir=tmp_path)
+    path = svc.cache_path("line", "Pila bay plete?", VOICE, STYLE_D)
+    assert (
+        path.name == gemini38_tts.cache_digest(f"gemini38|{MODEL}|{VOICE}|line|s1|{STYLE_D}|Pila bay plete?") + ".mp3"
+    )
+    assert path.name == "5dadddd7c5c9358f.mp3"
+    assert gemini38_tts.STYLE_VERSION == 1
+
+
+# --- the repeat guard and the word pause, on 3.8 takes --------------------------
+
+
+@respx.mock
+async def test_a_line_that_speaks_too_long_is_drawn_again(tmp_path):
+    route = respx.post(URL).mock(side_effect=[_reply(b"long"), _reply(b"ok")])
+    svc = _svc(speech_seconds=lambda audio: 99.0 if audio == b"MP3:long" else 0.5)
+
+    await svc.synthesize("Dayon.", VOICE, tmp_path / "o.mp3", line=True)
+
+    assert route.call_count == 2
+    assert (tmp_path / "o.mp3").read_bytes() == b"MP3:ok"
+
+
+@respx.mock
+async def test_a_stress_word_that_pauses_inside_is_drawn_again(tmp_path):
+    route = respx.post(URL).mock(side_effect=[_reply(b"twice"), _reply(b"once")])
+    svc = _svc(longest_pause=lambda audio: 0.9 if audio == b"MP3:twice" else 0.1)
+
+    await svc.synthesize("sila", VOICE, tmp_path / "o.mp3", phonemes={"sila": "si.ˈla"}, stress_spelling="si-LA")
+
+    assert route.call_count == 2
+    assert (tmp_path / "o.mp3").read_bytes() == b"MP3:once"
+
+
+# --- the stress check is report-only on 3.8 (§ 3) --------------------------------
+
+
+class _Checker:
+    """Passes every consonant; fails the stress of every take, logs the call."""
+
+    passes = staticmethod(lambda margin: True)
+
+    def __init__(self) -> None:
+        self.listened: list[tuple[str, str | None]] = []
+
+    def margin(self, audio: bytes, text: str) -> float | None:
+        return 10.0
+
+    def hears_stress_on(self, voice: str) -> bool:
+        return True
+
+    def listen(self, audio: bytes, word: str, stress_spelling: str | None = None) -> list:
+        from app.audio.take_check import Check
+
+        self.listened.append((word, stress_spelling))
+        return [Check("stress", False, -3.0, "stress heard on 'si'")] if stress_spelling else []
+
+    def doubled(self, audio: bytes, text: str) -> list:
+        return []
+
+    def hushed(self, audio: bytes, text: str) -> list:
+        return []
+
+    def added(self, audio: bytes, text: str) -> list:
+        return []
+
+    def contracted(self, audio: bytes, text: str) -> list:
+        return []
+
+
+@respx.mock
+async def test_the_stress_check_logs_but_never_redraws_on_3_8(tmp_path, caplog):
+    route = respx.post(URL).mock(return_value=_reply())
+    checker = _Checker()
+
+    with caplog.at_level(logging.WARNING):
+        await _svc(take_checker=lambda locale: checker).synthesize(
+            "sila", VOICE, tmp_path / "o.mp3", phonemes={"sila": "si.ˈla"}, stress_spelling="si-LA"
+        )
+
+    assert route.call_count == 1
+    assert ("sila", None) in checker.listened
+    assert ("sila", "si-LA") in checker.listened
+    assert "STRESS_REPORT 'sila'" in caplog.text
+    assert "TAKE_CHECK_REROLL" not in caplog.text
+
+
+# --- dispatch from the 2.5 adapter, by the lesson's pin --------------------------
+
+
+@respx.mock
+async def test_a_lesson_pinned_to_3_8_renders_through_the_3_8_adapter(tmp_path):
+    route38 = respx.post(URL).mock(return_value=_reply())
+    route25 = respx.post("https://texttospeech.googleapis.com/v1/text:synthesize").mock(
+        return_value=httpx.Response(200, json={"audioContent": base64.b64encode(b"ID3").decode()})
+    )
+    svc = GeminiTTSService(min_delay=0, token_provider=_fake_token, model="gemini-2.5-flash-tts", v38=_svc())
+
+    with pinned_model(MODEL, "Wolff 3 lesson"):
+        await svc.synthesize("Dayon.", VOICE, tmp_path / "a.mp3", line=True)
+    await svc.synthesize("Dayon.", VOICE, tmp_path / "b.mp3")
+
+    assert route38.call_count == 1
+    assert route25.call_count == 1
+
+
+async def test_a_lesson_pinned_to_3_8_with_no_3_8_adapter_is_refused(tmp_path):
+    svc = GeminiTTSService(min_delay=0, token_provider=_fake_token, model="gemini-2.5-flash-tts")
+    with pinned_model(MODEL, "Wolff 3 lesson"), pytest.raises(RuntimeError, match="no 3.8 adapter"):
+        await svc.synthesize("Dayon.", VOICE, tmp_path / "a.mp3", line=True)
+
+
+# --- the factory, the project, and the ffmpeg steps --------------------------------
+
+
+def test_the_factory_builds_the_3_8_adapter_behind_the_2_5_one_with_one_checker_lookup(tmp_path):
+    from app.audio.tts_factory import get_tts_service
+
+    router = get_tts_service(cache_dir=tmp_path)
+    gemini = router._gemini
+    assert isinstance(gemini._v38, Gemini38TTSService)
+    assert gemini._v38._take_checker is gemini._take_checker
+    assert gemini._v38._cache_dir == tmp_path
+
+
+def test_the_project_is_the_setting_else_the_service_accounts(monkeypatch):
+    from app.audio import gemini_tts
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "gemini_vertex_project", "from-settings")
+    assert gemini38_tts._default_project() == "from-settings"
+
+    monkeypatch.setattr(settings, "gemini_vertex_project", "")
+    monkeypatch.setattr(gemini_tts, "_CREDENTIALS", type("Key", (), {"project_id": "from-key"})())
+    assert gemini38_tts._default_project() == "from-key"
+
+    monkeypatch.setattr(gemini_tts, "_CREDENTIALS", type("Key", (), {"project_id": None})())
+    with pytest.raises(RuntimeError, match="GEMINI_VERTEX_PROJECT"):
+        gemini38_tts._default_project()
+
+
+@respx.mock
+async def test_with_no_project_injected_the_default_is_asked(tmp_path, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "gemini_vertex_project", "from-settings")
+    route = respx.post(URL.replace(PROJECT, "from-settings")).mock(return_value=_reply())
+
+    await _svc(project=None).synthesize("Dayon.", VOICE, tmp_path / "o.mp3", line=True)
+
+    assert route.called
+
+
+def _wav(seconds: float = 0.5) -> bytes:
+    import io
+    import math
+    import struct
+    import wave
+
+    rate = 24000
+    samples = [int(12000 * math.sin(2 * math.pi * 440 * i / rate)) for i in range(int(seconds * rate))]
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(struct.pack(f"<{len(samples)}h", *samples))
+    return out.getvalue()
+
+
+def _duration(mp3: bytes) -> float:
+    from app.audio.speech_length import speech_seconds
+
+    return speech_seconds(mp3)
+
+
+@pytest.mark.ffmpeg
+def test_the_reply_wav_is_encoded_to_mp3():
+    mp3 = gemini38_tts.wav_to_mp3(_wav(1.0))
+    assert _duration(mp3) == pytest.approx(1.0, abs=0.1)
+
+
+@pytest.mark.ffmpeg
+def test_an_ffmpeg_failure_is_loud():
+    with pytest.raises(RuntimeError, match="encode"):
+        gemini38_tts.wav_to_mp3(b"not audio")
+
+
+# --- give-ups and the kinds not served yet ------------------------------------------
+
+
+@respx.mock
+async def test_a_line_too_long_on_every_take_caches_nothing(tmp_path):
+    respx.post(URL).mock(return_value=_reply())
+    svc = _svc(cache_dir=tmp_path / "c", speech_seconds=lambda audio: 99.0)
+
+    with pytest.raises(gemini38_tts.UnusableLineError, match="too long on every take"):
+        await svc.synthesize("Dayon.", VOICE, tmp_path / "o.mp3", line=True)
+
+    assert not (tmp_path / "c").exists()
+
+
+@respx.mock
+async def test_a_stress_word_that_pauses_on_every_take_keeps_the_shortest(tmp_path, caplog):
+    respx.post(URL).mock(side_effect=[_reply(b"a"), _reply(b"b"), _reply(b"c")])
+    pauses = {b"MP3:a": 0.9, b"MP3:b": 0.6, b"MP3:c": 0.8}
+
+    with caplog.at_level(logging.WARNING):
+        await _svc(longest_pause=pauses.__getitem__).synthesize(
+            "sila", VOICE, tmp_path / "o.mp3", stress_spelling="si-LA"
+        )
+
+    assert (tmp_path / "o.mp3").read_bytes() == b"MP3:b"
+    assert "WORD_TAKE_GAVE_UP 'sila'" in caplog.text
+
+
+async def test_an_enunciated_line_is_not_served_yet(tmp_path):
+    with pytest.raises(NotImplementedError, match="alone"):
+        await _svc().synthesize("Asa ka?", VOICE, tmp_path / "o.mp3", enunciation=(("Asa",), ("ka?",)))
+
+
+@respx.mock
+async def test_with_no_marks_for_the_language_the_words_go_as_written(tmp_path):
+    route = respx.post(URL).mock(return_value=_reply())
+
+    await _svc(marks=lambda locale: None).synthesize("dayon", VOICE, tmp_path / "o.mp3", phonemes={"dayon": "da.ˈjon"})
+
+    assert _body(route)["contents"][0]["parts"][0]["text"] == "dayon"
+
+
+@respx.mock
+async def test_the_stress_report_is_silent_when_the_take_passes_or_the_voice_is_not_measured(tmp_path, caplog):
+    respx.post(URL).mock(return_value=_reply())
+
+    class Quiet(_Checker):
+        def __init__(self, measured: bool) -> None:
+            super().__init__()
+            self.measured = measured
+
+        def hears_stress_on(self, voice: str) -> bool:
+            return self.measured
+
+        def listen(self, audio, word, stress_spelling=None):
+            self.listened.append((word, stress_spelling))
+            return []
+
+    unmeasured, passing = Quiet(False), Quiet(True)
+    with caplog.at_level(logging.WARNING):
+        await _svc(take_checker=lambda locale: unmeasured).synthesize(
+            "sila", VOICE, tmp_path / "a.mp3", stress_spelling="si-LA"
+        )
+        await _svc(take_checker=lambda locale: passing).synthesize(
+            "sila", VOICE, tmp_path / "b.mp3", stress_spelling="si-LA"
+        )
+
+    assert ("sila", "si-LA") not in unmeasured.listened
+    assert ("sila", "si-LA") in passing.listened
+    assert "STRESS_REPORT" not in caplog.text
+
+
+@respx.mock
+async def test_a_word_with_no_reading_in_a_fragment_goes_as_written_beside_its_marked_neighbour(tmp_path):
+    route = respx.post(URL).mock(return_value=_reply())
+
+    await _svc().synthesize("si Huwan,", VOICE, tmp_path / "o.mp3", phonemes={"huwan": "ˈhu.wan"})
+
+    assert _body(route)["contents"][0]["parts"][0]["text"] == "si Húwan,"
+
+
+@respx.mock
+async def test_the_repeat_guard_measures_at_the_teacher_styles_own_pace(tmp_path):
+    """0.0726 s/char (round 6b): a doubled line at 2.5's 11.0 chars/s limit would pass (tegj.16)."""
+    text = "Pila bay plete?"  # 15 chars
+    limit = 1.8 * len(text) * 0.0726  # 1.960 s; at 2.5's pace it would be 2.455 s
+    assert pytest.approx(13.77, abs=0.01) == gemini38_tts.CHARS_PER_SECOND
+    route = respx.post(URL).mock(side_effect=[_reply(b"twice"), _reply(b"once")])
+    spoke = {b"MP3:twice": limit + 0.2, b"MP3:once": limit - 0.2}
+
+    await _svc(speech_seconds=spoke.__getitem__).synthesize(text, VOICE, tmp_path / "o.mp3", line=True)
+
+    assert route.call_count == 2
+    assert (tmp_path / "o.mp3").read_bytes() == b"MP3:once"

@@ -547,6 +547,29 @@ class TakeChecker:
         self._last = (audio, log_probs)
         return log_probs
 
+    def _asked(self, fn, audio: bytes, text: str):
+        """*fn* of the consonant model's emissions for *audio*, or ``None`` when no model loaded."""
+        model = self._loaded()
+        if model is None:
+            return None
+        return fn(self._log_probs(model, lambda: self._decode(audio), audio), model.vocab, model.blank, text)
+
+    def added(self, audio: bytes, text: str) -> list[Check]:
+        """Whether *audio* holds a word *text* lacks (tunatale-tegj.15): one ``Check``, or none."""
+        fn = self._config.added_letters_fn
+        extra = self._asked(fn, audio, text) if fn is not None else None
+        if extra is None:
+            return []
+        return [Check("added", extra <= 0, float(-extra), f"heard {extra} letters more than {text!r}")]
+
+    def contracted(self, audio: bytes, text: str) -> list[Check]:
+        """Whether *audio* said a contraction of *text* in full (tegj.14 § 2b): one ``Check``, or none."""
+        fn = self._config.contraction_fn
+        margin = self._asked(fn, audio, text) if fn is not None else None
+        if margin is None:
+            return []
+        return [Check("contraction", margin >= 0, margin, f"a contraction in {text!r} said in full")]
+
     def doubled(self, audio: bytes, text: str) -> list[Check]:
         """Whether *audio* said a word of *text* twice: one ``Check``, or none when nothing could be asked."""
         word_break = self._config.word_break

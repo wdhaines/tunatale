@@ -48,6 +48,35 @@ LEGACY_GEMINI_MODEL = "gemini-2.5-flash-tts"
 # only play what it has cached.
 GEMINI_MODEL_RETIRES: dict[str, date] = {LEGACY_GEMINI_MODEL: date(2027, 6, 15)}
 
+# The models served by the generateContent adapter (``app.audio.gemini38_tts``,
+# tunatale-tegj.5) rather than by Cloud TTS's text:synthesize.
+V38_MODELS = frozenset({"gemini-3.8-flash-tts"})
+
+
+def is_v38_model(model: str | None) -> bool:
+    """Whether *model* renders through the 3.8 adapter."""
+    return model in V38_MODELS
+
+
+# What a lesson file may name as its model (``story.gemini_model``).
+KNOWN_GEMINI_MODELS = frozenset({LEGACY_GEMINI_MODEL, *V38_MODELS})
+
+
+def card_set_gemini_model(store: ContentStore, card_set: str) -> str | None:
+    """The model the lesson whose card list is *card_set* is pinned to, or ``None``.
+
+    A card's TTS follows its source lesson's pin (tunatale-tegj.5, owner option
+    A): a word card minted from a 3.8 lesson renders on 3.8. The newest lesson
+    of the set wins, since a re-import is a new lesson id of the same list.
+    """
+    model = None
+    for _id, _curriculum, _day, lesson in store.list_lessons():
+        cards = (lesson.generation_metadata.get("story") or {}).get("cards") or {}
+        if cards.get("set") == card_set:
+            model = lesson.gemini_model
+    return model
+
+
 # (model, the lesson's title) while a lesson renders.
 _PIN: ContextVar[tuple[str, str] | None] = ContextVar("gemini_model_pin", default=None)
 

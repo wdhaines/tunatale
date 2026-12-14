@@ -314,6 +314,9 @@ class Settings(BaseSettings):
     # Sent as voice.model_name. The Flash model is the one measured against
     # this endpoint; the Pro tier costs more per character and is not bought.
     gemini_tts_model: str = "gemini-2.5-flash-tts"
+    # The Vertex project gemini-3.8-flash-tts is billed to (tunatale-tegj.5). Empty
+    # means the service-account key's own project_id.
+    gemini_vertex_project: str = ""
     # Seconds between request STARTS for this provider. Ten times the Azure
     # pacing (tts_min_request_delay_s, 0.2s), and for a different reason: this project
     # quota 429s after ~30 fast requests, and 429 waits a flat 20s because the

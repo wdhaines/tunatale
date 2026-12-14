@@ -90,6 +90,8 @@ HUSH_WORDS = frozenset({"siya"})
 
 
 def take_check_config() -> TakeCheckConfig:
+    # Here, not at the top: contractions reads this module's spell_for_model.
+    from app.plugins.languages.ceb.contractions import contraction_margin
     from app.plugins.languages.ceb.take_check_model import create_consonant_model, create_listener
 
     # One checkpoint, two adapters, one copy in memory (take_check_model._base).
@@ -106,4 +108,13 @@ def take_check_config() -> TakeCheckConfig:
         stress_voices=STRESS_VOICES,
         word_break=_WORD_BREAK,
         hush_words=HUSH_WORDS,
+        added_letters_fn=_added_letters,
+        contraction_fn=contraction_margin,
     )
+
+
+def _added_letters(log_probs, vocab, blank, text: str) -> int:
+    """Letters the consonant model's greedy transcript has beyond *text*'s, both folded (tegj.15)."""
+    from app.plugins.languages.ceb.added_words import added_letters, greedy_transcript
+
+    return added_letters(greedy_transcript(log_probs, vocab, blank), text)

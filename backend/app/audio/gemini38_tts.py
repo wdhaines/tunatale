@@ -1,0 +1,345 @@
+"""gemini-3.8-flash-tts on Vertex ``generateContent`` (tunatale-tegj.5).
+
+Google retires gemini-2.5-flash-tts on 2027-06-15, and its successor is not a
+new ``model_name`` on the same endpoint: it is a Gemini model on Vertex's
+``generateContent``, with the voice's instructions in
+``parts[].speechMetadata.style`` and the text a verbatim transcript (tegj.1).
+A lesson pinned to a 3.8 model (``Lesson.gemini_model``) renders here; the 2.5
+adapter hands every such request over (``GeminiTTSService.synthesize``).
+
+The request shapes are measured, one per kind of phrase, and nothing here is
+new (``.beads-tasks/briefs/design-wolff3-38-test-2026-12.md`` § 2.2):
+
+- **A line** (dialogue, a drill sentence, a question): the text as written,
+  ``STYLE_D``, the teacher style. Round 1 config L 25/30; the pace is round
+  6b's (tegj.16, decided 2026-12-14): ``STYLE_D``, no stretch.
+- **A single step** (a drill piece, a one-word step): ``STYLE_PIECE`` for one
+  word, ``STYLE_FRAG`` for more, each word through the language's marks (an
+  acute on the stressed vowel: 3.8 cannot read IPA, round 1's canary), no
+  trailing ``?`` or ``.``. Round 3: one word right within 3 takes 20/20.
+- **A word named its stress** (a drill cue, a card's word): the 2.5 adapter's
+  ``_stress_prompt`` as the style, the word through the marks. Round 4 ST-MN
+  28/29 (low confidence).
+
+**Every style names the language.** With none, 3.8 drifted to English or
+Spanish on 8 of 38 takes in round 4, and no check catches that drift (tegj.13):
+it is prevented, not detected. A voice whose locale names no language is refused.
+
+There is no ``speakingRate``: a phrase with any rate but ``+0%`` is refused,
+never sent. The teacher style speaks faster than 2.5 (0.0726 s/char, about 13.8
+chars/s, against 2.5's 11.0), so the repeat guard here measures against that
+pace (:data:`CHARS_PER_SECOND`), or a doubled line would pass it.
+
+The stress check is **report-only** here (design § 3): on round 4's words it
+flagged 6 the owner heard right, and a give-up keeps the take that failed least,
+so gating would replace right takes with wrong ones. Each failure is logged as
+``STRESS_REPORT`` for the check page.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import logging
+import shutil
+import subprocess
+from collections.abc import Awaitable, Callable, Mapping
+from pathlib import Path
+from typing import Any
+
+from app.audio.gemini_tts import (
+    MAX_LINE_TAKES,
+    MAX_WORD_TAKES,
+    REPEAT_SPEECH_FACTOR,
+    WORD_PAUSE_LIMIT_SECONDS,
+    GeminiTTSService,
+    UnusableLineError,
+    _off_loop,
+    _parse_voice_id,
+    _stress_prompt,
+)
+from app.audio.ports import Enunciation
+from app.audio.take_check import Check, TakeChecker
+from app.audio.word_gaps import _OUTPUT
+from app.languages import get_spelling_marks_for_tts_locale, language_name_for_tts_locale
+
+logger = logging.getLogger(__name__)
+
+# The research scripts' constants, verbatim but for the language's name
+# (round 2-4 draw.py). The style is part of every cache key.
+STYLE_L = "Say exactly this {language} phrase, once, with nothing before or after it."
+# The line style: round 2 D's string verbatim, the pace round 6b chose (tegj.16, 2026-12-14).
+STYLE_D = STYLE_L + " Speak clearly and unhurriedly, like a teacher modelling the phrase for a beginner."
+STYLE_PIECE = "Say only this one {language} syllable or word, exactly once, with nothing before or after it."
+STYLE_FRAG = "Say only these {language} words, exactly as written, once, with nothing before or after them."
+
+# The pace STYLE_D speaks at: 0.0726 s/char measured in round 6b (tegj.16), so
+# 1 / 0.0726. The repeat guard and the cost report read it for 3.8 lines.
+CHARS_PER_SECOND = 1 / 0.0726
+
+# Bumped when a style's wording or a request shape changes: every 3.8 clip
+# cached under the old one is then a miss.
+STYLE_VERSION = 1
+
+_LOCATION = "global"
+_HOST = "aiplatform.googleapis.com"
+
+
+# A line's last punctuation, which a single step does not carry (round 3).
+_STEP_END = "?.!"
+
+
+def cache_digest(key: str) -> str:
+    """The 16-hex file name a cache key maps to (the 2.5 adapter's scheme)."""
+    return hashlib.sha256(key.encode()).hexdigest()[:16]
+
+
+def vertex_url(project: str, model: str) -> str:
+    """The generateContent endpoint for *model* in *project*, locations/global (tegj.1)."""
+    return (
+        f"https://{_HOST}/v1/projects/{project}/locations/{_LOCATION}/publishers/google/models/{model}:generateContent"
+    )
+
+
+def wav_to_mp3(wav: bytes) -> bytes:
+    """The reply's RIFF WAV as the cache's MP3 (the 2.5 adapter's output settings)."""
+    proc = subprocess.run(  # noqa: S603
+        ["ffmpeg", "-hide_banner", "-nostats", "-i", "pipe:0", *_OUTPUT],  # noqa: S607
+        input=wav,
+        capture_output=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"ffmpeg could not encode the take: {proc.stderr.decode(errors='replace')[-300:]}")
+    return proc.stdout
+
+
+def _default_project() -> str:
+    """The Vertex project: the setting, else the service account's own."""
+    from app.audio.gemini_tts import _default_credentials
+    from app.config import settings
+
+    if settings.gemini_vertex_project:
+        return settings.gemini_vertex_project
+    project = getattr(_default_credentials(), "project_id", None)
+    if not project:
+        raise RuntimeError("No Vertex project: set GEMINI_VERTEX_PROJECT or use a service-account key that names one.")
+    return project
+
+
+def _is_sentence(text: str) -> bool:
+    """A drill sentence or question sent without the line flag: several words, capitalised, punctuated."""
+    stripped = text.strip()
+    return len(stripped.split()) > 1 and stripped[:1].isupper() and stripped[-1:] in _STEP_END
+
+
+class Gemini38TTSService(GeminiTTSService):
+    """The ``TTSService`` port on gemini-3.8-flash-tts.
+
+    Inherits the 2.5 adapter's pacing, request lock, 429 cooldown, 401 refresh,
+    retry ladder and take check; sends to Vertex instead, in the shapes above.
+    """
+
+    def __init__(
+        self,
+        *,
+        project: str | None = None,
+        to_mp3: Callable[[bytes], bytes] | None = None,
+        marks: Callable[[str], Callable[[str, str], str] | None] | None = None,
+        **kw: Any,
+    ) -> None:
+        super().__init__(**kw)
+        self._project = project
+        self._to_mp3 = to_mp3 if to_mp3 is not None else wav_to_mp3
+        self._marks_for = marks if marks is not None else get_spelling_marks_for_tts_locale
+
+    # ------------------------------------------------------------------
+    # TTSService Protocol implementation
+    # ------------------------------------------------------------------
+
+    async def synthesize(
+        self,
+        text: str,
+        voice_id: str,
+        output_path: Path,
+        rate: str = "+0%",
+        phonemes: Mapping[str, str] | None = None,
+        speak_locale: str | None = None,
+        enunciation: Enunciation | None = None,
+        line: bool = False,
+        stressed: tuple[int, int] | None = None,
+        stress_spelling: str | None = None,
+    ) -> None:
+        """Render *text* in the request shape of its kind (module docstring).
+
+        *speak_locale* and *stressed* are ignored, as on 2.5. *enunciation* is
+        not served yet: a slow line on 3.8 is its words said alone and joined
+        (design § 2.2), built with the ladder cutter.
+        """
+        if rate != "+0%":
+            raise ValueError(
+                f"{text[:40]!r} asks for rate {rate}, and gemini-3.8-flash-tts has no speaking rate: "
+                "a 3.8 line's pace is its style (STYLE_D), never a phrase's rate."
+            )
+        locale, name = _parse_voice_id(voice_id)
+        language = language_name_for_tts_locale(locale)
+        if not language:
+            raise ValueError(
+                f"{voice_id!r}: its locale {locale!r} names no language, and every 3.8 style must name one"
+            )
+        if enunciation is not None and len(enunciation) > 1:
+            raise NotImplementedError(
+                "an Enunciated line on gemini-3.8-flash-tts is its words said alone (tegj.5 step 4)"
+            )
+
+        if line or _is_sentence(text):
+            kind, sent, style = "line", text, STYLE_D.format(language=language)
+        elif stress_spelling is not None:
+            kind, sent = "stress", self._marked(text, phonemes, locale)
+            style = _stress_prompt(f"{language} ", stress_spelling)
+        else:
+            sent = self._marked(text.strip().rstrip(_STEP_END), phonemes, locale)
+            kind = "piece"
+            style = (STYLE_PIECE if len(sent.split()) == 1 else STYLE_FRAG).format(language=language)
+        cached = self.cache_path(kind, sent, voice_id, style) if self._cache_dir is not None else None
+        if cached is not None and cached.exists():
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(cached, output_path)
+            return
+
+        self._refuse_retired(text)
+
+        async def request() -> bytes:
+            return await self._with_retry(lambda: self._generate(sent, locale, name, style))
+
+        if kind == "line":
+
+            async def draw() -> bytes:
+                return await self._guarded_line(text, request)
+        elif kind == "stress":
+
+            async def draw() -> bytes:
+                return await self._guarded_word(text, request)
+        else:
+            draw = request
+
+        one_word = text.strip().rstrip(_STEP_END) if kind != "line" and len(sent.split()) == 1 else None
+        audio = await self._checked(
+            await draw(), text, locale, draw, word=one_word, stress=None, voice=name, careful=one_word is not None
+        )
+        if kind == "stress" and one_word is not None:
+            await self._report_stress(audio, one_word, stress_spelling, locale, name)
+
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_bytes(audio)
+        if cached is not None:
+            cached.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(output_path, cached)
+
+    # ------------------------------------------------------------------
+    # Private helpers
+    # ------------------------------------------------------------------
+
+    async def _more_checks(self, checker: TakeChecker, take: bytes, text: str) -> list[Check]:
+        """The two checks new with 3.8 (design § 2.3): an added word, a contraction said in full."""
+        return await _off_loop(checker.added, take, text) + await _off_loop(checker.contracted, take, text)
+
+    def cache_path(self, kind: str, sent: str, voice_id: str, style: str) -> Path:
+        """The cache file of one 3.8 request: model, voice, kind, style and the text as sent.
+
+        ``gemini38|`` keeps the key space apart from the 2.5 adapter's in the one
+        cache directory.
+        """
+        key = f"gemini38|{self.current_model()}|{voice_id}|{kind}|s{STYLE_VERSION}|{style}|{sent}"
+        return self._cache_dir / f"{cache_digest(key)}.mp3"  # type: ignore[operator]
+
+    def _marked(self, text: str, phonemes: Mapping[str, str] | None, locale: str) -> str:
+        """*text* with each word through the language's marks, where its reading is known.
+
+        A word with no reading, or one the converter cannot read (its vowel
+        letters do not match its syllables), is sent as written and logged
+        ``MARKS_UNREAD``, never guessed.
+        """
+        mark = self._marks_for(locale)
+        if mark is None or not phonemes:
+            return text
+        out = []
+        for token in text.split():
+            bare = token.strip("¿¡?!.,;:")
+            ipa = phonemes.get(bare) or phonemes.get(bare.lower())
+            if not ipa:
+                out.append(token)
+                continue
+            try:
+                out.append(token.replace(bare, mark(bare, ipa), 1))
+            except ValueError as exc:
+                logger.info("MARKS_UNREAD %r: %s; sent as written", bare, exc)
+                out.append(token)
+        return " ".join(out)
+
+    def _body(self, text: str, locale: str, name: str, style: str) -> dict:
+        """The generateContent body, as rounds 1-6 sent it."""
+        return {
+            "contents": [{"role": "user", "parts": [{"text": text, "speechMetadata": {"style": style}}]}],
+            "generationConfig": {
+                "responseModalities": ["AUDIO"],
+                "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": name}}, "languageCode": locale},
+            },
+        }
+
+    async def _generate(self, text: str, locale: str, name: str, style: str) -> bytes:
+        """One request: the reply's WAV, encoded to MP3."""
+        project = self._project if self._project is not None else _default_project()
+        payload = await self._post(
+            vertex_url(project, self.current_model()),
+            self._body(text, locale, name, style),
+            {"x-goog-user-project": project},
+        )
+        candidate = (payload.get("candidates") or [{}])[0]
+        part = next((p for p in candidate.get("content", {}).get("parts", []) if "inlineData" in p), None)
+        if part is None:
+            raise RuntimeError(f"gemini-3.8 answered {text[:40]!r} with no audio part: {str(candidate)[:300]}")
+        return await _off_loop(self._to_mp3, base64.b64decode(part["inlineData"]["data"]))
+
+    async def _guarded_line(self, text: str, request: Callable[[], Awaitable[bytes]]) -> bytes:
+        """A take of a line that spoke no longer than the repeat guard allows, or ``UnusableLineError``.
+
+        The 2.5 factor over the length of *text* at this style's own pace
+        (:data:`CHARS_PER_SECOND`): at 2.5's 11.0 chars/s a doubled 3.8 line would pass.
+        """
+        limit = REPEAT_SPEECH_FACTOR * len(text) / CHARS_PER_SECOND
+        spoke: list[str] = []
+        for take in range(1, MAX_LINE_TAKES + 1):
+            audio = await request()
+            seconds = await _off_loop(self._speech_seconds, audio)
+            if seconds <= limit:
+                return audio
+            spoke.append(f"take {take} spoke for {seconds:.2f} s")
+        raise UnusableLineError(
+            f"gemini-3.8 said {text!r} too long on every take ({'; '.join(spoke)}), against {limit:.2f} s. Nothing cached."
+        )
+
+    async def _guarded_word(self, text: str, request: Callable[[], Awaitable[bytes]]) -> bytes:
+        """A take of a word told its stress with no pause inside it, else the shortest pause (as on 2.5)."""
+        takes: list[tuple[float, bytes]] = []
+        for _ in range(MAX_WORD_TAKES):
+            audio = await request()
+            pause = await _off_loop(self._longest_pause, audio)
+            if pause <= WORD_PAUSE_LIMIT_SECONDS:
+                return audio
+            takes.append((pause, audio))
+        logger.warning("WORD_TAKE_GAVE_UP %r: every take paused inside the word; kept the shortest", text)
+        return min(takes, key=lambda t: t[0])[1]
+
+    async def _report_stress(self, audio: bytes, word: str, spelling: str | None, locale: str, voice: str) -> None:
+        """Log the stress check's verdict on the kept take, never acting on it (design § 3)."""
+        checker = self._take_checker(locale) if self._take_checker is not None else None
+        if checker is None or spelling is None or not checker.hears_stress_on(voice):
+            return
+        failed = [
+            c for c in await _off_loop(checker.listen, audio, word, spelling) if c.name == "stress" and not c.passed
+        ]
+        for check in failed:
+            logger.warning(
+                "STRESS_REPORT %r (%s): %s, %.1f; report-only on 3.8", word, spelling, check.reason, check.margin
+            )

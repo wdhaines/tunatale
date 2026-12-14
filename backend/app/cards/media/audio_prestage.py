@@ -34,6 +34,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from app.audio.model_pin import card_set_gemini_model, pinned_model
 from app.audio.tts_router import provider_for
 from app.languages import get_tts_voice
 
@@ -123,12 +124,16 @@ async def prestage_card_audio(
     language_code: str,
     limit: int,
     fetch_fn: Any = None,
+    store: Any = None,
 ) -> AudioPreStageReport:
     """Give word audio to up to *limit* cards that are heard now or soon.
 
     Cards already met come first, then the next :data:`AUDIO_LOOKAHEAD` new
     cards in the order the queue will introduce them. *fetch_fn* is
     ``fetch_card_media`` unless a caller hands in its own reference to it.
+    *store* (the language's ContentStore) lets a card minted from a lesson's
+    list render under that lesson's model pin (tunatale-tegj.5); without it,
+    every card renders on the configured model.
     """
     if limit <= 0:
         return AudioPreStageReport()
@@ -136,14 +141,14 @@ async def prestage_card_audio(
         return AudioPreStageReport(skipped_busy=True)
     _RUNNING.add(id(db))
     try:
-        report = await _run_pass(db, language_code, limit, fetch_fn or fetch_card_media)
+        report = await _run_pass(db, language_code, limit, fetch_fn or fetch_card_media, store)
     finally:
         _RUNNING.discard(id(db))
     _log_summary(report)
     return report
 
 
-async def _run_pass(db: Any, language_code: str, limit: int, fetch_fn: Any) -> AudioPreStageReport:
+async def _run_pass(db: Any, language_code: str, limit: int, fetch_fn: Any, store: Any) -> AudioPreStageReport:
     seen = db.list_seen_vocab_missing_word_audio(exclude_source=_IMPORTED_SOURCE)
     upcoming = [
         (coll_id, item)
@@ -158,16 +163,19 @@ async def _run_pass(db: Any, language_code: str, limit: int, fetch_fn: Any) -> A
     # against a per-minute TTS quota is exactly what its adapter paces against.
     for coll_id, item in (seen + upcoming)[:limit]:
         unit = item.syntactic_unit
+        card_set = unit.source_lesson_id
+        model = card_set_gemini_model(store, card_set) if store is not None and card_set else None
         try:
-            media = await fetch_fn(
-                unit.text,
-                unit.translation,
-                pixabay_key="",
-                language_code=language_code,
-                image_query="",
-                want_image=False,
-                audio="full",
-            )
+            with pinned_model(model, f"card set {card_set}"):
+                media = await fetch_fn(
+                    unit.text,
+                    unit.translation,
+                    pixabay_key="",
+                    language_code=language_code,
+                    image_query="",
+                    want_image=False,
+                    audio="full",
+                )
         except Exception as exc:  # noqa: BLE001 — one bad fetch must not cost the others
             failed += 1
             reason = _failure_reason(exc)

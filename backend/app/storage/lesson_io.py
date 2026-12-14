@@ -11,6 +11,7 @@ Design: docs/lesson-authoring.md.
 
 from __future__ import annotations
 
+from app.audio.model_pin import KNOWN_GEMINI_MODELS
 from app.generation.ids import mint_id
 from app.generation.section_builder import STORY_DRILL_KINDS
 from app.generation.story import build_lesson_from_story
@@ -111,6 +112,8 @@ def validate_story(story: object, language: Language | None = None) -> None:
     """
     if not isinstance(story, dict):
         raise ValueError("story must be a JSON object")
+    if "gemini_model" in story and story["gemini_model"] not in KNOWN_GEMINI_MODELS:
+        raise ValueError(f"gemini_model must be one of {sorted(KNOWN_GEMINI_MODELS)}, got {story['gemini_model']!r}")
     title = story.get("title")
     if title is not None and (not isinstance(title, str) or not title.strip()):
         raise ValueError("title must be a non-empty string when present")

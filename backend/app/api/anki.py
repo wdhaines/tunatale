@@ -199,6 +199,8 @@ async def trigger_peer_sync(request: Request, background_tasks: BackgroundTasks,
             language_code=sync_language,
             limit=settings.prestage_audio_limit,
             fetch_fn=fetch_card_media,
+            # A lesson card's TTS follows its lesson's model pin (tunatale-tegj.5).
+            store=getattr(request.state, "content_store", None),
         )
 
     # Same reason, different tier: a word whose own note carries no clozable
