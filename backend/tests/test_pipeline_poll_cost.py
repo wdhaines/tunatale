@@ -23,16 +23,6 @@ from app.models.lesson import Lesson, Section, SectionType
 from app.storage.store import ContentStore
 
 
-class _NoGenerator:
-    async def generate(self, *args, **kwargs):  # pragma: no cover - never called by a poll
-        raise AssertionError("a status poll must not generate")
-
-
-class _NoRenderer:
-    async def render(self, *args, **kwargs):  # pragma: no cover - never called by a poll
-        raise AssertionError("a status poll must not render")
-
-
 class _LLM:
     last_429 = None
     last_rate_limits = None
@@ -41,8 +31,9 @@ class _LLM:
 
 def _pipeline(tmp_path, store: ContentStore) -> LessonPipeline:
     return LessonPipeline(
-        story_generator=_NoGenerator(),
-        renderer=_NoRenderer(),
+        # A poll neither generates nor renders: a bare object fails loudly if it ever tries.
+        story_generator=object(),
+        renderer=object(),
         audio_dir=tmp_path,
         content_stores={"sl": store},
         languages={"sl": get_language("sl")},
