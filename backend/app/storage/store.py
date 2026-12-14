@@ -404,6 +404,40 @@ class ContentStore:
             return None
         return row["id"], Lesson.from_json(row["data_json"])
 
+    def get_latest_lessons_by_day(self, curriculum_id: str) -> dict[int, tuple[str, bool]]:
+        """``{day: (lesson_id, has_audio)}`` for each day's latest lesson, in one query.
+
+        "Latest" is ordered exactly as :meth:`get_latest_lesson_by_day` orders it
+        (``created_at``, then ``rowid``), not by ``rowid`` alone as
+        :meth:`get_lesson_days` does. The pipeline poll reads this once per tick
+        instead of a lesson blob and every cue blob per day (tunatale-xnv9.5).
+        """
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                "SELECT day, id,"
+                " EXISTS (SELECT 1 FROM audio_files a WHERE a.lesson_id = latest.id) AS has_audio"
+                " FROM ("
+                "   SELECT id, day, ROW_NUMBER() OVER ("
+                "     PARTITION BY day ORDER BY created_at DESC, rowid DESC"
+                "   ) AS rn"
+                "   FROM lessons WHERE curriculum_id = ?"
+                " ) latest WHERE rn = 1",
+                (curriculum_id,),
+            ).fetchall()
+        return {row["day"]: (row["id"], bool(row["has_audio"])) for row in rows}
+
+    def lesson_ids_with_audio(self, lesson_ids: list[str]) -> set[str]:
+        """The subset of *lesson_ids* that has at least one audio row, in one query."""
+        if not lesson_ids:
+            return set()
+        placeholders = ",".join("?" * len(lesson_ids))
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                f"SELECT DISTINCT lesson_id FROM audio_files WHERE lesson_id IN ({placeholders})",
+                lesson_ids,
+            ).fetchall()
+        return {row["lesson_id"] for row in rows}
+
     def get_lesson_days(self, curriculum_id: str) -> list[dict]:
         """Return [{day, lesson_id}, ...] for each day with a lesson (latest per day)."""
         with self._get_conn() as conn:

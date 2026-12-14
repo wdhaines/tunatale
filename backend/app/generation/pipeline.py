@@ -157,6 +157,9 @@ class LessonPipeline:
         if curriculum is None:
             return
         manual = curriculum.metadata.get("generation_mode", "auto") == "manual"
+        # One query for every day's latest lesson and whether it has audio: this
+        # runs on every status poll (tunatale-xnv9.5).
+        latest = store.get_latest_lessons_by_day(curriculum_id)
         for curriculum_day in sorted(curriculum.days, key=lambda d: d.day):
             day = curriculum_day.day
             key = (user_id, language_code, curriculum_id, day)
@@ -164,18 +167,15 @@ class LessonPipeline:
             # Failure stickiness: do NOT re-enqueue failed jobs.
             if existing and existing["state"] == "failed":
                 continue
-            lesson_result = store.get_latest_lesson_by_day(curriculum_id, day)
-            if lesson_result is None:
+            lesson = latest.get(day)
+            if lesson is None:
                 # Manual mode keeps the MODEL from being called unasked. A
                 # grammar day was asked for and calls no model, and its job
                 # lives in memory: a restart before it ran must not strand it.
                 if not manual or curriculum_day.kind == "grammar":
                     self.enqueue(language_code, curriculum_id, day, "generate", user_id=user_id)
-            else:
-                lesson_id, lesson = lesson_result
-                audio_rows = store.list_audio_files_for_lesson(lesson_id)
-                if not audio_rows:
-                    self.enqueue(language_code, curriculum_id, day, "render", user_id=user_id)
+            elif not lesson[1]:
+                self.enqueue(language_code, curriculum_id, day, "render", user_id=user_id)
 
     def status_for(self, language_code: str, curriculum_id: str, *, user_id: int | None) -> dict:
         store, _ = self._stores(user_id, language_code)
@@ -186,6 +186,14 @@ class LessonPipeline:
             # Rows are skipped for days with no work, so position can't be the row
             # index — it has to come from the curriculum's own day ordering.
             positions = curriculum.day_positions()
+            # Two queries for the whole walk, not two per day (tunatale-xnv9.5).
+            latest = store.get_latest_lessons_by_day(curriculum_id)
+            record_ids = [
+                r["lesson_id"]
+                for d in curriculum.days
+                if (r := self._jobs.get((user_id, language_code, curriculum_id, d.day))) and r.get("lesson_id")
+            ]
+            with_audio = store.lesson_ids_with_audio(record_ids)
             for curriculum_day in sorted(curriculum.days, key=lambda d: d.day):
                 day = curriculum_day.day
                 key = (user_id, language_code, curriculum_id, day)
@@ -194,10 +202,7 @@ class LessonPipeline:
                     if record["state"] in ("queued", "generating", "rendering"):
                         active = True
                     lesson_id = record.get("lesson_id")
-                    has_audio = False
-                    if lesson_id is not None:
-                        audio_rows = store.list_audio_files_for_lesson(lesson_id)
-                        has_audio = bool(audio_rows)
+                    has_audio = lesson_id in with_audio
                     days_list.append(
                         {
                             "day": day,
@@ -212,17 +217,16 @@ class LessonPipeline:
                         }
                     )
                 else:
-                    lesson_result = store.get_latest_lesson_by_day(curriculum_id, day)
-                    if lesson_result:
-                        lesson_id, lesson = lesson_result
-                        audio_rows = store.list_audio_files_for_lesson(lesson_id)
+                    lesson = latest.get(day)
+                    if lesson:
+                        lesson_id, has_audio = lesson
                         days_list.append(
                             {
                                 "day": day,
                                 "position": positions[day],
                                 "state": "ready",
                                 "lesson_id": lesson_id,
-                                "has_audio": bool(audio_rows),
+                                "has_audio": has_audio,
                                 "error": None,
                                 "retryable": None,
                                 "detail": None,
