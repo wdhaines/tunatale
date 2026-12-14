@@ -4,9 +4,10 @@ A 3.8 lesson is priced in the requests the 3.8 adapter sends
 (``Gemini38TTSService.planned``): one per ladder, one per distinct lone word,
 one per line. Audio is billed at $9 per 1M audio tokens until 2026-12-31 and $18
 from 2027-01-01, plus the text tokens the research scripts billed ($0.50 per 1M,
-4 characters a token); a line speaks at the teacher style's own pace
-(``gemini38_tts.CHARS_PER_SECOND``), and a ladder adds round 5's 1.1 s per piece
-for its pauses. A 2.5 lesson is priced exactly as before.
+4 characters a token). A lone request's billed seconds are its kind's fit on
+the research rounds' billed usage (edge silence plus seconds per character,
+review F4); a ladder's are its speech at the teacher style's pace
+(``gemini38_tts.CHARS_PER_SECOND``) plus round 5's 1.1 s per piece. A 2.5 lesson is priced exactly as before.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from app.languages import get_language, get_phoneme_planner, get_preprocessor, g
 from app.models.lesson import Lesson
 
 V38 = "gemini-3.8-flash-tts"
+VOICE = "ceb-PH-KoreGemini"
 
 
 def _lesson(model: str | None) -> Lesson:
@@ -128,4 +130,36 @@ def test_a_slow_line_is_one_request_per_distinct_word_with_no_ladder_pause(tmp_p
     cost = _price(lesson, tmp_path)
 
     assert (cost.gemini_phrase.distinct, cost.gemini_phrase.chars) == (2, len("Liza") + len("salamat"))
-    assert cost.gemini_phrase.audio_tokens == pytest.approx(11 / gemini38_tts.CHARS_PER_SECOND * 25)
+    # Each lone word at the piece fit: its edge silence plus its characters (review F4).
+    assert cost.gemini_phrase.audio_tokens == pytest.approx((0.69 + 0.0840 * 4 + 0.69 + 0.0840 * 7) * 25)
+
+
+# Billed seconds per request, fit on the research rounds' usage (review F4, findings-review-2026-12-14):
+# s = edge silence + s/char * characters spoken. The ladder keeps round 5's model.
+@pytest.mark.parametrize(
+    ("text", "kw", "overhead", "per_char"),
+    [
+        ("Pila bay plete?", dict(line=True), 0.51, 0.0856),  # round 2 D, STYLE_D, n=30
+        ("dayon.", {}, 0.69, 0.0840),  # R3-piece, n=60
+        ("sa baay", {}, 0.87, 0.0729),  # R3-frag, n=87
+        ("sila", dict(phonemes={"sila": "si.ˈla"}, stress_spelling="si-LA"), 0.91, 0.0710),  # ST-MN, n=29
+    ],
+)
+def test_each_kind_is_priced_from_its_billed_usage_fit(text, kw, overhead, per_char):
+    from pathlib import Path
+
+    from app.audio.render_cost import gemini38_billed_seconds
+
+    (planned,) = Gemini38TTSService(cache_dir=Path("/nowhere"), model=V38).planned(text, VOICE, **kw)
+
+    assert gemini38_billed_seconds(planned) == pytest.approx(overhead + per_char * len(planned.spoken))
+
+
+def test_a_ladder_keeps_its_speech_plus_pause_per_piece_model(tmp_path):
+    from app.audio.render_cost import gemini38_billed_seconds
+
+    (planned,) = _planned_ladder(tmp_path)
+
+    assert gemini38_billed_seconds(planned) == pytest.approx(
+        len(planned.spoken) / gemini38_tts.CHARS_PER_SECOND + 1.1 * planned.pieces
+    )

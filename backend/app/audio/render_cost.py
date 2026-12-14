@@ -15,7 +15,7 @@ from pathlib import Path
 
 from app.audio import gemini38_tts, gemini_tts
 from app.audio.azure_tts import AzureTTSService
-from app.audio.gemini38_tts import Gemini38TTSService
+from app.audio.gemini38_tts import Gemini38TTSService, Planned
 from app.audio.gemini_tts import GeminiTTSService, enunciates, resolve_ipa
 from app.audio.model_pin import is_v38_model
 from app.audio.ports import Enunciation, Ladder
@@ -62,6 +62,25 @@ _GEMINI38_USD_PER_MILLION_AUDIO_TOKENS_FROM = (date(2027, 1, 1), 18.0)
 _GEMINI38_USD_PER_MILLION_TEXT_TOKENS = 0.50
 _GEMINI38_CHARS_PER_TEXT_TOKEN = 4
 _GEMINI38_LADDER_PAUSE_SECONDS = 1.1
+# A lone request's billed seconds: (edge silence, seconds per character spoken),
+# fit on the research rounds' billed audio tokens at 25 a second (review F4,
+# findings-review-2026-12-14: line round 2 D n=30, piece R3-piece n=60, fragment
+# R3-frag n=87, stress ST-MN n=29). The speech pace alone priced them 1.4-3.1x low.
+_GEMINI38_BILLED_FIT = {
+    "line": (0.51, 0.0856),
+    "piece": (0.69, 0.0840),
+    "fragment": (0.87, 0.0729),
+    "stress": (0.91, 0.0710),
+}
+
+
+def gemini38_billed_seconds(request: Planned) -> float:
+    """The audio seconds one 3.8 request bills: a ladder's speech and pauses, else its kind's fit."""
+    if request.kind == "ladder":
+        return len(request.spoken) / gemini38_tts.CHARS_PER_SECOND + _GEMINI38_LADDER_PAUSE_SECONDS * request.pieces
+    kind = "fragment" if request.kind == "piece" and len(request.sent.split()) > 1 else request.kind
+    overhead, per_char = _GEMINI38_BILLED_FIT[kind]
+    return overhead + per_char * len(request.spoken)
 
 
 def gemini38_usd_per_million_audio_tokens(day: date) -> float:
@@ -545,10 +564,7 @@ def _gemini_leg_stats(keys: Mapping[object, _SynthValue], gemini: GeminiTTSServi
                     continue
                 misses += 1
                 chars += len(request.spoken)
-                seconds = len(request.spoken) / gemini38_tts.CHARS_PER_SECOND
-                if request.pieces > 1:
-                    seconds += _GEMINI38_LADDER_PAUSE_SECONDS * request.pieces
-                tokens = seconds * _GEMINI_AUDIO_TOKENS_PER_SECOND
+                tokens = gemini38_billed_seconds(request) * _GEMINI_AUDIO_TOKENS_PER_SECOND
                 v38_tokens += tokens
                 v38_usd += tokens / 1_000_000 * gemini38_usd_per_million_audio_tokens(today) + (
                     (len(request.sent) + len(request.style))
@@ -664,7 +680,13 @@ def _take_path(request: SynthRequest, cache_dir: Path, model: str | None) -> Pat
             request.ladder,
             request.ladder_index,
         )
-        return gemini_cache_path(GeminiTTSService(cache_dir=cache_dir), value)
+        if not is_v38_model(model):
+            return gemini_cache_path(GeminiTTSService(cache_dir=cache_dir), value)
+        # A 3.8 take is the file the 3.8 adapter wrote (review F1). A take
+        # section's phrase is one request of one file: never a slow line
+        # (an Enunciated section) or a ladder (Key Phrases only).
+        identity, _files, _spoken = gemini_files(GeminiTTSService(cache_dir=cache_dir), value)[0]
+        return identity
     return AzureTTSService(cache_dir=cache_dir)._cache_path(
         request.text,
         request.voice_id,

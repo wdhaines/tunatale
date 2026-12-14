@@ -857,6 +857,7 @@ class GeminiTTSService:
         stress: str | None = None,
         voice: str = "",
         careful: bool,
+        line: bool = False,
     ) -> bytes:
         """*audio*, or a fresh take of it when the language's take check fails it (tunatale-ve4p.29, h0q3.40).
 
@@ -886,7 +887,7 @@ class GeminiTTSService:
             heard += await _off_loop(checker.doubled, take, text)
             if careful:
                 heard += await _off_loop(checker.hushed, take, text)
-            heard += await self._more_checks(checker, take, text)
+            heard += await self._more_checks(checker, take, text, line=line)
             return _Verdict(take, margin, checker.passes(margin), heard)
 
         verdict = best = await judge(audio)
@@ -909,8 +910,8 @@ class GeminiTTSService:
         )
         return best.take
 
-    async def _more_checks(self, checker: TakeChecker, take: bytes, text: str) -> list[Check]:
-        """Checks a subclass asks of every take besides these: none on 2.5."""
+    async def _more_checks(self, checker: TakeChecker, take: bytes, text: str, *, line: bool) -> list[Check]:
+        """Checks a subclass asks of a take besides these (*line*: the take is a whole line): none on 2.5."""
         return []
 
     async def list_voices(self, language_code: str | None = None) -> list[dict]:

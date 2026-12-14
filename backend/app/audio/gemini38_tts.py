@@ -42,7 +42,6 @@ import asyncio
 import base64
 import hashlib
 import logging
-import shutil
 import subprocess
 import tempfile
 from collections.abc import Awaitable, Callable, Mapping
@@ -155,6 +154,7 @@ class Planned:
     sent: str  # the text sent
     style: str
     pieces: int  # a ladder's piece count, else 1
+    kind: str  # the cache key's kind: line, stress, piece or ladder
 
 
 class Gemini38TTSService(GeminiTTSService):
@@ -177,8 +177,9 @@ class Gemini38TTSService(GeminiTTSService):
         super().__init__(**kw)
         self._join = join if join is not None else join_words
         self._cut = cut if cut is not None else cut_ladder
-        # One render per ladder however many of its pieces are asked for at once.
-        self._ladders: dict[str, asyncio.Future[list[bytes]]] = {}
+        # One draw per request in flight, keyed like the cache: a ladder's
+        # pieces asked at once, a word two slow lines share (:meth:`_once`).
+        self._inflight: dict[str, asyncio.Future[Any]] = {}
         self._project = project
         self._to_mp3 = to_mp3 if to_mp3 is not None else wav_to_mp3
         self._marks_for = marks if marks is not None else get_spelling_marks_for_tts_locale
@@ -231,11 +232,46 @@ class Gemini38TTSService(GeminiTTSService):
             return
 
         kind, sent, style = self._shape(text, phonemes, line, stress_spelling, locale, language)
+        audio = await self._once(
+            self._cache_key(kind, sent, voice_id, style),
+            lambda: self._take(text, kind, sent, style, voice_id, locale, name, stress_spelling),
+        )
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_bytes(audio)
+
+    def _once(self, key: str, make: Callable[[], Awaitable[Any]]) -> Awaitable[Any]:
+        """The one draw of the request *key* names, shared by every call that asks while it runs.
+
+        Two slow lines rendered at once that say one word would each miss the
+        cache and draw it (review F3): one take, not two of the same word.
+        The future is dropped the moment it settles (F2): the cache holds the
+        take by then, so a later ask reads the file, and one evicted by
+        ``reroll_tts_clip.py`` is drawn afresh on the same long-lived server.
+        Only the callback removes a key, and only once its own future is done,
+        so a newer future is never dropped for an older one's failure (N2).
+        """
+        future = self._inflight.get(key)
+        if future is None:
+            future = asyncio.ensure_future(make())
+            self._inflight[key] = future
+            future.add_done_callback(lambda _f: self._inflight.pop(key))
+        return asyncio.shield(future)
+
+    async def _take(
+        self,
+        text: str,
+        kind: str,
+        sent: str,
+        style: str,
+        voice_id: str,
+        locale: str,
+        name: str,
+        stress_spelling: str | None,
+    ) -> bytes:
+        """The cached take of one request, else a fresh one, checked and cached."""
         cached = self.cache_path(kind, sent, voice_id, style) if self._cache_dir is not None else None
         if cached is not None and cached.exists():
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(cached, output_path)
-            return
+            return cached.read_bytes()
 
         self._refuse_retired(text)
 
@@ -255,30 +291,30 @@ class Gemini38TTSService(GeminiTTSService):
 
         one_word = text.strip().rstrip(_STEP_END) if kind != "line" and len(sent.split()) == 1 else None
         audio = await self._checked(
-            await draw(), text, locale, draw, word=one_word, stress=None, voice=name, careful=one_word is not None
+            await draw(),
+            text,
+            locale,
+            draw,
+            word=one_word,
+            stress=None,
+            voice=name,
+            careful=one_word is not None,
+            line=kind == "line",
         )
         if kind == "stress" and one_word is not None:
             await self._report_stress(audio, one_word, stress_spelling, locale, name)
-
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_bytes(audio)
         if cached is not None:
             cached.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(output_path, cached)
+            cached.write_bytes(audio)
+        return audio
 
     async def _ladder_pieces(self, ladder: Ladder, voice_id: str, locale: str, name: str, language: str) -> list[bytes]:
         """Every piece of *ladder*, rendered once for all the calls that ask for one."""
         sent, style = self._ladder_shape(ladder, locale, language)
-        key = self.cache_path("ladder", sent, voice_id, style).stem if self._cache_dir is not None else sent
-        future = self._ladders.get(key)
-        if future is None:
-            future = asyncio.ensure_future(self._render_ladder(ladder, sent, style, voice_id, locale, name))
-            self._ladders[key] = future
-        try:
-            return await asyncio.shield(future)
-        except Exception:
-            self._ladders.pop(key, None)
-            raise
+        return await self._once(
+            self._cache_key("ladder", sent, voice_id, style),
+            lambda: self._render_ladder(ladder, sent, style, voice_id, locale, name),
+        )
 
     def _shape(
         self,
@@ -336,7 +372,13 @@ class Gemini38TTSService(GeminiTTSService):
             spoken = " ".join(t for t, _ in ladder)
             return [
                 Planned(
-                    self.cache_path("ladder", sent, voice_id, style), tuple(files), spoken, sent, style, len(ladder)
+                    self.cache_path("ladder", sent, voice_id, style),
+                    tuple(files),
+                    spoken,
+                    sent,
+                    style,
+                    len(ladder),
+                    "ladder",
                 )
             ]
         if enunciation is not None and len(enunciation) > 1:
@@ -348,7 +390,9 @@ class Gemini38TTSService(GeminiTTSService):
         kind, sent, style = self._shape(text, phonemes, line, stress_spelling, locale, language)
         path = self.cache_path(kind, sent, voice_id, style)
         return [
-            Planned(path, (path,), text.strip() if kind == "line" else text.strip().rstrip(_STEP_END), sent, style, 1)
+            Planned(
+                path, (path,), text.strip() if kind == "line" else text.strip().rstrip(_STEP_END), sent, style, 1, kind
+            )
         ]
 
     def _piece_files(self, sent: str, voice_id: str, style: str, n: int) -> list[Path] | None:
@@ -456,9 +500,12 @@ class Gemini38TTSService(GeminiTTSService):
     # Private helpers
     # ------------------------------------------------------------------
 
-    async def _more_checks(self, checker: TakeChecker, take: bytes, text: str) -> list[Check]:
-        """The two checks new with 3.8 (design § 2.3): an added word, a contraction said in full."""
-        return await _off_loop(checker.added, take, text) + await _off_loop(checker.contracted, take, text)
+    async def _more_checks(self, checker: TakeChecker, take: bytes, text: str, *, line: bool) -> list[Check]:
+        """The two checks new with 3.8 (design § 2.3): an added word on every take; a contraction
+        said in full on a whole *line* only, where it was measured (owner, review F5, 2026-12-14).
+        A ladder's last piece is heard for it in :meth:`_flagged`."""
+        added = await _off_loop(checker.added, take, text)
+        return added + await _off_loop(checker.contracted, take, text) if line else added
 
     def cache_path(self, kind: str, sent: str, voice_id: str, style: str) -> Path:
         """The cache file of one 3.8 request: model, voice, kind, style and the text as sent.
@@ -466,8 +513,11 @@ class Gemini38TTSService(GeminiTTSService):
         ``gemini38|`` keeps the key space apart from the 2.5 adapter's in the one
         cache directory.
         """
-        key = f"gemini38|{self.current_model()}|{voice_id}|{kind}|s{STYLE_VERSION}|{style}|{sent}"
-        return self._cache_dir / f"{cache_digest(key)}.mp3"  # type: ignore[operator]
+        return self._cache_dir / f"{cache_digest(self._cache_key(kind, sent, voice_id, style))}.mp3"  # type: ignore[operator]
+
+    def _cache_key(self, kind: str, sent: str, voice_id: str, style: str) -> str:
+        """One 3.8 request's identity: the cache file's name hashes it, and :meth:`_once` keys by it."""
+        return f"gemini38|{self.current_model()}|{voice_id}|{kind}|s{STYLE_VERSION}|{style}|{sent}"
 
     def _marked(self, text: str, phonemes: Mapping[str, str] | None, locale: str) -> str:
         """*text* with each word through the language's marks, where its reading is known.

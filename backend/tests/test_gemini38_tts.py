@@ -840,3 +840,103 @@ def test_planned_says_what_each_request_speaks_and_sends():
     )
     (piece,) = svc.planned("dayon.", VOICE, phonemes={"dayon": "da.ˈjon"})
     assert (piece.spoken, piece.sent, piece.style) == ("dayon", "dayón", STYLE_PIECE)
+
+
+# --- one draw per cache key, for the life of the server (review F2, F3, N1, N2) ---
+
+
+@respx.mock
+async def test_an_evicted_ladder_is_drawn_again_by_the_same_service(tmp_path):
+    """The re-roll loop (design § 9.4) on the long-lived server: evict the pieces, render, a fresh take."""
+    route = respx.post(URL).mock(side_effect=[_reply(b"L1"), _reply(b"L2")])
+    cache = tmp_path / "c"
+    svc = _svc(cache_dir=cache, cut=_cutter([]))
+    await _ladder(svc, tmp_path)
+    for f in sorted(cache.iterdir()):  # what reroll_tts_clip --apply does
+        f.rename(tmp_path / ("evicted-" + f.name))
+
+    again = await _ladder(svc, tmp_path)
+
+    assert route.call_count == 2
+    assert again[0] == b"MP3:L2#0"
+    assert len(list(cache.iterdir())) == len(LADDER)
+
+
+@respx.mock
+async def test_with_no_cache_two_voices_each_draw_their_own_ladder(tmp_path):
+    route = respx.post(URL).mock(side_effect=[_reply(b"KORE"), _reply(b"CHARON")])
+    svc = _svc(cut=_cutter([]))
+
+    await _ladder(svc, tmp_path / "k", voice=VOICE)
+    charon = await _ladder(svc, tmp_path / "c", voice="ceb-PH-CharonGemini")
+
+    assert route.call_count == 2
+    assert charon[0] == b"MP3:CHARON#0"
+
+
+@respx.mock
+async def test_slow_lines_rendered_at_once_draw_a_shared_word_once(tmp_path):
+    import asyncio
+    import collections
+
+    route = respx.post(URL).mock(return_value=_reply(b"W"))
+    svc = _svc(cache_dir=tmp_path / "c", join=_joiner([]))
+    ph = {"ania": "ʔa.ˈni.ja", "sa": "sa", "sebu": "ˈse.bu", "tua": "ˈtu.a", "baay": "ba.ˈʔaj"}
+
+    await asyncio.gather(
+        svc.synthesize(
+            "Ania sa Sebu.", VOICE, tmp_path / "a.mp3", phonemes=ph, enunciation=(("Ania",), ("sa",), ("Sebu.",))
+        ),
+        svc.synthesize(
+            "Tua sa baay.", VOICE, tmp_path / "b.mp3", phonemes=ph, enunciation=(("Tua",), ("sa",), ("baay.",))
+        ),
+    )
+
+    assert collections.Counter(_texts(route))["sa"] == 1
+    assert route.call_count == 5
+
+
+@respx.mock
+async def test_a_failed_draw_is_loud_to_every_waiter_and_a_later_ask_draws_afresh(tmp_path):
+    import asyncio
+
+    route = respx.post(URL).mock(side_effect=[httpx.Response(400, json={"error": {"message": "bad"}}), _reply(b"OK")])
+    svc = _svc(cache_dir=tmp_path / "c")
+
+    results = await asyncio.gather(
+        svc.synthesize("dayon", VOICE, tmp_path / "a.mp3"),
+        svc.synthesize("dayon", VOICE, tmp_path / "b.mp3"),
+        return_exceptions=True,
+    )
+    assert all(isinstance(r, Exception) for r in results)
+    await svc.synthesize("dayon", VOICE, tmp_path / "c.mp3")
+
+    assert route.call_count == 2
+    assert (tmp_path / "c.mp3").read_bytes() == b"MP3:OK"
+
+
+# --- the contraction check hears lines only (owner, F5, 2026-12-14: design § 2.2) ---
+
+
+@respx.mock
+async def test_the_contraction_check_hears_lines_and_never_a_lone_word(tmp_path):
+    respx.post(URL).mock(return_value=_reply(b"W"))
+    asked: list[str] = []
+
+    class _Log(_Checker):
+        def contracted(self, audio, text):
+            asked.append(text)
+            return []
+
+    log = _Log()
+    svc = _svc(cache_dir=tmp_path / "c", join=_joiner([]), take_checker=lambda locale: log)
+
+    await svc.synthesize("Naa ba si Huwan?", VOICE, tmp_path / "line.mp3", line=True)
+    await svc.synthesize("Nia si Huwan dinhi.", VOICE, tmp_path / "drill.mp3")
+    await svc.synthesize("naa", VOICE, tmp_path / "piece.mp3")
+    await svc.synthesize("sila", VOICE, tmp_path / "s.mp3", phonemes={"sila": "si.ˈla"}, stress_spelling="si-LA")
+    await svc.synthesize(
+        "Pila bay plete?", VOICE, tmp_path / "slow.mp3", enunciation=(("Pi", "la"), ("bay",), ("ple", "te?"))
+    )
+
+    assert asked == ["Naa ba si Huwan?", "Nia si Huwan dinhi."]
