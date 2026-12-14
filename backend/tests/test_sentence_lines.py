@@ -593,3 +593,38 @@ class TestStem:
         _study(db, lesson)
         with pytest.raises(mining.NotWholeWords):
             mining.add_blank(db, LANG, L3, (0, 2), "x", base=line_card(lesson, 3, "lesson-1"), part=(3, 5))
+
+
+class TestStemOnlyForASuffixOfOneWord:
+    """Review F2 (2026-12-14): a list may nest blanks, since validation refuses only exact
+    duplicates. A part that is not a suffix of a single word gets no stem; its token stays one
+    tap, drawn whole."""
+
+    @staticmethod
+    def _parts(text: str, forms: list[str]):
+        from app.srs.sentence_card import SentenceCard, blank_span
+        from app.srs.sentence_lines import ListLine, read_line
+
+        card = SentenceCard(lesson_id="t", line_index=1, speaker="A", text=text, spoken=text, english="x", glosses=())
+        line = read_line(
+            SRSDatabase(":memory:"), ListLine(card, frozenset(blank_span(text, f) for f in forms), False), set()
+        )
+        return [
+            (text[t.start : t.end], text[slice(*t.part)], None if t.stem is None else text[t.stem.start : t.stem.end])
+            for t in line.tokens
+            if t.part is not None
+        ]
+
+    def test_control_a_suffix_of_one_word_has_its_stem(self):
+        assert self._parts("Bilen er rød.", ["-en"]) == [("Bilen", "en", "Bil")]
+
+    @pytest.mark.parametrize(
+        ("text", "forms", "expected"),
+        [
+            ("Salamat na lang.", ["na lang", "lang"], [("na lang", "lang", None)]),
+            ("Salamat na lang.", ["na lang", "na"], [("na lang", "na", None)]),
+            ("Bilen er rød.", ["Bilen er", "-en"], [("Bilen er", "en", None)]),
+        ],
+    )
+    def test_a_part_nested_in_a_multi_word_blank_has_no_stem(self, text, forms, expected):
+        assert self._parts(text, forms) == expected

@@ -262,7 +262,9 @@ def read_line(db, listed: ListLine, marks: set[str]) -> SentenceLine:
     for start, end in sorted(spans):
         part = next((b for b in listed.blanks if start <= b[0] and b[1] <= end and b != (start, end)), None)
         made = token(start, end, part, part or (start, end))
-        if part is not None:  # a list part is always a suffix (``blank_span``): the stem is what precedes it
+        # A stem only beside a suffix of ONE word. A list may nest blanks (validation refuses only
+        # exact duplicates): a part inside a multi-word blank keeps the token one tap (review F2).
+        if part is not None and part[1] == end and len(words(card.text[start:end])) == 1:
             made = replace(made, stem=token(start, part[0], None, (start, part[0])))
         tokens.append(made)
     stale = any(item_text != card.text for item_text in (sentence_card(i.syntactic_unit).text for i in rows.values()))
