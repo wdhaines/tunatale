@@ -15,6 +15,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+from pathlib import Path
 
 import httpx
 import pytest
@@ -796,3 +797,46 @@ async def test_a_ladder_that_fails_is_loud_and_a_later_ask_draws_it_afresh(tmp_p
 
     assert route.call_count == 2
     assert (tmp_path / "b.mp3").read_bytes() == b"MP3:L#1"
+
+
+# --- planned(): the files a request writes, named without sending ----------------
+
+_KINDS = {
+    "line": dict(text="Pila bay plete?", kw=dict(line=True)),
+    "stress": dict(text="sila", kw=dict(phonemes={"sila": "si.ˈla"}, stress_spelling="si-LA")),
+    "piece": dict(text="dayon.", kw=dict(phonemes={"dayon": "da.ˈjon"})),
+    "slow line": dict(
+        text="ka ug ka.", kw=dict(phonemes={"ka": "ka", "ug": "ug"}, enunciation=(("ka",), ("ug",), ("ka.",)))
+    ),
+    "ladder": dict(text="la", kw=dict(ladder=LADDER, ladder_index=1)),
+}
+
+
+@pytest.mark.parametrize("kind", sorted(_KINDS))
+@respx.mock
+async def test_planned_names_exactly_the_files_synthesize_writes(tmp_path, kind):
+    route = respx.post(URL).mock(return_value=_reply())
+    svc = _svc(cache_dir=tmp_path / "c", cut=_cutter([]), join=_joiner([]))
+    case = _KINDS[kind]
+    kw = {k: v for k, v in case["kw"].items() if k != "ladder_index"}
+
+    planned = svc.planned(case["text"], VOICE, **kw)
+    await svc.synthesize(case["text"], VOICE, tmp_path / "o.mp3", **case["kw"])
+
+    assert {f for p in planned for f in p.files} == set((tmp_path / "c").iterdir())
+    assert len(planned) == route.call_count
+    assert [p.sent for p in planned] == _texts(route)
+
+
+def test_planned_says_what_each_request_speaks_and_sends():
+    svc = _svc(cache_dir=Path("/nowhere"))
+
+    (ladder,) = svc.planned("la", VOICE, ladder=LADDER)
+    assert (ladder.spoken, ladder.style, ladder.pieces, len(ladder.files)) == (
+        "mat la lamat Salamat.",
+        STYLE_MIN,
+        4,
+        4,
+    )
+    (piece,) = svc.planned("dayon.", VOICE, phonemes={"dayon": "da.ˈjon"})
+    assert (piece.spoken, piece.sent, piece.style) == ("dayon", "dayón", STYLE_PIECE)

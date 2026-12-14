@@ -46,6 +46,7 @@ import shutil
 import subprocess
 import tempfile
 from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -144,6 +145,18 @@ def _is_sentence(text: str) -> bool:
     return len(stripped.split()) > 1 and stripped[:1].isupper() and stripped[-1:] in _STEP_END
 
 
+@dataclass(frozen=True)
+class Planned:
+    """One 3.8 request as :meth:`Gemini38TTSService.planned` names it."""
+
+    path: Path  # the request's identity in the cache (a ladder's own key)
+    files: tuple[Path, ...]  # all present = a hit
+    spoken: str  # what the voice says, which the audio bills
+    sent: str  # the text sent
+    style: str
+    pieces: int  # a ladder's piece count, else 1
+
+
 class Gemini38TTSService(GeminiTTSService):
     """The ``TTSService`` port on gemini-3.8-flash-tts.
 
@@ -217,13 +230,7 @@ class Gemini38TTSService(GeminiTTSService):
             await self._slow_line(enunciation, voice_id, output_path, phonemes)
             return
 
-        if line or _is_sentence(text):
-            kind, sent, style = "line", text, STYLE_D.format(language=language)
-        elif stress_spelling is not None:
-            kind, sent = "stress", self._marked(text, phonemes, locale)
-            style = _stress_prompt(f"{language} ", stress_spelling)
-        else:
-            kind, sent, style = "piece", *self._piece(text, phonemes, locale, language)
+        kind, sent, style = self._shape(text, phonemes, line, stress_spelling, locale, language)
         cached = self.cache_path(kind, sent, voice_id, style) if self._cache_dir is not None else None
         if cached is not None and cached.exists():
             output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -261,16 +268,7 @@ class Gemini38TTSService(GeminiTTSService):
 
     async def _ladder_pieces(self, ladder: Ladder, voice_id: str, locale: str, name: str, language: str) -> list[bytes]:
         """Every piece of *ladder*, rendered once for all the calls that ask for one."""
-        sent = LADDER_JOIN.join(
-            [
-                *(
-                    self._marked(text.strip().rstrip(_STEP_END), dict(r) if r else None, locale)
-                    for text, r in ladder[:-1]
-                ),
-                ladder[-1][0],
-            ]
-        )
-        style = STYLE_MIN.format(language=language)
+        sent, style = self._ladder_shape(ladder, locale, language)
         key = self.cache_path("ladder", sent, voice_id, style).stem if self._cache_dir is not None else sent
         future = self._ladders.get(key)
         if future is None:
@@ -281,6 +279,77 @@ class Gemini38TTSService(GeminiTTSService):
         except Exception:
             self._ladders.pop(key, None)
             raise
+
+    def _shape(
+        self,
+        text: str,
+        phonemes: Mapping[str, str] | None,
+        line: bool,
+        stress_spelling: str | None,
+        locale: str,
+        language: str,
+    ) -> tuple[str, str, str]:
+        """(kind, text as sent, style) of one request that is not a slow line or a ladder."""
+        if line or _is_sentence(text):
+            return "line", text, STYLE_D.format(language=language)
+        if stress_spelling is not None:
+            return "stress", self._marked(text, phonemes, locale), _stress_prompt(f"{language} ", stress_spelling)
+        return "piece", *self._piece(text, phonemes, locale, language)
+
+    def _ladder_shape(self, ladder: Ladder, locale: str, language: str) -> tuple[str, str]:
+        """A ladder's one request: its steps through the marks, then the phrase as written; and its style."""
+        steps = (
+            self._marked(text.strip().rstrip(_STEP_END), dict(r) if r else None, locale) for text, r in ladder[:-1]
+        )
+        return LADDER_JOIN.join([*steps, ladder[-1][0]]), STYLE_MIN.format(language=language)
+
+    @staticmethod
+    def _slow_words(enunciation: Enunciation) -> list[str]:
+        """A slow line's words as each is said alone, in order, punctuation shed."""
+        return ["".join(parts).strip(_WORD_EDGE) for parts in enunciation]
+
+    def planned(
+        self,
+        text: str,
+        voice_id: str,
+        *,
+        phonemes: Mapping[str, str] | None = None,
+        enunciation: Enunciation | None = None,
+        line: bool = False,
+        stress_spelling: str | None = None,
+        ladder: Ladder | None = None,
+    ) -> list[Planned]:
+        """The requests :meth:`synthesize` would send for these arguments, sending nothing.
+
+        One per request, each with the cache files that make it a hit (a
+        ladder's: every cut piece), the text it speaks and the text and style it
+        sends. The cost report and the re-roll script read it, so they address
+        the files the render writes (``test_gemini38_tts.py`` pins the two
+        together). A ladder's single-step fallback is not planned: it is the
+        rare case the check page lists. Needs a cache directory.
+        """
+        locale, _name = _parse_voice_id(voice_id)
+        language = language_name_for_tts_locale(locale) or ""
+        if ladder is not None:
+            sent, style = self._ladder_shape(ladder, locale, language)
+            files = self._piece_files(sent, voice_id, style, len(ladder)) or []
+            spoken = " ".join(t for t, _ in ladder)
+            return [
+                Planned(
+                    self.cache_path("ladder", sent, voice_id, style), tuple(files), spoken, sent, style, len(ladder)
+                )
+            ]
+        if enunciation is not None and len(enunciation) > 1:
+            out: dict[Path, Planned] = {}
+            for word in self._slow_words(enunciation):
+                for p in self.planned(word, voice_id, phonemes=phonemes):
+                    out.setdefault(p.path, p)
+            return list(out.values())
+        kind, sent, style = self._shape(text, phonemes, line, stress_spelling, locale, language)
+        path = self.cache_path(kind, sent, voice_id, style)
+        return [
+            Planned(path, (path,), text.strip() if kind == "line" else text.strip().rstrip(_STEP_END), sent, style, 1)
+        ]
 
     def _piece_files(self, sent: str, voice_id: str, style: str, n: int) -> list[Path] | None:
         """Where a ladder's *n* cut pieces are cached: files derived from the ladder's key."""
@@ -367,8 +436,7 @@ class Gemini38TTSService(GeminiTTSService):
         takes: dict[str, bytes] = {}
         order: list[str] = []
         with tempfile.TemporaryDirectory() as tmp:
-            for i, parts in enumerate(enunciation):
-                word = "".join(parts).strip(_WORD_EDGE)
+            for i, word in enumerate(self._slow_words(enunciation)):
                 order.append(word)
                 if word in takes:
                     continue

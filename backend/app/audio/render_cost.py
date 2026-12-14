@@ -10,10 +10,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
+from datetime import date
 from pathlib import Path
 
-from app.audio import gemini_tts
+from app.audio import gemini38_tts, gemini_tts
 from app.audio.azure_tts import AzureTTSService
+from app.audio.gemini38_tts import Gemini38TTSService
 from app.audio.gemini_tts import GeminiTTSService, enunciates, resolve_ipa
 from app.audio.model_pin import is_v38_model
 from app.audio.ports import Enunciation, Ladder
@@ -51,6 +53,23 @@ _MONTHLY_ALLOWANCE = 500_000
 _GEMINI_CHARS_PER_SECOND = gemini_tts.CHARS_PER_SECOND
 _GEMINI_AUDIO_TOKENS_PER_SECOND = 25.0
 _GEMINI_USD_PER_MILLION_AUDIO_TOKENS = 10.0  # gemini-2.5-flash-tts on Cloud TTS
+# gemini-3.8-flash-tts on Vertex (tunatale-tegj.5, design § 2.5): audio at $9 per
+# 1M tokens until the date below, $18 from it; the text tokens the research
+# scripts billed, at 4 characters a token; and round 5's 1.1 s of pause per
+# ladder piece (its draw.py estimate), on top of the speech.
+_GEMINI38_USD_PER_MILLION_AUDIO_TOKENS = 9.0
+_GEMINI38_USD_PER_MILLION_AUDIO_TOKENS_FROM = (date(2027, 1, 1), 18.0)
+_GEMINI38_USD_PER_MILLION_TEXT_TOKENS = 0.50
+_GEMINI38_CHARS_PER_TEXT_TOKEN = 4
+_GEMINI38_LADDER_PAUSE_SECONDS = 1.1
+
+
+def gemini38_usd_per_million_audio_tokens(day: date) -> float:
+    """What gemini-3.8-flash-tts bills per 1M audio tokens on *day*."""
+    start, price = _GEMINI38_USD_PER_MILLION_AUDIO_TOKENS_FROM
+    return price if day >= start else _GEMINI38_USD_PER_MILLION_AUDIO_TOKENS
+
+
 # An Enunciated line is asked to stop after each word, and the audio is what
 # this provider bills: the take AS SPOKEN, before its pauses are rewritten and
 # its speech sped (``gemini_tts.rewrite_enunciated_take``), which is why this is
@@ -114,6 +133,9 @@ class GeminiLegStats:
     misses: int
     chars: int
     audio_tokens: float
+    # The leg's dollars: 2.5's tokens at its rate, 3.8's at the day's rate plus
+    # their text tokens (the two models bill differently, so tokens alone cannot say).
+    usd: float = 0.0
 
     @classmethod
     def empty(cls) -> GeminiLegStats:
@@ -180,8 +202,8 @@ class RenderCost:
 
     @property
     def gemini_usd(self) -> float:
-        """The same tokens priced, at the published per-million rate."""
-        return self.gemini_audio_tokens / 1_000_000 * _GEMINI_USD_PER_MILLION_AUDIO_TOKENS
+        """Both legs' dollars, each request at its own model's published rate."""
+        return self.gemini_phrase.usd + self.gemini_slicer.usd
 
 
 @dataclass(frozen=True)
@@ -287,7 +309,10 @@ def collect_keys(
                 ladders=is_v38_model(lesson.gemini_model),
             )
             # Exactly as renderer.py::_synthesize_section computes it before _apply_slicing.
-            ipa_indices = {i for i, request in enumerate(requests) if request.phonemes is not None}
+            # As the renderer computes it: a ladder piece is never sliced either.
+            ipa_indices = {
+                i for i, request in enumerate(requests) if request.phonemes is not None or request.ladder is not None
+            }
 
             for i, (phrase, request) in enumerate(zip(section.phrases, requests, strict=True)):
                 # Rule 4: dedupe by the request's own key, render-scoped (here:
@@ -373,6 +398,7 @@ def price_lessons(
     parent_rate: str,
     slow_word_fn: Callable[[str], str] | None,
     cache_dir: Path,
+    today: date | None = None,
 ) -> RenderCost:
     """Price *lessons* against *cache_dir*, mirroring ``_render_section``.
 
@@ -386,6 +412,7 @@ def price_lessons(
     # cache directory is the whole address space, and this one is only ever
     # asked where a file IS, never to synthesize.
     gemini = GeminiTTSService(cache_dir=cache_dir)
+    day = today if today is not None else date.today()
     keys = collect_keys(
         lessons,
         language_code=language_code,
@@ -401,8 +428,8 @@ def price_lessons(
     return RenderCost(
         phrase=_leg_stats(keys.phrase, tts),
         slicer=_leg_stats(keys.slicer, tts),
-        gemini_phrase=_gemini_leg_stats(keys.gemini_phrase, gemini),
-        gemini_slicer=_gemini_leg_stats(keys.gemini_slicer, gemini),
+        gemini_phrase=_gemini_leg_stats(keys.gemini_phrase, gemini, today=day),
+        gemini_slicer=_gemini_leg_stats(keys.gemini_slicer, gemini, today=day),
     )
 
 
@@ -433,6 +460,27 @@ def gemini_cache_path(gemini: GeminiTTSService, value: _SynthValue) -> Path:
     return gemini._cache_path(text, voice_id, rate, ipa, enunciated, stress, model=model)
 
 
+def gemini_files(gemini: GeminiTTSService, value: _SynthValue) -> list[tuple[Path, tuple[Path, ...], str]]:
+    """Each request one Gemini key makes: (its identity, the files it writes, what it says).
+
+    A 2.5 key is one file (:func:`gemini_cache_path`). A 3.8 key is the
+    requests :meth:`Gemini38TTSService.planned` names: a ladder is one request
+    whose files are all its cut pieces, a slow line one per distinct word. The
+    re-roll script evicts by this, so a ladder piece takes its whole ladder with
+    it (the owner's consistency rule, round 3) and a word's take goes from every
+    line that says it.
+    """
+    text, voice_id, _rate, phonemes, _locale, enunciation, line, _stressed, spelling, model, ladder, _i = value
+    if not is_v38_model(model):
+        path = gemini_cache_path(gemini, value)
+        return [(path, (path,), text)]
+    adapter = Gemini38TTSService(cache_dir=gemini._cache_dir, model=model)
+    planned = adapter.planned(
+        text, voice_id, phonemes=phonemes, enunciation=enunciation, line=line, stress_spelling=spelling, ladder=ladder
+    )
+    return [(p.path, p.files, p.spoken) for p in planned]
+
+
 def _leg_stats(keys: Mapping[object, _SynthValue], tts: AzureTTSService) -> LegStats:
     """Hit/miss and billable characters for one leg's distinct keys.
 
@@ -453,7 +501,7 @@ def _leg_stats(keys: Mapping[object, _SynthValue], tts: AzureTTSService) -> LegS
     return LegStats(distinct=len(keys), hits=hits, misses=misses, billable_chars=billable)
 
 
-def _gemini_leg_stats(keys: Mapping[object, _SynthValue], gemini: GeminiTTSService) -> GeminiLegStats:
+def _gemini_leg_stats(keys: Mapping[object, _SynthValue], gemini: GeminiTTSService, *, today: date) -> GeminiLegStats:
     """Hit/miss, miss characters and estimated audio tokens for one Gemini leg.
 
     A hit is ``GeminiTTSService._cache_path(...).exists()`` — the adapter's OWN
@@ -473,8 +521,42 @@ def _gemini_leg_stats(keys: Mapping[object, _SynthValue], gemini: GeminiTTSServi
     # speaks) are ONE file and one request, so the leg dedupes again on the
     # adapter's own key.
     files: set[Path] = set()
+    v38_tokens = v38_usd = 0.0
+    v38: dict[str, Gemini38TTSService] = {}
     for value in keys.values():
-        text, _voice_id, rate, _phonemes, _speak_locale, enunciation, *_rest = value
+        text, voice_id, rate, phonemes, _speak_locale, enunciation, line, _stressed, spelling, model, ladder, _i = value
+        if is_v38_model(model):
+            adapter = v38.setdefault(model, Gemini38TTSService(cache_dir=gemini._cache_dir, model=model))
+            planned = adapter.planned(
+                text,
+                voice_id,
+                phonemes=phonemes,
+                enunciation=enunciation,
+                line=line,
+                stress_spelling=spelling,
+                ladder=ladder,
+            )
+            for request in planned:
+                if request.path in files:
+                    continue
+                files.add(request.path)
+                if all(f.exists() for f in request.files):
+                    hits += 1
+                    continue
+                misses += 1
+                chars += len(request.spoken)
+                seconds = len(request.spoken) / gemini38_tts.CHARS_PER_SECOND
+                if request.pieces > 1:
+                    seconds += _GEMINI38_LADDER_PAUSE_SECONDS * request.pieces
+                tokens = seconds * _GEMINI_AUDIO_TOKENS_PER_SECOND
+                v38_tokens += tokens
+                v38_usd += tokens / 1_000_000 * gemini38_usd_per_million_audio_tokens(today) + (
+                    (len(request.sent) + len(request.style))
+                    / _GEMINI38_CHARS_PER_TEXT_TOKEN
+                    / 1_000_000
+                    * _GEMINI38_USD_PER_MILLION_TEXT_TOKENS
+                )
+            continue
         path = gemini_cache_path(gemini, value)
         if path in files:
             continue
@@ -497,7 +579,14 @@ def _gemini_leg_stats(keys: Mapping[object, _SynthValue], gemini: GeminiTTSServi
             * _GEMINI_AUDIO_TOKENS_PER_SECOND
             * (_GEMINI_ENUNCIATED_LENGTH_FACTOR if enunciates(enunciation) else 1.0)
         )
-    return GeminiLegStats(distinct=len(files), hits=hits, misses=misses, chars=chars, audio_tokens=audio_tokens)
+    return GeminiLegStats(
+        distinct=len(files),
+        hits=hits,
+        misses=misses,
+        chars=chars,
+        audio_tokens=audio_tokens + v38_tokens,
+        usd=audio_tokens / 1_000_000 * _GEMINI_USD_PER_MILLION_AUDIO_TOKENS + v38_usd,
+    )
 
 
 @dataclass(frozen=True)
