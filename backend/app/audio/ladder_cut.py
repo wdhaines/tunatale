@@ -51,8 +51,16 @@ EDGE_SECONDS = 0.05
 # The window "sound" is measured in: 10 ms at the module's rate (240 samples at 24 kHz).
 WINDOW_SAMPLES = 240
 SAMPLE_RATE = 24000
-# The gap between lone words in a slow line (round 3).
-WORD_GAP_SECONDS = 0.5
+# A slow line's pace (owner's ear, tunatale-tegj.18, 2026-12-14). Round 3's 0.5 s
+# gaps were "too slow and spaced. Give the words more length and a bit less
+# space." Follow-up 1 (3 lines x 4 paces): 0.3 s gaps with each word stretched
+# 1.2x won 2 of 3, "all too slow". Follow-up 2 (4 lines x 4, shuffled): ffmpeg
+# atempo at 1.2x picked on every line answered (0.12 s gaps twice, 0.2 s once);
+# rubberband at 1.2x drew "hard audio artifacts" on both lines it was judged on.
+# With the 60 ms the trim keeps at each word's edge, 0.12 s is 0.24 s of quiet.
+WORD_GAP_SECONDS = 0.12
+# How much longer each lone word is said, by atempo before the trim.
+SLOW_WORD_STRETCH = 1.2
 
 # Round 5's edge filter, minus its loudnorm: 150 ms of silence kept at each edge.
 _EDGE_FILTER = (
@@ -198,13 +206,27 @@ def trim_word(audio: bytes) -> bytes:
 
 
 def _trimmed_pcm(audio: bytes) -> np.ndarray:
-    """*audio* (any format) through WORD_TRIM, as mono s16le samples at ``SAMPLE_RATE``.
+    """*audio* (any format) said :data:`SLOW_WORD_STRETCH` longer, then through WORD_TRIM, as mono
+    s16le samples at ``SAMPLE_RATE``. Stretched first, so the trim keeps its 60 ms at each edge.
 
     Decoded straight through the filter, as round 3 did (``pcm(file, WORD_TRIM)``):
     an MP3 in between would add an encoder delay to every word's edge.
     """
     out, _ = _ffmpeg(
-        ["-i", "pipe:0", "-af", _TRIM_FILTER, "-f", "s16le", "-ac", "1", "-ar", str(SAMPLE_RATE), "pipe:1"], audio
+        [
+            "-i",
+            "pipe:0",
+            "-af",
+            f"atempo={1 / SLOW_WORD_STRETCH:.4f},{_TRIM_FILTER}",
+            "-f",
+            "s16le",
+            "-ac",
+            "1",
+            "-ar",
+            str(SAMPLE_RATE),
+            "pipe:1",
+        ],
+        audio,
     )
     return np.frombuffer(out, dtype=np.int16)
 
@@ -231,7 +253,7 @@ def _encode_pcm(samples: np.ndarray) -> bytes:
 
 
 def join_words(takes: list[bytes], gap_seconds: float = WORD_GAP_SECONDS) -> bytes:
-    """The lone-word *takes* trimmed and joined in order, one gap between them and none at the ends.
+    """The lone-word *takes* stretched, trimmed and joined in order, one gap between them and none at the ends.
 
     Raises ``ValueError`` when *takes* is empty: a line with no words is a caller
     bug, not a take to redraw.

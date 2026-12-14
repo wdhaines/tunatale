@@ -9,7 +9,7 @@ from app.languages import LanguageConfig, read_same_meaning, read_spelling_pairs
 from app.models.language import NARRATOR_VOICE, Language
 from app.plugins.languages.ceb.a1_morphology import CEBUANO_A1_MORPHOLOGY
 from app.plugins.languages.ceb.handbook_spelling import sound_key, strip_accents
-from app.plugins.languages.ceb.marks import mark_word
+from app.plugins.languages.ceb.marks import mark_word, spell_for_tts
 from app.plugins.languages.ceb.phoneme_plan import card_word_final_stop, card_word_stress, create_phoneme_planner
 from app.plugins.languages.ceb.preprocessor import CebuanoPreprocessor
 from app.plugins.languages.ceb.short_forms import short_form_line, short_form_pairs
@@ -304,6 +304,8 @@ register(
         # A take that says a t as p or b is drawn again (tunatale-ve4p.29).
         take_check=take_check_config(),
         spelling_marks_fn=mark_word,
+        # Doubled vowels split, Tuas as Tu-as, on every 3.8 request (tunatale-tegj.18).
+        tts_spelling_fn=spell_for_tts,
         # Deliberately omitted until their owning beads ship:
         # - planner_example: get_planner_example picks the LOWEST-SORTING other
         #   language that supplies one, and "ceb" sorts before every other

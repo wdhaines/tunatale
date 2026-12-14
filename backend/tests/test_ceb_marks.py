@@ -69,3 +69,51 @@ def test_a_token_with_no_word_in_it_is_refused() -> None:
     """Pure punctuation has nothing to mark and nothing to stand for a reading."""
     with pytest.raises(ConvertError):
         mark_text("…", {"x": "a"})
+
+
+# --- the spelling a 3.8 request is sent in (tunatale-tegj.18) ---------------------------------------
+#
+# Owner's ear, follow-up 1 (2026-12-14), 10 lines each drawn as written and with the doubled vowel
+# hyphenated, order shuffled: hyphen preferred 4 (A-a mangutana, A-a diay, O-o., Na-ay), both fine 2
+# (O-o Mahimo ka-ayo, Ma-ayong), as written 1 (ba-ay was said "balay"), neither 3. "Tu-as Banawa." beat
+# the latest "Tuas Banawa." take, which the added-letters check had failed 8 of 8 times ("Tua sa").
+
+from app.plugins.languages.ceb.marks import spell_for_tts  # noqa: E402
+
+SPELLED = [
+    ("Aa, mangutana ta.", "A-a, mangutana ta."),
+    ("Oo.", "O-o."),
+    ("Oo. Mahimo kaayo.", "O-o. Mahimo ka-ayo."),
+    ("Naay tawo ay, pangutan-a.", "Na-ay tawo ay, pangutan-a."),
+    ("Maayong buntag Noy.", "Ma-ayong buntag Noy."),
+    ("naa", "na-a"),
+    ("Tuas Banawa.", "Tu-as Banawa."),
+    ("tuas", "tu-as"),
+    # baay is balay with its l lost, a long vowel (Wolff: baay, no glottal); hyphenated it was said "balay".
+    ("Perla, asa man tong baay ni Misis Abellana?", "Perla, asa man tong baay ni Misis Abellana?"),
+    ("Mangadto ta ron?", "Mangadto ta ron?"),
+    # Already split by the marks (a piece's reading), or accented: one hyphen, never two.
+    ("ka-áyo", "ka-áyo"),
+    ("ba-ay", "ba-ay"),
+    ("Tu-as", "Tu-as"),
+    ("aá", "a-á"),
+    ("aaa", "a-a-a"),
+]
+
+
+@pytest.mark.parametrize(("text", "sent"), SPELLED)
+def test_a_doubled_vowel_is_sent_split_and_tuas_as_tu_as(text: str, sent: str) -> None:
+    assert spell_for_tts(text) == unicodedata.normalize("NFC", sent)
+
+
+@pytest.mark.parametrize(("text", "sent"), SPELLED)
+def test_the_spelling_is_its_own_fixed_point(text: str, sent: str) -> None:
+    assert spell_for_tts(spell_for_tts(text)) == spell_for_tts(text)
+
+
+def test_the_spelling_is_the_cebuano_plugins_and_no_other_languages() -> None:
+    from app.languages import get_tts_spelling_for_tts_locale
+
+    assert get_tts_spelling_for_tts_locale("ceb-PH") is spell_for_tts
+    assert get_tts_spelling_for_tts_locale("nb-NO") is None
+    assert get_tts_spelling_for_tts_locale("xx-XX") is None

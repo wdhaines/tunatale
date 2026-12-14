@@ -25,6 +25,7 @@ import pytest
 
 from app.audio.ladder_cut import (
     SAMPLE_RATE,
+    SLOW_WORD_STRETCH,
     SPLIT_DB,
     SPLIT_SECONDS,
     TICK_SECONDS,
@@ -240,6 +241,16 @@ def test_words_are_joined_by_one_gap_and_none_at_the_ends() -> None:
     # an encoder delay and measured 0.676.
     assert gaps == [pytest.approx(WORD_GAP_SECONDS + 2 * 0.06, abs=0.03)] * 2
     assert stretches[0][0] < 0.22
+
+
+def test_each_word_is_said_longer_by_the_slow_word_stretch() -> None:
+    """Owner's pick, 2026-12-14 (tegj.18 follow-up 2): ffmpeg atempo at 1.2x; rubberband drew artifacts.
+
+    Two joins of one word each, so the edges and the encoder's padding cancel: a word 0.5 s longer is
+    0.6 s longer once stretched (0.5 s if it were not)."""
+    long, short = (join_words([_wav(_hush(0.3), _tone(s), _hush(0.3))]) for s in (1.0, 0.5))
+
+    assert _seconds(long) - _seconds(short) == pytest.approx(0.5 * SLOW_WORD_STRETCH, abs=0.03)
 
 
 def test_joining_no_words_is_a_refusal() -> None:

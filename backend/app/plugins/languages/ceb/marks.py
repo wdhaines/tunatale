@@ -80,3 +80,60 @@ def mark_text(text: str, phonemes: Mapping[str, str], glottal: bool = False) -> 
         pre, w, post = m.groups()
         out.append(pre + mark_word(w, ipa, glottal) + post)
     return " ".join(out)
+
+
+# ── The spelling a gemini-3.8 request is sent in (tunatale-tegj.18) ────────────
+#
+# Owner's ear on Wolff 3's pilot (2026-12-14): a natural-speed line sent as
+# written said "Aa" and "Oo" as one vowel (7 of 8 "Aa," lines marked), while
+# the lone pieces the marks had already split (A-a, from the reading's ʔ) were
+# not. Follow-up 1, 10 lines drawn both ways, order shuffled: the split one
+# preferred 4, both fine 2, as written 1, neither 3. The one loss was baay:
+# split, it was said "balay". Wolff writes baay with no glottal (balay with its
+# l lost, a long vowel), so a word of that kind is kept as written.
+#
+# Tuas (tua + sa) was said "Tua sa" on 8 of 8 takes the added-letters check
+# heard; "Tu-as" passed on its first and the owner preferred it.
+
+# A doubled vowel that is a long vowel, not two split by a glottal stop.
+_LONG_VOWEL_WORDS = frozenset({"baay"})
+# Whole words sent in another spelling, each with its measurement above.
+_SENT_AS = {"tuas": "tu-as"}
+_TOKEN = re.compile(r"[^\W\d_](?:[^\W\d_]|-)*")
+
+
+def _bare(word: str) -> str:
+    """*word* lower-cased with its accents dropped: the key the two tables above are read by."""
+    return "".join(c for c in unicodedata.normalize("NFD", word.lower()) if not unicodedata.combining(c))
+
+
+def _split_doubles(word: str) -> str:
+    """A hyphen between two adjacent vowels that are the same letter, accents aside (aá -> a-á)."""
+    out: list[str] = []
+    for ch in unicodedata.normalize("NFC", word):
+        base = _bare(ch)
+        if out and len(base) == 1 and base in "aeiou" and base == _bare(out[-1]):
+            out.append("-")
+        out.append(ch)
+    return "".join(out)
+
+
+def _spell_word(match: re.Match[str]) -> str:
+    word = match.group(0)
+    bare = _bare(word)
+    if bare in _SENT_AS:
+        sent = _SENT_AS[bare]
+        return sent[0].upper() + sent[1:] if word[0].isupper() else sent
+    if bare in _LONG_VOWEL_WORDS:
+        return word
+    return _split_doubles(word)
+
+
+def spell_for_tts(text: str) -> str:
+    """*text* as a gemini-3.8 request sends it: each doubled vowel split by a hyphen, Tuas as Tu-as.
+
+    Lines, ladder phrases and (after their marks) pieces all pass through it,
+    so it never undoes a hyphen and is its own fixed point. A text with nothing
+    to split comes back unchanged, and so keeps the cache file of its take.
+    """
+    return _TOKEN.sub(_spell_word, unicodedata.normalize("NFC", text))
