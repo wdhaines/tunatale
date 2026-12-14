@@ -101,8 +101,11 @@ async def _grade_in_tt(db: SRSDatabase, guid: str, ratings: list[str]) -> None:
 
 def _answer_on_phone(anki, card_id: int) -> None:
     """Graduated, then one review, on the phone: ids with a ms part, lrt = the last answer's second."""
-    today = anki_today_col_day(anki.execute("SELECT crt FROM col").fetchone()[0])
     base = int(time.time() * 1000) - 3_600_000 + 417
+    # The card is due 10 days after the ANSWER's Anki day, so ivl 10 holds: from 04:00 to
+    # 05:00 local the answer an hour back was on yesterday's Anki day (CI, 2026-12-14).
+    answered = datetime.fromtimestamp(base / 1000).astimezone()
+    today = anki_today_col_day(anki.execute("SELECT crt FROM col").fetchone()[0], answered)
     anki.execute(
         "INSERT INTO revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) "
         "VALUES (?, ?, -1, 3, 2, -600, 0, 4000, 0)",
