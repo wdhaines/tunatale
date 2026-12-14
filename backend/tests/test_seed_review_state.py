@@ -36,6 +36,7 @@ from app.plugins.anki_sync.sync import AnkiSync, OfflineReader, OfflineWriter
 from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
 from app.srs.database import SRSDatabase
 from app.srs.fsrs import compute_retrievability
+from tests._helpers.col_crt import col_crt_of
 
 
 def _db_with_word(text: str = "banka", language_code: str = "no") -> tuple[SRSDatabase, int, str]:
@@ -180,7 +181,10 @@ def test_a_seeded_card_survives_push_and_pull_as_a_review_card_with_no_revlog(fa
         seeded_review = now - timedelta(days=round(stability) - offset)
 
         sync = AnkiSync(
-            db=db, _reader=OfflineReader(conn, "0. Slovene", language_code="sl"), _writer=OfflineWriter(conn)
+            _anki_col_crt=col_crt_of(conn),
+            db=db,
+            _reader=OfflineReader(conn, "0. Slovene", language_code="sl"),
+            _writer=OfflineWriter(conn),
         )
         sync.sync_push()
         pull = sync.sync_pull()

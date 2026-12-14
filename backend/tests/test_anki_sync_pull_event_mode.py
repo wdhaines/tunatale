@@ -23,6 +23,7 @@ from app.plugins.anki_sync.sync import AnkiSync, PullReport
 from app.srs.anki_mirror.queue_stats import resolve_fsrs_params
 from app.srs.database import SRSDatabase
 from tests._helpers.anki_sync_pull import FakeReader, FakeWriter, _add_banka, _make_tt_db
+from tests._helpers.col_crt import local_col_crt
 from tests.conftest import make_card_record, make_note_record
 
 _CARD_ID = 90010
@@ -41,7 +42,9 @@ class RevlogReader(FakeReader):
 
 def _run_pull(db, records, revlog_rows, *, dry_run: bool = False) -> None:
     """Run a sync_pull with the given note records + Anki revlog rows."""
-    AnkiSync(db=db, _reader=RevlogReader(records, revlog_rows), _writer=FakeWriter()).sync_pull(dry_run=dry_run)
+    AnkiSync(
+        _anki_col_crt=local_col_crt(), db=db, _reader=RevlogReader(records, revlog_rows), _writer=FakeWriter()
+    ).sync_pull(dry_run=dry_run)
 
 
 def _seed_review_direction(db: SRSDatabase, guid: str) -> DirectionState:
@@ -79,7 +82,9 @@ def _good_revlog_row() -> dict:
 
 def _run_pull_report(db, records, revlog_rows, *, dry_run: bool = False) -> PullReport:
     """Run a sync_pull and return the PullReport."""
-    return AnkiSync(db=db, _reader=RevlogReader(records, revlog_rows), _writer=FakeWriter()).sync_pull(dry_run=dry_run)
+    return AnkiSync(
+        _anki_col_crt=local_col_crt(), db=db, _reader=RevlogReader(records, revlog_rows), _writer=FakeWriter()
+    ).sync_pull(dry_run=dry_run)
 
 
 def _compute_replay(db, coll_id, stored):
@@ -115,7 +120,7 @@ def test_new_mode_writes_anki_verbatim_within_tolerance():
     records = [make_note_record(anki_guid=guid, cards=[])]
 
     # Pre-ingest the revlog row so we can compute the replay result to discriminate against.
-    sync = AnkiSync(db=db, _reader=RevlogReader(records, revlog), _writer=FakeWriter())
+    sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=RevlogReader(records, revlog), _writer=FakeWriter())
     sync._ingest_anki_revlog_for_card(_CARD_ID, coll_id, Direction.RECOGNITION)
     expected = _compute_replay(db, coll_id, stored)
 
@@ -155,7 +160,7 @@ def test_new_mode_divergence_takes_anki(caplog):
     records = [make_note_record(anki_guid=guid, cards=[card])]
 
     # Pre-ingest so we can compute expected replay.
-    sync = AnkiSync(db=db, _reader=RevlogReader(records, revlog), _writer=FakeWriter())
+    sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=RevlogReader(records, revlog), _writer=FakeWriter())
     sync._ingest_anki_revlog_for_card(_CARD_ID, coll_id, Direction.RECOGNITION)
     expected = _compute_replay(db, coll_id, stored)
 

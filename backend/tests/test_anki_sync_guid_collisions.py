@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from app.plugins.anki_sync.sync import AnkiSync
 from app.plugins.anki_sync.sync_common import NoteRecord
+from tests._helpers.col_crt import local_col_crt
 
 _LOGGER = "app.anki.sync"
 
@@ -54,7 +55,7 @@ class _FakeReader:
 
 
 def _sync(srs_db, records):
-    return AnkiSync(db=srs_db, _reader=_FakeReader(records), _writer=object())
+    return AnkiSync(_anki_col_crt=local_col_crt(), db=srs_db, _reader=_FakeReader(records), _writer=object())
 
 
 class TestWarnIfGuidCollisions:

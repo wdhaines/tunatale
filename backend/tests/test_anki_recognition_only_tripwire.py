@@ -41,6 +41,7 @@ from app.plugins.anki_sync.add_production_template import add_production_templat
 from app.plugins.anki_sync.production_card import recognition_only_share
 from app.plugins.anki_sync.sync import AnkiSync, OfflineReader, OfflineWriter
 from app.srs.database import SRSDatabase
+from tests._helpers.col_crt import col_crt_of
 
 DECK_ID = 17
 DECK_NAME = "Imported Deck"
@@ -124,6 +125,7 @@ def _add_notes(conn: sqlite3.Connection, mid: int, count: int, *, deck_id: int =
 
 def _make_sync(conn: sqlite3.Connection) -> AnkiSync:
     return AnkiSync(
+        _anki_col_crt=col_crt_of(conn),
         db=SRSDatabase(":memory:"),
         _reader=OfflineReader(conn, DECK_NAME, language_code=LANG),
         _writer=OfflineWriter(conn),

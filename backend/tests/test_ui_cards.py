@@ -24,6 +24,7 @@ from app.srs.database import SRSDatabase
 from app.srs.ui_cards import PER_DAY, UI_SOURCE, UI_TAG, UiCard, load_ui_cards, release_ui_cards
 from app.srs.ui_switch import CardKey, label_gates
 from tests._helpers.anki_sync_create_new import FakeReader, _make_dual_collection_conn
+from tests._helpers.col_crt import col_crt_of
 
 LANG = "ceb"
 DAY = date(2026, 12, 7)
@@ -282,7 +283,9 @@ def _link_waiting_card(db: SRSDatabase, conn, text: str, nid: int, due: int) -> 
 
 
 def _sync(db: SRSDatabase, conn) -> AnkiSync:
-    return AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code=LANG)
+    return AnkiSync(
+        _anki_col_crt=col_crt_of(conn), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code=LANG
+    )
 
 
 class TestReleasePhase:
@@ -328,7 +331,7 @@ class TestReleasePhase:
         db = SRSDatabase(":memory:")
         conn = _make_dual_collection_conn()
         sync = AnkiSync(
-            db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="tl"
+            _anki_col_crt=col_crt_of(conn), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="tl"
         )  # Tagalog has no list
         report = sync.release_ui_cards()
         assert report.added == report.moved == report.present == []
@@ -531,7 +534,11 @@ class TestNorwegianList:
     async def test_the_sync_reads_norwegians_registered_list(self):
         db = SRSDatabase(":memory:")
         sync = AnkiSync(
-            db=db, _reader=FakeReader(), _writer=OfflineWriter(_make_dual_collection_conn()), language_code=NO
+            _anki_col_crt=col_crt_of(_make_dual_collection_conn()),
+            db=db,
+            _reader=FakeReader(),
+            _writer=OfflineWriter(_make_dual_collection_conn()),
+            language_code=NO,
         )
         report = sync.release_ui_cards(dry_run=True)
         first = _no_cards()[:PER_DAY]
@@ -603,7 +610,11 @@ class TestSloveneList:
     async def test_the_sync_reads_slovenes_registered_list(self):
         db = SRSDatabase(":memory:")
         sync = AnkiSync(
-            db=db, _reader=FakeReader(), _writer=OfflineWriter(_make_dual_collection_conn()), language_code=SL
+            _anki_col_crt=col_crt_of(_make_dual_collection_conn()),
+            db=db,
+            _reader=FakeReader(),
+            _writer=OfflineWriter(_make_dual_collection_conn()),
+            language_code=SL,
         )
         report = sync.release_ui_cards(dry_run=True)
         assert report.added == [c.key for c in _sl_cards()[:PER_DAY]]

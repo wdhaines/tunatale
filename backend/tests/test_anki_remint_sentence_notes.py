@@ -33,6 +33,7 @@ from app.srs.database import SRSDatabase
 from app.srs.sentence_card import Cue, Gloss, SentenceCard, blank_span
 from scripts.anki_archive import remint_sentence_notes as remint
 from tests._helpers.anki_sync_create_new import _make_dual_collection_conn
+from tests._helpers.col_crt import col_crt_of
 
 LANG = "ceb"
 DECK = "0. Slovene"
@@ -373,6 +374,7 @@ class TestThenSync:
     async def _sync(self, world: World) -> None:
         conn = world.anki()
         sync = AnkiSync(
+            _anki_col_crt=col_crt_of(conn),
             db=world.db,
             _reader=OfflineReader(conn, DECK, language_code=LANG),
             _writer=OfflineWriter(conn),

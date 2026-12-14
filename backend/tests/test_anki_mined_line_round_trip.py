@@ -20,6 +20,7 @@ from app.plugins.anki_sync.sync_writer import COURSE_TAG
 from app.srs import sentence_mining as mining
 from app.srs.database import SRSDatabase
 from tests._helpers.anki_sync_create_new import FakeReader, _make_dual_collection_conn
+from tests._helpers.col_crt import col_crt_of
 from tests.test_anki_course_card_position import _seed_new_card
 
 CID = "dag-1-ab12cd34"
@@ -50,9 +51,9 @@ def _mine(db) -> list[int]:
 
 
 async def _create(db, conn):
-    return await AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(conn)).sync_create_new(
-        deck_name="0. Slovene", model_name="Slovene Vocabulary"
-    )
+    return await AnkiSync(
+        _anki_col_crt=col_crt_of(conn), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn)
+    ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
 
 def _notes(conn) -> list:

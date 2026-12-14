@@ -31,6 +31,7 @@ from app.models.srs_item import Direction
 from app.plugins.anki_sync.sqlite_reader import fetch_cards_for_notes
 from app.srs.database import SRSDatabase
 from app.srs.lemmatizer import get_lemmatizer
+from tests._helpers.col_crt import col_crt_of
 
 NOTETYPE = "Basic (and reversed card) (genanki)"
 ROOT = "2. Pimsleur Tagalog"
@@ -135,6 +136,7 @@ async def _reverse_import(pimsleur_db: Path) -> SRSDatabase:
     conn.row_factory = sqlite3.Row
     try:
         report = await AnkiSync(
+            _anki_col_crt=col_crt_of(conn),
             db=db,
             _reader=OfflineReader(conn, ROOT, language_code="tl"),
             _writer=OfflineWriter(conn),
@@ -260,6 +262,7 @@ def test_sync_pull_updates_the_direction_the_card_belongs_to(pimsleur_db, tmp_pa
     conn.row_factory = sqlite3.Row
     try:
         AnkiSync(
+            _anki_col_crt=col_crt_of(conn),
             db=db,
             _reader=OfflineReader(conn, ROOT, language_code="tl"),
             _writer=OfflineWriter(conn),
@@ -309,6 +312,7 @@ async def test_same_tagalog_with_different_english_is_two_words_that_stay_put(ho
         conn.row_factory = sqlite3.Row
         try:
             report = await AnkiSync(
+                _anki_col_crt=col_crt_of(conn),
                 db=db,
                 _reader=OfflineReader(conn, ROOT, language_code="tl"),
                 _writer=OfflineWriter(conn),
@@ -353,6 +357,7 @@ def _push(db: SRSDatabase, pimsleur_db: Path):
     conn.row_factory = sqlite3.Row
     try:
         return AnkiSync(
+            _anki_col_crt=col_crt_of(conn),
             db=db,
             _reader=OfflineReader(conn, ROOT, language_code="tl"),
             _writer=OfflineWriter(conn),
@@ -414,6 +419,7 @@ def test_a_pull_takes_an_already_imported_word_off_the_repair_queue(pimsleur_db,
     conn.row_factory = sqlite3.Row
     try:
         AnkiSync(
+            _anki_col_crt=col_crt_of(conn),
             db=db,
             _reader=OfflineReader(conn, ROOT, language_code="tl"),
             _writer=OfflineWriter(conn),
@@ -515,6 +521,7 @@ async def test_a_missing_mint_notetype_skips_the_word_instead_of_aborting_the_sy
     try:
         with caplog.at_level("WARNING"):
             report = await AnkiSync(
+                _anki_col_crt=col_crt_of(conn),
                 db=db,
                 _reader=OfflineReader(conn, ROOT, language_code="tl"),
                 _writer=OfflineWriter(conn),

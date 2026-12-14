@@ -26,6 +26,7 @@ from app.plugins.anki_sync.sync import (
 )
 from app.srs.database import SRSDatabase
 from tests._helpers.anki_sync_pull import FakeReader, FakeWriter, _add_banka, _make_tt_db  # noqa: F401
+from tests._helpers.col_crt import col_crt_of, local_col_crt
 from tests.conftest import make_card_record, make_note_record
 
 # ── Shared helpers ────────────────────────────────────────────────────────────
@@ -384,7 +385,9 @@ class TestSyncPull:
         guid = _add_banka(db)
 
         records = [make_note_record(anki_guid=guid, translation="bank (financial)", cards=[])]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.notes_updated == 1
         assert report.conflicts == []
@@ -398,7 +401,9 @@ class TestSyncPull:
         db.set_dirty_fields(guid, "translation")
 
         records = [make_note_record(anki_guid=guid, translation="bank (financial)", cards=[])]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert len(report.conflicts) == 1
         assert report.conflicts[0].field == "translation"
@@ -427,7 +432,9 @@ class TestSyncPull:
         records = [make_note_record(anki_guid=guid, translation="bank (financial)", cards=[])]
 
         with caplog.at_level(logging.WARNING):
-            AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+            AnkiSync(
+                _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+            ).sync_pull()
 
         assert "SYNC_CONFLICT" in caplog.text
         # Both sides, or the line cannot tell you what was lost.
@@ -443,7 +450,9 @@ class TestSyncPull:
         records = [make_note_record(anki_guid=guid, translation="bank (financial)", cards=[])]
 
         with caplog.at_level(logging.WARNING):
-            AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+            AnkiSync(
+                _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+            ).sync_pull()
 
         assert "SYNC_CONFLICT" not in caplog.text
 
@@ -456,7 +465,9 @@ class TestSyncPull:
         records = [make_note_record(anki_guid=guid, translation="bank (financial)", cards=[])]
 
         with caplog.at_level(logging.WARNING):
-            AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull(dry_run=True)
+            AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull(
+                dry_run=True
+            )
 
         assert "SYNC_CONFLICT" in caplog.text
         assert db.list_sync_conflicts() == []
@@ -468,7 +479,7 @@ class TestSyncPull:
         db.set_dirty_fields(guid, "translation")
 
         records = [make_note_record(anki_guid=guid, translation="bank (financial)", cards=[])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         assert db.get_dirty_fields(guid) == ""
 
@@ -482,7 +493,9 @@ class TestSyncPull:
             make_card_record(anki_card_id=90011, ord=1, queue=2, reps=3, stability=5.2, difficulty=5.1),
         ]
         records = [make_note_record(anki_guid=guid, cards=cards)]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.directions_updated == 2
         item = db.get_collocation_by_guid(guid)
@@ -502,7 +515,7 @@ class TestSyncPull:
             make_card_record(anki_card_id=90010, ord=0, queue=2, reps=3, stability=5.0, difficulty=4.5),
         ]
         records = [make_note_record(anki_guid=guid, cards=cards)]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         # The cloze ord=0 card should update PRODUCTION (not RECOGNITION)
         item = db.get_collocation_by_guid(guid)
@@ -524,7 +537,9 @@ class TestSyncPull:
                 sentence_translation="Anki sentence translation",
             )
         ]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.notes_updated == 1
         item = db.get_collocation_by_guid(guid)
@@ -543,7 +558,9 @@ class TestSyncPull:
 
         cards = [make_card_record(anki_card_id=90010, ord=0, queue=2, reps=3, stability=5.0, difficulty=4.5)]
         records = [make_note_record(anki_guid=guid, cards=cards, article="en")]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.notes_updated == 1
         assert db.get_collocation_by_guid(guid).syntactic_unit.article == "en"
@@ -557,7 +574,9 @@ class TestSyncPull:
 
         cards = [make_card_record(anki_card_id=90010, ord=0, queue=2, reps=3, stability=5.0, difficulty=4.5)]
         records = [make_note_record(anki_guid=guid, cards=cards, article="en")]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.notes_updated == 0
         assert db.get_collocation_by_guid(guid).syntactic_unit.article == "en"
@@ -582,7 +601,9 @@ class TestSyncPull:
 
         cards = [make_card_record(anki_card_id=90010, ord=0, queue=2, reps=3, stability=5.0, difficulty=4.5)]
         records = [make_note_record(anki_guid=guid, cards=cards, article=None)]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.notes_updated == 0
         assert db.get_collocation_by_guid(guid).syntactic_unit.article == "en"
@@ -605,7 +626,9 @@ class TestSyncPull:
 
         cards = [make_card_record(anki_card_id=90010, ord=0, queue=2, reps=3, stability=5.0, difficulty=4.5)]
         records = [make_note_record(anki_guid=guid, cards=cards, note=None)]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.notes_updated == 0
         assert db.get_collocation_by_guid(guid).syntactic_unit.note == "625 · places"
@@ -620,7 +643,9 @@ class TestSyncPull:
         guid = db.get_collocation("banka").guid
 
         records = [make_note_record(anki_guid=guid, translation="bank (financial)", cards=[], note=None)]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.notes_updated == 1
         unit_after = db.get_collocation_by_guid(guid).syntactic_unit
@@ -641,7 +666,9 @@ class TestSyncPull:
 
         cards = [make_card_record(anki_card_id=90010, ord=0, queue=2, reps=3, stability=5.0, difficulty=4.5)]
         records = [make_note_record(anki_guid=guid, cards=cards, article="")]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.notes_updated == 1
         assert db.get_collocation_by_guid(guid).syntactic_unit.article == ""
@@ -662,7 +689,9 @@ class TestSyncPull:
 
         cards = [make_card_record(anki_card_id=90010, ord=0, queue=2, reps=3, stability=5.0, difficulty=4.5)]
         records = [make_note_record(anki_guid=guid, cards=cards, extras=None)]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.notes_updated == 0
         assert db.get_collocation_by_guid(guid).syntactic_unit.extras == existing
@@ -683,7 +712,9 @@ class TestSyncPull:
         anki_extras = (BackField(label="IPA", html="/bɑŋkɑ/", tier="summary"),)
         cards = [make_card_record(anki_card_id=90010, ord=0, queue=2, reps=3, stability=5.0, difficulty=4.5)]
         records = [make_note_record(anki_guid=guid, cards=cards, extras=anki_extras)]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.notes_updated == 1
         assert db.get_collocation_by_guid(guid).syntactic_unit.extras == anki_extras
@@ -699,7 +730,9 @@ class TestSyncPull:
 
         cards = [make_card_record(anki_card_id=90010, ord=0, queue=2, reps=3, stability=5.0, difficulty=4.5)]
         records = [make_note_record(anki_guid=guid, cards=cards, extras=existing)]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.notes_updated == 0
         assert db.get_collocation_by_guid(guid).syntactic_unit.extras == existing
@@ -714,7 +747,7 @@ class TestSyncPull:
             make_card_record(anki_card_id=90011, ord=1, queue=2, reps=3, stability=5.0, difficulty=4.5),
         ]
         records = [make_note_record(anki_guid=guid, cards=cards)]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         item = db.get_collocation_by_guid(guid)
         assert item.directions[Direction.RECOGNITION].state == SRSState.REVIEW
@@ -726,7 +759,9 @@ class TestSyncPull:
         guid = _add_banka(db)
 
         records = [make_note_record(anki_guid=guid, translation="NEW TRANSLATION", cards=[])]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull(dry_run=True)
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull(dry_run=True)
 
         assert report.notes_updated == 1
         # DB unchanged
@@ -739,7 +774,9 @@ class TestSyncPull:
         _add_banka(db)
 
         records = [make_note_record(anki_guid="wrong_guid_xyz", cards=[])]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.skipped_unknown_guid == 1
         assert report.notes_updated == 0
@@ -750,7 +787,9 @@ class TestSyncPull:
         guid = _add_banka(db)
 
         records = [make_note_record(anki_guid=guid, cards=[])]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.notes_updated == 0
         assert report.directions_updated == 0
@@ -764,7 +803,9 @@ class TestSyncPull:
         guid = compute_guid("jabolko", "sl", "")
 
         records = [make_note_record(anki_guid=guid, l2_text="jabolko", translation="apple", cards=[])]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.notes_updated == 0
         assert report.skipped_unknown_guid == 0
@@ -776,7 +817,9 @@ class TestSyncPull:
         db.set_dirty_fields(guid, "translation")
 
         records = [make_note_record(anki_guid=guid, translation="bank (financial)", cards=[])]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull(dry_run=True)
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull(dry_run=True)
 
         assert len(report.conflicts) == 1
         # DB conflict table untouched
@@ -801,7 +844,9 @@ class TestSyncPull:
 
         card = make_card_record(anki_card_id=90010, ord=0, reps=9, lapses=1, stability=20.0, difficulty=4.0)
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull(dry_run=True)
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull(dry_run=True)
 
         # No conflict — dirty local data is queued work
         assert report.conflicts == []
@@ -821,7 +866,9 @@ class TestSyncPull:
 
         card = make_card_record(anki_card_id=90011, ord=1, stability=5.0, difficulty=5.0)
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
         assert report.directions_updated == 0
 
     def test_fsrs_known_false_still_applies_suspension(self):
@@ -831,7 +878,7 @@ class TestSyncPull:
 
         card = make_card_record(anki_card_id=90010, ord=0, queue=-1, fsrs_known=False, stability=0.0, difficulty=0.0)
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
         updated = db.get_collocation_by_guid(guid)
         assert updated.directions[Direction.RECOGNITION].state == SRSState.SUSPENDED
 
@@ -860,7 +907,7 @@ class TestSyncPull:
             due_at=future_due_at,
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         rec = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
         assert rec.state == SRSState.LEARNING
@@ -887,7 +934,7 @@ class TestSyncPull:
             due_at=future_due_at,
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         rec = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
         assert rec.state == SRSState.RELEARNING
@@ -965,7 +1012,7 @@ class TestSyncPull:
             last_review=_dt.now(UTC) - timedelta(minutes=1),
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         rec = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
         assert rec.state == SRSState.LEARNING
@@ -990,7 +1037,7 @@ class TestSyncPull:
             last_review=_dt.now(UTC) - timedelta(minutes=1),
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         rec = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
         assert rec.state == SRSState.REVIEW
@@ -1053,7 +1100,7 @@ class TestSyncPull:
             first_review_ms=first_revlog_today,
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         rec = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
         assert rec.prior_state == SRSState.NEW, "self-heal must infer prior_state='new'"
@@ -1098,7 +1145,7 @@ class TestSyncPull:
             first_review_ms=int(today_start_dt.timestamp() * 1000) + 3_600_000,  # 1h after Anki-day start
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         rec = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
         assert rec.prior_state == SRSState.NEW, (
@@ -1141,7 +1188,7 @@ class TestSyncPull:
             first_review_ms=first_revlog_old,
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         rec = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
         assert rec.prior_state is None, "do not back-date introductions older than today"
@@ -1181,7 +1228,7 @@ class TestSyncPull:
             last_review=_dt.now(UTC) - timedelta(hours=2),
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         rec = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
         assert rec.state == SRSState.REVIEW
@@ -1224,7 +1271,9 @@ class TestSyncPullNoOp:
         ]
         records = [make_note_record(anki_guid=guid, cards=cards)]
 
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.directions_updated == 0
 
@@ -1250,7 +1299,9 @@ class TestSyncPullNoOp:
         card = make_card_record(anki_card_id=90010, ord=0, stability=8.0)  # changed from 5.0
         records = [make_note_record(anki_guid=guid, cards=[card])]
 
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.directions_updated == 1
 
@@ -1275,14 +1326,16 @@ class TestSyncPullIdFirstLookup:
             make_note_record(anki_note_id=NID_B, anki_guid=guid, translation="wear", cards=[]),
         ]
 
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         # NID_A's translation wins; NID_B is ignored.
         item = db.get_collocation("banka")
         assert item.syntactic_unit.translation == "carry"
 
         # Second run: TT already matches NID_A → idempotent (NID_B still ignored).
-        report2 = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report2 = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
         assert report2.notes_updated == 0
 
     def test_unlinked_tt_row_still_falls_back_to_guid_lookup(self):
@@ -1293,7 +1346,9 @@ class TestSyncPullIdFirstLookup:
 
         records = [make_note_record(anki_guid=guid, translation="savings bank", cards=[])]
 
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.notes_updated == 1
         item = db.get_collocation("banka")
@@ -1348,7 +1403,7 @@ def test_queue_to_state_mapping(fsrs_known, queue, card_type, reps, expected_sta
     card = make_card_record(queue=queue, card_type=card_type, reps=reps, fsrs_known=fsrs_known)
     record = make_note_record(anki_guid=guid, cards=[card])
 
-    AnkiSync(db=db, _reader=FakeReader([record]), _writer=FakeWriter()).sync_pull()
+    AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader([record]), _writer=FakeWriter()).sync_pull()
     updated = db.get_collocation_by_guid(guid)
     assert updated.directions[Direction.RECOGNITION].state == expected_state
 
@@ -1373,7 +1428,7 @@ class TestLastSyncedAtOnPull:
         card = make_card_record(anki_card_id=90010, ord=0, stability=10.0, due_date=new_due)
         records = [make_note_record(anki_guid=guid, cards=[card])]
 
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         item = db.get_collocation("banka")
         assert item.directions[Direction.RECOGNITION].last_synced_at is not None
@@ -1388,7 +1443,7 @@ class TestSyncPullWritesAnkiDue:
         # CardRecord with queue=0 and anki_due=842
         card = make_card_record(anki_card_id=90010, ord=0, queue=0, reps=0, stability=1.0, difficulty=5.0, anki_due=842)
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
         item = db.get_collocation("banka")
         assert item.directions[Direction.RECOGNITION].anki_due == 842
 
@@ -1401,12 +1456,12 @@ class TestSyncPullWritesAnkiDue:
         )
         note = make_note_record(anki_guid=guid, cards=[base_card])
         # First sync: locks in anki_due=842 (anki_card_id change forces write).
-        AnkiSync(db=db, _reader=FakeReader([note]), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader([note]), _writer=FakeWriter()).sync_pull()
         assert db.get_collocation("banka").directions[Direction.RECOGNITION].anki_due == 842
 
         # Second sync: only anki_due changed in Anki (reposition).
         note.cards[0] = replace(base_card, anki_due=100)
-        AnkiSync(db=db, _reader=FakeReader([note]), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader([note]), _writer=FakeWriter()).sync_pull()
         assert db.get_collocation("banka").directions[Direction.RECOGNITION].anki_due == 100
 
 
@@ -1455,7 +1510,7 @@ class TestSyncPullWritesLastReviewToDb:
             anki_card_id=90010, ord=0, reps=5, stability=7.5, difficulty=4.8, last_review=expected_last_review
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         item = db.get_collocation("banka")
         assert item.directions[Direction.RECOGNITION].last_review == expected_last_review
@@ -1489,7 +1544,7 @@ class TestSyncPullWritesLastReviewToDb:
             last_review_ms=later_revlog_ms,
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         item = db.get_collocation("banka")
         stored = item.directions[Direction.RECOGNITION].last_review
@@ -1510,7 +1565,7 @@ class TestSyncPullWritesLastReviewToDb:
         day_level_ts = _dt(2024, 1, 11, 0, 0, 0, tzinfo=UTC)
         card = make_card_record(anki_card_id=90010, ord=0, reps=5, last_review=day_level_ts, last_review_ms=None)
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         item = db.get_collocation("banka")
         assert item.directions[Direction.RECOGNITION].last_review == day_level_ts
@@ -1535,7 +1590,7 @@ class TestSyncPullWritesLastReviewToDb:
         anki_grade_ms = int(_dt(2026, 5, 9, 13, 0, 0, tzinfo=UTC).timestamp() * 1000)
         card = make_card_record(anki_card_id=90010, ord=0, reps=6, last_review_ms=anki_grade_ms)
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         cached = db.get_anki_state_cache("learning_cutoff")
         assert cached is not None
@@ -1557,7 +1612,9 @@ class TestSyncPullWritesLastReviewToDb:
         anki_grade_ms = int(_dt(2026, 5, 9, 13, 0, 0, tzinfo=UTC).timestamp() * 1000)
         card = make_card_record(anki_card_id=90010, ord=0, reps=6, last_review_ms=anki_grade_ms)
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull(dry_run=True)
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull(
+            dry_run=True
+        )
 
         cached = db.get_anki_state_cache("learning_cutoff")
         assert cached is not None
@@ -1597,7 +1654,7 @@ class TestSyncPullInvalidatesSessionMainQueue:
         # Sync ingests a card record (state may or may not change).
         card = make_card_record(anki_card_id=90010, ord=0, reps=5, stability=7.5, difficulty=4.8)
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         # Cache must hold the rebuilt order — the bogus placeholders are gone.
         cached = get_session_main_queue(db, today)
@@ -1646,7 +1703,7 @@ class TestSyncPullInvalidatesSessionMainQueue:
         guid = _add_banka(db)
         card = make_card_record(anki_card_id=90010, ord=0, reps=5, stability=7.5, difficulty=4.8)
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         # Cache must now hold the freshly rebuilt order, not be empty and not be
         # the stale placeholder.
@@ -1673,7 +1730,9 @@ class TestSyncPullInvalidatesSessionMainQueue:
 
         card = make_card_record(anki_card_id=90010, ord=0, reps=5)
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull(dry_run=True)
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull(
+            dry_run=True
+        )
 
         from app.srs.anki_mirror.queue_stats import get_session_main_queue
 
@@ -1758,7 +1817,9 @@ class TestDirectionDiffersDetectsLastReviewTransition:
             )
         ]
         with caplog.at_level(logging.INFO, logger="app.anki.sync"):
-            AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+            AnkiSync(
+                _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+            ).sync_pull()
 
         msg = "\n".join(r.getMessage() for r in caplog.records)
         assert "anki_queue=-2" in msg
@@ -1814,7 +1875,7 @@ class TestDirectionDiffersDetectsLastReviewTransition:
                 cards=[make_card_record(anki_card_id=2001, ord=0, queue=-2, due_date=today)],
             )
         ]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         result = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
         assert result.state == SRSState.BURIED
@@ -1929,7 +1990,9 @@ class TestDirectionDiffersDetectsLastReviewTransition:
                 )
             )
         with caplog.at_level(logging.INFO, logger="app.anki.sync"):
-            AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+            AnkiSync(
+                _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+            ).sync_pull()
 
         # Per-card BURY_TRACE lines exist for each of the 4
         trace_lines = [r.getMessage() for r in caplog.records if "BURY_TRACE cid=" in r.getMessage()]
@@ -2061,7 +2124,7 @@ class TestDirectionDiffersDetectsLastReviewTransition:
                 ],
             )
         ]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         item = db.get_collocation("modrefresh")
         assert item.directions[Direction.RECOGNITION].anki_card_mod == fresh_mod
@@ -2075,7 +2138,7 @@ class TestAnkiSyncConstructor:
         """AnkiSync requires _reader."""
         db = _make_tt_db()
         try:
-            AnkiSync(db=db, _writer=FakeWriter())
+            AnkiSync(_anki_col_crt=local_col_crt(), db=db, _writer=FakeWriter())
         except ValueError as e:
             assert "_reader is required" in str(e)
         else:
@@ -2085,11 +2148,29 @@ class TestAnkiSyncConstructor:
         """AnkiSync requires _writer."""
         db = _make_tt_db()
         try:
-            AnkiSync(db=db, _reader=FakeReader([]))
+            AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader([]))
         except ValueError as e:
             assert "_writer is required" in str(e)
         else:
             raise AssertionError("Expected ValueError")
+
+    def test_missing_col_crt_raises(self):
+        """AnkiSync requires the collection's crt (tunatale-oksv).
+
+        Production (sync.py::main) always reads crt from the collection. Without
+        it, every col-day computation fell back to UTC calendar dates, a branch no
+        production sync reaches, so tests built that way were wall-clock flakes
+        red 00:00-01:00 UTC.
+        """
+        db = _make_tt_db()
+        with pytest.raises(TypeError, match="_anki_col_crt"):
+            AnkiSync(db=db, _reader=FakeReader([]), _writer=FakeWriter())
+
+    def test_none_col_crt_raises(self):
+        """A None crt is refused loudly rather than read as 'use UTC dates'."""
+        db = _make_tt_db()
+        with pytest.raises(ValueError, match="_anki_col_crt is required"):
+            AnkiSync(db=db, _reader=FakeReader([]), _writer=FakeWriter(), _anki_col_crt=None)
 
 
 # ── Regression: bury/suspend not mirrored when dirty_fsrs=True ──────────────
@@ -2173,7 +2254,9 @@ class TestDirtyFsrsBuriedSyncRegression:
             ),
         ]
         records = [make_note_record(anki_guid=guid, cards=cards)]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.directions_updated == 2
 
@@ -2215,7 +2298,7 @@ class TestDirtyFsrsBuriedSyncRegression:
             ),
         ]
         records = [make_note_record(anki_guid=guid, cards=cards)]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         updated = db.get_collocation_by_guid(guid)
         # Despite dirty_fsrs, Anki's suspend state is applied
@@ -2268,7 +2351,7 @@ class TestDirtyFsrsBuriedSyncRegression:
             make_card_record(anki_card_id=90011, ord=1, queue=2, due_date=today, last_review_ms=2000),
         ]
         records = [make_note_record(anki_guid=guid, cards=cards)]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         updated = db.get_collocation_by_guid(guid)
         assert updated.directions[Direction.RECOGNITION].state == SRSState.BURIED
@@ -2318,7 +2401,9 @@ class TestGap1MissingPhonicsCards:
         card = make_card_record(anki_card_id=99999, ord=0)
         records = [make_note_record(anki_guid=new_guid, l2_text="phonika", cards=[card])]
 
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.notes_updated == 0
         assert report.directions_updated == 0
@@ -2378,7 +2463,9 @@ class TestSyncPullCardType:
             difficulty=5.0,
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.directions_updated == 1
         after = db.get_collocation_by_guid(guid)
@@ -2404,7 +2491,9 @@ class TestSyncPullCardType:
             difficulty=5.0,
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.directions_updated == 1
         after = db.get_collocation_by_guid(guid)
@@ -2427,7 +2516,9 @@ class TestSyncPullCardType:
             difficulty=5.0,
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.directions_updated == 1
         after = db.get_collocation_by_guid(guid)
@@ -2457,7 +2548,9 @@ class TestSyncPullCardType:
             difficulty=5.0,
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        report = AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()
+        ).sync_pull()
 
         assert report.directions_updated == 1
         after = db.get_collocation_by_guid(guid)
@@ -2573,7 +2666,10 @@ class TestSyncPullIngestsAnkiRevlogIntoTtRevlog:
         conn.row_factory = sqlite3.Row  # production uses safe_open which sets this
         try:
             AnkiSync(
-                db=db, _reader=OfflineReader(conn, "0. Slovene", language_code="sl"), _writer=FakeWriter()
+                _anki_col_crt=col_crt_of(conn),
+                db=db,
+                _reader=OfflineReader(conn, "0. Slovene", language_code="sl"),
+                _writer=FakeWriter(),
             ).sync_pull()
         finally:
             conn.close()
@@ -2601,7 +2697,12 @@ class TestSyncPullIngestsAnkiRevlogIntoTtRevlog:
         conn = sqlite3.connect(str(fake_anki_db))
         conn.row_factory = sqlite3.Row
         try:
-            sync = AnkiSync(db=db, _reader=OfflineReader(conn, "0. Slovene", language_code="sl"), _writer=FakeWriter())
+            sync = AnkiSync(
+                _anki_col_crt=col_crt_of(conn),
+                db=db,
+                _reader=OfflineReader(conn, "0. Slovene", language_code="sl"),
+                _writer=FakeWriter(),
+            )
             sync.sync_pull()
             sync.sync_pull()
         finally:
@@ -2645,7 +2746,10 @@ class TestSyncPullIngestsAnkiRevlogIntoTtRevlog:
         conn.row_factory = sqlite3.Row  # production uses safe_open which sets this
         try:
             AnkiSync(
-                db=db, _reader=OfflineReader(conn, "0. Slovene", language_code="sl"), _writer=FakeWriter()
+                _anki_col_crt=col_crt_of(conn),
+                db=db,
+                _reader=OfflineReader(conn, "0. Slovene", language_code="sl"),
+                _writer=FakeWriter(),
             ).sync_pull()
         finally:
             conn.close()
@@ -2714,7 +2818,10 @@ class TestSyncPullIngestsAnkiRevlogIntoTtRevlog:
         conn.row_factory = sqlite3.Row
         try:
             AnkiSync(
-                db=db, _reader=OfflineReader(conn, "0. Slovene", language_code="sl"), _writer=FakeWriter()
+                _anki_col_crt=col_crt_of(conn),
+                db=db,
+                _reader=OfflineReader(conn, "0. Slovene", language_code="sl"),
+                _writer=FakeWriter(),
             ).sync_pull()
         finally:
             conn.close()
@@ -2769,7 +2876,10 @@ class TestSyncPullIngestsAnkiRevlogIntoTtRevlog:
         conn.row_factory = sqlite3.Row
         try:
             AnkiSync(
-                db=db, _reader=OfflineReader(conn, "0. Slovene", language_code="sl"), _writer=FakeWriter()
+                _anki_col_crt=col_crt_of(conn),
+                db=db,
+                _reader=OfflineReader(conn, "0. Slovene", language_code="sl"),
+                _writer=FakeWriter(),
             ).sync_pull()
         finally:
             conn.close()
@@ -2830,7 +2940,10 @@ class TestSyncPullIngestsAnkiRevlogIntoTtRevlog:
             pushed = sorted(r["id"] for r in conn.execute("SELECT id FROM revlog WHERE cid=?", (cid,)))
             assert pushed == [tt_grade_ms, phone_ms], "pushed grade keeps its grade-time id, not bumped past phone_ms"
             AnkiSync(
-                db=db, _reader=OfflineReader(conn, "0. Slovene", language_code="sl"), _writer=FakeWriter()
+                _anki_col_crt=col_crt_of(conn),
+                db=db,
+                _reader=OfflineReader(conn, "0. Slovene", language_code="sl"),
+                _writer=FakeWriter(),
             ).sync_pull()
         finally:
             conn.close()
@@ -2931,7 +3044,10 @@ class TestSyncPullIngestsAnkiRevlogIntoTtRevlog:
 
             # Real pull: should NOT re-ingest the pushed grades.
             AnkiSync(
-                db=db, _reader=OfflineReader(conn, "0. Slovene", language_code="sl"), _writer=FakeWriter()
+                _anki_col_crt=col_crt_of(conn),
+                db=db,
+                _reader=OfflineReader(conn, "0. Slovene", language_code="sl"),
+                _writer=FakeWriter(),
             ).sync_pull()
         finally:
             conn.close()
@@ -2977,7 +3093,10 @@ class TestSyncPullIngestsAnkiRevlogIntoTtRevlog:
         conn.row_factory = sqlite3.Row
         try:
             AnkiSync(
-                db=db, _reader=OfflineReader(conn, "0. Slovene", language_code="sl"), _writer=FakeWriter()
+                _anki_col_crt=col_crt_of(conn),
+                db=db,
+                _reader=OfflineReader(conn, "0. Slovene", language_code="sl"),
+                _writer=FakeWriter(),
             ).sync_pull()
         finally:
             conn.close()
@@ -3020,7 +3139,10 @@ class TestSyncPullIngestsAnkiRevlogIntoTtRevlog:
         conn.row_factory = sqlite3.Row
         try:
             AnkiSync(
-                db=db, _reader=OfflineReader(conn, "0. Slovene", language_code="sl"), _writer=FakeWriter()
+                _anki_col_crt=col_crt_of(conn),
+                db=db,
+                _reader=OfflineReader(conn, "0. Slovene", language_code="sl"),
+                _writer=FakeWriter(),
             ).sync_pull()
         finally:
             conn.close()
@@ -3051,7 +3173,10 @@ class TestSyncPullIngestsAnkiRevlogIntoTtRevlog:
         conn.row_factory = sqlite3.Row  # production uses safe_open which sets this
         try:
             AnkiSync(
-                db=db, _reader=OfflineReader(conn, "0. Slovene", language_code="sl"), _writer=FakeWriter()
+                _anki_col_crt=col_crt_of(conn),
+                db=db,
+                _reader=OfflineReader(conn, "0. Slovene", language_code="sl"),
+                _writer=FakeWriter(),
             ).sync_pull()
         finally:
             conn.close()
@@ -3123,7 +3248,7 @@ class TestPullRecencyGuardLayer70:
             last_review=self._STALE_LRT,
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         after = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
         assert after.stability == 18.2671
@@ -3151,7 +3276,7 @@ class TestPullRecencyGuardLayer70:
             anki_card_mod=1_781_000_000,
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         after = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
         assert after.reps == 13
@@ -3181,7 +3306,7 @@ class TestPullRecencyGuardLayer70:
             left=1001,
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         after = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
         assert after.stability == 1.8681
@@ -3204,7 +3329,7 @@ class TestPullRecencyGuardLayer70:
             last_review=anki_lrt,
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         after = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
         assert after.stability == 8.2442
@@ -3219,7 +3344,7 @@ class TestPullRecencyGuardLayer70:
 
         card = make_card_record(anki_card_id=90010, ord=0, reps=13, stability=8.2442, difficulty=8.385)
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         after = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
         assert after.stability == 8.2442
@@ -3239,7 +3364,7 @@ class TestPullRecencyGuardLayer70:
             last_review=self._GRADED_AT,
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         after = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
         assert after.stability == 8.2442
@@ -3280,7 +3405,7 @@ class TestPullRecencyGuardLayer70:
             last_review=anki_lrt,
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         after = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
         assert after.stability == 4.8369
@@ -3301,7 +3426,7 @@ class TestPullRecencyGuardLayer70:
             last_review=self._STALE_LRT,
         )
         records = [make_note_record(anki_guid=guid, cards=[card])]
-        AnkiSync(db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(records), _writer=FakeWriter()).sync_pull()
 
         after = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
         assert after.stability == 8.2442

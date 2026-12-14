@@ -36,6 +36,7 @@ from app.srs.database import SRSDatabase
 from app.srs.drill_card import drill_card
 from app.srs.lesson_card_mint import mint_lesson_cards
 from tests._helpers.anki_sync_create_new import FakeReader
+from tests._helpers.col_crt import col_crt_of
 from tests.test_anki_sentence_note_sync import _conn
 from tests.test_drill_card import DRILLS
 from tests.test_lesson_drill_cards import _cards
@@ -117,7 +118,13 @@ def _steps(db: SRSDatabase, cid: int) -> dict[str, int]:
     card = drill_card(item.syntactic_unit)
     queue = srs_api._queue_item_to_dict(cid, item, LANG, PROD, db)["drill"]["step"] - 1
     listed = srs_api._item_to_dict(cid, item, LANG, db=db)["drill"]["step"] - 1
-    sync = AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(_conn()), language_code=LANG)
+    sync = AnkiSync(
+        _anki_col_crt=col_crt_of(_conn()),
+        db=db,
+        _reader=FakeReader(),
+        _writer=OfflineWriter(_conn()),
+        language_code=LANG,
+    )
     fields, _media, _ords = sync._drill_line_plan((guid, item, cid), card)
     note = next(card.view(k).step for k in range(len(card.steps)) if fields[0] == f"{{{{c1::{card.view(k).answer}}}}}")
     return {"queue": queue, "item": listed, "note": note}

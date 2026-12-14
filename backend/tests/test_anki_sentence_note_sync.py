@@ -33,6 +33,7 @@ from app.srs.sentence_card import Cue, Gloss, SentenceCard, blank_span
 from app.srs.sentence_note import sentence_note_fields, source_label
 from tests._helpers.anki_sync_create_new import FakeReader, _make_dual_collection_conn
 from tests._helpers.anki_sync_pull import FakeReader as RecordsReader
+from tests._helpers.col_crt import col_crt_of, local_col_crt
 
 LANG = "ceb"
 DECK = "0. Slovene"
@@ -97,7 +98,9 @@ def _row_id(db: SRSDatabase, guid: str) -> int:
 
 async def _mint(db, anki_conn, media_dir=None):
     writer = OfflineWriter(anki_conn, media_dir=media_dir)
-    sync = AnkiSync(db=db, _reader=FakeReader(), _writer=writer, language_code=LANG)
+    sync = AnkiSync(
+        _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer, language_code=LANG
+    )
     await sync.sync_create_new(deck_name=DECK, model_name="Slovene Vocabulary")
     return writer
 
@@ -315,7 +318,13 @@ class TestCreate:
         db = SRSDatabase(":memory:")
         _add(db, NAA)
         anki_conn = _conn()
-        sync = AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(anki_conn), language_code=LANG)
+        sync = AnkiSync(
+            _anki_col_crt=col_crt_of(anki_conn),
+            db=db,
+            _reader=FakeReader(),
+            _writer=OfflineWriter(anki_conn),
+            language_code=LANG,
+        )
 
         report = await sync.sync_create_new(deck_name=DECK, model_name="Slovene Vocabulary", dry_run=True)
 
@@ -352,7 +361,11 @@ class TestPull:
         _review_in_anki(anki_conn, _card_of(db, ba))
 
         AnkiSync(
-            db=db, _reader=RecordsReader(_reader(anki_conn).get_note_records()), _writer=writer, language_code=LANG
+            _anki_col_crt=local_col_crt(),
+            db=db,
+            _reader=RecordsReader(_reader(anki_conn).get_note_records()),
+            _writer=writer,
+            language_code=LANG,
         ).sync_pull()
 
         state = {g: db.get_collocation_by_guid(g).directions[Direction.PRODUCTION] for g in (naa, ba, whole)}
@@ -371,7 +384,11 @@ class TestPull:
         db.delete_collocation(_row_id(db, ba))
 
         report = AnkiSync(
-            db=db, _reader=RecordsReader(_reader(anki_conn).get_note_records()), _writer=writer, language_code=LANG
+            _anki_col_crt=local_col_crt(),
+            db=db,
+            _reader=RecordsReader(_reader(anki_conn).get_note_records()),
+            _writer=writer,
+            language_code=LANG,
         ).sync_pull()
 
         assert db.get_collocation_by_guid(naa).directions[Direction.PRODUCTION].state == SRSState.NEW
@@ -386,9 +403,9 @@ class TestPull:
         writer = await _mint(db, anki_conn)
         db.delete_collocation(_row_id(db, guid))
 
-        await AnkiSync(db=db, _reader=_reader(anki_conn), _writer=writer, language_code=LANG).sync_create_new(
-            deck_name=DECK, model_name="Slovene Vocabulary"
-        )
+        await AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=_reader(anki_conn), _writer=writer, language_code=LANG
+        ).sync_create_new(deck_name=DECK, model_name="Slovene Vocabulary")
 
         assert db.count_collocations() == 0
 
@@ -399,14 +416,18 @@ class TestPull:
         anki_conn = _conn()
         writer = await _mint(db, anki_conn)
 
-        sync = AnkiSync(db=db, _reader=_reader(anki_conn), _writer=writer, language_code=LANG)
+        sync = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=_reader(anki_conn), _writer=writer, language_code=LANG
+        )
 
         assert sync.warn_if_guid_collisions() == 0
 
 
 def _push(db, anki_conn, *, dry_run=False):
     writer = OfflineWriter(anki_conn)
-    return AnkiSync(db=db, _reader=FakeReader(), _writer=writer, language_code=LANG).sync_push(dry_run=dry_run)
+    return AnkiSync(
+        _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer, language_code=LANG
+    ).sync_push(dry_run=dry_run)
 
 
 class TestPush:
@@ -448,7 +469,11 @@ class TestPush:
         db.add_dirty_field(naa, "audio")
 
         AnkiSync(
-            db=db, _reader=FakeReader(), _writer=OfflineWriter(anki_conn, media_dir=tmp_path), language_code=LANG
+            _anki_col_crt=col_crt_of(anki_conn),
+            db=db,
+            _reader=FakeReader(),
+            _writer=OfflineWriter(anki_conn, media_dir=tmp_path),
+            language_code=LANG,
         ).sync_push()
 
         assert _notes(anki_conn)[0][3] == _fields([NAA], answer="answer_take.mp3")
@@ -702,7 +727,13 @@ class TestACardStaysWithItsBlank:
         anki_conn.execute("DELETE FROM cards WHERE id = ?", (ba_card,))
         anki_conn.commit()
 
-        sync = AnkiSync(db=db, _reader=_reader(anki_conn), _writer=OfflineWriter(anki_conn), language_code=LANG)
+        sync = AnkiSync(
+            _anki_col_crt=col_crt_of(anki_conn),
+            db=db,
+            _reader=_reader(anki_conn),
+            _writer=OfflineWriter(anki_conn),
+            language_code=LANG,
+        )
         sync.detect_and_reset_orphans()
         assert db.get_dirty_fields(ba) == "card_data"
         sync.sync_push()
@@ -796,7 +827,11 @@ class TestPullStoresTheCardsOrd:
 
         def _pull(*, dry_run=False):
             return AnkiSync(
-                db=db, _reader=RecordsReader(_reader(anki_conn).get_note_records()), _writer=writer, language_code=LANG
+                _anki_col_crt=local_col_crt(),
+                db=db,
+                _reader=RecordsReader(_reader(anki_conn).get_note_records()),
+                _writer=writer,
+                language_code=LANG,
             ).sync_pull(dry_run=dry_run)
 
         def _ords():
@@ -815,7 +850,11 @@ class TestPullStoresTheCardsOrd:
         _review_in_anki(anki_conn, _card_of(db, ba))
 
         AnkiSync(
-            db=db, _reader=RecordsReader(_reader(anki_conn).get_note_records()), _writer=writer, language_code=LANG
+            _anki_col_crt=local_col_crt(),
+            db=db,
+            _reader=RecordsReader(_reader(anki_conn).get_note_records()),
+            _writer=writer,
+            language_code=LANG,
         ).sync_pull()
 
         state = db.get_collocation_by_guid(ba).directions[Direction.PRODUCTION]

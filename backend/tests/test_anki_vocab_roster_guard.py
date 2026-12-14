@@ -18,6 +18,7 @@ from app.cards.vocab_notetype import CEBUANO_VOCAB, LEGACY_SHORT_FORM_FIELD, NOR
 from app.plugins.anki_sync.sync import AnkiSync, OfflineReader, VocabRosterError
 from app.srs.database import SRSDatabase
 from tests._helpers.anki_sync_pull import FakeWriter
+from tests._helpers.col_crt import local_col_crt
 
 _SCHEMA = """
     CREATE TABLE notetypes (id INTEGER PRIMARY KEY, name TEXT, mtime_secs INTEGER, usn INTEGER, config BLOB);
@@ -29,6 +30,8 @@ _SCHEMA = """
 
 def _sync(conn: sqlite3.Connection, code: str) -> AnkiSync:
     return AnkiSync(
+        # These collections are a notetypes table only, no col, so there is no crt of theirs to pass.
+        _anki_col_crt=local_col_crt(),
         db=SRSDatabase(":memory:"),
         _reader=OfflineReader(conn, "Deck", language_code=code),
         _writer=FakeWriter(),

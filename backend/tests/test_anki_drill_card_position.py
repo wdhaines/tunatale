@@ -22,6 +22,7 @@ from app.srs.database import SRSDatabase
 from app.srs.lesson_card_mint import mint_lesson_cards
 from tests._helpers.anki_sync_create_new import FakeReader
 from tests._helpers.anki_sync_pull import FakeReader as RecordsReader
+from tests._helpers.col_crt import col_crt_of
 from tests.test_anki_sentence_note_sync import _conn
 from tests.test_drill_card import DRILLS
 from tests.test_lesson_drill_cards import EXPECTED_KEYS, _cards
@@ -65,9 +66,9 @@ def _mint_rows(db: SRSDatabase) -> dict[str, int]:
 
 async def _create(db: SRSDatabase, anki, *, descending: bool) -> None:
     writer = OfflineWriter(anki, gather_descending=descending)
-    await AnkiSync(db=db, _reader=FakeReader(), _writer=writer, language_code=LANG).sync_create_new(
-        deck_name=DECK, model_name="Slovene Vocabulary"
-    )
+    await AnkiSync(
+        _anki_col_crt=col_crt_of(anki), db=db, _reader=FakeReader(), _writer=writer, language_code=LANG
+    ).sync_create_new(deck_name=DECK, model_name="Slovene Vocabulary")
 
 
 def _note_id(db: SRSDatabase, cid: int) -> int:
@@ -150,7 +151,13 @@ class TestFrontPlacement:
         anki = _deck()
         await _create(db, anki, descending=descending)
         records = OfflineReader(anki, DECK, language_code=LANG).get_note_records()
-        AnkiSync(db=db, _reader=RecordsReader(records), _writer=OfflineWriter(anki), language_code=LANG).sync_pull()
+        AnkiSync(
+            _anki_col_crt=col_crt_of(anki),
+            db=db,
+            _reader=RecordsReader(records),
+            _writer=OfflineWriter(anki),
+            language_code=LANG,
+        ).sync_pull()
 
         served = db.get_new_items(limit=50, direction=Direction.PRODUCTION, gather_descending=descending)
 
@@ -216,7 +223,9 @@ class TestRotationDoesNotMove:
             )
         )
 
-        n = AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG).rotate_drill_notes()
+        n = AnkiSync(
+            _anki_col_crt=col_crt_of(anki), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG
+        ).rotate_drill_notes()
 
         assert n >= 1
         assert _due(anki, nid) == due

@@ -28,6 +28,7 @@ from app.srs.database import SRSDatabase
 from tests._helpers.anki_sync_create_new import FakeReader, _make_dual_collection_conn
 from tests._helpers.anki_sync_push import FakeReader as PushReader
 from tests._helpers.anki_sync_push import FakeWriter as PushWriter
+from tests._helpers.col_crt import col_crt_of, local_col_crt
 
 _MO_MI = next(p for p in get_a1_morphology("ceb").patterns if p.key == "mo-mi")
 _DECK = "0. Slovene"
@@ -61,9 +62,9 @@ def _add(db: SRSDatabase, root: str, blank: int, line: tuple[str, str] | None = 
 async def _mint(db: SRSDatabase, tmp_path):
     anki_conn = _make_dual_collection_conn()
     writer = OfflineWriter(anki_conn, media_dir=tmp_path)
-    report = await AnkiSync(db=db, _reader=FakeReader(), _writer=writer, language_code="ceb").sync_create_new(
-        deck_name=_DECK, model_name="Slovene Vocabulary"
-    )
+    report = await AnkiSync(
+        _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer, language_code="ceb"
+    ).sync_create_new(deck_name=_DECK, model_name="Slovene Vocabulary")
     return anki_conn, report
 
 
@@ -117,7 +118,11 @@ class TestMint:
         _add(db, "lakaw", 1)
         anki_conn = _make_dual_collection_conn()
         sync = AnkiSync(
-            db=db, _reader=FakeReader(), _writer=OfflineWriter(anki_conn, media_dir=tmp_path), language_code="ceb"
+            _anki_col_crt=col_crt_of(anki_conn),
+            db=db,
+            _reader=FakeReader(),
+            _writer=OfflineWriter(anki_conn, media_dir=tmp_path),
+            language_code="ceb",
         )
 
         await sync.sync_create_new(deck_name=_DECK, model_name="Slovene Vocabulary")
@@ -149,7 +154,9 @@ class TestSentenceEdit:
         )
 
         writer = PushWriter()
-        AnkiSync(db=db, _reader=PushReader(), _writer=writer, language_code="ceb").sync_push()
+        AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=PushReader(), _writer=writer, language_code="ceb"
+        ).sync_push()
 
         texts = [call[2] for call in writer.calls if call[0] == "update_cloze_text"]
         assert texts == [f"{_UBAN_GRID}<br><br>{{{{c1::Mouban}}}} sila karon."]
@@ -178,6 +185,8 @@ class TestSentenceEdit:
         db.set_cloze_sentence(db.get_collocation_id_by_guid(guid), "Mouli ko sa balay.", "I will go home.")
 
         writer = PushWriter()
-        AnkiSync(db=db, _reader=PushReader(), _writer=writer, language_code="ceb").sync_push()
+        AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=PushReader(), _writer=writer, language_code="ceb"
+        ).sync_push()
 
         assert [call[2] for call in writer.calls if call[0] == "update_cloze_text"] == ["Mouli ko sa balay."]

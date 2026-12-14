@@ -27,6 +27,7 @@ from app.srs.cloze_parts import refresh_cloze_parts
 from app.srs.database import SRSDatabase
 from app.srs.function_words import inflection_cloze_grammar
 from tests._helpers.anki_sync_push import FakeReader, FakeWriter
+from tests._helpers.col_crt import local_col_crt
 
 ADTO = "ádto there (far away, future) · go, bring to a place"
 ANHI = "ánhi here, in this place · come, bring here"
@@ -149,7 +150,7 @@ class TestRefresh:
         refresh_cloze_parts(db, "ceb", apply=True)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         call = next(c for c in writer.calls if c[0] == "update_note_fields")
         assert call[1] == 7777

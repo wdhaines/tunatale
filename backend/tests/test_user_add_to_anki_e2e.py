@@ -12,6 +12,7 @@ import pytest
 from app.models.syntactic_unit import SyntacticUnit
 from app.plugins.anki_sync.sync import AnkiSync
 from app.srs.database import SRSDatabase
+from tests._helpers.col_crt import local_col_crt
 
 
 def _make_db() -> SRSDatabase:
@@ -88,7 +89,7 @@ async def test_user_add_to_anki_e2e():
     )
 
     writer = FakeWriter()
-    result = await AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
+    result = await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
         deck_name="0. Slovene", model_name="Slovene Vocabulary"
     )
 
@@ -128,7 +129,7 @@ async def test_user_add_to_anki_e2e_without_source_sentence():
     db.add_collocation(unit)
 
     writer = FakeWriter()
-    result = await AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
+    result = await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
         deck_name="0. Slovene", model_name="Slovene Vocabulary"
     )
 
@@ -158,7 +159,7 @@ async def test_user_add_to_anki_e2e_with_anki_media():
         )
 
     writer = FakeWriter()
-    result = await AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
+    result = await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
         deck_name="0. Slovene", model_name="Slovene Vocabulary", _media_fn=mock_media
     )
 

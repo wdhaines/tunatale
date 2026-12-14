@@ -53,6 +53,7 @@ from app.plugins.anki_sync.production_card import IMAGE_FIELD
 from app.plugins.anki_sync.sync import AnkiSync, OfflineReader, OfflineWriter
 from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
 from app.srs.database import SRSDatabase
+from tests._helpers.col_crt import col_crt_of
 
 SEED_MID = 1694414741634
 BASIC_MID = 1694414741999
@@ -270,6 +271,7 @@ def _add_word(
 
 def _make_sync(conn: sqlite3.Connection, db: SRSDatabase, anki_media_dir=None) -> AnkiSync:
     return AnkiSync(
+        _anki_col_crt=col_crt_of(conn),
         db=db,
         _reader=OfflineReader(conn, DECK_NAME, language_code=LANG),
         _writer=OfflineWriter(conn, media_dir=anki_media_dir),

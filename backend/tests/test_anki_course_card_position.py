@@ -28,6 +28,7 @@ from app.plugins.anki_sync.sync_writer import COURSE_REGION_GAP, COURSE_TAG, MIN
 from app.srs.database import SRSDatabase
 from app.srs.sentence_card import SentenceCard
 from tests._helpers.anki_sync_create_new import FakeReader, _make_dual_collection_conn
+from tests._helpers.col_crt import col_crt_of
 
 
 def _make_db() -> SRSDatabase:
@@ -280,9 +281,9 @@ class TestSyncCreateNewCourse:
         conn = _make_dual_collection_conn()
         add_sentence_notetype(conn)
         _seed_new_card(conn, 1, 5)
-        await AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(conn)).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary"
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(conn), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn)
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
         rows = conn.execute(
             "SELECT n.flds, c.due FROM notes n JOIN cards c ON c.nid = n.id WHERE n.tags LIKE ? ORDER BY c.due",
             (f"% {COURSE_TAG} %",),
@@ -310,9 +311,9 @@ class TestSyncCreateNewCourse:
             c.execute("UPDATE collocations SET created_at = '2026-11-09 10:00:00'")
         conn = _make_dual_collection_conn()
         add_sentence_notetype(conn)
-        await AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(conn)).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary"
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(conn), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn)
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
         rows = conn.execute(
             "SELECT n.sfld, c.ord FROM notes n JOIN cards c ON c.nid = n.id ORDER BY c.due, c.ord"
         ).fetchall()
@@ -336,9 +337,9 @@ class TestSyncCreateNewCourse:
             language_code="no",
         )
         conn = _make_dual_collection_conn()
-        await AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(conn)).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary"
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(conn), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn)
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
         (note,) = conn.execute("SELECT id, tags FROM notes").fetchall()
         assert COURSE_TAG in note["tags"].split()
         assert _dues(conn, note["id"]) == [1 - COURSE_REGION_GAP, 2 - COURSE_REGION_GAP]
@@ -352,9 +353,9 @@ class TestSyncCreateNewCourse:
             language_code="no",
         )
         conn = _make_dual_collection_conn()
-        await AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(conn)).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary"
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(conn), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn)
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
         (note,) = conn.execute("SELECT tags FROM notes").fetchall()
         assert COURSE_TAG not in note["tags"].split()
 
@@ -423,7 +424,11 @@ class TestMinedBeforeStudy:
 
         async def sync():
             await AnkiSync(
-                db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="no"
+                _anki_col_crt=col_crt_of(conn),
+                db=db,
+                _reader=FakeReader(),
+                _writer=OfflineWriter(conn),
+                language_code="no",
             ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
         def row(unit):

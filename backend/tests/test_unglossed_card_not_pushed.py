@@ -28,6 +28,7 @@ from app.models.syntactic_unit import BackField, SyntacticUnit
 from app.plugins.anki_sync.sync import AnkiSync, OfflineWriter
 from app.srs.database import SRSDatabase
 from tests._helpers.anki_sync_create_new import FakeReader, _make_dual_collection_conn  # noqa: F401
+from tests._helpers.col_crt import col_crt_of
 
 
 def _add(db, text: str, *, translation: str = "", extras: tuple[BackField, ...] = ()) -> None:
@@ -47,9 +48,9 @@ def _add(db, text: str, *, translation: str = "", extras: tuple[BackField, ...] 
 
 async def _run_create_new(db) -> None:
     writer = OfflineWriter(_make_dual_collection_conn())
-    await AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
-        deck_name="0. Slovene", model_name="Slovene Vocabulary"
-    )
+    await AnkiSync(
+        _anki_col_crt=col_crt_of(_make_dual_collection_conn()), db=db, _reader=FakeReader(), _writer=writer
+    ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
 
 class TestTheGate:

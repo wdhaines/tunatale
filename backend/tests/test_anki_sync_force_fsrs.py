@@ -14,6 +14,7 @@ from app.plugins.anki_sync.sync import (
     OfflineWriter,
 )
 from app.srs.database import SRSDatabase
+from tests._helpers.col_crt import local_col_crt
 
 # ── Shared helpers ─────────────────────────────────────────────────────────────
 
@@ -191,7 +192,7 @@ class TestSyncPushForceFsrs:
         guid, _, rec_cid, _ = _add_banka_with_anki_ids(db)
         _mark_direction_dirty(db, guid, Direction.RECOGNITION, anki_card_id=rec_cid)
         writer = FakeWriter()
-        sync = AnkiSync(db=db, _reader=FakeReader(), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer)
         sync.sync_push(force_fsrs=False)
         assert "set_specific_value_of_card" not in writer.action_names()
 
@@ -200,7 +201,7 @@ class TestSyncPushForceFsrs:
         guid, _, rec_cid, _ = _add_banka_with_anki_ids(db)
         _mark_direction_dirty(db, guid, Direction.RECOGNITION, stability=10.5, difficulty=4.8, anki_card_id=rec_cid)
         writer = FakeWriter()
-        sync = AnkiSync(db=db, _reader=FakeReader(), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer)
         sync.sync_push(force_fsrs=True)
         assert "set_specific_value_of_card" in writer.action_names()
 
@@ -209,7 +210,7 @@ class TestSyncPushForceFsrs:
         guid, _, rec_cid, _ = _add_banka_with_anki_ids(db)
         _mark_direction_dirty(db, guid, Direction.RECOGNITION, stability=10.5, difficulty=4.8, anki_card_id=rec_cid)
         writer = FakeWriter()
-        sync = AnkiSync(db=db, _reader=FakeReader(), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer)
         sync.sync_push(force_fsrs=True)
         # Layer 70: the data JSON moved to update_card_memory_state (merge-write,
         # preserves pos/decay/dr); set_specific_value_of_card keeps ivl/factor.
@@ -228,7 +229,7 @@ class TestSyncPushForceFsrs:
         guid, _, rec_cid, _ = _add_banka_with_anki_ids(db)
         _mark_direction_dirty(db, guid, Direction.RECOGNITION, stability=10.5, anki_card_id=rec_cid)
         writer = FakeWriter()
-        sync = AnkiSync(db=db, _reader=FakeReader(), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer)
         sync.sync_push(force_fsrs=True)
         fsrs_call = next(c for c in writer.calls if c[0] == "set_specific_value_of_card")
         _, _, keys, new_values = fsrs_call
@@ -241,7 +242,13 @@ class TestSyncPushForceFsrs:
         guid, _, rec_cid, _ = _add_banka_with_anki_ids(db)
         _mark_direction_dirty(db, guid, Direction.RECOGNITION, anki_card_id=rec_cid)
         writer = FakeWriter()
-        sync = AnkiSync(db=db, _reader=FakeReader(), _writer=writer, _anki_col_ver=KNOWN_ANKI_SCHEMA_VER + 1)
+        sync = AnkiSync(
+            _anki_col_crt=local_col_crt(),
+            db=db,
+            _reader=FakeReader(),
+            _writer=writer,
+            _anki_col_ver=KNOWN_ANKI_SCHEMA_VER + 1,
+        )
         sync.sync_push(force_fsrs=True)
         # Other writes (suspend/set_due_date) still proceed
         assert "set_due_date" in writer.action_names()
@@ -253,7 +260,13 @@ class TestSyncPushForceFsrs:
         guid, _, rec_cid, _ = _add_banka_with_anki_ids(db)
         _mark_direction_dirty(db, guid, Direction.RECOGNITION, anki_card_id=rec_cid)
         writer = FakeWriter()
-        sync = AnkiSync(db=db, _reader=FakeReader(), _writer=writer, _anki_col_ver=KNOWN_ANKI_SCHEMA_VER)
+        sync = AnkiSync(
+            _anki_col_crt=local_col_crt(),
+            db=db,
+            _reader=FakeReader(),
+            _writer=writer,
+            _anki_col_ver=KNOWN_ANKI_SCHEMA_VER,
+        )
         sync.sync_push(force_fsrs=True)
         assert "set_specific_value_of_card" in writer.action_names()
 
@@ -263,7 +276,7 @@ class TestSyncPushForceFsrs:
         guid, _, rec_cid, _ = _add_banka_with_anki_ids(db)
         _mark_direction_dirty(db, guid, Direction.RECOGNITION, reps=0, stability=1.0, anki_card_id=rec_cid)
         writer = FakeWriter()
-        sync = AnkiSync(db=db, _reader=FakeReader(), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer)
         sync.sync_push(force_fsrs=True)
         # force_fsrs writes regardless of reps (reps guard is on revlog only)
         assert "set_specific_value_of_card" in writer.action_names()
@@ -273,7 +286,7 @@ class TestSyncPushForceFsrs:
         guid, _, rec_cid, _ = _add_banka_with_anki_ids(db)
         _mark_direction_dirty(db, guid, Direction.RECOGNITION, anki_card_id=rec_cid)
         writer = FakeWriter()
-        sync = AnkiSync(db=db, _reader=FakeReader(), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer)
         sync.sync_push(force_fsrs=True, dry_run=True)
         assert writer.calls == []
 
@@ -283,7 +296,7 @@ class TestSyncPushForceFsrs:
         guid, _, rec_cid, _ = _add_banka_with_anki_ids(db)
         _mark_direction_dirty(db, guid, Direction.RECOGNITION, anki_card_id=rec_cid)
         writer = FakeWriter()
-        sync = AnkiSync(db=db, _reader=FakeReader(), _writer=writer, _anki_col_ver=None)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer, _anki_col_ver=None)
         sync.sync_push(force_fsrs=True)
         assert "set_specific_value_of_card" in writer.action_names()
 
@@ -293,7 +306,7 @@ class TestSyncPushForceFsrs:
         guid, _, rec_cid, _ = _add_banka_with_anki_ids(db)
         _mark_direction_dirty(db, guid, Direction.RECOGNITION, stability=10.5, difficulty=6.0, anki_card_id=rec_cid)
         writer = FakeWriter()
-        sync = AnkiSync(db=db, _reader=FakeReader(), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer)
         sync.sync_push(force_fsrs=True)
         fsrs_call = next(c for c in writer.calls if c[0] == "set_specific_value_of_card")
         _, _, keys, new_values = fsrs_call

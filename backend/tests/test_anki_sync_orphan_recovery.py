@@ -19,6 +19,7 @@ from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from app.plugins.anki_sync.sync import AnkiSync, OrphanThresholdExceededError
 from app.srs.database import SRSDatabase
+from tests._helpers.col_crt import local_col_crt
 from tests.conftest import make_card_record, make_note_record
 
 
@@ -177,7 +178,7 @@ class TestDetectAndResetOrphans:
     def test_resets_card_ids_when_card_missing_from_anki(self):
         db, _ = _make_db_with_link("zdravo", note_id=999, rec_cid=998, prod_cid=997)
         anchors = _add_anchor_rows(db, count=4)  # 8/10 live → 20% orphans, below threshold
-        sync = AnkiSync(db=db, _reader=FakeReader(anchors), _writer=FakeWriter())
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(anchors), _writer=FakeWriter())
 
         sync.detect_and_reset_orphans()
 
@@ -200,7 +201,7 @@ class TestDetectAndResetOrphans:
                 make_card_record(anki_card_id=997, ord=1),
             ],
         )
-        sync = AnkiSync(db=db, _reader=FakeReader([rec]), _writer=FakeWriter())
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader([rec]), _writer=FakeWriter())
 
         sync.detect_and_reset_orphans()
 
@@ -229,7 +230,7 @@ class TestDetectAndResetOrphans:
                 make_card_record(anki_card_id=2001, ord=1),
             ],
         )
-        sync = AnkiSync(db=db, _reader=FakeReader([rec]), _writer=FakeWriter())
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader([rec]), _writer=FakeWriter())
 
         with pytest.raises(OrphanThresholdExceededError):
             sync.detect_and_reset_orphans()
@@ -241,7 +242,7 @@ class TestDetectAndResetOrphans:
     def test_threshold_check_inactive_for_empty_db(self):
         """Fresh DB with no linked rows must not divide-by-zero."""
         db = SRSDatabase(":memory:")
-        sync = AnkiSync(db=db, _reader=FakeReader([]), _writer=FakeWriter())
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader([]), _writer=FakeWriter())
         sync.detect_and_reset_orphans()  # no exception, no-op
 
     def test_populates_recovered_directions_for_push_to_force_fsrs(self):
@@ -255,7 +256,7 @@ class TestDetectAndResetOrphans:
         rec.dirty_fsrs = False
         db.update_direction(guid, Direction.RECOGNITION, rec)
 
-        sync = AnkiSync(db=db, _reader=FakeReader(anchors), _writer=FakeWriter())
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(anchors), _writer=FakeWriter())
         sync.detect_and_reset_orphans()
 
         # Recognition direction landed in the recovery set; push will force FSRS.
@@ -284,6 +285,7 @@ class TestSyncPushHonorsRecoveryFlag:
 
         writer = FakeWriter()
         sync = AnkiSync(
+            _anki_col_crt=local_col_crt(),
             db=db,
             _reader=FakeReader([]),
             _writer=writer,
@@ -319,7 +321,7 @@ class TestSyncPushHonorsRecoveryFlag:
         db.update_direction(guid, Direction.RECOGNITION, rec)
 
         writer = FakeWriter()
-        sync = AnkiSync(db=db, _reader=FakeReader([]), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader([]), _writer=writer)
         sync.sync_push(force_fsrs=False)
 
         assert writer.specific_value_calls == []
@@ -336,7 +338,12 @@ class TestGraveHonoring:
         db, _ = _make_db_with_link("zdravo", note_id=999, rec_cid=998, prod_cid=997)
         anchors = _add_anchor_rows(db, count=4)
         # Note 999 is gone from Anki AND recorded in graves → intentional delete.
-        sync = AnkiSync(db=db, _reader=FakeReader(anchors, grave_note_ids={999}), _writer=FakeWriter())
+        sync = AnkiSync(
+            _anki_col_crt=local_col_crt(),
+            db=db,
+            _reader=FakeReader(anchors, grave_note_ids={999}),
+            _writer=FakeWriter(),
+        )
 
         sync.detect_and_reset_orphans()
 
@@ -349,7 +356,12 @@ class TestGraveHonoring:
         db, _ = _make_db_with_link("zdravo", note_id=999, rec_cid=998, prod_cid=997)
         anchors = _add_anchor_rows(db, count=4)
         # Missing from Anki but NO grave → wipe/recovery: reset pointers, keep row.
-        sync = AnkiSync(db=db, _reader=FakeReader(anchors, grave_note_ids=set()), _writer=FakeWriter())
+        sync = AnkiSync(
+            _anki_col_crt=local_col_crt(),
+            db=db,
+            _reader=FakeReader(anchors, grave_note_ids=set()),
+            _writer=FakeWriter(),
+        )
 
         sync.detect_and_reset_orphans()
 
@@ -369,7 +381,12 @@ class TestGraveHonoring:
             translation="zdravo_t",
             cards=[make_card_record(anki_card_id=998, ord=0), make_card_record(anki_card_id=997, ord=1)],
         )
-        sync = AnkiSync(db=db, _reader=FakeReader([rec], grave_note_ids={123456}), _writer=FakeWriter())
+        sync = AnkiSync(
+            _anki_col_crt=local_col_crt(),
+            db=db,
+            _reader=FakeReader([rec], grave_note_ids={123456}),
+            _writer=FakeWriter(),
+        )
 
         sync.detect_and_reset_orphans()
 
@@ -385,7 +402,12 @@ class TestGraveHonoring:
         rec = make_note_record(
             anki_note_id=999, l2_text="zdravo", translation="zdravo_t", cards=[make_card_record(anki_card_id=998)]
         )
-        sync = AnkiSync(db=db, _reader=FakeReader([*anchors, rec], grave_card_ids={997}), _writer=FakeWriter())
+        sync = AnkiSync(
+            _anki_col_crt=local_col_crt(),
+            db=db,
+            _reader=FakeReader([*anchors, rec], grave_card_ids={997}),
+            _writer=FakeWriter(),
+        )
 
         with caplog.at_level(logging.WARNING):
             sync.detect_and_reset_orphans()

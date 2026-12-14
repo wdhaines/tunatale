@@ -23,6 +23,7 @@ from app.plugins.anki_sync.sync import AnkiSync, OfflineReader, OfflineWriter
 from app.srs.database import SRSDatabase
 from app.srs.sentence_card import Cue, Gloss, SentenceCard, blank_span
 from scripts.anki_archive import remint_sentence_notes as remint
+from tests._helpers.col_crt import col_crt_of
 from tests.anki_oracle.harness_fixtures import run_oracle
 from tests.anki_oracle.synthetic_collection import SyntheticCollection
 
@@ -93,6 +94,7 @@ async def test_the_re_minted_line_is_one_note_anki_accepts(synthetic_collection:
     )
     conn = sqlite3.connect(coll.path)
     sync = AnkiSync(
+        _anki_col_crt=col_crt_of(conn),
         db=db,
         _reader=OfflineReader(conn, coll.deck_name, language_code=LANG),
         _writer=OfflineWriter(conn),
