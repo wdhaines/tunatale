@@ -246,7 +246,7 @@
 // toggles, and the only tell was a missing field in one log line. The version is
 // announced in the preflight AND written to disk at load, so "which build was
 // that run?" is never a reconstruction again.
-const PROBE_VERSION = "2026-09-02.9-mkyb";
+const PROBE_VERSION = "2026-12-14.3-mkyb";
 const MAX_BATCH = 50, MAX_CHARS = 300;
 let sink = [], sinkTimer = null, sinkState = "unknown";
 
@@ -715,8 +715,22 @@ setInterval(() => {
 // ── Wiring ──────────────────────────────────────────────────────────────────
 $("start").onclick = start;
 $("stop").onclick = stop;
+// The highest score inside each MARK window, logged even when it never crossed
+// the threshold, so a miss in the car still says by how much (2026-12-14).
+let markWin = null;
+function closeMarkWin() {
+  if (!markWin) return;
+  clearTimeout(markWin.timer);
+  log("mark", `MARK window #${markWin.n} peak=${markWin.peak.toFixed(3)}${markWin.peak >= (wakeRunMode ? wakeRunMode.thresh : 0.5) ? " (woke)" : " (MISSED)"}`);
+  markWin = null;
+}
 $("mark").onclick = () => {
   markUntil = Date.now() + 10000;
+  if (wakeArmed && wakeStats) {
+    wakeStats.marks++;
+    closeMarkWin();
+    markWin = { n: wakeStats.marks, peak: 0, timer: setTimeout(closeMarkWin, 10000) };
+  }
   log("mark", "MARK — next 10s of results attributed to a deliberate utterance");
 };
 $("copy").onclick = async () => {
@@ -928,6 +942,9 @@ function newWakeStats() {
     pausesInBurst: 0, playsInBurst: 0, burstOpen: false,
     // Oracle 3 — wakes with no MARK.
     wakes: 0, falseWakes: 0, lastWakeAt: 0, peakSilent: 0,
+    // True positives in the acoustic path (2026-12-14): MARK taps while armed,
+    // and the wakes that landed inside a MARK window. hits/marks is the rate.
+    marks: 0, markedWakes: 0,
     // Cost. `drops` is the honest signal: a phone that cannot keep up sheds
     // chunks, and a silent shed would look exactly like a quiet spotter.
     inferMs: 0, chunks: 0, drops: 0, maxInferMs: 0,
@@ -1074,6 +1091,13 @@ async function armWake() {
   // labelled "AEC on" whose audio never went through an AEC.
   log("evt", `WAKE: stream OPEN label="${tr.label}" granted aec=${st.echoCancellation} ns=${st.noiseSuppression} agc=${st.autoGainControl} rate=${st.sampleRate || "?"}`);
   setTimeout(() => log("evt", `WAKE: +2s audio is ${audio.paused ? "PAUSED — the spotter is NOT free" : "STILL PLAYING"} t=${audio.currentTime.toFixed(1)}`), 2000);
+  // Which mic and which outputs does Chrome see? The car is USB, a route the
+  // 09-02 spike never measured (it tried Bluetooth and the phone speaker).
+  navigator.mediaDevices.enumerateDevices().then((ds) => {
+    const list = ds.filter((d) => d.kind.startsWith("audio"))
+      .map((d) => `${d.kind === "audioinput" ? "in" : "out"}:"${d.label || "?"}"${d.deviceId === "default" ? "(default)" : ""}`);
+    log("evt", `WAKE: devices ${list.join(" ") || "(none listed)"} | stream device=${(st.deviceId || "?").slice(0, 8)}`);
+  }).catch((e) => log("err", `WAKE: enumerateDevices failed: ${e}`));
 
   wakeCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: OWW.SR });
   if (wakeCtx.sampleRate !== OWW.SR) {
@@ -1116,6 +1140,7 @@ async function armWake() {
     if (oww.warm < OWW.EMB_WINDOW) return;  // receptive field still zero-filled
     const marked = Date.now() < markUntil;
     if (!marked && score > wakeStats.peakSilent) wakeStats.peakSilent = score;
+    if (marked && markWin && score > markWin.peak) markWin.peak = score;
     if (score < wakeRunMode.thresh) return;
     if (performance.now() - wakeStats.lastWakeAt < OWW.COOLDOWN_MS) return;
     wakeStats.lastWakeAt = performance.now();
@@ -1124,6 +1149,7 @@ async function armWake() {
       wakeStats.falseWakes++;
       log("err", `WAKE while SILENT score=${score.toFixed(3)} — false positive #${wakeStats.falseWakes}`);
     } else {
+      wakeStats.markedWakes++;
       log("mark", `WAKE [MARKED] score=${score.toFixed(3)}`);
     }
     paintWakeStats();
@@ -1139,14 +1165,23 @@ async function armWake() {
   // spotter that is idle during it as cheaper than it is, and would make a
   // 30 s run's playback figure wrong by several points.
   wakeStats.t0 = performance.now();
+  // Playback is sampled from newWakeStats() on, so without this reset the
+  // load window (7.5 s of models + mic open on the owner's phone, 2026-12-14)
+  // was credited to PLAYED but not to the wall clock: 102.8% of 294 s.
+  wakeStats.playedSec = 0;
+  wakeStats.lastT = audio.paused ? -1 : audio.currentTime;
   wakeArmed = true;
   $("wakearm").disabled = false;
   $("wakearm").textContent = "DISARM SPOTTER";
   $("wakesim").disabled = false;
+  // MARK used to be enabled only by START, so a deliberate "hey jarvis" while
+  // ARMED could not be marked and counted as a false wake (2026-12-14).
+  $("mark").disabled = false;
   wakeLock();
 }
 
 function disarmWake() {
+  closeMarkWin();
   wakeArmed = false;
   const w = wakeStats;
   if (w) {
@@ -1155,7 +1190,8 @@ function disarmWake() {
       `played=${((w.playedSec / wall) * 100).toFixed(1)}% of ${wall.toFixed(0)}s | ` +
       `wakes=${w.wakes} false=${w.falseWakes} (${(w.falseWakes / (wall / 60)).toFixed(2)}/min) peakSilent=${w.peakSilent.toFixed(3)} | ` +
       `pausePairs=${w.pausesInBurst}/${w.playsInBurst} over ${w.wakes} wakes | ` +
-      `cpu=${((w.inferMs / (wall * 1000)) * 100).toFixed(1)}% mean=${(w.inferMs / Math.max(1, w.chunks)).toFixed(1)}ms max=${w.maxInferMs.toFixed(0)}ms chunks=${w.chunks} drops=${w.drops}`);
+      `cpu=${((w.inferMs / (wall * 1000)) * 100).toFixed(1)}% mean=${(w.inferMs / Math.max(1, w.chunks)).toFixed(1)}ms max=${w.maxInferMs.toFixed(0)}ms chunks=${w.chunks} drops=${w.drops} | ` +
+      `marks=${w.marks} markedWakes=${w.markedWakes}`);
   }
   try { wakeNode && (wakeNode.port.onmessage = null); } catch { /* gone */ }
   try { wakeStream && wakeStream.getTracks().forEach((t) => t.stop()); } catch { /* gone */ }
@@ -1164,6 +1200,7 @@ function disarmWake() {
   $("wakearm").textContent = "ARM SPOTTER";
   $("wakearm").disabled = false;
   $("wakesim").disabled = true;
+  $("mark").disabled = $("stop").disabled;  // keep MARK only if the START path still runs
   flush();
 }
 
