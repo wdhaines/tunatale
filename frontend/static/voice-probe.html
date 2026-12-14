@@ -246,7 +246,7 @@
 // toggles, and the only tell was a missing field in one log line. The version is
 // announced in the preflight AND written to disk at load, so "which build was
 // that run?" is never a reconstruction again.
-const PROBE_VERSION = "2026-12-14.3-mkyb";
+const PROBE_VERSION = "2026-12-14.4-mkyb";
 const MAX_BATCH = 50, MAX_CHARS = 300;
 let sink = [], sinkTimer = null, sinkState = "unknown";
 
@@ -674,13 +674,36 @@ function registerMediaSession() {
   try {
     ms.metadata = new MediaMetadata({ title: "TT voice probe", artist: "TunaTale", album: "qi5.1" });
   } catch { /* MediaMetadata missing in some browsers */ }
-  ms.setActionHandler("play", () => { audio.play(); });
-  ms.setActionHandler("pause", () => { audio.pause(); });
-  ms.setActionHandler("seekbackward", () => { audio.currentTime = Math.max(0, audio.currentTime - 10); });
-  ms.setActionHandler("seekforward", () => { audio.currentTime += 10; });
-  ms.setActionHandler("previoustrack", () => { audio.currentTime = 0; });
-  log("evt", "mediaSession: registered (metadata + 5 handlers), as LessonPlayer does");
+  // Every action logs as 'MS ACTION <name>' before it acts (2026-12-14). The
+  // car drive showed Android Auto pausing the lesson whenever the mic opened,
+  // and without this line a pause from the car's buttons and a pause from
+  // Chrome's focus loss looked identical. It also maps which steering-wheel
+  // buttons reach the page, the input that replaces the wake word in the car.
+  const act = (name, fn) => {
+    try {
+      ms.setActionHandler(name, (d) => {
+        msActions++;
+        log("evt", `MS ACTION ${name} #${msActions}${d && d.seekOffset != null ? ` offset=${d.seekOffset}` : ""}${d && d.seekTime != null ? ` seekTime=${d.seekTime.toFixed(1)}` : ""} paused=${audio.paused} t=${audio.currentTime.toFixed(1)}`);
+        fn(d);
+      });
+      return name;
+    } catch { log("evt", `mediaSession: action ${name} unsupported`); return null; }
+  };
+  const names = [
+    act("play", () => { audio.play(); }),
+    act("pause", () => { audio.pause(); }),
+    act("stop", () => { audio.pause(); }),
+    act("seekbackward", () => { audio.currentTime = Math.max(0, audio.currentTime - 10); }),
+    act("seekforward", () => { audio.currentTime += 10; }),
+    act("seekto", (d) => { if (d && d.seekTime != null) audio.currentTime = d.seekTime; }),
+    act("previoustrack", () => { audio.currentTime = 0; }),
+    // Not in LessonPlayer: registered so Android Auto shows a next button and
+    // the probe can see whether the wheel's next key arrives. It only logs.
+    act("nexttrack", () => {}),
+  ].filter(Boolean);
+  log("evt", `mediaSession: registered (metadata + ${names.length} handlers: ${names.join(",")}); each logs MS ACTION`);
 }
+let msActions = 0;
 audio.addEventListener("play",  () => { if (navigator.mediaSession) navigator.mediaSession.playbackState = "playing"; });
 audio.addEventListener("pause", () => { if (navigator.mediaSession) navigator.mediaSession.playbackState = "paused"; });
 
