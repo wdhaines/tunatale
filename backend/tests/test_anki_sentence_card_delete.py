@@ -60,6 +60,9 @@ async def _full_sync(db: SRSDatabase, anki, tmp_path) -> None:
         db=db,
         _reader=OfflineReader(anki, DECK, language_code=LANG),
         _writer=OfflineWriter(anki),
+        # main() passes the collection's crt; without it the push measures a review's
+        # elapsed days by UTC date, one day long from 00:00 to 01:00 UTC.
+        _anki_col_crt=anki.execute("SELECT crt FROM col").fetchone()[0],
         language_code=LANG,
     )
     await run_full_sync(

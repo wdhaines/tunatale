@@ -24,8 +24,9 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again"
+     "sense": "1",
+     "gloss": "do s.t. again",
+     "form_note": "Bunye & Yap 1971 p. 676, classroom expressions: 'Again. Usab'. Tanangkingsing 2009 p. 310: usab 'again' occurs only as a verb or a root-form complement verb, so the citation is Wolff's verb sense, not 1b1 (na usab)"
     }
    ]
   },
@@ -2916,8 +2917,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     },
     {
@@ -3374,8 +3375,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     },
     {
@@ -4489,8 +4490,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     }
    ],
@@ -6508,8 +6509,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again"
+     "sense": "1",
+     "gloss": "also"
     },
     {
      "form": "kini",
@@ -6563,8 +6564,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     },
     {
@@ -6675,8 +6676,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again"
+     "sense": "1",
+     "gloss": "also"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -8369,7 +8370,7 @@
    "drafted": "opus-2026-12-07"
   },
   "soundsWrong.again": {
-   "text": "Sayop gihapon, usab",
+   "text": "Sayop gihapon, usba",
    "words": [
     {
      "form": "Sayop",
@@ -8392,13 +8393,14 @@
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'still'"
     },
     {
-     "form": "usab",
+     "form": "usba",
      "lemma": "usab",
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again"
+     "sense": "1",
+     "gloss": "do s.t. again",
+     "form_note": "Re-worded 2026-12-13 from 'Sayop gihapon, usab' (bare usab is 'also'); Bunye & Yap 1971 p. 676 give 'Again. Usba' beside 'Usab'"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -8758,8 +8760,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     },
     {
@@ -8947,8 +8949,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     },
     {
@@ -9494,8 +9496,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again"
+     "sense": "1",
+     "gloss": "also"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -10106,8 +10108,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     }
    ],
@@ -10736,8 +10738,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again"
+     "sense": "1",
+     "gloss": "also"
     },
     {
      "form": "sa",
@@ -10781,8 +10783,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     },
     {
@@ -12625,8 +12627,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     },
     {
@@ -12933,8 +12935,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     },
     {
@@ -13698,8 +13700,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     },
     {
@@ -13744,8 +13746,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     }
    ],
@@ -13836,8 +13838,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     },
     {
@@ -14677,8 +14679,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     }
    ],
@@ -14703,8 +14705,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     }
    ],
@@ -14729,8 +14731,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     },
     {
@@ -14805,8 +14807,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     }
    ],
@@ -14831,8 +14833,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     },
     {
@@ -15233,8 +15235,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     }
    ],
@@ -17023,8 +17025,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     },
     {
@@ -17194,8 +17196,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     },
     {
@@ -17486,9 +17488,10 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
-     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
+     "sense": "3",
+     "gloss": "change, substitute with s.t. else",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'",
+     "disambig_key": "change"
     },
     {
      "form": "sukad",
@@ -17603,8 +17606,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again",
+     "sense": "1",
+     "gloss": "do s.t. again",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
     }
    ],
@@ -17840,8 +17843,8 @@
      "source": "wolff",
      "entry": "usab",
      "label": "usab",
-     "sense": "1b1",
-     "gloss": "again"
+     "sense": "1",
+     "gloss": "also"
     },
     {
      "form": "uban",
