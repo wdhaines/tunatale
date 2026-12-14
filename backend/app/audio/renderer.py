@@ -16,7 +16,7 @@ import soundfile as sf
 
 from app.audio import assembly as _assembly
 from app.audio.cues import Cue, CueTiming, build_cue_manifest
-from app.audio.model_pin import pinned_model
+from app.audio.model_pin import is_v38_model, pinned_model, pinned_model_now
 from app.audio.pause_calculator import NaturalPauseCalculator
 from app.audio.ports import TTSService
 from app.audio.preprocessing.base import TextPreprocessor
@@ -525,6 +525,7 @@ class LessonRenderer:
             locale_for=self._tts_locales.get,
             slow_word=self._slow_word_fns.get(language_code),
             said=said,
+            split_readings=is_v38_model(pinned_model_now()),
         )
         ipa_indices = {i for i, request in enumerate(requests) if request.phonemes is not None}
 

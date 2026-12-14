@@ -474,9 +474,91 @@ async def test_a_stress_word_that_pauses_on_every_take_keeps_the_shortest(tmp_pa
     assert "WORD_TAKE_GAVE_UP 'sila'" in caplog.text
 
 
-async def test_an_enunciated_line_is_not_served_yet(tmp_path):
-    with pytest.raises(NotImplementedError, match="alone"):
-        await _svc().synthesize("Asa ka?", VOICE, tmp_path / "o.mp3", enunciation=(("Asa",), ("ka?",)))
+# --- a slow line: its words said alone and joined (design § 2.2) ---------------
+
+
+def _texts(route) -> list[str]:
+    return [json.loads(c.request.content)["contents"][0]["parts"][0]["text"] for c in route.calls]
+
+
+def _styles(route) -> list[str]:
+    return [json.loads(c.request.content)["contents"][0]["parts"][0]["speechMetadata"]["style"] for c in route.calls]
+
+
+def _joiner(log: list[list[bytes]]):
+    def join(takes: list[bytes]) -> bytes:
+        log.append(list(takes))
+        return b"JOINED:" + b"|".join(takes)
+
+    return join
+
+
+@respx.mock
+async def test_an_enunciated_line_is_each_word_said_alone_through_the_marks_then_joined(tmp_path):
+    route = respx.post(URL).mock(side_effect=[_reply(b"w1"), _reply(b"w2"), _reply(b"w3")])
+    joined: list[list[bytes]] = []
+
+    await _svc(join=_joiner(joined)).synthesize(
+        "¿asa ka, Liza?",
+        VOICE,
+        tmp_path / "o.mp3",
+        phonemes={"asa": "ˈa.sa", "ka": "ka", "liza": "li.ˈsa"},
+        enunciation=(("¿asa",), ("ka,",), ("Liza?",)),
+    )
+
+    # No punctuation rides with a lone word; each goes through the marks.
+    assert _texts(route) == ["ása", "ka", "Lizá"]
+    assert _styles(route) == [STYLE_PIECE] * 3
+    assert joined == [[b"MP3:w1", b"MP3:w2", b"MP3:w3"]]
+    assert (tmp_path / "o.mp3").read_bytes() == b"JOINED:MP3:w1|MP3:w2|MP3:w3"
+
+
+@respx.mock
+async def test_a_slow_lines_words_are_cached_one_by_one_and_shared_with_a_drill_piece(tmp_path):
+    route = respx.post(URL).mock(return_value=_reply())
+    svc = _svc(cache_dir=tmp_path / "c", join=_joiner([]))
+    reading = {"asa": "ˈa.sa", "ka": "ka", "moadto": "mo.ˈad.to"}
+
+    await svc.synthesize("asa", VOICE, tmp_path / "drill.mp3", phonemes=reading)
+    await svc.synthesize("asa ka?", VOICE, tmp_path / "a.mp3", phonemes=reading, enunciation=(("asa",), ("ka?",)))
+    await svc.synthesize(
+        "asa ka moadto?", VOICE, tmp_path / "b.mp3", phonemes=reading, enunciation=(("asa",), ("ka",), ("moadto?",))
+    )
+
+    # asa once (the drill piece's take), ka once, moadto once.
+    assert _texts(route) == ["ása", "ka", "moádto"]
+
+
+@respx.mock
+async def test_a_word_said_twice_in_a_slow_line_is_drawn_once(tmp_path):
+    route = respx.post(URL).mock(return_value=_reply())
+    joined: list[list[bytes]] = []
+
+    await _svc(join=_joiner(joined)).synthesize(
+        "ka ug ka.", VOICE, tmp_path / "o.mp3", phonemes={"ka": "ka"}, enunciation=(("ka",), ("ug",), ("ka.",))
+    )
+
+    assert _texts(route) == ["ka", "ug"]
+    assert len(joined[0]) == 3
+
+
+@respx.mock
+async def test_each_word_of_a_slow_line_is_heard_by_the_take_check_as_one_word(tmp_path):
+    route = respx.post(URL).mock(return_value=_reply())
+    checker = _Checker()
+
+    await _svc(take_checker=lambda locale: checker, join=_joiner([])).synthesize(
+        "asa ka?", VOICE, tmp_path / "o.mp3", phonemes={"asa": "ˈa.sa", "ka": "ka"}, enunciation=(("asa",), ("ka?",))
+    )
+
+    assert route.call_count == 2
+    assert checker.listened == [("asa", None), ("ka", None)]
+
+
+def test_the_default_joiner_is_the_ladder_cutters():
+    from app.audio.ladder_cut import join_words
+
+    assert _svc()._join is join_words
 
 
 @respx.mock

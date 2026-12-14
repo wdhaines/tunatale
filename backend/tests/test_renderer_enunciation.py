@@ -29,6 +29,7 @@ import respx
 
 from app.audio.azure_tts import AzureTTSService
 from app.audio.gemini_tts import GeminiTTSService
+from app.audio.model_pin import pinned_model
 from app.audio.pause_calculator import NaturalPauseCalculator
 from app.audio.preprocessing.base import TextPreprocessor
 from app.audio.renderer import LessonRenderer, build_lesson_renderer
@@ -239,6 +240,28 @@ async def test_a_cebuano_line_carries_the_reading_of_every_word(tmp_path):
         "kumusta": "kumusta",
         "ka": "ka",
     }
+
+
+async def test_a_cebuano_line_on_3_8_carries_readings_split_at_the_syllables(tmp_path):
+    """On gemini-3.8 a slow line is its words said alone, each through the
+    marks, and the marks read the syllables: a run-together reading has none
+    to read (tunatale-tegj.5 step 4). The pin is the lesson's, set by the render."""
+    section = Section(SectionType.SLOW_SPEED, [_line("Liza! Maayong buntag.", _ORUS, "ceb")])
+
+    with pinned_model("gemini-3.8-flash-tts", "a 3.8 lesson"):
+        calls = await _calls(tmp_path, "ceb", [section], planner=get_phoneme_planner("ceb"))
+
+    assert calls[0]["phonemes"] == {"liza": "lisa", "maayong": "ma.ʔa.joŋ", "buntag": "bun.taɡ"}
+    assert calls[0]["enunciation"] == (("Liza!",), ("Maayong",), ("buntag.",))
+
+
+async def test_a_cebuano_line_on_2_5_stays_run_together_under_its_pin(tmp_path):
+    section = Section(SectionType.SLOW_SPEED, [_line("Liza! Maayong buntag.", _ORUS, "ceb")])
+
+    with pinned_model("gemini-2.5-flash-tts", "a 2.5 lesson"):
+        calls = await _calls(tmp_path, "ceb", [section], planner=get_phoneme_planner("ceb"))
+
+    assert calls[0]["phonemes"] == {"liza": "lisa", "maayong": "maʔajoŋ", "buntag": "buntaɡ"}
 
 
 async def test_a_cebuano_line_with_an_unreadable_word_is_still_enunciated(tmp_path):

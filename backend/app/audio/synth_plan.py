@@ -285,6 +285,7 @@ def plan_section(
     locale_for: Callable[[str], str | None],
     slow_word: Callable[[str], str] | None,
     said: Mapping[str, str] | None = None,
+    split_readings: bool = False,
 ) -> list[SynthRequest]:
     """The request for every phrase of *section*, in phrase order.
 
@@ -305,6 +306,10 @@ def plan_section(
             each such word is read from how the lesson spells it said, not from
             its letters (tunatale-h0q3.99). ``None`` or empty plans every
             request exactly as before.
+        split_readings: Give an Enunciated line's words their syllable breaks
+            rather than running them together. True for a lesson on a model
+            whose slow line is each word said alone through the language's
+            marks (gemini-3.8, tunatale-tegj.5): the marks read the syllables.
     """
     lesson_words = said_words(said) if said else {}
 
@@ -368,7 +373,12 @@ def plan_section(
             # are made after the take, by the adapter's pause rewrite, which
             # also shuts every pause inside a word; a break written into the
             # reading has nothing left to add here and those costs.
-            return line_phonemes(line, planner, run_together=True, said=_said_of(phrase)) if line_ipa else None
+            #
+            # Not on gemini-3.8 (*split_readings*): there each word is said
+            # alone through the marks, which need the syllables.
+            if not line_ipa:
+                return None
+            return line_phonemes(line, planner, run_together=not split_readings, said=_said_of(phrase))
         if natural is not None:
             return line_phonemes(natural, planner, said=_said_of(phrase))
         if phrase.source_word is None or phrase.syllable_span is None:

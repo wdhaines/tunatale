@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pytest
 
+from app.audio.model_pin import pinned_model
 from app.audio.render_cost import collect_keys
 from app.audio.renderer import build_lesson_renderer
 from app.audio.slicer import PARENT_RATE
@@ -204,6 +205,20 @@ async def test_the_report_collects_exactly_the_requests_the_renderer_makes(code)
     assert rendered, "the renderer made no request: the lesson exercised nothing"
     assert reported - rendered == set(), "the report names a clip no render sends"
     assert rendered - reported == set(), "the renderer sends a clip the report does not price"
+
+
+async def test_a_3_8_lesson_is_priced_with_the_readings_its_render_sends():
+    """A lesson pinned to gemini-3.8 plans its slow lines with syllable-split
+    readings (tunatale-tegj.5 step 4); the report must plan them the same way."""
+    lesson = _lesson("ceb")
+    lesson.gemini_model = "gemini-3.8-flash-tts"
+
+    with pinned_model(lesson.gemini_model, lesson.title):
+        rendered = await _rendered(lesson)
+    reported = _reported(lesson)
+
+    assert any(e and p and any("." in ipa for _w, ipa in p) for _t, _v, _r, p, _l, e, *_ in rendered)
+    assert reported == rendered
 
 
 @pytest.mark.parametrize(

@@ -15,6 +15,7 @@ from pathlib import Path
 from app.audio import gemini_tts
 from app.audio.azure_tts import AzureTTSService
 from app.audio.gemini_tts import GeminiTTSService, enunciates, resolve_ipa
+from app.audio.model_pin import is_v38_model
 from app.audio.ports import Enunciation
 from app.audio.preprocessing.base import TextPreprocessor
 from app.audio.slicer import PARENT_RATE
@@ -279,6 +280,7 @@ def collect_keys(
                 locale_for=locale_for,
                 slow_word=slow_word_fn,
                 said=said,
+                split_readings=is_v38_model(lesson.gemini_model),
             )
             # Exactly as renderer.py::_synthesize_section computes it before _apply_slicing.
             ipa_indices = {i for i, request in enumerate(requests) if request.phonemes is not None}
@@ -586,6 +588,7 @@ def _planned_requests(lesson: Lesson, section: Section) -> list[tuple[Phrase, Sy
         locale_for=get_tts_locale,
         slow_word=get_slow_word(code),
         said=story_said(lesson_story(lesson)),
+        split_readings=is_v38_model(lesson.gemini_model),
     )
     return [
         (phrase, request)

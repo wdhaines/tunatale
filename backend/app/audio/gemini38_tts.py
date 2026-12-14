@@ -43,6 +43,7 @@ import hashlib
 import logging
 import shutil
 import subprocess
+import tempfile
 from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -58,6 +59,7 @@ from app.audio.gemini_tts import (
     _parse_voice_id,
     _stress_prompt,
 )
+from app.audio.ladder_cut import join_words
 from app.audio.ports import Enunciation
 from app.audio.take_check import Check, TakeChecker
 from app.audio.word_gaps import _OUTPUT
@@ -87,6 +89,9 @@ _HOST = "aiplatform.googleapis.com"
 
 # A line's last punctuation, which a single step does not carry (round 3).
 _STEP_END = "?.!"
+
+# What a slow line's word sheds before it is said alone: its punctuation, at either edge.
+_WORD_EDGE = "¿¡?!.,;:—–-\"' "
 
 
 def cache_digest(key: str) -> str:
@@ -146,9 +151,11 @@ class Gemini38TTSService(GeminiTTSService):
         project: str | None = None,
         to_mp3: Callable[[bytes], bytes] | None = None,
         marks: Callable[[str], Callable[[str, str], str] | None] | None = None,
+        join: Callable[[list[bytes]], bytes] | None = None,
         **kw: Any,
     ) -> None:
         super().__init__(**kw)
+        self._join = join if join is not None else join_words
         self._project = project
         self._to_mp3 = to_mp3 if to_mp3 is not None else wav_to_mp3
         self._marks_for = marks if marks is not None else get_spelling_marks_for_tts_locale
@@ -172,9 +179,9 @@ class Gemini38TTSService(GeminiTTSService):
     ) -> None:
         """Render *text* in the request shape of its kind (module docstring).
 
-        *speak_locale* and *stressed* are ignored, as on 2.5. *enunciation* is
-        not served yet: a slow line on 3.8 is its words said alone and joined
-        (design § 2.2), built with the ladder cutter.
+        *speak_locale* and *stressed* are ignored, as on 2.5. An *enunciation*
+        of two or more words is a slow line: each word said alone as a piece,
+        cached per word, and the takes joined (design § 2.2).
         """
         if rate != "+0%":
             raise ValueError(
@@ -188,9 +195,8 @@ class Gemini38TTSService(GeminiTTSService):
                 f"{voice_id!r}: its locale {locale!r} names no language, and every 3.8 style must name one"
             )
         if enunciation is not None and len(enunciation) > 1:
-            raise NotImplementedError(
-                "an Enunciated line on gemini-3.8-flash-tts is its words said alone (tegj.5 step 4)"
-            )
+            await self._slow_line(enunciation, voice_id, output_path, phonemes)
+            return
 
         if line or _is_sentence(text):
             kind, sent, style = "line", text, STYLE_D.format(language=language)
@@ -198,9 +204,7 @@ class Gemini38TTSService(GeminiTTSService):
             kind, sent = "stress", self._marked(text, phonemes, locale)
             style = _stress_prompt(f"{language} ", stress_spelling)
         else:
-            sent = self._marked(text.strip().rstrip(_STEP_END), phonemes, locale)
-            kind = "piece"
-            style = (STYLE_PIECE if len(sent.split()) == 1 else STYLE_FRAG).format(language=language)
+            kind, sent, style = "piece", *self._piece(text, phonemes, locale, language)
         cached = self.cache_path(kind, sent, voice_id, style) if self._cache_dir is not None else None
         if cached is not None and cached.exists():
             output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -235,6 +239,36 @@ class Gemini38TTSService(GeminiTTSService):
         if cached is not None:
             cached.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(output_path, cached)
+
+    async def _slow_line(
+        self, enunciation: Enunciation, voice_id: str, output_path: Path, phonemes: Mapping[str, str] | None
+    ) -> None:
+        """A slow line: each word as a lone piece take, then joined by the ladder cutter.
+
+        Each word is rendered through :meth:`synthesize` as a piece, so it is
+        cached under the very key a drill piece of that word uses, and a word
+        said twice in the line is drawn once. Its punctuation is dropped: a lone
+        word carries none (round 3).
+        """
+        takes: dict[str, bytes] = {}
+        order: list[str] = []
+        with tempfile.TemporaryDirectory() as tmp:
+            for i, parts in enumerate(enunciation):
+                word = "".join(parts).strip(_WORD_EDGE)
+                order.append(word)
+                if word in takes:
+                    continue
+                path = Path(tmp) / f"w{i}.mp3"
+                await self.synthesize(word, voice_id, path, phonemes=phonemes)
+                takes[word] = path.read_bytes()
+        audio = await _off_loop(self._join, [takes[w] for w in order])
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_bytes(audio)
+
+    def _piece(self, text: str, phonemes: Mapping[str, str] | None, locale: str, language: str) -> tuple[str, str]:
+        """A single step's text as sent (through the marks, no closing punctuation) and its style."""
+        sent = self._marked(text.strip().rstrip(_STEP_END), phonemes, locale)
+        return sent, (STYLE_PIECE if len(sent.split()) == 1 else STYLE_FRAG).format(language=language)
 
     # ------------------------------------------------------------------
     # Private helpers
