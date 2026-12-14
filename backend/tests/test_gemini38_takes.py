@@ -15,6 +15,7 @@ import respx
 
 from app.audio.model_pin import pinned_model
 from app.audio.render_cost import _planned_requests, record_takes, section_take
+from app.languages import get_tts_spelling_for_tts_locale
 from app.models.lesson import Lesson, Phrase, Section, SectionType
 from tests.test_gemini38_tts import MODEL, URL, _reply, _svc
 
@@ -38,7 +39,9 @@ def _lesson() -> Lesson:
 
 
 async def _render(lesson: Lesson, cache, tmp_path) -> None:
-    svc = _svc(cache_dir=cache)
+    # The language's own spelling, as the live adapter sends it: record_takes and section_take address the
+    # take by it ("Naa ba si Huwan?" is cached as "Na-a ...", tunatale-tegj.18).
+    svc = _svc(cache_dir=cache, spell=get_tts_spelling_for_tts_locale)
     with pinned_model(MODEL, "a 3.8 lesson"):
         for section in lesson.sections:
             for i, (_phrase, r) in enumerate(_planned_requests(lesson, section)):

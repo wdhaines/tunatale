@@ -479,6 +479,11 @@ class LanguageConfig:
     # reads no IPA (gemini-3.8, tunatale-tegj.5); raises ValueError when the
     # reading does not fit the spelling. ``None``: words are sent as written.
     spelling_marks_fn: Callable[[str, str], str] | None = None
+    # The language's last word on the text a gemini-3.8 request sends, applied
+    # after the marks (tunatale-tegj.18: Cebuano splits a doubled vowel, A-a).
+    # Must return a text with nothing to change as it is, so its take's cache
+    # file stays. ``None``: the text is sent as the marks left it.
+    tts_spelling_fn: Callable[[str], str] | None = None
     # A worked planner example day written IN THIS language, shown to the planner
     # when some OTHER language is the target. See ``get_planner_example``.
     # ``None`` for languages that supply no example (``en``).
@@ -1042,6 +1047,13 @@ def get_spelling_marks_for_tts_locale(locale: str) -> Callable[[str, str], str] 
     discover()
     found = [c for c in _CONFIGS.values() if c.language.tts_locale == locale]
     return found[0].spelling_marks_fn if len(found) == 1 else None
+
+
+def get_tts_spelling_for_tts_locale(locale: str) -> Callable[[str], str] | None:
+    """The 3.8 request spelling of the one language served at *locale*, or ``None`` (as the marks)."""
+    discover()
+    found = [c for c in _CONFIGS.values() if c.language.tts_locale == locale]
+    return found[0].tts_spelling_fn if len(found) == 1 else None
 
 
 def get_slow_word(code: str) -> Callable[[str], str] | None:

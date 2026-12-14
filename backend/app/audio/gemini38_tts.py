@@ -13,6 +13,13 @@ new (``.beads-tasks/briefs/design-wolff3-38-test-2026-12.md`` § 2.2):
 - **A line** (dialogue, a drill sentence, a question): the text as written,
   ``STYLE_D``, the teacher style. Round 1 config L 25/30; the pace is round
   6b's (tegj.16, decided 2026-12-14): ``STYLE_D``, no stretch.
+- **Every text** above and below is sent in the language's spelling last
+  (``LanguageConfig.tts_spelling_fn``, after the marks): Cebuano splits a
+  doubled vowel (A-a, Na-ay) and sends Tuas as Tu-as, the owner's ear on
+  Wolff 3's pilot (tegj.18, 2026-12-14). A text with nothing to change keeps
+  its cache file, so only the texts it respells are drawn again.
+- **A slow line** is its words said alone as pieces, joined by
+  :func:`app.audio.ladder_cut.join_words` at the pace the owner picked.
 - **A single step** (a drill piece, a one-word step): ``STYLE_PIECE`` for one
   word, ``STYLE_FRAG`` for more, each word through the language's marks (an
   acute on the stressed vowel: 3.8 cannot read IPA, round 1's canary), no
@@ -64,7 +71,11 @@ from app.audio.ladder_cut import cut_ladder, join_words
 from app.audio.ports import Enunciation, Ladder
 from app.audio.take_check import Check, TakeChecker
 from app.audio.word_gaps import _OUTPUT
-from app.languages import get_spelling_marks_for_tts_locale, language_name_for_tts_locale
+from app.languages import (
+    get_spelling_marks_for_tts_locale,
+    get_tts_spelling_for_tts_locale,
+    language_name_for_tts_locale,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -172,6 +183,7 @@ class Gemini38TTSService(GeminiTTSService):
         marks: Callable[[str], Callable[[str, str], str] | None] | None = None,
         join: Callable[[list[bytes]], bytes] | None = None,
         cut: Callable[[bytes, int], list[bytes] | None] | None = None,
+        spell: Callable[[str], Callable[[str], str] | None] | None = None,
         **kw: Any,
     ) -> None:
         super().__init__(**kw)
@@ -183,6 +195,8 @@ class Gemini38TTSService(GeminiTTSService):
         self._project = project
         self._to_mp3 = to_mp3 if to_mp3 is not None else wav_to_mp3
         self._marks_for = marks if marks is not None else get_spelling_marks_for_tts_locale
+        # The language's last word on every text sent, after the marks (tunatale-tegj.18).
+        self._spell_for = spell if spell is not None else get_tts_spelling_for_tts_locale
 
     # ------------------------------------------------------------------
     # TTSService Protocol implementation
@@ -327,17 +341,20 @@ class Gemini38TTSService(GeminiTTSService):
     ) -> tuple[str, str, str]:
         """(kind, text as sent, style) of one request that is not a slow line or a ladder."""
         if line or _is_sentence(text):
-            return "line", text, STYLE_D.format(language=language)
+            return "line", self._spelled(text, locale), STYLE_D.format(language=language)
         if stress_spelling is not None:
-            return "stress", self._marked(text, phonemes, locale), _stress_prompt(f"{language} ", stress_spelling)
+            sent = self._spelled(self._marked(text, phonemes, locale), locale)
+            return "stress", sent, _stress_prompt(f"{language} ", stress_spelling)
         return "piece", *self._piece(text, phonemes, locale, language)
 
     def _ladder_shape(self, ladder: Ladder, locale: str, language: str) -> tuple[str, str]:
-        """A ladder's one request: its steps through the marks, then the phrase as written; and its style."""
-        steps = (
+        """A ladder's one request: its steps through the marks, then the phrase as written; each in the
+        language's spelling; and its style."""
+        steps = [
             self._marked(text.strip().rstrip(_STEP_END), dict(r) if r else None, locale) for text, r in ladder[:-1]
-        )
-        return LADDER_JOIN.join([*steps, ladder[-1][0]]), STYLE_MIN.format(language=language)
+        ]
+        sent = [self._spelled(t, locale) for t in [*steps, ladder[-1][0]]]
+        return LADDER_JOIN.join(sent), STYLE_MIN.format(language=language)
 
     @staticmethod
     def _slow_words(enunciation: Enunciation) -> list[str]:
@@ -493,7 +510,7 @@ class Gemini38TTSService(GeminiTTSService):
 
     def _piece(self, text: str, phonemes: Mapping[str, str] | None, locale: str, language: str) -> tuple[str, str]:
         """A single step's text as sent (through the marks, no closing punctuation) and its style."""
-        sent = self._marked(text.strip().rstrip(_STEP_END), phonemes, locale)
+        sent = self._spelled(self._marked(text.strip().rstrip(_STEP_END), phonemes, locale), locale)
         return sent, (STYLE_PIECE if len(sent.split()) == 1 else STYLE_FRAG).format(language=language)
 
     # ------------------------------------------------------------------
@@ -518,6 +535,11 @@ class Gemini38TTSService(GeminiTTSService):
     def _cache_key(self, kind: str, sent: str, voice_id: str, style: str) -> str:
         """One 3.8 request's identity: the cache file's name hashes it, and :meth:`_once` keys by it."""
         return f"gemini38|{self.current_model()}|{voice_id}|{kind}|s{STYLE_VERSION}|{style}|{sent}"
+
+    def _spelled(self, text: str, locale: str) -> str:
+        """*text* in the spelling the language sends 3.8 (Cebuano: A-a), else as it is."""
+        spell = self._spell_for(locale)
+        return spell(text) if spell is not None else text
 
     def _marked(self, text: str, phonemes: Mapping[str, str] | None, locale: str) -> str:
         """*text* with each word through the language's marks, where its reading is known.

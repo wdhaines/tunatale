@@ -84,6 +84,7 @@ def _svc(**kw) -> Gemini38TTSService:
     kw.setdefault("speech_seconds", lambda audio: 0.0)
     kw.setdefault("longest_pause", lambda audio: 0.0)
     kw.setdefault("marks", lambda locale: _marks)
+    kw.setdefault("spell", lambda locale: None)
     return Gemini38TTSService(**kw)
 
 
@@ -940,3 +941,82 @@ async def test_the_contraction_check_hears_lines_and_never_a_lone_word(tmp_path)
     )
 
     assert asked == ["Naa ba si Huwan?", "Nia si Huwan dinhi."]
+
+
+# --- the language's last word on the text sent (tunatale-tegj.18) -------------------------------------
+
+
+def _split(text: str) -> str:
+    """A stand-in for the language's spelling: a doubled a split by a hyphen."""
+    return text.replace("aa", "a-a").replace("Aa", "A-a")
+
+
+@respx.mock
+async def test_a_line_is_sent_in_the_languages_spelling(tmp_path):
+    route = respx.post(URL).mock(return_value=_reply())
+
+    await _svc(spell=lambda locale: _split).synthesize("Aa, mangutana ta.", VOICE, tmp_path / "o.mp3", line=True)
+
+    assert _body(route) == _expected("A-a, mangutana ta.", STYLE_D)
+
+
+@respx.mock
+async def test_a_piece_is_spelled_after_its_marks(tmp_path):
+    """After, not before: the reading is keyed by the word as written, so a word split first would find
+    none and lose its stress mark ("ma-ayo")."""
+    route = respx.post(URL).mock(return_value=_reply())
+
+    await _svc(spell=lambda locale: _split).synthesize(
+        "maayo", VOICE, tmp_path / "o.mp3", phonemes={"maayo": "ma.a.ˈjo"}
+    )
+
+    assert _texts(route) == ["ma-ayó"]
+
+
+@respx.mock
+async def test_a_stress_word_a_slow_lines_words_and_a_ladder_are_spelled_too(tmp_path):
+    route = respx.post(URL).mock(return_value=_reply())
+    svc = _svc(spell=lambda locale: _split, join=_joiner([]), cut=_cutter([]))
+
+    await svc.synthesize("baa", VOICE, tmp_path / "s.mp3", stress_spelling="ba-A")
+    await svc.synthesize("maayo baa", VOICE, tmp_path / "e.mp3", enunciation=(("maayo",), ("baa",)))
+    await svc.synthesize(
+        "Maayo.", VOICE, tmp_path / "l.mp3", ladder=(("maayo", None), ("Maayo.", None)), ladder_index=1
+    )
+
+    # The stress word, the slow line's two words (a piece is its own request), the ladder's one.
+    assert _texts(route) == ["ba-a", "ma-ayo", "ba-a", "ma-ayo <long pause> Ma-ayo."]
+
+
+@respx.mock
+async def test_with_no_spelling_for_the_language_the_text_goes_as_written(tmp_path):
+    route = respx.post(URL).mock(return_value=_reply())
+
+    await _svc(spell=lambda locale: None).synthesize("Aa, mangutana ta.", VOICE, tmp_path / "o.mp3", line=True)
+
+    assert _texts(route) == ["Aa, mangutana ta."]
+
+
+def test_planned_reports_the_spelled_text_so_the_reroll_script_finds_the_file(tmp_path):
+    svc = _svc(cache_dir=tmp_path, spell=lambda locale: _split)
+
+    (request,) = svc.planned("Aa, mangutana ta.", VOICE, line=True)
+
+    assert request.sent == "A-a, mangutana ta."
+    assert request.spoken == "Aa, mangutana ta."
+    assert request.path == svc.cache_path("line", "A-a, mangutana ta.", VOICE, STYLE_D)
+
+
+def test_the_default_spelling_is_the_languages_and_leaves_an_unsplit_line_on_its_live_take(tmp_path):
+    """The live cache's own digests (2026-12-14, Wolff 3 day 17): a line with no doubled vowel keeps the file
+    its take is cached under, so the change re-draws only the lines it respells."""
+    from app.languages import get_tts_spelling_for_tts_locale
+
+    svc = Gemini38TTSService(cache_dir=tmp_path, model=MODEL)
+    assert svc._spell_for is get_tts_spelling_for_tts_locale
+
+    (kept,) = svc.planned("Mangadto ta ron?", VOICE, line=True)
+    (moved,) = svc.planned("Aa, mangutana ta.", "ceb-PH-DespinaGemini", line=True)
+    assert kept.path.stem == "1351207d87ec87cf"
+    assert moved.sent == "A-a, mangutana ta."
+    assert moved.path.stem != "f6d73dde0ab8ed08"
