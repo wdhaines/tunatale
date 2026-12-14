@@ -65,6 +65,23 @@ class TestPlan:
         assert [t["in_deck"] for t in line["tokens"]] == [False, False, False, False]  # not studied yet
         assert line["whole"]["state"] == "off"
 
+    async def test_a_word_with_a_list_part_serves_its_stem(self, srs_db):
+        """tunatale-h0q3.70: the stem reaches the Grade page as the part token's ``stem``."""
+        story = _story()
+        story["cards"]["items"][3].update(
+            text="Bilen er rød.", spoken="Bilen er rød.", blanks=[{"form": "-en", "gloss": "the"}]
+        )
+        _install(srs_db, _lesson("Hei!", story=story))
+        line = (await _plan())["suggestions"]["sentences"][2]
+        bilen = line["tokens"][0]
+        assert (bilen["part"], bilen["stem"]["start"], bilen["stem"]["end"], bilen["stem"]["state"]) == (
+            [3, 5],
+            0,
+            3,
+            "off",
+        )
+        assert bilen["stem"]["stem"] is None and line["tokens"][1]["stem"] is None
+
     async def test_a_lesson_with_no_list_has_no_lines(self, srs_db):
         _install(srs_db)
         assert (await _plan())["suggestions"]["sentences"] == []

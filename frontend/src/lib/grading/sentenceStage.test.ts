@@ -74,6 +74,21 @@ describe("initStage", () => {
     expect(Object.keys(initStage(l).cards)).toEqual(["3-5"]);
   });
 
+  it("stages a word's stem as its own card beside its part (tunatale-h0q3.70)", () => {
+    const l = line({
+      text: "Bilen er rød.",
+      tokens: [
+        tok(0, 5, {
+          part: [3, 5],
+          state: "on",
+          origin: "lesson",
+          stem: tok(0, 3, { state: "on", origin: "mine", in_deck: true }),
+        }),
+      ],
+    });
+    expect(Object.keys(initStage(l).cards).sort()).toEqual(["0-3", "3-5"]);
+  });
+
   it("stages the whole-line card when it is on", () => {
     expect(
       initStage(line({ whole: tok(0, 17, { state: "on", origin: "lesson" }) })).cards[WHOLE].on,
@@ -332,5 +347,53 @@ describe("suggested blanks", () => {
     const stage = initStage(l, offer("0-7"));
     toggle(l, stage, "8-10");
     expect(stage.refuse).toBe(false);
+  });
+});
+
+describe("a word's stem (tunatale-h0q3.70)", () => {
+  /** "Màáyong búntag." in Norwegian dress: the list blanks -en in Bilen, reviewed. */
+  const bilen = () =>
+    line({
+      text: "Bilen er rød.",
+      tokens: [
+        tok(0, 5, {
+          part: [3, 5],
+          state: "on",
+          origin: "lesson",
+          reviewed: true,
+          in_deck: true,
+          stem: tok(0, 3, { gloss: "car" }),
+        }),
+        tok(6, 8),
+      ],
+    });
+
+  it("tapping the stem blanks the stem and does not ask about the reviewed part", () => {
+    const l = bilen();
+    const stage = initStage(l);
+    toggle(l, stage, "0-3");
+    expect(stage.ask).toBeNull();
+    expect(stage.cards["3-5"].on).toBe(true);
+    expect(stage.cards["0-3"]).toMatchObject({ on: true, origin: "mine" });
+    expect(lineEdit(l, stage)).toEqual({
+      line_key: l.line_key,
+      on: [[0, 3]],
+      off: [],
+      confirm: false,
+    });
+  });
+
+  it("the stem a learner adds is listed with its own word and gloss", () => {
+    const l = bilen();
+    const stage = initStage(l);
+    toggle(l, stage, "0-3");
+    expect(addedBlanks(l, stage)).toEqual([{ key: "0-3", word: "Bil", gloss: "car" }]);
+  });
+
+  it("tapping the part still asks, as before", () => {
+    const l = bilen();
+    const stage = initStage(l);
+    toggle(l, stage, "3-5");
+    expect(stage.ask).toBe("3-5");
   });
 });

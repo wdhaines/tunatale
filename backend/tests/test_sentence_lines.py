@@ -521,3 +521,110 @@ def test_the_marks_table_migration_is_idempotent():
         migrate_v51_to_v52(conn)
     assert conn.execute("PRAGMA user_version").fetchone()[0] == 52
     assert conn.execute("SELECT name FROM sqlite_master WHERE name = 'sentence_card_marks'").fetchone()
+
+
+# --- A word with a list part has a second card: its stem (tunatale-h0q3.70) ----------------------
+#
+# Owner, 2026-11-21, on "Màáyong búntag.": the list blanks only the linker -ng, so the word was one
+# token and tapping màáyo toggled the ng card (and asked to delete its history). Tapping the stem
+# must make the stem a blank of its own and leave the part's card alone.
+
+
+def _bilen_story() -> dict:
+    story = _story()
+    story["cards"]["items"][3].update(
+        text="Bilen er rød.", spoken="Bilen er rød.", blanks=[{"form": "-en", "gloss": "the"}]
+    )
+    return story
+
+
+class TestStem:
+    def test_a_word_with_a_list_part_carries_its_stem_as_its_own_card(self):
+        line = _line(sentence_lines(SRSDatabase(":memory:"), _lesson(_bilen_story()), "lesson-1"), L3)
+        bilen, er = _token(line, "Bilen"), _token(line, "er")
+        assert (bilen.span, bilen.state, bilen.origin) == ((3, 5), "on", "lesson")  # the part: unchanged
+        assert bilen.stem is not None
+        assert (bilen.stem.start, bilen.stem.end, bilen.stem.part, bilen.stem.state, bilen.stem.origin) == (
+            0,
+            3,
+            None,
+            "off",
+            "mine",
+        )
+        assert er.stem is None  # control: a whole word has no stem
+
+    def test_the_stem_turned_on_is_a_mined_blank_and_the_part_card_stays(self):
+        db, lesson = SRSDatabase(":memory:"), _lesson(_bilen_story())
+        _study(db, lesson)
+        before = _keys(db, L3)
+        result = _edit(db, lesson, [{"line_key": L3, "on": [[0, 3]], "off": []}], {(L3, (0, 3)): "car"}, studied=True)
+        assert len(result.made) == 1
+        made = sentence_card(db.get_collocation_by_id(result.made[0])[1].syntactic_unit)
+        assert made.blank == (0, 3)
+        assert set(before) < set(_keys(db, L3))  # the part's card (and every other) is still there
+        stem = _token(_line(sentence_lines(db, lesson, "lesson-1"), L3), "Bilen").stem
+        assert (stem.state, stem.origin, stem.in_deck) == ("on", "mine", True)
+
+    def test_the_stem_asks_for_its_own_gloss(self):
+        plan = mining.plan_line_edits(
+            SRSDatabase(":memory:"), _lesson(_bilen_story()), "lesson-1", [{"line_key": L3, "on": [[0, 3]], "off": []}]
+        )
+        assert [(n.span, n.word) for n in plan.needs_gloss] == [((0, 3), "Bil")]
+
+    @pytest.mark.parametrize("span", [[0, 2], [1, 3], [1, 5]])
+    def test_any_other_piece_of_the_word_is_still_refused(self, span):
+        with pytest.raises(mining.NotWholeWords):
+            mining.plan_line_edits(
+                SRSDatabase(":memory:"),
+                _lesson(_bilen_story()),
+                "lesson-1",
+                [{"line_key": L3, "on": [span], "off": []}],
+            )
+
+    def test_a_stem_is_not_a_blank_of_a_line_whose_word_has_no_part(self):
+        """add_blank's own check: a span ending inside a word is refused unless a list part starts there."""
+        db, lesson = SRSDatabase(":memory:"), _lesson()
+        _study(db, lesson)
+        with pytest.raises(mining.NotWholeWords):
+            mining.add_blank(db, LANG, L3, (0, 2), "x", base=line_card(lesson, 3, "lesson-1"))
+
+    def test_a_stem_must_end_where_its_part_starts(self):
+        db, lesson = SRSDatabase(":memory:"), _lesson(_bilen_story())
+        _study(db, lesson)
+        with pytest.raises(mining.NotWholeWords):
+            mining.add_blank(db, LANG, L3, (0, 2), "x", base=line_card(lesson, 3, "lesson-1"), part=(3, 5))
+
+
+class TestStemOnlyForASuffixOfOneWord:
+    """Review F2 (2026-12-14): a list may nest blanks, since validation refuses only exact
+    duplicates. A part that is not a suffix of a single word gets no stem; its token stays one
+    tap, drawn whole."""
+
+    @staticmethod
+    def _parts(text: str, forms: list[str]):
+        from app.srs.sentence_card import SentenceCard, blank_span
+        from app.srs.sentence_lines import ListLine, read_line
+
+        card = SentenceCard(lesson_id="t", line_index=1, speaker="A", text=text, spoken=text, english="x", glosses=())
+        line = read_line(
+            SRSDatabase(":memory:"), ListLine(card, frozenset(blank_span(text, f) for f in forms), False), set()
+        )
+        return [
+            (text[t.start : t.end], text[slice(*t.part)], None if t.stem is None else text[t.stem.start : t.stem.end])
+            for t in line.tokens
+            if t.part is not None
+        ]
+
+    def test_control_a_suffix_of_one_word_has_its_stem(self):
+        assert self._parts("Bilen er rød.", ["-en"]) == [("Bilen", "en", "Bil")]
+
+    @pytest.mark.parametrize(
+        ("text", "forms", "expected"),
+        [
+            ("Salamat na lang.", ["na lang", "lang"], [("na lang", "lang", None)]),
+            ("Salamat na lang.", ["na lang", "na"], [("na lang", "na", None)]),
+            ("Bilen er rød.", ["Bilen er", "-en"], [("Bilen er", "en", None)]),
+        ],
+    )
+    def test_a_part_nested_in_a_multi_word_blank_has_no_stem(self, text, forms, expected):
+        assert self._parts(text, forms) == expected

@@ -57,6 +57,9 @@ class LineToken:
     # The word says a form of the day's pattern and Grade offers it as a blank (``PatternForms``).
     # Its state stays ``off``: Grade turns it on within the day's budget, Read leaves it a hint.
     suggested: bool = False
+    # A word the list blanks only part of: the rest of it before the part, as a card of its own
+    # (tunatale-h0q3.70). Tapping it blanks the stem and leaves the part's card alone.
+    stem: LineToken | None = None
 
     @property
     def span(self) -> tuple[int, int]:
@@ -258,7 +261,12 @@ def read_line(db, listed: ListLine, marks: set[str]) -> SentenceLine:
             spans = [w for w in spans if w not in inside] + [blank]
     for start, end in sorted(spans):
         part = next((b for b in listed.blanks if start <= b[0] and b[1] <= end and b != (start, end)), None)
-        tokens.append(token(start, end, part, part or (start, end)))
+        made = token(start, end, part, part or (start, end))
+        # A stem only beside a suffix of ONE word. A list may nest blanks (validation refuses only
+        # exact duplicates): a part inside a multi-word blank keeps the token one tap (review F2).
+        if part is not None and part[1] == end and len(words(card.text[start:end])) == 1:
+            made = replace(made, stem=token(start, part[0], None, (start, part[0])))
+        tokens.append(made)
     stale = any(item_text != card.text for item_text in (sentence_card(i.syntactic_unit).text for i in rows.values()))
     shown, spoken = words(card.text), words(card.spoken)
     return SentenceLine(
