@@ -38,7 +38,7 @@ from app.srs.database import SRSDatabase
 from app.srs.lesson_card_mint import mint_lesson_cards
 from tests._helpers.anki_sync_create_new import FakeReader
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-from tests._helpers.col_crt import col_crt_of, local_col_crt
+from tests._helpers.col_crt import col_crt_of
 from tests._helpers.localtz import local_timezone, timezone_with_local_hour
 from tests.anki_oracle.harness_fixtures import run_oracle
 from tests.anki_oracle.synthetic_collection import SyntheticCollection
@@ -90,7 +90,7 @@ async def test_p1_a_reviewed_drill_note_rotated_by_tt_is_one_anki_keeps(
     with _connect(synthetic_collection.path) as conn:
         assert add_sentence_notetype(conn, now_ms=NOW_MS) == "created"
         await AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code=LANG
+            _anki_col_crt=col_crt_of(conn), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code=LANG
         ).sync_create_new(deck_name=deck, model_name="unused")
     card_id = db.get_collocation_by_id(cid)[1].directions[Direction.PRODUCTION].anki_card_id
 
@@ -224,7 +224,7 @@ async def test_p3_a_learning_step_past_the_rollover_does_not_move_the_drill(
         with _connect(synthetic_collection.path) as conn:
             assert add_sentence_notetype(conn, now_ms=NOW_MS) == "created"
             await AnkiSync(
-                _anki_col_crt=local_col_crt(),
+                _anki_col_crt=col_crt_of(conn),
                 db=db,
                 _reader=FakeReader(),
                 _writer=OfflineWriter(conn),
@@ -291,7 +291,7 @@ async def test_p4_tt_grades_a_day_learning_new_card_as_learning(
         with _connect(synthetic_collection.path) as conn:
             assert add_sentence_notetype(conn, now_ms=NOW_MS) == "created"
             await AnkiSync(
-                _anki_col_crt=local_col_crt(),
+                _anki_col_crt=col_crt_of(conn),
                 db=db,
                 _reader=FakeReader(),
                 _writer=OfflineWriter(conn),

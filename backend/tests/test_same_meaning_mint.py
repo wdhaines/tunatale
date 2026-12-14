@@ -19,7 +19,7 @@ from app.models.syntactic_unit import BackField, SyntacticUnit
 from app.plugins.anki_sync.sync import AnkiSync, OfflineWriter
 from app.srs.database import SRSDatabase
 from tests._helpers.anki_sync_create_new import FakeReader, _make_dual_collection_conn
-from tests._helpers.col_crt import local_col_crt
+from tests._helpers.col_crt import col_crt_of
 
 _NO_DECK, _NO_DECK_ID, _NO_MID = "0. Norwegian", 66661, 1000077
 
@@ -251,7 +251,7 @@ async def test_the_mint_suspends_it_in_anki_and_the_push_writes_the_partners_lin
     db = SRSDatabase(":memory:")
     conn = _norwegian_collection()
     sync = AnkiSync(
-        _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="no"
+        _anki_col_crt=col_crt_of(conn), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="no"
     )
 
     mene = _add(db, "mene", "think, believe")

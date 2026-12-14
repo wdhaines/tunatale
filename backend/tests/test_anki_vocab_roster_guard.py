@@ -30,6 +30,7 @@ _SCHEMA = """
 
 def _sync(conn: sqlite3.Connection, code: str) -> AnkiSync:
     return AnkiSync(
+        # These collections are a notetypes table only, no col, so there is no crt of theirs to pass.
         _anki_col_crt=local_col_crt(),
         db=SRSDatabase(":memory:"),
         _reader=OfflineReader(conn, "Deck", language_code=code),

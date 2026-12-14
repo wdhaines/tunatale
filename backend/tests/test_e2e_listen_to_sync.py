@@ -14,7 +14,7 @@ from app.models.syntactic_unit import SyntacticUnit
 from app.plugins.anki_sync.sync import AnkiSync, OfflineWriter
 from app.srs.database import SRSDatabase
 from app.storage.store import ContentStore
-from tests._helpers.col_crt import local_col_crt
+from tests._helpers.col_crt import col_crt_of
 
 
 class FakeReaderE2E:
@@ -193,7 +193,7 @@ class TestListenToSyncRoundTrip:
         writer = OfflineWriter(anki_conn)
 
         report = await AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReaderE2E(), _writer=writer
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReaderE2E(), _writer=writer
         ).sync_create_new(
             deck_name="0. Slovene",
             model_name="Slovene Vocabulary",
@@ -282,7 +282,7 @@ class TestListenToSyncRoundTrip:
         writer = OfflineWriter(anki_conn)
 
         report = await AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReaderE2E(), _writer=writer
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReaderE2E(), _writer=writer
         ).sync_create_new(
             deck_name="0. Slovene",
             model_name="Slovene Vocabulary",
@@ -359,7 +359,7 @@ class TestImageEndpointToSyncSeam:
         assert db.get_dirty_fields(guid) == "image"
 
         # ── 2. Real sync_push consumes exactly that state ──
-        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReaderE2E(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReaderE2E(), _writer=writer).sync_push()
 
         # ── 3. The Anki note's Image field + media file reflect the upload ──
         row = anki_conn.execute("SELECT flds, usn FROM notes WHERE id = ?", (note_id,)).fetchone()

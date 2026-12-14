@@ -36,7 +36,7 @@ from app.srs.database import SRSDatabase
 from app.srs.fsrs import DEFAULT_FSRS5_PARAMS
 from app.srs.sentence_card import Cue, Gloss, SentenceCard, blank_span
 from app.srs.sentence_note import sentence_note_fields
-from tests._helpers.col_crt import local_col_crt
+from tests._helpers.col_crt import col_crt_of
 from tests.anki_oracle.harness_fixtures import run_oracle
 from tests.anki_oracle.synthetic_collection import DEFAULT_DESIRED_RETENTION, SyntheticCollection
 
@@ -220,7 +220,11 @@ async def test_a_line_minted_by_sync_is_a_note_anki_keeps_as_written(synthetic_c
         conn.row_factory = sqlite3.Row
         assert add_sentence_notetype(conn, now_ms=NOW_MS) == "created"
         sync = AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="ceb"
+            _anki_col_crt=col_crt_of(conn),
+            db=db,
+            _reader=FakeReader(),
+            _writer=OfflineWriter(conn),
+            language_code="ceb",
         )
         await sync.sync_create_new(deck_name=synthetic_collection.deck_name, model_name="unused")
         assert conn.execute("SELECT COUNT(*) FROM notes").fetchone()[0] == 1
@@ -240,7 +244,11 @@ async def test_a_line_minted_by_sync_is_a_note_anki_keeps_as_written(synthetic_c
     with sqlite3.connect(synthetic_collection.path) as conn:
         conn.row_factory = sqlite3.Row
         AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="ceb"
+            _anki_col_crt=col_crt_of(conn),
+            db=db,
+            _reader=FakeReader(),
+            _writer=OfflineWriter(conn),
+            language_code="ceb",
         ).sync_push()
 
     raw = run_oracle(synthetic_collection.path, [{"op": "check_database"}, {"op": "note_ords"}]).raw()

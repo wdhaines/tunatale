@@ -29,7 +29,7 @@ from app.srs import sentence_mining as mining
 from app.srs.database import SRSDatabase
 from app.srs.lesson_cards import COURSE_SOURCE
 from app.srs.sentence_card import Cue, Gloss, SentenceCard, blank_span, sentence_card
-from tests._helpers.col_crt import local_col_crt
+from tests._helpers.col_crt import col_crt_of
 from tests.test_anki_sentence_note_sync import _cards, _conn, _mint, _notes
 
 LANG = "ceb"
@@ -320,7 +320,11 @@ def _push(db, anki_conn) -> None:
     from tests._helpers.anki_sync_create_new import FakeReader
 
     AnkiSync(
-        _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki_conn), language_code=LANG
+        _anki_col_crt=col_crt_of(anki_conn),
+        db=db,
+        _reader=FakeReader(),
+        _writer=OfflineWriter(anki_conn),
+        language_code=LANG,
     ).sync_push()
 
 

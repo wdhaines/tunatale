@@ -29,7 +29,7 @@ from app.models.srs_item import Direction, DirectionState, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
 from app.srs.database import SRSDatabase
-from tests._helpers.col_crt import local_col_crt
+from tests._helpers.col_crt import col_crt_of
 
 LANG = "no"
 
@@ -363,7 +363,7 @@ class TestReachesAnki:
         anki_media.mkdir()
         conn = _make_dual_collection_conn()
         sync = AnkiSync(
-            _anki_col_crt=local_col_crt(),
+            _anki_col_crt=col_crt_of(conn),
             db=db,
             _reader=FakeReader(),
             _writer=OfflineWriter(conn, media_dir=anki_media),

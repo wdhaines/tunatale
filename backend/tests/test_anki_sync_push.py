@@ -892,7 +892,7 @@ class TestSyncPush:
         anki_conn.execute("UPDATE col SET usn = 7")
         anki_conn.commit()
         writer = OfflineWriter(anki_conn)
-        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         row = anki_conn.execute("SELECT flds, usn, mod FROM notes WHERE id = ?", (note_id,)).fetchone()
         parts = row["flds"].split("\x1f")
@@ -945,7 +945,7 @@ class TestSyncPush:
         )
 
         writer = OfflineWriter(anki_conn)
-        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         parts = anki_conn.execute("SELECT flds FROM notes WHERE id = ?", (note_id,)).fetchone()["flds"].split("\x1f")
         assert parts == ["{{c1::Odprto}} je vsak dan", "<i>every</i>"]  # Text / Back Extra untouched
@@ -1318,7 +1318,7 @@ class TestSyncPush:
         anki_conn = _make_anki_full_db()
         _seed_note_and_cards(anki_conn, rec_cid=rec_cid)
         writer = OfflineWriter(anki_conn)
-        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         rows = anki_conn.execute("SELECT * FROM revlog").fetchall()
         assert len(rows) == 1
@@ -1334,7 +1334,7 @@ class TestSyncPush:
         anki_conn = _make_anki_full_db()
         _seed_note_and_cards(anki_conn, rec_cid=rec_cid)
         writer = OfflineWriter(anki_conn)
-        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         row = anki_conn.execute("SELECT * FROM revlog").fetchone()
         assert row is not None
@@ -1364,7 +1364,7 @@ class TestSyncPush:
         assert card_before["reps"] == 0
 
         writer = OfflineWriter(anki_conn)
-        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         card_after = anki_conn.execute("SELECT reps, lapses FROM cards WHERE id=?", (rec_cid,)).fetchone()
         # reps jumps to ds.reps=3 via MAX(reps+1, ds_reps) — heals pre-existing drift
@@ -1407,7 +1407,7 @@ class TestSyncPush:
         )
         anki_conn.commit()
         writer = OfflineWriter(anki_conn)
-        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         card = anki_conn.execute("SELECT reps, lapses FROM cards WHERE id=?", (rec_cid,)).fetchone()
         # reps jumps to ds.reps=4 and lapses to ds.lapses=1 via MAX(...) — heals pre-existing drift
@@ -1428,7 +1428,7 @@ class TestSyncPush:
         anki_conn.commit()
 
         writer = OfflineWriter(anki_conn)
-        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         card = anki_conn.execute("SELECT reps, lapses FROM cards WHERE id=?", (rec_cid,)).fetchone()
         assert card["reps"] == 5, f"reps should jump from 2 to ds.reps=5 via MAX, got {card['reps']}"
@@ -2593,7 +2593,7 @@ class TestPushLearningCardLeftAndDue:
         conn = sqlite3.connect(str(db_path))
         writer = OfflineWriter(conn)
         reader = self._make_fake_reader(guid, rec_cid, queue=1, left=2)
-        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=reader, _writer=writer)
+        sync = AnkiSync(_anki_col_crt=col_crt_of(conn), db=db, _reader=reader, _writer=writer)
         sync.sync_push()
         conn.close()
 
@@ -2676,7 +2676,7 @@ class TestPushLearningCardLeftAndDue:
         conn = sqlite3.connect(str(db_path))
         writer = OfflineWriter(conn)
         reader = self._make_fake_reader(guid, rec_cid, queue=1, left=1002)
-        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=reader, _writer=writer)
+        sync = AnkiSync(_anki_col_crt=col_crt_of(conn), db=db, _reader=reader, _writer=writer)
         sync.sync_push()
         conn.close()
 
@@ -3703,7 +3703,7 @@ class TestPerGradeRevlogPush:
         anki_conn.commit()
 
         writer = OfflineWriter(anki_conn)
-        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         rows = sorted(
             anki_conn.execute("SELECT id, cid, ease, ivl, lastIvl, type FROM revlog").fetchall(),
@@ -3763,7 +3763,7 @@ class TestPerGradeRevlogPush:
         anki_conn.commit()
 
         writer = OfflineWriter(anki_conn)
-        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         card = anki_conn.execute("SELECT reps, lapses FROM cards WHERE id=?", (rec_cid,)).fetchone()
         # 2 rows inserted → reps = 10 + 2 = 12; 1 lapse row → lapses = 3 + 1 = 4
@@ -3803,14 +3803,14 @@ class TestPerGradeRevlogPush:
         anki_conn.commit()
 
         writer = OfflineWriter(anki_conn)
-        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         count_after_first = anki_conn.execute("SELECT COUNT(*) FROM revlog").fetchone()[0]
         assert count_after_first == 2
 
         # Re-push: the direction was cleaned, so list_dirty yields nothing.
         # But even if it didn't, MAX(revlog.id) == relearn_ms blocks re-insertion.
-        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer).sync_push()
         count_after_second = anki_conn.execute("SELECT COUNT(*) FROM revlog").fetchone()[0]
         assert count_after_second == 2, (
             f"Second push must not insert new revlog rows: {count_after_first} → {count_after_second}"
@@ -4837,7 +4837,7 @@ class TestVocabTextPush:
         _seed_vocab_notetype(anki_conn)
         _seed_note_and_cards(anki_conn, note_id=note_id, guid=old_guid)
         AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki_conn)
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki_conn)
         ).sync_push()
 
         row = anki_conn.execute("SELECT sfld, guid FROM notes WHERE id = ?", (note_id,)).fetchone()

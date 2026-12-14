@@ -21,7 +21,7 @@ from app.plugins.anki_sync.sync import (
 )
 from app.srs.database import SRSDatabase
 from tests._helpers.anki_sync_create_new import FakeReader, _make_dual_collection_conn  # noqa: F401
-from tests._helpers.col_crt import local_col_crt
+from tests._helpers.col_crt import col_crt_of, local_col_crt
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -448,9 +448,9 @@ class TestSyncCreateNewRouting:
 
         anki_conn = _make_dual_collection_conn()
         writer = OfflineWriter(anki_conn)
-        await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary"
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
         notes = anki_conn.execute("SELECT n.id, n.mid, n.flds, n.tags FROM notes n").fetchall()
         assert len(notes) == 1
@@ -487,9 +487,9 @@ class TestSyncCreateNewRouting:
 
         anki_conn = _make_dual_collection_conn()
         writer = OfflineWriter(anki_conn)
-        await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary"
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
         notes = anki_conn.execute("SELECT n.flds FROM notes n").fetchall()
         assert len(notes) == 1
@@ -531,9 +531,9 @@ class TestSyncCreateNewRouting:
 
         anki_conn = _make_dual_collection_conn()
         writer = OfflineWriter(anki_conn, media_dir=tmp_path)
-        await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary"
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
         notes = anki_conn.execute("SELECT n.flds FROM notes n").fetchall()
         assert len(notes) == 1
@@ -549,9 +549,9 @@ class TestSyncCreateNewRouting:
 
         anki_conn = _make_dual_collection_conn()
         writer = OfflineWriter(anki_conn)
-        await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary"
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
         notes = anki_conn.execute("SELECT n.id, n.mid, n.flds FROM notes n").fetchall()
         assert len(notes) == 1
@@ -572,9 +572,9 @@ class TestSyncCreateNewRouting:
 
         anki_conn = _make_dual_collection_conn()
         writer = OfflineWriter(anki_conn)
-        await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary", _media_fn=_full_media
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary", _media_fn=_full_media)
 
         # Media rows recorded (the frontend resolves image_url/audio_url from these).
         aud = db.get_audio_filename(coll_id)
@@ -609,9 +609,9 @@ class TestSyncCreateNewRouting:
 
         anki_conn = _make_dual_collection_conn()
         writer = OfflineWriter(anki_conn, media_dir=tmp_path)
-        await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary", _media_fn=_spy_media
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary", _media_fn=_spy_media)
 
         assert called is False, "media_fn was called despite existing TT media"
         # No duplicate media rows — still exactly the add-time filenames.
@@ -632,9 +632,9 @@ class TestSyncCreateNewRouting:
 
         anki_conn = _make_dual_collection_conn()
         writer = OfflineWriter(anki_conn)
-        await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary"
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
         notes = anki_conn.execute("SELECT n.id, n.mid, n.guid, n.tags FROM notes n ORDER BY n.id").fetchall()
         assert len(notes) == 2
@@ -663,9 +663,9 @@ class TestSyncCreateNewRouting:
 
         anki_conn = _make_dual_collection_conn()
         writer = OfflineWriter(anki_conn)
-        await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary"
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
         notes = anki_conn.execute("SELECT id, mid, flds FROM notes").fetchall()
         assert len(notes) == 1
@@ -691,16 +691,16 @@ class TestSyncCreateNewRouting:
 
         anki_conn = _make_dual_collection_conn()
         writer = OfflineWriter(anki_conn)
-        await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary"
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
         # Clear anki_note_id to simulate "the same word is being re-added".
         with db._get_conn() as conn:
             conn.execute("UPDATE collocations SET anki_note_id = NULL WHERE guid = ?", (guid,))
             db._commit(conn)
 
         report = await AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
         ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
         # Second pass: linked (1), not created (0). No duplicate note in Anki.
         assert report.created == 0
@@ -717,9 +717,9 @@ class TestSyncCreateNewRouting:
         writer = OfflineWriter(anki_conn)
 
         # First sync creates the cloze note
-        await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary"
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
         # Clear anki_note_id so the item appears unsynced again
         with db._get_conn() as conn:
@@ -728,7 +728,7 @@ class TestSyncCreateNewRouting:
 
         # Second sync hits DuplicateNoteError → linked (+1), not created
         report = await AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
         ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
         assert report.created == 0
         assert report.linked == 1
@@ -768,9 +768,9 @@ class TestSyncCreateNewRouting:
 
         anki_conn = _make_dual_collection_conn()
         writer = OfflineWriter(anki_conn)
-        await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary"
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
         notes = anki_conn.execute("SELECT n.id, n.mid, n.flds, n.tags, n.guid FROM notes n").fetchall()
         assert len(notes) == 1
@@ -792,7 +792,7 @@ class TestSyncCreateNewRouting:
             db._commit(conn)
 
         report = await AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
         ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
         assert report.created == 0
         assert report.linked == 1
@@ -813,7 +813,7 @@ class TestSyncCreateNewRouting:
         anki_conn = _make_dual_collection_conn()
         writer = OfflineWriter(anki_conn)
         report = await AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
         ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
         assert report.count == 0
@@ -832,7 +832,7 @@ class TestSyncCreateNewRouting:
         anki_conn = _make_dual_collection_conn()
         writer = OfflineWriter(anki_conn)
         report = await AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
         ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
         assert report.count == 1
@@ -1211,9 +1211,9 @@ class TestSyncCreateNew:
 
         anki_conn = _make_collection_conn()
         writer = OfflineWriter(anki_conn)
-        await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
-            deck_name="0. Slovene", model_name=SLOVENE_VOCAB.name
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
+        ).sync_create_new(deck_name="0. Slovene", model_name=SLOVENE_VOCAB.name)
         rows = anki_conn.execute(
             "SELECT n.guid, c.due FROM notes n JOIN cards c ON c.nid = n.id WHERE c.type = 0 ORDER BY c.due ASC"
         ).fetchall()
@@ -1248,9 +1248,9 @@ class TestSyncCreateNew:
             )
         anki_conn.commit()
 
-        await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
-            deck_name="0. Slovene", model_name=SLOVENE_VOCAB.name
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
+        ).sync_create_new(deck_name="0. Slovene", model_name=SLOVENE_VOCAB.name)
         unchanged = anki_conn.execute("SELECT due FROM cards WHERE id IN (9001, 9002, 9003) ORDER BY id").fetchall()
         assert [r["due"] for r in unchanged] == [1, 2, 3]
 
@@ -1369,7 +1369,7 @@ class TestSyncCreateNewImageCounters:
         anki_conn = _make_dual_collection_conn()
         writer = OfflineWriter(anki_conn)
         report = await AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
         ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary", _media_fn=None)
         assert report.image_ok == 0
         assert report.image_no_results == 0
@@ -1843,7 +1843,7 @@ class TestSyncCreateNewNorwegian:
         anki_conn = _make_norwegian_collection_conn()
         writer = OfflineWriter(anki_conn)
         report = await AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
         ).sync_create_new(deck_name=_NO_DECK, model_name="Norwegian Vocabulary")
         assert report.created == 1
 
@@ -1875,9 +1875,9 @@ class TestSyncCreateNewNorwegian:
         writer = OfflineWriter(anki_conn)
         # _tts_media returns image_bytes; store_media_file no-ops without a media_dir
         # but the <img> tag is still written into the note's Image field.
-        await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
-            deck_name=_NO_DECK, model_name="Norwegian Vocabulary", _media_fn=_tts_media
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
+        ).sync_create_new(deck_name=_NO_DECK, model_name="Norwegian Vocabulary", _media_fn=_tts_media)
 
         img_idx = NORWEGIAN_VOCAB.field_names.index("Image")
         flds = anki_conn.execute("SELECT flds FROM notes").fetchone()["flds"].split("\x1f")
@@ -1897,7 +1897,7 @@ class TestSyncCreateNewNorwegian:
         anki_conn = _make_norwegian_collection_conn()
         writer = OfflineWriter(anki_conn)
         report = await AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
         ).sync_create_new(deck_name=_NO_DECK, model_name="Norwegian Vocabulary")
         assert report.created == 1
 
@@ -1968,9 +1968,9 @@ class TestSyncCreateNewClozeAudioMint:
 
         anki_conn = _make_dual_collection_conn()
         writer = OfflineWriter(anki_conn, media_dir=tmp_path)
-        await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary"
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
         # The media row now exists in TT...
         filename = db.get_sentence_audio_filename(coll_id)
@@ -2008,9 +2008,9 @@ class TestSyncCreateNewClozeAudioMint:
         anki_conn = _make_dual_collection_conn()
         writer = OfflineWriter(anki_conn, media_dir=tmp_path)
         with caplog.at_level(logging.WARNING, logger="app.anki.sync"):
-            await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
-                deck_name="0. Slovene", model_name="Slovene Vocabulary"
-            )
+            await AnkiSync(
+                _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
+            ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
         # The note is created regardless — a vendor outage must not fail the mint closed.
         notes = anki_conn.execute("SELECT n.flds FROM notes n").fetchall()
@@ -2054,9 +2054,9 @@ class TestSyncCreateNewClozeAudioMint:
 
         anki_conn = _make_dual_collection_conn()
         writer = OfflineWriter(anki_conn, media_dir=tmp_path)
-        await AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary"
-        )
+        await AnkiSync(
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
         assert calls == [], "a cloze that already has audio must not hit the TTS boundary"
         notes = anki_conn.execute("SELECT n.flds FROM notes n").fetchall()
@@ -2473,7 +2473,11 @@ class TestSecondSenseMintsSuspended:
         owner = _add_sense(db, "ako", "my, mine; by me", "possessive")
         conn = _make_cebuano_collection_conn()
         sync = AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="ceb"
+            _anki_col_crt=col_crt_of(conn),
+            db=db,
+            _reader=FakeReader(),
+            _writer=OfflineWriter(conn),
+            language_code="ceb",
         )
 
         report = await sync.sync_create_new(deck_name=_CEB_DECK, model_name="Cebuano Vocabulary")
@@ -2536,7 +2540,11 @@ class TestSyncCreateNewCebuanoDictionary:
         _add_item(db, "maayo", "good")
         conn = _make_cebuano_collection_conn()
         report = await AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="ceb"
+            _anki_col_crt=col_crt_of(conn),
+            db=db,
+            _reader=FakeReader(),
+            _writer=OfflineWriter(conn),
+            language_code="ceb",
         ).sync_create_new(deck_name=_CEB_DECK, model_name="Cebuano Vocabulary")
         assert report.created == 1
 
@@ -2561,7 +2569,11 @@ class TestSyncCreateNewCebuanoDictionary:
         _add_sense(db, text, gloss, key)
         conn = _make_cebuano_collection_conn()
         await AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="ceb"
+            _anki_col_crt=col_crt_of(conn),
+            db=db,
+            _reader=FakeReader(),
+            _writer=OfflineWriter(conn),
+            language_code="ceb",
         ).sync_create_new(deck_name=_CEB_DECK, model_name="Cebuano Vocabulary")
         assert _ceb_note_fields(conn)["Also"] == line
 
@@ -2570,7 +2582,11 @@ class TestSyncCreateNewCebuanoDictionary:
         _add_item(db, "maayo", "good")
         conn = _make_cebuano_collection_conn()
         await AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="ceb"
+            _anki_col_crt=col_crt_of(conn),
+            db=db,
+            _reader=FakeReader(),
+            _writer=OfflineWriter(conn),
+            language_code="ceb",
         ).sync_create_new(deck_name=_CEB_DECK, model_name="Cebuano Vocabulary")
         assert _ceb_note_fields(conn)["Also"] == ""
 
@@ -2579,7 +2595,11 @@ class TestSyncCreateNewCebuanoDictionary:
         _add_item(db, "xyzzy", "nothing at all")
         conn = _make_cebuano_collection_conn()
         await AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="ceb"
+            _anki_col_crt=col_crt_of(conn),
+            db=db,
+            _reader=FakeReader(),
+            _writer=OfflineWriter(conn),
+            language_code="ceb",
         ).sync_create_new(deck_name=_CEB_DECK, model_name="Cebuano Vocabulary")
         fields = _ceb_note_fields(conn)
         assert fields["Cebuano"] == "xyzzy"
@@ -2592,7 +2612,11 @@ class TestSyncCreateNewCebuanoDictionary:
         _add_item(db, "maayo", "good")
         conn = _make_cebuano_collection_conn(dictionary=False)
         report = await AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="ceb"
+            _anki_col_crt=col_crt_of(conn),
+            db=db,
+            _reader=FakeReader(),
+            _writer=OfflineWriter(conn),
+            language_code="ceb",
         ).sync_create_new(deck_name=_CEB_DECK, model_name="Cebuano Vocabulary")
         assert report.created == 1
         assert list(_ceb_note_fields(conn))[-1] == "DisambigKey"

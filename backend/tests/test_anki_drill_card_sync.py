@@ -36,7 +36,7 @@ from app.srs.drill_card import drill_card
 from app.srs.lesson_card_mint import mint_lesson_cards
 from tests._helpers.anki_sync_create_new import FakeReader
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
-from tests._helpers.col_crt import col_crt_of, local_col_crt
+from tests._helpers.col_crt import col_crt_of
 from tests.test_anki_sentence_note_sync import _conn
 from tests.test_api_drill_card import _install
 from tests.test_drill_card import DRILLS
@@ -118,14 +118,14 @@ def _card(anki, db: SRSDatabase, cid: int) -> dict:
 
 async def _mint(db: SRSDatabase, anki, *, dry_run: bool = False):
     sync = AnkiSync(
-        _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG
+        _anki_col_crt=col_crt_of(anki), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG
     )
     return await sync.sync_create_new(deck_name=DECK, model_name="Slovene Vocabulary", dry_run=dry_run)
 
 
 def _rotate(db: SRSDatabase, anki, *, dry_run: bool = False) -> int:
     sync = AnkiSync(
-        _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG
+        _anki_col_crt=col_crt_of(anki), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG
     )
     return sync.rotate_drill_notes(dry_run=dry_run)
 
@@ -134,9 +134,11 @@ async def _sync(db: SRSDatabase, anki) -> int:
     """One sync, phases in ``run_full_sync``'s order: create, push, pull, rotate."""
     writer = OfflineWriter(anki)
     await AnkiSync(
-        _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer, language_code=LANG
+        _anki_col_crt=col_crt_of(anki), db=db, _reader=FakeReader(), _writer=writer, language_code=LANG
     ).sync_create_new(deck_name=DECK, model_name="Slovene Vocabulary")
-    AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer, language_code=LANG).sync_push()
+    AnkiSync(
+        _anki_col_crt=col_crt_of(anki), db=db, _reader=FakeReader(), _writer=writer, language_code=LANG
+    ).sync_push()
     records = OfflineReader(anki, DECK, language_code=LANG).get_note_records()
     del records  # the real reader: the pull ingests the card's Anki answers (5i1p.10)
     puller = AnkiSync(
@@ -318,7 +320,7 @@ class TestMint:
 
         with caplog.at_level(logging.INFO):
             report = AnkiSync(
-                _anki_col_crt=local_col_crt(),
+                _anki_col_crt=col_crt_of(anki),
                 db=db,
                 _reader=FakeReader(),
                 _writer=OfflineWriter(anki),
@@ -338,7 +340,7 @@ class TestMint:
         anki = _conn()
 
         report = AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG
+            _anki_col_crt=col_crt_of(anki), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG
         ).sync_push()
 
         assert report.no_anki_id == len(minted)
@@ -354,7 +356,7 @@ class TestMint:
         db.add_dirty_field_by_id(cid, "audio")
 
         report = AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG
+            _anki_col_crt=col_crt_of(anki), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG
         ).sync_push()
 
         assert report.notes_pushed == 1
@@ -649,7 +651,7 @@ class TestMedia:
         anki = _conn()
 
         await AnkiSync(
-            _anki_col_crt=local_col_crt(),
+            _anki_col_crt=col_crt_of(anki),
             db=db,
             _reader=FakeReader(),
             _writer=OfflineWriter(anki, media_dir=anki_media),
@@ -673,7 +675,7 @@ class TestMedia:
 
         with caplog.at_level(logging.INFO):
             await AnkiSync(
-                _anki_col_crt=local_col_crt(),
+                _anki_col_crt=col_crt_of(anki),
                 db=db,
                 _reader=FakeReader(),
                 _writer=OfflineWriter(anki, media_dir=anki_media),
@@ -702,7 +704,7 @@ class TestMedia:
         ).sync_pull()
 
         n = AnkiSync(
-            _anki_col_crt=local_col_crt(),
+            _anki_col_crt=col_crt_of(anki),
             db=db,
             _reader=FakeReader(),
             _writer=OfflineWriter(anki, media_dir=anki_media),

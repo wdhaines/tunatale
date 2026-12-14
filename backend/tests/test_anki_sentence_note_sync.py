@@ -33,7 +33,7 @@ from app.srs.sentence_card import Cue, Gloss, SentenceCard, blank_span
 from app.srs.sentence_note import sentence_note_fields, source_label
 from tests._helpers.anki_sync_create_new import FakeReader, _make_dual_collection_conn
 from tests._helpers.anki_sync_pull import FakeReader as RecordsReader
-from tests._helpers.col_crt import local_col_crt
+from tests._helpers.col_crt import col_crt_of, local_col_crt
 
 LANG = "ceb"
 DECK = "0. Slovene"
@@ -98,7 +98,9 @@ def _row_id(db: SRSDatabase, guid: str) -> int:
 
 async def _mint(db, anki_conn, media_dir=None):
     writer = OfflineWriter(anki_conn, media_dir=media_dir)
-    sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer, language_code=LANG)
+    sync = AnkiSync(
+        _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer, language_code=LANG
+    )
     await sync.sync_create_new(deck_name=DECK, model_name="Slovene Vocabulary")
     return writer
 
@@ -317,7 +319,7 @@ class TestCreate:
         _add(db, NAA)
         anki_conn = _conn()
         sync = AnkiSync(
-            _anki_col_crt=local_col_crt(),
+            _anki_col_crt=col_crt_of(anki_conn),
             db=db,
             _reader=FakeReader(),
             _writer=OfflineWriter(anki_conn),
@@ -424,7 +426,7 @@ class TestPull:
 def _push(db, anki_conn, *, dry_run=False):
     writer = OfflineWriter(anki_conn)
     return AnkiSync(
-        _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer, language_code=LANG
+        _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=writer, language_code=LANG
     ).sync_push(dry_run=dry_run)
 
 
@@ -467,7 +469,7 @@ class TestPush:
         db.add_dirty_field(naa, "audio")
 
         AnkiSync(
-            _anki_col_crt=local_col_crt(),
+            _anki_col_crt=col_crt_of(anki_conn),
             db=db,
             _reader=FakeReader(),
             _writer=OfflineWriter(anki_conn, media_dir=tmp_path),
@@ -726,7 +728,7 @@ class TestACardStaysWithItsBlank:
         anki_conn.commit()
 
         sync = AnkiSync(
-            _anki_col_crt=local_col_crt(),
+            _anki_col_crt=col_crt_of(anki_conn),
             db=db,
             _reader=_reader(anki_conn),
             _writer=OfflineWriter(anki_conn),

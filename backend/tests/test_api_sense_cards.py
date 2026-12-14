@@ -30,7 +30,7 @@ from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.sense_match import names_same_sense, sense_label
 from app.srs.transcript import choose_lemma_card
-from tests._helpers.col_crt import local_col_crt
+from tests._helpers.col_crt import col_crt_of
 from tests._helpers.lemmatizer import StubLemmatizer
 from tests._helpers.srs_item_shape import SRS_ITEM_KEYS
 
@@ -360,7 +360,7 @@ class TestASenseCardReachesAnki:
         from tests._helpers.anki_sync_create_new import FakeReader
 
         await AnkiSync(
-            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki_conn)
+            _anki_col_crt=col_crt_of(anki_conn), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki_conn)
         ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
     async def test_two_meanings_become_two_notes_told_apart_by_their_key(self, api_app_state):
