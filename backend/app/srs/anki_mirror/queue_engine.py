@@ -379,8 +379,11 @@ def _compute_live_main(db) -> list[tuple[int, SRSItem, str, Direction]]:
     return _spread_mix(nonlearning_due, nonlearning_new)
 
 
-def build_and_freeze_main_queue(db) -> None:
-    """Compute live_main and write it to session_main_queue cache.
+def build_and_freeze_main_queue(db) -> list[tuple[int, SRSItem, str, Direction]]:
+    """Compute live_main, write it to session_main_queue cache, and return it.
+
+    The deck-open path in :func:`assemble_review_queue` uses the returned list
+    rather than computing it a second time (tunatale-xnv9.3).
 
     Called by sync_pull post-ingest so the freeze moment is at sync completion,
     matching when Anki rebuilds its own queue. Without this, TT freezes on the
@@ -393,6 +396,7 @@ def build_and_freeze_main_queue(db) -> None:
     today = anki_today()
     live_main = _compute_live_main(db)
     set_session_main_queue(db, today, [(t[0], t[3].value) for t in live_main])
+    return live_main
 
 
 def assemble_review_queue(db, *, session_start: bool) -> list[tuple[int, SRSItem, str, Direction]]:
@@ -421,11 +425,11 @@ def assemble_review_queue(db, *, session_start: bool) -> list[tuple[int, SRSItem
         # every reopen, and the two apps' intersperser positions drift
         # irreversibly until next sync.
         clear_session_main_queue(db)
-        build_and_freeze_main_queue(db)
-
-    # Build live_main via the shared helper (also called by sync_pull eager
-    # rebuild). The unbury sweep runs inside _compute_live_main.
-    live_main = _compute_live_main(db)
+        live_main = build_and_freeze_main_queue(db)
+    else:
+        # Build live_main via the shared helper (also called by sync_pull eager
+        # rebuild). The unbury sweep runs inside _compute_live_main.
+        live_main = _compute_live_main(db)
 
     # Learning cards live alongside main — gather them separately so they can
     # surface as queue=1 (ready) at the head and queue=1-future (pending) at
