@@ -38,6 +38,7 @@ from app.srs.database import SRSDatabase
 from tests._helpers.anki_sync_pull import FakeReader, FakeWriter, _add_banka, _make_tt_db
 from tests._helpers.anki_sync_push import FakeReader as PushFakeReader
 from tests._helpers.anki_sync_push import FakeWriter as PushFakeWriter
+from tests._helpers.col_crt import local_col_crt
 from tests.conftest import make_card_record, make_note_record
 
 # Matches make_card_record's default anki_card_id so the seeded direction and the
@@ -91,7 +92,7 @@ def _seed(
 def _pull(db: SRSDatabase, guid: str, card) -> DirectionState:
     """Run a sync_pull for one banka card; return the resulting RECOGNITION state."""
     reader = FakeReader([make_note_record(anki_guid=guid, cards=[card])])
-    AnkiSync(db=db, _reader=reader, _writer=FakeWriter()).sync_pull()
+    AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=reader, _writer=FakeWriter()).sync_pull()
     item = db.get_collocation_by_guid(guid)
     assert item is not None
     return item.directions[Direction.RECOGNITION]
@@ -229,7 +230,7 @@ def test_sync_push_clears_every_dirty_linked_direction():
         guid = _add_banka(db)
         _seed(db, guid, state=state, dirty_fsrs=True, left=left, reps=2, last_rating=3)
 
-        AnkiSync(db=db, _reader=PushFakeReader(), _writer=PushFakeWriter()).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=PushFakeReader(), _writer=PushFakeWriter()).sync_push()
 
         after = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
         assert after.dirty_fsrs is False, f"sync_push left a {state.value} direction dirty"
@@ -252,7 +253,7 @@ def test_sync_push_leaves_unlinked_dirty_direction_dirty():
     )
     db.update_direction(guid, Direction.RECOGNITION, ds)
 
-    AnkiSync(db=db, _reader=PushFakeReader(), _writer=PushFakeWriter()).sync_push()
+    AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=PushFakeReader(), _writer=PushFakeWriter()).sync_push()
 
     after = db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION]
     assert after.dirty_fsrs is True  # push skipped it (anki_card_id is None)
@@ -270,6 +271,7 @@ def test_dirty_at_pull_guard_warns_when_push_skipped(caplog):
     card = make_card_record(anki_card_id=_CARD_ID, queue=2, reps=4, stability=7.25)
     with caplog.at_level(logging.WARNING, logger="app.anki.sync"):
         AnkiSync(
+            _anki_col_crt=local_col_crt(),
             db=db,
             _reader=FakeReader([make_note_record(anki_guid=guid, cards=[card])]),
             _writer=FakeWriter(),
@@ -286,13 +288,14 @@ def test_real_sync_sequence_leaves_no_dirty_at_pull(caplog):
     _seed(db, guid, dirty_fsrs=True, stability=5.0, reps=2, last_rating=3)
 
     # Push first, as run_full_sync does — this clears dirty_fsrs.
-    AnkiSync(db=db, _reader=PushFakeReader(), _writer=PushFakeWriter()).sync_push()
+    AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=PushFakeReader(), _writer=PushFakeWriter()).sync_push()
     assert db.get_collocation_by_guid(guid).directions[Direction.RECOGNITION].dirty_fsrs is False
 
     # Then pull — the direction is clean, so the guard stays silent.
     card = make_card_record(anki_card_id=_CARD_ID, queue=2, reps=4, stability=7.25)
     with caplog.at_level(logging.WARNING, logger="app.anki.sync"):
         AnkiSync(
+            _anki_col_crt=local_col_crt(),
             db=db,
             _reader=FakeReader([make_note_record(anki_guid=guid, cards=[card])]),
             _writer=FakeWriter(),

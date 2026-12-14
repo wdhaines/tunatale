@@ -18,6 +18,7 @@ from typing import Any
 from app.models.srs_item import Direction, DirectionState, Rating, SRSState
 from app.plugins.anki_sync.sync import AnkiSync, CardRecord, NoteRecord
 from app.srs.database import SRSDatabase
+from tests._helpers.col_crt import local_col_crt
 
 
 def _make_db_with_banka() -> tuple[SRSDatabase, str]:
@@ -153,7 +154,7 @@ class TestTunaTaleGradeOnlyPushesNormally:
         )
 
         writer = _FakeWriter()
-        sync = AnkiSync(db=db, _reader=_FakeReader([]), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=_FakeReader([]), _writer=writer)
         push_report = sync.sync_push()
 
         assert push_report.directions_pushed == 1
@@ -187,7 +188,7 @@ class TestTunaTaleGradeOnlyPushesNormally:
         )
 
         writer = _FakeWriter()
-        sync = AnkiSync(db=db, _reader=_FakeReader([]), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=_FakeReader([]), _writer=writer)
 
         import time as _time
 
@@ -239,7 +240,7 @@ class TestAnkiGradeOnlyPullsNormally:
             )
         ]
         writer = _FakeWriter()
-        sync = AnkiSync(db=db, _reader=_FakeReader(records), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=_FakeReader(records), _writer=writer)
         report = sync.sync_pull()
 
         assert report.directions_updated == 1
@@ -287,7 +288,7 @@ class TestTunaTaleNewerThanAnki:
             )
         ]
         writer = _FakeWriter()
-        sync = AnkiSync(db=db, _reader=_FakeReader(records), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=_FakeReader(records), _writer=writer)
         sync.sync_pull()
 
         # TunaTale grades at 10:00 (newer)
@@ -344,7 +345,7 @@ class TestReviewDurationPropagates:
         )
 
         writer = _FakeWriter()
-        sync = AnkiSync(db=db, _reader=_FakeReader([]), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=_FakeReader([]), _writer=writer)
         sync.sync_push()
 
         assert len(writer.write_revlog_calls) == 1
@@ -370,7 +371,7 @@ class TestRapidRegradesCollapse:
         db.update_direction(guid, Direction.RECOGNITION, updated2.directions[Direction.RECOGNITION])
 
         writer = _FakeWriter()
-        sync = AnkiSync(db=db, _reader=_FakeReader([]), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=_FakeReader([]), _writer=writer)
         sync.sync_push()
 
         assert len(writer.write_revlog_calls) == 1
@@ -405,7 +406,7 @@ class TestSecondPushDoesNotReFire:
         )
 
         writer = _FakeWriter()
-        sync = AnkiSync(db=db, _reader=_FakeReader([]), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=_FakeReader([]), _writer=writer)
 
         # First push: should write one revlog
         sync.sync_push()
@@ -519,7 +520,7 @@ class TestAnkiWinsByTimestampQueueMappings:
                 ],
             )
         ]
-        sync = AnkiSync(db=db, _reader=_FakeReader(records), _writer=_FakeWriter())
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=_FakeReader(records), _writer=_FakeWriter())
         report = sync.sync_pull(dry_run=False)
         assert report.directions_updated == 1
         item = db.get_collocation_by_guid(guid)
@@ -555,7 +556,7 @@ class TestAnkiWinsByTimestampQueueMappings:
                 ],
             )
         ]
-        sync = AnkiSync(db=db, _reader=_FakeReader(records), _writer=_FakeWriter())
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=_FakeReader(records), _writer=_FakeWriter())
         report = sync.sync_pull(dry_run=False)
         assert report.directions_updated == 1
         item = db.get_collocation_by_guid(guid)
@@ -591,7 +592,7 @@ class TestAnkiWinsByTimestampQueueMappings:
                 ],
             )
         ]
-        sync = AnkiSync(db=db, _reader=_FakeReader(records), _writer=_FakeWriter())
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=_FakeReader(records), _writer=_FakeWriter())
         report = sync.sync_pull(dry_run=False)
         assert report.directions_updated == 1
         item = db.get_collocation_by_guid(guid)
@@ -628,7 +629,7 @@ class TestAnkiWinsByTimestampQueueMappings:
                 ],
             )
         ]
-        sync = AnkiSync(db=db, _reader=_FakeReader(records), _writer=_FakeWriter())
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=_FakeReader(records), _writer=_FakeWriter())
         report = sync.sync_pull(dry_run=False)
         assert report.directions_updated == 1
         item = db.get_collocation_by_guid(guid)
@@ -664,7 +665,7 @@ class TestAnkiWinsByTimestampQueueMappings:
                 ],
             )
         ]
-        sync = AnkiSync(db=db, _reader=_FakeReader(records), _writer=_FakeWriter())
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=_FakeReader(records), _writer=_FakeWriter())
         report = sync.sync_pull(dry_run=False)
         assert report.directions_updated == 1
         item = db.get_collocation_by_guid(guid)
@@ -698,7 +699,7 @@ class TestSecondPushLoopEdgeCases:
             ),
         )
         writer = _FakeWriter()
-        sync = AnkiSync(db=db, _reader=_FakeReader([]), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=_FakeReader([]), _writer=writer)
         sync.sync_push()
         # Should skip because anki_card_id is None
         assert len(writer.write_revlog_calls) == 0
@@ -726,7 +727,7 @@ class TestSecondPushLoopEdgeCases:
             ),
         )
         writer = _FakeWriter()
-        sync = AnkiSync(db=db, _reader=_FakeReader([]), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=_FakeReader([]), _writer=writer)
         sync.sync_push()
         # Should skip because reps=0
         assert len(writer.write_revlog_calls) == 0
@@ -762,7 +763,7 @@ class TestSecondPushLoopDryRun:
             ),
         )
         writer = _FakeWriter()
-        sync = AnkiSync(db=db, _reader=_FakeReader([]), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=_FakeReader([]), _writer=writer)
         report = sync.sync_push(dry_run=True)
         # Should NOT write revlog
         assert len(writer.write_revlog_calls) == 0

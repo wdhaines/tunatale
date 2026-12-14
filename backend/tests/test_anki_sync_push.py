@@ -22,6 +22,7 @@ from app.plugins.anki_sync.sync_common import DuplicateNoteError
 from app.srs.anki_mirror.rollover import anki_today
 from app.srs.database import SRSDatabase
 from tests._helpers.anki_sync_push import FakeReader, FakeWriter  # noqa: F401
+from tests._helpers.col_crt import col_crt_of, local_col_crt
 from tests.conftest import anki_day_anchor, make_card_record, make_note_record
 
 # ── Shared helpers ─────────────────────────────────────────────────────────────
@@ -132,7 +133,7 @@ def _make_anki_revlog_db() -> sqlite3.Connection:
 
 
 def _make_anki_full_db(col_crt: int | None = None) -> sqlite3.Connection:
-    """Minimal collection.anki2 shape: col, notes, cards, revlog — enough for writer tests."""
+    """Minimal collection.anki2 shape: col, notes, cards, revlog, decks — enough for writer tests."""
     from datetime import UTC, datetime, timedelta
 
     conn = sqlite3.connect(":memory:")
@@ -158,6 +159,7 @@ def _make_anki_full_db(col_crt: int | None = None) -> sqlite3.Connection:
             id INTEGER PRIMARY KEY, cid INTEGER, usn INTEGER, ease INTEGER, ivl INTEGER,
             lastIvl INTEGER, factor INTEGER, time INTEGER, type INTEGER
         );
+        CREATE TABLE decks (id INTEGER, name TEXT, mtime_secs INTEGER, usn INTEGER, common BLOB);
         """
     )
     if col_crt is None:
@@ -780,7 +782,7 @@ class TestSyncPushForget:
 
         writer = FakeWriter()
         writer.current_states[prod_cid] = {"queue": 2, "type": 2, "left": 0}  # Anki has it graduated
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert ("forget_card", prod_cid) in writer.calls
         assert "set_due_date" not in writer.action_names()  # must NOT promote to review
@@ -793,7 +795,7 @@ class TestSyncPushForget:
 
         writer = FakeWriter()
         writer.current_states[prod_cid] = {"queue": 0, "type": 0, "left": 0}  # already new
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert "forget_card" not in writer.action_names()
         assert db.get_collocation("banka").directions[Direction.PRODUCTION].dirty_fsrs is False
@@ -804,7 +806,7 @@ class TestSyncPushForget:
         self._reset_dirty(db, guid, Direction.PRODUCTION, prod_cid)
 
         writer = FakeWriter()  # no current_states entry → get_current_card_state returns None
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert "forget_card" not in writer.action_names()
         assert db.get_collocation("banka").directions[Direction.PRODUCTION].dirty_fsrs is False
@@ -816,7 +818,7 @@ class TestSyncPushForget:
 
         writer = FakeWriter()
         writer.current_states[prod_cid] = {"queue": 2, "type": 2, "left": 0}
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push(dry_run=True)
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push(dry_run=True)
 
         assert "forget_card" not in writer.action_names()
         assert db.get_collocation("banka").directions[Direction.PRODUCTION].dirty_fsrs is True
@@ -829,7 +831,7 @@ class TestSyncPush:
         db.set_dirty_fields(guid, "translation")
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert "update_note_fields" in writer.action_names()
         call = next(c for c in writer.calls if c[0] == "update_note_fields")
@@ -843,7 +845,7 @@ class TestSyncPush:
         guid, *_ = _add_banka_with_anki_ids(db)
         db.set_dirty_fields(guid, "translation")
 
-        AnkiSync(db=db, _reader=FakeReader(), _writer=FakeWriter()).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=FakeWriter()).sync_push()
 
         assert db.get_dirty_fields(guid) == ""
 
@@ -866,7 +868,7 @@ class TestSyncPush:
         db.set_dirty_fields(guid, "source_sentence")
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         call = next(c for c in writer.calls if c[0] == "update_note_fields")
         assert call[1] == 8801
@@ -890,7 +892,7 @@ class TestSyncPush:
         anki_conn.execute("UPDATE col SET usn = 7")
         anki_conn.commit()
         writer = OfflineWriter(anki_conn)
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         row = anki_conn.execute("SELECT flds, usn, mod FROM notes WHERE id = ?", (note_id,)).fetchone()
         parts = row["flds"].split("\x1f")
@@ -943,7 +945,7 @@ class TestSyncPush:
         )
 
         writer = OfflineWriter(anki_conn)
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         parts = anki_conn.execute("SELECT flds FROM notes WHERE id = ?", (note_id,)).fetchone()["flds"].split("\x1f")
         assert parts == ["{{c1::Odprto}} je vsak dan", "<i>every</i>"]  # Text / Back Extra untouched
@@ -957,7 +959,7 @@ class TestSyncPush:
         db.set_dirty_fields(guid, "text,translation")
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         calls = [c for c in writer.calls if c[0] == "update_note_fields"]
         assert len(calls) == 1
@@ -994,7 +996,7 @@ class TestSyncPush:
         db.set_dirty_fields(guid, "source_sentence")
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         call = next(c for c in writer.calls if c[0] == "update_cloze_text")
         assert call[1] == 8802
@@ -1023,7 +1025,7 @@ class TestSyncPush:
         db.set_dirty_fields(guid, "sentence_translation")
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert "update_note_fields" in writer.action_names()
         call = next(c for c in writer.calls if c[0] == "update_note_fields")
@@ -1056,7 +1058,7 @@ class TestSyncPush:
         db.set_dirty_fields(guid, "translation")
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert "update_note_fields" in writer.action_names()
         call = next(c for c in writer.calls if c[0] == "update_note_fields")
@@ -1084,7 +1086,7 @@ class TestSyncPush:
         # Mark a field NOT in the cloze back-extra set
         db.set_dirty_fields(guid, "direction")
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
         assert "update_note_fields" not in writer.action_names()
         # Dirty fields preserved since nothing was pushed
         assert db.get_dirty_fields(guid) == "direction"
@@ -1120,7 +1122,7 @@ class TestSyncPush:
         db.set_dirty_fields(guid, "audio")
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert "update_note_fields" in writer.action_names()
         call = next(c for c in writer.calls if c[0] == "update_note_fields")
@@ -1157,7 +1159,7 @@ class TestSyncPush:
         db.set_dirty_fields(guid, "audio")
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert "update_note_fields" in writer.action_names()
         call = next(c for c in writer.calls if c[0] == "update_note_fields")
@@ -1196,7 +1198,7 @@ class TestSyncPush:
         db.set_dirty_fields(guid, "audio,translation")
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         call = next(c for c in writer.calls if c[0] == "update_note_fields")
         be = call[2]["Back Extra"]
@@ -1234,7 +1236,7 @@ class TestSyncPush:
         db.set_dirty_fields(guid, "audio")
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push(dry_run=True)
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push(dry_run=True)
 
         assert "update_note_fields" not in writer.action_names()
         assert "store_media_file" not in writer.action_names()
@@ -1249,7 +1251,7 @@ class TestSyncPush:
         _mark_direction_dirty(db, guid, due_date=due)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert "set_due_date" in writer.action_names()
         call = next(c for c in writer.calls if c[0] == "set_due_date")
@@ -1262,7 +1264,7 @@ class TestSyncPush:
         _mark_direction_dirty(db, guid, state=SRSState.SUSPENDED, reps=0)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert "suspend" in writer.action_names()
         call = next(c for c in writer.calls if c[0] == "suspend")
@@ -1274,7 +1276,7 @@ class TestSyncPush:
         _mark_direction_dirty(db, guid, state=SRSState.REVIEW, reps=3)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert "unsuspend" in writer.action_names()
         call = next(c for c in writer.calls if c[0] == "unsuspend")
@@ -1288,7 +1290,7 @@ class TestSyncPush:
         _mark_direction_dirty(db, guid, Direction.RECOGNITION, state=SRSState.SUSPENDED, reps=0, anki_card_id=rec_cid)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         suspended_ids = [id_ for c in writer.calls if c[0] == "suspend" for id_ in c[1]]
         unsuspended_ids = [id_ for c in writer.calls if c[0] == "unsuspend" for id_ in c[1]]
@@ -1303,7 +1305,7 @@ class TestSyncPush:
         _mark_direction_dirty(db, guid)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert "set_specific_value_of_card" not in writer.action_names()
 
@@ -1316,7 +1318,7 @@ class TestSyncPush:
         anki_conn = _make_anki_full_db()
         _seed_note_and_cards(anki_conn, rec_cid=rec_cid)
         writer = OfflineWriter(anki_conn)
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         rows = anki_conn.execute("SELECT * FROM revlog").fetchall()
         assert len(rows) == 1
@@ -1332,7 +1334,7 @@ class TestSyncPush:
         anki_conn = _make_anki_full_db()
         _seed_note_and_cards(anki_conn, rec_cid=rec_cid)
         writer = OfflineWriter(anki_conn)
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         row = anki_conn.execute("SELECT * FROM revlog").fetchone()
         assert row is not None
@@ -1346,7 +1348,7 @@ class TestSyncPush:
         _mark_direction_dirty(db, guid, reps=0, state=SRSState.SUSPENDED)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert "write_revlog" not in writer.action_names()
 
@@ -1362,7 +1364,7 @@ class TestSyncPush:
         assert card_before["reps"] == 0
 
         writer = OfflineWriter(anki_conn)
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         card_after = anki_conn.execute("SELECT reps, lapses FROM cards WHERE id=?", (rec_cid,)).fetchone()
         # reps jumps to ds.reps=3 via MAX(reps+1, ds_reps) — heals pre-existing drift
@@ -1405,7 +1407,7 @@ class TestSyncPush:
         )
         anki_conn.commit()
         writer = OfflineWriter(anki_conn)
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         card = anki_conn.execute("SELECT reps, lapses FROM cards WHERE id=?", (rec_cid,)).fetchone()
         # reps jumps to ds.reps=4 and lapses to ds.lapses=1 via MAX(...) — heals pre-existing drift
@@ -1426,7 +1428,7 @@ class TestSyncPush:
         anki_conn.commit()
 
         writer = OfflineWriter(anki_conn)
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         card = anki_conn.execute("SELECT reps, lapses FROM cards WHERE id=?", (rec_cid,)).fetchone()
         assert card["reps"] == 5, f"reps should jump from 2 to ds.reps=5 via MAX, got {card['reps']}"
@@ -1439,10 +1441,10 @@ class TestSyncPush:
         db.set_dirty_fields(guid, "translation")
         _mark_direction_dirty(db, guid)
 
-        AnkiSync(db=db, _reader=FakeReader(), _writer=FakeWriter()).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=FakeWriter()).sync_push()
 
         writer2 = FakeWriter()
-        report2 = AnkiSync(db=db, _reader=FakeReader(), _writer=writer2).sync_push()
+        report2 = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer2).sync_push()
         assert report2.notes_pushed == 0
         assert report2.directions_pushed == 0
         assert writer2.calls == []
@@ -1457,7 +1459,7 @@ class TestSyncPush:
         # No set_anki_ids call → anki_note_id remains None
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert "update_note_fields" not in writer.action_names()
 
@@ -1482,7 +1484,7 @@ class TestSyncPush:
         db.update_direction(guid, Direction.RECOGNITION, ds)
 
         writer = FakeWriter()
-        report = AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        report = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert report.directions_pushed == 0
         assert writer.calls == []
@@ -1494,7 +1496,7 @@ class TestSyncPush:
         db.set_dirty_fields(guid, "direction")
 
         writer = FakeWriter()
-        report = AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        report = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert report.notes_pushed == 0
         assert "update_note_fields" not in writer.action_names()
@@ -1507,7 +1509,9 @@ class TestSyncPush:
         _mark_direction_dirty(db, guid)
 
         writer = FakeWriter()
-        report = AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push(dry_run=True)
+        report = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push(
+            dry_run=True
+        )
 
         assert report.notes_pushed == 1
         assert report.directions_pushed == 1
@@ -1552,7 +1556,7 @@ class TestSyncPushGuardsAgainstAnkiAhead:
         writer = FakeWriter()
         # Anki has the card in REVIEW (graduated) while TT was offline.
         writer.current_states[rec_cid] = {"queue": 2, "type": 2, "left": 0}
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert not any(c[0] == "set_learning_state" for c in writer.calls)
         # The local grade is discarded; no revlog so we don't double-count.
@@ -1577,7 +1581,7 @@ class TestSyncPushGuardsAgainstAnkiAhead:
 
         writer = FakeWriter()
         writer.current_states[rec_cid] = {"queue": 1, "type": 1, "left": 1001}  # Anki: tr=1
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert not any(c[0] == "set_learning_state" for c in writer.calls)
 
@@ -1602,7 +1606,7 @@ class TestSyncPushGuardsAgainstAnkiAhead:
 
         writer = FakeWriter()
         writer.current_states[rec_cid] = {"queue": 1, "type": 1, "left": 1001}
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert any(c[0] == "set_learning_state" for c in writer.calls)
 
@@ -1627,7 +1631,7 @@ class TestSyncPushGuardsAgainstAnkiAhead:
 
         writer = FakeWriter()
         writer.current_states[rec_cid] = {"queue": 1, "type": 1, "left": 1002}  # Anki behind
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert any(c[0] == "set_learning_state" for c in writer.calls)
 
@@ -1720,7 +1724,7 @@ class TestSyncPushGuardsAgainstAnkiAhead:
             "left": 0,
             "mod": int(tt_grade.timestamp()) - 3600,
         }
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert any(c[0] == "set_learning_state" for c in writer.calls)
         assert any(c[0] == "write_revlog" for c in writer.calls)
@@ -1754,7 +1758,7 @@ class TestSyncPushGuardsAgainstAnkiAhead:
             "mod": int(_dt.now(UTC).timestamp()),  # Anki changed after TT's grade
         }
         writer.anki_answers[rec_cid] = [int(_dt.now(UTC).timestamp() * 1000)]  # by answering it (Layer 100)
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert not any(c[0] == "set_learning_state" for c in writer.calls)
         assert not any(c[0] == "write_revlog" for c in writer.calls)
@@ -1784,7 +1788,7 @@ class TestSyncPushGuardsAgainstAnkiAhead:
         writer = FakeWriter()
         writer.current_states[rec_cid] = {"queue": 2, "type": 2, "left": 0, "mod": int(_dt.now(UTC).timestamp())}
         writer.anki_answers[rec_cid] = [int((tt_grade - timedelta(days=3)).timestamp() * 1000)]  # older answers only
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert any(c[0] == "set_learning_state" for c in writer.calls)
         assert any(c[0] == "write_revlog" for c in writer.calls)
@@ -1818,7 +1822,7 @@ class TestSyncPushGuardsAgainstAnkiAhead:
 
         writer = _NoRevlogWriter()
         writer.current_states[rec_cid] = {"queue": 2, "type": 2, "left": 0, "mod": int(_dt.now(UTC).timestamp())}
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert not any(c[0] == "set_learning_state" for c in writer.calls)
 
@@ -1847,7 +1851,7 @@ class TestSyncPushGuardsAgainstAnkiAhead:
         writer = FakeWriter()
         writer.current_states[rec_cid] = {"queue": 2, "type": 2, "left": 0}  # no mod
         writer.anki_answers[rec_cid] = [int(tt_grade.timestamp() * 1000) + 5000]  # Anki answered after TT
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert not any(c[0] == "set_learning_state" for c in writer.calls)
 
@@ -1897,7 +1901,7 @@ class TestSyncPushEase:
         db.update_direction(guid, Direction.RECOGNITION, ds)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         revlog_calls = [c for c in writer.calls if c[0] == "write_revlog"]
         assert len(revlog_calls) == 1
@@ -1930,7 +1934,7 @@ class TestSyncPushEase:
         db.update_direction(guid, Direction.RECOGNITION, rec_dir)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         revlog_calls = [c for c in writer.calls if c[0] == "write_revlog"]
         assert len(revlog_calls) == 1
@@ -1956,7 +1960,7 @@ class TestSyncPushEase:
         db.update_direction(guid, Direction.RECOGNITION, ds)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         revlog_calls = [c for c in writer.calls if c[0] == "write_revlog"]
         assert len(revlog_calls) == 1
@@ -2006,7 +2010,7 @@ class TestSyncPushRevlogTransitions:
         db.update_direction(guid, Direction.RECOGNITION, ds)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         revlog_calls = [c for c in writer.calls if c[0] == "write_revlog"]
         assert len(revlog_calls) == 1
@@ -2037,7 +2041,7 @@ class TestSyncPushRevlogTransitions:
         db.update_direction(guid, Direction.RECOGNITION, ds)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         revlog_calls = [c for c in writer.calls if c[0] == "write_revlog"]
         assert len(revlog_calls) == 1
@@ -2075,7 +2079,7 @@ class TestSyncPushRevlogTransitions:
         db.update_direction(guid, Direction.RECOGNITION, ds)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         revlog_calls = [c for c in writer.calls if c[0] == "write_revlog"]
         assert len(revlog_calls) == 1
@@ -2110,7 +2114,7 @@ class TestSyncPushRevlogTransitions:
         db.update_direction(guid, Direction.RECOGNITION, ds)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         revlog_calls = [c for c in writer.calls if c[0] == "write_revlog"]
         assert len(revlog_calls) == 1
@@ -2142,7 +2146,7 @@ class TestSyncPushRevlogTransitions:
         db.update_direction(guid, Direction.RECOGNITION, ds)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         revlog_calls = [c for c in writer.calls if c[0] == "write_revlog"]
         assert len(revlog_calls) == 1
@@ -2176,7 +2180,7 @@ class TestSyncPushRevlogTransitions:
         db.update_direction(guid, Direction.RECOGNITION, ds)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         revlog_calls = [c for c in writer.calls if c[0] == "write_revlog"]
         assert len(revlog_calls) == 1
@@ -2193,7 +2197,7 @@ class TestSyncPushRevlogTransitions:
         # _mark_direction_dirty doesn't set prior_state → defaults to None
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         revlog_calls = [c for c in writer.calls if c[0] == "write_revlog"]
         assert len(revlog_calls) == 1
@@ -2236,7 +2240,7 @@ class TestSyncPushRevlogTransitions:
         db.update_direction(guid, Direction.RECOGNITION, new_rec)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         revlog_calls = [c for c in writer.calls if c[0] == "write_revlog"]
         assert len(revlog_calls) == 1
@@ -2399,7 +2403,7 @@ class TestOfflineOrdering:
                 return []
 
         writer = FakeWriter()
-        sync = AnkiSync(db=db, _reader=OrderedFakeReader(), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=OrderedFakeReader(), _writer=writer)
 
         # NEW correct order: push then pull
         sync.sync_push()
@@ -2437,7 +2441,7 @@ class TestRevlogFactor:
         )
         db.update_direction(guid, Direction.RECOGNITION, ds)
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
         return writer.calls
 
     def test_difficulty_min_gives_factor_100(self):
@@ -2497,6 +2501,7 @@ class TestPushLearningCardLeftAndDue:
         db_path = tmp_path / "collection.anki2"
         conn = sqlite3.connect(str(db_path))
         conn.execute("CREATE TABLE col (id INTEGER PRIMARY KEY, crt INTEGER, mod INTEGER, usn INTEGER, ls INTEGER)")
+        conn.execute("CREATE TABLE decks (id INTEGER, name TEXT, mtime_secs INTEGER, usn INTEGER, common BLOB)")
         conn.execute("INSERT INTO col VALUES (1, 1704067200, 0, 0, 0)")  # crt = 2024-01-01
         conn.execute(
             """CREATE TABLE cards (
@@ -2588,7 +2593,7 @@ class TestPushLearningCardLeftAndDue:
         conn = sqlite3.connect(str(db_path))
         writer = OfflineWriter(conn)
         reader = self._make_fake_reader(guid, rec_cid, queue=1, left=2)
-        sync = AnkiSync(db=db, _reader=reader, _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=reader, _writer=writer)
         sync.sync_push()
         conn.close()
 
@@ -2610,6 +2615,7 @@ class TestPushLearningCardLeftAndDue:
         db_path = tmp_path / "collection.anki2"
         conn = sqlite3.connect(str(db_path))
         conn.execute("CREATE TABLE col (id INTEGER PRIMARY KEY, crt INTEGER, mod INTEGER, usn INTEGER, ls INTEGER)")
+        conn.execute("CREATE TABLE decks (id INTEGER, name TEXT, mtime_secs INTEGER, usn INTEGER, common BLOB)")
         conn.execute("INSERT INTO col VALUES (1, 1704067200, 0, 0, 0)")
         conn.execute(
             """CREATE TABLE cards (
@@ -2670,7 +2676,7 @@ class TestPushLearningCardLeftAndDue:
         conn = sqlite3.connect(str(db_path))
         writer = OfflineWriter(conn)
         reader = self._make_fake_reader(guid, rec_cid, queue=1, left=1002)
-        sync = AnkiSync(db=db, _reader=reader, _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=reader, _writer=writer)
         sync.sync_push()
         conn.close()
 
@@ -2691,7 +2697,6 @@ class TestPushLearningCardLeftAndDue:
 def _make_anki_with_decks() -> sqlite3.Connection:
     """Full Anki DB shape incl. col, notes, cards, revlog AND a decks table."""
     conn = _make_anki_full_db()
-    conn.execute("CREATE TABLE decks (id INTEGER, name TEXT, mtime_secs INTEGER, usn INTEGER, common BLOB)")
     _REAL_BLOB = bytes.fromhex("18A12338ABA702")
     conn.execute("INSERT INTO decks VALUES (1, '0. Slovene', 0, 0, ?)", (_REAL_BLOB,))
     conn.commit()
@@ -3429,7 +3434,7 @@ class TestPushMemoryStateLayer70:
         ds = _mark_dirty_graded(db, guid, anki_card_id=rec_cid)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         calls = _memory_state_calls(writer)
         assert len(calls) == 1
@@ -3447,7 +3452,7 @@ class TestPushMemoryStateLayer70:
         _mark_dirty_graded(db, guid, state=SRSState.RELEARNING, stability=1.8681, left=1001, anki_card_id=rec_cid)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert "set_learning_state" in writer.action_names()
         calls = _memory_state_calls(writer)
@@ -3464,7 +3469,7 @@ class TestPushMemoryStateLayer70:
 
         writer = FakeWriter()
         writer.current_states[rec_cid] = {"queue": 2, "type": 2, "left": 0, "mod": 1}
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert _memory_state_calls(writer) == []
 
@@ -3474,7 +3479,7 @@ class TestPushMemoryStateLayer70:
         _mark_dirty_graded(db, guid, anki_card_id=rec_cid)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push(dry_run=True)
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push(dry_run=True)
 
         assert _memory_state_calls(writer) == []
 
@@ -3496,7 +3501,7 @@ class TestPushMemoryStateLayer70:
         db.update_direction(guid, Direction.RECOGNITION, ds)
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert _memory_state_calls(writer) == []
 
@@ -3508,7 +3513,7 @@ class TestPushMemoryStateLayer70:
         db.update_direction(guid, Direction.RECOGNITION, replace(ds, reps=0))
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert _memory_state_calls(writer) == []
 
@@ -3519,7 +3524,7 @@ class TestPushMemoryStateLayer70:
         _mark_dirty_graded(db, guid, anki_card_id=rec_cid)
 
         writer = FakeWriter()
-        sync = AnkiSync(db=db, _reader=FakeReader(), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer)
         sync._anki_col_ver = 99
         sync.sync_push()
 
@@ -3534,7 +3539,7 @@ class TestPushMemoryStateLayer70:
         db.update_direction(guid, Direction.RECOGNITION, replace(ds, last_review=None, last_review_time_ms=0))
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         calls = _memory_state_calls(writer)
         assert len(calls) == 1
@@ -3698,7 +3703,7 @@ class TestPerGradeRevlogPush:
         anki_conn.commit()
 
         writer = OfflineWriter(anki_conn)
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         rows = sorted(
             anki_conn.execute("SELECT id, cid, ease, ivl, lastIvl, type FROM revlog").fetchall(),
@@ -3758,7 +3763,7 @@ class TestPerGradeRevlogPush:
         anki_conn.commit()
 
         writer = OfflineWriter(anki_conn)
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         card = anki_conn.execute("SELECT reps, lapses FROM cards WHERE id=?", (rec_cid,)).fetchone()
         # 2 rows inserted → reps = 10 + 2 = 12; 1 lapse row → lapses = 3 + 1 = 4
@@ -3798,14 +3803,14 @@ class TestPerGradeRevlogPush:
         anki_conn.commit()
 
         writer = OfflineWriter(anki_conn)
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         count_after_first = anki_conn.execute("SELECT COUNT(*) FROM revlog").fetchone()[0]
         assert count_after_first == 2
 
         # Re-push: the direction was cleaned, so list_dirty yields nothing.
         # But even if it didn't, MAX(revlog.id) == relearn_ms blocks re-insertion.
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
         count_after_second = anki_conn.execute("SELECT COUNT(*) FROM revlog").fetchone()[0]
         assert count_after_second == 2, (
             f"Second push must not insert new revlog rows: {count_after_first} → {count_after_second}"
@@ -3961,7 +3966,7 @@ class TestPerGradeRevlogPush:
         db = _make_tt_db()
         guid, _, _, _ = _add_banka_with_anki_ids(db)
         writer = FakeWriter()
-        sync = AnkiSync(db=db, _reader=FakeReader(), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer)
 
         ds = DirectionState(
             direction=Direction.RECOGNITION,
@@ -3983,7 +3988,7 @@ class TestPerGradeRevlogPush:
         get_collocation_id_by_guid returns None (orphaned GUID)."""
         db = _make_tt_db()
         writer = FakeWriter()
-        sync = AnkiSync(db=db, _reader=FakeReader(), _writer=writer)
+        sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer)
 
         ds = DirectionState(
             direction=Direction.RECOGNITION,
@@ -4028,7 +4033,7 @@ class TestSyncPushImage:
         db.set_dirty_fields(guid, "image")
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         call = next(c for c in writer.calls if c[0] == "update_note_fields")
         assert call[1] == note_id
@@ -4045,7 +4050,7 @@ class TestSyncPushImage:
         db.set_dirty_fields(guid, "image")
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         call = next(c for c in writer.calls if c[0] == "update_note_fields")
         assert call[2]["Image"] == ""
@@ -4072,7 +4077,7 @@ class TestSyncPushImage:
         db.set_dirty_fields(guid, "image")
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push(dry_run=True)
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push(dry_run=True)
 
         assert "update_note_fields" not in writer.action_names()
         assert "store_media_file" not in writer.action_names()
@@ -4100,7 +4105,7 @@ class TestSyncPushImage:
         db.set_dirty_fields(guid, "image")
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         # Cloze notes have no Image field: nothing is pushed, but the stray flag
         # is dropped so it can't pin dirty_fields across every future sync.
@@ -4113,7 +4118,7 @@ class TestSyncPushImage:
         db.set_dirty_fields(guid, "image")
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push(dry_run=True)
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push(dry_run=True)
 
         assert db.get_dirty_fields(guid) == "image"
 
@@ -4221,7 +4226,7 @@ class TestSyncPushAudio:
         db.set_dirty_fields(guid, "audio")
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         call = next(c for c in writer.calls if c[0] == "update_note_fields")
         assert call[1] == note_id
@@ -4236,7 +4241,7 @@ class TestSyncPushAudio:
         db.set_dirty_fields(guid, "audio")
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         call = next(c for c in writer.calls if c[0] == "update_note_fields")
         assert call[2] == {"Audio": ""}
@@ -4253,7 +4258,7 @@ class TestSyncPushAudio:
         db.set_dirty_fields(guid, "audio")
 
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push(dry_run=True)
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push(dry_run=True)
 
         assert "update_note_fields" not in writer.action_names()
         assert "store_media_file" not in writer.action_names()
@@ -4272,7 +4277,7 @@ class TestSyncPushAudio:
 
         writer = _NoAudioField()
         with caplog.at_level("WARNING"):
-            AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+            AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert "update_note_fields" not in writer.action_names()
         assert db.get_dirty_fields(guid) == ""
@@ -4344,7 +4349,7 @@ class TestMissingNoteDoesNotConsumeTheEdit(TestSyncPushImage):
         writer = FakeWriter()
         writer.note_exists = False  # the note is absent from THIS collection
 
-        report = AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        report = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert db.get_dirty_fields(guid) == "translation", "the edit must survive for a later sync"
         assert report.notes_pushed == 0, "a write that changed nothing is not a push"
@@ -4356,7 +4361,7 @@ class TestMissingNoteDoesNotConsumeTheEdit(TestSyncPushImage):
         db.set_dirty_fields(guid, "translation")
 
         writer = FakeWriter()
-        report = AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        report = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert db.get_dirty_fields(guid) == ""
         assert report.notes_pushed == 1
@@ -4372,7 +4377,7 @@ class TestPushBranchCounters(TestSyncPushImage):
         guid = self._add_cloze(db)
         db.set_dirty_fields(guid, "image")  # stray on a cloze: no field, flag dropped
 
-        report = AnkiSync(db=db, _reader=FakeReader(), _writer=FakeWriter()).sync_push()
+        report = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=FakeWriter()).sync_push()
 
         assert report.rows_considered == 1
         assert report.no_fields == 1
@@ -4387,7 +4392,7 @@ class TestPushBranchCounters(TestSyncPushImage):
 
         writer = FakeWriter()
         writer.note_exists = False
-        report = AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        report = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert report.rows_considered == 1
         assert report.write_noop == 1
@@ -4565,7 +4570,7 @@ class TestClozeSentenceRewritePush:
         db = _make_tt_db()
         self._seed(db, sentence="Kari kommer. {{c1::Hun}} tar toget.")
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert "update_cloze_text" in writer.action_names()
         call = next(c for c in writer.calls if c[0] == "update_cloze_text")
@@ -4577,7 +4582,7 @@ class TestClozeSentenceRewritePush:
         db = _make_tt_db()
         self._seed(db)
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         for name, _note_id, payload in (c for c in writer.calls if c[0] == "update_note_fields"):
             assert "Text" not in payload, f"{name} must not carry the cloze Text field"
@@ -4587,7 +4592,7 @@ class TestClozeSentenceRewritePush:
         db = _make_tt_db()
         self._seed(db, dirty="source_sentence,sentence_translation")
         writer = FakeWriter()
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         names = writer.action_names()
         assert "update_cloze_text" in names
@@ -4604,7 +4609,7 @@ class TestClozeSentenceRewritePush:
         guid = self._seed(db)
         writer = FakeWriter()
         writer.cloze_text_raises = DuplicateNoteError(4242)
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert db.get_dirty_fields(guid) == "source_sentence"
 
@@ -4613,7 +4618,7 @@ class TestClozeSentenceRewritePush:
         guid = self._seed(db)
         writer = FakeWriter()
         writer.cloze_text_exists = False
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert db.get_dirty_fields(guid) == "source_sentence"
 
@@ -4664,6 +4669,7 @@ def test_a_translation_edit_on_the_norwegian_deck_lands_in_its_english_translati
     conn.row_factory = sqlite3.Row
     try:
         AnkiSync(
+            _anki_col_crt=col_crt_of(conn),
             db=db,
             _reader=OfflineReader(conn, deck, language_code="no"),
             _writer=OfflineWriter(conn),
@@ -4830,7 +4836,9 @@ class TestVocabTextPush:
         anki_conn = _make_anki_full_db()
         _seed_vocab_notetype(anki_conn)
         _seed_note_and_cards(anki_conn, note_id=note_id, guid=old_guid)
-        AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(anki_conn)).sync_push()
+        AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki_conn)
+        ).sync_push()
 
         row = anki_conn.execute("SELECT sfld, guid FROM notes WHERE id = ?", (note_id,)).fetchone()
         assert (row["sfld"], row["guid"]) == ("banke", new_guid)
@@ -4844,7 +4852,7 @@ class TestVocabTextPush:
         writer = FakeWriter()
         writer.note_fields_raises = DuplicateNoteError(4242)
 
-        report = AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        report = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert db.get_dirty_fields(guid) == "text"
         assert (report.write_noop, report.notes_pushed) == (1, 0)
@@ -4871,7 +4879,7 @@ def test_a_row_left_dirty_whose_card_cannot_be_read_keeps_its_stored_mod(caplog)
     db.list_dirty = listed_then_regraded
     writer = FakeWriter()  # current_states is empty: get_current_card_state answers None
     with caplog.at_level(logging.WARNING):
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
     del db.list_dirty
     [(_, _, ds)] = [r for r in db.list_dirty() if r[2].anki_card_id == rec_cid]
     assert "GRADED_DURING_PUSH" in caplog.text
@@ -4897,7 +4905,7 @@ def test_no_revlog_row_is_derived_for_a_collocation_deleted_during_the_push():
 
     db.get_collocation_id_by_guid = found_then_deleted
     writer = FakeWriter()
-    AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+    AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
     assert "write_revlog" not in writer.action_names()
 
 

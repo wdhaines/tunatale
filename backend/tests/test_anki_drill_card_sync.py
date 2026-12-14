@@ -36,6 +36,7 @@ from app.srs.drill_card import drill_card
 from app.srs.lesson_card_mint import mint_lesson_cards
 from tests._helpers.anki_sync_create_new import FakeReader
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
+from tests._helpers.col_crt import col_crt_of, local_col_crt
 from tests.test_anki_sentence_note_sync import _conn
 from tests.test_api_drill_card import _install
 from tests.test_drill_card import DRILLS
@@ -116,25 +117,35 @@ def _card(anki, db: SRSDatabase, cid: int) -> dict:
 
 
 async def _mint(db: SRSDatabase, anki, *, dry_run: bool = False):
-    sync = AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG)
+    sync = AnkiSync(
+        _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG
+    )
     return await sync.sync_create_new(deck_name=DECK, model_name="Slovene Vocabulary", dry_run=dry_run)
 
 
 def _rotate(db: SRSDatabase, anki, *, dry_run: bool = False) -> int:
-    sync = AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG)
+    sync = AnkiSync(
+        _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG
+    )
     return sync.rotate_drill_notes(dry_run=dry_run)
 
 
 async def _sync(db: SRSDatabase, anki) -> int:
     """One sync, phases in ``run_full_sync``'s order: create, push, pull, rotate."""
     writer = OfflineWriter(anki)
-    await AnkiSync(db=db, _reader=FakeReader(), _writer=writer, language_code=LANG).sync_create_new(
-        deck_name=DECK, model_name="Slovene Vocabulary"
-    )
-    AnkiSync(db=db, _reader=FakeReader(), _writer=writer, language_code=LANG).sync_push()
+    await AnkiSync(
+        _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer, language_code=LANG
+    ).sync_create_new(deck_name=DECK, model_name="Slovene Vocabulary")
+    AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer, language_code=LANG).sync_push()
     records = OfflineReader(anki, DECK, language_code=LANG).get_note_records()
     del records  # the real reader: the pull ingests the card's Anki answers (5i1p.10)
-    puller = AnkiSync(db=db, _reader=OfflineReader(anki, DECK, language_code=LANG), _writer=writer, language_code=LANG)
+    puller = AnkiSync(
+        _anki_col_crt=col_crt_of(anki),
+        db=db,
+        _reader=OfflineReader(anki, DECK, language_code=LANG),
+        _writer=writer,
+        language_code=LANG,
+    )
     puller.sync_pull()
     return puller.rotate_drill_notes()
 
@@ -306,7 +317,13 @@ class TestMint:
         before = _note(anki, db, cid)
 
         with caplog.at_level(logging.INFO):
-            report = AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG).sync_push()
+            report = AnkiSync(
+                _anki_col_crt=local_col_crt(),
+                db=db,
+                _reader=FakeReader(),
+                _writer=OfflineWriter(anki),
+                language_code=LANG,
+            ).sync_push()
 
         assert report.write_noop == 1
         assert db.get_dirty_fields(_row(db, cid).guid) == "audio"
@@ -320,7 +337,9 @@ class TestMint:
             db.add_dirty_field_by_id(cid, "audio")
         anki = _conn()
 
-        report = AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG).sync_push()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG
+        ).sync_push()
 
         assert report.no_anki_id == len(minted)
         assert anki.execute("SELECT COUNT(*) FROM notes").fetchone()[0] == 0
@@ -334,7 +353,9 @@ class TestMint:
         anki.execute("UPDATE notes SET flds = 'x' || flds WHERE id = ?", (nid,))
         db.add_dirty_field_by_id(cid, "audio")
 
-        report = AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG).sync_push()
+        report = AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code=LANG
+        ).sync_push()
 
         assert report.notes_pushed == 1
         assert _note(anki, db, cid)["flds"] == _expected(db, cid)
@@ -523,7 +544,9 @@ class TestRotation:
         await _sync(db, anki)
         _answer_in_anki(anki, _card(anki, db, cid)["id"], [GRADUATE_EASY, REVIEW_GOOD, REVIEW_GOOD])
         reader = OfflineReader(anki, DECK, language_code=LANG)
-        AnkiSync(db=db, _reader=reader, _writer=OfflineWriter(anki), language_code=LANG).sync_pull()
+        AnkiSync(
+            _anki_col_crt=col_crt_of(anki), db=db, _reader=reader, _writer=OfflineWriter(anki), language_code=LANG
+        ).sync_pull()
         before = _note(anki, db, cid)
 
         assert _rotate(db, anki, dry_run=True) == 1
@@ -626,7 +649,11 @@ class TestMedia:
         anki = _conn()
 
         await AnkiSync(
-            db=db, _reader=FakeReader(), _writer=OfflineWriter(anki, media_dir=anki_media), language_code=LANG
+            _anki_col_crt=local_col_crt(),
+            db=db,
+            _reader=FakeReader(),
+            _writer=OfflineWriter(anki, media_dir=anki_media),
+            language_code=LANG,
         ).sync_create_new(deck_name=DECK, model_name="Slovene Vocabulary")
 
         assert _note(anki, db, cid)["flds"] == _expected(db, cid, media={k: f"{k}.mp3" for k in kinds})
@@ -646,7 +673,11 @@ class TestMedia:
 
         with caplog.at_level(logging.INFO):
             await AnkiSync(
-                db=db, _reader=FakeReader(), _writer=OfflineWriter(anki, media_dir=anki_media), language_code=LANG
+                _anki_col_crt=local_col_crt(),
+                db=db,
+                _reader=FakeReader(),
+                _writer=OfflineWriter(anki, media_dir=anki_media),
+                language_code=LANG,
             ).sync_create_new(deck_name=DECK, model_name="Slovene Vocabulary")
 
         media = {"drill_model": "drill_model.mp3", "drill_answer_0": "drill_answer_0.mp3"}
@@ -666,10 +697,16 @@ class TestMedia:
         await _sync(db, anki)
         _answer_in_anki(anki, _card(anki, db, cid)["id"], [GRADUATE_EASY])
         reader = OfflineReader(anki, DECK, language_code=LANG)
-        AnkiSync(db=db, _reader=reader, _writer=OfflineWriter(anki), language_code=LANG).sync_pull()
+        AnkiSync(
+            _anki_col_crt=col_crt_of(anki), db=db, _reader=reader, _writer=OfflineWriter(anki), language_code=LANG
+        ).sync_pull()
 
         n = AnkiSync(
-            db=db, _reader=FakeReader(), _writer=OfflineWriter(anki, media_dir=anki_media), language_code=LANG
+            _anki_col_crt=local_col_crt(),
+            db=db,
+            _reader=FakeReader(),
+            _writer=OfflineWriter(anki, media_dir=anki_media),
+            language_code=LANG,
         ).rotate_drill_notes()
 
         assert n == 1
@@ -773,6 +810,7 @@ class TestFullSyncKeepsDrillAudio:
         from app.plugins.anki_sync.sync import run_full_sync
 
         sync = AnkiSync(
+            _anki_col_crt=col_crt_of(anki),
             db=db,
             _reader=OfflineReader(anki, DECK, language_code=LANG),
             _writer=OfflineWriter(anki, media_dir=anki_media),

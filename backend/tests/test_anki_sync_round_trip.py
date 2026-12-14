@@ -15,6 +15,7 @@ from app.models.syntactic_unit import SyntacticUnit
 from app.plugins.anki_sync.sync import AnkiSync, CardRecord, NoteRecord, OfflineWriter
 from app.srs.anki_mirror.rollover import anki_today
 from app.srs.database import SRSDatabase
+from tests._helpers.col_crt import col_crt_of, local_col_crt
 
 
 def _make_db_with_banka() -> tuple[SRSDatabase, str, int]:
@@ -172,7 +173,7 @@ def test_promote_to_learning_dirty_cleared_by_push():
         ]
     )
     writer = _FakeWriter()
-    AnkiSync(db=db, _reader=stale, _writer=writer).sync_push()
+    AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=stale, _writer=writer).sync_push()
     assert len(writer.set_due_date_calls) >= 1
 
     # After push, dirty_fsrs cleared
@@ -181,7 +182,7 @@ def test_promote_to_learning_dirty_cleared_by_push():
 
     # Idempotent: second push sends nothing
     writer2 = _FakeWriter()
-    AnkiSync(db=db, _reader=stale, _writer=writer2).sync_push()
+    AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=stale, _writer=writer2).sync_push()
     assert writer2.set_due_date_calls == []
 
 
@@ -235,7 +236,7 @@ def test_untrack_suspend_dirty_cleared_by_push():
         ]
     )
     writer = _FakeWriter()
-    AnkiSync(db=db, _reader=stale, _writer=writer).sync_push()
+    AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=stale, _writer=writer).sync_push()
     assert len(writer.suspend_calls) >= 1
 
     # After push, dirty_fsrs cleared
@@ -244,7 +245,7 @@ def test_untrack_suspend_dirty_cleared_by_push():
 
     # Idempotent: second push sends nothing
     writer2 = _FakeWriter()
-    AnkiSync(db=db, _reader=stale, _writer=writer2).sync_push()
+    AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=stale, _writer=writer2).sync_push()
     assert writer2.suspend_calls == []
 
 
@@ -295,7 +296,7 @@ def test_known_direction_pushes_far_future_due_date():
         ]
     )
     writer = _FakeWriter()
-    AnkiSync(db=db, _reader=stale, _writer=writer).sync_push()
+    AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=stale, _writer=writer).sync_push()
 
     # Must push the far-future interval as the due date for both directions
     assert len(writer.set_due_date_calls) == 2, (
@@ -325,7 +326,7 @@ def test_known_direction_pushes_far_future_due_date():
 
     # Idempotent: second push sends nothing
     writer2 = _FakeWriter()
-    AnkiSync(db=db, _reader=stale, _writer=writer2).sync_push()
+    AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=stale, _writer=writer2).sync_push()
     assert writer2.set_due_date_calls == []
 
 
@@ -360,7 +361,7 @@ def test_pull_syncs_note_field():
             ),
         ]
     )
-    sync = AnkiSync(db=db, _reader=reader, _writer=_FakeWriter())
+    sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=reader, _writer=_FakeWriter())
     sync.sync_pull()
     after = db.get_collocation_by_guid(guid)
     assert after.syntactic_unit.note == "pronunciation info"
@@ -423,7 +424,7 @@ def test_sync_pull_state_not_clobbered_by_media_refresh():
 
     reader = _FakeReader(records)
     writer = _FakeWriter()
-    sync = AnkiSync(db=db, _reader=reader, _writer=writer)
+    sync = AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=reader, _writer=writer)
     sync.sync_pull()
 
     after = db.get_collocation_by_guid(guid)
@@ -691,7 +692,7 @@ def test_set_specific_value_of_card_empty_keys_is_noop():
 # ── Layer 70: TT grade's FSRS memory state survives push+pull ──────────────────
 
 
-def test_tt_grade_memory_state_survives_push_pull_round_trip(fake_anki_db):
+def test_tt_grade_memory_state_survives_push_pull_round_trip(tmp_path):
     """The cid=428 loss (2026-06-10), end-to-end against a real collection file.
 
     A TT-native grade is pushed (scheduling + revlog + — Layer 70 — cards.data)
@@ -704,8 +705,11 @@ def test_tt_grade_memory_state_survives_push_pull_round_trip(fake_anki_db):
     import sqlite3 as _sqlite3
 
     from app.plugins.anki_sync.sync import OfflineReader
+    from tests.conftest import build_minimal_anki_db
 
-    conn = _sqlite3.connect(str(fake_anki_db))
+    # A modern collection (decks table with a real `common` blob): the push's
+    # studied-today recompute writes it, as it does on every production push.
+    conn = _sqlite3.connect(str(build_minimal_anki_db(tmp_path, decks_table_with_real_common=True)))
     conn.row_factory = _sqlite3.Row  # production uses safe_open, which sets this
     try:
         nid = conn.execute("SELECT id FROM notes WHERE flds LIKE 'banka%'").fetchone()[0]
@@ -751,7 +755,10 @@ def test_tt_grade_memory_state_survives_push_pull_round_trip(fake_anki_db):
         )
 
         sync = AnkiSync(
-            db=db, _reader=OfflineReader(conn, "0. Slovene", language_code="sl"), _writer=OfflineWriter(conn)
+            _anki_col_crt=col_crt_of(conn),
+            db=db,
+            _reader=OfflineReader(conn, "0. Slovene", language_code="sl"),
+            _writer=OfflineWriter(conn),
         )
         sync.sync_push()
         sync.sync_pull()
@@ -1285,6 +1292,7 @@ def test_a_recovered_card_gets_its_manual_rows_back_without_counting_them_as_rev
         db.update_direction(item.guid, Direction.RECOGNITION, ds)
 
         sync = AnkiSync(
+            _anki_col_crt=col_crt_of(conn),
             db=db,
             _reader=OfflineReader(conn, _NO_DECK, language_code="no"),
             _writer=OfflineWriter(conn),

@@ -433,7 +433,7 @@ class AnkiSync:
         _reader=None,
         _writer=None,
         _anki_col_ver: int | None = None,
-        _anki_col_crt: int | None = None,
+        _anki_col_crt: int,
         language_code: str | None = None,
     ) -> None:
         self._db = db
@@ -446,6 +446,12 @@ class AnkiSync:
         # for callers that sync a single configured language.
         self._language_code = language_code if language_code is not None else settings.target_language
         self._anki_col_ver = _anki_col_ver
+        # The collection's crt, which every col-day this engine names counts
+        # from. Required (tunatale-oksv): sync.py::main always reads it from the
+        # collection, and a None here used to send the push's interval math to a
+        # UTC-calendar-date fallback that no production sync reaches.
+        if _anki_col_crt is None:
+            raise ValueError("_anki_col_crt is required")
         self._anki_col_crt = _anki_col_crt
         if _reader is not None:
             self._reader = _reader
@@ -1353,11 +1359,8 @@ class AnkiSync:
         rollover branch no longer zeroes the reviews-done counter on AnkiWeb.
 
         No-op when the writer doesn't support the required methods (e.g., legacy
-        AnkiConnect path, FakeReader-only tests). Also no-op when col.crt is
-        unknown (can't compute today_day_index).
+        AnkiConnect path, FakeReader-only tests).
         """
-        if self._anki_col_crt is None:
-            return
         required = (
             "list_decks_with_revlog_today",
             "count_first_grades_today_for_deck",
@@ -1389,14 +1392,10 @@ class AnkiSync:
 
         Day-level (its latest answer was, ``day_level_answer_sql``): queue 3 and the
         col-day its representative ``due_at`` stands for. Otherwise queue 1 and the
-        epoch second. With no collection crt there is no col-day to name.
+        epoch second.
         """
         coll_id = self._db.get_collocation_id_by_guid(guid)
-        if (
-            self._anki_col_crt is not None
-            and coll_id is not None
-            and (coll_id, direction) in self._db.day_level_directions([coll_id])
-        ):
+        if coll_id is not None and (coll_id, direction) in self._db.day_level_directions([coll_id]):
             return 3, col_day_for_review_due_at(self._anki_col_crt, ds.due_at)
         return 1, int(ds.due_at.timestamp())
 

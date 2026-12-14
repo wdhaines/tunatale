@@ -20,6 +20,7 @@ from app.srs.database import SRSDatabase
 from app.srs.lesson_card_mint import mint_lesson_cards
 from app.srs.sentence_card import Cue, SentenceCard
 from tests._helpers.anki_sync_create_new import FakeReader
+from tests._helpers.col_crt import local_col_crt
 from tests.test_anki_sentence_note_sync import BA, NAA, WHOLE, _add, _conn, _row_id
 from tests.test_exercise_card import _story as _exercise_story
 
@@ -54,7 +55,9 @@ def _attach(db: SRSDatabase, cid: int, files: dict[str, str], *, on_disk: bool =
 
 def _sync_plan(db: SRSDatabase, group: str, lang: str) -> tuple[list[str], list[str], list[int]]:
     rows = db.list_sibling_rows(group)
-    sync = AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(_conn()), language_code=lang)
+    sync = AnkiSync(
+        _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(_conn()), language_code=lang
+    )
     plan = sync._plan_sentence_line(group, rows, None)
     assert plan is not None
     return plan

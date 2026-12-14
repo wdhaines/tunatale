@@ -17,6 +17,7 @@ from app.api.models import CreateCardResponse
 from app.common.guid import compute_guid
 from app.main import app
 from app.models.srs_item import Direction, SRSState
+from tests._helpers.col_crt import local_col_crt
 from tests._helpers.lemmatizer import StubLemmatizer
 from tests._helpers.srs_item_shape import SRS_ITEM_KEYS
 
@@ -664,9 +665,9 @@ class TestCreateBaseCard:
 
         anki_conn = _make_dual_collection_conn()
         writer = OfflineWriter(anki_conn)
-        await AnkiSync(db=api_app_state, _reader=FakeReader(), _writer=writer).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary"
-        )
+        await AnkiSync(
+            _anki_col_crt=local_col_crt(), db=api_app_state, _reader=FakeReader(), _writer=writer
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
         notes = anki_conn.execute("SELECT n.id, n.mid FROM notes n").fetchall()
         assert len(notes) == 1
@@ -689,9 +690,9 @@ class TestCreateBaseCard:
 
         anki_conn = _make_dual_collection_conn()
         writer = OfflineWriter(anki_conn)
-        await AnkiSync(db=api_app_state, _reader=FakeReader(), _writer=writer).sync_create_new(
-            deck_name="0. Slovene", model_name="Slovene Vocabulary"
-        )
+        await AnkiSync(
+            _anki_col_crt=local_col_crt(), db=api_app_state, _reader=FakeReader(), _writer=writer
+        ).sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
         notes = anki_conn.execute("SELECT n.id, n.mid, n.flds FROM notes n").fetchall()
         assert len(notes) == 1

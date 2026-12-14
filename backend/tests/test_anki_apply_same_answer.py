@@ -26,6 +26,7 @@ from app.plugins.anki_sync.apply_same_answer import (
 from app.plugins.anki_sync.sync import AnkiSync, OfflineWriter
 from app.srs.database import SRSDatabase
 from tests._helpers.anki_sync_create_new import FakeReader, _make_dual_collection_conn
+from tests._helpers.col_crt import local_col_crt
 
 _DECK, _DECK_ID, _MID = "0. Norwegian", 66662, 1000078
 
@@ -345,7 +346,9 @@ async def test_the_push_writes_queue_minus_one_the_line_and_the_new_front():
     db = SRSDatabase(":memory:")
     ids = _deck(db)
     conn = _collection()
-    sync = AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="no")
+    sync = AnkiSync(
+        _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="no"
+    )
     await sync.sync_create_new(deck_name=_DECK, model_name=NORWEGIAN_VOCAB.name)
     with db._get_conn() as tt:  # Anki holds sein's reviews before the apply, as live
         tt.execute("UPDATE collocation_directions SET dirty_fsrs = 1 WHERE collocation_id = ?", (ids["sein"],))
@@ -380,7 +383,9 @@ async def test_the_push_clears_the_anki_field_when_the_line_comes_off():
     db = SRSDatabase(":memory:")
     sen = _add(db, "sen", "late", key="adjective")
     conn = _collection()
-    sync = AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="no")
+    sync = AnkiSync(
+        _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code="no"
+    )
     db.add_also_line(sen, "also: sein")
     await sync.sync_create_new(deck_name=_DECK, model_name=NORWEGIAN_VOCAB.name)
     sync.sync_push()

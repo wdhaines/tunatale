@@ -35,6 +35,7 @@ from app.srs.lesson_card_mint import mint_lesson_cards
 from app.srs.sentence_note import PICTURE_MEDIA, drill_note_fields, drill_source_label, sentence_note_fields
 from tests._helpers.anki_sync_create_new import FakeReader
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
+from tests._helpers.col_crt import local_col_crt
 from tests.anki_oracle.harness_fixtures import run_oracle
 from tests.anki_oracle.synthetic_collection import SyntheticCollection
 from tests.test_anki_drill_card_sync import (
@@ -268,7 +269,11 @@ class TestSync:
         anki = _conn()
 
         await AnkiSync(
-            db=db, _reader=FakeReader(), _writer=OfflineWriter(anki, media_dir=anki_media), language_code=LANG
+            _anki_col_crt=local_col_crt(),
+            db=db,
+            _reader=FakeReader(),
+            _writer=OfflineWriter(anki, media_dir=anki_media),
+            language_code=LANG,
         ).sync_create_new(deck_name=DECK, model_name="Slovene Vocabulary")
 
         note = _note(anki, db, cid)
@@ -395,9 +400,9 @@ async def test_p1_anki_renders_each_kind_of_step_on_one_card(synthetic_collectio
     with _connect(synthetic_collection.path) as conn:
         assert add_sentence_notetype(conn) == "created"
         scm = conn.execute("SELECT scm FROM col").fetchone()[0]
-        await AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code=LANG).sync_create_new(
-            deck_name=deck, model_name="unused"
-        )
+        await AnkiSync(
+            _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(conn), language_code=LANG
+        ).sync_create_new(deck_name=deck, model_name="unused")
         assert conn.execute("SELECT scm FROM col").fetchone()[0] == scm
         nids = [r[0] for r in conn.execute("SELECT id FROM notes ORDER BY id")]
     assert len(nids) == 3

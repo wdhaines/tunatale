@@ -28,6 +28,7 @@ from app.srs.database import SRSDatabase
 from app.srs.sentence_card import Cue, Gloss, SentenceCard, blank_span, sentence_card
 from tests._helpers.anki_sync_create_new import FakeReader, _make_dual_collection_conn
 from tests._helpers.anki_sync_pull import FakeReader as RecordsReader
+from tests._helpers.col_crt import local_col_crt
 
 DECK = "0. Slovene"
 CARD = SentenceCard(
@@ -105,7 +106,7 @@ class TestPull:
         records = OfflineReader(anki_conn, DECK, language_code="sl").get_note_records()
         assert records, "precondition: the reader sees the minted note"
 
-        AnkiSync(db=db, _reader=RecordsReader(records), _writer=writer).sync_pull()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=RecordsReader(records), _writer=writer).sync_pull()
 
         unit = db.get_collocation_by_guid(guid).syntactic_unit
         assert unit.translation == CARD.english
@@ -129,7 +130,7 @@ class TestPush:
         (sync_mod._MEDIA_DIR / "opener_door.svg").write_bytes(b"<svg/>")
         db.update_sentence_card(guid, pictured)
         writer = OfflineWriter(anki_conn, media_dir=tmp_path)
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert _flds(anki_conn)[0][0] == pictured.note_text(None)
         assert (tmp_path / "opener_door.svg").read_bytes() == b"<svg/>"
@@ -146,7 +147,7 @@ class TestPush:
         _media(db, coll_id, "audio_cue", "cue_take.mp3")
         assert "card_data" in db.get_dirty_fields(guid).split(",")
 
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert _flds(anki_conn) == [[edited.note_text("cue_take.mp3"), edited.back_extra(None)]]
         assert db.get_dirty_fields(guid) == ""
@@ -161,7 +162,7 @@ class TestPush:
         _media(db, coll_id, "audio_tts_sentence", "answer_take.mp3")
         db.set_dirty_fields(guid, "note")
 
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push()
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push()
 
         assert _flds(anki_conn) == [[CARD.note_text(None), CARD.back_extra("answer_take.mp3")]]
         assert db.get_dirty_fields(guid) == ""
@@ -175,7 +176,7 @@ class TestPush:
         db.add_dirty_field(guid, "audio")
         writer = OfflineWriter(anki_conn, media_dir=tmp_path)
 
-        AnkiSync(db=db, _reader=FakeReader(), _writer=writer).sync_push(dry_run=True)
+        AnkiSync(_anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=writer).sync_push(dry_run=True)
 
         assert _flds(anki_conn) == [[CARD.note_text(None), CARD.back_extra(None)]]
         assert not (tmp_path / "answer_take.mp3").exists()

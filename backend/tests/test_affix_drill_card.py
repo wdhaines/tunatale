@@ -36,6 +36,7 @@ from app.srs.drill_card import DrillCard, DrillStep, drill_card
 from app.srs.lesson_cards import COURSE_SOURCE
 from app.storage.store import ContentStore
 from tests._helpers.anki_sync_create_new import FakeReader
+from tests._helpers.col_crt import local_col_crt
 from tests.test_anki_sentence_note_sync import _conn
 from tests.test_gemini_tts import SYNTHESIS_URL, _svc
 from tests.test_grammar_lesson import _card, owner  # noqa: F401
@@ -319,7 +320,9 @@ async def test_s1_one_sync_makes_one_tt_sentence_note_at_step_one(owner):  # noq
     cid, card = mint_affix_drill_card(db, store, _drill_lesson(_DAY_3))
     anki = _conn()
 
-    sync = AnkiSync(db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code="ceb")
+    sync = AnkiSync(
+        _anki_col_crt=local_col_crt(), db=db, _reader=FakeReader(), _writer=OfflineWriter(anki), language_code="ceb"
+    )
     await sync.sync_create_new(deck_name="0. Slovene", model_name="Slovene Vocabulary")
 
     _, item, _ = db.get_collocation_by_id(cid)
