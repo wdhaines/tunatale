@@ -260,7 +260,25 @@ def _audio_redraws(audio_source: str | None, language_code: str) -> bool:
     return audio_source == "tts" and provider_for(get_tts_voice(language_code)) == "gemini"
 
 
-def _due_day_level(db, row_id: int, direction: Direction, ds: DirectionState | None) -> bool:
+class _QueuePrefetch:
+    """One review queue's per-card reads, made once for the whole queue (tunatale-xnv9.3).
+
+    Media slots (:meth:`SRSDatabase.get_queue_media`) and the day-level directions
+    (:meth:`SRSDatabase.day_level_directions`), which the serializer otherwise asked
+    for card by card.
+    """
+
+    def __init__(self, db, ids: list[int]) -> None:
+        self._media = db.get_queue_media(ids)
+        self.day_level = db.day_level_directions(ids)
+
+    def media(self, row_id: int) -> dict[str, str]:
+        return self._media.get(row_id, {})
+
+
+def _due_day_level(
+    db, row_id: int, direction: Direction, ds: DirectionState | None, day_level: set | None = None
+) -> bool:
     """Whether *ds*'s ``due_at`` names a day, not an instant: a (re)learning step Anki
     put in queue 3 (``db.day_level_directions``, Layer 109). A screen reads such a due
     by its UTC date, as it reads a review's; read as an instant, the 04:00-UTC
@@ -269,7 +287,9 @@ def _due_day_level(db, row_id: int, direction: Direction, ds: DirectionState | N
     """
     if ds is None or ds.state not in (SRSState.LEARNING, SRSState.RELEARNING):
         return False
-    return (row_id, direction) in db.day_level_directions([row_id])
+    if day_level is None:
+        day_level = db.day_level_directions([row_id])
+    return (row_id, direction) in day_level
 
 
 def _item_to_dict(
@@ -282,6 +302,7 @@ def _item_to_dict(
     homograph_surfaces: set[str] | None = None,
     *,
     db,
+    prefetched: _QueuePrefetch | None = None,
 ) -> dict:
     """Serialize an SRSItem to a response dict.
 
@@ -302,9 +323,16 @@ def _item_to_dict(
         "reps": flat_src.reps if flat_src else 0,
         "lapses": flat_src.lapses if flat_src else 0,
         "last_review": flat_src.last_review.isoformat() if flat_src and flat_src.last_review else None,
-        "due_day_level": _due_day_level(db, row_id, flat_dir, flat_src),
+        "due_day_level": _due_day_level(
+            db, row_id, flat_dir, flat_src, prefetched.day_level if prefetched is not None else None
+        ),
     }
-    audio_source = db.get_audio_source(row_id) if item.syntactic_unit.card_type == "vocab" else None
+    if item.syntactic_unit.card_type != "vocab":
+        audio_source = None
+    elif prefetched is not None:
+        audio_source = prefetched.media(row_id).get("audio_source")
+    else:
+        audio_source = db.get_audio_source(row_id)
     return {
         "id": row_id,
         "text": item.syntactic_unit.text,
@@ -3188,25 +3216,29 @@ def _queue_item_to_dict(
     db,
     ambiguous_surfaces: set[str] | None = None,
     homograph_surfaces: set[str] | None = None,
+    *,
+    prefetched: _QueuePrefetch | None = None,
 ) -> dict:
-    img = db.get_image_filename(row_id)
+    if prefetched is None:  # one card on its own: its own reads
+        prefetched = _QueuePrefetch(db, [row_id])
+    media = prefetched.media(row_id)
+    img = media.get("image")
     image_url = f"/api/srs/media/{img}" if img else None
+    aud = media.get("audio")
     if item.syntactic_unit.card_type == "cloze":
-        sent_aud = db.get_sentence_audio_filename(row_id)
+        sent_aud = media.get("sentence_audio")
         audio_url = f"/api/srs/media/{sent_aud}" if sent_aud else None
-        word_aud = db.get_audio_filename(row_id)
-        word_audio_url = f"/api/srs/media/{word_aud}" if word_aud else None
+        word_audio_url = f"/api/srs/media/{aud}" if aud else None
     else:
-        aud = db.get_audio_filename(row_id)
         audio_url = f"/api/srs/media/{aud}" if aud else None
         word_audio_url = None
-    base = _item_to_dict(row_id, item, lang, image_url, audio_url, ambiguous_surfaces, homograph_surfaces, db=db)
+    base = _item_to_dict(
+        row_id, item, lang, image_url, audio_url, ambiguous_surfaces, homograph_surfaces, db=db, prefetched=prefetched
+    )
     base["direction"] = direction.value
     base["word_audio_url"] = word_audio_url
-    base["audio_source"] = db.get_audio_source(row_id) if item.syntactic_unit.card_type == "vocab" else None
+    base["audio_source"] = media.get("audio_source") if item.syntactic_unit.card_type == "vocab" else None
     base["sentence_note"] = review_note(db, row_id, item, _MEDIA_DIR)
-    if base["drill"] is not None:
-        base["drill"] = _drill_dict(item.syntactic_unit, db, row_id)
     # `_item_to_dict` populates flat fields from recognition (or production for
     # cloze). For a queue item that's the OTHER direction, those values misrepresent
     # the actual card on screen: a production card due today + heavily-reviewed can
@@ -3220,7 +3252,7 @@ def _queue_item_to_dict(
     base["reps"] = ds.reps
     base["lapses"] = ds.lapses
     base["last_review"] = ds.last_review.isoformat() if ds.last_review else None
-    base["due_day_level"] = _due_day_level(db, row_id, direction, ds)
+    base["due_day_level"] = _due_day_level(db, row_id, direction, ds, prefetched.day_level)
     return base
 
 
@@ -3398,9 +3430,12 @@ async def get_review_queue(
         if qlang not in ambiguous_by_lang:
             ambiguous_by_lang[qlang] = db.get_ambiguous_surfaces(qlang)
             homographs_by_lang[qlang] = db.get_homograph_surfaces(qlang)
+    prefetched = _QueuePrefetch(db, list({rid for rid, _it, _ql, _qd in ordered}))
     return {
         "queue": [
-            _queue_item_to_dict(rid, it, qlang, qdir, db, ambiguous_by_lang[qlang], homographs_by_lang[qlang])
+            _queue_item_to_dict(
+                rid, it, qlang, qdir, db, ambiguous_by_lang[qlang], homographs_by_lang[qlang], prefetched=prefetched
+            )
             for rid, it, qlang, qdir in ordered
         ]
     }

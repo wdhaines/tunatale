@@ -155,4 +155,5 @@ def test_public_method_count_pinned() -> None:
     # +studied_today (the Grade page says whether today's study is already counted — zkgh)
     # +day_level_directions (a (re)learning row is day-level by its latest answer — pvqn, Layer 109)
     # +delete_sentence_rows_for_card_graves (a sentence card deleted in Anki is honoured — x6xn, Layer 111)
-    assert count == 176
+    # +get_queue_media (the review queue's media in one query — xnv9.3)
+    assert count == 177

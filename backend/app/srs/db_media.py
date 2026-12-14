@@ -385,6 +385,39 @@ class DbMediaMixin:
             out.setdefault(r["collocation_id"], r["filename"])
         return out
 
+    def get_queue_media(self, ids: list[int]) -> dict[int, dict[str, str]]:
+        """Every card's review media in one query: ``{collocation_id: {slot: value}}``.
+
+        The slots are what the per-item lookups return, read the same way: ``image``
+        (:meth:`get_image_filename`, newest row), ``audio`` and ``audio_source``
+        (:meth:`get_audio_filename` / :meth:`get_audio_source`, Forvo over TTS) and
+        ``sentence_audio`` (:meth:`get_sentence_audio_filename`). A missing slot means
+        None. The review queue serializes ~100 cards per request; asking per card cost
+        ~4 round trips each (tunatale-xnv9.3).
+        """
+        if not ids:
+            return {}
+        placeholders = ",".join("?" * len(ids))
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                f"SELECT collocation_id, kind, filename FROM media WHERE collocation_id IN ({placeholders}) "
+                "AND kind IN ('image','audio_forvo','audio_tts','audio_tts_sentence') ORDER BY id",
+                ids,
+            ).fetchall()
+        out: dict[int, dict[str, str]] = {}
+        for r in rows:
+            slots = out.setdefault(r["collocation_id"], {})
+            kind = r["kind"]
+            if kind == "image":
+                slots["image"] = r["filename"]  # ascending id: the last one is the newest
+            elif kind == "audio_tts_sentence":
+                slots.setdefault("sentence_audio", r["filename"])
+            elif kind == "audio_forvo" and slots.get("audio_source") != "forvo":
+                slots["audio"], slots["audio_source"] = r["filename"], "forvo"
+            elif kind == "audio_tts" and "audio" not in slots:
+                slots["audio"], slots["audio_source"] = r["filename"], "tts"
+        return out
+
     def get_image_filenames(self, ids: list[int]) -> dict[int, str]:
         """Batched lookup: return ``{collocation_id: filename}`` for image media.
 
