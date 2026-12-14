@@ -29,12 +29,12 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.audio.enunciation import ENUNCIATED_SECTIONS, EnunciatedLine, line_phonemes, plan_line
-from app.audio.ports import Enunciation
+from app.audio.ports import Enunciation, Ladder
 from app.audio.preprocessing.base import TextPreprocessor
-from app.generation.section_builder import _SENTENCE_PUNCTUATION
+from app.generation.section_builder import _SENTENCE_PUNCTUATION, key_phrase_groups
 from app.languages import (
     PhonemePlanner,
     card_word_final_stop,
@@ -60,6 +60,8 @@ MemoKey = tuple[
     bool,
     tuple[int, int] | None,
     str | None,
+    Ladder | None,
+    int | None,
 ]
 
 # The sections whose steps are drill steps, read word by word whether a step is
@@ -233,6 +235,12 @@ class SynthRequest:
     # A one-word step said with its stressed syllable named in words
     # ("ki-NI"), which the adapter sends in place of the reading.
     stress_spelling: str | None = None
+    # A build-up ladder this phrase is a piece of (gemini-3.8, tunatale-tegj.5):
+    # every piece's (text, sorted reading or None) in lesson order, the phrase
+    # as written last, and where this phrase sits in it. The adapter sends the
+    # ladder once and cuts it; ``None`` everywhere else.
+    ladder: Ladder | None = None
+    ladder_index: int | None = None
 
     @property
     def key(self) -> MemoKey:
@@ -273,6 +281,8 @@ class SynthRequest:
             self.line,
             self.stressed,
             self.stress_spelling,
+            self.ladder,
+            self.ladder_index,
         )
 
 
@@ -286,6 +296,7 @@ def plan_section(
     slow_word: Callable[[str], str] | None,
     said: Mapping[str, str] | None = None,
     split_readings: bool = False,
+    ladders: bool = False,
 ) -> list[SynthRequest]:
     """The request for every phrase of *section*, in phrase order.
 
@@ -310,6 +321,8 @@ def plan_section(
             rather than running them together. True for a lesson on a model
             whose slow line is each word said alone through the language's
             marks (gemini-3.8, tunatale-tegj.5): the marks read the syllables.
+        ladders: Make each Key Phrases build-up one ladder (:func:`_with_ladders`),
+            for a lesson on gemini-3.8.
     """
     lesson_words = said_words(said) if said else {}
 
@@ -531,4 +544,37 @@ def plan_section(
                 stress_spelling=_step_stress(phrase, phonemes, line is not None or natural is not None),
             )
         )
+    if ladders and section.section_type == SectionType.KEY_PHRASES:
+        return _with_ladders(section, language_code, requests)
     return requests
+
+
+def _with_ladders(section: Section, language_code: str, requests: list[SynthRequest]) -> list[SynthRequest]:
+    """*requests* with each key phrase's build-up made one ladder (design § 2.2).
+
+    A group is its head (the phrase), the narrator's English, then its steps
+    (``key_phrase_groups``). The ladder is the steps in order with their
+    readings, then the phrase as written; the head plays its last piece, and a
+    last step that is the phrase itself is that same piece, not a second one.
+    A phrase with no steps keeps its own request.
+    """
+    out = list(requests)
+    for group in key_phrase_groups(section, language_code):
+        head = group[0]
+        steps = [i for i in group[2:] if section.phrases[i].language_code == language_code]
+        if not steps:
+            continue
+        phrase = requests[head].text
+        pieces: list[tuple[str, tuple[tuple[str, str], ...] | None]] = []
+        index: dict[int, int] = {}
+        for i in steps:
+            if requests[i].text == phrase:
+                continue
+            reading = requests[i].phonemes
+            pieces.append((requests[i].text, tuple(sorted(reading.items())) if reading else None))
+            index[i] = len(pieces) - 1
+        pieces.append((phrase, None))
+        ladder = tuple(pieces)
+        for i in [head, *steps]:
+            out[i] = replace(requests[i], ladder=ladder, ladder_index=index.get(i, len(ladder) - 1))
+    return out

@@ -34,7 +34,8 @@ from app.audio.pause_calculator import NaturalPauseCalculator
 from app.audio.preprocessing.base import TextPreprocessor
 from app.audio.renderer import LessonRenderer, build_lesson_renderer
 from app.config import settings
-from app.languages import get_phoneme_planner, get_slow_word, get_tts_locale
+from app.generation.section_builder import build_key_phrases_section
+from app.languages import get_language, get_phoneme_planner, get_slow_word, get_tts_locale
 from app.models.lesson import Phrase, Section, SectionType
 from tests.test_renderer import _make_wav_bytes
 
@@ -494,3 +495,75 @@ async def test_a_tagalog_line_at_natural_speed_is_still_plain_text(tmp_path, sec
     assert "<phoneme" not in body
     assert "<break" not in body
     assert "Magandang gabi po. Nakikiramay po ako." in body
+
+
+# ---------------------------------------------------------------------------
+# gemini-3.8 build-up ladders (tunatale-tegj.5 step 5): the renderer hands each
+# piece its ladder, and only a 3.8 lesson's.
+# ---------------------------------------------------------------------------
+
+
+def _salamat() -> Section:
+    voices = get_language("ceb").tts_voice_map
+    return build_key_phrases_section(
+        [{"phrase": "Salamat.", "translation": "Thank you."}], voices, voices["narrator"], "ceb"
+    )
+
+
+async def _ladder_calls(tmp_path) -> list[dict]:
+    calls: list[dict] = []
+    fake_audio = _make_wav_bytes()
+
+    async def fake_synthesize(text, voice_id, output_path, **kw):
+        calls.append({"text": text, **kw})
+        output_path.write_bytes(fake_audio)
+
+    tts = AsyncMock()
+    tts.synthesize = fake_synthesize
+    renderer = _renderer(tts, "ceb", planner=get_phoneme_planner("ceb"))
+    await renderer._render_section(_salamat(), tmp_path, 0, "ceb", {}, asyncio.Lock())
+    return calls
+
+
+async def test_a_3_8_lessons_build_up_reaches_the_adapter_as_one_ladder(tmp_path):
+    with pinned_model("gemini-3.8-flash-tts", "a 3.8 lesson"):
+        calls = await _ladder_calls(tmp_path)
+
+    pieces = {
+        c["text"]: c.get("ladder_index") for c in calls if c["text"] != "Thank you." and c["text"] != "Key Phrases"
+    }
+    assert pieces == {"Salamat.": 4, "mat": 0, "la": 1, "lamat": 2, "sa": 3}
+    ladders = {c["ladder"] for c in calls if "ladder" in c}
+    assert [text for text, _ in next(iter(ladders))] == ["mat", "la", "lamat", "sa", "Salamat."]
+    assert len(ladders) == 1
+
+
+async def test_a_2_5_lesson_sends_no_ladder_keyword_at_all(tmp_path):
+    with pinned_model("gemini-2.5-flash-tts", "a 2.5 lesson"):
+        calls = await _ladder_calls(tmp_path)
+
+    assert all("ladder" not in c and "ladder_index" not in c for c in calls)
+
+
+@pytest.mark.parametrize(("model", "sliced"), [("gemini-3.8-flash-tts", False), ("gemini-2.5-flash-tts", True)])
+async def test_the_slicer_never_cuts_a_ladder_piece(tmp_path, model, sliced):
+    """A ladder piece is cut from its ladder's take; a slice from a parent word
+    would replace it. The 2.5 lesson is the control: there the chunks are sliced."""
+    asked: list = []
+
+    class _Slicer:
+        async def slice_to_file(self, spec, path):
+            asked.append(spec.word)
+            return False
+
+    async def fake_synthesize(text, voice_id, output_path, **kw):
+        output_path.write_bytes(_make_wav_bytes())
+
+    tts = AsyncMock()
+    tts.synthesize = fake_synthesize
+    renderer = _renderer(tts, "ceb")
+    renderer._slicers = {"ceb": _Slicer()}
+    with pinned_model(model, "a lesson"):
+        await renderer._render_section(_salamat(), tmp_path, 0, "ceb", {}, asyncio.Lock())
+
+    assert bool(asked) is sliced

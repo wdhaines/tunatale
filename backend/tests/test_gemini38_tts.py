@@ -622,3 +622,177 @@ async def test_the_repeat_guard_measures_at_the_teacher_styles_own_pace(tmp_path
 
     assert route.call_count == 2
     assert (tmp_path / "o.mp3").read_bytes() == b"MP3:once"
+
+
+# --- a build-up ladder: one request, cut at its pauses (design § 2.2) -----------
+
+STYLE_MIN = "Read this Cebuano text aloud."
+LADDER = (("mat", (("mat", "ˈmat"),)), ("la", (("la", "la"),)), ("lamat", (("lamat", "la.ˈmat"),)), ("Salamat.", None))
+
+
+def _cutter(log: list[int], counts: list[bool] | None = None):
+    """Cuts a take into its pieces, or answers a wrong count while *counts* says so."""
+    counts = list(counts or [])
+
+    def cut(audio: bytes, pieces: int) -> list[bytes] | None:
+        log.append(pieces)
+        if counts and not counts.pop(0):
+            return None
+        return [audio + f"#{i}".encode() for i in range(pieces)]
+
+    return cut
+
+
+async def _ladder(svc, tmp_path, ladder=LADDER, voice=VOICE) -> list[bytes]:
+    import asyncio
+
+    paths = [tmp_path / f"p{i}.mp3" for i in range(len(ladder))]
+    await asyncio.gather(
+        *(
+            svc.synthesize(text, voice, path, phonemes=dict(r) if r else None, ladder=ladder, ladder_index=i)
+            for i, ((text, r), path) in enumerate(zip(ladder, paths, strict=True))
+        )
+    )
+    return [p.read_bytes() for p in paths]
+
+
+@respx.mock
+async def test_a_ladder_is_one_request_its_steps_through_the_marks_then_the_phrase_as_written(tmp_path):
+    route = respx.post(URL).mock(return_value=_reply(b"L"))
+    cuts: list[int] = []
+
+    got = await _ladder(_svc(cut=_cutter(cuts)), tmp_path)
+
+    assert route.call_count == 1
+    assert _body(route) == _expected("mát <long pause> la <long pause> lamát <long pause> Salamat.", STYLE_MIN)
+    assert cuts == [4]
+    assert got == [b"MP3:L#0", b"MP3:L#1", b"MP3:L#2", b"MP3:L#3"]
+
+
+@respx.mock
+async def test_a_ladder_cut_into_the_wrong_count_is_drawn_again(tmp_path):
+    route = respx.post(URL).mock(side_effect=[_reply(b"bad"), _reply(b"good")])
+
+    got = await _ladder(_svc(cut=_cutter([], [False, True])), tmp_path)
+
+    assert route.call_count == 2
+    assert got[0] == b"MP3:good#0"
+
+
+@respx.mock
+async def test_a_ladder_wrong_on_every_draw_falls_back_to_single_steps(tmp_path, caplog):
+    route = respx.post(URL).mock(return_value=_reply())
+
+    with caplog.at_level(logging.WARNING):
+        await _ladder(_svc(cut=_cutter([], [False] * 4)), tmp_path)
+
+    texts = _texts(route)
+    assert texts[:4] == ["mát <long pause> la <long pause> lamát <long pause> Salamat."] * 4
+    # Then each piece alone: the steps as pieces, the phrase as a step of its own.
+    assert sorted(texts[4:]) == sorted(["mát", "la", "lamát", "Salamat"])
+    assert "LADDER_FELL_BACK" in caplog.text
+
+
+class _LadderChecker(_Checker):
+    """Flags an added word on piece *bad* of the first take; logs what it was asked."""
+
+    def __init__(self, bad: bytes) -> None:
+        super().__init__()
+        self.bad = bad
+        self.asked_added: list[str] = []
+        self.asked_contracted: list[str] = []
+
+    def added(self, audio: bytes, text: str) -> list:
+        from app.audio.take_check import Check
+
+        self.asked_added.append(text)
+        return [Check("added", False, -1.0, "an added word")] if audio == self.bad else []
+
+    def contracted(self, audio: bytes, text: str) -> list:
+        self.asked_contracted.append(text)
+        return []
+
+
+@respx.mock
+async def test_a_ladder_with_a_flagged_piece_is_drawn_again_and_contractions_are_heard_on_the_last(tmp_path):
+    route = respx.post(URL).mock(side_effect=[_reply(b"one"), _reply(b"two")])
+    checker = _LadderChecker(bad=b"MP3:one#2")
+
+    got = await _ladder(_svc(cut=_cutter([]), take_checker=lambda locale: checker), tmp_path)
+
+    assert route.call_count == 2
+    assert got[3] == b"MP3:two#3"
+    assert checker.asked_added[:4] == ["mat", "la", "lamat", "Salamat."]
+    assert checker.asked_contracted == ["Salamat.", "Salamat."]
+
+
+@respx.mock
+async def test_a_ladder_flagged_on_every_take_keeps_the_least_flagged(tmp_path, caplog):
+    from app.audio.take_check import Check
+
+    route = respx.post(URL).mock(side_effect=[_reply(b"a"), _reply(b"b"), _reply(b"c"), _reply(b"d")])
+
+    class _Flags(_Checker):
+        def added(self, audio: bytes, text: str) -> list:
+            # take b flags one piece, every other take two.
+            take = audio[4:5]
+            bad = {b"b": {b"0"}}.get(take, {b"0", b"1"})
+            return [Check("added", False, -1.0, "added")] if audio[-1:] in bad else []
+
+    with caplog.at_level(logging.WARNING):
+        got = await _ladder(_svc(cut=_cutter([]), take_checker=lambda locale: _Flags()), tmp_path)
+
+    assert route.call_count == 4
+    assert got[0] == b"MP3:b#0"
+    assert "LADDER_GAVE_UP" in caplog.text
+
+
+@respx.mock
+async def test_a_ladders_pieces_are_cached_and_a_new_service_sends_nothing(tmp_path):
+    route = respx.post(URL).mock(return_value=_reply(b"L"))
+    await _ladder(_svc(cache_dir=tmp_path / "c", cut=_cutter([])), tmp_path)
+
+    again = await _ladder(_svc(cache_dir=tmp_path / "c", cut=_cutter([])), tmp_path)
+
+    assert route.call_count == 1
+    assert again == [b"MP3:L#0", b"MP3:L#1", b"MP3:L#2", b"MP3:L#3"]
+
+
+def test_the_default_cutter_is_the_ladder_cutters():
+    from app.audio.ladder_cut import cut_ladder
+
+    assert _svc()._cut is cut_ladder
+
+
+@respx.mock
+async def test_the_2_5_adapter_hands_a_ladder_to_the_3_8_one(tmp_path):
+    route = respx.post(URL).mock(return_value=_reply(b"L"))
+    svc = GeminiTTSService(
+        min_delay=0, token_provider=_fake_token, model="gemini-2.5-flash-tts", v38=_svc(cut=_cutter([]))
+    )
+
+    with pinned_model(MODEL, "a 3.8 lesson"):
+        await svc.synthesize("la", VOICE, tmp_path / "o.mp3", ladder=LADDER, ladder_index=1)
+
+    assert route.call_count == 1
+    assert (tmp_path / "o.mp3").read_bytes() == b"MP3:L#1"
+
+
+async def test_a_ladder_on_a_2_5_lesson_is_refused(tmp_path):
+    svc = GeminiTTSService(min_delay=0, token_provider=_fake_token, model="gemini-2.5-flash-tts", v38=_svc())
+
+    with pytest.raises(ValueError, match="ladder"):
+        await svc.synthesize("la", VOICE, tmp_path / "o.mp3", ladder=LADDER, ladder_index=1)
+
+
+@respx.mock
+async def test_a_ladder_that_fails_is_loud_and_a_later_ask_draws_it_afresh(tmp_path):
+    route = respx.post(URL).mock(side_effect=[httpx.Response(400, json={"error": {"message": "bad"}}), _reply(b"L")])
+    svc = _svc(cut=_cutter([]))
+
+    with pytest.raises(Exception):  # noqa: B017 - the 400's own error, whatever its class
+        await svc.synthesize("la", VOICE, tmp_path / "a.mp3", ladder=LADDER, ladder_index=1)
+    await svc.synthesize("la", VOICE, tmp_path / "b.mp3", ladder=LADDER, ladder_index=1)
+
+    assert route.call_count == 2
+    assert (tmp_path / "b.mp3").read_bytes() == b"MP3:L#1"

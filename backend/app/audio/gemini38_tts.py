@@ -38,6 +38,7 @@ so gating would replace right takes with wrong ones. Each failure is logged as
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import logging
@@ -59,8 +60,8 @@ from app.audio.gemini_tts import (
     _parse_voice_id,
     _stress_prompt,
 )
-from app.audio.ladder_cut import join_words
-from app.audio.ports import Enunciation
+from app.audio.ladder_cut import cut_ladder, join_words
+from app.audio.ports import Enunciation, Ladder
 from app.audio.take_check import Check, TakeChecker
 from app.audio.word_gaps import _OUTPUT
 from app.languages import get_spelling_marks_for_tts_locale, language_name_for_tts_locale
@@ -74,6 +75,11 @@ STYLE_L = "Say exactly this {language} phrase, once, with nothing before or afte
 STYLE_D = STYLE_L + " Speak clearly and unhurriedly, like a teacher modelling the phrase for a beginner."
 STYLE_PIECE = "Say only this one {language} syllable or word, exactly once, with nothing before or after it."
 STYLE_FRAG = "Say only these {language} words, exactly as written, once, with nothing before or after them."
+# A build-up ladder's one request (round 5 LN-M: split right 8/8, 56/56 pieces right).
+STYLE_MIN = "Read this {language} text aloud."
+LADDER_JOIN = " <long pause> "
+# Draws of a ladder before it falls back to single steps: the take check's four.
+LADDER_TAKES = 4
 
 # The pace STYLE_D speaks at: 0.0726 s/char measured in round 6b (tegj.16), so
 # 1 / 0.0726. The repeat guard and the cost report read it for 3.8 lines.
@@ -152,10 +158,14 @@ class Gemini38TTSService(GeminiTTSService):
         to_mp3: Callable[[bytes], bytes] | None = None,
         marks: Callable[[str], Callable[[str, str], str] | None] | None = None,
         join: Callable[[list[bytes]], bytes] | None = None,
+        cut: Callable[[bytes, int], list[bytes] | None] | None = None,
         **kw: Any,
     ) -> None:
         super().__init__(**kw)
         self._join = join if join is not None else join_words
+        self._cut = cut if cut is not None else cut_ladder
+        # One render per ladder however many of its pieces are asked for at once.
+        self._ladders: dict[str, asyncio.Future[list[bytes]]] = {}
         self._project = project
         self._to_mp3 = to_mp3 if to_mp3 is not None else wav_to_mp3
         self._marks_for = marks if marks is not None else get_spelling_marks_for_tts_locale
@@ -176,12 +186,16 @@ class Gemini38TTSService(GeminiTTSService):
         line: bool = False,
         stressed: tuple[int, int] | None = None,
         stress_spelling: str | None = None,
+        ladder: Ladder | None = None,
+        ladder_index: int | None = None,
     ) -> None:
         """Render *text* in the request shape of its kind (module docstring).
 
         *speak_locale* and *stressed* are ignored, as on 2.5. An *enunciation*
         of two or more words is a slow line: each word said alone as a piece,
-        cached per word, and the takes joined (design § 2.2).
+        cached per word, and the takes joined (design § 2.2). A *ladder* is a
+        build-up said in one request and cut at its pauses; this call writes
+        its piece *ladder_index*.
         """
         if rate != "+0%":
             raise ValueError(
@@ -194,6 +208,11 @@ class Gemini38TTSService(GeminiTTSService):
             raise ValueError(
                 f"{voice_id!r}: its locale {locale!r} names no language, and every 3.8 style must name one"
             )
+        if ladder is not None:
+            pieces = await self._ladder_pieces(ladder, voice_id, locale, name, language)
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_bytes(pieces[ladder_index if ladder_index is not None else len(ladder) - 1])
+            return
         if enunciation is not None and len(enunciation) > 1:
             await self._slow_line(enunciation, voice_id, output_path, phonemes)
             return
@@ -239,6 +258,101 @@ class Gemini38TTSService(GeminiTTSService):
         if cached is not None:
             cached.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(output_path, cached)
+
+    async def _ladder_pieces(self, ladder: Ladder, voice_id: str, locale: str, name: str, language: str) -> list[bytes]:
+        """Every piece of *ladder*, rendered once for all the calls that ask for one."""
+        sent = LADDER_JOIN.join(
+            [
+                *(
+                    self._marked(text.strip().rstrip(_STEP_END), dict(r) if r else None, locale)
+                    for text, r in ladder[:-1]
+                ),
+                ladder[-1][0],
+            ]
+        )
+        style = STYLE_MIN.format(language=language)
+        key = self.cache_path("ladder", sent, voice_id, style).stem if self._cache_dir is not None else sent
+        future = self._ladders.get(key)
+        if future is None:
+            future = asyncio.ensure_future(self._render_ladder(ladder, sent, style, voice_id, locale, name))
+            self._ladders[key] = future
+        try:
+            return await asyncio.shield(future)
+        except Exception:
+            self._ladders.pop(key, None)
+            raise
+
+    def _piece_files(self, sent: str, voice_id: str, style: str, n: int) -> list[Path] | None:
+        """Where a ladder's *n* cut pieces are cached: files derived from the ladder's key."""
+        if self._cache_dir is None:
+            return None
+        stem = self.cache_path("ladder", sent, voice_id, style).stem
+        return [self._cache_dir / f"{stem}.{i}.mp3" for i in range(n)]
+
+    async def _render_ladder(
+        self, ladder: Ladder, sent: str, style: str, voice_id: str, locale: str, name: str
+    ) -> list[bytes]:
+        """The ladder's take with the right piece count and fewest flagged pieces, cut; else single steps.
+
+        The split gate: the cut must give one piece per ladder text. Each piece
+        is heard for added words, and the last (the phrase) for a contraction
+        said in full (design § 2.3). Four draws at most; none cut right falls
+        back to each piece rendered as a single step (``LADDER_FELL_BACK``).
+        """
+        files = self._piece_files(sent, voice_id, style, len(ladder))
+        if files is not None and all(f.exists() for f in files):
+            return [f.read_bytes() for f in files]
+        self._refuse_retired(sent)
+        checker = self._take_checker(locale) if self._take_checker is not None else None
+        texts = [text for text, _ in ladder]
+        best: tuple[int, list[bytes]] | None = None
+        for _ in range(LADDER_TAKES):
+            audio = await self._with_retry(lambda: self._generate(sent, locale, name, style))
+            pieces = await _off_loop(self._cut, audio, len(ladder))
+            if pieces is None:
+                logger.info("LADDER_SPLIT_WRONG %r: the take did not cut into %d pieces", texts[-1], len(ladder))
+                continue
+            flagged = await self._flagged(checker, pieces, texts)
+            if best is None or flagged < best[0]:
+                best = (flagged, pieces)
+            if flagged == 0:
+                break
+        if best is None:
+            logger.warning(
+                "LADDER_FELL_BACK %r: no take cut into %d pieces; said as single steps", texts[-1], len(ladder)
+            )
+            pieces = await self._single_steps(ladder, voice_id)
+        else:
+            if best[0]:
+                logger.warning("LADDER_GAVE_UP %r: kept the take with %d flagged pieces", texts[-1], best[0])
+            pieces = best[1]
+        if files is not None:
+            files[0].parent.mkdir(parents=True, exist_ok=True)
+            for f, piece in zip(files, pieces, strict=True):
+                f.write_bytes(piece)
+        return pieces
+
+    async def _flagged(self, checker: TakeChecker | None, pieces: list[bytes], texts: list[str]) -> int:
+        """How many of a ladder take's pieces fail a check: added words on each, a contraction on the last."""
+        if checker is None:
+            return 0
+        flagged = 0
+        for i, (piece, text) in enumerate(zip(pieces, texts, strict=True)):
+            checks = await _off_loop(checker.added, piece, text)
+            if i == len(pieces) - 1:
+                checks += await _off_loop(checker.contracted, piece, text)
+            flagged += any(not c.passed for c in checks)
+        return flagged
+
+    async def _single_steps(self, ladder: Ladder, voice_id: str) -> list[bytes]:
+        """Each piece of *ladder* said as a single step, the fallback (design § 2.2)."""
+        out = []
+        with tempfile.TemporaryDirectory() as tmp:
+            for i, (text, reading) in enumerate(ladder):
+                path = Path(tmp) / f"s{i}.mp3"
+                await self.synthesize(text, voice_id, path, phonemes=dict(reading) if reading else None)
+                out.append(path.read_bytes())
+        return out
 
     async def _slow_line(
         self, enunciation: Enunciation, voice_id: str, output_path: Path, phonemes: Mapping[str, str] | None

@@ -16,7 +16,7 @@ from app.audio import gemini_tts
 from app.audio.azure_tts import AzureTTSService
 from app.audio.gemini_tts import GeminiTTSService, enunciates, resolve_ipa
 from app.audio.model_pin import is_v38_model
-from app.audio.ports import Enunciation
+from app.audio.ports import Enunciation, Ladder
 from app.audio.preprocessing.base import TextPreprocessor
 from app.audio.slicer import PARENT_RATE
 from app.audio.synth_plan import MemoKey, SynthRequest, plan_section
@@ -65,7 +65,8 @@ _GEMINI_ENUNCIATED_LENGTH_FACTOR = 2.1
 # ``_billable_body`` expect. The next three are ``SynthRequest.line``,
 # ``.stressed`` and ``.stress_spelling``; the last is the lesson's pinned Gemini
 # model (``Lesson.gemini_model``, tunatale-tegj.4), ``None`` for an unpinned one,
-# which is addressed under the adapter's own model.
+# which is addressed under the adapter's own model. After it, a 3.8 lesson's
+# ``.ladder`` and ``.ladder_index`` (tunatale-tegj.5), ``None`` everywhere else.
 _SynthValue = tuple[
     str,
     str,
@@ -77,6 +78,8 @@ _SynthValue = tuple[
     tuple[int, int] | None,
     str | None,
     str | None,
+    Ladder | None,
+    int | None,
 ]
 
 
@@ -281,6 +284,7 @@ def collect_keys(
                 slow_word=slow_word_fn,
                 said=said,
                 split_readings=is_v38_model(lesson.gemini_model),
+                ladders=is_v38_model(lesson.gemini_model),
             )
             # Exactly as renderer.py::_synthesize_section computes it before _apply_slicing.
             ipa_indices = {i for i, request in enumerate(requests) if request.phonemes is not None}
@@ -308,6 +312,8 @@ def collect_keys(
                         request.stressed,
                         request.stress_spelling,
                         lesson.gemini_model,
+                        request.ladder,
+                        request.ladder_index,
                     ),
                 )
 
@@ -347,6 +353,8 @@ def collect_keys(
                             None,
                             None,
                             lesson.gemini_model,
+                            None,
+                            None,
                         ),
                     )
 
@@ -416,7 +424,7 @@ def gemini_cache_path(gemini: GeminiTTSService, value: _SynthValue) -> Path:
     A named syllable is the adapter's rule copied: kept for a word said on its
     own, and then it REPLACES the reading in the file's name.
     """
-    text, voice_id, rate, phonemes, _speak_locale, enunciation, line, _stressed, spelling, model = value
+    text, voice_id, rate, phonemes, _speak_locale, enunciation, line, _stressed, spelling, model, *_ladder = value
     ipa, _phrase = resolve_ipa(text, phonemes, enunciation, line)
     enunciated = enunciates(enunciation)
     stress = spelling if spelling is not None and not (enunciated or line) else None
@@ -434,7 +442,7 @@ def _leg_stats(keys: Mapping[object, _SynthValue], tts: AzureTTSService) -> LegS
     """
     hits = misses = 0
     billable = 0
-    for text, voice_id, rate, phonemes, speak_locale, enunciation, _line, stressed, _spelling, _model in keys.values():
+    for text, voice_id, rate, phonemes, speak_locale, enunciation, _line, stressed, *_rest in keys.values():
         if tts._cache_path(text, voice_id, rate, phonemes, speak_locale, enunciation, stressed).exists():
             hits += 1
         else:
@@ -466,7 +474,7 @@ def _gemini_leg_stats(keys: Mapping[object, _SynthValue], gemini: GeminiTTSServi
     # adapter's own key.
     files: set[Path] = set()
     for value in keys.values():
-        text, _voice_id, rate, _phonemes, _speak_locale, enunciation, _line, _stressed, _spelling, _model = value
+        text, _voice_id, rate, _phonemes, _speak_locale, enunciation, *_rest = value
         path = gemini_cache_path(gemini, value)
         if path in files:
             continue
@@ -564,6 +572,8 @@ def _take_path(request: SynthRequest, cache_dir: Path, model: str | None) -> Pat
             request.stressed,
             request.stress_spelling,
             model,
+            request.ladder,
+            request.ladder_index,
         )
         return gemini_cache_path(GeminiTTSService(cache_dir=cache_dir), value)
     return AzureTTSService(cache_dir=cache_dir)._cache_path(
@@ -589,6 +599,7 @@ def _planned_requests(lesson: Lesson, section: Section) -> list[tuple[Phrase, Sy
         slow_word=get_slow_word(code),
         said=story_said(lesson_story(lesson)),
         split_readings=is_v38_model(lesson.gemini_model),
+        ladders=is_v38_model(lesson.gemini_model),
     )
     return [
         (phrase, request)

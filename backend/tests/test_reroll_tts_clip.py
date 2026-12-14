@@ -91,8 +91,10 @@ def _value(text: str, voice: str = KORE, rate: str = "+0%", phonemes=None, speak
             None,
             None,
             None,
+            None,
+            None,
         )
-    return (text, voice, rate, phonemes, speak_locale, None, False, None, None, None)
+    return (text, voice, rate, phonemes, speak_locale, None, False, None, None, None, None, None)
 
 
 def _seed(lesson: Lesson, db_path: Path, lesson_id: str = "lesson-1") -> None:
@@ -457,7 +459,7 @@ def test_o7_gemini_cache_path_agrees_with_the_adapter_itself(tmp_path: Path) -> 
     assert not resolve_ipa("Maayong buntag.", readings)[0].endswith(".")
 
     for value in (plain, prompted, enunciated, spoken):
-        text, voice, rate, phonemes, _locale, enunciation, line, _stressed, _spelling, _model = value
+        text, voice, rate, phonemes, _locale, enunciation, line, _stressed, *_rest = value
         ipa, _phrase_flag = resolve_ipa(text, phonemes, enunciation, line)
         assert gemini_cache_path(gemini, value) == GeminiTTSService(cache_dir=tmp_path / "cache")._cache_path(
             text, voice, rate, ipa, enunciation is not None

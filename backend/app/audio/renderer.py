@@ -526,8 +526,12 @@ class LessonRenderer:
             slow_word=self._slow_word_fns.get(language_code),
             said=said,
             split_readings=is_v38_model(pinned_model_now()),
+            ladders=is_v38_model(pinned_model_now()),
         )
-        ipa_indices = {i for i, request in enumerate(requests) if request.phonemes is not None}
+        # A ladder piece is cut from its ladder's take, so it is never sliced either.
+        ipa_indices = {
+            i for i, request in enumerate(requests) if request.phonemes is not None or request.ladder is not None
+        }
 
         async def _synth(phrase_idx: int, request: SynthRequest) -> Path:
             """Synthesize (or reuse) one phrase; returns its audio file path.
@@ -555,6 +559,12 @@ class LessonRenderer:
                             line=request.line,
                             stressed=request.stressed,
                             stress_spelling=request.stress_spelling,
+                            # Only a 3.8 lesson's build-up has one, and only its adapter takes it.
+                            **(
+                                {"ladder": request.ladder, "ladder_index": request.ladder_index}
+                                if request.ladder is not None
+                                else {}
+                            ),
                         )
                     )
                     entry = (canonical, task)

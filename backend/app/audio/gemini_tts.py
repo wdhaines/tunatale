@@ -48,7 +48,7 @@ from app.audio.model_pin import (
     is_v38_model,
     pinned_model_now,
 )
-from app.audio.ports import Enunciation, TTSExhausted, TTSService
+from app.audio.ports import Enunciation, Ladder, TTSExhausted, TTSService
 from app.audio.speech_length import longest_pause as measure_longest_pause
 from app.audio.speech_length import speech_seconds as measure_speech_seconds
 from app.audio.take_check import TAKE_CHECK_REROLLS, Check, TakeChecker
@@ -716,6 +716,8 @@ class GeminiTTSService:
         line: bool = False,
         stressed: tuple[int, int] | None = None,
         stress_spelling: str | None = None,
+        ladder: Ladder | None = None,
+        ladder_index: int | None = None,
     ) -> None:
         """Synthesize *text* to *output_path* using Google Cloud TTS.
 
@@ -772,8 +774,13 @@ class GeminiTTSService:
                 line=line,
                 stressed=stressed,
                 stress_spelling=stress_spelling,
+                **({"ladder": ladder, "ladder_index": ladder_index} if ladder is not None else {}),
             )
             return
+        if ladder is not None:
+            raise ValueError(
+                f"{text[:40]!r} came with a build-up ladder on {self.current_model()}: only gemini-3.8 says one"
+            )
         language_code, name = _parse_voice_id(voice_id)
         speaking_rate = _speaking_rate(rate)
         enunciated = enunciates(enunciation)

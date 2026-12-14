@@ -134,6 +134,8 @@ async def _rendered(lesson: Lesson) -> set[tuple]:
             line=False,
             stressed=None,
             stress_spelling=None,
+            ladder=None,
+            ladder_index=None,
         ):
             requests.add(
                 (
@@ -146,6 +148,8 @@ async def _rendered(lesson: Lesson) -> set[tuple]:
                     line,
                     stressed,
                     stress_spelling,
+                    ladder,
+                    ladder_index,
                 )
             )
             output_path.write_bytes(audio)
@@ -187,8 +191,10 @@ def _reported(lesson: Lesson) -> set[tuple]:
             line,
             stressed,
             spelling,
+            ladder,
+            ladder_index,
         )
-        for text, voice_id, rate, phonemes, speak_locale, enunciation, line, stressed, spelling, _model in (
+        for text, voice_id, rate, phonemes, speak_locale, enunciation, line, stressed, spelling, _model, ladder, ladder_index in (
             *keys.phrase.values(),
             *keys.gemini_phrase.values(),
         )
@@ -242,18 +248,18 @@ async def test_the_story_really_reaches_the_rule_it_is_there_for(code, what):
 
     found = {
         "an IPA chunk with no locale wrapper": any(
-            ph and locale is None for _, _, _, ph, locale, _, _, _, _ in rendered
+            ph and locale is None for _, _, _, ph, locale, _, _, _, _, *_ in rendered
         ),
         "a multi-word drill step with a per-word reading": any(
             ph and len(ph) >= 2 and say is None and not line and locale == target
-            for _, _, _, ph, locale, say, line, _, _ in rendered
+            for _, _, _, ph, locale, say, line, _, _, *_ in rendered
         ),
-        "an Enunciated line with its reading": any(ph and say for _, _, _, ph, _, say, _, _, _ in rendered),
+        "an Enunciated line with its reading": any(ph and say for _, _, _, ph, _, say, _, _, _, *_ in rendered),
         "a natural-speed line with its reading": any(
-            ph and line and say is None for _, _, _, ph, _, say, line, _, _ in rendered
+            ph and line and say is None for _, _, _, ph, _, say, line, _, _, *_ in rendered
         ),
         "an Enunciated line with a cut inside a word": any(
-            say and any(len(parts) > 1 for parts in say) for _, _, _, _, _, say, _, _, _ in rendered
+            say and any(len(parts) > 1 for parts in say) for _, _, _, _, _, say, _, _, _, *_ in rendered
         ),
     }[what]
 

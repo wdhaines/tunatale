@@ -230,3 +230,39 @@ def test_provider_for_refuses_an_id_naming_no_provider(voice_id):
     bug and must not become a billed request whichever way it is asked."""
     with pytest.raises(ValueError, match=voice_id):
         provider_for(voice_id)
+
+
+class _LadderTTS(_RecordingTTS):
+    async def synthesize(self, text, voice_id, output_path, ladder=None, ladder_index=None, **kw) -> None:
+        await super().synthesize(text, voice_id, output_path, **kw)
+        self.calls[-1] |= {"ladder": ladder, "ladder_index": ladder_index}
+
+
+LADDER = (("mat", None), ("Salamat.", None))
+
+
+async def test_a_ladder_reaches_the_gemini_adapter(tmp_path):
+    """Only a 3.8 lesson's build-up has a ladder (tunatale-tegj.5), and only Gemini serves 3.8."""
+    gemini = _LadderTTS("gemini")
+    router = RoutingTTSService(_RecordingTTS("azure"), gemini)
+
+    await router.synthesize("mat", GEMINI_VOICE, tmp_path / "o.mp3", ladder=LADDER, ladder_index=0)
+
+    assert (gemini.calls[0]["ladder"], gemini.calls[0]["ladder_index"]) == (LADDER, 0)
+
+
+async def test_a_ladder_for_an_azure_voice_is_refused(tmp_path):
+    router, azure, _ = _router()
+
+    with pytest.raises(ValueError, match="ladder"):
+        await router.synthesize("mat", NEURAL_VOICE, tmp_path / "o.mp3", ladder=LADDER, ladder_index=0)
+    assert azure.calls == []
+
+
+async def test_without_a_ladder_no_ladder_keyword_crosses_the_seam(tmp_path):
+    """An adapter that knows nothing of ladders is called exactly as before."""
+    router, _, gemini = _router()
+
+    await router.synthesize("mat", GEMINI_VOICE, tmp_path / "o.mp3")
+
+    assert len(gemini.calls) == 1

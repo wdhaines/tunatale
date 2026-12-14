@@ -38,6 +38,10 @@ class TTSQuotaExceeded(RuntimeError):
 # tuples so it can sit in a dedupe key as it is.
 Enunciation = tuple[tuple[str, ...], ...]
 
+# A gemini-3.8 build-up ladder (tunatale-tegj.5): each piece's text and sorted
+# reading (or ``None``), in lesson order, the phrase as written last.
+Ladder = tuple[tuple[str, tuple[tuple[str, str], ...] | None], ...]
+
 
 @runtime_checkable
 class TTSService(Protocol):
