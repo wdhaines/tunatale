@@ -242,6 +242,20 @@ test("Role tab: the rotation's character, a tap to the next, and English cues", 
 	await page.screenshot({ path: "test-results/take-a-role-repeat.png" });
 	await repeat.click();
 
+	// Back from deep in a turn restarts it (tunatale-h0q3.103, owner 12-14): from
+	// Maria's answer, the first Back lands on her name, the start of her turn;
+	// pressed again right there, Back goes to the line before, Juan's.
+	await page.evaluate((t) => {
+		const all = (window as unknown as { made: HTMLAudioElement[] }).made;
+		all.filter((a) => a.src.includes("/api/audio/tr-")).at(-1)!.currentTime = t;
+	}, answer.start_ms / 1000 + 0.1);
+	await expect(caption).toHaveAttribute("title", answer.text);
+	const back = page.getByRole("button", { name: "Previous sentence" });
+	await back.click();
+	await expect(caption).toHaveAttribute("title", "Maria");
+	await back.click();
+	await expect(caption).toHaveAttribute("title", "Juan");
+
 	// Names off: the plain English-cue track, remembered for the next lesson.
 	await names.click();
 	await expect(names).toContainText("Off");

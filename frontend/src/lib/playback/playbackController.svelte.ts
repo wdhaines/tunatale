@@ -208,6 +208,9 @@ function buildRefGroups(cues: Cue[]): number[][] {
 // that, each later line of a multi-line turn from the start of its PAUSE (the
 // previous line's end), so a step never skips the learner's chance to speak.
 // Times are seconds.
+// How far into a take-a-role stop Back restarts it instead of going back a
+// line (tunatale-h0q3.103).
+const ROLE_RESTART_S = 1.5;
 const LEARNER_LINE = new Set(["answer", "answer_next"]);
 const CUES_ANSWER = new Set(["your_turn", "prompt", "next"]);
 const CUED_BY_NAME = new Set(["context", "prompt"]);
@@ -947,6 +950,9 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   }
 
   // A take-a-role step: the stop after (or before) the one the playhead is in.
+  // Back restarts the current stop from its cue once the playhead is more than
+  // ROLE_RESTART_S past its start, as a music player restarts the song
+  // (tunatale-h0q3.103); a Back pressed before that goes to the previous stop.
   // Returns false when the current cue is not a take-a-role line, so the caller
   // falls back to ref-group stepping.
   function stepRoleLine(direction: 1 | -1): boolean {
@@ -955,7 +961,8 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     const t = audioEl.currentTime + 0.001;
     let here = -1;
     while (here + 1 < stops.length && stops[here + 1] <= t) here++;
-    const target = stops[here + direction];
+    const restart = direction === -1 && here >= 0 && t - stops[here] > ROLE_RESTART_S;
+    const target = restart ? stops[here] : stops[here + direction];
     if (target !== undefined) doSeek(target);
     return true;
   }

@@ -582,10 +582,52 @@ describe("playbackController", () => {
         expect(audioEl.currentTime).toBeCloseTo(51.928, 3);
       });
 
-      it("from Dodong's turn, Back goes to Loling's line (name first)", () => {
-        const ctrl = at(createController({ audio: roleAudio }), 60);
+      it("from the start of Dodong's turn, Back goes to Loling's line (name first)", () => {
+        const ctrl = at(createController({ audio: roleAudio }), 52.5);
         ctrl.prevCue();
         expect(audioEl.currentTime).toBeCloseTo(47.832, 3);
+      });
+
+      // tunatale-h0q3.103 (owner 12-14): after fumbling a line, Back restarts it
+      // from its cue, as a music player restarts the song; only a Back pressed
+      // within the first 1.5 s of a stop goes to the previous stop.
+      it("from the pause after Dodong's cue, Back restarts the turn, then a second Back goes to Loling", () => {
+        const ctrl = at(createController({ audio: roleAudio }), 56);
+        ctrl.prevCue();
+        expect(audioEl.currentTime).toBeCloseTo(51.928, 3);
+        audioEl.dispatchEvent(new Event("timeupdate"));
+        ctrl.prevCue();
+        expect(audioEl.currentTime).toBeCloseTo(47.832, 3);
+      });
+
+      it("from a later line's pause after the narrator's Next, Back restarts at the Next", () => {
+        const cues = [
+          role(487, 59828, 62012, "prompt", "line 487", 9),
+          role(488, 65812, 67612, "answer", "line 488", 9),
+          role(489, 68612, 69100, "next", "line 489", 9),
+          role(490, 72900, 79140, "answer", "line 490", 9),
+        ];
+        const ctrl = at(createController({ audio: { ...roleAudio, cues } }), 71);
+        ctrl.prevCue();
+        expect(audioEl.currentTime).toBeCloseTo(68.612, 3);
+        audioEl.dispatchEvent(new Event("timeupdate"));
+        ctrl.prevCue();
+        expect(audioEl.currentTime).toBeCloseTo(59.828, 3);
+      });
+
+      it("the restart threshold: 1.4 s into a stop goes back a line, 1.6 s restarts it", () => {
+        const ctrl = at(createController({ audio: roleAudio }), 51.928 + 1.4);
+        ctrl.prevCue();
+        expect(audioEl.currentTime).toBeCloseTo(47.832, 3);
+        at(ctrl, 51.928 + 1.6);
+        ctrl.prevCue();
+        expect(audioEl.currentTime).toBeCloseTo(51.928, 3);
+      });
+
+      it("deep in the first line, Back restarts it rather than doing nothing", () => {
+        const ctrl = at(createController({ audio: roleAudio }), 8);
+        ctrl.prevCue();
+        expect(audioEl.currentTime).toBeCloseTo(5.92, 3);
       });
 
       // Tracks WITHOUT names (same lesson, sections 7 and 9): the learner's line
