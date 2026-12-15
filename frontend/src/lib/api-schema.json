@@ -11046,7 +11046,7 @@
     },
     "/api/srs/items/{item_id}/request-production": {
       "post": {
-        "description": "Ask for this word's production card; the next sync mints it (tunatale-dvdm.4).\n\nThe reader's no-card produce rail offers it. Nothing is written to Anki here:\na request path never opens the collection, so the ask is recorded and\n``promote_production_cards`` serves it first.",
+        "description": "Ask for this word's production card; a sync mints it and brings the word forward (tunatale-dvdm.4).\n\nThe reader's no-card produce rail offers it. Nothing is written to Anki here:\na request path never opens the collection, so the ask is recorded and\n``promote_production_cards`` serves it first.",
         "operationId": "request_production_api_srs_items__item_id__request_production_post",
         "parameters": [
           {

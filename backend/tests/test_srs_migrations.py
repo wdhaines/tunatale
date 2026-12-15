@@ -3185,6 +3185,8 @@ class TestMigrateV57ToV58:
         conn = self._at_v57()
         conn.execute("PRAGMA foreign_keys = OFF")
         migrate_v57_to_v58(conn)
-        conn.execute("INSERT INTO production_requests VALUES (1, '2026-12-14T00:00:00+00:00')")
+        conn.execute(
+            "INSERT INTO production_requests (collocation_id, requested_at) VALUES (1, '2026-12-14T00:00:00+00:00')"
+        )
         migrate_v57_to_v58(conn)
         assert conn.execute("SELECT COUNT(*) FROM production_requests").fetchone()[0] == 1

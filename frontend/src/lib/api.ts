@@ -1477,7 +1477,7 @@ export class TunaTaleAPI {
     );
   }
 
-  // Ask for a word's production card; the next sync mints it (bd tunatale-dvdm.4).
+  // Ask for a word's production card; a sync mints it and brings the word forward (bd tunatale-dvdm.4).
   async requestProduction(id: number): Promise<{ status: "requested" | "already_requested" }> {
     return this.request(`/api/srs/items/${id}/request-production`, { method: "POST" });
   }

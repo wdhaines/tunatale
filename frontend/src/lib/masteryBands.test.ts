@@ -180,6 +180,22 @@ describe("holdsLabel", () => {
       ).toEqual(["Understand: Months · holds ~3 months", "Produce: New"]);
     });
 
+    // PR #582 review F6: where the popover offers "Make a production card", the
+    // missing card is something to act on, so it is named rather than read as "New".
+    it("names a missing production card where one can be asked for", () => {
+      for (const production_request of ["offer", "asked"] as const) {
+        expect(
+          masterySides({
+            understand_band: "new",
+            understand_stability: null,
+            produce_band: "none",
+            produce_stability: null,
+            production_request,
+          }),
+        ).toEqual(["Understand: New", "Produce: No card yet"]);
+      }
+    });
+
     it("two-line label with new produce band", () => {
       expect(
         masterySides({

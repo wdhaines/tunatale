@@ -229,8 +229,9 @@ export function createReadingActions(opts: ReadingActionsOptions) {
         await refetch();
       }),
     // The dashed "no card" produce rail (bd tunatale-dvdm.4). Records the ask;
-    // the next sync's production mint makes the card, so the re-read shows
-    // "made at the next sync" until then.
+    // a sync's production mint makes the card (once its picture is staged),
+    // bringing the word to the front; the re-read shows
+    // "a sync will add it" until then.
     onRequestProduction: async (word: WordToken) =>
       guarded(async () => {
         await api.requestProduction(word.srs_item_id!);

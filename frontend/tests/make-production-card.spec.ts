@@ -100,7 +100,7 @@ test.describe("make a production card", () => {
 		hasTouch: PIXEL.hasTouch,
 	});
 
-	test("a tap on a dashed produce rail asks for the card, and the popover says the sync makes it", async ({
+	test("a tap on a dashed produce rail asks for the card, and the popover says a sync will add it", async ({
 		page,
 		request,
 	}) => {
@@ -137,7 +137,7 @@ test.describe("make a production card", () => {
 		// The transcript is re-read: the offer is gone and the popover says when.
 		await expect(wrap.locator("> .tt")).toBeVisible();
 		await expect(tip.locator(".tt-production-asked")).toHaveText(
-			"Production card: made at the next sync",
+			"Production card asked for: a sync will add it",
 		);
 		await expect(tip.getByRole("button", { name: "Make a production card" })).toHaveCount(0);
 	});

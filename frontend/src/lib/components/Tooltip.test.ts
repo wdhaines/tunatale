@@ -101,7 +101,7 @@ describe("Tooltip", () => {
   });
 
   // bd tunatale-dvdm.4: a dashed "no card" produce rail offers the card; once
-  // asked, the popover says the next sync makes it instead of offering again.
+  // asked, the popover says a sync will add it instead of offering again.
   describe("make a production card", () => {
     const offered = makeWordToken({ surface: "hus", srs_item_id: 4, production_request: "offer" });
 
@@ -114,15 +114,25 @@ describe("Tooltip", () => {
       expect(onRequestProduction).toHaveBeenCalledWith(offered);
     });
 
-    it("says the next sync makes it once asked, and offers nothing", () => {
+    it("says a sync will add it once asked, and offers nothing", () => {
       const asked = makeWordToken({ surface: "hus", srs_item_id: 4, production_request: "asked" });
       const { getByRole, queryByRole } = render(TooltipTest, {
         props: { word: asked, actions: { onRequestProduction: vi.fn() } },
       });
       expect(getByRole("tooltip").querySelector(".tt-production-asked")?.textContent).toBe(
-        "Production card: made at the next sync",
+        "Production card asked for: a sync will add it",
       );
       expect(queryByRole("button", { name: "Make a production card" })).toBeNull();
+    });
+
+    // PR #582 review F7: a phrase popover is handed its first word but no actions;
+    // it must not speak for that word's production card.
+    it("says nothing about the ask where no action is wired (a phrase popover)", () => {
+      const asked = makeWordToken({ surface: "hus", srs_item_id: 4, production_request: "asked" });
+      const { getByRole } = render(TooltipTest, {
+        props: { translation: "the house", word: asked },
+      });
+      expect(getByRole("tooltip").querySelector(".tt-production-asked")).toBeNull();
     });
 
     it("offers nothing on a word with no request state", () => {

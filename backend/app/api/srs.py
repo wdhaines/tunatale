@@ -3100,7 +3100,7 @@ async def bulk_delete_items(body: BulkDeleteRequest, request: Request):
 
 @router.post("/items/{item_id}/request-production", status_code=200, response_model=ProductionRequestResponse)
 async def request_production(item_id: int, request: Request):
-    """Ask for this word's production card; the next sync mints it (tunatale-dvdm.4).
+    """Ask for this word's production card; a sync mints it and brings the word forward (tunatale-dvdm.4).
 
     The reader's no-card produce rail offers it. Nothing is written to Anki here:
     a request path never opens the collection, so the ask is recorded and

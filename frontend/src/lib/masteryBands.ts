@@ -183,6 +183,7 @@ export function masterySides(bands: {
   produce_band?: string | null;
   understand_stability?: number | null;
   produce_stability?: number | null;
+  production_request?: "offer" | "asked" | null;
 }): readonly [string, string] | null {
   // An absent band means "no card on this side", the same as `"none"`. A word
   // with no card at all therefore reads both sides rather than the bare "not
@@ -195,7 +196,13 @@ export function masterySides(bands: {
       label: sideLabel(ub as MasteryBand, bands.understand_stability ?? null),
     }),
     t("masteryBands.produce", {
-      label: sideLabel(pb as MasteryBand, bands.produce_stability ?? null),
+      // Where a production card can be asked for (bd tunatale-dvdm.4), the
+      // missing card is something to act on, so it is named, not read as "New"
+      // (PR #582 review F6; bandLabel's reason for one label no longer holds).
+      label:
+        pb === "none" && bands.production_request
+          ? t("masteryBands.noCardYet")
+          : sideLabel(pb as MasteryBand, bands.produce_stability ?? null),
     }),
   ];
 }

@@ -28,7 +28,7 @@
 		// direction, through the review queue's own endpoint.
 		onProductionGrade?: (word: WordToken, rating: GradeRating) => Promise<void>;
 		// The dashed "no card" produce rail (bd tunatale-dvdm.4): ask for this
-		// word's production card. The next sync mints it.
+		// word's production card. A sync mints it and brings the word forward.
 		onRequestProduction?: (word: WordToken) => Promise<void>;
 	}
 
@@ -485,7 +485,7 @@
 					></span
 				>{/if}
 			{#if masterySides}<span class="tt-sides">{#each masterySides as line (line)}<span class="tt-side">{line}</span>{/each}</span>{/if}
-			{#if word?.production_request === 'asked'}<span class="tt-production-asked">{t('tooltip.productionAsked')}</span>{/if}
+			{#if word?.production_request === 'asked' && actions?.onRequestProduction}<span class="tt-production-asked">{t('tooltip.productionAsked')}</span>{/if}
 			{#if ratings}
 				<GradeButtons variant="popover" onRate={ratings.onRate} />
 			{/if}
@@ -769,7 +769,7 @@
 		font-size: 11px;
 		opacity: 0.8;
 	}
-	/* Asked for, not yet minted (tunatale-dvdm.4): the next sync makes the card. */
+	/* Asked for, not yet minted (tunatale-dvdm.4): a sync makes the card. */
 	.tt-production-asked {
 		display: block;
 		margin-top: 2px;

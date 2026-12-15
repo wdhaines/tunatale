@@ -34,6 +34,8 @@ class ProductionCandidate(NamedTuple):
     item: SRSItem
     collocation_id: int
     anki_note_id: int
+    #: Asked for from the reader (tunatale-dvdm.4): the mint brings it to the front.
+    requested: bool = False
 
 
 #: Candidate selection for the just-in-time production mint.
@@ -45,6 +47,11 @@ class ProductionCandidate(NamedTuple):
 #: new card be created". Creating one for a word the user has suspended, buried
 #: or marked known would resurrect it, so active review is the bar —
 #: ``sync_create_new`` filters suspended/buried items for the same reason.
+#:
+#: The one way past that bar is the learner's own ask from the reader
+#: (tunatale-dvdm.4): a requested word in new/learning/relearning/review/known
+#: state is a candidate. Owner 2026-12-14 (PR #582 review F4): KNOWN counts, as
+#: an explicit ask for a word the learner knows; suspended and buried never do.
 #:
 #: A word already covered by a **base cloze** is excluded. A cloze is a separate
 #: note on Anki's ``Cloze`` notetype, so it adds no production direction to the
@@ -84,6 +91,11 @@ _PRODUCTION_LACKING_WHERE = """
     JOIN collocation_directions r ON r.collocation_id = c.id AND r.direction = 'recognition'
     LEFT JOIN production_requests pr ON pr.collocation_id = c.id
     WHERE c.anki_note_id IS NOT NULL
+      AND pr.declined_at IS NULL
+      -- Owner 2026-12-14 (review F4): a suspended or buried word is not offered;
+      -- a known one is. A graduated word is 'review', so the mint's own clause
+      -- below is unchanged by this.
+      AND r.state IN ('new', 'learning', 'relearning', 'review', 'known')
       AND NOT EXISTS (
         SELECT 1 FROM collocation_directions p
         WHERE p.collocation_id = c.id AND p.direction = 'production'
@@ -809,8 +821,8 @@ class DbSyncMixin:
         ``"requested"`` when recorded, ``"already_requested"`` on a second tap,
         ``"ineligible"`` when the word is not one the mint could serve (it has a
         production card, a live cloze serves it, or it has no Anki note), and
-        ``"missing"`` for an unknown id. Writes nothing to the collection: the
-        next sync's ``promote_production_cards`` mints the card.
+        ``"missing"`` for an unknown id. Writes nothing to the collection:
+        ``promote_production_cards`` mints the card at a later sync, bringing the word to the front.
         """
         with self._get_conn() as conn:
             if conn.execute("SELECT 1 FROM collocations WHERE id = ?", (collocation_id,)).fetchone() is None:
@@ -828,6 +840,25 @@ class DbSyncMixin:
             )
             self._commit(conn)
         return "requested"
+
+    def clear_production_request(self, collocation_id: int) -> None:
+        """Drop the request once the mint has served the word (review F5: a kept row revived with a retired cloze)."""
+        with self._get_conn() as conn:
+            conn.execute("DELETE FROM production_requests WHERE collocation_id = ?", (collocation_id,))
+            self._commit(conn)
+
+    def decline_production_request(self, collocation_id: int) -> None:
+        """End a request the mint can never serve (its notetype has no production template).
+
+        The word is then neither offered nor a candidate, instead of reading "asked"
+        forever (review F3).
+        """
+        with self._get_conn() as conn:
+            conn.execute(
+                "UPDATE production_requests SET declined_at = ? WHERE collocation_id = ?",
+                (datetime.now(UTC).isoformat(), collocation_id),
+            )
+            self._commit(conn)
 
     def production_request_states(self) -> dict[int, bool]:
         """Every word *Make a production card* may be offered for, and whether it was asked.
@@ -879,14 +910,20 @@ class DbSyncMixin:
         with self._get_conn() as conn:
             rows = conn.execute(
                 f"""
-                SELECT c.* {_AWAITING_PRODUCTION_WHERE}
+                SELECT c.*, pr.collocation_id IS NOT NULL AS requested_flag {_AWAITING_PRODUCTION_WHERE}
                 ORDER BY pr.requested_at IS NULL, pr.requested_at, c.anki_note_id ASC, c.id ASC
                 LIMIT ?
                 """,
                 (limit,),
             ).fetchall()
             return [
-                ProductionCandidate(row["guid"], self._row_to_item(conn, row), row["id"], row["anki_note_id"])
+                ProductionCandidate(
+                    row["guid"],
+                    self._row_to_item(conn, row),
+                    row["id"],
+                    row["anki_note_id"],
+                    requested=bool(row["requested_flag"]),
+                )
                 for row in rows
             ]
 

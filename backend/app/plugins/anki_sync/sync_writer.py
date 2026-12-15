@@ -49,6 +49,10 @@ class MintedCard(NamedTuple):
     card_id: int
     due: int
     created: bool
+    #: With ``front=True`` (a word the learner asked for, tunatale-dvdm.4): the
+    #: recognition card moved to the front with it, and its new position.
+    recognition_card_id: int | None = None
+    recognition_due: int | None = None
 
 
 #: Reserved position band for TT-minted production cards, used when the deck gathers
@@ -183,6 +187,19 @@ class OfflineWriter:
         lowest = int(row[0]) if row is not None and row[0] is not None else 1
         return lowest - slots
 
+    def _front_ahead_of_band(self, slots: int = 1) -> int:
+        """``_next_front_position``, and under DECK gather never behind the production band.
+
+        A word the learner asked for (tunatale-dvdm.4) must be served before the
+        band's FIFO, even when the band has no card yet and gains its first later
+        in the same sync (a band card takes ``_PRODUCTION_BAND_FLOOR``). Under
+        HighestPosition there is no band, so the front is the front.
+        """
+        base = self._next_front_position(slots)
+        if self._gather_descending:
+            return base
+        return min(base, _PRODUCTION_BAND_FLOOR - slots)
+
     def _next_course_position(self, slots: int = 1) -> int:
         """Base position for a course note's ``slots`` cards: right after the course's newest new card.
 
@@ -244,7 +261,7 @@ class OfflineWriter:
             )
         return nxt
 
-    def move_new_card_to_front(self, card_id: int) -> int | None:
+    def move_new_card_to_front(self, card_id: int, *, ahead_of_band: bool = False) -> int | None:
         """Give a still-new card the next FRONT position; return it, or ``None`` if the card is not new.
 
         ``due`` is a queue position only on a new card (type 0); on any other it is a
@@ -254,7 +271,7 @@ class OfflineWriter:
         row = self._conn.execute("SELECT type FROM cards WHERE id = ?", (card_id,)).fetchone()
         if row is None or row[0] != 0:
             return None
-        due = self._next_front_position()
+        due = self._front_ahead_of_band() if ahead_of_band else self._next_front_position()
         ts = int(_time.time())
         self._conn.execute("UPDATE cards SET due = ?, mod = ?, usn = -1 WHERE id = ?", (due, ts, card_id))
         self._bump_col(ts)
@@ -1293,7 +1310,7 @@ class OfflineWriter:
             return False
         return self._production_ord(row["mid"]) is not None and IMAGE_FIELD in self._field_names_for_mid(row["mid"])
 
-    def mint_production_card(self, note_id: int, image_tag: str) -> MintedCard:
+    def mint_production_card(self, note_id: int, image_tag: str, *, front: bool = False) -> MintedCard:
         """Write *image_tag* into the note's ``Image`` field and land its production card.
 
         The just-in-time half of the recognition-only migration: a word whose
@@ -1314,6 +1331,15 @@ class OfflineWriter:
         migrated community notetypes and TT's own vocab notetypes name it that),
         never a hardcoded 1: a card at an ord with no template is an orphan that
         Check Database deletes.
+
+        **front** (a word the learner asked for from the reader, tunatale-dvdm.4):
+        the card goes to the FRONT of the new queue, not into the reserved band.
+        If the note's recognition card is still new it comes too: both take one
+        front base, at ``base + ord``, the shape ``create_note`` gives every
+        TT-added note. A recognition card that is not new keeps its schedule
+        (``due`` is a position only on a new card). Owner 2026-12-14, after the
+        PR #582 review: in the band, a never-seen word's production card was
+        served by Anki ahead of the deck while TT's Layer 65 gate held it.
 
         Raises ``ValueError`` — before writing anything — when *image_tag* is
         blank (Anki classifies an image-less production card as an *empty card*,
@@ -1369,7 +1395,23 @@ class OfflineWriter:
         if existing is not None:
             minted = MintedCard(card_id=existing["id"], due=existing["due"], created=False)
         else:
-            next_due = self._next_production_position()
+            moved: tuple[int, int] | None = None
+            if not front:
+                next_due = self._next_production_position()
+            else:
+                rec = self._conn.execute(
+                    "SELECT id, ord, type FROM cards WHERE nid = ? AND ord != ? ORDER BY ord LIMIT 1",
+                    (note_id, prod_ord),
+                ).fetchone()
+                if rec is not None and rec["type"] == 0:
+                    base = self._front_ahead_of_band(slots=max(prod_ord, rec["ord"]) + 1)
+                    next_due = base + prod_ord
+                    moved = (rec["id"], base + rec["ord"])
+                    self._conn.execute(
+                        "UPDATE cards SET due = ?, mod = ?, usn = -1 WHERE id = ?", (moved[1], ts, moved[0])
+                    )
+                else:
+                    next_due = self._front_ahead_of_band()
             # Anki's id convention, same as create_note: nid + ord, bumped past
             # any collision with an unrelated note's card.
             card_id = note_id + prod_ord
@@ -1381,7 +1423,13 @@ class OfflineWriter:
                 "VALUES (?, ?, ?, ?, ?, -1, 0, 0, ?, 0, 0, 0, 0, 0, 0, 0, 0, '')",
                 (card_id, note_id, sibling["did"], prod_ord, ts, next_due),
             )
-            minted = MintedCard(card_id=card_id, due=next_due, created=True)
+            minted = MintedCard(
+                card_id=card_id,
+                due=next_due,
+                created=True,
+                recognition_card_id=moved[0] if moved else None,
+                recognition_due=moved[1] if moved else None,
+            )
             changed = True
 
         if changed:

@@ -1,7 +1,7 @@
 /**
  * The reader's "Make a production card" (bd tunatale-dvdm.4): the action asks
  * the backend for the word's production card, then re-reads the transcript, so
- * the popover shows "made at the next sync" instead of the offer.
+ * the popover shows "a sync will add it" instead of the offer.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { api, type TranscriptData } from "#lib/api.js";

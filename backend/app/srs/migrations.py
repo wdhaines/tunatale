@@ -1655,14 +1655,15 @@ def migrate_v57_to_v58(conn: sqlite3.Connection) -> None:
 
     The reader's no-card produce rail offers *Make a production card*. A request path
     never opens the collection, so the tap is recorded here and the sync's production
-    mint serves it (``db_sync._AWAITING_PRODUCTION_WHERE``). A row outlives the mint
-    harmlessly: eligibility, not the row, decides what the reader shows. TT-only:
+    mint serves it (``db_sync._AWAITING_PRODUCTION_WHERE``). The mint deletes a row once it serves the word, and stamps
+    ``declined_at`` when the word's notetype can never carry the card, so a request
+    neither revives nor reads "asked" forever (PR #582 review F3, F5). TT-only:
     never synced.
     """
     conn.execute(
         "CREATE TABLE IF NOT EXISTS production_requests ("
         "collocation_id INTEGER PRIMARY KEY REFERENCES collocations(id) ON DELETE CASCADE, "
-        "requested_at TEXT NOT NULL)"
+        "requested_at TEXT NOT NULL, declined_at TEXT)"
     )
     _set_version(conn, 58)
 

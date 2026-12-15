@@ -29,6 +29,7 @@ from app.languages import get_language
 from app.main import app
 from app.models.srs_item import Direction, DirectionState, SRSState
 from app.models.syntactic_unit import SyntacticUnit
+from app.plugins.anki_sync.sync_writer import _PRODUCTION_BAND_FLOOR
 from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
 from app.srs.database import SRSDatabase
 from app.storage.store import ContentStore
@@ -142,6 +143,27 @@ class TestRequest:
         db.set_base_collocation_id(cloze_id, cid)
         assert db.request_production(cid) == "ineligible"
 
+    @pytest.mark.parametrize("state", [SRSState.SUSPENDED, SRSState.BURIED])
+    def test_a_suspended_or_buried_word_is_not_offered(self, db, state) -> None:
+        """Owner 2026-12-14 (F4): a word set aside or hidden for today gets no button."""
+        cid = _word(db, "hus", note_id=1_000_000, state=state)
+        assert cid not in db.production_request_states()
+        assert db.request_production(cid) == "ineligible"
+
+    @pytest.mark.parametrize("state", [SRSState.KNOWN, SRSState.LEARNING, SRSState.REVIEW])
+    def test_a_known_learning_or_review_word_is_offered(self, db, state) -> None:
+        cid = _word(db, "hus", note_id=1_000_000, state=state)
+        assert db.production_request_states() == {cid: False}
+
+    def test_a_declined_request_is_neither_offered_nor_a_candidate(self, db) -> None:
+        """A request the mint can never serve (no production template) ends; it does not stay 'asked'."""
+        cid = _word(db, "hus", note_id=1_000_000)
+        db.request_production(cid)
+        db.decline_production_request(cid)
+        assert db.production_request_states() == {}
+        assert _queue(db) == []
+        assert db.request_production(cid) == "ineligible"
+
     def test_an_unknown_id_is_missing(self, db) -> None:
         assert db.request_production(424242) == "missing"
 
@@ -155,35 +177,200 @@ class TestRequest:
         assert has_prod not in db.production_request_states()
 
 
-async def test_a_requested_unstarted_word_is_minted_new_by_the_sync(tmp_path) -> None:
-    """The request reaches Anki through the existing mint: a NEW production card on the word's note."""
-    from tests.test_anki_promote_production import _add_note, _add_word, _make_conn, _make_sync, _prod_cards
+def _sync_fixture(tmp_path):
+    from tests.test_anki_promote_production import _make_conn
 
     conn = _make_conn()
-    card_id = _add_note(conn, 1000, "hus", "house")
     db = SRSDatabase(":memory:")
-    coll_id = _add_word(db, "hus", "house", note_id=1000, card_id=card_id, state=SRSState.NEW)
     media = tmp_path / "collection.media"
     media.mkdir()
+    return conn, db, media
 
-    before = await _make_sync(conn, db, media).promote_production_cards()
-    assert (before.awaiting, before.minted) == (0, 0)  # control: unstarted words wait for graduation
 
-    db.request_production(coll_id)
-    report = await _make_sync(conn, db, media).promote_production_cards()
+def _new_recognition(conn, note_id: int) -> None:
+    """Make the note's recognition card NEW in the collection, at a deck position."""
+    conn.execute("UPDATE cards SET type = 0, queue = 0, due = 2259, ivl = 0, reps = 0 WHERE nid = ?", (note_id,))
+    conn.commit()
 
-    assert (report.awaiting, report.minted) == (1, 1)
-    cards = _prod_cards(conn, 1000)
-    assert len(cards) == 1
-    assert cards[0]["usn"] == -1
-    prod = db.get_collocation_by_id(coll_id)[1].directions[Direction.PRODUCTION]
-    assert prod.state is SRSState.NEW
-    assert prod.anki_card_id == cards[0]["id"]
-    # Served now: no longer eligible, no longer requested, and a rerun mints nothing.
-    assert db.production_request_states() == {}
-    again = await _make_sync(conn, db, media).promote_production_cards()
-    assert (again.awaiting, again.minted) == (0, 0)
-    assert len(_prod_cards(conn, 1000)) == 1
+
+def _min_new_due(conn, exclude_nid: int) -> int:
+    return conn.execute("SELECT MIN(due) FROM cards WHERE type = 0 AND nid != ?", (exclude_nid,)).fetchone()[0]
+
+
+def _request_rows(db: SRSDatabase) -> int:
+    with db._get_conn() as conn:
+        return conn.execute("SELECT COUNT(*) FROM production_requests").fetchone()[0]
+
+
+class TestSyncServesARequest:
+    """Owner 2026-12-14 after the PR #582 review: a tap BRINGS THE WORD FORWARD.
+
+    The sync moves the word's recognition card to the front of the new queue and
+    mints its production card right behind it (``base + ord``, the shape every
+    TT-added note has), never into the reserved band, which would put a card for a
+    never-seen word ahead of the deck in Anki while TT's Layer 65 gate holds it
+    (review F1), and behind 1,199 band cards in both apps (F2).
+    """
+
+    async def test_a_new_word_comes_to_the_front_with_its_production_card_behind_it(self, tmp_path) -> None:
+        from tests.test_anki_promote_production import _add_note, _add_word, _make_sync, _prod_cards
+
+        conn, db, media = _sync_fixture(tmp_path)
+        # Control population: a graduated word, minted by deck order into the band.
+        grad_card = _add_note(conn, 900, "bil", "car")
+        _add_word(db, "bil", "car", note_id=900, card_id=grad_card)
+        card_id = _add_note(conn, 1000, "hus", "house")
+        _new_recognition(conn, 1000)
+        coll_id = _add_word(db, "hus", "house", note_id=1000, card_id=card_id, state=SRSState.NEW)
+        db.request_production(coll_id)
+
+        report = await _make_sync(conn, db, media).promote_production_cards()
+
+        assert report.minted == 2
+        band_due = _prod_cards(conn, 900)[0]["due"]
+        assert _PRODUCTION_BAND_FLOOR <= band_due < 0  # the control went into the band
+        rec_due = conn.execute("SELECT due FROM cards WHERE id = ?", (card_id,)).fetchone()[0]
+        prod = _prod_cards(conn, 1000)[0]
+        assert rec_due < band_due, "the requested word's recognition is not at the front"
+        assert rec_due < _min_new_due(conn, exclude_nid=1000)
+        assert prod["due"] == rec_due + prod["ord"], "production does not sit right behind recognition"
+        assert prod["usn"] == -1
+        rec_row = conn.execute("SELECT usn FROM cards WHERE id = ?", (card_id,)).fetchone()
+        assert rec_row[0] == -1
+        # TT mirrors both positions at once, and the request is served.
+        item = db.get_collocation_by_id(coll_id)[1]
+        assert item.directions[Direction.RECOGNITION].anki_due == rec_due
+        assert item.directions[Direction.PRODUCTION].anki_due == prod["due"]
+        assert item.directions[Direction.PRODUCTION].state is SRSState.NEW
+        assert _request_rows(db) == 0
+        assert db.production_request_states() == {}
+
+    async def test_a_graduated_word_gets_its_production_card_at_the_front(self, tmp_path) -> None:
+        from tests.test_anki_promote_production import _add_note, _add_word, _make_sync, _prod_cards
+
+        conn, db, media = _sync_fixture(tmp_path)
+        other = _add_note(conn, 900, "bil", "car")
+        _add_word(db, "bil", "car", note_id=900, card_id=other)
+        card_id = _add_note(conn, 1000, "hus", "house")
+        coll_id = _add_word(db, "hus", "house", note_id=1000, card_id=card_id)  # recognition REVIEW
+        db.request_production(coll_id)
+
+        await _make_sync(conn, db, media).promote_production_cards()
+
+        prod_due = _prod_cards(conn, 1000)[0]["due"]
+        assert prod_due < _PRODUCTION_BAND_FLOOR, "the requested card went into the band"
+        assert prod_due < _min_new_due(conn, exclude_nid=1000)
+        # A graduated recognition card keeps its schedule: no position is written to it.
+        assert conn.execute("SELECT type, due FROM cards WHERE id = ?", (card_id,)).fetchone()[:] == (2, 900)
+
+    async def test_a_word_with_no_staged_picture_waits_a_sync_and_stays_asked(self, tmp_path) -> None:
+        """The 1,384-of-1,388 shape (review F3): no picture yet, so the first sync cannot mint it."""
+        from app.cards.media.vocab_media import store_tt_media
+        from tests.test_anki_promote_production import _add_note, _add_word, _make_sync, _prod_cards, _staged_image
+
+        conn, db, media = _sync_fixture(tmp_path)
+        card_id = _add_note(conn, 1000, "hus", "house")
+        _new_recognition(conn, 1000)
+        coll_id = _add_word(db, "hus", "house", note_id=1000, card_id=card_id, state=SRSState.NEW, image=False)
+        db.request_production(coll_id)
+
+        first = await _make_sync(conn, db, media).promote_production_cards()
+        assert (first.minted, first.awaiting_image) == (0, 1)
+        assert _prod_cards(conn, 1000) == []
+        assert db.production_request_states() == {coll_id: True}
+        # The rec card is not moved until the card can be made: bringing the word
+        # forward without its production card would serve only half the ask.
+        assert conn.execute("SELECT due FROM cards WHERE id = ?", (card_id,)).fetchone()[0] == 2259
+
+        filename, data = _staged_image("hus", "house")
+        store_tt_media(db, coll_id, "image", filename, data)  # what the pre-stage does after the sync
+        second = await _make_sync(conn, db, media).promote_production_cards()
+        assert second.minted == 1
+        assert len(_prod_cards(conn, 1000)) == 1
+
+    async def test_a_request_the_notetype_cannot_carry_is_declined(self, tmp_path) -> None:
+        from tests.test_anki_promote_production import BASIC_MID, _add_note, _add_word, _make_sync
+
+        conn, db, media = _sync_fixture(tmp_path)
+        card_id = _add_note(conn, 1000, "hus", "house", mid=BASIC_MID)
+        coll_id = _add_word(db, "hus", "house", note_id=1000, card_id=card_id, state=SRSState.NEW)
+        db.request_production(coll_id)
+
+        report = await _make_sync(conn, db, media).promote_production_cards()
+
+        assert report.no_template == 1
+        assert db.production_request_states() == {}
+        assert db.count_words_awaiting_production() == 0
+
+    async def test_a_word_routed_to_a_cloze_clears_its_request_and_comes_forward(self, tmp_path) -> None:
+        """The cloze route serves the ask too; the row must not revive when that cloze is retired (F5)."""
+        from tests.test_anki_promote_production import NOUN_TABLE, _add_note, _add_word, _make_sync
+
+        conn, db, media = _sync_fixture(tmp_path)
+        _add_note(conn, 900, "bil", "car")
+        conn.execute("UPDATE cards SET type = 0, queue = 0, due = 1518 WHERE nid = 900")  # a deck word, new
+        card_id = _add_note(
+            conn,
+            1000,
+            "valp",
+            "puppy",
+            examples="Valpen er veldig leken (<i>The puppy is very playful</i>)",
+            inflections=NOUN_TABLE,
+        )
+        _new_recognition(conn, 1000)
+        coll_id = _add_word(db, "valp", "puppy", note_id=1000, card_id=card_id, state=SRSState.NEW, unpicturable=True)
+        db.request_production(coll_id)
+
+        report = await _make_sync(conn, db, media).promote_production_cards()
+
+        assert report.clozed == 1
+        assert _request_rows(db) == 0
+        rec_due = conn.execute("SELECT due FROM cards WHERE id = ?", (card_id,)).fetchone()[0]
+        assert rec_due < _min_new_due(conn, exclude_nid=1000)
+        assert db.get_collocation_by_id(coll_id)[1].directions[Direction.RECOGNITION].anki_due == rec_due
+
+    async def test_a_graduated_word_routed_to_a_cloze_keeps_its_recognition_schedule(self, tmp_path) -> None:
+        """A recognition card that is not new is never given a position (due is a schedule there)."""
+        from tests.test_anki_promote_production import NOUN_TABLE, _add_note, _add_word, _make_sync
+
+        conn, db, media = _sync_fixture(tmp_path)
+        card_id = _add_note(
+            conn,
+            1000,
+            "valp",
+            "puppy",
+            examples="Valpen er veldig leken (<i>The puppy is very playful</i>)",
+            inflections=NOUN_TABLE,
+        )
+        coll_id = _add_word(db, "valp", "puppy", note_id=1000, card_id=card_id, unpicturable=True)
+        db.request_production(coll_id)
+
+        report = await _make_sync(conn, db, media).promote_production_cards()
+
+        assert report.clozed == 1
+        assert _request_rows(db) == 0
+        assert conn.execute("SELECT type, due FROM cards WHERE id = ?", (card_id,)).fetchone()[:] == (2, 900)
+
+    async def test_a_cloze_served_word_with_no_recognition_card_id_moves_nothing(self, tmp_path) -> None:
+        from tests.test_anki_promote_production import NOUN_TABLE, _add_note, _add_word, _make_sync
+
+        conn, db, media = _sync_fixture(tmp_path)
+        _add_note(
+            conn,
+            1000,
+            "valp",
+            "puppy",
+            examples="Valpen er veldig leken (<i>The puppy is very playful</i>)",
+            inflections=NOUN_TABLE,
+        )
+        coll_id = _add_word(db, "valp", "puppy", note_id=1000, card_id=None, state=SRSState.NEW, unpicturable=True)
+        db.request_production(coll_id)
+
+        report = await _make_sync(conn, db, media).promote_production_cards()
+
+        assert report.clozed == 1
+        assert _request_rows(db) == 0
+        assert conn.execute("SELECT due FROM cards WHERE nid = 1000").fetchone()[0] == 900
 
 
 class TestApi:

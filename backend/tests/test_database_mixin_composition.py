@@ -157,4 +157,5 @@ def test_public_method_count_pinned() -> None:
     # +delete_sentence_rows_for_card_graves (a sentence card deleted in Anki is honoured — x6xn, Layer 111)
     # +get_queue_media (the review queue's media in one query — xnv9.3)
     # +request_production, production_request_states (the reader's Make a production card — dvdm.4)
-    assert count == 179
+    # +clear_production_request, decline_production_request (its served and declined ends — PR #582 review)
+    assert count == 181
