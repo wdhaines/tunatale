@@ -92,6 +92,14 @@ def rich(s: str) -> str:
     return re.sub(r"_([^_]+)_", r"<i>\1</i>", _esc(s))
 
 
+def _who(speaker: str, after: str) -> str:
+    """The speaker's label and what follows it; nothing for a line with no speaker (a narrator, h0q3.75)."""
+    if not speaker:
+        return ""
+    sep = after.rstrip()
+    return f'<span class="tt-who">{_esc(speaker)}{sep}</span>{after[len(sep) :]}'
+
+
 def _gloss_rows(glosses: tuple[Gloss, ...]) -> str:
     return "".join(f'<div class="tt-gloss"><b>{_esc(g.word)}</b> {rich(g.gloss)}</div>' for g in glosses)
 
@@ -135,9 +143,7 @@ class SentenceCard:
         if self.picture:
             top = f'<div class="tt-pic"><img src="{html.escape(self.picture)}"></div>'
         elif self.cue is not None:
-            top = (
-                f'<div class="tt-cue"><span class="tt-who">{_esc(self.cue.speaker)}</span> {_esc(self.cue.text)}</div>'
-            )
+            top = f'<div class="tt-cue">{_who(self.cue.speaker, " ")}{_esc(self.cue.text)}</div>'
             top += f"[sound:{cue_audio}]" if cue_audio else ""
         else:
             top = ""
@@ -146,7 +152,7 @@ class SentenceCard:
         else:
             s, e = self.blank
             say = f"{_esc(self.text[:s])}{{{{c1::{_esc(self.text[s:e])}}}}}{_esc(self.text[e:])}"
-        return f'{top}<div class="tt-say"><span class="tt-who">{_esc(self.speaker)}:</span> {say}</div>'
+        return f'{top}<div class="tt-say">{_who(self.speaker, ": ")}{say}</div>'
 
     def back_extra(self, answer_audio: str | None = None) -> str:
         """Back Extra: the blank's gloss, the English and the word-by-word glosses openly; the cue's meaning closed."""

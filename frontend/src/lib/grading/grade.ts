@@ -251,7 +251,9 @@ export function sayLine(
       hidden: card.text.slice(start, end),
       after: card.text.slice(end),
       english: card.gloss,
-      prompt: card.cue ? [`${card.cue.speaker}: ${card.cue.text}`] : [],
+      prompt: card.cue
+        ? [card.cue.speaker ? `${card.cue.speaker}: ${card.cue.text}` : card.cue.text]
+        : [],
       promptEnglish: [],
       choice: null,
     };

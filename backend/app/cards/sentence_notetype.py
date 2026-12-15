@@ -69,7 +69,9 @@ AFMT = (
     '<div class="tt-folds">'
     '{{#Glosses}}<details class="tt-fold" open><summary>Word by word</summary>'
     '<div class="tt-glosses">{{Glosses}}</div>' + _SOURCE + "</details>{{/Glosses}}"
-    '{{#CueMeans}}<details class="tt-fold"><summary>What {{CueSpeaker}} said</summary>{{CueMeans}}'
+    '{{#CueMeans}}<details class="tt-fold"><summary>'
+    "{{#CueSpeaker}}What {{CueSpeaker}} said{{/CueSpeaker}}{{^CueSpeaker}}What the cue means{{/CueSpeaker}}"
+    "</summary>{{CueMeans}}"
     "{{^Glosses}}" + _SOURCE + "{{/Glosses}}</details>{{/CueMeans}}"
     "</div>"
     "</div>"
