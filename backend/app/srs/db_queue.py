@@ -40,7 +40,8 @@ class DbQueueMixin:
                 """,
                 (direction.value, end_of_day, *_NON_REVIEWABLE_STATES),
             ).fetchall()
-            return [(r["id"], self._row_to_item(conn, r), r["language_code"]) for r in rows]
+            items = self._rows_to_items(conn, rows)
+            return [(r["id"], item, r["language_code"]) for r, item in zip(rows, items, strict=True)]
 
     def get_learning_items(
         self,
@@ -67,7 +68,8 @@ class DbQueueMixin:
                 """,
                 (direction.value, *_LEARNING_STATES),
             ).fetchall()
-            return [(r["id"], self._row_to_item(conn, r), r["language_code"]) for r in rows]
+            items = self._rows_to_items(conn, rows)
+            return [(r["id"], item, r["language_code"]) for r, item in zip(rows, items, strict=True)]
 
     def get_new_items(
         self,
@@ -147,7 +149,8 @@ class DbQueueMixin:
                 """,
                 (direction.value, limit),
             ).fetchall()
-            return [(r["id"], self._row_to_item(conn, r), r["language_code"]) for r in rows]
+            items = self._rows_to_items(conn, rows)
+            return [(r["id"], item, r["language_code"]) for r, item in zip(rows, items, strict=True)]
 
     def list_anki_cards_graded_today(self, today: date) -> list[tuple[int, str]]:
         """Return (anki_card_id, state) for every direction with last_review today.
