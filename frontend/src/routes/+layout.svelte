@@ -361,7 +361,8 @@
 		   slightly wider than macOS). The fix then was flex-wrap, which on the
 		   owner's phone at the DEFAULT font pushed Reperensiya onto a second row of
 		   its own (Cebuano labels plus a three-number badge, 2026-12-14). Tighter
-		   link padding and a 0.8rem label fit all four in view at 412px/16px even
+		   link padding and a 0.8rem label fit all four in view at 412px/16px on macOS
+		   (CI Linux fonts are ~50px wider; the phone is the instrument) even
 		   with every label switched to Cebuano; past that (360px, a larger font), the row
 		   scrolls and the page never widens. Pinned by global-nav-layout.spec.ts. */
 		flex-wrap: nowrap;
