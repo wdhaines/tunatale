@@ -11,7 +11,9 @@ The Anki safety backup runs before the TunaTale transaction opens.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import hashlib
+import re
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +27,7 @@ from app.plugins.anki_sync.production_card import IMAGE_FIELD
 from app.plugins.anki_sync.safety import safe_open
 from app.plugins.anki_sync.sqlite_reader import (
     AnkiCard,
+    AnkiNote,
     extract_disambig_from_fields,
     extract_gloss_from_fields,
     extract_inline_images,
@@ -38,6 +41,12 @@ from app.plugins.anki_sync.sqlite_reader import (
     list_media_refs,
     resolve_deck_name,
 )
+from app.plugins.anki_sync.sync_common import (
+    extract_cloze_note,
+    extract_cloze_sentence_translation,
+    extract_cloze_translation,
+)
+from app.srs.contrast_card import note_unit
 from app.srs.database import SRSDatabase
 from app.srs.drill_card import is_drill_media
 from app.srs.lemmatizer import headword_lemma
@@ -221,6 +230,51 @@ def _build_directions(
     return directions
 
 
+CLOZE_NOTETYPE = "Cloze"  # Anki's built-in, which create_cloze_note writes: Text + Back Extra
+_BLANK = re.compile(r"\{\{c1::(.*?)\}\}", re.S)
+_GRAMMAR = re.compile(r'<span class="grammar">(.*?)</span>', re.S)
+_TAGS = re.compile(r"<[^>]+>")
+
+
+def _cloze_unit(note: AnkiNote, language_code: str) -> SyntacticUnit | None:
+    """A Cloze note as the cloze row ``sync_create_new`` minted it from (tunatale-p7z1), or ``None``.
+
+    A contrast or focus note's field 0 is its grid or its bold English, so it is read back
+    through ``contrast_card.note_unit``, which keeps its ``morph:pair-``/``morph:focus-`` key.
+    Any other cloze is its sentence with the blank marked: the blank is the row's text, and the
+    translations and note come from Back Extra. ``None`` when field 0 has no ``c1`` blank.
+    """
+    text_field = note.fields[0]
+    back = note.fields[1] if len(note.fields) > 1 else ""
+    grammar_match = _GRAMMAR.search(back)
+    grammar = grammar_match.group(1).strip() if grammar_match else ""
+    sentence_translation = extract_cloze_sentence_translation(back)
+    unit = note_unit(language_code, text_field, grammar=grammar, sentence_translation=sentence_translation)
+    if unit is not None:
+        return dataclasses.replace(unit, source="anki")
+    blank = _BLANK.search(text_field)
+    if blank is None:
+        return None
+    text = _TAGS.sub("", blank.group(1)).strip()
+    if not text:
+        return None
+    words = len(text.split())
+    return SyntacticUnit(
+        text=text,
+        translation=extract_cloze_translation(back),
+        word_count=words,
+        difficulty=1,
+        source="anki",
+        frequency=0,
+        lemma=headword_lemma(text, language_code) if words == 1 else None,
+        card_type="cloze",
+        source_sentence=text_field,
+        source_sentence_translation=sentence_translation,
+        note=extract_cloze_note(back),
+        grammar=grammar,
+    )
+
+
 def import_seed(
     deck_name: str | None = None,
     deck_id: int | None = None,
@@ -304,6 +358,9 @@ def import_seed(
     db = SRSDatabase(tunatale_db_path)
     with db.begin_transaction(dry_run=dry_run):
         for note in notes:
+            if note.notetype_name == CLOZE_NOTETYPE:
+                _import_cloze(db, note, card_map.get(note.id, []), language_code, results)
+                continue
             # Notetypes with a field-role profile (e.g. Norwegian's 17-field deck)
             # read L2/translation/disambig by field name; everything else (the
             # Slovene decks) falls back to the positional/HTML heuristics.
@@ -411,6 +468,36 @@ def import_seed(
             _refresh_media_for_collocation(anki_media_path, note.fields, coll_id, media_dir, db, results)
 
     return results
+
+
+def _import_cloze(
+    db: SRSDatabase, note: AnkiNote, cards: list[AnkiCard], language_code: str, results: dict[str, Any]
+) -> None:
+    """One Cloze note as a production-only cloze row, never through the vocab field readers.
+
+    A cloze has one card, which the reader names RECOGNITION by its ord 0 (Cloze has no field
+    profile); TT reviews a cloze as PRODUCTION only, so the card's state is keyed there.
+    """
+    unit = _cloze_unit(note, language_code)
+    if unit is None:
+        print(f"SKIP cloze with no c1 blank: nid={note.id}", flush=True)
+        results["skipped_non_vocab"] += 1
+        return
+    guid = compute_guid(unit.text, language_code, unit.disambig_key)
+    existing = db.get_collocation_by_guid(guid) or db.get_collocation_by_anki_note_id(note.id)
+    if existing is not None and existing.guid != guid:
+        print(f"SKIP anki_note_id match: nid={note.id} existing guid={existing.guid!r} incoming guid={guid!r}")
+        results["skipped_guid_collisions"] += 1
+        return
+    # A cloze has one card; the comprehension is the card's, keyed PRODUCTION (none if the reader dropped it).
+    directions = {
+        Direction.PRODUCTION: dataclasses.replace(card.fsrs_state, direction=Direction.PRODUCTION)  # noqa: B035
+        for card in cards[:1]
+    }
+    db.upsert_by_guid(unit, language_code, directions, anki_note_id=note.id)
+    if existing is None:
+        results["new_parents"] += 1
+        results["new_directions"] += len(directions)
 
 
 def _cli() -> None:

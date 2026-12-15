@@ -41,7 +41,7 @@ from app.generation.affix_drill import DrillRoot, drill_root
 from app.languages import get_a1_morphology
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.a1_morphology import AffixPattern
-from app.srs.focus_card import focus
+from app.srs.focus_card import focus, focus_cards
 from app.srs.function_words import make_cloze_text, uncloze_text
 
 _PAIR_PREFIX = "morph:pair-"
@@ -179,3 +179,37 @@ def cloze_note_text(language_code: str, unit: SyntacticUnit, sentence: str) -> s
     rows += [f"{english}: {_bare(form) if i == card.blank else form}" for i, (form, english) in enumerate(card.cells)]
     grid = "<br>".join(rows)
     return f"{grid}<br><br>{sentence}" if card.line else grid
+
+
+def note_unit(language_code: str, text_field: str, *, grammar: str, sentence_translation: str) -> SyntacticUnit | None:
+    """The contrast or focus card a Cloze note's field 0 is, as TT stores it; ``None`` for any other note.
+
+    The inverse of :func:`cloze_note_text`, for a deck read back from Anki (tunatale-p7z1). *grammar*
+    is the ``root · English`` hint the note's Back Extra carries, which is the only place a focus
+    note names its root; *sentence_translation* is the lesson line's English, which only Back Extra
+    holds. A candidate is read from the language's table as it is today and kept only when
+    :func:`cloze_note_text` writes exactly *text_field* back, so a note the table no longer makes
+    comes back ``None`` and is read as the plain cloze it also is.
+    """
+    bundle = get_a1_morphology(language_code)
+    grid, _, line = text_field.partition("<br><br>")
+    roots = {grid.split("<br>")[0].partition(" · ")[0], grammar.partition(" · ")[0]} - {""}
+    for root in roots:
+        for pattern in bundle.patterns if bundle is not None else ():
+            for card in focus_cards(language_code, pattern, root):
+                if card.note_text() == text_field:
+                    return card.unit()
+            if pattern.sentences:
+                continue
+            ready = drill_root(language_code, root, pattern)
+            if not isinstance(ready, DrillRoot):
+                continue
+            for blank in range(len(ready.cells)):
+                said = (uncloze_text(line), sentence_translation) if line else None
+                try:
+                    unit = card_for(ready, pattern, blank, line=said).unit()
+                except ValueError:  # the line does not say this cell's form
+                    continue
+                if cloze_note_text(language_code, unit, unit.source_sentence) == text_field:
+                    return unit
+    return None
