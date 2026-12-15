@@ -18,6 +18,27 @@ from app.plugins.languages.ceb.take_check import take_check_config
 
 _DATA = Path(__file__).parent / "data"
 _style_notes = (_DATA / "style.md").read_text(encoding="utf-8").strip()
+# The CEFR levels in the affix chart's terms (tunatale-u8nz.35): Cebuano verbs mark reality status
+# (realis begun / irrealis not begun) and trigger, not tense, so the default table's 'present
+# tense' at A1 asked for something the language cannot do. Wording: the owner's draft, 2026-12-14
+# (never 'focus', never 'tense': memory project_affix_reference_terminology).
+_CEFR_DESCRIPTIONS = {
+    "A1": (
+        "Short isolated phrases; agent trigger verbs only (mo-/mi-, mag-/nag-), in realis and irrealis; "
+        "no subordinate clauses"
+    ),
+    "A2": (
+        "Simple connected sentences; adds the patient and circumstantial triggers (-on/gi-, -an/gi-...-an) "
+        "and wala with the dependent form; basic connectors (ug, pero, kay)"
+    ),
+    "B1": (
+        "Multi-clause sentences; adds the instrument trigger (i-), stative ma-/na- and potential "
+        "maka-/naka-; clauses joined by the linker nga"
+    ),
+    "B2": (
+        "Complex sentences, nuanced register; the trigger chosen for emphasis, freer word order, idiomatic expressions"
+    ),
+}
 
 
 @cache
@@ -239,6 +260,7 @@ register(
         # dominant in training data (tunatale-u8nz.4). All three data files are
         # orchestrator-drafted and not yet native-checked (tunatale-u8nz.9).
         style_notes=_style_notes,
+        cefr_descriptions=_CEFR_DESCRIPTIONS,
         function_words_path=_DATA / "function_words.json",
         numbers_path=_DATA / "numbers.json",
         spatial_path=_DATA / "spatial.json",

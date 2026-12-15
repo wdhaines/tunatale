@@ -41,7 +41,7 @@ def test_system_prompt_contains_dialogue_density_floor():
 
 
 def test_cefr_block_contains_level():
-    block = _build_cefr_block("B1")
+    block = _build_cefr_block("B1", "no")
     assert "B1" in block
 
 
@@ -52,7 +52,7 @@ def test_cefr_block_describes_only_the_level_in_play():
     appears inside the A1 description and a code-only assertion would not notice
     the other three coming back.
     """
-    block = _build_cefr_block("A2")
+    block = _build_cefr_block("A2", "no")
     assert "Simple connected sentences" in block
     assert "no subordinate clauses" not in block  # A1
     assert "relative clauses" not in block  # B1
@@ -65,7 +65,7 @@ def test_cefr_block_unknown_level_falls_back_to_the_full_ladder():
     The narrowing above is only safe because this path exists: a caller passing
     something outside the table still gets the model a register to aim at.
     """
-    block = _build_cefr_block("C1")
+    block = _build_cefr_block("C1", "no")
     assert "no subordinate clauses" in block
     assert "Simple connected sentences" in block
     assert "relative clauses" in block

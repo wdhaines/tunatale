@@ -416,6 +416,11 @@ class LanguageConfig:
     # Loaded from the plugin's ``data/style.md`` at import time; empty string
     # when the language has no style file (``en``).
     style_notes: str = ""
+    # The plugin's own words for each CEFR level in the story prompt (tunatale-u8nz.35), level ->
+    # text; None keeps the default table (``generation.prompts._CEFR_DESCRIPTIONS``), which
+    # describes the levels by tense. A language whose verbs mark something else (Cebuano: reality
+    # status and trigger) says so here, or the model argues with the instruction.
+    cefr_descriptions: Mapping[str, str] | None = None
     # Path to the per-language function-word JSON config, or ``None`` when the
     # language has no curated function-word policy.
     function_words_path: Path | None = None
@@ -1205,6 +1210,11 @@ def format_vocab_headword(lemma: str, upos: str | None, code: str) -> str:
         return config.verb_headword_fn(lemma)
     marker = get_infinitive_marker(code) if upos == "VERB" else None
     return f"{marker} {lemma}" if marker else lemma
+
+
+def get_cefr_descriptions(code: str) -> Mapping[str, str] | None:
+    """The language's own CEFR level descriptions, or None for the default table (or an unknown code)."""
+    return _facet(code, "cefr_descriptions", None)
 
 
 def get_style_notes(code: str) -> str:
