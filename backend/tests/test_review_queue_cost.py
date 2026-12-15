@@ -157,3 +157,96 @@ def test_a_deck_open_builds_the_main_queue_once(api_app_state, monkeypatch):
 
     assert reads[0] == plain_reads, f"deck open read the new-card pool {reads[0]}x, a refetch {plain_reads}x"
     assert [(r, d) for r, _i, _l, d in opened] == [(r, d) for r, _i, _l, d in plain]
+
+
+# ── the queue getters load directions once per query, not once per row (xnv9.3 item 2) ──
+#
+# Measured 2026-12-15 on a copy of the live Cebuano DB: one /review build ran ~990 SQL
+# statements, 597 of them _row_to_item's per-row direction load (15 of 60 profiled ms).
+
+
+def _seed_new(db, n: int, prefix: str = "w") -> None:
+    for i in range(n):
+        db.add_collocation(
+            SyntacticUnit(text=f"{prefix}{i}", translation="x", word_count=1, difficulty=1, source="t"),
+            language_code="no",
+        )
+
+
+def _statements(db, call) -> tuple[int, object]:
+    count = [0]
+    db._conn.set_trace_callback(lambda _s: count.__setitem__(0, count[0] + 1))
+    try:
+        out = call()
+    finally:
+        db._conn.set_trace_callback(None)
+    return count[0], out
+
+
+def _per_row(db, items) -> list:
+    """The control: each item's directions as the per-row load reads them, keys in order."""
+    with db._get_conn() as conn:
+        return [list(db._load_directions(conn, cid).items()) for cid, _, _ in items]
+
+
+def test_get_new_items_runs_the_same_statements_for_one_row_or_twelve(srs_db):
+    _seed_new(srs_db, 1, "a")
+    one, got = _statements(srs_db, lambda: srs_db.get_new_items(limit=50, gather_descending=False))
+    assert len(got) == 1
+    _seed_new(srs_db, 11, "b")
+    twelve, got = _statements(srs_db, lambda: srs_db.get_new_items(limit=50, gather_descending=False))
+    assert len(got) == 12
+    assert twelve == one
+
+
+def test_get_due_and_learning_items_do_not_grow_with_the_rows(srs_db):
+    ids = [_seed_due_vocab(srs_db, "d0")]
+    one, _ = _statements(srs_db, lambda: srs_db.get_due_items(anki_today()))
+    ids += [_seed_due_vocab(srs_db, f"d{i}") for i in range(1, 9)]
+    nine, got = _statements(srs_db, lambda: srs_db.get_due_items(anki_today()))
+    assert len(got) == 9 and nine == one
+    for i in range(len(ids)):
+        srs_db.update_direction(
+            srs_db.get_collocation(f"d{i}").guid,
+            Direction.RECOGNITION,
+            DirectionState(direction=Direction.RECOGNITION, state=SRSState.LEARNING, due_at=datetime.now(UTC)),
+        )
+    first, got = _statements(srs_db, srs_db.get_learning_items)
+    assert len(got) == 9
+    srs_db.update_direction(
+        srs_db.get_collocation("d0").guid,
+        Direction.RECOGNITION,
+        DirectionState(direction=Direction.RECOGNITION, state=SRSState.REVIEW, due_at=datetime.now(UTC)),
+    )
+    eight, got = _statements(srs_db, srs_db.get_learning_items)
+    assert len(got) == 8 and eight == first
+
+
+def test_each_row_gets_its_own_directions_in_the_per_row_order(srs_db):
+    _seed_new(srs_db, 6)
+    srs_db.update_direction(
+        srs_db.get_collocation("w3").guid,
+        Direction.PRODUCTION,
+        DirectionState(direction=Direction.PRODUCTION, state=SRSState.LEARNING, due_at=datetime.now(UTC), reps=3),
+    )
+    # production new cards wait on their recognition sibling (the Phase 3 gate), so read the
+    # production side through the learning getter
+    for items in (
+        srs_db.get_new_items(limit=50, gather_descending=False),
+        srs_db.get_learning_items(Direction.PRODUCTION),
+    ):
+        assert items
+        assert [list(item.directions.items()) for _, item, _ in items] == _per_row(srs_db, items)
+    w3 = next(i for _, i, _ in srs_db.get_new_items(limit=50, gather_descending=False) if i.syntactic_unit.text == "w3")
+    assert w3.directions[Direction.PRODUCTION].reps == 3  # not a neighbour's state
+
+
+def test_a_row_with_one_direction_gets_only_that_one(srs_db):
+    _seed_new(srs_db, 2)
+    cid = srs_db.get_collocation_id_by_guid(srs_db.get_collocation("w1").guid)
+    with srs_db._get_conn() as conn:
+        conn.execute("DELETE FROM collocation_directions WHERE collocation_id = ? AND direction = 'production'", (cid,))
+    items = srs_db.get_new_items(limit=50, gather_descending=False)
+    by_text = {i.syntactic_unit.text: i for _, i, _ in items}
+    assert set(by_text["w1"].directions) == {Direction.RECOGNITION}
+    assert set(by_text["w0"].directions) == {Direction.RECOGNITION, Direction.PRODUCTION}

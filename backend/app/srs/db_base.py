@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+from collections.abc import Sequence
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
@@ -165,6 +166,8 @@ CREATE TABLE IF NOT EXISTS lesson_listens (
 # Derived from the field registry (app/srs/direction_fields.py) — register new
 # columns there, never append here.
 _DIR_COLUMNS = tuple(f.column for f in DIRECTION_FIELDS)
+# Ids per IN (...) list: under SQLite's default 999-variable limit on older builds.
+_IN_CHUNK = 900
 
 #: SQL for ``collocations.dirty_fields`` with ``card_data`` added (once): the flag
 #: that makes the next push rebuild a "TT Sentence" note from its line's rows.
@@ -392,7 +395,40 @@ class SRSDatabaseBase:
             directions[ds.direction] = ds
         return directions
 
-    def _row_to_item(self, conn: sqlite3.Connection, row: sqlite3.Row) -> SRSItem:
+    def _load_directions_for(
+        self, conn: sqlite3.Connection, collocation_ids: Sequence[int]
+    ) -> dict[int, dict[Direction, DirectionState]]:
+        """``_load_directions`` for many rows in one query per chunk (tunatale-xnv9.3).
+
+        Each row's directions keep the per-row order: the per-row query reads the
+        (collocation_id, direction) primary key, so they come in direction order.
+        A row with none gets an empty dict, as ``_load_directions`` gives it.
+        """
+        out: dict[int, dict[Direction, DirectionState]] = {cid: {} for cid in collocation_ids}
+        ids = list(out)
+        for start in range(0, len(ids), _IN_CHUNK):
+            chunk = ids[start : start + _IN_CHUNK]
+            rows = conn.execute(
+                f"SELECT collocation_id, direction, {', '.join(_DIR_COLUMNS)} FROM collocation_directions "
+                f"WHERE collocation_id IN ({','.join('?' * len(chunk))}) ORDER BY collocation_id, direction",
+                chunk,
+            ).fetchall()
+            for row in rows:
+                ds = direction_state_from_row(row)
+                out[row["collocation_id"]][ds.direction] = ds
+        return out
+
+    def _rows_to_items(self, conn: sqlite3.Connection, rows: Sequence[sqlite3.Row]) -> list[SRSItem]:
+        """``_row_to_item`` over *rows*, their directions loaded in one query, not one per row."""
+        directions = self._load_directions_for(conn, [r["id"] for r in rows])
+        return [self._row_to_item(conn, r, directions[r["id"]]) for r in rows]
+
+    def _row_to_item(
+        self,
+        conn: sqlite3.Connection,
+        row: sqlite3.Row,
+        directions: dict[Direction, DirectionState] | None = None,
+    ) -> SRSItem:
         unit = SyntacticUnit(
             text=row["text"],
             translation=row["translation"],
@@ -414,7 +450,8 @@ class SRSDatabaseBase:
             card_type=row["card_type"] if "card_type" in row.keys() else "vocab",  # noqa: SIM118
             card_data=row["card_data"] if "card_data" in row.keys() else "",  # noqa: SIM118
         )
-        directions = self._load_directions(conn, row["id"])
+        if directions is None:
+            directions = self._load_directions(conn, row["id"])
         return SRSItem(
             syntactic_unit=unit,
             directions=directions,
