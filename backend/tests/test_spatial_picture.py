@@ -253,6 +253,11 @@ class TestDispatch:
             ("spodaj", "sl", "down; downstairs", "down_there"),
             ("nad", "sl", "above", "above"),
             ("pod", "sl", "under", "under"),
+            # A place in a line in Slovene too (tunatale-sg97): SSKJ² pŕvi 1, zádnji 2-3.
+            ("prvi", "sl", "first", "first"),
+            ("zadnji", "sl", "last", "last"),
+            ("prvi", "sl", "1st", "first"),  # the live deck's own gloss (card 257, 2026-12-15)
+            ("zadnji", "sl", "last; final", "last"),
             # Productive roots the POS route had made clozes (the user, 2026-10-14:
             # "it's about pictureability"); drawn with a flag for the place.
             ("gikan", "ceb", "come from", "from"),
@@ -293,6 +298,11 @@ class TestDispatch:
             ("wala", "ceb", "none"),  # a homograph of "left", glossed as its other sense
             ("tunga", "ceb", "half"),
             ("naa", "ceb", "has"),  # Wolff's anáa {3}: a possession, not a presence
+            # SSKJ² homographs (tunatale-sg97): zádnji 1 is the back of a thing, pŕvi 2 the
+            # best and pŕvi 4 the front; neither is a place in a line.
+            ("zadnji", "sl", "rear; back; hind"),
+            ("prvi", "sl", "best; top-grade"),
+            ("prvi", "sl", "front"),
             ("under", "no", ""),  # no gloss: cannot confirm the sense, so no picture
             ("hus", "no", "house"),  # not a spatial word at all
             ("fem", "no", "five"),
