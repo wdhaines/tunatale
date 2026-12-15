@@ -27,18 +27,60 @@
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 
-	// tunatale-iiwm.10: a picture another card already shows is saved anyway
-	// (the owner may share one on purpose), and the modal stays open to say so.
-	// Once saved, every way out refreshes the list.
-	let sharedWith = $state<ImageItemResponse['shared_with']>(null);
+	// tunatale-fau0.5: a picture another card already shows is refused (409
+	// picture_shown) until the learner answers: same meaning re-sends it with the
+	// answer, which shares it and suspends one production card; a different use
+	// sends nothing and asks for another picture. Once saved, every way out
+	// refreshes the list.
+	type Attempt = (sameMeaning: boolean) => Promise<ImageItemResponse>;
+	type CardRef = NonNullable<ImageItemResponse['shared_with']>;
+	let asking = $state<{ sharedWith: CardRef; attempt: Attempt } | null>(null);
+	let saved = $state<ImageItemResponse | null>(null);
+	let pickAnother = $state(false);
+
+	function shownOn(e: unknown): CardRef | null {
+		const err = e as { status?: number; detail?: { code?: string; shared_with: CardRef } };
+		return err.status === 409 && err.detail?.code === 'picture_shown' ? err.detail.shared_with : null;
+	}
+
+	/** Run *attempt* without the answer; a picture shown elsewhere turns into the question. */
+	async function save(attempt: Attempt) {
+		pickAnother = false;
+		try {
+			afterSave(await attempt(false));
+		} catch (e) {
+			const sharedWith = shownOn(e);
+			if (!sharedWith) throw e;
+			asking = { sharedWith, attempt };
+		}
+	}
 
 	function afterSave(resp: ImageItemResponse) {
-		if (resp.shared_with) sharedWith = resp.shared_with;
+		if (resp.shared_with) saved = resp;
 		else onupdated();
 	}
 
+	async function sameMeaning(attempt: Attempt) {
+		busy = true;
+		error = null;
+		try {
+			const resp = await attempt(true);
+			asking = null;
+			afterSave(resp);
+		} catch (e) {
+			error = e instanceof Error ? e.message : String(e);
+		} finally {
+			busy = false;
+		}
+	}
+
+	function differentUse() {
+		asking = null;
+		pickAnother = true;
+	}
+
 	function close() {
-		if (sharedWith) onupdated();
+		if (saved) onupdated();
 		else onclose();
 	}
 
@@ -97,7 +139,7 @@
 		busy = true;
 		error = null;
 		try {
-			afterSave(await api.setItemImageFromUrl(item.id, url));
+			await save((same) => api.setItemImageFromUrl(item.id, url, same));
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
 		} finally {
@@ -123,9 +165,9 @@
 		pasteLoading = true;
 		error = null;
 		try {
-			const resp = await api.setItemImageFromUrl(item.id, pasteUrl.trim());
+			const url = pasteUrl.trim();
+			await save((same) => api.setItemImageFromUrl(item.id, url, same));
 			pasteUrl = '';
-			afterSave(resp);
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
 		} finally {
@@ -140,7 +182,7 @@
 		busy = true;
 		error = null;
 		try {
-			afterSave(await api.uploadItemImage(item.id, file));
+			await save((same) => api.uploadItemImage(item.id, file, same));
 		} catch (err) {
 			error = err instanceof Error ? err.message : String(err);
 		} finally {
@@ -171,11 +213,28 @@
 			<p class="error" role="alert">{error}</p>
 		{/if}
 
-		{#if sharedWith}
+		{#if asking}
+			{@const attempt = asking.attempt}
+			<div class="shared ask" role="group" aria-label={t('imageEditModal.askLabel')}>
+				<p>{t('imageEditModal.pictureShown', { id: asking.sharedWith.id, text: asking.sharedWith.text })}</p>
+				<div class="ask-choices">
+					<button onclick={() => sameMeaning(attempt)} disabled={busy}>{t('imageEditModal.sameMeaning')}</button>
+					<button onclick={differentUse} disabled={busy}>{t('imageEditModal.differentUse')}</button>
+				</div>
+				<p class="muted hint">{t('imageEditModal.sameMeaningHint')}</p>
+			</div>
+		{:else if saved?.shared_with}
 			<div class="shared" role="status">
-				<span>{t('imageEditModal.sharedWith', { id: sharedWith.id, text: sharedWith.text })}</span>
+				<span>
+					{t('imageEditModal.sharedWith', { id: saved.shared_with.id, text: saved.shared_with.text })}
+					{#if saved.production_suspended}
+						{t('imageEditModal.productionSuspended', { text: saved.production_suspended.text })}
+					{/if}
+				</span>
 				<button onclick={onupdated}>{t('imageEditModal.done')}</button>
 			</div>
+		{:else if pickAnother}
+			<p class="muted" role="status">{t('imageEditModal.pickAnother')}</p>
 		{/if}
 
 		{#if busy}
@@ -338,6 +397,18 @@
 		border: 1px solid var(--color-warning);
 		border-radius: var(--radius);
 		margin-bottom: 0.5rem;
+	}
+	.ask p {
+		margin: 0;
+		flex-basis: 100%;
+	}
+	.ask-choices {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+	.ask .hint {
+		font-size: 0.8rem;
 	}
 	.current-img-wrap {
 		display: flex;

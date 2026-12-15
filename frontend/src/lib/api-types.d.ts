@@ -3385,6 +3385,7 @@ export interface components {
       id: number;
       /** Image Url */
       image_url: string | null;
+      production_suspended?: components["schemas"]["ImageSharedWith"] | null;
       shared_with: components["schemas"]["ImageSharedWith"] | null;
       /** Text */
       text: string;
@@ -8194,7 +8195,9 @@ export interface operations {
   };
   put_image_from_url_api_srs_items__item_id__image_put: {
     parameters: {
-      query?: never;
+      query?: {
+        same_meaning?: boolean;
+      };
       header?: never;
       path: {
         item_id: number;
@@ -8326,7 +8329,9 @@ export interface operations {
   };
   put_image_upload_api_srs_items__item_id__image_upload_put: {
     parameters: {
-      query?: never;
+      query?: {
+        same_meaning?: boolean;
+      };
       header?: never;
       path: {
         item_id: number;

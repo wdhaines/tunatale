@@ -67,7 +67,7 @@ def _resolve_item(db, item_id: int):
     return coll_id, item, lang
 
 
-def _item_response(db, coll_id: int, item, *, stored: bytes | None = None) -> dict:
+def _item_response(db, coll_id: int, item, *, shared_with: int | None = None, suspended: int | None = None) -> dict:
     img = db.get_image_filename(coll_id)
     return {
         "id": coll_id,
@@ -75,22 +75,35 @@ def _item_response(db, coll_id: int, item, *, stored: bytes | None = None) -> di
         "translation": item.syntactic_unit.translation,
         "card_type": item.syntactic_unit.card_type,
         "image_url": f"/api/srs/media/{img}" if img else None,
-        "shared_with": _shared_with(db, coll_id, stored) if stored is not None else None,
+        "shared_with": _card_ref(db, shared_with),
+        "production_suspended": _card_ref(db, suspended),
     }
 
 
-def _shared_with(db, coll_id: int, stored: bytes) -> dict | None:
-    """Name the other card already showing *stored*, for the editor to warn.
-
-    A warning, not a refusal (owner, 2026-11-13, tunatale-iiwm.10): a picture on
-    two cards can be intentional here, unlike on the automatic paths, which
-    refuse via ``vocab_media.image_no_other_card_holds``.
-    """
-    owner = db.image_digest_owner(hashlib.sha256(stored).hexdigest(), exclude_collocation_id=coll_id)
-    if owner is None:
+def _card_ref(db, coll_id: int | None) -> dict | None:
+    if coll_id is None:
         return None
-    _owner_id, owner_item, _lang = db.get_collocation_by_id(owner)
-    return {"id": owner, "text": owner_item.syntactic_unit.text}
+    _id, other, _lang = db.get_collocation_by_id(coll_id)
+    return {"id": coll_id, "text": other.syntactic_unit.text}
+
+
+def _store_picture(db, coll_id: int, item, image_bytes: bytes, ext: str, *, same_meaning: bool, source=None) -> dict:
+    """Store a picked picture, unless another card shows it and the learner has not said they mean the same.
+
+    The editor asks the design's question (tunatale-fau0.5, design
+    same-answer-words § Keeping new pairs from forming). Without
+    ``same_meaning`` a picture another card holds is refused with 409
+    ``picture_shown`` naming that card, and nothing is written: a different use
+    needs a different picture. With it, the picture is stored and the pair is
+    recorded through ``record_same_meaning``, which suspends one production card.
+    The automatic paths still refuse outright (``image_no_other_card_holds``).
+    """
+    owner = db.image_digest_owner(hashlib.sha256(image_bytes).hexdigest(), exclude_collocation_id=coll_id)
+    if owner is not None and not same_meaning:
+        raise HTTPException(status_code=409, detail={"code": "picture_shown", "shared_with": _card_ref(db, owner)})
+    replace_item_image(db, coll_id, item.syntactic_unit.translation, image_bytes, ext, source=source)
+    suspended = db.record_same_meaning(coll_id, owner) if owner is not None else None
+    return _item_response(db, coll_id, item, shared_with=owner, suspended=suspended)
 
 
 @router.get("/items/{item_id}/image/candidates", response_model=ImageCandidatesResponse)
@@ -193,6 +206,7 @@ async def put_image_from_url(
     item_id: int,
     body: _UrlBody,
     request: Request,
+    same_meaning: Annotated[bool, Query()] = False,
 ):
     db = request.state.srs_db
     coll_id, item, _lang = _resolve_item(db, item_id)
@@ -226,9 +240,7 @@ async def put_image_from_url(
         raise HTTPException(status_code=422, detail="Content is not an image")
 
     source = "langeek" if parsed.hostname == _LANGEEK_IMAGE_HOST else None
-    replace_item_image(db, coll_id, item.syntactic_unit.translation, image_bytes, ext, source=source)
-
-    return _item_response(db, coll_id, item, stored=image_bytes)
+    return _store_picture(db, coll_id, item, image_bytes, ext, same_meaning=same_meaning, source=source)
 
 
 @router.put("/items/{item_id}/image/upload", response_model=ImageItemResponse)
@@ -236,6 +248,7 @@ async def put_image_upload(
     item_id: int,
     request: Request,
     file: UploadFile,
+    same_meaning: Annotated[bool, Query()] = False,
 ):
     db = request.state.srs_db
     coll_id, item, _lang = _resolve_item(db, item_id)
@@ -248,9 +261,7 @@ async def put_image_upload(
         ext = _validate_image_bytes(contents)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="Content is not an image") from exc
-    replace_item_image(db, coll_id, item.syntactic_unit.translation, contents, ext)
-
-    return _item_response(db, coll_id, item, stored=contents)
+    return _store_picture(db, coll_id, item, contents, ext, same_meaning=same_meaning)
 
 
 @router.delete("/items/{item_id}/image", response_model=ImageItemResponse)

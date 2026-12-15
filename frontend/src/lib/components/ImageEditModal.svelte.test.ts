@@ -23,8 +23,25 @@ function imageResp(
   id: number,
   image_url: string | null = "http://x/new.jpg",
   shared_with: ImageItemResponse["shared_with"] = null,
+  production_suspended: ImageItemResponse["production_suspended"] = null,
 ): ImageItemResponse {
-  return { id, text: "vann", translation: "water", card_type: "vocab", image_url, shared_with };
+  return {
+    id,
+    text: "vann",
+    translation: "water",
+    card_type: "vocab",
+    image_url,
+    shared_with,
+    production_suspended,
+  };
+}
+
+/** The 409 the API client throws when another card shows the picture (tunatale-fau0.5). */
+function pictureShown(shared_with: { id: number; text: string }) {
+  return Object.assign(new Error("PUT /api/srs/items/1/image/upload: [object Object]"), {
+    status: 409,
+    detail: { code: "picture_shown", shared_with },
+  });
 }
 
 const mockFetchCandidates = vi.mocked(api.fetchImageCandidates);
@@ -88,7 +105,7 @@ describe("ImageEditModal", () => {
     await fireEvent.click(getByText("Set"));
 
     await waitFor(() => {
-      expect(mockSetFromUrl).toHaveBeenCalledWith(3, "http://x/new.jpg");
+      expect(mockSetFromUrl).toHaveBeenCalledWith(3, "http://x/new.jpg", false);
       expect(onupdated).toHaveBeenCalled();
     });
   });
@@ -206,7 +223,7 @@ describe("ImageEditModal", () => {
     const img = await waitFor(() => getByRole("img", { name: "water" }));
     await fireEvent.click(img.closest("button")!);
     await waitFor(() => {
-      expect(mockSetFromUrl).toHaveBeenCalledWith(3, "http://x/b.jpg");
+      expect(mockSetFromUrl).toHaveBeenCalledWith(3, "http://x/b.jpg", false);
       expect(onupdated).toHaveBeenCalled();
     });
   });
@@ -299,7 +316,7 @@ describe("ImageEditModal", () => {
     Object.defineProperty(fileInput, "files", { value: [file] });
     await fireEvent.change(fileInput);
     await waitFor(() => {
-      expect(mockUpload).toHaveBeenCalledWith(1, file);
+      expect(mockUpload).toHaveBeenCalledWith(1, file, false);
       expect(onupdated).toHaveBeenCalled();
     });
   });
@@ -520,7 +537,7 @@ describe("ImageEditModal", () => {
     await fireEvent.click(await findByTitle("a group of musicians"));
 
     await waitFor(() => {
-      expect(mockSetFromUrl).toHaveBeenCalledWith(7, BAND[1].photo_url);
+      expect(mockSetFromUrl).toHaveBeenCalledWith(7, BAND[1].photo_url, false);
       expect(onupdated).toHaveBeenCalled();
     });
   });
@@ -587,54 +604,169 @@ describe("ImageEditModal", () => {
     await waitFor(() => expect(mockFetchLangeek).toHaveBeenLastCalledWith(7, "orchestra"));
   });
 
-  // tunatale-iiwm.10: a picture another card already shows is saved, and the
-  // editor stays open to say which card (owner: warn, don't refuse).
+  // tunatale-fau0.5: a picture another card already shows is refused until the
+  // learner answers the design's question: same meaning, or a different use.
   describe("picture another card already shows", () => {
     const shared = { id: 1772, text: "samfunn" };
+    const file = new File(["x"], "p.jpg", { type: "image/jpeg" });
 
     async function uploadShared(onupdated = vi.fn(), onclose = vi.fn()) {
-      mockUpload.mockResolvedValue(imageResp(1, "http://x/new.jpg", shared));
+      mockUpload.mockRejectedValueOnce(pictureShown(shared));
       const r = render(ImageEditModal, {
-        props: { item: makeSRSItemDetail({ id: 1 }), onclose, onupdated },
+        props: { item: makeSRSItemDetail({ id: 1, text: "forhold" }), onclose, onupdated },
       });
       const fileInput = r.container.querySelector('input[type="file"]') as HTMLInputElement;
-      Object.defineProperty(fileInput, "files", {
-        value: [new File(["x"], "p.jpg", { type: "image/jpeg" })],
-      });
+      Object.defineProperty(fileInput, "files", { value: [file] });
       await fireEvent.change(fileInput);
       return r;
     }
 
-    it("upload names the other card and waits for Done before closing", async () => {
+    it("asks the question, naming the other card, and saves nothing yet", async () => {
       const onupdated = vi.fn();
-      const { findByRole, getByText } = await uploadShared(onupdated);
+      const { findByRole, queryByRole } = await uploadShared(onupdated);
+      const ask = await findByRole("group", { name: "Same meaning or different use?" });
+      expect(ask.textContent).toContain("Card 1772");
+      expect(ask.textContent).toContain("samfunn");
+      expect(queryByRole("alert")).toBeNull(); // a question, not an error
+      expect(mockUpload).toHaveBeenCalledTimes(1);
+      expect(mockUpload).toHaveBeenCalledWith(1, file, false);
+      expect(onupdated).not.toHaveBeenCalled();
+    });
+
+    it("same meaning re-sends the picture with the answer and says which card was suspended", async () => {
+      const onupdated = vi.fn();
+      const { findByRole, getByText, queryByRole } = await uploadShared(onupdated);
+      await findByRole("group", { name: "Same meaning or different use?" });
+      mockUpload.mockResolvedValueOnce(
+        imageResp(1, "http://x/new.jpg", shared, { id: 1, text: "forhold" }),
+      );
+      await fireEvent.click(getByText("Same meaning: share it"));
+
+      expect(mockUpload).toHaveBeenLastCalledWith(1, file, true);
       const note = await findByRole("status");
       expect(note.textContent).toContain("card 1772");
-      expect(note.textContent).toContain("samfunn");
+      expect(note.textContent).toContain("“forhold” production card suspended");
+      expect(queryByRole("group", { name: "Same meaning or different use?" })).toBeNull();
       expect(onupdated).not.toHaveBeenCalled();
       await fireEvent.click(getByText("Done"));
       expect(onupdated).toHaveBeenCalledTimes(1);
     });
 
+    it("same meaning with no card left to suspend says only that it was shared", async () => {
+      const { findByRole, getByText } = await uploadShared();
+      await findByRole("group", { name: "Same meaning or different use?" });
+      mockUpload.mockResolvedValueOnce(imageResp(1, "http://x/new.jpg", shared, null));
+      await fireEvent.click(getByText("Same meaning: share it"));
+      const note = await findByRole("status");
+      expect(note.textContent).toContain("samfunn");
+      expect(note.textContent).not.toContain("suspended");
+    });
+
+    it("different use sends nothing more and keeps the editor open to pick another", async () => {
+      const onupdated = vi.fn();
+      const onclose = vi.fn();
+      const { findByRole, getByText, queryByRole } = await uploadShared(onupdated, onclose);
+      await findByRole("group", { name: "Same meaning or different use?" });
+      await fireEvent.click(getByText("Different use: pick another"));
+
+      expect(mockUpload).toHaveBeenCalledTimes(1);
+      expect(queryByRole("group", { name: "Same meaning or different use?" })).toBeNull();
+      expect((await findByRole("status")).textContent).toContain(
+        "Pick a picture that tells the two words apart",
+      );
+      expect(onupdated).not.toHaveBeenCalled();
+      expect(onclose).not.toHaveBeenCalled();
+      expect(getByText("Paste URL")).toBeTruthy(); // the pickers are still there
+    });
+
     it("closing with × after a shared save still refreshes the list", async () => {
       const onupdated = vi.fn();
       const onclose = vi.fn();
-      const { findByRole, getByLabelText } = await uploadShared(onupdated, onclose);
+      const { findByRole, getByText, getByLabelText } = await uploadShared(onupdated, onclose);
+      await findByRole("group", { name: "Same meaning or different use?" });
+      mockUpload.mockResolvedValueOnce(imageResp(1, "http://x/new.jpg", shared));
+      await fireEvent.click(getByText("Same meaning: share it"));
       await findByRole("status");
       await fireEvent.click(getByLabelText("Close"));
       expect(onupdated).toHaveBeenCalledTimes(1);
       expect(onclose).not.toHaveBeenCalled();
     });
 
-    it("Escape after a shared save still refreshes the list", async () => {
+    it("closing while it asks saves nothing and refreshes nothing", async () => {
       const onupdated = vi.fn();
-      const { findByRole, container } = await uploadShared(onupdated);
-      await findByRole("status");
+      const onclose = vi.fn();
+      const { findByRole, container } = await uploadShared(onupdated, onclose);
+      await findByRole("group", { name: "Same meaning or different use?" });
       await fireEvent.keyDown(container.querySelector(".backdrop")!, { key: "Escape" });
-      expect(onupdated).toHaveBeenCalledTimes(1);
+      expect(onclose).toHaveBeenCalledTimes(1);
+      expect(onupdated).not.toHaveBeenCalled();
     });
 
-    it("a candidate pick also warns", async () => {
+    it("another refusal is still an error", async () => {
+      mockUpload.mockRejectedValueOnce(
+        Object.assign(new Error("PUT x: Content is not an image"), { status: 422 }),
+      );
+      const { container, findByRole, queryByRole } = render(ImageEditModal, {
+        props: { item: makeSRSItemDetail({ id: 1 }), onclose: vi.fn(), onupdated: vi.fn() },
+      });
+      const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+      Object.defineProperty(fileInput, "files", { value: [file] });
+      await fireEvent.change(fileInput);
+      expect((await findByRole("alert")).textContent).toContain("Content is not an image");
+      expect(queryByRole("group", { name: "Same meaning or different use?" })).toBeNull();
+    });
+
+    it("a 409 that is not a shared picture is still an error", async () => {
+      mockUpload.mockRejectedValueOnce(
+        Object.assign(new Error("PUT x: Cloze cards have no image field"), {
+          status: 409,
+          detail: "Cloze cards have no image field",
+        }),
+      );
+      const { container, findByRole, queryByRole } = render(ImageEditModal, {
+        props: { item: makeSRSItemDetail({ id: 1 }), onclose: vi.fn(), onupdated: vi.fn() },
+      });
+      const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+      Object.defineProperty(fileInput, "files", { value: [file] });
+      await fireEvent.change(fileInput);
+      expect((await findByRole("alert")).textContent).toContain("no image field");
+      expect(queryByRole("group", { name: "Same meaning or different use?" })).toBeNull();
+    });
+
+    it("same meaning that fails says why and keeps asking", async () => {
+      const { findByRole, getByText } = await uploadShared();
+      await findByRole("group", { name: "Same meaning or different use?" });
+      mockUpload.mockRejectedValueOnce(new Error("PUT x: Image exceeds 10 MB limit"));
+      await fireEvent.click(getByText("Same meaning: share it"));
+      expect((await findByRole("alert")).textContent).toContain("10 MB");
+      expect(await findByRole("group", { name: "Same meaning or different use?" })).toBeTruthy();
+    });
+
+    it("a failure that is not an Error is still shown", async () => {
+      const { findByRole, getByText } = await uploadShared();
+      await findByRole("group", { name: "Same meaning or different use?" });
+      mockUpload.mockRejectedValueOnce("offline");
+      await fireEvent.click(getByText("Same meaning: share it"));
+      expect((await findByRole("alert")).textContent).toContain("offline");
+    });
+
+    it("a pasted URL with the same meaning re-sends that URL", async () => {
+      mockSetFromUrl.mockRejectedValueOnce(pictureShown(shared));
+      mockSetFromUrl.mockResolvedValueOnce(imageResp(3, "http://x/new.jpg", shared));
+      const { getByPlaceholderText, getByText, findByRole } = render(ImageEditModal, {
+        props: { item: makeSRSItemDetail({ id: 3 }), onclose: vi.fn(), onupdated: vi.fn() },
+      });
+      await fireEvent.input(getByPlaceholderText(/https:\/\/example\.com/), {
+        target: { value: " http://x/n.jpg " },
+      });
+      await fireEvent.click(getByText("Set"));
+      await findByRole("group", { name: "Same meaning or different use?" });
+      await fireEvent.click(getByText("Same meaning: share it"));
+      await findByRole("status");
+      expect(mockSetFromUrl).toHaveBeenLastCalledWith(3, "http://x/n.jpg", true);
+    });
+
+    it("a candidate pick asks too, and same meaning re-sends its URL", async () => {
       mockFetchCandidates.mockResolvedValue({
         query: "water",
         status: "ok",
@@ -649,29 +781,32 @@ describe("ImageEditModal", () => {
           },
         ],
       });
-      mockSetFromUrl.mockResolvedValue(imageResp(2, "http://x/new.jpg", shared));
-      const onupdated = vi.fn();
-      const { container, findByRole } = render(ImageEditModal, {
-        props: { item: makeSRSItemDetail({ id: 2 }), onclose: vi.fn(), onupdated },
+      mockSetFromUrl.mockRejectedValueOnce(pictureShown(shared));
+      mockSetFromUrl.mockResolvedValueOnce(imageResp(2, "http://x/new.jpg", shared));
+      const { container, findByRole, getByText } = render(ImageEditModal, {
+        props: { item: makeSRSItemDetail({ id: 2 }), onclose: vi.fn(), onupdated: vi.fn() },
       });
       await waitFor(() => expect(container.querySelector(".candidate-btn")).toBeTruthy());
       await fireEvent.click(container.querySelector(".candidate-btn")!);
-      expect((await findByRole("status")).textContent).toContain("samfunn");
-      expect(onupdated).not.toHaveBeenCalled();
+      await findByRole("group", { name: "Same meaning or different use?" });
+      await fireEvent.click(getByText("Same meaning: share it"));
+      await findByRole("status");
+      expect(mockSetFromUrl).toHaveBeenNthCalledWith(1, 2, "http://x/b.jpg", false);
+      expect(mockSetFromUrl).toHaveBeenNthCalledWith(2, 2, "http://x/b.jpg", true);
     });
 
-    it("a pasted URL also warns", async () => {
-      mockSetFromUrl.mockResolvedValue(imageResp(3, "http://x/new.jpg", shared));
-      const onupdated = vi.fn();
+    it("a pasted URL asks too", async () => {
+      mockSetFromUrl.mockRejectedValueOnce(pictureShown(shared));
       const { getByPlaceholderText, getByText, findByRole } = render(ImageEditModal, {
-        props: { item: makeSRSItemDetail({ id: 3 }), onclose: vi.fn(), onupdated },
+        props: { item: makeSRSItemDetail({ id: 3 }), onclose: vi.fn(), onupdated: vi.fn() },
       });
       await fireEvent.input(getByPlaceholderText(/https:\/\/example\.com/), {
         target: { value: "http://x/n.jpg" },
       });
       await fireEvent.click(getByText("Set"));
-      expect((await findByRole("status")).textContent).toContain("samfunn");
-      expect(onupdated).not.toHaveBeenCalled();
+      expect(
+        (await findByRole("group", { name: "Same meaning or different use?" })).textContent,
+      ).toContain("samfunn");
     });
   });
 });
