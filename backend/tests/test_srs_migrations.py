@@ -74,7 +74,7 @@ def _insert(
 
 class TestMigrations:
     def test_current_version(self):
-        assert CURRENT_VERSION == 58
+        assert CURRENT_VERSION == 59
 
     def test_migrates_v42_to_v43_adds_base_collocation_id(self, tmp_path):
         """The link that stops a cloze-covered word reading as two words.
@@ -2370,7 +2370,7 @@ class TestMigrateV37ToV38:
     """Tests for v37→v38 (lesson_listens table + index)."""
 
     def test_current_version_bumped(self):
-        assert CURRENT_VERSION == 58
+        assert CURRENT_VERSION == 59
 
     def test_v37_to_v38_creates_lesson_listens_table_and_index(self):
         from app.srs.migrations import migrate_v37_to_v38
@@ -2440,7 +2440,7 @@ class TestMigrateV38ToV39:
     """Tests for v38→v39 (lesson_reviews table + index)."""
 
     def test_current_version_bumped(self):
-        assert CURRENT_VERSION == 58
+        assert CURRENT_VERSION == 59
 
     def test_v38_to_v39_creates_lesson_reviews_table_and_index(self):
         from app.srs.migrations import migrate_v38_to_v39
@@ -3190,3 +3190,42 @@ class TestMigrateV57ToV58:
         )
         migrate_v57_to_v58(conn)
         assert conn.execute("SELECT COUNT(*) FROM production_requests").fetchone()[0] == 1
+
+
+class TestMigrateV58ToV59:
+    """v58→v59 adds ``same_meaning_pairs``: the pairs the picture editor records (tunatale-fau0.5)."""
+
+    def _at_v58(self):
+        from app.srs.migrations import _MIGRATIONS
+
+        conn = _make_v1_conn()
+        _insert(conn, "banka")
+        while (version := conn.execute("PRAGMA user_version").fetchone()[0]) < 58:
+            _MIGRATIONS[version](conn)
+        conn.commit()
+        return conn
+
+    def _tables(self, conn) -> set[str]:
+        return {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+
+    def test_adds_the_table_and_keeps_the_rows(self):
+        from app.srs.migrations import migrate_v58_to_v59
+
+        conn = self._at_v58()
+        assert "same_meaning_pairs" not in self._tables(conn)
+        migrate_v58_to_v59(conn)
+        assert "same_meaning_pairs" in self._tables(conn)
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 59
+        assert conn.execute("SELECT COUNT(*) FROM collocations").fetchone()[0] == 1
+
+    def test_idempotent(self):
+        from app.srs.migrations import migrate_v58_to_v59
+
+        conn = self._at_v58()
+        migrate_v58_to_v59(conn)
+        conn.execute(
+            "INSERT INTO same_meaning_pairs (language_code, kept, other, recorded_at) "
+            "VALUES ('no', 'bil', 'vogn', '2026-12-15T00:00:00+00:00')"
+        )
+        migrate_v58_to_v59(conn)
+        assert conn.execute("SELECT COUNT(*) FROM same_meaning_pairs").fetchone()[0] == 1

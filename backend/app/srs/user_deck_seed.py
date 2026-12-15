@@ -47,6 +47,7 @@ KEEP_TABLES = frozenset(
         "collocation_tags",
         "media",
         "ignored_lemmas",
+        "same_meaning_pairs",  # words that share one meaning (fau0.5): a fact about the words, as same_meaning.tsv is
         "cloze_sentence_cache",
         "image_query_cache",
         "lemma_analysis_cache",

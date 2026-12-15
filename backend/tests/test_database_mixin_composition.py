@@ -158,4 +158,5 @@ def test_public_method_count_pinned() -> None:
     # +get_queue_media (the review queue's media in one query — xnv9.3)
     # +request_production, production_request_states (the reader's Make a production card — dvdm.4)
     # +clear_production_request, decline_production_request (its served and declined ends — PR #582 review)
-    assert count == 181
+    # +record_same_meaning (the picture editor's same-meaning answer — fau0.5)
+    assert count == 182

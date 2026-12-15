@@ -1603,7 +1603,7 @@ Three classes:
   rebuilds a table. **Not reversible: the pre-migration snapshot IS the
   rollback.**
 
-39 of the 58 are additive, 4 are backfills, and 15 are destructive.
+40 of the 59 are additive, 4 are backfills, and 15 are destructive.
 
 | From → to | Class | What it does |
 |---|---|---|
@@ -1665,6 +1665,7 @@ Three classes:
 | v55 → v56 | Additive | Adds the `ui_card_release` table (`card_key` PK, `released_on`, `action` in added/moved/present): which UI-label cards the sync's daily release has brought in, so it brings 3 a study day and never repeats one (tunatale-xqqz.4). TT-only, never synced, written only by the release phase of `run_full_sync`. An older build ignores the table and releases nothing |
 | v56 → v57 | **Destructive** | `DROP TABLE pending_listen_grades` and `lesson_reviews`: the retired Mark-as-Listened popup's staged grades and "Check your work" completions (tunatale-5i1p.16; every live DB held 0 staged rows) |
 | v57 → v58 | Additive | Adds the `production_requests` table (`collocation_id` PK, `requested_at`): words the learner asked, from the reader, to get a production card; the sync's production mint serves them first (tunatale-dvdm.4). TT-only, never synced. An older build ignores the table and mints only graduated words |
+| v58 → v59 | Additive | Adds the `same_meaning_pairs` table (`language_code`, `kept`, `other`, `recorded_at`): word pairs the learner said share one meaning in the picture editor; the mint rule reads them beside `same_meaning.tsv` (tunatale-fau0.5). TT-only, never synced. An older build ignores the table and mints by the TSV alone |
 
 `test_pre_migration_backup.py::TestReversibilityIsDocumented` fails if a new
 migration lands without a row here, so the table cannot silently fall behind

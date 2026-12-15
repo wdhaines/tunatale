@@ -1967,6 +1967,16 @@
             ],
             "title": "Image Url"
           },
+          "production_suspended": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImageSharedWith"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "shared_with": {
             "anyOf": [
               {
@@ -10835,6 +10845,16 @@
               "title": "Item Id",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "same_meaning",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Same Meaning",
+              "type": "boolean"
+            }
           }
         ],
         "requestBody": {
@@ -11003,6 +11023,16 @@
             "schema": {
               "title": "Item Id",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "same_meaning",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Same Meaning",
+              "type": "boolean"
             }
           }
         ],

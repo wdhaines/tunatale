@@ -1229,10 +1229,14 @@ class ImageItemResponse(BaseModel):
     translation: str
     card_type: str
     image_url: str | None
-    # tunatale-iiwm.10: the editor stores the picture anyway (the owner may put
-    # one picture on two cards on purpose) and names the other card so the UI
-    # can warn. Always None from DELETE.
+    # The other card already showing this picture, set only when the learner
+    # said the two words share one meaning (tunatale-fau0.5); without that
+    # answer such a picture is refused with 409 ``picture_shown``. Always None
+    # from DELETE.
     shared_with: ImageSharedWith | None
+    # Which of the pair lost its production card to that answer, or None (one
+    # was already suspended, or nothing was shared).
+    production_suspended: ImageSharedWith | None = None
 
 
 # ── Batch 6f: LLM rate-limit status ─────────────────────────────────────────
