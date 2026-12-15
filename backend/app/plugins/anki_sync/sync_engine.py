@@ -2917,6 +2917,10 @@ class AnkiSync:
 
             if not self._writer.production_capable(cand.anki_note_id):
                 report.no_template += 1
+                if cand.requested:
+                    # Asked for, but this note can never carry the card: end the ask
+                    # rather than read "asked" forever (PR #582 review F3).
+                    self._db.decline_production_request(cand.collocation_id)
                 continue
 
             unit = cand.item.syntactic_unit
@@ -2946,7 +2950,7 @@ class AnkiSync:
                 # test goes through the language registry — the deck's own POS label
                 # is mapped to a UPOS tag by its notetype profile — so this is the
                 # same closed-class decision `/listen` makes, not a parallel one.
-                self._fallback_to_cloze(cand, material, report)
+                self._serve_with_cloze(cand, material, report)
                 continue
 
             filename = self._db.get_image_filename(cand.collocation_id)
@@ -2964,7 +2968,7 @@ class AnkiSync:
                 # fronted by a meaningless picture is worse than a cloze. Costs a
                 # budget unit, as the fetch that used to reach this verdict did.
                 budget_left -= 1
-                self._fallback_to_cloze(cand, material, report)
+                self._serve_with_cloze(cand, material, report)
                 continue
 
             if filename is None:
@@ -2992,12 +2996,18 @@ class AnkiSync:
             # must not acquire a second, different one.
             _copy_tt_media_to_anki(self._writer, filename)
 
-            minted = self._writer.mint_production_card(cand.anki_note_id, f'<img src="{filename}">')
+            minted = self._writer.mint_production_card(
+                cand.anki_note_id, f'<img src="{filename}">', front=cand.requested
+            )
             self._db.add_production_direction(
                 cand.collocation_id,
                 anki_card_id=minted.card_id,
                 anki_due=minted.due,
             )
+            if minted.recognition_card_id is not None and minted.recognition_due is not None:
+                self._db.mirror_anki_due(minted.recognition_card_id, minted.recognition_due)
+            if cand.requested:
+                self._db.clear_production_request(cand.collocation_id)
             if minted.created:
                 report.minted += 1
             else:
@@ -3020,6 +3030,26 @@ class AnkiSync:
             report.awaiting_image,
         )
         return report
+
+    def _serve_with_cloze(self, cand, material, report: PromotionReport) -> None:
+        """The cloze route, plus what a word the learner asked for gets (tunatale-dvdm.4).
+
+        When the cloze serves an asked-for word (made or adopted), the word's
+        recognition card comes to the front, as the picture route brings it, and
+        the request is cleared so it cannot revive when the cloze is retired
+        (review F5). A declined cloze (``unservable``) keeps the request: a later
+        sync may find a sentence for it (``cloze_prestage``).
+        """
+        served_before = report.clozed + report.adopted
+        self._fallback_to_cloze(cand, material, report)
+        if not cand.requested or report.clozed + report.adopted == served_before:
+            return
+        self._db.clear_production_request(cand.collocation_id)
+        card_id = cand.item.directions[Direction.RECOGNITION].anki_card_id
+        if card_id is not None:
+            due = self._writer.move_new_card_to_front(card_id, ahead_of_band=True)
+            if due is not None:
+                self._db.mirror_anki_due(card_id, due)
 
     def _fallback_to_cloze(self, cand, material, report: PromotionReport) -> None:
         """Give *cand* a cloze production card built from the note's own fields.

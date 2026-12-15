@@ -156,4 +156,6 @@ def test_public_method_count_pinned() -> None:
     # +day_level_directions (a (re)learning row is day-level by its latest answer — pvqn, Layer 109)
     # +delete_sentence_rows_for_card_graves (a sentence card deleted in Anki is honoured — x6xn, Layer 111)
     # +get_queue_media (the review queue's media in one query — xnv9.3)
-    assert count == 177
+    # +request_production, production_request_states (the reader's Make a production card — dvdm.4)
+    # +clear_production_request, decline_production_request (its served and declined ends — PR #582 review)
+    assert count == 181

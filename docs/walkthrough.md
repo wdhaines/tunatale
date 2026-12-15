@@ -2847,7 +2847,7 @@ with SRSDatabase(':memory:') as db:
 
 ```output
 MRO: SRSDatabase > DbCollocationsMixin > DbDirectionsMixin > DbQueueMixin > DbCountsMixin > DbRevlogMixin > DbSyncMixin > DbMediaMixin > DbKvCacheMixin > DbHistogramMixin > DbLemmaCacheMixin > DbListensMixin > DbIgnoredLemmasMixin > DbSentenceMarksMixin > DbAudioReportsMixin > DbSyncConflictsMixin > DbUiLatchMixin > SRSDatabaseBase
-tables: anki_state_cache, audio_reports, cloze_sentence_cache, collocation_directions, collocation_tags, collocations, ignored_lemmas, image_query_cache, lemma_analysis_cache, lesson_listens, media, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
+tables: anki_state_cache, audio_reports, cloze_sentence_cache, collocation_directions, collocation_tags, collocations, ignored_lemmas, image_query_cache, lemma_analysis_cache, lesson_listens, media, production_requests, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
 ```
 
 The package boundary matters more than the mixin split. `app/srs/anki_mirror/__init__.py` states it outright: if the "mirror Anki" strategy were ever dropped, that package and the `test_parity_*` goldens would go together. Each of its modules has exactly one import path (`app.srs.anki_mirror.<name>`); the older `app.srs.*` aliases were deleted so a second path cannot grow back unnoticed.
@@ -3223,10 +3223,10 @@ grep "^## Layer" docs/anki-parity-layers.md | tail -4 | python3 -c 'import sys; 
 ```
 
 ```output
-## Layer 108 — a learning answer charged the review budget by its own lastIvl, not by the queue it was answere
 ## Layer 109 — day-level dues read as instants and anchored on crt's UTC date
 ## Layer 110 — the day's first sync rewrote every new card for its placeholder due
 ## Layer 111 — a sentence card deleted in Anki came back, and a put-back lost its counts or invented a review
+## Layer 112 — a production card asked for from the reader went into the band, where Anki served it and TT hel
 ```
 
 Layers 96-98 (2026-11-16) are one read of the push and pull. 96: the pull's recency guard compared TT's microsecond grade time with Anki's whole-second `lrt`, so it never released and an Anki Optimize never reached a card TT graded last; it now compares in seconds. 97: the push of a review-state grade defers to a later answer or suspension made in Anki, and still sends TT's own revlog rows. 98: a direction graded while a sync is running is left dirty for the next sync, not merged as clean. Layer 100 (2026-11-20) closes the same class for the (re)learning branch: a TT lapse defers to Anki's graduated card only when Anki's revlog holds an answer newer than the lapse, not merely a newer `cards.mod`. Layer 101 (2026-12-08): a new card whose learning step crosses 04:00 sits in Anki's day-learning queue (3) with type 1, and the pull now reads it as learning, not relearning. Layer 102 (2026-12-08): the sync's recompute detector replayed a review made between 04:00 and 19:00 local one day short whenever the sync ran on a later day, because `schedule()` backdated a passed grade instant to midnight UTC. It now grades at the instant. Layer 104 (2026-12-12): TT's own revlog rows logged a learning step with its fuzz and in seconds past a day, where Anki logs the unfuzzed step and switches to days once it reaches the next cutoff, and they logged a review interval a day short by flooring the wall-clock gap to TT's 04:00-UTC due representative. One encoder now writes both TT's rows and the push fallback's, from the same step rule the scheduler uses. Layer 105 (2026-12-12): a synced review card graded twice in TT before a sync took its cascade floor, and its next row's `lastIvl`, from the stale `anki_due`, so Hard often landed a day short; a dirty row whose `due_at` moved off `anki_due` now counts the floor on `due_at`. Layer 106 (2026-12-12): a review answered on the day its card graduated was scheduled a day short, because TT floored the review fuzz with Anki's pre-26.08 `greater_than_last`; it now ports `minimum_review_fuzz_interval`, which keeps a barely-grown interval from shrinking. Layer 109 (2026-12-12): a day-level due (Anki queue 2 or 3) is a date, not an instant. TT now anchors it on `col.crt`'s local date, the date Anki counts today from, and reads a (re)learning card as day-level by its latest answer, so the review budget, the Grade page and the learning queue gather it on Anki's day in every zone, and the push sends it as queue 3.
@@ -3262,7 +3262,7 @@ for n in range(43, 50):
 ```
 
 ```output
-22:CURRENT_VERSION = 57
+22:CURRENT_VERSION = 58
 migrate_v43_to_v44: Record that a word's image search came back empty (``image_unavailable_at``).
 migrate_v44_to_v45: LLM-written cloze sentences, cached per word (``cloze_sentence_cache``).
 migrate_v45_to_v46: Delete media rows whose collocation no longer exists.
@@ -3735,6 +3735,8 @@ Most of the imported decks are recognition-only: one template, one card per note
 
 **Selection.** `SRSDatabase.list_words_awaiting_production` returns words whose recognition has graduated and that have no production direction yet. The same query serves a fresh graduation (most recently graduated first, so it jumps the backlog) and the backlog already in review. **Pacing** is `PRODUCTIONS_PER_SYNC = 10`, a deliberate pedagogical choice settled with the learner: at three new cards a day a 1,500-word backlog is years of queue, so minting faster buys nothing and costs a fetch each. This is also why a bulk backfill of 2,990 cards was rejected. The budget is spent on work, not rows: a word that cannot be served costs one indexed read, and `PRODUCTION_SCAN_LIMIT = 200` candidates are read per sync so an unservable head of the queue cannot wedge the drain.
 
+**Asked for from the reader** (tunatale-dvdm.4). A word whose produce rail is dashed can be asked for from its popover (*Make a production card*). The request path never opens the collection, so the tap records a row in `production_requests` (`SRSDatabase.request_production`) and this phase serves it: a requested word is a candidate even before its recognition graduates, and requested words come first, in the order asked. Serving one **brings the word forward** (owner, 2026-12-14, after the PR #582 review): `mint_production_card(..., front=True)` moves a still-new recognition card to the front, ahead of the reserved band even when the band is empty (`_front_ahead_of_band`), and writes the production card right behind it at `base + ord`, the shape of every TT-added note; the cloze route moves the recognition card the same way. In the band, a never-seen word's production card was served by Anki ahead of the deck while TT's Layer 65 gate held it (Layer 112). The request row is deleted once served, so it cannot revive when a cloze is retired, and stamped `declined_at` when the note has no production template, so it does not read "asked" forever. Eligibility is this query's predicate minus the graduation clause (`_PRODUCTION_LACKING_WHERE`, recognition new, learning, relearning, review or known; never suspended or buried), which is also what decides that the popover offers the button. A word with no staged picture waits for the pre-stage, so the popover promises no sync in particular. On 2026-12-14 the live Norwegian deck held 1,386 such words; Cebuano, whose cards are minted with both sides, held none.
+
 ```bash
 sed -n '/^PRODUCTIONS_PER_SYNC/p;/^PRODUCTION_SCAN_LIMIT/p;/^RECOGNITION_ONLY_WARN_SHARE/p' backend/app/plugins/anki_sync/sync_engine.py; sed -n '/^IMAGE_REPAIR_LIMIT/p;/^PRESTAGE_CONCURRENCY/p' backend/app/cards/media/prestage.py
 ```
@@ -3862,7 +3864,7 @@ print('RESET   :', ', '.join(sorted(u.TRANSFORM_TABLES)))
 ```
 
 ```output
-CLEARED : audio_files, audio_reports, curricula, lesson_listens, lessons, review_sessions, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
+CLEARED : audio_files, audio_reports, curricula, lesson_listens, lessons, production_requests, review_sessions, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
 KEPT    : cloze_sentence_cache, collocation_tags, ignored_lemmas, image_query_cache, lemma_analysis_cache, media, sqlite_sequence
 RESET   : anki_state_cache, collocation_directions, collocations
 ```
@@ -3979,7 +3981,7 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
 ```
 
 ```output
-113 operations
+114 operations
  11  (untagged)
   3  admin
   3  anki
@@ -3990,7 +3992,7 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
   4  llm
   3  pipeline
  15  review-sessions
- 36  srs
+ 37  srs
   3  srs-audio
   5  srs-images
 ```
@@ -4029,6 +4031,7 @@ for (t, p), ms in sorted(rows.items()): print(f\"{'/'.join(ms):<12}{p.replace('/
  PUT         /items/{item_id}/cloze/sentence
  POST        /items/{item_id}/direction/{direction}/feedback
  POST        /items/{item_id}/direction/{direction}/undo
+ POST        /items/{item_id}/request-production
  POST        /items/{item_id}/reset
  POST        /items/{item_id}/restore-known
  POST        /items/{item_id}/state
@@ -5021,7 +5024,7 @@ ls frontend/tests/*.spec.ts | xargs -n1 basename | tr '\n' ' '; echo; grep -n "W
 ```
 
 ```output
-admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts grade-drill-suggestions.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts label-reveal.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts offline-audio.spec.ts phrase-drag.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts take-a-role.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts 
+admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts grade-drill-suggestions.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts label-reveal.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts make-production-card.spec.ts offline-audio.spec.ts phrase-drag.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts take-a-role.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts 
 export const WORKER_COUNT = Number(process.env.E2E_WORKERS ?? 2);
 	const port = 8001 + 2 * i;
 	const frontendPort = 5174 + i;

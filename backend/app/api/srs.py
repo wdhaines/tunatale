@@ -36,6 +36,7 @@ from app.api.models import (
     ListensResponse,
     ListItemsResponse,
     NewCollocationsResponse,
+    ProductionRequestResponse,
     ProposeClozeResponse,
     QueueStatsResponse,
     ReviewQueueResponse,
@@ -2159,6 +2160,7 @@ async def build_transcript_payload(content_id: str, lesson, request: Request) ->
                         "overdue_ratio": w.overdue_ratio,
                         "collocation_understand_band": w.collocation_understand_band,
                         "collocation_produce_band": w.collocation_produce_band,
+                        "production_request": w.production_request,
                     }
                     for w in line.words
                 ],
@@ -3094,6 +3096,22 @@ async def bulk_delete_items(body: BulkDeleteRequest, request: Request):
     db = request.state.srs_db
     deleted = db.delete_collocations(body.ids)
     return {"deleted": deleted}
+
+
+@router.post("/items/{item_id}/request-production", status_code=200, response_model=ProductionRequestResponse)
+async def request_production(item_id: int, request: Request):
+    """Ask for this word's production card; a sync mints it and brings the word forward (tunatale-dvdm.4).
+
+    The reader's no-card produce rail offers it. Nothing is written to Anki here:
+    a request path never opens the collection, so the ask is recorded and
+    ``promote_production_cards`` serves it first.
+    """
+    status = request.state.srs_db.request_production(item_id)
+    if status == "missing":
+        raise HTTPException(status_code=404, detail="Item not found")
+    if status == "ineligible":
+        raise HTTPException(status_code=409, detail="This word already has a production card, or cannot carry one")
+    return {"status": status}
 
 
 @router.post("/items/{item_id}/reset", status_code=200, response_model=SrsItemResponse)

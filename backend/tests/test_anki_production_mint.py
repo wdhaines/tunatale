@@ -216,6 +216,15 @@ class TestMintProductionCard:
 
         assert minted.due == OTHER_DUE + 1
 
+    def test_an_asked_for_card_goes_to_the_front_under_highest_position_gather(self) -> None:
+        """tunatale-dvdm.4: there is no band under HighestPosition, so the front is MAX(due)+1."""
+        conn = _make_conn()
+        writer = OfflineWriter(conn, gather_descending=True)
+
+        minted = writer.mint_production_card(NOTE_ID, IMAGE_TAG, front=True)
+
+        assert minted.due == OTHER_DUE + 1
+
     def test_band_fills_upward_so_mint_order_is_serve_order(self) -> None:
         """FIFO is the point of the band. Allocating downward from the frontier would
         serve the most recently minted card first, which is the bug
@@ -260,7 +269,7 @@ class TestMintProductionCard:
 
         minted = OfflineWriter(conn).mint_production_card(NOTE_ID, IMAGE_TAG)
 
-        assert minted == (anki_card_id, 77, False)
+        assert minted[:3] == (anki_card_id, 77, False)
         # No sibling: exactly one production card on the note.
         assert [c["ord"] for c in _cards_for(conn)] == [0, prod_ord]
         # The image still gets written — adopting is not a reason to skip it.
@@ -274,7 +283,7 @@ class TestMintProductionCard:
 
         second = writer.mint_production_card(NOTE_ID, IMAGE_TAG)
 
-        assert second == (first.card_id, first.due, False)
+        assert second[:3] == (first.card_id, first.due, False)
         assert len(_cards_for(conn)) == 2
         # A no-op mint must not re-stamp the collection as changed.
         assert _col_mod(conn) == mod_after_first

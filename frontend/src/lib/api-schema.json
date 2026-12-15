@@ -3843,6 +3843,24 @@
         "title": "PresetChangeResponse",
         "type": "object"
       },
+      "ProductionRequestResponse": {
+        "description": "POST /api/srs/items/{id}/request-production (tunatale-dvdm.4).\n\n``requested`` on the first tap, ``already_requested`` on a repeat. The card\nitself is minted by the next sync.",
+        "properties": {
+          "status": {
+            "enum": [
+              "requested",
+              "already_requested"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ProductionRequestResponse",
+        "type": "object"
+      },
       "ProposeClozeResponse": {
         "description": "Response of POST /api/srs/items/{item_id}/cloze/propose.\n\n\u26a0\ufe0f This endpoint WRITES NOTHING. It is one half of a confirm-before-write\npair: the caller shows ``current`` beside ``candidate`` and the human picks,\nthen ``PUT .../cloze/sentence`` stores the choice. The earlier one-shot\nversion wrote immediately and marked the row dirty, so a sync firing before\nthe learner could react had already rewritten the Anki note in place.\n\n``candidate`` is null when the generator produced nothing usable \u2014 a real\noutcome on a rate-limited free tier, and one the caller must report rather\nthan render as an empty suggestion.\n\n``recommended`` is the machine's opinion only: true when the candidate has a\nbetter verdict, or the same verdict with fewer competitors. It labels a\ndefault; it does not gate the write. That is the point of the split.",
         "properties": {
@@ -5959,7 +5977,7 @@
         "type": "object"
       },
       "TranscriptWord": {
-        "description": "One element of TranscriptDialogueLine.words.\n\nThe 36 fields the handler projects out of ``transcript.WordToken``. Note\nthat ``WordToken.collocation_is_due`` is deliberately NOT among them \u2014 it is\ncomputed but never serialized, and adding it here would not surface it (the\nmodel can only filter, never invent).",
+        "description": "One element of TranscriptDialogueLine.words.\n\nThe 37 fields the handler projects out of ``transcript.WordToken``. Note\nthat ``WordToken.collocation_is_due`` is deliberately NOT among them \u2014 it is\ncomputed but never serialized, and adding it here would not surface it (the\nmodel can only filter, never invent).",
         "properties": {
           "active_direction": {
             "anyOf": [
@@ -6178,6 +6196,21 @@
           "production_due": {
             "title": "Production Due",
             "type": "boolean"
+          },
+          "production_request": {
+            "anyOf": [
+              {
+                "enum": [
+                  "offer",
+                  "asked"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Production Request"
           },
           "progress": {
             "anyOf": [
@@ -11008,6 +11041,49 @@
         "summary": "Put Image Upload",
         "tags": [
           "srs-images"
+        ]
+      }
+    },
+    "/api/srs/items/{item_id}/request-production": {
+      "post": {
+        "description": "Ask for this word's production card; a sync mints it and brings the word forward (tunatale-dvdm.4).\n\nThe reader's no-card produce rail offers it. Nothing is written to Anki here:\na request path never opens the collection, so the ask is recorded and\n``promote_production_cards`` serves it first.",
+        "operationId": "request_production_api_srs_items__item_id__request_production_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionRequestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Production",
+        "tags": [
+          "srs"
         ]
       }
     },

@@ -2778,6 +2778,38 @@ class TestDirectionBands:
         assert word.produce_band == "none"
         assert word.produce_stability is None
 
+    def _recognition_only(self, text: str, *, note_id: int | None = 1_000_000) -> int:
+        self._add_vocab(text, lemma=text)
+        with self.db._get_conn() as conn:
+            conn.execute(
+                "DELETE FROM collocation_directions WHERE direction = 'production'"
+                " AND collocation_id = (SELECT id FROM collocations WHERE text = ?)",
+                (text,),
+            )
+            conn.execute("UPDATE collocations SET anki_note_id = ? WHERE text = ?", (note_id, text))
+            conn.commit()
+            return conn.execute("SELECT id FROM collocations WHERE text = ?", (text,)).fetchone()[0]
+
+    def test_a_dashed_produce_rail_offers_a_production_card(self):
+        """tunatale-dvdm.4: a word the mint could serve once asked carries "offer"."""
+        self._recognition_only("banka")
+        assert self._word("banka").production_request == "offer"
+
+    def test_an_asked_word_reads_asked_until_the_sync_mints_it(self):
+        cid = self._recognition_only("banka")
+        assert self.db.request_production(cid) == "requested"
+        assert self._word("banka").production_request == "asked"
+
+    def test_no_offer_where_the_mint_could_not_serve_it(self):
+        """A word with a production card, and one with no Anki note, are offered nothing."""
+        self._add_vocab("hiša", lemma="hiša")
+        assert self._word("hiša").production_request is None
+        self._recognition_only("banka", note_id=None)
+        assert self._word("banka").production_request is None
+
+    def test_an_unknown_word_is_offered_nothing(self):
+        assert self._word("neznano").production_request is None
+
     def test_production_new_band_has_no_stability(self):
         """Case 3: a NEW production card is "new" — a real band, but a default
         1.0 stability that is not a measurement, so no stability rides it."""

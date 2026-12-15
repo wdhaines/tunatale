@@ -19,7 +19,7 @@ from app.storage.db_backup import snapshot_before_migration
 
 _logger = logging.getLogger(__name__)
 
-CURRENT_VERSION = 57
+CURRENT_VERSION = 58
 
 
 class SchemaTooNewError(RuntimeError):
@@ -1650,6 +1650,24 @@ def migrate_v56_to_v57(conn: sqlite3.Connection) -> None:
     _set_version(conn, 57)
 
 
+def migrate_v57_to_v58(conn: sqlite3.Connection) -> None:
+    """Add ``production_requests``: words the learner asked to get a production card (tunatale-dvdm.4).
+
+    The reader's no-card produce rail offers *Make a production card*. A request path
+    never opens the collection, so the tap is recorded here and the sync's production
+    mint serves it (``db_sync._AWAITING_PRODUCTION_WHERE``). The mint deletes a row once it serves the word, and stamps
+    ``declined_at`` when the word's notetype can never carry the card, so a request
+    neither revives nor reads "asked" forever (PR #582 review F3, F5). TT-only:
+    never synced.
+    """
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS production_requests ("
+        "collocation_id INTEGER PRIMARY KEY REFERENCES collocations(id) ON DELETE CASCADE, "
+        "requested_at TEXT NOT NULL, declined_at TEXT)"
+    )
+    _set_version(conn, 58)
+
+
 def migrate_v43_to_v44(conn: sqlite3.Connection) -> None:
     """Record that a word's image search came back empty (``image_unavailable_at``).
 
@@ -1737,6 +1755,7 @@ _MIGRATIONS = {
     54: migrate_v54_to_v55,
     55: migrate_v55_to_v56,
     56: migrate_v56_to_v57,
+    57: migrate_v57_to_v58,
 }
 
 

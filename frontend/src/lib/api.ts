@@ -396,6 +396,10 @@ export interface WordToken {
   // every span word; null off-span.
   collocation_understand_band?: string | null;
   collocation_produce_band?: string | null;
+  // The reader's "Make a production card" (bd tunatale-dvdm.4): "offer" when
+  // the dashed produce rail can be filled by the next sync once asked, "asked"
+  // once asked and until that sync mints it; null otherwise.
+  production_request?: "offer" | "asked" | null;
 }
 
 export interface CreateSRSItemRequest {
@@ -1471,6 +1475,11 @@ export class TunaTaleAPI {
         body: JSON.stringify({ suspended, ...(direction ? { direction } : {}) }),
       }),
     );
+  }
+
+  // Ask for a word's production card; a sync mints it and brings the word forward (bd tunatale-dvdm.4).
+  async requestProduction(id: number): Promise<{ status: "requested" | "already_requested" }> {
+    return this.request(`/api/srs/items/${id}/request-production`, { method: "POST" });
   }
 
   async restoreKnown(id: number): Promise<SRSItemDetail> {

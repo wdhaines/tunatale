@@ -1882,6 +1882,18 @@ describe("TunaTaleAPI", () => {
       );
     });
 
+    it("requestProduction calls POST /api/srs/items/:id/request-production", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk({ status: "requested" })));
+
+      const result = await api.requestProduction(4);
+
+      expect(fetch).toHaveBeenCalledWith(
+        `${BASE}/api/srs/items/4/request-production`,
+        expect.objectContaining({ method: "POST" }),
+      );
+      expect(result.status).toBe("requested");
+    });
+
     it("restoreKnown calls POST /api/srs/items/:id/restore-known", async () => {
       const item = {
         id: 3,
