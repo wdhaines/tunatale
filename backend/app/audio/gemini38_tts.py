@@ -518,11 +518,17 @@ class Gemini38TTSService(GeminiTTSService):
     # ------------------------------------------------------------------
 
     async def _more_checks(self, checker: TakeChecker, take: bytes, text: str, *, line: bool) -> list[Check]:
-        """The two checks new with 3.8 (design § 2.3): an added word on every take; a contraction
-        said in full on a whole *line* only, where it was measured (owner, review F5, 2026-12-14).
-        A ladder's last piece is heard for it in :meth:`_flagged`."""
+        """The checks new with 3.8 (design § 2.3): an added word on every take; a contraction
+        said in full on a whole *line* only, where it was measured (owner, review F5, 2026-12-14),
+        and on a line only too, an opening Aa said as one a (tunatale-tegj.25: measured on
+        natural-speed lines; a slow line is lone-word takes, where the decode misses it).
+        A ladder's last piece is heard for a contraction in :meth:`_flagged`."""
         added = await _off_loop(checker.added, take, text)
-        return added + await _off_loop(checker.contracted, take, text) if line else added
+        if not line:
+            return added
+        return (
+            added + await _off_loop(checker.contracted, take, text) + await _off_loop(checker.doubled_vowel, take, text)
+        )
 
     def cache_path(self, kind: str, sent: str, voice_id: str, style: str) -> Path:
         """The cache file of one 3.8 request: model, voice, kind, style and the text as sent.

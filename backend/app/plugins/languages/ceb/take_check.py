@@ -110,6 +110,7 @@ def take_check_config() -> TakeCheckConfig:
         hush_words=HUSH_WORDS,
         added_letters_fn=_added_letters,
         contraction_fn=contraction_margin,
+        doubled_vowel_fn=_opening_aa_said,
     )
 
 
@@ -118,3 +119,22 @@ def _added_letters(log_probs, vocab, blank, text: str) -> int:
     from app.plugins.languages.ceb.added_words import added_letters, greedy_transcript
 
     return added_letters(greedy_transcript(log_probs, vocab, blank), text)
+
+
+# The interjection Aa ("ah, I see"), sent to 3.8 as A-a. At natural speed a voice
+# can run it into one a (owner, day 17, 2026-12-15: 4 of 9 lines). The consonant
+# model's greedy decode agreed with the owner's ear on 13 of 13 labelled takes:
+# all 6 heard as one a decoded "a ..." (one as "a aku" for "Aa, akoy", so the word
+# break counts), all 7 heard as a-a decoded "aa..." ("aadi ey" for "Aa, diay.").
+# Natural-speed lines only: on slow lines (lone-word takes) it read 6 of 8 (bead).
+_AA = "aa"
+
+
+def _opening_aa_said(log_probs, vocab, blank, text: str) -> bool | None:
+    """Whether a line opening with Aa was heard opening with aa; ``None`` for a line that opens otherwise."""
+    from app.plugins.languages.ceb.added_words import greedy_transcript
+
+    spelled = spell_for_model(text)
+    if spelled is None or spelled.split(_WORD_BREAK)[0] != _AA:
+        return None
+    return greedy_transcript(log_probs, vocab, blank).startswith(_AA)

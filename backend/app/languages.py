@@ -111,6 +111,11 @@ class TakeCheckConfig:
     # text holds no known contraction). Each is (log_probs, vocab, blank, text).
     added_letters_fn: Callable[[Any, Mapping[str, int], int, str], int] | None = None
     contraction_fn: Callable[[Any, Mapping[str, int], int, str], float | None] | None = None
+    # Asked of a whole 3.8 line only (tunatale-tegj.25): whether a line that opens
+    # with a doubled vowel word (Cebuano: the interjection Aa) said both vowels
+    # (``True``), or ran them into one (``False``); ``None`` when the line opens
+    # with no such word. Same arguments as the two above.
+    doubled_vowel_fn: Callable[[Any, Mapping[str, int], int, str], bool | None] | None = None
 
 
 class LexiconOutcome(enum.StrEnum):

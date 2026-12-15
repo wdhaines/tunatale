@@ -329,6 +329,9 @@ class _Checker:
     def contracted(self, audio: bytes, text: str) -> list:
         return []
 
+    def doubled_vowel(self, audio: bytes, text: str) -> list:
+        return []
+
 
 @respx.mock
 async def test_the_stress_check_logs_but_never_redraws_on_3_8(tmp_path, caplog):
@@ -712,6 +715,9 @@ class _LadderChecker(_Checker):
 
     def contracted(self, audio: bytes, text: str) -> list:
         self.asked_contracted.append(text)
+        return []
+
+    def doubled_vowel(self, audio: bytes, text: str) -> list:
         return []
 
 
