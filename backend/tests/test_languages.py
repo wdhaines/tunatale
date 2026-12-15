@@ -820,6 +820,12 @@ class TestCebuanoRegistration:
             # The owner's ear, 2026-12-07 (tunatale-h0q3.4): Gamelo and
             # Dr. Fernandez stop borrowing male-1 / male-2.
             "male-3": "ceb-PH-AlgenibGemini",
+            # The owner's ear, 2026-12-15 (tunatale-tegj.24): Wolff 3 has four
+            # women in its scenes. Mrs. Abellana, Inday, and Perla (who leaves
+            # Despina, too close to Kore; Despina stays female-2 for Wolff 2).
+            "female-3": "ceb-PH-GacruxGemini",
+            "female-4": "ceb-PH-AchernarGemini",
+            "female-5": "ceb-PH-AoedeGemini",
             "female": "ceb-PH-KoreGemini",
             "male": "ceb-PH-CharonGemini",
             # Narration keeps the voice that read it as male-2 (tunatale-fx5n).
@@ -838,6 +844,12 @@ class TestCebuanoRegistration:
             # Anchored to Charon on two Wolff lines both voices read
             # (2026-12-07): Charon -16.7 vs Algenib -17.5 LUFS, so -3.1 + 0.8.
             "ceb-PH-AlgenibGemini": -2.3,
+            # Anchored to Kore on the 2026-12-15 audition lines all read
+            # (gemini-3.8, raw LUFS, mean Kore-minus-voice): Gacrux +1.05 over
+            # 4 lines, Achernar +1.28 over 4, Aoede +3.04 over 7.
+            "ceb-PH-GacruxGemini": -5.0,
+            "ceb-PH-AchernarGemini": -4.7,
+            "ceb-PH-AoedeGemini": -3.0,
         }
 
     def test_a_story_may_cast_male_3(self):
@@ -851,6 +863,11 @@ class TestCebuanoRegistration:
             ]
         }
         validate_story(story, get_language("ceb"))
+
+    def test_a_story_may_cast_five_women(self):
+        """Wolff 3 has Miss Wilby, Perla, Mrs. Abellana and Inday in one scene (tunatale-tegj.24)."""
+        lines = [{"speaker": f"female-{n}", "text": "Aa, maay man.", "translation": "I'm fine."} for n in range(1, 6)]
+        validate_story({"scenes": [{"label": "House", "lines": lines}]}, get_language("ceb"))
 
     def test_deck_and_mint_deck_ids(self):
         # "1. Binisayâ" and "1. Binisayâ::TunaTale" (formerly "3. Bisaya").
