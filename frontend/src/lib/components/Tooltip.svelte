@@ -27,6 +27,9 @@
 		// Blur-as-cloze reader (bd tunatale-dvdm.3): grade the word's PRODUCTION
 		// direction, through the review queue's own endpoint.
 		onProductionGrade?: (word: WordToken, rating: GradeRating) => Promise<void>;
+		// The dashed "no card" produce rail (bd tunatale-dvdm.4): ask for this
+		// word's production card. The next sync mints it.
+		onRequestProduction?: (word: WordToken) => Promise<void>;
 	}
 
 	interface Props {
@@ -329,6 +332,10 @@
 
 	const showCreateSense = $derived(Boolean(cardTranslation && word && actions?.onCreateSense));
 
+	const showRequestProduction = $derived(
+		Boolean(word?.production_request === 'offer' && actions?.onRequestProduction)
+	);
+
 	const hasSrsItem = $derived(word != null && word.srs_item_id != null);
 
 	const showIgnore = $derived(
@@ -405,7 +412,7 @@
 		].filter(Boolean).length
 	);
 
-	const hasPrimary = $derived(showGrade || ratings != null || showDrillIn);
+	const hasPrimary = $derived(showGrade || ratings != null || showDrillIn || showRequestProduction);
 	const collapsed = $derived(hasPrimary && utilityCount >= 2 && !moreOpen);
 
 	// Counted, not just OR-ed, because the action row's LAYOUT depends on how many
@@ -415,7 +422,10 @@
 	// rating row above it is not in the action row, and the "More…" button stands
 	// in for the utilities it hides.
 	const actionCount = $derived(
-		(showGrade ? 1 : 0) + (showDrillIn ? 1 : 0) + (collapsed ? 1 : utilityCount)
+		(showGrade ? 1 : 0) +
+			(showDrillIn ? 1 : 0) +
+			(showRequestProduction ? 1 : 0) +
+			(collapsed ? 1 : utilityCount)
 	);
 
 	// True when the popover has anything at all to show — including the rating
@@ -475,10 +485,11 @@
 					></span
 				>{/if}
 			{#if masterySides}<span class="tt-sides">{#each masterySides as line (line)}<span class="tt-side">{line}</span>{/each}</span>{/if}
+			{#if word?.production_request === 'asked'}<span class="tt-production-asked">{t('tooltip.productionAsked')}</span>{/if}
 			{#if ratings}
 				<GradeButtons variant="popover" onRate={ratings.onRate} />
 			{/if}
-			{#if showGrade || showDrillIn || (!collapsed && (showStartPhrase || showCloze || showCreateInflection || showCreateSense || showUnignore || showUnignoreCardless || showIgnore || showIgnoreCardless || showMarkKnown || showUnmarkKnown || showResetNew)) || collapsed}
+			{#if showGrade || showDrillIn || showRequestProduction || (!collapsed && (showStartPhrase || showCloze || showCreateInflection || showCreateSense || showUnignore || showUnignoreCardless || showIgnore || showIgnoreCardless || showMarkKnown || showUnmarkKnown || showResetNew)) || collapsed}
 				<span class="tt-actions" class:tt-actions-grid={actionCount > 3}>
 					{#if showGrade}
 						<button type="button" class="tt-btn tt-btn-grade" onclick={() => onGrade!()}
@@ -488,6 +499,16 @@
 					{#if showDrillIn}
 						<button type="button" class="tt-btn" onclick={() => onDrillIn!()}
 							>{t('tooltip.words')}</button
+						>
+					{/if}
+					{#if showRequestProduction}
+						<!-- Primary, never behind More…: tapping the dashed produce rail is
+						     what offers the card (tunatale-dvdm.4). -->
+						<button
+							type="button"
+							class="tt-btn"
+							onclick={() => actions!.onRequestProduction!(word!)}
+							>{t('tooltip.makeProductionCard')}</button
 						>
 					{/if}
 					{#if collapsed}
@@ -745,6 +766,13 @@
 	}
 	.tt-side {
 		display: block;
+		font-size: 11px;
+		opacity: 0.8;
+	}
+	/* Asked for, not yet minted (tunatale-dvdm.4): the next sync makes the card. */
+	.tt-production-asked {
+		display: block;
+		margin-top: 2px;
 		font-size: 11px;
 		opacity: 0.8;
 	}

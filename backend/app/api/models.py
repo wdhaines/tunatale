@@ -360,6 +360,15 @@ class BackgroundWorkResponse(BaseModel):
     last_finished: BackgroundJobFinished | None
 
 
+class ProductionRequestResponse(BaseModel):
+    """POST /api/srs/items/{id}/request-production (tunatale-dvdm.4).
+
+    ``requested`` on the first tap, ``already_requested`` on a repeat. The card
+    itself is minted by the next sync."""
+
+    status: Literal["requested", "already_requested"]
+
+
 class StatusResponse(BaseModel):
     """Response of endpoints that return only a fixed ``status`` string:
     DELETE /api/srs/items/{id}, POST /api/srs/ignored-lemmas,
@@ -841,7 +850,7 @@ class TranscriptChartLink(BaseModel):
 class TranscriptWord(BaseModel):
     """One element of TranscriptDialogueLine.words.
 
-    The 36 fields the handler projects out of ``transcript.WordToken``. Note
+    The 37 fields the handler projects out of ``transcript.WordToken``. Note
     that ``WordToken.collocation_is_due`` is deliberately NOT among them — it is
     computed but never serialized, and adding it here would not surface it (the
     model can only filter, never invent).
@@ -885,6 +894,8 @@ class TranscriptWord(BaseModel):
     overdue_ratio: float | None
     collocation_understand_band: str | None
     collocation_produce_band: str | None
+    # "offer" / "asked" / None: the reader's Make a production card (tunatale-dvdm.4).
+    production_request: Literal["offer", "asked"] | None = None
 
 
 class TranscriptDialogueLine(BaseModel):

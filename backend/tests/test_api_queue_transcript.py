@@ -239,6 +239,7 @@ class TestTranscriptEndpoint:
             "overdue_ratio",
             "collocation_understand_band",
             "collocation_produce_band",
+            "production_request",
         }
         # The models must agree with those literals — this is the half that
         # `response_model=` can silently break, so assert it explicitly rather

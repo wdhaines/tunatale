@@ -100,6 +100,62 @@ describe("Tooltip", () => {
     expect(getByRole("tooltip").querySelector(".tt-card-translation")).toBeNull();
   });
 
+  // bd tunatale-dvdm.4: a dashed "no card" produce rail offers the card; once
+  // asked, the popover says the next sync makes it instead of offering again.
+  describe("make a production card", () => {
+    const offered = makeWordToken({ surface: "hus", srs_item_id: 4, production_request: "offer" });
+
+    it("offers it on a word whose produce rail the sync can fill", async () => {
+      const onRequestProduction = vi.fn();
+      const { getByRole } = render(TooltipTest, {
+        props: { translation: "house", word: offered, actions: { onRequestProduction } },
+      });
+      await getByRole("button", { name: "Make a production card" }).click();
+      expect(onRequestProduction).toHaveBeenCalledWith(offered);
+    });
+
+    it("says the next sync makes it once asked, and offers nothing", () => {
+      const asked = makeWordToken({ surface: "hus", srs_item_id: 4, production_request: "asked" });
+      const { getByRole, queryByRole } = render(TooltipTest, {
+        props: { word: asked, actions: { onRequestProduction: vi.fn() } },
+      });
+      expect(getByRole("tooltip").querySelector(".tt-production-asked")?.textContent).toBe(
+        "Production card: made at the next sync",
+      );
+      expect(queryByRole("button", { name: "Make a production card" })).toBeNull();
+    });
+
+    it("offers nothing on a word with no request state", () => {
+      const plain = makeWordToken({ surface: "hus", srs_item_id: 4 });
+      const { getByRole, queryByRole } = render(TooltipTest, {
+        props: { translation: "house", word: plain, actions: { onRequestProduction: vi.fn() } },
+      });
+      expect(queryByRole("button", { name: "Make a production card" })).toBeNull();
+      expect(getByRole("tooltip").querySelector(".tt-production-asked")).toBeNull();
+    });
+
+    it("stays in view beside the grade button while two utilities fold behind More…", () => {
+      const { getByRole } = render(TooltipTest, {
+        props: {
+          translation: "house",
+          word: makeWordToken({ ...offered, active_state: "learning" }),
+          gradeLabel: "Start learning",
+          onGrade: vi.fn(),
+          actions: { onRequestProduction: vi.fn(), onUntrack: vi.fn(), onSetState: vi.fn() },
+        },
+      });
+      expect(getByRole("button", { name: "More…" })).toBeTruthy();
+      expect(getByRole("button", { name: "Make a production card" })).toBeTruthy();
+    });
+
+    it("offers nothing when the page wires no action", () => {
+      const { queryByRole } = render(TooltipTest, {
+        props: { translation: "house", word: offered },
+      });
+      expect(queryByRole("button", { name: "Make a production card" })).toBeNull();
+    });
+  });
+
   // bd tunatale-ceuc, slice 4: the card line is where the learner sees that the
   // card means something else, so the way to make a second card sits with it.
   describe("different meaning", () => {

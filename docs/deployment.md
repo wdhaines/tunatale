@@ -1603,7 +1603,7 @@ Three classes:
   rebuilds a table. **Not reversible: the pre-migration snapshot IS the
   rollback.**
 
-38 of the 57 are additive, 4 are backfills, and 15 are destructive.
+39 of the 58 are additive, 4 are backfills, and 15 are destructive.
 
 | From → to | Class | What it does |
 |---|---|---|
@@ -1664,6 +1664,7 @@ Three classes:
 | v54 → v55 | Additive | Adds the `ui_word_latch` table (`collocation_id` → `collocations` ON DELETE CASCADE, `reached_at`): the words whose Understand card reached the UI switch line, so their labels stay in the target language through a lapse (tunatale-xqqz.4). TT-only, never synced, written only by `GET /api/ui-catalog/switched`. An older build ignores the table and shows every label in English |
 | v55 → v56 | Additive | Adds the `ui_card_release` table (`card_key` PK, `released_on`, `action` in added/moved/present): which UI-label cards the sync's daily release has brought in, so it brings 3 a study day and never repeats one (tunatale-xqqz.4). TT-only, never synced, written only by the release phase of `run_full_sync`. An older build ignores the table and releases nothing |
 | v56 → v57 | **Destructive** | `DROP TABLE pending_listen_grades` and `lesson_reviews`: the retired Mark-as-Listened popup's staged grades and "Check your work" completions (tunatale-5i1p.16; every live DB held 0 staged rows) |
+| v57 → v58 | Additive | Adds the `production_requests` table (`collocation_id` PK, `requested_at`): words the learner asked, from the reader, to get a production card; the sync's production mint serves them first (tunatale-dvdm.4). TT-only, never synced. An older build ignores the table and mints only graduated words |
 
 `test_pre_migration_backup.py::TestReversibilityIsDocumented` fails if a new
 migration lands without a row here, so the table cannot silently fall behind

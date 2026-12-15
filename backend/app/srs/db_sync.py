@@ -74,11 +74,16 @@ class ProductionCandidate(NamedTuple):
 #: promoted first, so a word that graduated since the last sync jumps the
 #: backlog of words that were already in review when the notetype gained its
 #: production capability. Both populations are described by this one query.
-_AWAITING_PRODUCTION_WHERE = """
+#:
+#: ``_PRODUCTION_LACKING_WHERE`` is the shape without the graduation clause: a
+#: linked word with no production card that no live cloze serves. It is what the
+#: reader's *Make a production card* is offered for (tunatale-dvdm.4), so a word
+#: the button is offered for is exactly a word the mint can serve once asked.
+_PRODUCTION_LACKING_WHERE = """
     FROM collocations c
     JOIN collocation_directions r ON r.collocation_id = c.id AND r.direction = 'recognition'
+    LEFT JOIN production_requests pr ON pr.collocation_id = c.id
     WHERE c.anki_note_id IS NOT NULL
-      AND r.state = 'review'
       AND NOT EXISTS (
         SELECT 1 FROM collocation_directions p
         WHERE p.collocation_id = c.id AND p.direction = 'production'
@@ -111,6 +116,10 @@ _AWAITING_PRODUCTION_WHERE = """
           )
       )
 """
+
+#: The mint's candidates: a graduated recognition (the forward trigger and the
+#: backlog), or a word the learner asked for from the reader (tunatale-dvdm.4).
+_AWAITING_PRODUCTION_WHERE = _PRODUCTION_LACKING_WHERE + "  AND (r.state = 'review' OR pr.collocation_id IS NOT NULL)\n"
 
 #: The blind spot of the predicate above, stated as its own query.
 #:
@@ -794,8 +803,50 @@ class DbSyncMixin:
         with self._get_conn() as conn:
             return conn.execute(f"SELECT COUNT(*) {_AWAITING_PRODUCTION_WHERE}").fetchone()[0]
 
+    def request_production(self, collocation_id: int) -> str:
+        """Record the learner's ask for *collocation_id*'s production card (tunatale-dvdm.4).
+
+        ``"requested"`` when recorded, ``"already_requested"`` on a second tap,
+        ``"ineligible"`` when the word is not one the mint could serve (it has a
+        production card, a live cloze serves it, or it has no Anki note), and
+        ``"missing"`` for an unknown id. Writes nothing to the collection: the
+        next sync's ``promote_production_cards`` mints the card.
+        """
+        with self._get_conn() as conn:
+            if conn.execute("SELECT 1 FROM collocations WHERE id = ?", (collocation_id,)).fetchone() is None:
+                return "missing"
+            row = conn.execute(
+                f"SELECT pr.collocation_id AS asked {_PRODUCTION_LACKING_WHERE} AND c.id = ?", (collocation_id,)
+            ).fetchone()
+            if row is None:
+                return "ineligible"
+            if row["asked"] is not None:
+                return "already_requested"
+            conn.execute(
+                "INSERT INTO production_requests (collocation_id, requested_at) VALUES (?, ?)",
+                (collocation_id, datetime.now(UTC).isoformat()),
+            )
+            self._commit(conn)
+        return "requested"
+
+    def production_request_states(self) -> dict[int, bool]:
+        """Every word *Make a production card* may be offered for, and whether it was asked.
+
+        Keyed by collocation id. One query for the whole reader: the eligible set is
+        the mint's own predicate minus its graduation clause.
+        """
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                f"SELECT c.id AS id, pr.collocation_id IS NOT NULL AS asked {_PRODUCTION_LACKING_WHERE}"
+            ).fetchall()
+        return {int(r["id"]): bool(r["asked"]) for r in rows}
+
     def list_words_awaiting_production(self, limit: int) -> list[ProductionCandidate]:
         """Return up to *limit* candidates for the production mint, in DECK order.
+
+        Words the learner asked for from the reader come first, in the order asked
+        (tunatale-dvdm.4); ``requested_at`` is written once, so the key stays
+        immutable for the pre-stage below.
 
         Deck order is ``anki_note_id`` ascending — the same rule
         ``reposition_production_cards`` uses to lay out the reserved production
@@ -829,7 +880,7 @@ class DbSyncMixin:
             rows = conn.execute(
                 f"""
                 SELECT c.* {_AWAITING_PRODUCTION_WHERE}
-                ORDER BY c.anki_note_id ASC, c.id ASC
+                ORDER BY pr.requested_at IS NULL, pr.requested_at, c.anki_note_id ASC, c.id ASC
                 LIMIT ?
                 """,
                 (limit,),

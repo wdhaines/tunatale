@@ -116,6 +116,8 @@ export const en = {
   "tooltip.cloze": "Cloze…",
   "tooltip.createInflectionCard": "Inflect",
   "tooltip.differentMeaning": "Different meaning",
+  "tooltip.makeProductionCard": "Make a production card",
+  "tooltip.productionAsked": "Production card: made at the next sync",
   "tooltip.unignore": "Un-ignore",
   "tooltip.ignore": "Ignore",
   "tooltip.known": "Known",

@@ -141,6 +141,10 @@ class WordToken:
     # Days past due over the ACTIVE direction's stability (_overdue_ratio);
     # None unless is_due. The reader's heavier-bold for overdue words.
     overdue_ratio: float | None = None
+    # The reader's *Make a production card* (tunatale-dvdm.4): "offer" when the
+    # word's dashed produce rail is one the sync's mint could serve once asked,
+    # "asked" once asked and until the sync mints it, None otherwise.
+    production_request: str | None = None
     # Bands of the enclosing multi-word collocation span's OWN card, filled on
     # every span word; None off-span.
     collocation_understand_band: str | None = None
@@ -735,6 +739,9 @@ def extract_transcript(
     collocation_index, exact_form_phrases = build_phrase_index(db, lemmatizer, lesson.language_code)
     # Card-less ignore list
     ignored_lemmas = db.get_ignored_lemmas(lesson.language_code)
+    # The words *Make a production card* may be offered for, and which were asked
+    # (tunatale-dvdm.4). One query; an inflection cloze is never in it.
+    production_requests = db.production_request_states()
     # Spelling-variant cards ('mot, imot') keyed by each accepted surface form
     variant_index = _build_variant_index(db, lesson.language_code)
     # Inflected surfaces the deck itself lists ('ferskt' on the 'fersk' card)
@@ -1054,6 +1061,9 @@ def extract_transcript(
                         understand_progress=understand_progress,
                         produce_progress=produce_progress,
                         overdue_ratio=overdue_ratio_val,
+                        production_request=None
+                        if resolved_item_id not in production_requests
+                        else ("asked" if production_requests[resolved_item_id] else "offer"),
                     )
                 )
 

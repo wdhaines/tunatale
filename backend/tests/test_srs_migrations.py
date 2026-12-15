@@ -74,7 +74,7 @@ def _insert(
 
 class TestMigrations:
     def test_current_version(self):
-        assert CURRENT_VERSION == 57
+        assert CURRENT_VERSION == 58
 
     def test_migrates_v42_to_v43_adds_base_collocation_id(self, tmp_path):
         """The link that stops a cloze-covered word reading as two words.
@@ -2370,7 +2370,7 @@ class TestMigrateV37ToV38:
     """Tests for v37→v38 (lesson_listens table + index)."""
 
     def test_current_version_bumped(self):
-        assert CURRENT_VERSION == 57
+        assert CURRENT_VERSION == 58
 
     def test_v37_to_v38_creates_lesson_listens_table_and_index(self):
         from app.srs.migrations import migrate_v37_to_v38
@@ -2440,7 +2440,7 @@ class TestMigrateV38ToV39:
     """Tests for v38→v39 (lesson_reviews table + index)."""
 
     def test_current_version_bumped(self):
-        assert CURRENT_VERSION == 57
+        assert CURRENT_VERSION == 58
 
     def test_v38_to_v39_creates_lesson_reviews_table_and_index(self):
         from app.srs.migrations import migrate_v38_to_v39
@@ -3151,3 +3151,40 @@ class TestMigrateV56ToV57:
             assert db._conn.execute("PRAGMA user_version").fetchone()[0] == CURRENT_VERSION
         finally:
             db.close()
+
+
+class TestMigrateV57ToV58:
+    """v57→v58 adds ``production_requests`` (tunatale-dvdm.4)."""
+
+    def _at_v57(self):
+        from app.srs.migrations import _MIGRATIONS
+
+        conn = _make_v1_conn()
+        _insert(conn, "banka")
+        while (version := conn.execute("PRAGMA user_version").fetchone()[0]) < 57:
+            _MIGRATIONS[version](conn)
+        conn.commit()
+        return conn
+
+    def _tables(self, conn) -> set[str]:
+        return {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+
+    def test_adds_the_table_and_keeps_the_rows(self):
+        from app.srs.migrations import migrate_v57_to_v58
+
+        conn = self._at_v57()
+        assert "production_requests" not in self._tables(conn)
+        migrate_v57_to_v58(conn)
+        assert "production_requests" in self._tables(conn)
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 58
+        assert conn.execute("SELECT COUNT(*) FROM collocations").fetchone()[0] == 1
+
+    def test_idempotent(self):
+        from app.srs.migrations import migrate_v57_to_v58
+
+        conn = self._at_v57()
+        conn.execute("PRAGMA foreign_keys = OFF")
+        migrate_v57_to_v58(conn)
+        conn.execute("INSERT INTO production_requests VALUES (1, '2026-12-14T00:00:00+00:00')")
+        migrate_v57_to_v58(conn)
+        assert conn.execute("SELECT COUNT(*) FROM production_requests").fetchone()[0] == 1

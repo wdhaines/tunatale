@@ -2847,7 +2847,7 @@ with SRSDatabase(':memory:') as db:
 
 ```output
 MRO: SRSDatabase > DbCollocationsMixin > DbDirectionsMixin > DbQueueMixin > DbCountsMixin > DbRevlogMixin > DbSyncMixin > DbMediaMixin > DbKvCacheMixin > DbHistogramMixin > DbLemmaCacheMixin > DbListensMixin > DbIgnoredLemmasMixin > DbSentenceMarksMixin > DbAudioReportsMixin > DbSyncConflictsMixin > DbUiLatchMixin > SRSDatabaseBase
-tables: anki_state_cache, audio_reports, cloze_sentence_cache, collocation_directions, collocation_tags, collocations, ignored_lemmas, image_query_cache, lemma_analysis_cache, lesson_listens, media, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
+tables: anki_state_cache, audio_reports, cloze_sentence_cache, collocation_directions, collocation_tags, collocations, ignored_lemmas, image_query_cache, lemma_analysis_cache, lesson_listens, media, production_requests, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
 ```
 
 The package boundary matters more than the mixin split. `app/srs/anki_mirror/__init__.py` states it outright: if the "mirror Anki" strategy were ever dropped, that package and the `test_parity_*` goldens would go together. Each of its modules has exactly one import path (`app.srs.anki_mirror.<name>`); the older `app.srs.*` aliases were deleted so a second path cannot grow back unnoticed.
@@ -3262,7 +3262,7 @@ for n in range(43, 50):
 ```
 
 ```output
-22:CURRENT_VERSION = 57
+22:CURRENT_VERSION = 58
 migrate_v43_to_v44: Record that a word's image search came back empty (``image_unavailable_at``).
 migrate_v44_to_v45: LLM-written cloze sentences, cached per word (``cloze_sentence_cache``).
 migrate_v45_to_v46: Delete media rows whose collocation no longer exists.
@@ -3735,6 +3735,8 @@ Most of the imported decks are recognition-only: one template, one card per note
 
 **Selection.** `SRSDatabase.list_words_awaiting_production` returns words whose recognition has graduated and that have no production direction yet. The same query serves a fresh graduation (most recently graduated first, so it jumps the backlog) and the backlog already in review. **Pacing** is `PRODUCTIONS_PER_SYNC = 10`, a deliberate pedagogical choice settled with the learner: at three new cards a day a 1,500-word backlog is years of queue, so minting faster buys nothing and costs a fetch each. This is also why a bulk backfill of 2,990 cards was rejected. The budget is spent on work, not rows: a word that cannot be served costs one indexed read, and `PRODUCTION_SCAN_LIMIT = 200` candidates are read per sync so an unservable head of the queue cannot wedge the drain.
 
+**Asked for from the reader** (tunatale-dvdm.4). A word whose produce rail is dashed can be asked for from its popover (*Make a production card*). The request path never opens the collection, so the tap records a row in `production_requests` (`SRSDatabase.request_production`) and this phase serves it: a requested word is a candidate even before its recognition graduates, and requested words come first, in the order asked. Everything else is the router below, unchanged, and the card arrives NEW, so the production introduction gate (Layer 65) still holds it until its recognition graduates. Eligibility is this query's predicate minus the graduation clause (`_PRODUCTION_LACKING_WHERE`), which is also what decides that the popover offers the button, so a word that offers it is a word this phase can serve once asked. On 2026-12-14 the live Norwegian deck held 1,386 such words; Cebuano, whose cards are minted with both sides, held none.
+
 ```bash
 sed -n '/^PRODUCTIONS_PER_SYNC/p;/^PRODUCTION_SCAN_LIMIT/p;/^RECOGNITION_ONLY_WARN_SHARE/p' backend/app/plugins/anki_sync/sync_engine.py; sed -n '/^IMAGE_REPAIR_LIMIT/p;/^PRESTAGE_CONCURRENCY/p' backend/app/cards/media/prestage.py
 ```
@@ -3862,7 +3864,7 @@ print('RESET   :', ', '.join(sorted(u.TRANSFORM_TABLES)))
 ```
 
 ```output
-CLEARED : audio_files, audio_reports, curricula, lesson_listens, lessons, review_sessions, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
+CLEARED : audio_files, audio_reports, curricula, lesson_listens, lessons, production_requests, review_sessions, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
 KEPT    : cloze_sentence_cache, collocation_tags, ignored_lemmas, image_query_cache, lemma_analysis_cache, media, sqlite_sequence
 RESET   : anki_state_cache, collocation_directions, collocations
 ```
@@ -3979,7 +3981,7 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
 ```
 
 ```output
-113 operations
+114 operations
  11  (untagged)
   3  admin
   3  anki
@@ -3990,7 +3992,7 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
   4  llm
   3  pipeline
  15  review-sessions
- 36  srs
+ 37  srs
   3  srs-audio
   5  srs-images
 ```
@@ -4029,6 +4031,7 @@ for (t, p), ms in sorted(rows.items()): print(f\"{'/'.join(ms):<12}{p.replace('/
  PUT         /items/{item_id}/cloze/sentence
  POST        /items/{item_id}/direction/{direction}/feedback
  POST        /items/{item_id}/direction/{direction}/undo
+ POST        /items/{item_id}/request-production
  POST        /items/{item_id}/reset
  POST        /items/{item_id}/restore-known
  POST        /items/{item_id}/state
@@ -5021,7 +5024,7 @@ ls frontend/tests/*.spec.ts | xargs -n1 basename | tr '\n' ' '; echo; grep -n "W
 ```
 
 ```output
-admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts grade-drill-suggestions.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts label-reveal.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts offline-audio.spec.ts phrase-drag.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts take-a-role.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts 
+admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts grade-drill-suggestions.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts label-reveal.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts make-production-card.spec.ts offline-audio.spec.ts phrase-drag.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts take-a-role.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts 
 export const WORKER_COUNT = Number(process.env.E2E_WORKERS ?? 2);
 	const port = 8001 + 2 * i;
 	const frontendPort = 5174 + i;

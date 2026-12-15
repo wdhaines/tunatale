@@ -228,6 +228,14 @@ export function createReadingActions(opts: ReadingActionsOptions) {
         await api.unignoreLemma(lemma, opts.languageCode);
         await refetch();
       }),
+    // The dashed "no card" produce rail (bd tunatale-dvdm.4). Records the ask;
+    // the next sync's production mint makes the card, so the re-read shows
+    // "made at the next sync" until then.
+    onRequestProduction: async (word: WordToken) =>
+      guarded(async () => {
+        await api.requestProduction(word.srs_item_id!);
+        await refetch();
+      }),
     onRestoreKnown: async (id: number) =>
       guarded(async () => {
         await api.restoreKnown(id);

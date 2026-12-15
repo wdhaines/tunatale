@@ -1961,6 +1961,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/srs/items/{item_id}/request-production": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Request Production
+     * @description Ask for this word's production card; the next sync mints it (tunatale-dvdm.4).
+     *
+     *     The reader's no-card produce rail offers it. Nothing is written to Anki here:
+     *     a request path never opens the collection, so the ask is recorded and
+     *     ``promote_production_cards`` serves it first.
+     */
+    post: operations["request_production_api_srs_items__item_id__request_production_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/srs/items/{item_id}/reset": {
     parameters: {
       query?: never;
@@ -4232,6 +4256,20 @@ export interface components {
       change: components["schemas"]["PresetChange"] | null;
     };
     /**
+     * ProductionRequestResponse
+     * @description POST /api/srs/items/{id}/request-production (tunatale-dvdm.4).
+     *
+     *     ``requested`` on the first tap, ``already_requested`` on a repeat. The card
+     *     itself is minted by the next sync.
+     */
+    ProductionRequestResponse: {
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "requested" | "already_requested";
+    };
+    /**
      * ProposeClozeResponse
      * @description Response of POST /api/srs/items/{item_id}/cloze/propose.
      *
@@ -5096,7 +5134,7 @@ export interface components {
      * TranscriptWord
      * @description One element of TranscriptDialogueLine.words.
      *
-     *     The 36 fields the handler projects out of ``transcript.WordToken``. Note
+     *     The 37 fields the handler projects out of ``transcript.WordToken``. Note
      *     that ``WordToken.collocation_is_due`` is deliberately NOT among them — it is
      *     computed but never serialized, and adding it here would not surface it (the
      *     model can only filter, never invent).
@@ -5151,6 +5189,8 @@ export interface components {
       produce_stability: number | null;
       /** Production Due */
       production_due: boolean;
+      /** Production Request */
+      production_request?: ("offer" | "asked") | null;
       /** Progress */
       progress: number | null;
       /** Recognition Is Due */
@@ -8306,6 +8346,37 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ImageItemResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  request_production_api_srs_items__item_id__request_production_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProductionRequestResponse"];
         };
       };
       /** @description Validation Error */
