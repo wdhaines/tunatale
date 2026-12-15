@@ -116,7 +116,7 @@ from app.srs.function_words import (
 from app.srs.gloss_definiteness import align_gloss_definiteness
 from app.srs.gloss_verb_form import align_gloss_verb_form
 from app.srs.grade_undo import UndoNotAvailable, record_grade_snapshot, undo_last_grade
-from app.srs.lemmatizer import analyze_sentence_cached, get_lemmatizer, model_version_for
+from app.srs.lemmatizer import align_analyses, analyze_sentence_cached, get_lemmatizer, model_version_for
 from app.srs.lesson_card_mint import attach_lesson_card_audio, lesson_card_rows, mint_lesson_cards
 from app.srs.multiword import is_trapped_occurrence
 from app.srs.note_assembly import review_note
@@ -1079,11 +1079,18 @@ class _LessonWords(NamedTuple):
     first_sentence: dict[str, str]
     surfaces: dict[str, set[str]]
     first_surface: dict[str, str]
-    surface_upos: dict[str, str]
+    # Each lemma's surfaces' word classes, from that lemma's OWN occurrences (tunatale-id1z):
+    # lemma -> casefolded surface -> UPOS, the first reading winning within the lemma. Keyed by
+    # spelling alone, short kini 'ni' took the name marker's DET.
+    upos: dict[str, dict[str, str]]
     # Ids of the phrase cards the lesson's lines matched, in first-appearance
     # order (a dict used as an ordered set). An occurrence inside one of these
     # is counted HERE and in none of the lemma maps above.
     phrase_cards: dict[int, None]
+
+    def upos_of(self, lemma: str) -> dict[str, str]:
+        """*lemma*'s surfaces and their classes, as its own occurrences read them; ``{}`` if none."""
+        return self.upos.get(lemma, {})
 
 
 class _DeckIndexes:
@@ -1135,7 +1142,7 @@ def _analyze_lesson_words(lesson, db, indexes: _DeckIndexes | None = None) -> _L
 
     Blocking (classla under the hood) — callers offload via
     ``anyio.to_thread.run_sync``. Cheap after the first listen thanks to
-    ``db_lemma_cache``. ``surface_upos`` maps casefolded surface → UPOS for
+    ``db_lemma_cache``. ``upos`` maps lemma → casefolded surface → UPOS for
     POS-first function-word detection: empty under LowercaseLemmatizer (the
     curated include-list is then the only signal, legacy behavior); classla
     supplies AUX/ADP/PRON/… and catches the whole biti paradigm (ste/smo/so)
@@ -1163,8 +1170,10 @@ def _analyze_lesson_words(lesson, db, indexes: _DeckIndexes | None = None) -> _L
             continue
         surfaces = tokenize(phrase.text)
         readings = line_readings(surfaces, phrase.text, lemmatizer, lesson.language_code, course, db, model_version)
-        for ta in analyze_sentence_cached(db, lemmatizer, phrase.text, lesson.language_code, model_version):
-            words.surface_upos.setdefault(ta.surface.casefold(), ta.upos)
+        analysis = analyze_sentence_cached(db, lemmatizer, phrase.text, lesson.language_code, model_version)
+        for surface, lemma, ta in zip(surfaces, readings.lemmas, align_analyses(surfaces, analysis), strict=True):
+            if ta is not None:
+                words.upos.setdefault(lemma, {}).setdefault(surface.casefold(), ta.upos)
         # Spans first: a phrase card's key is the lemmatizer's, not the lesson's own reading (tunatale-h08n).
         spans = match_spans(phrase_span_keys(surfaces, readings.span_lemmas, exact_form), phrase_index)
         previous_surface = ""
@@ -1507,7 +1516,6 @@ def _create_ranked_words(
     verb_base_glosses: dict[str, str] = lesson.generation_metadata.get("verb_base_glosses", {})
     lemma_plausible = get_lemma_plausible(lesson.language_code)
     lemma_to_surfaces = words.surfaces
-    surface_to_upos = words.surface_upos
     lemma_to_sentence = words.first_sentence
     lemma_to_first_surface = words.first_surface
     skipped_lemmas = skipped
@@ -1524,15 +1532,15 @@ def _create_ranked_words(
             continue  # slot consumed, nothing created — no promotion
         lemma = cand
         is_func = is_function_word_for(
-            lemma, lemma_to_surfaces.get(lemma, set()), lesson.language_code, surface_to_upos
+            lemma, lemma_to_surfaces.get(lemma, set()), lesson.language_code, words.upos_of(lemma)
         )
         upos_for_lemma = None
         if not is_func:
             upos_for_lemma = next(
                 (
-                    surface_to_upos.get(s.casefold())
+                    words.upos_of(lemma).get(s.casefold())
                     for s in lemma_to_surfaces.get(lemma, set())
-                    if s.casefold() in surface_to_upos
+                    if s.casefold() in words.upos_of(lemma)
                 ),
                 None,
             )
@@ -1557,7 +1565,7 @@ def _create_ranked_words(
                 lemma_to_surfaces.get(lemma, set()),
                 first_surface,
                 language_code=lesson.language_code,
-                surface_upos=surface_to_upos,
+                surface_upos=words.upos_of(lemma),
                 verb_base_glosses=verb_base_glosses,
             ),
             word_count=1,
@@ -1893,7 +1901,7 @@ def _build_listen_plan(
     card_keys: dict[str, str] = {}
     for lemma in words.first_sentence:
         _is_func = is_function_word_for(
-            lemma, words.surfaces.get(lemma, set()), lesson.language_code, words.surface_upos
+            lemma, words.surfaces.get(lemma, set()), lesson.language_code, words.upos_of(lemma)
         )
         if _is_func and is_clozes_only_verb(lemma, lesson.language_code):
             continue
@@ -1911,7 +1919,7 @@ def _build_listen_plan(
             words.surfaces.get(lemma, set()),
             variant_index,
             inflection_index,
-            words.surface_upos,
+            words.upos_of(lemma),
             _lemma_gloss(lemma, words.surfaces.get(lemma, set()), token_glosses),
             language_code=lesson.language_code,
         ).card
@@ -1934,7 +1942,7 @@ def _build_listen_plan(
         if lemma in dropped_lemmas:
             continue
         is_func = is_function_word_for(
-            lemma, words.surfaces.get(lemma, set()), lesson.language_code, words.surface_upos
+            lemma, words.surfaces.get(lemma, set()), lesson.language_code, words.upos_of(lemma)
         )
         if is_func and is_clozes_only_verb(lemma, lesson.language_code):
             # No base card and no row, but its existing conjugation cloze still
@@ -1946,7 +1954,7 @@ def _build_listen_plan(
                 words.surfaces.get(lemma, set()),
                 variant_index,
                 inflection_index,
-                words.surface_upos,
+                words.upos_of(lemma),
                 _lemma_gloss(lemma, words.surfaces.get(lemma, set()), token_glosses),
                 language_code=lesson.language_code,
             )
@@ -1973,7 +1981,7 @@ def _build_listen_plan(
             words.surfaces.get(lemma, set()),
             variant_index,
             inflection_index,
-            words.surface_upos,
+            words.upos_of(lemma),
             _lemma_gloss(lemma, words.surfaces.get(lemma, set()), token_glosses),
             language_code=lesson.language_code,
         )
@@ -2033,7 +2041,7 @@ def _build_listen_plan(
                 words.first_surface.get(lemma, lemma),
                 language_code=lesson.language_code,
                 warn_on_missing=False,
-                surface_upos=words.surface_upos,
+                surface_upos=words.upos_of(lemma),
                 verb_base_glosses=verb_base_glosses,
             ),
             "will_create": lemma in live_create_set,

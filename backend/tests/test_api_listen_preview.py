@@ -208,7 +208,7 @@ class TestLessonPlan:
             first_sentence={"biti": "Sem doma."},
             surfaces={"biti": {"sem"}},
             first_surface={"biti": "sem"},
-            surface_upos={"sem": "AUX"},
+            upos={"biti": {"sem": "AUX"}},
             phrase_cards={},
         )
         db = _setup_lesson("Sem doma.")
