@@ -249,3 +249,30 @@ def test_a_survivor_note_missing_from_the_collection_stops_the_batch_unwritten(d
     with pytest.raises(ValueError, match="not in this collection"):
         apply_anki(anki, plan, LANG)
     assert anki.execute("SELECT COUNT(*) FROM graves").fetchone()[0] == 0
+
+
+def test_the_script_refuses_to_run_until_the_half_merge_fixes_land(tmp_path, capsys) -> None:
+    """Owner 12-14 (tunatale-jjwf): GUARD. The script refuses, dry run and --apply alike,
+    before it opens either database; the library and its tests stay for a revival."""
+    from scripts import merge_pair_cards as script
+
+    collection = tmp_path / "collection.anki2"
+    db = tmp_path / "tt.db"
+    for extra in ([], ["--apply"]):
+        rc = script.main(
+            [
+                "--language",
+                "ceb",
+                "--merge",
+                "1:2",
+                "--db",
+                f"sqlite:///{db}",
+                "--collection",
+                str(collection),
+                *extra,
+            ]
+        )
+        assert rc == 2
+        assert "tunatale-jjwf" in capsys.readouterr().err
+    assert not collection.exists()
+    assert not db.exists()
