@@ -34,6 +34,7 @@ from pathlib import Path
 
 from app.audio.exercise_card_audio import exercise_lesson
 from app.audio.sentence_card_audio import attach_drill_card_audio, attach_sentence_card_audio
+from app.cards.pitch_line import write_pitch_media
 from app.common.guid import compute_guid
 from app.languages import short_form_pairs, spelling_main
 from app.models.lesson import Lesson
@@ -440,6 +441,8 @@ def attach_lesson_card_audio(
             cue_voice=voice_map.get(card.cue_role) if card.cue_role else None,
         )
         _copy_takes_to_mined(db, cid, sentence.line_key)
+        if sentence.pitch:
+            write_pitch_media(sentence.pitch, media_dir)
 
 
 def _copy_takes_to_mined(db, source: int, line: str) -> None:

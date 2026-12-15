@@ -17,6 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.cards.pitch_line import media_name
 from app.cards.sentence_notetype import FIELD_NAMES
 from app.models.srs_item import Direction, SRSItem
 from app.srs.drill_card import DrillCard, drill_card
@@ -57,10 +58,11 @@ def line_note_parts(db, row_ids: list[int], cards: list[SentenceCard], ords: dic
     """
     cue_audio = next((a for c in row_ids if (a := db.get_media_filename(c, "audio_cue"))), None)
     answer_audio = next((a for c in row_ids if (a := db.get_sentence_audio_filename(c))), None)
+    pitch = media_name(cards[0].pitch) if cards[0].pitch else None
     fields = sentence_note_fields(
-        cards, cue_audio=cue_audio, answer_audio=answer_audio, source=source_label(cards[0]), ords=ords
+        cards, cue_audio=cue_audio, answer_audio=answer_audio, source=source_label(cards[0]), ords=ords, pitch=pitch
     )
-    media = [m for m in (cue_audio, answer_audio, cards[0].picture) if m]
+    media = [m for m in (cue_audio, answer_audio, cards[0].picture, pitch) if m]
     return NoteParts(fields, media, () if answer_audio else (NO_ANSWER_TAKE,))
 
 

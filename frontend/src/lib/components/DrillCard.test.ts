@@ -1436,6 +1436,28 @@ describe("a card drawn from its note (h0q3.81)", () => {
     expect(container.querySelector(".ratings")).not.toBeNull();
   });
 
+  // tunatale-h0q3.46: the pitch line leads the English field, which only the back template shows.
+  it("the pitch line is on the back only, served by TT", async () => {
+    const base = note("one-word-blank");
+    const pitch =
+      '<img class="tt-pitch" style="display:block;max-width:100%" src="pitch_0123456789ab.svg">';
+    const item = {
+      ...make("one-word-blank"),
+      sentence_note: { ...base, fields: { ...base.fields, English: pitch + base.fields.English } },
+    };
+    const { container, getByText } = render(DrillCard, {
+      item,
+      direction: "production",
+      onRate: vi.fn(),
+    });
+    expect(container.querySelector(".tt-pitch")).toBeNull();
+    await fireEvent.click(getByText("Show"));
+    const img = container.querySelector<HTMLImageElement>(".tt-en img.tt-pitch")!;
+    expect(img.getAttribute("src")).toBe("/api/srs/media/pitch_0123456789ab.svg");
+    expect(img.style.maxWidth).toBe("100%");
+    expect(container.querySelector(".tt-en")!.textContent).toBe("Is Mr. Abaya there?");
+  });
+
   it("one play button per [sound:], each naming its own file, on both sides", async () => {
     const { container, getByText } = show("substitution-drill");
     expect(sources(container)).toEqual([
