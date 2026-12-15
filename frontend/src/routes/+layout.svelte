@@ -351,36 +351,38 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.25rem;
-		/* WRAP, because every dimension in this row is in `rem` — the link padding,
-		   the gap and the 0.88rem label all scale with the root font while the row's
-		   width does not. Without this the three links grew past a 320px viewport
-		   and took the whole PAGE sideways with them: 2px of horizontal scroll at a
-		   20px root locally, 32px at 22px, 62px at 24px. Android Chrome's font-size
-		   setting produces exactly this, which is why the layout specs
-		   sweep root sizes rather than only viewport widths.
-
-		   Found by putting Playwright in CI (tunatale-as5), and it is a genuine bug
-		   the local gate structurally could not see: CI failed at an 18px root while
-		   macOS needed 20px for the identical 2px, because Linux renders this stack
-		   slightly wider. The spec catches it as docOverflow, not modalOverflow —
-		   the offender is this nav, behind the overlay, not the modal it measures. */
-		flex-wrap: wrap;
+		gap: 0;
+		/* ONE ROW, scrolling sideways inside itself when it cannot fit (tunatale-f37j).
+		   Every dimension in this row is in `rem` (link padding, gap, the 0.88rem
+		   label), so it scales with the root font while the row's width does not.
+		   Left to overflow, the links took the whole PAGE sideways at Android's
+		   larger font settings (2px at a 20px root on a 320px viewport, 62px at 24px;
+		   found by putting Playwright in CI, tunatale-as5 — Linux renders this stack
+		   slightly wider than macOS). The fix then was flex-wrap, which on the
+		   owner's phone at the DEFAULT font pushed Reperensiya onto a second row of
+		   its own (Cebuano labels plus a three-number badge, 2026-12-14). Tighter
+		   link padding and a 0.8rem label fit all four in view at 412px/16px even
+		   with every label switched to Cebuano; past that (360px, a larger font), the row
+		   scrolls and the page never widens. Pinned by global-nav-layout.spec.ts. */
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
 	}
 	.review-group {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.4rem;
+		gap: 0.15rem;
 	}
 	.nav-link {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.4rem;
-		padding: 0.35rem 0.7rem;
+		padding: 0.35rem 0.4rem;
 		border-radius: var(--radius-pill);
 		color: var(--color-secondary);
+		white-space: nowrap;
 		text-decoration: none;
-		font-size: 0.88rem;
+		font-size: 0.8rem;
 		font-weight: 600;
 		transition: background 0.15s ease, color 0.15s ease;
 	}
@@ -393,10 +395,17 @@
 		color: var(--color-primary);
 	}
 	.review-badge {
-		font-size: 0.8rem;
-		padding: 0.05rem 0.4rem;
+		font-size: 0.75rem;
+		padding: 0.05rem 0.35rem;
 		border-radius: var(--radius-pill);
 		background: var(--color-surface-2);
+		white-space: nowrap;
+		/* The widget's spaced "5 + 11 + 55" reads well on /review; in the nav every
+		   pixel of this row counts (tunatale-f37j). */
+		word-spacing: -0.15em;
+	}
+	.review-badge :global(.separator) {
+		margin: 0;
 	}
 
 	@media (min-width: 641px) {
