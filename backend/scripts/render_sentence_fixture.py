@@ -69,6 +69,23 @@ SAME = SentenceCard(
     glosses=(),
     cue=Cue(speaker="Inday", text="Kadiyút.", spoken="Kadiyút.", english="Just a moment."),
 )
+#: A generated line cued by the narrator: lettered speaker, no cue label (tunatale-h0q3.75).
+NARRATED = SentenceCard(
+    lesson_id="dag-1",
+    line_index=2,
+    speaker="A",
+    text="Maáyung búntag.",
+    spoken="Maáyung búntag.",
+    english="Good morning.",
+    glosses=(Gloss("búntag", "morning"),),
+    cue=Cue(
+        speaker="",
+        text="Búntag na.",
+        spoken="Búntag na.",
+        english="It is morning.",
+        glosses=(Gloss("búntag", "morning"),),
+    ),
+)
 NO_CUE = SentenceCard(
     lesson_id="wolff-2",
     line_index=3,
@@ -156,6 +173,7 @@ def cases() -> dict[str, tuple[list[str], int]]:
         "one-word-blank": _line([NAA, BA, LINE], NAA),
         "second-blank": _line([NAA, BA, LINE], BA),
         "same-speaker": _line([SAME], SAME, takes=False),
+        "narrator-cue": _line([NARRATED], NARRATED),
         "line-no-cue": _line([NO_CUE_BLANK, NO_CUE], NO_CUE_BLANK),
         "substitution-drill": _drill(sub, 1, "Wolff 1 practice · drill 1"),
         "transformation-drill": _drill(trans, 1, "Wolff 1 practice · drill 2"),

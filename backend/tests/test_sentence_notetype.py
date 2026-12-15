@@ -57,7 +57,8 @@ class TestRoster:
         assert any("{{Source}}" in d for d in details)
 
     def test_cue_fold_out_is_named_for_the_speaker(self):
-        assert "<summary>What {{CueSpeaker}} said</summary>" in AFMT
+        named = "{{#CueSpeaker}}What {{CueSpeaker}} said{{/CueSpeaker}}"
+        assert f"<summary>{named}{{{{^CueSpeaker}}}}What the cue means{{{{/CueSpeaker}}}}</summary>" in AFMT
 
 
 class TestCss:

@@ -86,7 +86,7 @@ class TestNoList:
 
     def test_l3_a_line_reads_the_scene_lines_own_text_and_translation(self):
         line = _line(sentence_lines(SRSDatabase(":memory:"), _lesson(_scenes_story()), CID), f"sent:{CID}:3")
-        assert (line.text, line.english, line.speaker) == ("Bra, takk, og du?", "Fine, thanks, and you?", "female-1")
+        assert (line.text, line.english, line.speaker) == ("Bra, takk, og du?", "Fine, thanks, and you?", "A")
         assert [line.text[t.start : t.end] for t in line.tokens] == ["Bra", "takk", "og", "du"]
         assert line.spoken_map == [0, 1, 2, 3]
 
@@ -105,7 +105,7 @@ class TestLineCardFromAScene:
         card = line_card(_lesson(_scenes_story()), 3, CID)
         assert (card.key, card.lesson_id, card.line_index, card.blank) == (f"sent:{CID}:3", CID, 3, None)
         assert (card.speaker, card.text, card.spoken, card.english) == (
-            "female-1",
+            "A",  # lettered, never the voice role (tunatale-h0q3.75)
             "Bra, takk, og du?",
             "Bra, takk, og du?",
             "Fine, thanks, and you?",
@@ -119,7 +119,7 @@ class TestLineCardFromAScene:
     def test_its_cue_is_the_line_before_in_the_same_scene(self):
         card = line_card(_lesson(_scenes_story()), 3, CID)
         assert card.cue == Cue(
-            speaker="male-1",
+            speaker="B",
             text="Hei, hvordan gar det?",
             spoken="Hei, hvordan gar det?",
             english="Hi, how are you?",

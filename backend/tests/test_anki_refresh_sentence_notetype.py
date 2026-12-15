@@ -70,7 +70,7 @@ def _template(conn) -> tuple:
 def test_the_back_opens_word_by_word_and_keeps_the_cue_folded():
     # The owner, 2026-11-26: Word by word shows openly; What X said stays a closed fold.
     assert '<details class="tt-fold" open><summary>Word by word</summary>' in AFMT
-    assert '<details class="tt-fold"><summary>What {{CueSpeaker}} said</summary>' in AFMT
+    assert '<details class="tt-fold"><summary>{{#CueSpeaker}}What {{CueSpeaker}} said{{/CueSpeaker}}' in AFMT
 
 
 def test_an_old_template_becomes_the_current_one():

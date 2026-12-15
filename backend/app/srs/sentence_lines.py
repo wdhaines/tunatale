@@ -137,9 +137,11 @@ def list_lines(lesson: Lesson, content_id: str) -> dict[int, ListLine]:
     }
     set_id = line_set(lesson, content_id)
     glosses = _lesson_glosses(lesson)
-    for pos, (line, before) in enumerate(_scene_lines(story), start=1):
+    scene_lines = _scene_lines(story)
+    labels = _speaker_labels(scene_lines)
+    for pos, (line, before) in enumerate(scene_lines, start=1):
         if pos not in found:
-            card = _scene_card(set_id, pos, line, before, glosses)
+            card = _scene_card(set_id, pos, line, before, glosses, labels)
             # Lowercased, as the section builder resolves a voice (review N1).
             role, cue_role = line["speaker"].lower(), before["speaker"].lower() if before else ""
             found[pos] = ListLine(card, frozenset(), False, role, cue_role)
@@ -171,6 +173,30 @@ def _scene_lines(story: dict) -> list[tuple[dict, dict | None]]:
     return out
 
 
+#: Scene speakers that are no character: their lines show no speaker label (owner 2026-12-14).
+_NARRATION_ROLES = ("narration", "narrator")
+
+
+def _speaker_labels(scene_lines: list[tuple[dict, dict | None]]) -> dict[str, str]:
+    """The label each voice role of the lesson shows on its cards, by lowercased role (tunatale-h0q3.75).
+
+    A role is a TTS voice, not a person (in wolff-01b male-1 is two people), so no name
+    can be borrowed for it: each voice is lettered A, B, C... in the order it first
+    speaks, across every scene. Narration is no character and shows no label.
+    """
+    labels: dict[str, str] = {role: "" for role in _NARRATION_ROLES}
+    for line, _ in scene_lines:
+        role = line["speaker"].lower()
+        if role not in labels:
+            labels[role] = _letter(sum(1 for v in labels.values() if v))
+    return labels
+
+
+def _letter(n: int) -> str:
+    """A, B, ... Z, then AA, AB, ...: a lesson never runs out of labels."""
+    return _letter(n // 26 - 1) + chr(ord("A") + n % 26) if n >= 26 else chr(ord("A") + n)
+
+
 def _lesson_glosses(lesson: Lesson) -> dict[str, str]:
     return {word.casefold(): gloss for word, gloss in (lesson.generation_metadata.get("token_glosses") or {}).items()}
 
@@ -187,12 +213,15 @@ def _word_glosses(text: str, glosses: dict[str, str]) -> tuple[Gloss, ...]:
     return tuple(out)
 
 
-def _scene_card(set_id: str, position: int, line: dict, before: dict | None, glosses: dict) -> SentenceCard:
-    """The whole-line card of a scene line no list names: the line as the lesson says it."""
+def _scene_card(
+    set_id: str, position: int, line: dict, before: dict | None, glosses: dict, labels: dict[str, str]
+) -> SentenceCard:
+    """The whole-line card of a scene line no list names: the line as the lesson says it, its
+    speakers lettered (:func:`_speaker_labels`)."""
     cue = None
     if before is not None:
         cue = Cue(
-            speaker=before["speaker"],
+            speaker=labels[before["speaker"].lower()],
             text=before["text"],
             spoken=before["text"],
             english=before["translation"],
@@ -201,7 +230,7 @@ def _scene_card(set_id: str, position: int, line: dict, before: dict | None, glo
     return SentenceCard(
         lesson_id=set_id,
         line_index=position,
-        speaker=line["speaker"],
+        speaker=labels[line["speaker"].lower()],
         text=line["text"],
         spoken=line["text"],
         english=line["translation"],

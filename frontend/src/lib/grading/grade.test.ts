@@ -268,6 +268,16 @@ describe("sayLine", () => {
     );
   });
 
+  it("shows a narrator's cue with no speaker label (tunatale-h0q3.75)", () => {
+    // Owner, 2026-12-14: a narrator line shows no label, so no stray colon either.
+    const narrated = makeGradePlanCard({
+      kind: "sentence",
+      text: "Nia man.",
+      cue: { speaker: "", text: "Búntag na." },
+    });
+    expect(sayLine(narrated, null).prompt).toEqual(["Búntag na."]);
+  });
+
   it("the English is the cue only when nothing else of the line is shown", () => {
     const whole = makeGradePlanCard({ kind: "sentence", text: "Nia man." });
     expect(englishIsTheCue(sayLine(whole, null))).toBe(true);
