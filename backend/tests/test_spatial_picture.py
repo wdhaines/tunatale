@@ -241,6 +241,9 @@ class TestDispatch:
             # glosses it "first"; Tagalog's una is the same word.
             ("una", "ceb", "first", "first"),
             ("una", "tl", "first; ahead", "first"),
+            # una's partner (Tanangkingsing 2009 p. 311: sequential una 'be first', ulahi 'be last');
+            # Wolff ulahi {1} 'last in a group to do s.t.' (tunatale-sg97). Live card 971 is glossed "last".
+            ("ulahi", "ceb", "last", "last"),
             # Cebuano (2026-09-29): kilid shared tupad's "beside", tunga shared
             # taliwala's "between".
             ("kilid", "ceb", "side", "side"),
@@ -301,6 +304,10 @@ class TestDispatch:
             # SSKJ² homographs (tunatale-sg97): zádnji 1 is the back of a thing, pŕvi 2 the
             # best and pŕvi 4 the front; neither is a place in a line.
             ("zadnji", "sl", "rear; back; hind"),
+            # Wolff ulahi {2} 'late' is the commoner sense (Bunye & Yap: "late, tardy").
+            ("ulahi", "ceb", "late, tardy"),
+            # katapusan is the END (Wolff tápus ka-an n {1}; B&Y "the end, conclusion"), not listed.
+            ("katapusan", "ceb", "the end; last"),
             ("prvi", "sl", "best; top-grade"),
             ("prvi", "sl", "front"),
             ("under", "no", ""),  # no gloss: cannot confirm the sense, so no picture
