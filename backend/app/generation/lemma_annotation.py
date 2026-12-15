@@ -158,12 +158,41 @@ def annotate_chunk_upos(lesson: Lesson, srs_db: SRSDatabase, *, lemmatizer: obje
 
         # Walk the group: L2 text (idx 0), EN translation (idx 1), then the
         # breakdown chunks (idx 2..), however many the section actually holds.
-        for i in range(2, len(group)):
-            chunk_phrase = phrases[group.start + i]
-            if chunk_phrase.source_word is not None:
-                upos = surface_to_upos.get(chunk_phrase.source_word.lower(), "")
-                if upos:
-                    chunk_phrase.upos = upos
-                    count += 1
+        chunks = [phrases[group.start + i] for i in range(2, len(group))]
+        for chunk_phrase, upos in zip(chunks, _chunk_tags(chunks, analyses, surface_to_upos), strict=True):
+            if upos:
+                chunk_phrase.upos = upos
+                count += 1
 
     return count
+
+
+def _chunk_tags(chunks: list, analyses: list, last_reading: dict[str, str]) -> list[str]:
+    """Each chunk's UPOS: its own occurrence's, where a word's chunks can be placed (tunatale-id1z).
+
+    A word's chunks come in runs, one run per occurrence it builds up, and the build-up walks the
+    phrase from its end, so the first run is the word's last occurrence. When a word has as many
+    runs as occurrences, each run takes its occurrence's tag; otherwise (or for a word said once)
+    every run takes the phrase's last reading of the spelling, as before.
+    """
+    occurrences: dict[str, list[str]] = {}
+    for ta in analyses:
+        occurrences.setdefault(ta.surface.lower(), []).append(ta.upos)
+    run_of: list[int] = []
+    runs: dict[str, int] = {}
+    previous = None
+    for chunk in chunks:
+        word = chunk.source_word.lower() if chunk.source_word is not None else None
+        if word is not None and word != previous:
+            runs[word] = runs.get(word, 0) + 1
+        run_of.append(runs.get(word, 0) if word is not None else 0)
+        previous = word
+    tags = []
+    for chunk, run in zip(chunks, run_of, strict=True):
+        if chunk.source_word is None:
+            tags.append("")
+            continue
+        word = chunk.source_word.lower()
+        said = occurrences.get(word, [])
+        tags.append(said[-run] if runs[word] == len(said) > 1 else last_reading.get(word, ""))
+    return tags

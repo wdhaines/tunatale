@@ -1174,3 +1174,50 @@ class TestTaggedBeforeSaved:
             "the STORED lesson is untagged: every ambiguous word falls back to plain "
             f"synthesis for the life of this lesson — {[(p.text, p.upos) for p in sporet]}"
         )
+
+
+class TestAnnotateChunkUposPerOccurrence:
+    """One word twice in ONE key phrase, in two classes: each run of its chunks takes its own (tunatale-id1z).
+
+    The build-up walks the phrase from its end, so the first run of a word's chunks is its LAST
+    occurrence. Before, the phrase's map kept the last reading for every run.
+    """
+
+    _PHRASE = "sporet sporet"
+
+    def _lesson_and_analysis(self, chunk_specs):
+        from app.srs.lemmatizer import TokenAnalysis
+
+        lesson = TestAnnotateChunkUpos._make_lesson(self, key_phrases=[(self._PHRASE, "x")], chunk_specs=chunk_specs)
+        analyses = {
+            self._PHRASE: [
+                TokenAnalysis(surface="sporet", lemma="spor", upos="NOUN"),
+                TokenAnalysis(surface="sporet", lemma="spore", upos="VERB"),
+            ]
+        }
+        return lesson, _UposLemmatizer(analyses)
+
+    def _runs(self, n_runs: int):
+        p = self._PHRASE
+        specs = [(p, None, (0, 0), p)]
+        for _ in range(n_runs):
+            specs += [("ret", "sporet", (1, 2), p), ("sporet", "sporet", (0, 2), p), ("sporet", None, (0, 0), p)]
+        return specs
+
+    def _tags(self, lesson) -> list[str]:
+        return [ph.upos for ph in lesson.sections[0].phrases if ph.source_word]
+
+    def test_each_run_takes_its_own_occurrence_counted_from_the_end(self, srs_db: SRSDatabase) -> None:
+        from app.generation.lemma_annotation import annotate_chunk_upos
+
+        lesson, lem = self._lesson_and_analysis(self._runs(2))
+        assert annotate_chunk_upos(lesson, srs_db, lemmatizer=lem, model_version="test-v1") == 4
+        assert self._tags(lesson) == ["VERB", "VERB", "NOUN", "NOUN"]
+
+    def test_runs_that_do_not_match_the_occurrences_keep_the_last_reading(self, srs_db: SRSDatabase) -> None:
+        # the control: one run for two occurrences cannot be placed, so today's rule stands
+        from app.generation.lemma_annotation import annotate_chunk_upos
+
+        lesson, lem = self._lesson_and_analysis(self._runs(1))
+        annotate_chunk_upos(lesson, srs_db, lemmatizer=lem, model_version="test-v1")
+        assert self._tags(lesson) == ["VERB", "VERB"]
