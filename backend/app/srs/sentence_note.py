@@ -156,9 +156,11 @@ def sentence_note_fields(
     answer_audio: str | None,
     source: str,
     ords: dict[str, int] | None = None,
+    pitch: str | None = None,
 ) -> list[str]:
     """The note's fields in ``FIELD_NAMES`` order, for one line's *cards*, numbered *ords*
-    (``cloze_ords``; computed fresh when omitted)."""
+    (``cloze_ords``; computed fresh when omitted). *pitch* names the line's pitch-line
+    drawing, which leads ``English``: the back alone shows that field (h0q3.46)."""
     ords = ords if ords is not None else cloze_ords(cards)
     line = cards[0]
     cue = line.cue
@@ -184,7 +186,8 @@ def sentence_note_fields(
         _sound(cue_audio) if cue is not None else "",
         _sound(answer_audio),
         _picture(line),
-        _esc(line.english),
+        (f'<img class="tt-pitch" style="display:block;max-width:100%" src="{html.escape(pitch)}">' if pitch else "")
+        + _esc(line.english),
         blank_glosses,
         _gloss_rows(line.glosses),
         cue_means,

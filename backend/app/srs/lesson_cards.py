@@ -28,6 +28,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, replace
 
+from app.cards.pitch_line import canonical
 from app.models.language import Language
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.drill_card import CHOICE, EXERCISE_KINDS, SET_SLUG, answer_parts, drill_cards
@@ -100,6 +101,7 @@ def lesson_cards(story: dict) -> list[LessonCard]:
             cue=_cue(cue),
             picture=item.get("picture", ""),
             scene=item.get("scene", ""),
+            pitch=canonical(item["pitch"]) if item.get("pitch") is not None else "",
         )
         role = item["role"]
         cue_role = cue["role"] if cue is not None else ""
@@ -283,6 +285,8 @@ def _validate_sentence(
         raise ValueError(f"{path}.scene must be a string")
     if scene and not picture:
         raise ValueError(f"{path}.scene needs a picture: the back shows the label under it")
+    if item.get("pitch") is not None:
+        canonical(item["pitch"], f"{path}.pitch")
     whole = item.get("whole")
     if not isinstance(whole, bool):
         raise ValueError(f"{path}.whole must be true or false")
