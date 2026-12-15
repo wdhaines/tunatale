@@ -496,22 +496,22 @@ print(textwrap.fill(', '.join(names), 100))
 ```
 
 ```output
-63 LanguageConfig fields:
+64 LanguageConfig fields:
 language, preprocessor_factory, deck_id, mint_deck_id, notetype_profiles, vocab_notetype, l2_scorer,
 lemmatizer_type, syllabifier_fn, morphology_profile, slow_word_fn, story_text_normalizer,
 definite_form_fn, lemma_plausible_fn, multiword_traps_fn, variant_separator, spelling_key_fn,
 variant_pairs_fn, spelling_pairs_fn, same_meaning_fn, dictionary_fields_fn, short_form_pairs_fn,
-dictionary_gloss_fn, parts_fn, cloze_parts_fn, card_word_stress_fn, card_word_final_stop_fn,
-chart_link_fn, chart_card_html_fn, prefix_fn, infinitive_marker, verb_headword_fn, gender_articles,
-noun_gender_fn, style_notes, function_words_path, numbers_path, spatial_path, pronouns_path,
-verb_chart_path, calendar_path, ui_catalog_path, ui_cards_path, disambig_pos_keyed,
-breakdown_spans_fn, alignment, take_check, spelling_marks_fn, tts_spelling_fn, planner_example,
-wordfreq_lang, frequency_table_path, a1_morphology, lexicon_factory, phoneme_planner_factory,
-ipa_read_in_voice_locale, ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines,
-ipa_for_card_words, phrase_match_exact_form, lemma_table_path, built_data
+dictionary_gloss_fn, parts_fn, cloze_parts_fn, joined_parts_fn, card_word_stress_fn,
+card_word_final_stop_fn, chart_link_fn, chart_card_html_fn, prefix_fn, infinitive_marker,
+verb_headword_fn, gender_articles, noun_gender_fn, style_notes, function_words_path, numbers_path,
+spatial_path, pronouns_path, verb_chart_path, calendar_path, ui_catalog_path, ui_cards_path,
+disambig_pos_keyed, breakdown_spans_fn, alignment, take_check, spelling_marks_fn, tts_spelling_fn,
+planner_example, wordfreq_lang, frequency_table_path, a1_morphology, lexicon_factory,
+phoneme_planner_factory, ipa_read_in_voice_locale, ipa_for_drill_phrases, ipa_for_enunciated_lines,
+ipa_for_natural_lines, ipa_for_card_words, phrase_match_exact_form, lemma_table_path, built_data
 ```
 
-The nine fields added since the 2026-10-01 edition are all Cebuano's, and all are about a dictionary or a voice: `variant_pairs_fn` and `short_form_pairs_fn` (which spellings are one word, §3.9), `dictionary_fields_fn`, `dictionary_gloss_fn` and `parts_fn` (Wolff's dictionary on cards and in the reader, §3.9, §11.10), `take_check` (re-drawing a Gemini take that says a `t` as `p`, §7.3), and three IPA flags, `ipa_for_enunciated_lines`, `ipa_for_natural_lines` and `ipa_for_card_words`, that send a whole line or card word to the voice with its reading. Since then `spelling_marks_fn` (tunatale-tegj.5): a word's stress spelled as an accent for gemini-3.8, which reads no IPA (`ceb/marks.py`).
+The nine fields added since the 2026-10-01 edition are all Cebuano's, and all are about a dictionary or a voice: `variant_pairs_fn` and `short_form_pairs_fn` (which spellings are one word, §3.9), `dictionary_fields_fn`, `dictionary_gloss_fn` and `parts_fn` (Wolff's dictionary on cards and in the reader, §3.9, §11.10), `take_check` (re-drawing a Gemini take that says a `t` as `p`, §7.3), and three IPA flags, `ipa_for_enunciated_lines`, `ipa_for_natural_lines` and `ipa_for_card_words`, that send a whole line or card word to the voice with its reading. Since then `spelling_marks_fn` (tunatale-tegj.5): a word's stress spelled as an accent for gemini-3.8, which reads no IPA (`ceb/marks.py`). And `joined_parts_fn` (tunatale-xz8x): how a marker joined to its host is written in the reader's parts line (`unsa + -y`, `ko + -g (og)`), moved out of core `transcript.py` so core keeps no Cebuano tails (`ceb/joined_parts.py`).
 
 Every field is optional except `language`; a language opts into a capability by supplying the field, and every consumer treats `None` as "this language has no such thing" rather than guessing. The accessors follow two shapes. Plain facets share one helper, `_facet(code, attr, default)`, which calls `discover()`, returns the field or a default for an unknown code, and is used by the flag getters (`get_ipa_read_in_voice_locale`, `get_phrase_match_exact_form`, `get_lemmatizer_type`, ...). Getters that *call* what they fetch (`get_lexicon`, `get_phoneme_planner`) keep their own bodies because they must not open a store on the import path: the field holds a zero-argument factory, never an instance.
 
@@ -544,11 +544,12 @@ ceb Cebuano    locale=ceb-PH  lemmatizer=table  style=True
       preprocessor_factory, deck_id, mint_deck_id, notetype_profiles, vocab_notetype, syllabifier_fn,
       variant_separator, spelling_key_fn, variant_pairs_fn, spelling_pairs_fn, same_meaning_fn,
       dictionary_fields_fn, short_form_pairs_fn, dictionary_gloss_fn, parts_fn, cloze_parts_fn,
-      card_word_stress_fn, card_word_final_stop_fn, chart_link_fn, chart_card_html_fn, prefix_fn,
-      function_words_path, numbers_path, spatial_path, pronouns_path, verb_chart_path, calendar_path,
-      ui_catalog_path, ui_cards_path, take_check, spelling_marks_fn, tts_spelling_fn,
-      frequency_table_path, a1_morphology, phoneme_planner_factory, ipa_for_drill_phrases,
-      ipa_for_enunciated_lines, ipa_for_natural_lines, ipa_for_card_words, lemma_table_path
+      joined_parts_fn, card_word_stress_fn, card_word_final_stop_fn, chart_link_fn,
+      chart_card_html_fn, prefix_fn, function_words_path, numbers_path, spatial_path, pronouns_path,
+      verb_chart_path, calendar_path, ui_catalog_path, ui_cards_path, take_check, spelling_marks_fn,
+      tts_spelling_fn, frequency_table_path, a1_morphology, phoneme_planner_factory,
+      ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines, ipa_for_card_words,
+      lemma_table_path
 en  English    locale=en-US  lemmatizer=lowercase  style=False
       (none: gloss language only)
 no  Norwegian  locale=nb-NO  lemmatizer=stanza  style=True
@@ -2675,7 +2676,7 @@ The `WordToken` fields fall into five groups:
 | Group | Fields | Used for |
 |---|---|---|
 | Identity | `surface`, `lemma`, `prefix_punct`, `suffix_punct`, `srs_item_id`, `translation`, `card_type` | display, and which card a click targets |
-| Lesson meaning | `gloss` (the lesson's in-context gloss, whatever the card says), `parts` (the word glossed by its parts, from the language's `parts_fn`; Cebuano only, ranked by `gloss`) | the popover's first lines (§8.5, §8.11) |
+| Lesson meaning | `gloss` (the lesson's in-context gloss, whatever the card says), `parts` (the word glossed by its parts, from the language's `parts_fn`, or a joined word's host and marker from its `joined_parts_fn`; Cebuano only, ranked by `gloss`) | the popover's first lines (§8.5, §8.11) |
 | Reader paint | `understand_band`, `produce_band`, `*_stability`, `*_progress`, `is_due`, `overdue_ratio`, `production_due` | rails, bold weight, blur-as-cloze (§13) |
 | Lesson roll-up | `recognition_state`, `recognition_is_due`, `well_known`, `progress` | the mastery line (§8.7) |
 | Click affordances | `active_direction`, `active_state`, `recognition_reviewable`, `inflectable`, `inflection_feature`, `known_marked` | what the popover offers (§8.8, §8.11) |

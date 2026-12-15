@@ -18,11 +18,13 @@ import dataclasses
 import pytest
 
 import app.api.srs as srs_mod
-from app.languages import get_lemma_table_path
+import app.languages as _langs
+from app.languages import get_lemma_table_path, joined_parts_line
+from app.models.language import Language
 from app.models.lesson import Lesson, Phrase, Section, SectionType, story_markers
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.lemma_table import TableLemmatizer
-from app.srs.transcript import extract_transcript, joined_parts_line
+from app.srs.transcript import extract_transcript
 
 
 @pytest.fixture(scope="module")
@@ -247,4 +249,46 @@ def test_a_plain_word_keeps_todays_line(srs_db, ceb):
 )
 def test_each_marker_writes_its_own_contraction(lemma, marker, line):
     """Wolff 3 F 2: ug -> g, sa and si -> s, nga, ang and ni -> ng (g after an n-final host)."""
-    assert joined_parts_line(lemma, (marker,)) == line
+    assert joined_parts_line("ceb", lemma, (marker,)) == line
+
+
+def test_the_y_particle_writes_its_bare_tail():
+    assert joined_parts_line("ceb", "unsa", ("y",)) == "unsa + -y"
+
+
+@pytest.mark.parametrize("markers", [(), ("og", "y")])
+def test_no_marker_or_more_than_one_writes_no_line(markers):
+    """More than one marker: the course gives those words their own line."""
+    assert joined_parts_line("ceb", "ko", markers) is None
+
+
+def test_a_marker_cebuano_does_not_join_writes_no_line():
+    """Only the markers Wolff 3 F 2 names have a tail; any other reads as no line, not a guess."""
+    assert joined_parts_line("ceb", "kini", ("ka",)) is None
+
+
+def _with_language(monkeypatch, **facets) -> None:
+    monkeypatch.setattr(
+        _langs,
+        "_CONFIGS",
+        {
+            **_langs._CONFIGS,
+            "xx": _langs.LanguageConfig(
+                language=Language(code="xx", name="XX", native_name="XX", script="latin", tts_voice_map={}),
+                **facets,
+            ),
+        },
+    )
+
+
+def test_the_tails_are_the_plugins_own(monkeypatch):
+    """Core writes no tail of its own: a language's plugin says how its markers join (tunatale-xz8x)."""
+    _with_language(monkeypatch, joined_parts_fn=lambda lemma, markers: f"{lemma} ~ {'/'.join(markers)}")
+    assert joined_parts_line("xx", "host", ("q",)) == "host ~ q"
+
+
+def test_a_language_with_no_joined_parts_writes_none(monkeypatch):
+    """A marker in a language that supplies no tails reads as no line, never as Cebuano's."""
+    _with_language(monkeypatch)
+    assert joined_parts_line("xx", "kini", ("ang",)) is None
+    assert joined_parts_line("zz-unregistered", "kini", ("ang",)) is None

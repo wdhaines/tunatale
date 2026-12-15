@@ -9,6 +9,7 @@ from app.languages import LanguageConfig, read_same_meaning, read_spelling_pairs
 from app.models.language import NARRATOR_VOICE, Language
 from app.plugins.languages.ceb.a1_morphology import CEBUANO_A1_MORPHOLOGY
 from app.plugins.languages.ceb.handbook_spelling import sound_key, strip_accents
+from app.plugins.languages.ceb.joined_parts import joined_parts
 from app.plugins.languages.ceb.marks import mark_word, spell_for_tts
 from app.plugins.languages.ceb.phoneme_plan import card_word_final_stop, card_word_stress, create_phoneme_planner
 from app.plugins.languages.ceb.preprocessor import CebuanoPreprocessor
@@ -254,6 +255,9 @@ register(
         parts_fn=_wolff_parts,
         # ...and on an inflection cloze's back, in place of the grammar hint (tunatale-h0q3.35).
         cloze_parts_fn=_wolff_cloze_parts,
+        # ...and a joined word's host + marker ('unsa + -y', 'ko + -g (og)'), written by this
+        # plugin's own tails (tunatale-u8nz.37; out of core since tunatale-xz8x).
+        joined_parts_fn=joined_parts,
         # The reader's and the card's links into the verb chart (tunatale-h0q3.47).
         chart_link_fn=_chart_link,
         chart_card_html_fn=_chart_card_html,
