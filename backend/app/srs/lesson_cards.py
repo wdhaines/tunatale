@@ -32,7 +32,7 @@ from app.cards.pitch_line import canonical
 from app.models.language import Language
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.drill_card import CHOICE, EXERCISE_KINDS, SET_SLUG, answer_parts, drill_cards
-from app.srs.sentence_card import SENTENCE_KEY_PREFIX, Cue, CueLine, Gloss, SentenceCard, blank_span
+from app.srs.sentence_card import SENTENCE_KEY_PREFIX, Cue, CueLine, Gloss, SentenceCard, blank_span, cue_key
 
 COURSE_SOURCE = "course"
 
@@ -139,12 +139,13 @@ def _cue(cue: dict | None) -> Cue | None:
 # --------------------------------------------------------------------------
 
 
-def _cue_position(spoken: str, line: int, scene_texts: list[str], start: int) -> int:
+def _cue_position(spoken: str, line: int, scene_texts: list[str], start: int) -> int | None:
     """The 0-based place of the cue *spoken* among its scene's lines before *line*: the nearest one.
 
-    Only for a cue ``validate_cards`` has placed there, so it is always found.
+    ``None`` only for a list stored before the own-scene rule (PR #601 review F4):
+    such a cue is left as it is.
     """
-    return max(i for i in range(start, line - 1) if scene_texts[i] == spoken)
+    return max((i for i in range(start, line - 1) if scene_texts[i] == spoken), default=None)
 
 
 def fill_cue_context(story: dict, deck_cues: dict[tuple[str, ...], set[str]]) -> list[int]:
@@ -158,6 +159,10 @@ def fill_cue_context(story: dict, deck_cues: dict[tuple[str, ...], set[str]]) ->
     opener, when the list gives one and the card has none; one with neither is
     returned, by line, for the caller to report. A ``before`` the author wrote is
     kept as written. Edits *story* in place; writes nothing else.
+
+    Only this list's cards extend: a deck card it collides with keeps its cue
+    until its own list is filled again (``replace_card_list``), so the newcomer
+    is the one told apart (PR #601 review F3, kept as intended).
     """
     cards = story.get("cards") or {}
     scenes = story.get("scenes", [])
@@ -172,16 +177,17 @@ def fill_cue_context(story: dict, deck_cues: dict[tuple[str, ...], set[str]]) ->
         for i in cards.get("items", [])
         if i.get("kind") == "sentence" and i.get("cue") and i["line"] <= len(scene_texts)
     ]
-    listed = {i["line"]: i for i in cards.get("items", []) if i.get("kind") == "sentence"}
-    own = f"{SENTENCE_KEY_PREFIX}{cards.get('set')}:"
-    deck = {chain: {k for k in keys if not k.startswith(own)} for chain, keys in deck_cues.items()}
     pos = {
         i["line"]: _cue_position(i["cue"]["spoken"], i["line"], scene_texts, scene_start[i["line"] - 1]) for i in items
     }
+    items = [i for i in items if pos[i["line"]] is not None]
+    listed = {i["line"]: i for i in cards.get("items", []) if i.get("kind") == "sentence"}
+    own = f"{SENTENCE_KEY_PREFIX}{cards.get('set')}:"
+    deck = {chain: {k for k in keys if not k.startswith(own)} for chain, keys in deck_cues.items()}
     authored = {i["line"] for i in items if "before" in i["cue"]}
 
     def chain(item: dict) -> tuple[str, ...]:
-        return (*(b["text"] for b in item["cue"].get("before", ())), item["cue"]["text"])
+        return item_cue_key(item)
 
     def shared(item: dict) -> bool:
         mine = chain(item)
@@ -210,6 +216,11 @@ def fill_cue_context(story: dict, deck_cues: dict[tuple[str, ...], set[str]]) ->
         elif not item.get("picture"):
             left.append(item["line"])
     return left
+
+
+def item_cue_key(item: dict) -> tuple[str, ...]:
+    """A card list item's cue as ``Cue.key`` gives it for the card it makes."""
+    return cue_key([*(b["spoken"] for b in item["cue"].get("before", ())), item["cue"]["spoken"]])
 
 
 def _before_line(line: dict, item: dict | None) -> dict:

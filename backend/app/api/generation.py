@@ -167,7 +167,9 @@ async def import_story(body: ImportLessonRequest, request: Request):
         if story.get("cards"):
             # A cue another card shares carries the lines before it (tunatale-fo9q): written
             # into the list the lesson stores, so every later mint and update reads it there.
-            fill_deck_cue_context(getattr(request.state, "srs_db", None), request.state.language_code, story)
+            fill_deck_cue_context(
+                getattr(request.state, "srs_db", None), request.state.language_code, story, store=store
+            )
             validate_story(story, language=language)
         curriculum = store.get_curriculum(body.curriculum_id)
         review_words = curriculum.review_request(body.day) if curriculum is not None else ()

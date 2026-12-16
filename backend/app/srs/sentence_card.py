@@ -41,6 +41,7 @@ from __future__ import annotations
 import html
 import json
 import re
+import unicodedata
 from dataclasses import asdict, dataclass, replace
 
 from app.models.syntactic_unit import SyntacticUnit
@@ -56,6 +57,19 @@ def is_sentence_key(key: str) -> bool:
 class Gloss:
     word: str
     gloss: str
+
+
+def _norm(text: str) -> str:
+    return " ".join("".join(" " if unicodedata.category(ch).startswith("P") else ch for ch in text.casefold()).split())
+
+
+def cue_key(spoken: list[str] | tuple[str, ...]) -> tuple[str, ...]:
+    """What two cues are compared by: each line casefolded, punctuation dropped (PR #601 review F2).
+
+    'Aa, diay.' and 'Aa, diay?' are one cue to the learner. Keyed on the spoken
+    text, which carries no book marks.
+    """
+    return tuple(_norm(t) for t in spoken)
 
 
 def cue_before_kind(k: int) -> str:
@@ -93,6 +107,11 @@ class Cue:
     def chain(self) -> tuple[str, ...]:
         """What the front shows as the cue, earliest line first: two cards with one chain cannot be told apart."""
         return (*(b.text for b in self.before), self.text)
+
+    @property
+    def key(self) -> tuple[str, ...]:
+        """The cue as compared with other cards' (``cue_key``)."""
+        return cue_key([*(b.spoken for b in self.before), self.spoken])
 
 
 def blank_span(text: str, blank: str) -> tuple[int, int]:

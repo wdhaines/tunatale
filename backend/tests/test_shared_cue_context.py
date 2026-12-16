@@ -25,7 +25,7 @@ from app.cards.sentence_notetype import CSS
 from app.srs.database import SRSDatabase
 from app.srs.lesson_card_mint import deck_cue_chains, mint_lesson_cards
 from app.srs.lesson_cards import fill_cue_context, lesson_cards
-from app.srs.sentence_card import Cue, CueLine, SentenceCard, sentence_card
+from app.srs.sentence_card import Cue, CueLine, SentenceCard, cue_key, sentence_card
 from app.srs.sentence_note import sentence_note_fields
 from app.storage.lesson_io import validate_story
 
@@ -128,14 +128,14 @@ class TestFillCueContext:
     def test_a_cue_already_in_the_deck_for_another_answer_counts(self):
         story = _story()
         del story["cards"]["items"][2]  # line 6 is not listed: 'Ja.' cues line 3 alone in the list
-        assert fill_cue_context(story, {("Ja.",): {"sent:other-set:9"}}) == []
+        assert fill_cue_context(story, {cue_key(["Ja."]): {"sent:other-set:9"}}) == []
         assert _before_texts(story, 3) == ["Skal vi gå?"]
 
     def test_the_lists_own_earlier_rows_do_not_count(self):
         """A re-import sees its own cards in the deck under the same set: they are the same cards."""
         story = _story()
         del story["cards"]["items"][2]
-        fill_cue_context(story, {("Ja.",): {"sent:middag:3"}, ("Ja.", "x"): {"sent:other:1"}})
+        fill_cue_context(story, {cue_key(["Ja."]): {"sent:middag:3"}, cue_key(["Ja.", "x"]): {"sent:other:1"}})
         assert "before" not in _item(story, 3)["cue"]
 
     def test_it_reaches_back_until_the_cue_is_unique(self):
@@ -156,7 +156,7 @@ class TestFillCueContext:
         answer = _sentence(6, 5)
         opener["line"], answer["line"] = 4, 5
         story["cards"]["items"] = [_sentence(1, None, picture="door.svg"), _sentence(3, 2), opener, answer]
-        assert fill_cue_context(story, {("Ja.",): {"sent:other:1"}}) == []
+        assert fill_cue_context(story, {cue_key(["Ja."]): {"sent:other:1"}}) == []
         assert _before_texts(story, 3) == ["Skal vi gå?"]
         assert _before_texts(story, 5) == []
         assert (_item(story, 5)["picture"], _item(story, 5)["scene"]) == ("table.svg", "Later, at the table.")
@@ -254,8 +254,8 @@ class TestCardCarriesIt:
         fill_cue_context(story, {})
         mint_lesson_cards(db, "no", story)
         chains = deck_cue_chains(db, "no")
-        assert chains[("Skal vi gå?", "Ja.")] == {"sent:middag:3"}
-        assert chains[("Da spiser vi.",)] == {"sent:middag:7"}
+        assert chains[cue_key(["Skal vi gå?", "Ja."])] == {"sent:middag:3"}
+        assert chains[cue_key(["Da spiser vi."])] == {"sent:middag:7"}
 
 
 # --------------------------------------------------------------------------
@@ -434,7 +434,7 @@ def test_a_list_stored_without_its_scenes_is_left_as_it_is():
     story = _story()
     del story["scenes"]
     before = copy.deepcopy(story)
-    assert fill_cue_context(story, {("Ja.",): {"sent:other:1"}}) == []
+    assert fill_cue_context(story, {cue_key(["Ja."]): {"sent:other:1"}}) == []
     assert story == before
 
 
@@ -462,3 +462,99 @@ class TestEdges:
         del _item(story, 3)["cue"]["before"][0]["speaker"]
         with pytest.raises(ValueError, match=r"cue.before\[0\].speaker must be a string"):
             validate_story(story, language=language_no)
+
+
+# --------------------------------------------------------------------------
+# Review of PR #601 (findings-review-2026-12-16-pr601.md): F2 and F1
+# --------------------------------------------------------------------------
+
+
+class TestCueKey:
+    def test_case_and_punctuation_do_not_tell_cues_apart(self):
+        """F2: 'Aa, diay.' (day 17) and 'Aa, diay?' (day 25) are the same cue to the learner."""
+        assert cue_key(["Aa, diay."]) == cue_key(["aa diay?"]) == ("aa diay",)
+        assert cue_key(["Ja!"]) == cue_key(["ja."])
+        assert cue_key(["Ja.", "Nei."]) != cue_key(["Ja."])
+
+    def test_a_deck_cue_in_other_punctuation_is_shared(self):
+        story = _story()
+        del story["cards"]["items"][2]
+        fill_cue_context(story, {cue_key(["Ja?"]): {"sent:other:1"}})
+        assert _before_texts(story, 3) == ["Skal vi gå?"]
+
+    def test_two_listed_cues_in_other_punctuation_are_shared(self):
+        story = _story()
+        story["scenes"][0]["lines"][4]["text"] = "Ja!"
+        cue = _item(story, 6)["cue"]
+        cue["text"] = cue["spoken"] = "Ja!"
+        fill_cue_context(story, {})
+        assert _before_texts(story, 3) == ["Skal vi gå?"]
+        assert _before_texts(story, 6) == ["Er du sulten?"]
+
+
+class TestStoredListsCount:
+    """F1: a list attached before its day is studied has no rows yet, but its cues are the deck's soon."""
+
+    def _store_with(self, story: dict):
+        from app.models.lesson import Lesson
+        from app.storage.store import ContentStore
+
+        store = ContentStore(":memory:")
+        from app.models.curriculum import Curriculum, CurriculumDay
+
+        day = CurriculumDay(day=1, title="d", focus="f", learning_objective="o", collocations=[])
+        store.save_curriculum("c1", Curriculum(id="c1", topic="t", language_code="no", cefr_level="A1", days=[day]))
+        store.save_lesson(
+            "l-1", "c1", 1, Lesson(title="t", language_code="no", sections=[], generation_metadata={"story": story})
+        )
+        return store
+
+    def test_a_stored_unminted_list_counts(self):
+        from app.srs.lesson_card_mint import fill_deck_cue_context
+
+        first = _story()
+        first["cards"]["set"] = "lista"
+        first["cards"]["items"] = [first["cards"]["items"][1]]  # line 3, cued by 'Ja.'
+        store = self._store_with(first)
+        second = _story()
+        second["cards"]["set"] = "listb"
+        second["cards"]["items"] = [second["cards"]["items"][1]]
+        _item(second, 3)["cue"] = _cue(5)  # 'Ja.' again, a later line
+        _item(second, 3)["line"] = 6
+        _item(second, 6).update({k: v for k, v in _sentence(6, 5).items() if k != "cue"})
+
+        fill_deck_cue_context(SRSDatabase(":memory:"), "no", second, store=store)
+
+        assert _before_texts(second, 6) == ["Er du sulten?"]
+
+    def test_the_lists_own_stored_copy_does_not_count(self):
+        from app.srs.lesson_card_mint import fill_deck_cue_context
+
+        story = _story()
+        del story["cards"]["items"][2]
+        store = self._store_with(copy.deepcopy(story))
+        fill_deck_cue_context(SRSDatabase(":memory:"), "no", story, store=store)
+        assert "before" not in _item(story, 3)["cue"]
+
+    def test_stored_cue_chains_reads_each_days_latest_lesson(self):
+        from app.models.lesson import Lesson
+        from app.srs.lesson_card_mint import stored_cue_chains
+
+        old = _story()
+        store = self._store_with(old)
+        new = _story()
+        new["cards"]["items"] = [new["cards"]["items"][3]]  # the re-import keeps only line 7
+        store.save_lesson(
+            "l-2", "c1", 1, Lesson(title="t", language_code="no", sections=[], generation_metadata={"story": new})
+        )
+        assert stored_cue_chains(store) == {cue_key(["Da spiser vi."]): {"sent:middag:7"}}
+
+
+def test_a_stored_list_from_before_the_own_scene_rule_is_left_as_it_is():
+    """F4: a cue that is not an earlier line of its scene (stored before validation said so) is skipped."""
+    story = _story()
+    _item(story, 3)["cue"] = _cue(5)  # 'Ja.' at line 5, after line 3
+    _item(story, 3)["cue"]["text"] = _item(story, 3)["cue"]["spoken"] = "Takk."
+    before = copy.deepcopy(_item(story, 3))
+    fill_cue_context(story, {})
+    assert _item(story, 3) == before
