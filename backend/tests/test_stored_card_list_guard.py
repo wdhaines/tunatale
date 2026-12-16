@@ -13,6 +13,7 @@ rows from it.
 from __future__ import annotations
 
 import copy
+from dataclasses import replace
 
 import pytest
 
@@ -20,7 +21,7 @@ from app.common.guid import compute_guid
 from app.models.lesson import Lesson
 from app.srs.database import SRSDatabase
 from app.srs.lesson_card_mint import mint_lesson_cards, replace_card_list
-from app.srs.sentence_card import SentenceCard
+from app.srs.sentence_card import SentenceCard, blank_span
 from app.storage.store import ContentStore
 from tests.test_lesson_card_list import _cards
 
@@ -149,3 +150,62 @@ class TestReplaceCardList:
 
         assert store.get_lesson("lesson-1").generation_metadata["story"]["cards"] == _cards()
         assert _picture(db, LINE1) == "door.svg"
+
+
+def _mine(db: SRSDatabase, card: SentenceCard, form: str, gloss: str) -> tuple[str, SentenceCard]:
+    """A blank the learner adds on the Lesson page: ``source='user'``, in the line's sibling group."""
+    mined = card.with_blank(blank_span(card.text, form), gloss)
+    unit = replace(mined.unit(), source="user")
+    assert db.add_collocation(unit, LANG)
+    return compute_guid(unit.text, LANG, unit.disambig_key), mined
+
+
+def _line3(db: SRSDatabase) -> SentenceCard:
+    with db._get_conn() as conn:
+        row = conn.execute(
+            "SELECT card_data FROM collocations WHERE disambig_key LIKE 'sent:test-01:3:%' ORDER BY id"
+        ).fetchone()
+    return SentenceCard.from_json(row["card_data"])
+
+
+def _by_guid(db: SRSDatabase, guid: str) -> dict:
+    with db._get_conn() as conn:
+        return dict(conn.execute("SELECT * FROM collocations WHERE guid = ?", (guid,)).fetchone())
+
+
+class TestDirectEditOfAMinedRow:
+    """tunatale-p3io: a mined blank on a listed line is rebuilt from the list at the next Grade Save
+    (``_update_line`` rewrites every row of the line), so a direct edit of it is refused as a course row's is."""
+
+    def test_on_a_listed_line_is_refused_and_writes_nothing(self):
+        _, db = _install()
+        guid, mined = _mine(db, _line3(db), "og", "and")
+        before = _by_guid(db, guid)
+
+        with pytest.raises(ValueError, match="replace_card_list"):
+            db.update_sentence_card(guid, SentenceCard(**{**mined.__dict__, "picture": "fixed.svg"}))
+
+        assert _by_guid(db, guid) == before
+        assert "card_data" not in (before["dirty_fields"] or "").split(",")
+
+    def test_control_the_grade_save_does_undo_such_an_edit(self):
+        """Why it is refused: written to the row alone, the edit is reverted with nothing held."""
+        store, db = _install()
+        guid, mined = _mine(db, _line3(db), "og", "and")
+        row_id = _by_guid(db, guid)["id"]
+        db.rewrite_lesson_rows([(row_id, SentenceCard(**{**mined.__dict__, "picture": "fixed.svg"}).unit(), False)], {})
+
+        _grade_save(store, db)
+
+        assert SentenceCard.from_json(_by_guid(db, guid)["card_data"]).picture != "fixed.svg"
+
+    def test_control_on_an_unlisted_line_still_takes_the_edit(self):
+        """No card list names the line (the shape of ceb 924 sent:affix-mo-mi:drill-1): nothing undoes it."""
+        _, db = _install()
+        unlisted = SentenceCard(**{**_line3(db).__dict__, "line_index": 9})
+        guid, mined = _mine(db, unlisted, "og", "and")
+
+        db.update_sentence_card(guid, SentenceCard(**{**mined.__dict__, "picture": "fixed.svg"}))
+
+        assert SentenceCard.from_json(_by_guid(db, guid)["card_data"]).picture == "fixed.svg"
+        assert "card_data" in db.get_dirty_fields(guid).split(",")
