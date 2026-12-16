@@ -68,7 +68,8 @@ _CONCEPT_GLOSSES: dict[str, frozenset[str]] = {
     "middle": frozenset({"middle", "centre", "center", "mid"}),
     # A place in a line. "latest" and "final" are `last` said another way; the
     # verb "to last" is a different word's gloss, and that word is not listed.
-    "first": frozenset({"first", "firstly"}),
+    # "1st" is the ordinal as Slovene's deck glosses prvi (tunatale-sg97).
+    "first": frozenset({"first", "firstly", "1st"}),
     "last": frozenset({"last", "latest", "final", "lastly"}),
     # Movement relative to a place. "going" is in `toward` because that is how
     # the lessons gloss padulong ("Asa ka padulong?", where are you going).
@@ -106,7 +107,9 @@ _CONCEPT_GLOSSES: dict[str, frozenset[str]] = {
     "of_that_far": frozenset({"of"}),
 }
 
-_WORD = re.compile(r"[^\W\d_]+")
+# Letters and digits together, so an ordinal gloss "1st" is one word, not "st"; no keyword is a
+# bare number, so a digit in a gloss matches nothing else.
+_WORD = re.compile(r"[^\W_]+")
 
 
 @cache
