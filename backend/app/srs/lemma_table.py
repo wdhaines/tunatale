@@ -38,7 +38,7 @@ import re
 import sqlite3
 import sys
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -264,6 +264,11 @@ class TableLemmatizer:
                 # Sentences cached before a rule existed read the word everywhere as the table does.
                 rule = ",".join(f"{w}={long}" for w, long in sorted(forms.items()))
                 self._cache_version += f"+{rule}"
+        from app.languages import get_lemma_repair
+
+        self._repair = get_lemma_repair(language_code)
+        if self._repair is not None:
+            self._cache_version += f"+{self._repair[1]}"  # cached sentences predate the repair
         # Rows the real model cached under the version this table was built from.
         self.compatible_cache_versions: tuple[str, ...] = tuple(
             f"{self._table.source_version}+{rev}" for rev in (_ANALYSIS_SCHEMA_REV, *_MARKER_FREE_SCHEMA_REVS)
@@ -281,7 +286,7 @@ class TableLemmatizer:
     def analyze(self, word: str, language_code: str) -> tuple[str, str, str]:
         if language_code != self._language_code:
             return word.lower(), "", ""
-        return _analyze_token(word, self._table.readings(word), None).lemma, "", ""
+        return self._repaired(word, _analyze_token(word, self._table.readings(word), None)).lemma, "", ""
 
     def analyze_sentence(self, sentence: str, language_code: str) -> list[TokenAnalysis]:
         return self.analyze_sentence_with_tags(sentence, language_code, {})
@@ -297,7 +302,17 @@ class TableLemmatizer:
         tokens = tokenize(sentence)
         if language_code != self._language_code:
             return [TokenAnalysis(surface=t, lemma=t.lower()) for t in tokens]
-        return [self._analyze_in_context(tokens, i, upos_by_index.get(i)) for i in range(len(tokens))]
+        return [
+            self._repaired(tokens[i], self._analyze_in_context(tokens, i, upos_by_index.get(i)))
+            for i in range(len(tokens))
+        ]
+
+    def _repaired(self, token: str, analysis: TokenAnalysis) -> TokenAnalysis:
+        """*analysis* with the language's lemma repair applied (``LanguageConfig.lemma_repair_fn``)."""
+        if self._repair is None:
+            return analysis
+        lemma = self._repair[0](token, analysis.upos, analysis.lemma, self._table.readings)
+        return analysis if lemma == analysis.lemma else replace(analysis, lemma=lemma)
 
     def _analyze_in_context(self, tokens: list[str], i: int, upos: str | None) -> TokenAnalysis:
         """Token *i*; a name marker that is also a short form is read by the next token.
