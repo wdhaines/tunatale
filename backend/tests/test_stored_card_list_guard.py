@@ -199,6 +199,31 @@ class TestDirectEditOfAMinedRow:
 
         assert SentenceCard.from_json(_by_guid(db, guid)["card_data"]).picture != "fixed.svg"
 
+    def test_on_a_line_whose_list_cards_were_turned_off_is_refused(self):
+        """Review F1: Grade turns the line's list cards off (a mark, its row deleted, as
+        ``sentence_mining.apply_rows`` does), so no course row is left on it. ``_update_line``
+        still rewrites the line from the list, so the mark refuses the edit as a course row does."""
+        _, db = _install()
+        guid, mined = _mine(db, _line3(db), "og", "and")
+        with db._get_conn() as conn:
+            course_keys = [
+                r["disambig_key"]
+                for r in conn.execute(
+                    "SELECT disambig_key FROM collocations WHERE sibling_group = 'sent:test-01:3' AND source = 'course'"
+                )
+            ]
+            conn.execute("DELETE FROM collocations WHERE sibling_group = 'sent:test-01:3' AND source = 'course'")
+            conn.commit()
+        assert len(course_keys) == 2
+        for key in course_keys:
+            db.add_sentence_card_mark(key)
+        before = _by_guid(db, guid)
+
+        with pytest.raises(ValueError, match="replace_card_list"):
+            db.update_sentence_card(guid, SentenceCard(**{**mined.__dict__, "picture": "fixed.svg"}))
+
+        assert _by_guid(db, guid) == before
+
     def test_control_on_an_unlisted_line_still_takes_the_edit(self):
         """No card list names the line (the shape of ceb 924 sent:affix-mo-mi:drill-1): nothing undoes it."""
         _, db = _install()
