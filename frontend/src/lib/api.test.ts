@@ -2756,6 +2756,19 @@ describe("image methods", () => {
     expect(result.image_url).toBe("http://x/uploaded.jpg");
   });
 
+  it("the same-meaning answer rides on both image PUTs as a query flag (fau0.5)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk(makeSRSItemDetail({ id: 1 }))));
+
+    await api.setItemImageFromUrl(1, "http://x/new.jpg", true);
+    await api.uploadItemImage(1, new File(["d"], "p.jpg", { type: "image/jpeg" }), true);
+
+    const urls = (fetch as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
+    expect(urls).toEqual([
+      `${BASE}/api/srs/items/1/image?same_meaning=true`,
+      `${BASE}/api/srs/items/1/image/upload?same_meaning=true`,
+    ]);
+  });
+
   it("removeItemImage calls DELETE", async () => {
     const updated = makeSRSItemDetail({ id: 1, image_url: null });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk(updated)));

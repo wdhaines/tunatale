@@ -179,6 +179,9 @@ class _Listening:
 
         return [Check("contraction", audio not in self.contracted_takes, -1.0, "said in full")]
 
+    def doubled_vowel(self, audio, text):
+        return []
+
 
 async def _token() -> str:
     return "t"
@@ -217,3 +220,124 @@ async def test_2_5_never_asks_the_3_8_checks(tmp_path):
     await svc.synthesize("Naa ba si Huwan?", "ceb-PH-KoreGemini", tmp_path / "o.mp3")
 
     assert route.call_count == 1
+
+
+# --- 'Aa' said as one a (tunatale-tegj.25) ---------------------------------------------
+
+
+def _spelled(transcript: str, vocab: dict[str, int]) -> np.ndarray:
+    """Log-probs whose greedy decode is *transcript* (space = the word break), a blank between letters."""
+    ids = []
+    for ch in transcript:
+        ids += [vocab["|" if ch == " " else ch], 0]
+    lp = np.log(np.full((len(ids), len(vocab)), 1e-3))
+    lp[np.arange(len(ids)), ids] = 0.0
+    return lp
+
+
+def test_a_take_that_said_aa_as_one_a_fails_the_vowel_check():
+    checker = TakeChecker(
+        TakeCheckConfig(
+            model_id="m",
+            model_language="test",
+            model_factory=lambda model_id: _Model(),
+            swaps={},
+            normalize=str.lower,
+            doubled_vowel_fn=lambda lp, vocab, blank, text: False,
+        ),
+        decode=lambda audio: np.zeros(160, dtype=np.float32),
+    )
+
+    [check] = checker.doubled_vowel(b"take", "Aa, diay.")
+
+    assert (check.name, check.passed, check.margin) == ("vowels", False, -1.0)
+    assert "'Aa, diay.'" in check.reason
+
+
+def test_a_take_that_said_both_as_passes_and_a_line_without_aa_is_not_asked():
+    def config(answer):
+        return TakeCheckConfig(
+            model_id="m",
+            model_language="test",
+            model_factory=lambda model_id: _Model(),
+            swaps={},
+            normalize=str.lower,
+            doubled_vowel_fn=lambda lp, vocab, blank, text: answer,
+        )
+
+    def ask(answer):
+        checker = TakeChecker(config(answer), decode=lambda audio: np.zeros(160, dtype=np.float32))
+        return checker.doubled_vowel(b"take", "Aa, diay.")
+
+    assert ask(True)[0].passed
+    assert ask(None) == []
+    assert _checker(_Model()).doubled_vowel(b"take", "Aa, diay.") == []
+
+
+# The take checker's own model, greedy-decoded, on the owner's 13 labelled day-17/19 takes
+# (2026-12-15): every take heard as one a decoded "a ..." (6 of 6, among them "a aku" for
+# "Aa, akoy"), every take heard as a-a decoded "aa..." (7 of 7, among them "aadi ey").
+_CEB = {"<pad>": 0, "|": 1} | {ch: i + 2 for i, ch in enumerate("abdeghiklmnorstuy")}
+
+
+def test_cebuano_reads_the_opening_aa_from_the_greedy_transcript():
+    said = get_take_check_for_tts_locale("ceb-PH").doubled_vowel_fn
+
+    def heard(transcript, text):
+        return said(_spelled(transcript, _CEB), _CEB, 0, text)
+
+    assert heard("aa kadtong abangan natos balay", "Aa, kadtong abangan natos balay?") is True
+    assert heard("aadi ey", "Aa, diay.") is True
+    assert heard("a kadtong abangano natos balay", "Aa, kadtong abangan natos balay?") is False
+    assert heard("a aku mengutana", "Aa, akoy mangutana?") is False
+    # Asked of a line that opens with the word Aa only: not of a doubled vowel inside a word.
+    assert heard("maayo", "Maayo.") is None
+    assert heard("asa ka", "Asa ka?") is None
+
+
+class _OneA(_Listening):
+    """Says Aa as one a on the takes in *single*."""
+
+    def __init__(self, single: set[bytes]) -> None:
+        super().__init__(added=set(), contracted=set())
+        self.single = single
+        self.asked: list[str] = []
+
+    def doubled_vowel(self, audio, text):
+        from app.audio.take_check import Check
+
+        self.asked.append(text)
+        return [Check("vowels", audio not in self.single, -1.0, "one a")]
+
+
+def _svc38(checker) -> Gemini38TTSService:
+    return Gemini38TTSService(
+        project="p",
+        model="gemini-3.8-flash-tts",
+        min_delay=0,
+        token_provider=_token,
+        to_mp3=lambda wav: b"MP3:" + wav,
+        speech_seconds=lambda audio: 0.0,
+        take_checker=lambda locale: checker,
+    )
+
+
+@respx.mock
+async def test_3_8_draws_a_line_again_when_it_said_aa_as_one_a(tmp_path):
+    route = respx.post(_URL).mock(side_effect=[_reply(b"one"), _reply(b"two")])
+    checker = _OneA(single={b"MP3:one"})
+
+    await _svc38(checker).synthesize("Aa, diay.", "ceb-PH-KoreGemini", tmp_path / "o.mp3", line=True)
+
+    assert route.call_count == 2
+    assert (tmp_path / "o.mp3").read_bytes() == b"MP3:two"
+
+
+@respx.mock
+async def test_3_8_does_not_ask_it_of_a_take_that_is_not_a_whole_line(tmp_path):
+    respx.post(_URL).mock(side_effect=[_reply(b"one")])
+    checker = _OneA(single={b"MP3:one"})
+
+    await _svc38(checker).synthesize("Aa", "ceb-PH-KoreGemini", tmp_path / "o.mp3")
+
+    assert checker.asked == []

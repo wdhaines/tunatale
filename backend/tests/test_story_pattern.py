@@ -190,8 +190,8 @@ def _fingerprint(code: str, strategy: str, **kwargs) -> str:
     [
         ("sl", "WIDER", "1a4db6536708be24"),
         ("no", "DEEPER", "0d965d4571180cd8"),
-        ("ceb", "WIDER", "9b928fad9a4fa30a"),
-        ("ceb", "DEEPER", "37dc504b09f0e887"),
+        ("ceb", "WIDER", "47b399695a54eb29"),
+        ("ceb", "DEEPER", "6d558b1534a0b0a2"),
         ("tl", "WIDER", "9238bf15b1a03090"),
     ],
 )
@@ -202,7 +202,9 @@ def test_a_prompt_with_no_pattern_is_byte_identical_to_before(code, strategy, re
     everyday-short-forms rule (the owner's call), and again 2026-10-28 when it
     gained the particles-before-pronouns rule, and 2026-12-04 when its number list
     spelled ten diyes, and 2026-12-07 when the voice list gained male-3
-    (tunatale-h0q3.4: "these 5 L2 voices: ..., male-3", the only changed line), and 2026-12-15 when the CEFR line became Cebuano's own (tunatale-u8nz.35: trigger and realis/irrealis, not tense); no cassette was recorded against the Cebuano story prompt
+    (tunatale-h0q3.4: "these 5 L2 voices: ..., male-3", the only changed line), and 2026-12-15
+    when it gained female-3..5 (tunatale-tegj.24: "these 8 L2 voices", the only changed line, diffed), and 2026-12-15
+    when the CEFR line became Cebuano's own (tunatale-u8nz.35: trigger and realis/irrealis, not tense); no cassette was recorded against the Cebuano story prompt
     (2026-12-04: none of the 9 cassettes holds the style guide's number line), so
     none went stale."""
     assert _fingerprint(code, strategy) == recorded

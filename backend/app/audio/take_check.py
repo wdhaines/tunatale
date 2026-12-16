@@ -570,6 +570,14 @@ class TakeChecker:
             return []
         return [Check("contraction", margin >= 0, margin, f"a contraction in {text!r} said in full")]
 
+    def doubled_vowel(self, audio: bytes, text: str) -> list[Check]:
+        """Whether *audio* said the doubled vowel *text* opens with (Aa) as one vowel (tegj.25): one ``Check``, or none."""
+        fn = self._config.doubled_vowel_fn
+        said = self._asked(fn, audio, text) if fn is not None else None
+        if said is None:
+            return []
+        return [Check("vowels", said, 1.0 if said else -1.0, f"the opening doubled vowel of {text!r} said as one")]
+
     def doubled(self, audio: bytes, text: str) -> list[Check]:
         """Whether *audio* said a word of *text* twice: one ``Check``, or none when nothing could be asked."""
         word_break = self._config.word_break

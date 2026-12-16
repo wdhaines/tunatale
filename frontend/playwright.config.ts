@@ -167,6 +167,11 @@ function backendServer(i: number) {
 			// forvo.com for every seeded word (tunatale-hup0). Production sets the
 			// same flag. No spec asserts on a card's audio.
 			FORVO_ENABLED: 'false',
+			// LanGeek is keyless too, and tried before Pixabay: every seeded card
+			// asked api.langeek.co for a picture until 2026-12-16 (a cloud gate's
+			// proxy logged it). Empty turns the source off without a request
+			// (app/config.py), as backend/tests/conftest.py pins it for pytest.
+			LANGEEK_API_URL: '',
 			// E2E doesn't test lemmatization; force the fast lowercase lemmatizer
 			// so a local `lemmatizer_type=classla` in .env doesn't make the
 			// backend pay classla's ~26s model load and blow the webServer timeout.

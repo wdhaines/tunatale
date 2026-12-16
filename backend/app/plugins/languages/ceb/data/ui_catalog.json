@@ -12310,6 +12310,21 @@
    ],
    "drafted": "opus-2026-12-07"
   },
+  "lessonPager.day": {
+   "text": "Adlaw {position}",
+   "words": [
+    {
+     "form": "Adlaw",
+     "lemma": "adlaw",
+     "source": "wolff",
+     "entry": "adlaw",
+     "label": "adlaw",
+     "sense": "2",
+     "gloss": "day"
+    }
+   ],
+   "drafted": "opus-2026-12-07"
+  },
   "home.allLessons": {
    "text": "Tanang liksiyon",
    "words": [

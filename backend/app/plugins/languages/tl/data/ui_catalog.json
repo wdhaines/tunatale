@@ -6989,6 +6989,18 @@
     }
    ]
   },
+  "lessonPager.day": {
+   "text": "Araw {position}",
+   "words": [
+    {
+     "form": "Araw",
+     "lemma": "araw",
+     "source": "dictionary",
+     "ref": "wiktionary: araw",
+     "gloss": "day (any period of 24 hours)"
+    }
+   ]
+  },
   "home.allLessons": {
    "text": "Lahat ng aralin",
    "words": [

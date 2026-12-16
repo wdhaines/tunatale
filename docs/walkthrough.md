@@ -496,22 +496,23 @@ print(textwrap.fill(', '.join(names), 100))
 ```
 
 ```output
-64 LanguageConfig fields:
+65 LanguageConfig fields:
 language, preprocessor_factory, deck_id, mint_deck_id, notetype_profiles, vocab_notetype, l2_scorer,
 lemmatizer_type, syllabifier_fn, morphology_profile, slow_word_fn, story_text_normalizer,
 definite_form_fn, lemma_plausible_fn, multiword_traps_fn, variant_separator, spelling_key_fn,
 variant_pairs_fn, spelling_pairs_fn, same_meaning_fn, dictionary_fields_fn, short_form_pairs_fn,
-dictionary_gloss_fn, parts_fn, cloze_parts_fn, card_word_stress_fn, card_word_final_stop_fn,
-chart_link_fn, chart_card_html_fn, prefix_fn, infinitive_marker, verb_headword_fn, gender_articles,
-noun_gender_fn, style_notes, cefr_descriptions, function_words_path, numbers_path, spatial_path,
-pronouns_path, verb_chart_path, calendar_path, ui_catalog_path, ui_cards_path, disambig_pos_keyed,
-breakdown_spans_fn, alignment, take_check, spelling_marks_fn, tts_spelling_fn, planner_example,
-wordfreq_lang, frequency_table_path, a1_morphology, lexicon_factory, phoneme_planner_factory,
-ipa_read_in_voice_locale, ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines,
-ipa_for_card_words, phrase_match_exact_form, lemma_table_path, built_data
+dictionary_gloss_fn, parts_fn, cloze_parts_fn, joined_parts_fn, card_word_stress_fn,
+card_word_final_stop_fn, chart_link_fn, chart_card_html_fn, prefix_fn, infinitive_marker,
+verb_headword_fn, gender_articles, noun_gender_fn, style_notes, cefr_descriptions,
+function_words_path, numbers_path, spatial_path, pronouns_path, verb_chart_path, calendar_path,
+ui_catalog_path, ui_cards_path, disambig_pos_keyed, breakdown_spans_fn, alignment, take_check,
+spelling_marks_fn, tts_spelling_fn, planner_example, wordfreq_lang, frequency_table_path,
+a1_morphology, lexicon_factory, phoneme_planner_factory, ipa_read_in_voice_locale,
+ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines, ipa_for_card_words,
+phrase_match_exact_form, lemma_table_path, built_data
 ```
 
-The nine fields added since the 2026-10-01 edition are all Cebuano's, and all are about a dictionary or a voice: `variant_pairs_fn` and `short_form_pairs_fn` (which spellings are one word, §3.9), `dictionary_fields_fn`, `dictionary_gloss_fn` and `parts_fn` (Wolff's dictionary on cards and in the reader, §3.9, §11.10), `take_check` (re-drawing a Gemini take that says a `t` as `p`, §7.3), and three IPA flags, `ipa_for_enunciated_lines`, `ipa_for_natural_lines` and `ipa_for_card_words`, that send a whole line or card word to the voice with its reading. Since then `spelling_marks_fn` (tunatale-tegj.5): a word's stress spelled as an accent for gemini-3.8, which reads no IPA (`ceb/marks.py`).
+The nine fields added since the 2026-10-01 edition are all Cebuano's, and all are about a dictionary or a voice: `variant_pairs_fn` and `short_form_pairs_fn` (which spellings are one word, §3.9), `dictionary_fields_fn`, `dictionary_gloss_fn` and `parts_fn` (Wolff's dictionary on cards and in the reader, §3.9, §11.10), `take_check` (re-drawing a Gemini take that says a `t` as `p`, §7.3), and three IPA flags, `ipa_for_enunciated_lines`, `ipa_for_natural_lines` and `ipa_for_card_words`, that send a whole line or card word to the voice with its reading. Since then `spelling_marks_fn` (tunatale-tegj.5): a word's stress spelled as an accent for gemini-3.8, which reads no IPA (`ceb/marks.py`). And `joined_parts_fn` (tunatale-xz8x): how a marker joined to its host is written in the reader's parts line (`unsa + -y`, `ko + -g (og)`), moved out of core `transcript.py` so core keeps no Cebuano tails (`ceb/joined_parts.py`).
 
 Every field is optional except `language`; a language opts into a capability by supplying the field, and every consumer treats `None` as "this language has no such thing" rather than guessing. The accessors follow two shapes. Plain facets share one helper, `_facet(code, attr, default)`, which calls `discover()`, returns the field or a default for an unknown code, and is used by the flag getters (`get_ipa_read_in_voice_locale`, `get_phrase_match_exact_form`, `get_lemmatizer_type`, ...). Getters that *call* what they fetch (`get_lexicon`, `get_phoneme_planner`) keep their own bodies because they must not open a store on the import path: the field holds a zero-argument factory, never an instance.
 
@@ -544,12 +545,12 @@ ceb Cebuano    locale=ceb-PH  lemmatizer=table  style=True
       preprocessor_factory, deck_id, mint_deck_id, notetype_profiles, vocab_notetype, syllabifier_fn,
       variant_separator, spelling_key_fn, variant_pairs_fn, spelling_pairs_fn, same_meaning_fn,
       dictionary_fields_fn, short_form_pairs_fn, dictionary_gloss_fn, parts_fn, cloze_parts_fn,
-      card_word_stress_fn, card_word_final_stop_fn, chart_link_fn, chart_card_html_fn, prefix_fn,
-      cefr_descriptions, function_words_path, numbers_path, spatial_path, pronouns_path,
-      verb_chart_path, calendar_path, ui_catalog_path, ui_cards_path, take_check, spelling_marks_fn,
-      tts_spelling_fn, frequency_table_path, a1_morphology, phoneme_planner_factory,
-      ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines, ipa_for_card_words,
-      lemma_table_path
+      joined_parts_fn, card_word_stress_fn, card_word_final_stop_fn, chart_link_fn,
+      chart_card_html_fn, prefix_fn, cefr_descriptions, function_words_path, numbers_path,
+      spatial_path, pronouns_path, verb_chart_path, calendar_path, ui_catalog_path, ui_cards_path,
+      take_check, spelling_marks_fn, tts_spelling_fn, frequency_table_path, a1_morphology,
+      phoneme_planner_factory, ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines,
+      ipa_for_card_words, lemma_table_path
 en  English    locale=en-US  lemmatizer=lowercase  style=False
       (none: gloss language only)
 no  Norwegian  locale=nb-NO  lemmatizer=stanza  style=True
@@ -632,7 +633,7 @@ for code in ('sl', 'no', 'tl', 'ceb'):
   male-1      fil-PH-AngeloNeural                      reads English as en-US-AdamMultilingualNeural
   male-2      en-US-SamuelMultilingualNeural           reads English as en-US-SamuelMultilingualNeural
   key-phrases de-DE-SeraphinaMultilingualNeural        reads English as (narrator)
-== ceb  (5 voices have a measured gain)
+== ceb  (8 voices have a measured gain)
   narrator    en-US-DavisMultilingualNeural            reads English as (narrator)
   narration   ceb-PH-OrusGemini                        reads English as en-US-DavisMultilingualNeural
   female-1    ceb-PH-KoreGemini                        reads English as en-US-EmmaMultilingualNeural
@@ -640,6 +641,9 @@ for code in ('sl', 'no', 'tl', 'ceb'):
   male-1      ceb-PH-CharonGemini                      reads English as en-US-LewisMultilingualNeural
   male-2      ceb-PH-OrusGemini                        reads English as en-US-DustinMultilingualNeural
   male-3      ceb-PH-AlgenibGemini                     reads English as fr-FR-RemyMultilingualNeural
+  female-3    ceb-PH-GacruxGemini                      reads English as en-US-LolaMultilingualNeural
+  female-4    ceb-PH-AchernarGemini                    reads English as en-US-EvelynMultilingualNeural
+  female-5    ceb-PH-AoedeGemini                       reads English as en-US-CoraMultilingualNeural
 ```
 
 Several design decisions are visible in that output.
@@ -915,7 +919,7 @@ print('gain rows:', len(en.tts_voice_gain_db), '(English-reading voices)')
 narrator : en-US-DavisMultilingualNeural
 locale   : en-US
 roles    : ['female', 'female-1', 'female-2', 'male', 'male-1', 'male-2', 'narrator']
-gain rows: 14 (English-reading voices)
+gain rows: 17 (English-reading voices)
 ```
 
 ### 4.3 `Lesson`, `Section`, `Phrase`
@@ -1548,7 +1552,7 @@ lang  morphology_focus  voice-line
 sl    True              - Use ONLY these 4 L2 voices: female-1, female-2, male-1, male-2
 no    False             - Use ONLY these 8 L2 voices: female-1, female-2, female-3, female-4, male-1, male-2, male-3, male-4
 tl    False             - Use ONLY these 4 L2 voices: female-1, female-2, male-1, male-2
-ceb   False             - Use ONLY these 5 L2 voices: female-1, female-2, male-1, male-2, male-3
+ceb   False             - Use ONLY these 8 L2 voices: female-1, female-2, female-3, female-4, female-5, male-1, male-2, male-3
 ```
 
 The **user prompt** comes from one of three templates (`get_strategy_prompt`), filled with the day's objective, focus, guidance, new collocations, a CEFR block (only the level in play is described; the other three cost ~75 tokens per request) and the review block from 6.2. Three constraints shape it:
@@ -2220,7 +2224,7 @@ for code in sorted(L._CONFIGS):
 ```
 
 ```output
-ceb  locale=ceb-PH  roles=5  providers=['azure', 'gemini']
+ceb  locale=ceb-PH  roles=8  providers=['azure', 'gemini']
        female-1: ceb-PH-KoreGemini
        female-2: ceb-PH-DespinaGemini
 en   locale=en-US  roles=4  providers=['azure']
@@ -2673,7 +2677,7 @@ The `WordToken` fields fall into five groups:
 | Group | Fields | Used for |
 |---|---|---|
 | Identity | `surface`, `lemma`, `prefix_punct`, `suffix_punct`, `srs_item_id`, `translation`, `card_type` | display, and which card a click targets |
-| Lesson meaning | `gloss` (the lesson's in-context gloss, whatever the card says), `parts` (the word glossed by its parts, from the language's `parts_fn`; Cebuano only, ranked by `gloss`) | the popover's first lines (§8.5, §8.11) |
+| Lesson meaning | `gloss` (the lesson's in-context gloss, whatever the card says), `parts` (the word glossed by its parts, from the language's `parts_fn`, or a joined word's host and marker from its `joined_parts_fn`; Cebuano only, ranked by `gloss`) | the popover's first lines (§8.5, §8.11) |
 | Reader paint | `understand_band`, `produce_band`, `*_stability`, `*_progress`, `is_due`, `overdue_ratio`, `production_due` | rails, bold weight, blur-as-cloze (§13) |
 | Lesson roll-up | `recognition_state`, `recognition_is_due`, `well_known`, `progress` | the mastery line (§8.7) |
 | Click affordances | `active_direction`, `active_state`, `recognition_reviewable`, `inflectable`, `inflection_feature`, `known_marked` | what the popover offers (§8.8, §8.11) |
@@ -2848,7 +2852,7 @@ with SRSDatabase(':memory:') as db:
 
 ```output
 MRO: SRSDatabase > DbCollocationsMixin > DbDirectionsMixin > DbQueueMixin > DbCountsMixin > DbRevlogMixin > DbSyncMixin > DbMediaMixin > DbKvCacheMixin > DbHistogramMixin > DbLemmaCacheMixin > DbListensMixin > DbIgnoredLemmasMixin > DbSentenceMarksMixin > DbAudioReportsMixin > DbSyncConflictsMixin > DbUiLatchMixin > SRSDatabaseBase
-tables: anki_state_cache, audio_reports, cloze_sentence_cache, collocation_directions, collocation_tags, collocations, ignored_lemmas, image_query_cache, lemma_analysis_cache, lesson_listens, media, production_requests, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
+tables: anki_state_cache, audio_reports, cloze_sentence_cache, collocation_directions, collocation_tags, collocations, ignored_lemmas, image_query_cache, lemma_analysis_cache, lesson_listens, media, production_requests, same_meaning_pairs, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
 ```
 
 The package boundary matters more than the mixin split. `app/srs/anki_mirror/__init__.py` states it outright: if the "mirror Anki" strategy were ever dropped, that package and the `test_parity_*` goldens would go together. Each of its modules has exactly one import path (`app.srs.anki_mirror.<name>`); the older `app.srs.*` aliases were deleted so a second path cannot grow back unnoticed.
@@ -3263,7 +3267,7 @@ for n in range(43, 50):
 ```
 
 ```output
-22:CURRENT_VERSION = 58
+22:CURRENT_VERSION = 59
 migrate_v43_to_v44: Record that a word's image search came back empty (``image_unavailable_at``).
 migrate_v44_to_v45: LLM-written cloze sentences, cached per word (``cloze_sentence_cache``).
 migrate_v45_to_v46: Delete media rows whose collocation no longer exists.
@@ -3866,7 +3870,7 @@ print('RESET   :', ', '.join(sorted(u.TRANSFORM_TABLES)))
 
 ```output
 CLEARED : audio_files, audio_reports, curricula, lesson_listens, lessons, production_requests, review_sessions, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
-KEPT    : cloze_sentence_cache, collocation_tags, ignored_lemmas, image_query_cache, lemma_analysis_cache, media, sqlite_sequence
+KEPT    : cloze_sentence_cache, collocation_tags, ignored_lemmas, image_query_cache, lemma_analysis_cache, media, same_meaning_pairs, sqlite_sequence
 RESET   : anki_state_cache, collocation_directions, collocations
 ```
 
@@ -5025,7 +5029,7 @@ ls frontend/tests/*.spec.ts | xargs -n1 basename | tr '\n' ' '; echo; grep -n "W
 ```
 
 ```output
-admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts global-nav-layout.spec.ts grade-drill-suggestions.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts label-reveal.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts make-production-card.spec.ts offline-audio.spec.ts phrase-drag.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts take-a-role.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts 
+admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts global-nav-layout.spec.ts grade-drill-suggestions.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts label-reveal.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts make-production-card.spec.ts offline-audio.spec.ts phrase-drag.spec.ts picture-same-meaning.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts take-a-role.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts 
 export const WORKER_COUNT = Number(process.env.E2E_WORKERS ?? 2);
 	const port = 8001 + 2 * i;
 	const frontendPort = 5174 + i;
@@ -5497,13 +5501,14 @@ ls .claude/hooks/*.py | xargs -n1 basename
 
 ```output
 close_bead_reminder.py
+cloud_session_setup.py
 commit_gate.py
 gate_pipe_guard.py
 stage_submodule_pointer.py
 take_gave_up_bead.py
 ```
 
-The commit gate asks for confirmation on `git commit` unless `test.sh` passed on the exact current tree; the pipe guard refuses a piped gate; the submodule-pointer hook stages the task-tracker pointer onto commits that already carry content; a SessionStart hook lists unread agent mail and which beads are in progress; a second one (`take_gave_up_bead.py`) keeps one rolling bead of the words the Cebuano voice gave up on, read from the live warnings log; and a PostToolUse hook (`close_bead_reminder.py`) reminds you of a still-open bead after the commit that shipped it, because a closure must cite the commit hash and so cannot be part of that commit. Mechanics and history are in `.claude/rules/gate-and-ci.md` § Hooks.
+The commit gate asks for confirmation on `git commit` unless `test.sh` passed on the exact current tree; the pipe guard refuses a piped gate; the submodule-pointer hook stages the task-tracker pointer onto commits that already carry content; a SessionStart hook lists unread agent mail and which beads are in progress; a second one (`take_gave_up_bead.py`) keeps one rolling bead of the words the Cebuano voice gave up on, read from the live warnings log; a third (`cloud_session_setup.py`) acts only in a Claude Code cloud container (`CLAUDE_CODE_REMOTE=true`), where it installs the Chromium build the repo's Playwright pins and fixes the uv environment so the full gate runs; and a PostToolUse hook (`close_bead_reminder.py`) reminds you of a still-open bead after the commit that shipped it, because a closure must cite the commit hash and so cannot be part of that commit. Mechanics and history are in `.claude/rules/gate-and-ci.md` § Hooks.
 
 Commit policy is in `AGENTS.md` § "Committing, Pushing, and Merging". The summary: committing and pushing are standing-authorized, and merging into `main` is the checkpoint. Small self-contained changes go straight to `main`. Anything touching Anki, SRS or sync, or spanning modules, goes on a branch with a PR that the user approves. Never stack one PR on another's branch (merging the parent deletes the base and closes the child). Never commit with the gate red, and never amend an audited commit.
 

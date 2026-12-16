@@ -111,6 +111,11 @@ class TakeCheckConfig:
     # text holds no known contraction). Each is (log_probs, vocab, blank, text).
     added_letters_fn: Callable[[Any, Mapping[str, int], int, str], int] | None = None
     contraction_fn: Callable[[Any, Mapping[str, int], int, str], float | None] | None = None
+    # Asked of a whole 3.8 line only (tunatale-tegj.25): whether a line that opens
+    # with a doubled vowel word (Cebuano: the interjection Aa) said both vowels
+    # (``True``), or ran them into one (``False``); ``None`` when the line opens
+    # with no such word. Same arguments as the two above.
+    doubled_vowel_fn: Callable[[Any, Mapping[str, int], int, str], bool | None] | None = None
 
 
 class LexiconOutcome(enum.StrEnum):
@@ -368,6 +373,11 @@ class LanguageConfig:
     # The same line for an inflection cloze, from the word, its lemma and its English: the
     # lemma picks the root (tunatale-h0q3.35). ``None`` (the default): the language has none.
     cloze_parts_fn: Callable[[str, str, str], str | None] | None = None
+    # Function giving a joined word's parts from its host lemma and the markers joined to it
+    # ("unsa + -y", "ko + -g (og)"), or None: how a marker's written tail reads is the
+    # language's own (tunatale-u8nz.37, moved out of core by tunatale-xz8x). ``None``
+    # (the default): the language joins no markers, and a marker reads as no line.
+    joined_parts_fn: Callable[[str, tuple[str, ...]], str | None] | None = None
     # Function giving the stressed syllable (0-based) of a card's word from the word and
     # its English, or None: for a word whose reading marks no stress because the
     # dictionary lists it under two, the card's sense picks one (tunatale-p5ua).
@@ -955,6 +965,12 @@ def cloze_parts_line(code: str, word: str, lemma: str, english: str = "") -> str
     """An inflection cloze's *word* glossed by its parts, the root picked by *lemma*, or None."""
     fn = _facet(code, "cloze_parts_fn", None)
     return fn(word, lemma, english) if fn is not None else None
+
+
+def joined_parts_line(code: str, lemma: str, markers: tuple[str, ...]) -> str | None:
+    """A joined word's parts, as its tooltip shows them, from *code*'s own tails; None when it has none."""
+    fn = _facet(code, "joined_parts_fn", None)
+    return fn(lemma, markers) if fn is not None else None
 
 
 class ChartLink(NamedTuple):

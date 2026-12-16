@@ -234,6 +234,51 @@ def _apply_voice_gain(audio: _Audio, gain_db: float) -> _Audio:
     return _Audio(gained, audio.rate)
 
 
+# A lone English word (tunatale-rm9p). Measured 2026-12-16 on the live Cebuano
+# deck's assembled audio, 854 English lines in 28 lessons: voiced RMS (20 ms
+# frames above -50 dBFS) has a median of -19.8 dBFS after the per-voice gains,
+# and only 4 lines sit more than 3 dB under it, all with under 1.5 s of voice:
+# Perla's (Cora's) "Yes." -31.0 and "O.K." -26.5 on day 17 worst. The gains are
+# measured in integrated LUFS on lines of 1.5 s or more, which cannot gate a
+# clip that short, so this is the part of the level they cannot see.
+_LEVEL_FRAME_MS = 20
+_LEVEL_FLOOR_DBFS = -50.0
+_LONE_WORD_VOICED_MS = 1500
+_ENGLISH_LEVEL_DBFS = -20.0
+_LIFT_WHEN_UNDER_DB = 3.0
+_MAX_LIFT_DB = 12.0
+# Azure pads a short clip to this length whatever it says; three of day 17's
+# came back without it (0.70-0.82 s), and went by before they could be caught.
+_AZURE_PADDED_MS = 1872
+_UNPADDED_UNDER_MS = 1500  # well clear of 1872: a clip a few ms short of it is padded already
+_ENGLISH_CODE = "en"
+# Sections where an English clip's length is not the learner's time: the drill
+# trims every clip to its voice, and Take a Role paces turns by clip length.
+_KEEP_CLIP_SECTIONS = frozenset({SectionType.AFFIX_DRILL, SectionType.TAKE_ROLE})
+
+
+def _voiced(audio: _Audio) -> tuple[float, int]:
+    """(RMS dBFS, ms) over the 20 ms frames above -50 dBFS; (-inf, 0) for silence."""
+    n = max(1, audio.rate * _LEVEL_FRAME_MS // 1000)
+    count = len(audio.samples) // n
+    frames = audio.samples[: count * n].reshape(count, -1).astype(np.float64)
+    power = (frames**2).mean(axis=1)
+    on = power[10 * np.log10(power + 1e-24) > _LEVEL_FLOOR_DBFS]
+    if not on.size:
+        return float("-inf"), 0
+    return float(10 * np.log10(on.mean())), int(on.size) * _LEVEL_FRAME_MS
+
+
+def _lone_english_word(audio: _Audio) -> _Audio:
+    """Lift a short English clip that sits well under the lesson's English, and give it Azure's padded length."""
+    rms, voiced_ms = _voiced(audio)
+    if voiced_ms and voiced_ms < _LONE_WORD_VOICED_MS and rms < _ENGLISH_LEVEL_DBFS - _LIFT_WHEN_UNDER_DB:
+        audio = _apply_voice_gain(audio, min(_MAX_LIFT_DB, _ENGLISH_LEVEL_DBFS - rms))
+    if audio.duration_ms < _UNPADDED_UNDER_MS:
+        audio = _concat([audio, _silence(_AZURE_PADDED_MS - audio.duration_ms, audio)])
+    return audio
+
+
 class LessonRenderer:
     """Renders a Lesson to a WAV audio file using soundfile + numpy for assembly.
 
@@ -399,6 +444,8 @@ class LessonRenderer:
         # The drill is paced by what is SAID, so its clips lose the vendor's
         # padding before anything measures them (see ``_trim_edges``).
         read = _read_trimmed if section.section_type is SectionType.AFFIX_DRILL else _read_audio
+        # Read once: the lesson's pin is inherited by this thread from the render (tunatale-yi7g).
+        v38 = is_v38_model(pinned_model_now())
         for i, phrase in enumerate(section.phrases):
             phrase_audio = read(phrase_files[i])
             # Per-voice loudness gain, applied to the clip that goes into the
@@ -409,6 +456,8 @@ class LessonRenderer:
                 phrase_audio,
                 get_tts_voice_gain_db(phrase.language_code, phrase.voice_id),
             )
+            if phrase.language_code == _ENGLISH_CODE and section.section_type not in _KEEP_CLIP_SECTIONS:
+                phrase_audio = _lone_english_word(phrase_audio)
             start_frame = current_frame
             end_frame = current_frame + len(phrase_audio.samples)
             section_cues.append((i, start_frame, end_frame))
@@ -436,6 +485,8 @@ class LessonRenderer:
                 language_code=phrase.language_code,
                 role=phrase.role,
                 next_duration_s=next_duration_s,
+                text=phrase.text,
+                v38=v38,
             )
             if pause_ms > 0:
                 pause = _silence(pause_ms, phrase_audio)

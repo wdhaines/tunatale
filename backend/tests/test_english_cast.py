@@ -240,6 +240,13 @@ def test_a_story_built_for_norwegian_uses_the_plugin_english_cast():
         # ("I'll just be going now. Thank you very much, Mr. Abaya."):
         # Adam -19.7 vs Remy -19.0 LUFS, so -0.6 - 0.7.
         ("fr-FR-RemyMultilingualNeural", -1.3),
+        # Cebuano female-3..5's English since 2026-12-15 (tunatale-tegj.24).
+        # Anchored to Emma (-2.5) on the two audition lines of each character
+        # both read for at least 1.5 s: Emma minus Lola +4.6/+6.3, minus
+        # Evelyn +2.4/+3.5, minus Cora 0.0/+1.0 LUFS.
+        ("en-US-LolaMultilingualNeural", 3.0),
+        ("en-US-EvelynMultilingualNeural", 0.4),
+        ("en-US-CoraMultilingualNeural", -2.0),
     ],
 )
 def test_english_gain_for_each_voice(voice_id, expected):
@@ -421,6 +428,11 @@ _EN_CASTS = {
         # Gamelo's and Dr. Fernandez's own English: the deepest (97 Hz on
         # those lines), like Algenib (~90 Hz) among the Cebuano men.
         "male-3": "fr-FR-RemyMultilingualNeural",
+        # The owner's ear, 2026-12-15 (tunatale-tegj.24), from 13 voices on
+        # Mrs. Abellana's, Inday's and Perla's own English, each beside Emma.
+        "female-3": "en-US-LolaMultilingualNeural",  # Gacrux ~166
+        "female-4": "en-US-EvelynMultilingualNeural",  # Achernar ~242
+        "female-5": "en-US-CoraMultilingualNeural",  # Aoede
         "female": "en-US-EmmaMultilingualNeural",
         "male": "en-US-LewisMultilingualNeural",
         "narration": _DAVIS,

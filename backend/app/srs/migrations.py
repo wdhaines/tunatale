@@ -19,7 +19,7 @@ from app.storage.db_backup import snapshot_before_migration
 
 _logger = logging.getLogger(__name__)
 
-CURRENT_VERSION = 58
+CURRENT_VERSION = 59
 
 
 class SchemaTooNewError(RuntimeError):
@@ -1668,6 +1668,25 @@ def migrate_v57_to_v58(conn: sqlite3.Connection) -> None:
     _set_version(conn, 58)
 
 
+def migrate_v58_to_v59(conn: sqlite3.Connection) -> None:
+    """Add ``same_meaning_pairs``: words the learner said mean the same (tunatale-fau0.5).
+
+    The picture editor asks, when a picture is already on another card, whether
+    the two words share one meaning. A yes is recorded here (owner, 2026-12-15:
+    a database table, not the checked-in ``same_meaning.tsv``, which a deployed
+    checkout cannot write), and the mint rule reads it beside the TSV, so a
+    re-minted word starts with its production card suspended. Casefolded card
+    fronts; ``kept`` is the word that kept its production card. TT-only: never
+    synced.
+    """
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS same_meaning_pairs ("
+        "language_code TEXT NOT NULL, kept TEXT NOT NULL, other TEXT NOT NULL, recorded_at TEXT NOT NULL, "
+        "PRIMARY KEY (language_code, kept, other))"
+    )
+    _set_version(conn, 59)
+
+
 def migrate_v43_to_v44(conn: sqlite3.Connection) -> None:
     """Record that a word's image search came back empty (``image_unavailable_at``).
 
@@ -1756,6 +1775,7 @@ _MIGRATIONS = {
     55: migrate_v55_to_v56,
     56: migrate_v56_to_v57,
     57: migrate_v57_to_v58,
+    58: migrate_v58_to_v59,
 }
 
 

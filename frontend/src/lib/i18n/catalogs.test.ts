@@ -109,6 +109,19 @@ describe("UI catalogs on disk", () => {
     expect(catalogErrors(load(code))).toEqual([]);
   });
 
+  // The lesson page's prev/next pager is learner navigation, not a tool control: it
+  // shows the same "Day {position}" the home screen does, so it is translated wherever
+  // home.dayN is (owner 2026-12-16, screenshot: "shouldn't day here be adlaw already?").
+  it.each(Object.keys(catalogFiles()))(
+    "%s translates the lesson pager's day as home.dayN",
+    (code) => {
+      const { messages } = load(code);
+      expect(en["lessonPager.day" as keyof typeof en]).toBe(en["home.dayN"]);
+      if (!messages["home.dayN"]) return;
+      expect(messages["lessonPager.day"]).toEqual(messages["home.dayN"]);
+    },
+  );
+
   it("Cebuano's plural categories are the ones this check enforces", () => {
     // Measured 2026-12-03, Node full ICU: ceb is one/other, sl one/two/few/other.
     expect(new Intl.PluralRules("ceb").resolvedOptions().pluralCategories.sort()).toEqual([

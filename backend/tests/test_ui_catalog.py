@@ -262,9 +262,9 @@ class TestCitations:
         """
         cat = _load("ceb")
         assert cat["locale"] == "ceb"
-        assert len(cat["messages"]) == 470
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1614
-        assert sum(bool(e.get("drafted")) for e in cat["messages"].values()) == 365
+        assert len(cat["messages"]) == 471  # +lessonPager.day (12-16)
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1615
+        assert sum(bool(e.get("drafted")) for e in cat["messages"].values()) == 366
 
     def test_the_described_speakers_say_what_wolffs_dialogues_say(self):
         """h0q3.101: the titles are Wolff's own (Drayber, Doktor, Mister); the person's name never gates,
@@ -303,8 +303,8 @@ class TestCitations:
         new in en.ts so the Cards rows name their state: 422 keys, 1380 words."""
         cat = _load("no")
         assert cat["locale"] == "nb"
-        assert len(cat["messages"]) == 422
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1380
+        assert len(cat["messages"]) == 423  # +lessonPager.day (12-16)
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1381
         assert cat["messages"]["grade.again"]["text"] == "Igjen"
         assert cat["messages"]["cards.suspend"]["text"] == "Deaktiver"
 
@@ -358,8 +358,8 @@ class TestCitations:
         keys Norwegian carries that Slovene did not: 421 keys, 1367 words."""
         cat = _load("sl")
         assert cat["locale"] == "sl"
-        assert len(cat["messages"]) == 421
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1367
+        assert len(cat["messages"]) == 422  # +lessonPager.day (12-16)
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1368
         assert cat["messages"]["grade.again"]["text"] == "Znova"
         assert cat["messages"]["cards.suspend"]["text"] == "Odloži"  # Anki sl's Suspend
 
@@ -378,8 +378,8 @@ class TestCitations:
         standard Tagalog and cited word by word to Anki tl, MediaWiki tl or Wiktionary: 1428 words."""
         cat = _load("tl")
         assert cat["locale"] == "tl"
-        assert len(cat["messages"]) == 421
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1428
+        assert len(cat["messages"]) == 422  # +lessonPager.day (12-16)
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1429
         assert cat["messages"]["grade.again"]["text"] == "Ulit"
         assert cat["messages"]["cards.reset"]["text"] == "Limutin"  # Anki tl's Reset Card: Limutin ang Card
 

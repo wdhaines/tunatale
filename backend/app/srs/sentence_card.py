@@ -118,6 +118,7 @@ class SentenceCard:
     blank_gloss: str = ""
     picture: str = ""  # an opener's picture (a media filename), shown where a cue would be
     scene: str = ""  # an opener's scene label: English, so the back shows it under the picture (h0q3.62)
+    pitch: str = ""  # the line's pitch levels (``pitch_line.canonical``), drawn on the back (h0q3.46)
 
     @property
     def line_key(self) -> str:
@@ -175,10 +176,11 @@ class SentenceCard:
         return "".join(parts)
 
     def to_json(self) -> str:
-        """A card with no scene label serialises as it did before there was one, so its stored rows hold."""
+        """A card with no scene label or pitch line serialises as it did before either existed, so its stored rows hold."""
         d = asdict(self)
-        if not self.scene:
-            del d["scene"]
+        for optional in ("scene", "pitch"):
+            if not d[optional]:
+                del d[optional]
         return json.dumps(d, ensure_ascii=False)
 
     @classmethod
@@ -200,6 +202,7 @@ class SentenceCard:
                 blank_gloss=d["blank_gloss"],
                 picture=d["picture"],
                 scene=d.get("scene", ""),  # rows stored before h0q3.62 have none
+                pitch=d.get("pitch", ""),  # nor before h0q3.46
             )
         except ValueError, TypeError, KeyError:
             return None

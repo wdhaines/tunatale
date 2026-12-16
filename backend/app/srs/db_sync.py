@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from app.models.srs_item import Direction, DirectionState, SRSItem
 from app.srs.db_base import _DIR_COLUMNS, FLAG_CARD_DATA_SQL, delete_collocation_rows, direction_state_from_row
+from app.srs.lesson_cards import COURSE_SOURCE
 
 
 def pushed_view(ds: DirectionState) -> tuple:
@@ -636,8 +637,19 @@ class DbSyncMixin:
 
         The row's translation and sentence follow the card, and ``card_data`` is
         flagged dirty, so the next ``sync_push`` rebuilds both note fields from it.
+
+        A course card (a lesson card list's own row) is refused: the next Grade
+        Save or import rebuilds it from the lesson's stored list and would undo
+        the edit silently (tunatale-lb8r). Change it with
+        ``lesson_card_mint.replace_card_list``.
         """
         with self._get_conn() as conn:
+            row = conn.execute("SELECT source FROM collocations WHERE guid = ?", (guid,)).fetchone()
+            if row is not None and row["source"] == COURSE_SOURCE:
+                raise ValueError(
+                    f"{guid} is a lesson card list's own row: a direct edit is undone by the next Grade Save; "
+                    "use app.srs.lesson_card_mint.replace_card_list"
+                )
             conn.execute(
                 "UPDATE collocations SET card_data = ?, translation = ?, source_sentence = ?, "
                 "updated_at = datetime('now') WHERE guid = ?",

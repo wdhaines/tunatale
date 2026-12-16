@@ -34,6 +34,7 @@ from pathlib import Path
 
 from app.audio.exercise_card_audio import exercise_lesson
 from app.audio.sentence_card_audio import attach_drill_card_audio, attach_sentence_card_audio
+from app.cards.pitch_line import write_pitch_media
 from app.common.guid import compute_guid
 from app.languages import short_form_pairs, spelling_main
 from app.models.lesson import Lesson
@@ -219,6 +220,31 @@ def update_listed_lines(db, story: dict) -> set[str]:
     line's mined blanks move at the import, not at the study pass (PR #449 review H1).
     """
     return _update_lesson_rows(db, lesson_cards(story))
+
+
+def replace_card_list(store, db, lesson_id: str, cards: dict) -> set[str]:
+    """Replace *lesson_id*'s stored card list with *cards* in place and update the deck's rows to it; return the lines held.
+
+    The one way to fix a lesson's course cards on a live deck (tunatale-lb8r). A
+    Grade Save and an import rebuild those rows from the STORED list
+    (``generation_metadata.story.cards``), so a fix written to the rows alone is
+    undone silently by the next one (2026-12-01 sdc0, 2026-12-10 h0q3.62); that is
+    why ``update_sentence_card`` refuses a course row. The lesson keeps its id and
+    row (``update_lesson_data``); review history is untouched. A list of another
+    set would orphan the rows, so it is refused before anything is written.
+    """
+    lesson = store.get_lesson(lesson_id)
+    if lesson is None:
+        raise LookupError(f"no lesson {lesson_id!r}")
+    story = (lesson.generation_metadata or {}).get("story") or {}
+    old = story.get("cards")
+    if not old:
+        raise ValueError(f"lesson {lesson_id!r} has no stored card list")
+    if cards.get("set") != old.get("set"):
+        raise ValueError(f"lesson {lesson_id!r} holds set {old.get('set')!r}, not {cards.get('set')!r}")
+    story["cards"] = cards
+    store.update_lesson_data(lesson_id, lesson)
+    return update_listed_lines(db, story)
 
 
 def update_unlisted_lines(db, lesson: Lesson, content_id: str) -> set[str]:
@@ -440,6 +466,8 @@ def attach_lesson_card_audio(
             cue_voice=voice_map.get(card.cue_role) if card.cue_role else None,
         )
         _copy_takes_to_mined(db, cid, sentence.line_key)
+        if sentence.pitch:
+            write_pitch_media(sentence.pitch, media_dir)
 
 
 def _copy_takes_to_mined(db, source: int, line: str) -> None:

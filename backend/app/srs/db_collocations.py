@@ -14,7 +14,7 @@ from app.cards.dictionary_extras import dictionary_extras
 from app.cards.pronoun_picture import second_sense_starts_suspended
 from app.cards.vocab_notetype import ALSO_FIELD
 from app.common.guid import compute_guid
-from app.languages import card_surface_variants, same_meaning_partners
+from app.languages import card_surface_variants, same_meaning_partners, zipf_for
 from app.models.srs_item import Direction, DirectionState, SRSItem, SRSState
 from app.models.syntactic_unit import BackField, SyntacticUnit, deserialize_extras, serialize_extras
 from app.srs.anki_mirror.rollover import anki_today, due_at_rollover_utc
@@ -77,6 +77,16 @@ def _without_also_line(extras: tuple[BackField, ...], line: str) -> tuple[BackFi
     return tuple(joined if f is current else f for f in extras)
 
 
+def _recorded_partners(conn, language_code: str, word: str) -> tuple[str, ...]:
+    """The words the picture editor recorded as meaning the same as *word* (tunatale-fau0.5), both ways."""
+    rows = conn.execute(
+        "SELECT other AS partner FROM same_meaning_pairs WHERE language_code = ? AND kept = ? "
+        "UNION SELECT kept FROM same_meaning_pairs WHERE language_code = ? AND other = ?",
+        (language_code, word, language_code, word),
+    ).fetchall()
+    return tuple(sorted(r["partner"] for r in rows))
+
+
 def _live_same_meaning_partner(conn, language_code: str, unit: SyntacticUnit) -> sqlite3.Row | None:
     """The card a new *unit* shares its one meaning with, or None when that is not certain.
 
@@ -94,7 +104,8 @@ def _live_same_meaning_partner(conn, language_code: str, unit: SyntacticUnit) ->
         return None
     words = dict.fromkeys(w for w in (unit.text.strip().casefold(), (unit.lemma or "").casefold()) if w)
     for word in words:
-        for partner in same_meaning_partners(language_code, word):
+        listed = same_meaning_partners(language_code, word) + _recorded_partners(conn, language_code, word)
+        for partner in dict.fromkeys(listed):
             rows = conn.execute(
                 """
                 SELECT c.id, c.text, c.extras, c.translation, c.disambig_key FROM collocations c
@@ -300,6 +311,61 @@ class DbCollocationsMixin:
             )
             self._commit(conn)
         return True
+
+    def record_same_meaning(self, row_id: int, shown_on_id: int) -> int | None:
+        """Record that card *row_id* means what card *shown_on_id* means, and give the pair ONE production card.
+
+        The picture editor's "same meaning" (tunatale-fau0.5): *row_id* takes the
+        picture *shown_on_id* already shows. The pair goes in ``same_meaning_pairs``,
+        which the mint rule reads beside the shipped table, and both notes get
+        ``also: <other>``. A picture-only production front then has one right
+        answer: the card with more production reviews keeps its production card,
+        a tie goes to the commoner word, and a full tie to the card that showed the
+        picture first (design same-answer-words § Appendix). The other card is
+        suspended through :meth:`set_suspended`, TT's normal suspend, so the next
+        push writes ``queue = -1``. When either production card is already
+        suspended, or one card has none (a single-template note), nothing more
+        is suspended, and the card that has one counts as the kept card.
+
+        Returns the id whose production card this suspended, or None.
+        """
+        with self._get_conn() as conn:
+            rows = {
+                r["id"]: r
+                for r in conn.execute(
+                    "SELECT c.id, c.text, c.language_code, c.extras, d.state, d.reps FROM collocations c "
+                    "LEFT JOIN collocation_directions d ON d.collocation_id = c.id AND d.direction = 'production' "
+                    "WHERE c.id IN (?, ?)",
+                    (row_id, shown_on_id),
+                ).fetchall()
+            }
+        new, shown = rows[row_id], rows[shown_on_id]
+        code = shown["language_code"]
+        zipf = zipf_for(code) or (lambda _word: 0.0)
+
+        def standing(row) -> tuple[bool, int, float, bool]:
+            return (row["state"] is not None, row["reps"] or 0, zipf(row["text"].casefold()), row["id"] == shown_on_id)
+
+        kept, other = (shown, new) if standing(shown) >= standing(new) else (new, shown)
+        with self._get_conn() as conn:
+            known = conn.execute(
+                "SELECT kept FROM same_meaning_pairs WHERE language_code = ? AND "
+                "((kept = ? AND other = ?) OR (kept = ? AND other = ?))",
+                (code, *(w.casefold() for w in (kept["text"], other["text"], other["text"], kept["text"]))),
+            ).fetchone()
+            if known is None:
+                conn.execute(
+                    "INSERT INTO same_meaning_pairs (language_code, kept, other, recorded_at) "
+                    "VALUES (?, ?, ?, datetime('now'))",
+                    (code, kept["text"].casefold(), other["text"].casefold()),
+                )
+                self._commit(conn)
+        for this, that in ((kept, other), (other, kept)):
+            self.add_also_line(this["id"], f"also: {spelled_form(that['text'], deserialize_extras(that['extras']))}")
+        if other["state"] in (None, SRSState.SUSPENDED.value) or kept["state"] == SRSState.SUSPENDED.value:
+            return None
+        self.set_suspended(other["id"], True, direction=Direction.PRODUCTION)
+        return other["id"]
 
     def remove_also_line(self, row_id: int, line: str) -> bool:
         """Take *line* off the card's Also line (the field goes when nothing is left) and
@@ -754,6 +820,17 @@ class DbCollocationsMixin:
         where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
 
         order_expr = f"c.{order_by}" if order_by in parent_columns else f"d_filter.{direction_columns[order_by]}"
+        # A search ranks by how a card matches before the chosen sort (tunatale-5j33):
+        # 0 the card is the word, 1 its lemma is, 2 its text starts with it, 3 a
+        # later word does, 4 its text holds it, 5 only its English does. Searching
+        # 'ta' on the Norwegian deck listed statsbudsjett above the ta card.
+        rank_expr, rank_params = "", []
+        if search:
+            rank_expr = (
+                "CASE WHEN lower(c.text) = lower(?) THEN 0 WHEN lower(c.lemma) = lower(?) THEN 1"
+                " WHEN c.text LIKE ? THEN 2 WHEN c.text LIKE ? THEN 3 WHEN c.text LIKE ? THEN 4 ELSE 5 END, "
+            )
+            rank_params = [search, search, f"{search}%", f"% {search}%", f"%{search}%"]
 
         count_sql = f"SELECT COUNT(*) FROM collocations c {join} {where}"
         # Content-based tie-breakers: without them, which tied rows survive the
@@ -761,12 +838,12 @@ class DbCollocationsMixin:
         # like build_learner_snapshot that need a pure function of DB contents.
         rows_sql = (
             f"SELECT c.* FROM collocations c {join} {where} "
-            f"ORDER BY {order_expr} {order_dir}, c.text ASC, c.id ASC LIMIT ? OFFSET ?"
+            f"ORDER BY {rank_expr}{order_expr} {order_dir}, c.text ASC, c.id ASC LIMIT ? OFFSET ?"
         )
 
         with self._get_conn() as conn:
             total = conn.execute(count_sql, join_params + params).fetchone()[0]
-            rows = conn.execute(rows_sql, join_params + params + [limit, offset]).fetchall()
+            rows = conn.execute(rows_sql, join_params + params + rank_params + [limit, offset]).fetchall()
             result = [(r["id"], self._row_to_item(conn, r), r["language_code"]) for r in rows]
         return result, total
 

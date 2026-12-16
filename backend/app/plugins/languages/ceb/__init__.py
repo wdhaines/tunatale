@@ -9,6 +9,7 @@ from app.languages import LanguageConfig, read_same_meaning, read_spelling_pairs
 from app.models.language import NARRATOR_VOICE, Language
 from app.plugins.languages.ceb.a1_morphology import CEBUANO_A1_MORPHOLOGY
 from app.plugins.languages.ceb.handbook_spelling import sound_key, strip_accents
+from app.plugins.languages.ceb.joined_parts import joined_parts
 from app.plugins.languages.ceb.marks import mark_word, spell_for_tts
 from app.plugins.languages.ceb.phoneme_plan import card_word_final_stop, card_word_stress, create_phoneme_planner
 from app.plugins.languages.ceb.preprocessor import CebuanoPreprocessor
@@ -156,6 +157,18 @@ register(
                 # Gamelo borrowing Charon made Inting and him one voice. Algenib
                 # is the deepest (~90 Hz there, vs Charon 105, Orus 146).
                 "male-3": "ceb-PH-AlgenibGemini",
+                # female-3..5 by the owner's ear, 2026-12-15 (tunatale-tegj.24),
+                # on gemini-3.8 from 14 female voices on the characters' own
+                # Wolff 3 lines: Wolff 3 puts Miss Wilby (Kore), Perla, Mrs.
+                # Abellana and Inday in one scene. Gacrux is Abellana (low, ~166
+                # Hz; Pulcherrima too masculine in some takes), Achernar Inday
+                # (high, ~242 Hz; Leda the backup). Perla moved off Despina,
+                # which the owner heard as too close to Kore, to Aoede (fewest
+                # contraction expansions, distinct from Kore). Despina stays
+                # female-2: Wolff 2's Dodong's wife speaks with it.
+                "female-3": "ceb-PH-GacruxGemini",
+                "female-4": "ceb-PH-AchernarGemini",
+                "female-5": "ceb-PH-AoedeGemini",
                 "female": "ceb-PH-KoreGemini",
                 "male": "ceb-PH-CharonGemini",
             },
@@ -189,6 +202,13 @@ register(
                 # The owner's pick by ear, 2026-12-07, from 13 voices on the
                 # characters' own English: the deepest, like Algenib.
                 "male-3": "fr-FR-RemyMultilingualNeural",
+                # The owner's picks by ear, 2026-12-15 (tunatale-tegj.24), from
+                # 13 voices on each character's own English beside Emma (Miss
+                # Wilby's); every one voices "So long." / "I'm fine." /
+                # "Good morning." with 0.6-0.9 s of speech, so none clips.
+                "female-3": "en-US-LolaMultilingualNeural",
+                "female-4": "en-US-EvelynMultilingualNeural",
+                "female-5": "en-US-CoraMultilingualNeural",
                 "female": "en-US-EmmaMultilingualNeural",
                 "male": "en-US-LewisMultilingualNeural",
             },
@@ -207,6 +227,14 @@ register(
                 # Not on the 8-sentence set: anchored to Charon on two Wolff
                 # lines both read, 2026-12-07 (-16.7 vs -17.5 LUFS).
                 "ceb-PH-AlgenibGemini": -2.3,
+                # Not on the 8-sentence set: anchored to Kore on the 2026-12-15
+                # audition lines every voice read (gemini-3.8, mean of Kore's
+                # LUFS minus the voice's: Gacrux +1.05 on 4, Achernar +1.28 on
+                # 4, Aoede +3.04 on 7). Cross-check on the same lines: Despina
+                # comes out -6.1 / -6.6 against its 2.5-era -5.6.
+                "ceb-PH-GacruxGemini": -5.0,
+                "ceb-PH-AchernarGemini": -4.7,
+                "ceb-PH-AoedeGemini": -3.0,
             },
         ),
         preprocessor_factory=CebuanoPreprocessor,
@@ -248,6 +276,9 @@ register(
         parts_fn=_wolff_parts,
         # ...and on an inflection cloze's back, in place of the grammar hint (tunatale-h0q3.35).
         cloze_parts_fn=_wolff_cloze_parts,
+        # ...and a joined word's host + marker ('unsa + -y', 'ko + -g (og)'), written by this
+        # plugin's own tails (tunatale-u8nz.37; out of core since tunatale-xz8x).
+        joined_parts_fn=joined_parts,
         # The reader's and the card's links into the verb chart (tunatale-h0q3.47).
         chart_link_fn=_chart_link,
         chart_card_html_fn=_chart_card_html,

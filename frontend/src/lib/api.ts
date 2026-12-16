@@ -1616,21 +1616,34 @@ export class TunaTaleAPI {
     return this.request(`/api/srs/items/${id}/image/langeek${qs}`);
   }
 
-  async setItemImageFromUrl(id: number, url: string): Promise<ImageItemResponse> {
-    return this.request(`/api/srs/items/${id}/image`, {
+  /**
+   * Set a card's picture from a URL. A picture another card shows is refused
+   * with 409 detail `{code: "picture_shown", shared_with}` unless `sameMeaning`
+   * (tunatale-fau0.5): then it is shared and one production card suspended.
+   */
+  async setItemImageFromUrl(
+    id: number,
+    url: string,
+    sameMeaning = false,
+  ): Promise<ImageItemResponse> {
+    return this.request(`/api/srs/items/${id}/image${sameMeaning ? "?same_meaning=true" : ""}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url }),
     });
   }
 
-  async uploadItemImage(id: number, file: File): Promise<ImageItemResponse> {
+  /** Upload a card's picture; a shared picture is refused or shared as for {@link setItemImageFromUrl}. */
+  async uploadItemImage(id: number, file: File, sameMeaning = false): Promise<ImageItemResponse> {
     const form = new FormData();
     form.append("file", file);
-    return this.request(`/api/srs/items/${id}/image/upload`, {
-      method: "PUT",
-      body: form,
-    });
+    return this.request(
+      `/api/srs/items/${id}/image/upload${sameMeaning ? "?same_meaning=true" : ""}`,
+      {
+        method: "PUT",
+        body: form,
+      },
+    );
   }
 
   /** Save what the learner heard wrong in a word card's take. `previousReportId` labels the take that report drew instead. */
