@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.cards.sentence_notetype import AFMT, CSS, FIELD_NAMES, NAME, QFMT  # noqa: E402
 from app.srs.drill_card import DrillCard, DrillStep, drill_cards  # noqa: E402
-from app.srs.sentence_card import Cue, Gloss, SentenceCard, blank_span  # noqa: E402
+from app.srs.sentence_card import Cue, CueLine, Gloss, SentenceCard, blank_span  # noqa: E402
 from app.srs.sentence_note import PICTURE_MEDIA, cloze_ords, drill_note_fields, sentence_note_fields  # noqa: E402
 from scripts.dump_sentence_template import FIXTURE_PATH, template  # noqa: E402
 
@@ -86,6 +86,32 @@ NARRATED = SentenceCard(
         glosses=(Gloss("búntag", "morning"),),
     ),
 )
+#: A cue another card shares, so the front plays the line before it first (tunatale-fo9q).
+SHARED_CUE = SentenceCard(
+    lesson_id="wolff-3",
+    line_index=4,
+    speaker="Perla",
+    text="Tuas Banawa.",
+    spoken="Tuas Banawa.",
+    english="Over in Banawa.",
+    glosses=(Gloss("tuas", "over there"),),
+    cue=Cue(
+        speaker="Miss Wilby",
+        text="Oo.",
+        spoken="Oo.",
+        english="Yes.",
+        before=(
+            CueLine(
+                "Perla",
+                "female-5",
+                "Aa, kadtong abangan natos balay?",
+                "Aa, kadtong abangan natos balay?",
+                "Ah, the one we are going to rent the house from?",
+            ),
+        ),
+    ),
+)
+
 NO_CUE = SentenceCard(
     lesson_id="wolff-2",
     line_index=3,
@@ -148,6 +174,9 @@ def _line(cards: list[SentenceCard], of: SentenceCard, *, takes: bool = True) ->
         answer_audio="answer.mp3" if takes else None,
         source=f"{of.lesson_id} · line {of.line_index}",
         ords=ords,
+        cue_before_audio=[f"before_{k}.mp3" if takes else None for k in range(1, len(cards[0].cue.before) + 1)]
+        if cards[0].cue
+        else None,
     )
     return fields, ords[of.key] - 1
 
@@ -174,6 +203,7 @@ def cases() -> dict[str, tuple[list[str], int]]:
         "second-blank": _line([NAA, BA, LINE], BA),
         "same-speaker": _line([SAME], SAME, takes=False),
         "narrator-cue": _line([NARRATED], NARRATED),
+        "shared-cue-line-before": _line([SHARED_CUE], SHARED_CUE),
         "line-no-cue": _line([NO_CUE_BLANK, NO_CUE], NO_CUE_BLANK),
         "substitution-drill": _drill(sub, 1, "Wolff 1 practice · drill 1"),
         "transformation-drill": _drill(trans, 1, "Wolff 1 practice · drill 2"),

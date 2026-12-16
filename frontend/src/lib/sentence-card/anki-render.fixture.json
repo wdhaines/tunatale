@@ -1,5 +1,5 @@
 {
- "sha256": "a755a0b274fcc2f927ec1ad139370f010ca7cbeb3ec82c16f5b1c1315f211770",
+ "sha256": "1c27e9756537ebcd2a5e8a3f6f7bb1d2879ff0a595582d3ff31b0f90a4c2b802",
  "anki": "26.09.5",
  "cases": [
   {
@@ -179,6 +179,35 @@
     "cue.mp3"
    ],
    "back_av": [
+    "cue.mp3",
+    "answer.mp3"
+   ]
+  },
+  {
+   "name": "shared-cue-line-before",
+   "fields": {
+    "Text": "{{c1::Tuas Banawa.}}",
+    "Speaker": "Perla",
+    "CueSpeaker": "Miss Wilby",
+    "Cue": "<div class=\"tt-before\"><span class=\"tt-bw\">Perla</span> Aa, kadtong abangan natos balay?</div>Oo.",
+    "CueAudio": "[sound:before_1.mp3][sound:cue.mp3]",
+    "AnswerAudio": "[sound:answer.mp3]",
+    "Picture": "",
+    "English": "Over in Banawa.",
+    "BlankGlosses": "",
+    "Glosses": "<div class=\"tt-w\">tuas</div><div class=\"tt-g\">over there</div>",
+    "CueMeans": "<div class=\"tt-en\">Yes.</div>",
+    "Source": "wolff-3 · line 4"
+   },
+   "ord": 0,
+   "front": "<div class=\"tt-card tt-front\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\">Miss Wilby</div><div class=\"tt-bubble\">[anki:play:q:0][anki:play:q:1]<span class=\"tt-text\"><div class=\"tt-before\"><span class=\"tt-bw\">Perla</span> Aa, kadtong abangan natos balay?</div>Oo.</span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\">Perla</div><div class=\"tt-bubble tt-line\"><span class=\"tt-text\"><span class=\"cloze\" data-cloze=\"Tuas&#x20;Banawa&#x2E;\" data-ordinal=\"1\">[...]</span></span></div></div></div>",
+   "back": "<div class=\"tt-card tt-back\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\">Miss Wilby</div><div class=\"tt-bubble\">[anki:play:a:0][anki:play:a:1]<span class=\"tt-text\"><div class=\"tt-before\"><span class=\"tt-bw\">Perla</span> Aa, kadtong abangan natos balay?</div>Oo.</span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\">Perla</div><div class=\"tt-bubble tt-line\">[anki:play:a:2]<span class=\"tt-text\"><span class=\"cloze\" data-ordinal=\"1\">Tuas Banawa.</span></span></div></div><div class=\"tt-focus\"></div><div class=\"tt-en\">Over in Banawa.</div><div class=\"tt-folds\"><details class=\"tt-fold\" open><summary>Word by word</summary><div class=\"tt-glosses\"><div class=\"tt-w\">tuas</div><div class=\"tt-g\">over there</div></div><div class=\"tt-source\">wolff-3 · line 4</div></details><details class=\"tt-fold\"><summary>What Miss Wilby said</summary><div class=\"tt-en\">Yes.</div></details></div></div>",
+   "front_av": [
+    "before_1.mp3",
+    "cue.mp3"
+   ],
+   "back_av": [
+    "before_1.mp3",
     "cue.mp3",
     "answer.mp3"
    ]

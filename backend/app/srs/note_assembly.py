@@ -21,7 +21,7 @@ from app.cards.pitch_line import media_name
 from app.cards.sentence_notetype import FIELD_NAMES
 from app.models.srs_item import Direction, SRSItem
 from app.srs.drill_card import DrillCard, drill_card
-from app.srs.sentence_card import SentenceCard, sentence_card, sibling_group
+from app.srs.sentence_card import SentenceCard, cue_before_kind, sentence_card, sibling_group
 from app.srs.sentence_note import (
     PICTURE_MEDIA,
     cloze_ords,
@@ -59,10 +59,21 @@ def line_note_parts(db, row_ids: list[int], cards: list[SentenceCard], ords: dic
     cue_audio = next((a for c in row_ids if (a := db.get_media_filename(c, "audio_cue"))), None)
     answer_audio = next((a for c in row_ids if (a := db.get_sentence_audio_filename(c))), None)
     pitch = media_name(cards[0].pitch) if cards[0].pitch else None
+    cue = cards[0].cue
+    before = [
+        next((a for c in row_ids if (a := db.get_media_filename(c, cue_before_kind(k)))), None)
+        for k in range(1, len(cue.before) + 1 if cue is not None else 1)
+    ]
     fields = sentence_note_fields(
-        cards, cue_audio=cue_audio, answer_audio=answer_audio, source=source_label(cards[0]), ords=ords, pitch=pitch
+        cards,
+        cue_audio=cue_audio,
+        answer_audio=answer_audio,
+        source=source_label(cards[0]),
+        ords=ords,
+        pitch=pitch,
+        cue_before_audio=before,
     )
-    media = [m for m in (cue_audio, answer_audio, cards[0].picture, pitch) if m]
+    media = [m for m in (*before, cue_audio, answer_audio, cards[0].picture, pitch) if m]
     return NoteParts(fields, media, () if answer_audio else (NO_ANSWER_TAKE,))
 
 
