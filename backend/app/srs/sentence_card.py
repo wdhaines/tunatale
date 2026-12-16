@@ -58,15 +58,41 @@ class Gloss:
     gloss: str
 
 
+def cue_before_kind(k: int) -> str:
+    """The media kind of a cue's *k*-th earlier line (1 = earliest): ``Cue.before``, tunatale-fo9q."""
+    return f"audio_cue_before_{k}"
+
+
+@dataclass(frozen=True)
+class CueLine:
+    """A scene line the front plays before the cue, so that a cue another card shares tells its card apart (fo9q)."""
+
+    speaker: str
+    role: str  # its voice role: the take is the lesson's, in this voice
+    text: str
+    spoken: str
+    english: str
+
+
 @dataclass(frozen=True)
 class Cue:
-    """The line before: who said it, what (as shown and as the lesson spoke it), and its meaning."""
+    """The line before: who said it, what (as shown and as the lesson spoke it), and its meaning.
+
+    *before* holds the scene lines just before it, earliest first, when the cue's
+    text alone would cue another card too (``lesson_cards.fill_cue_context``).
+    """
 
     speaker: str
     text: str
     spoken: str  # the lesson's text for this line, whose take is the cue's audio
     english: str
     glosses: tuple[Gloss, ...] = ()
+    before: tuple[CueLine, ...] = ()
+
+    @property
+    def chain(self) -> tuple[str, ...]:
+        """What the front shows as the cue, earliest line first: two cards with one chain cannot be told apart."""
+        return (*(b.text for b in self.before), self.text)
 
 
 def blank_span(text: str, blank: str) -> tuple[int, int]:
@@ -181,6 +207,8 @@ class SentenceCard:
         for optional in ("scene", "pitch"):
             if not d[optional]:
                 del d[optional]
+        if d["cue"] is not None and not d["cue"]["before"]:
+            del d["cue"]["before"]  # nor a cue with no line before it (fo9q)
         return json.dumps(d, ensure_ascii=False)
 
     @classmethod
@@ -197,7 +225,7 @@ class SentenceCard:
                 spoken=d["spoken"],
                 english=d["english"],
                 glosses=tuple(Gloss(**g) for g in d["glosses"]),
-                cue=None if cue is None else Cue(**{**cue, "glosses": tuple(Gloss(**g) for g in cue["glosses"])}),
+                cue=None if cue is None else _cue_from(cue),
                 blank=tuple(d["blank"]) if d["blank"] is not None else None,
                 blank_gloss=d["blank_gloss"],
                 picture=d["picture"],
@@ -222,6 +250,16 @@ class SentenceCard:
             source_line_index=self.line_index,
             card_data=self.to_json(),
         )
+
+
+def _cue_from(d: dict) -> Cue:
+    return Cue(
+        **{
+            **d,
+            "glosses": tuple(Gloss(**g) for g in d["glosses"]),
+            "before": tuple(CueLine(**b) for b in d.get("before", ())),
+        }
+    )
 
 
 def sibling_group(unit: SyntacticUnit) -> str | None:

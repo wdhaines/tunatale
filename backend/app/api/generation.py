@@ -35,6 +35,7 @@ from app.models.strategy import ContentStrategy
 from app.srs.lesson_card_mint import (
     attach_lesson_card_audio,
     day_was_studied,
+    fill_deck_cue_context,
     lesson_card_rows,
     mint_lesson_cards,
     update_listed_lines,
@@ -163,6 +164,11 @@ async def import_story(body: ImportLessonRequest, request: Request):
         # write, so the old write-then-rewrite (import_lesson wrote, then a
         # second write persisted the tags) is gone.
         validate_story(story, language=language)
+        if story.get("cards"):
+            # A cue another card shares carries the lines before it (tunatale-fo9q): written
+            # into the list the lesson stores, so every later mint and update reads it there.
+            fill_deck_cue_context(getattr(request.state, "srs_db", None), request.state.language_code, story)
+            validate_story(story, language=language)
         curriculum = store.get_curriculum(body.curriculum_id)
         review_words = curriculum.review_request(body.day) if curriculum is not None else ()
         story = drop_taught_key_phrases(store, body.curriculum_id, body.day, story, language.code)

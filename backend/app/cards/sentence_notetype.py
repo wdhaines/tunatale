@@ -121,6 +121,8 @@ CSS = (
 .tt-them .tt-bubble { background: var(--them); border-radius: 18px 18px 18px 4px; }
 .tt-you .tt-bubble { background: var(--you); border-radius: 18px 18px 4px 18px; font-size: 22px; }
 .tt-back .tt-them .tt-bubble { font-size: 16px; color: var(--them-ink); padding: 6px 14px; }
+.tt-before { font-size: 15px; color: var(--them-ink); margin-bottom: 4px; }
+.tt-before .tt-bw { font-size: 11px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; margin-right: 4px; }
 .tt-card .replay-button { flex: none; }
 .tt-card .cloze { font-weight: 700; color: var(--warm); border-bottom: 3px solid var(--warm); }
 .tt-card .cloze-inactive { color: inherit; font-weight: inherit; }

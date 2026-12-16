@@ -39,11 +39,31 @@ from app.common.guid import compute_guid
 from app.languages import short_form_pairs, spelling_main
 from app.models.lesson import Lesson
 from app.srs.drill_card import DrillCard, drill_card
-from app.srs.lesson_cards import COURSE_SOURCE, LessonCard, lesson_cards
+from app.srs.lesson_cards import COURSE_SOURCE, LessonCard, fill_cue_context, lesson_cards
 from app.srs.sense_match import names_same_sense, shared_sense_card
 from app.srs.sentence_card import SentenceCard, is_sentence_key, sentence_card, sibling_group
 
 _log = logging.getLogger(__name__)
+
+
+def deck_cue_chains(db, language_code: str) -> dict[tuple[str, ...], set[str]]:
+    """Every cue the deck's sentence cards show (``Cue.chain``), with the line keys it cues (tunatale-fo9q)."""
+    chains: dict[tuple[str, ...], set[str]] = {}
+    for _key, raw in db.list_drill_card_data(language_code):
+        card = SentenceCard.from_json(raw)
+        if card is not None and card.cue is not None:
+            chains.setdefault(card.cue.chain, set()).add(card.line_key)
+    return chains
+
+
+def fill_deck_cue_context(db, language_code: str, story: dict) -> None:
+    """``fill_cue_context`` against the deck's cues; a cue still shared is logged loudly, by line."""
+    for line in fill_cue_context(story, deck_cue_chains(db, language_code) if db is not None else {}):
+        _log.warning(
+            "LESSON_CUE_SHARED set=%s line=%d — its cue opens its scene and another card shows it too",
+            story["cards"].get("set"),
+            line,
+        )
 
 
 def _in_deck(db, card: LessonCard, language_code: str) -> bool:
@@ -243,6 +263,7 @@ def replace_card_list(store, db, lesson_id: str, cards: dict) -> set[str]:
     if cards.get("set") != old.get("set"):
         raise ValueError(f"lesson {lesson_id!r} holds set {old.get('set')!r}, not {cards.get('set')!r}")
     story["cards"] = cards
+    fill_deck_cue_context(db, lesson.language_code, story)  # as the import does (tunatale-fo9q)
     store.update_lesson_data(lesson_id, lesson)
     return update_listed_lines(db, story)
 
@@ -464,6 +485,7 @@ def attach_lesson_card_audio(
             media_dir=media_dir,
             answer_voice=voice_map.get(card.role),
             cue_voice=voice_map.get(card.cue_role) if card.cue_role else None,
+            voice_map=voice_map,
         )
         _copy_takes_to_mined(db, cid, sentence.line_key)
         if sentence.pitch:
