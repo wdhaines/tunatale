@@ -160,9 +160,11 @@ def fill_cue_context(story: dict, deck_cues: dict[tuple[str, ...], set[str]]) ->
     returned, by line, for the caller to report. A ``before`` the author wrote is
     kept as written. Edits *story* in place; writes nothing else.
 
-    Only this list's cards extend: a deck card it collides with keeps its cue
-    until its own list is filled again (``replace_card_list``), so the newcomer
-    is the one told apart (PR #601 review F3, kept as intended).
+    Only this list's cards extend: a deck card it collides with keeps its bare
+    cue, for good. Filling that card's own list again does not extend it, because
+    the newcomer's cue now carries its earlier line and no longer matches. So the
+    order lists are attached in decides which card is told apart (PR #601
+    re-review F3: attach the later day first).
     """
     cards = story.get("cards") or {}
     scenes = story.get("scenes", [])
