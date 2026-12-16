@@ -399,6 +399,8 @@ class LessonRenderer:
         # The drill is paced by what is SAID, so its clips lose the vendor's
         # padding before anything measures them (see ``_trim_edges``).
         read = _read_trimmed if section.section_type is SectionType.AFFIX_DRILL else _read_audio
+        # Read once: the lesson's pin is inherited by this thread from the render (tunatale-yi7g).
+        v38 = is_v38_model(pinned_model_now())
         for i, phrase in enumerate(section.phrases):
             phrase_audio = read(phrase_files[i])
             # Per-voice loudness gain, applied to the clip that goes into the
@@ -436,6 +438,8 @@ class LessonRenderer:
                 language_code=phrase.language_code,
                 role=phrase.role,
                 next_duration_s=next_duration_s,
+                text=phrase.text,
+                v38=v38,
             )
             if pause_ms > 0:
                 pause = _silence(pause_ms, phrase_audio)
