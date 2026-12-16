@@ -820,6 +820,17 @@ class DbCollocationsMixin:
         where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
 
         order_expr = f"c.{order_by}" if order_by in parent_columns else f"d_filter.{direction_columns[order_by]}"
+        # A search ranks by how a card matches before the chosen sort (tunatale-5j33):
+        # 0 the card is the word, 1 its lemma is, 2 its text starts with it, 3 a
+        # later word does, 4 its text holds it, 5 only its English does. Searching
+        # 'ta' on the Norwegian deck listed statsbudsjett above the ta card.
+        rank_expr, rank_params = "", []
+        if search:
+            rank_expr = (
+                "CASE WHEN lower(c.text) = lower(?) THEN 0 WHEN lower(c.lemma) = lower(?) THEN 1"
+                " WHEN c.text LIKE ? THEN 2 WHEN c.text LIKE ? THEN 3 WHEN c.text LIKE ? THEN 4 ELSE 5 END, "
+            )
+            rank_params = [search, search, f"{search}%", f"% {search}%", f"%{search}%"]
 
         count_sql = f"SELECT COUNT(*) FROM collocations c {join} {where}"
         # Content-based tie-breakers: without them, which tied rows survive the
@@ -827,12 +838,12 @@ class DbCollocationsMixin:
         # like build_learner_snapshot that need a pure function of DB contents.
         rows_sql = (
             f"SELECT c.* FROM collocations c {join} {where} "
-            f"ORDER BY {order_expr} {order_dir}, c.text ASC, c.id ASC LIMIT ? OFFSET ?"
+            f"ORDER BY {rank_expr}{order_expr} {order_dir}, c.text ASC, c.id ASC LIMIT ? OFFSET ?"
         )
 
         with self._get_conn() as conn:
             total = conn.execute(count_sql, join_params + params).fetchone()[0]
-            rows = conn.execute(rows_sql, join_params + params + [limit, offset]).fetchall()
+            rows = conn.execute(rows_sql, join_params + params + rank_params + [limit, offset]).fetchall()
             result = [(r["id"], self._row_to_item(conn, r), r["language_code"]) for r in rows]
         return result, total
 
