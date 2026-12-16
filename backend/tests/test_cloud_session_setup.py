@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -38,6 +39,20 @@ for name in os.environ["TT_FAKE_BUNX_MAKES"].split(","):
 """
 
 
+_FAKE_BUN = """#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+with open(os.environ["TT_FAKE_BUNX_CALLS"], "a", encoding="utf-8") as h:
+    h.write(json.dumps({"tool": "bun", "argv": sys.argv[1:], "cwd": os.getcwd()}) + "\\n")
+if os.environ.get("TT_FAKE_BUN_FAIL"):
+    sys.exit(4)
+core = Path.cwd() / "node_modules" / "playwright-core"
+core.mkdir(parents=True, exist_ok=True)
+browsers = [{"name": "chromium", "revision": "1255"}, {"name": "chromium-headless-shell", "revision": "1255"}]
+(core / "browsers.json").write_text(json.dumps({"browsers": browsers}), encoding="utf-8")
+"""
+
+
 def _project(tmp_path: Path, revision: str = "1255") -> Path:
     project = tmp_path / "project"
     core = project / "frontend" / "node_modules" / "playwright-core"
@@ -57,6 +72,9 @@ def _run(tmp_path: Path, project: Path, *, remote: str | None, **extra: str):
     bunx = bin_dir / "bunx"
     bunx.write_text(_FAKE_BUNX, encoding="utf-8")
     bunx.chmod(0o755)
+    bun = bin_dir / "bun"
+    bun.write_text(_FAKE_BUN, encoding="utf-8")
+    bun.chmod(0o755)
     env_file = tmp_path / "env-file"
     env_file.write_text("export ALREADY=1\n", encoding="utf-8")
     calls = tmp_path / "calls.jsonl"
@@ -164,3 +182,52 @@ def test_the_hook_is_wired_as_a_session_start_hook():
     settings = json.loads((_REPO_ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
     commands = [h["command"] for group in settings["hooks"]["SessionStart"] for h in group["hooks"]]
     assert any("cloud_session_setup.py" in c for c in commands)
+
+
+def _fresh_checkout(tmp_path: Path) -> Path:
+    """A cloned repo before any install: frontend/package.json and its lockfile, no node_modules."""
+    project = tmp_path / "fresh"
+    (project / "frontend").mkdir(parents=True)
+    (project / "frontend" / "package.json").write_text("{}", encoding="utf-8")
+    (project / "frontend" / "bun.lock").write_text("{}", encoding="utf-8")
+    return project
+
+
+def test_a_fresh_checkout_gets_its_frontend_deps_then_chromium(tmp_path):
+    # 2026-12-16: the first cloud gate died at `oxfmt: command not found` (exit 127) because the
+    # hook only printed "run bun install". It installs them itself now, from the lockfile.
+    project = _fresh_checkout(tmp_path)
+    result, _, calls = _run(tmp_path, project, remote="true")
+    assert result.returncode == 0, result.stderr
+    assert calls[0] == {"tool": "bun", "argv": ["install", "--frozen-lockfile"], "cwd": str(project / "frontend")}
+    assert calls[1]["argv"] == ["playwright", "install", "chromium"]
+    assert (tmp_path / "browsers" / "chromium-1255").is_dir()
+
+
+def test_a_failed_frontend_install_is_loud_but_never_blocks_the_session(tmp_path):
+    result, env_text, calls = _run(tmp_path, _fresh_checkout(tmp_path), remote="true", TT_FAKE_BUN_FAIL="1")
+    assert result.returncode == 0
+    assert "bun install" in result.stdout and "FAILED" in result.stdout
+    assert [c.get("tool") for c in calls] == ["bun"]  # no Chromium step without deps
+    assert "export UV_SYSTEM_CERTS=1" in env_text.splitlines()
+
+
+def test_installed_deps_are_not_installed_again(tmp_path):
+    _, _, calls = _run(tmp_path, _project(tmp_path), remote="true")
+    assert all(c.get("tool") != "bun" for c in calls)
+
+
+def test_the_cloud_cpu_budget_scale_is_cis(tmp_path):
+    # A cloud container is an x86 Linux box like CI's runners, so it reads ~1.7x the laptop after
+    # calibration (tests/_helpers/cpu_budget.py). Its first gate failed two tests on budget
+    # (the Wolff sweep 22.07 s against 20 s; CI measured 21.8 s). The scale is CI's, not a second guess.
+    ci = (_REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    (ci_scale,) = set(re.findall(r"--cpu-budget-scale=(\S+)", ci))
+    _, env_text, _ = _run(tmp_path, _project(tmp_path), remote="true")
+    assert f"export TT_CPU_BUDGET_SCALE={ci_scale}" in env_text.splitlines()
+
+
+def test_the_gate_reads_the_scale_and_defaults_to_the_laptops():
+    gate = (_REPO_ROOT / "test.sh").read_text(encoding="utf-8")
+    (line,) = [ln for ln in gate.splitlines() if "--cpu-budget=enforce" in ln and "pytest" in ln]
+    assert '--cpu-budget-scale="${TT_CPU_BUDGET_SCALE:-1}"' in line

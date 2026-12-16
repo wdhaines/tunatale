@@ -9,14 +9,20 @@ wrapper adding --font-render-hinting=none / --disable-lcd-text / --force-color-p
 In a cloud session (CLAUDE_CODE_REMOTE == "true", which Claude Code sets there and leaves
 unset in the local CLI: code.claude.com/docs/en/hooks.md) this hook:
 
+0. installs the frontend deps from the lockfile (`bun install --frozen-lockfile`) when
+   frontend/node_modules is missing: the first cloud gate (2026-12-16) died at
+   `oxfmt: command not found` because this hook only said to run it;
 1. installs the Chromium build the repo's Playwright pins (read from
    frontend/node_modules/playwright-core/browsers.json, never a literal) into a folder of its
    own, unless that build is already there;
 2. points PLAYWRIGHT_BROWSERS_PATH at that folder, so Playwright runs the real binary it
    downloaded, never the image's wrapper;
-3. unsets UV_NATIVE_TLS and sets UV_SYSTEM_CERTS=1.
+3. unsets UV_NATIVE_TLS and sets UV_SYSTEM_CERTS=1;
+4. sets TT_CPU_BUDGET_SCALE to CI's --cpu-budget-scale, which ./test.sh passes on: the
+   container is x86 Linux like CI's runners and reads ~1.7x the laptop after calibration
+   (tests/_helpers/cpu_budget.py), so the first cloud gate failed two tests on budget.
 
-(2) and (3) go to CLAUDE_ENV_FILE, appended, so other hooks' lines survive. That file is
+(2) to (4) go to CLAUDE_ENV_FILE, appended, so other hooks' lines survive. That file is
 sourced by the shell before each command, which is why a plain `unset` line works.
 
 Locally it does nothing. It never blocks a session: a failure prints one loud line and the
@@ -30,6 +36,9 @@ import json
 import os
 import subprocess
 from pathlib import Path
+
+#: CI's ``--cpu-budget-scale`` (.github/workflows/ci.yml); a test keeps the two equal.
+CI_CPU_BUDGET_SCALE = "1.8"
 
 
 def _chromium_builds(frontend: Path) -> list[str] | None:
@@ -47,6 +56,15 @@ def main() -> int:
     project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd())
     frontend = project / "frontend"
     browsers = Path(os.environ.get("TT_CLOUD_BROWSERS") or Path.home() / ".cache" / "tt-playwright")
+
+    if not (frontend / "node_modules").is_dir() and (frontend / "package.json").is_file():
+        done = subprocess.run(
+            ["bun", "install", "--frozen-lockfile"], cwd=frontend, capture_output=True, text=True
+        )
+        if done.returncode != 0:
+            print(f"cloud setup: `bun install` FAILED (exit {done.returncode}); the frontend half of ./test.sh will not run")
+        else:
+            print("cloud setup: installed the frontend deps (bun install --frozen-lockfile)")
 
     builds = _chromium_builds(frontend)
     if builds is None:
@@ -74,6 +92,7 @@ def main() -> int:
             out.write(f"export PLAYWRIGHT_BROWSERS_PATH={browsers}\n")
             out.write("unset UV_NATIVE_TLS\n")
             out.write("export UV_SYSTEM_CERTS=1\n")
+            out.write(f"export TT_CPU_BUDGET_SCALE={CI_CPU_BUDGET_SCALE}\n")
     return 0
 
 
