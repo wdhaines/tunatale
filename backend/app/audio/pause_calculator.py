@@ -22,6 +22,16 @@ _ENGLISH_LANG = "en"
 # Both are first values, chosen before anyone had heard a drill.
 _DRILL_THINK_MS = 2000
 _DRILL_REPEAT_FLOOR_MS = 1000
+# Key Phrases on a 3.8 lesson (tunatale-yi7g). The gap is the clip's length, and
+# 3.8 says a key phrase much faster than 2.5 did, so the learner lost the room
+# to answer. Measured 2026-12-16 on the live Cebuano deck: a 2.5 Key Phrases
+# clip lasts 913 ms + 93.4 ms a character (n=2151); 372 of 395 3.8 clips were
+# shorter. So a 3.8 key phrase gets at least the gap a 2.5 take of its text had:
+# this onset plus its characters at 2.5's speaking rate (the 2.5 adapter's
+# ``gemini_tts.CHARS_PER_SECOND``, which the fit's 10.7 matches; a test keeps
+# the two one number). Kept here, not imported: the adapter pulls in google-auth.
+_LEGACY_KEY_PHRASE_ONSET_MS = 900
+_LEGACY_CHARS_PER_SECOND = 11.0
 
 _BOUNDARY_PAUSES: dict[str, int] = {
     "syllable": 300,
@@ -45,10 +55,14 @@ class NaturalPauseCalculator:
         *,
         role: str = "",
         next_duration_s: float | None = None,
+        text: str = "",
+        v38: bool = False,
     ) -> int:
         """Pause in ms to insert after a phrase.
 
-        - Key Phrases + L2: audio-duration-based (1:1), floor 500 ms.
+        - Key Phrases + L2: audio-duration-based (1:1), floor 500 ms; on a
+          lesson pinned to a 3.8 model (`v38`), no less than a 2.5 take of
+          `text` lasted (tunatale-yi7g).
         - Key Phrases + English narrator: base 500 ms.
         - Enunciated (SLOW_SPEED) + L2: base 500 ms × 1.2.
         - Enunciated (SLOW_SPEED) + English narrator: base 500 ms (no slow factor).
@@ -67,7 +81,8 @@ class NaturalPauseCalculator:
           plus 2 s plus the next line; anything else (context, narration,
           another character's name), base 500 ms.
 
-        `role` and `next_duration_s` are read by the Affix Drill and Take a Role alone.
+        `role` and `next_duration_s` are read by the Affix Drill and Take a Role alone;
+        `text` and `v38` by Key Phrases alone.
 
         `word_count` is retained for backward compatibility with the renderer
         call site and is currently unused.
@@ -94,7 +109,11 @@ class NaturalPauseCalculator:
             return _BASE_PHRASE_PAUSE_MS
 
         if section_type == SectionType.KEY_PHRASES and is_l2:
-            return max(_BASE_PHRASE_PAUSE_MS, int(audio_duration_s * 1000))
+            pause = max(_BASE_PHRASE_PAUSE_MS, int(audio_duration_s * 1000))
+            if v38:
+                legacy = _LEGACY_KEY_PHRASE_ONSET_MS + int(len(text) / _LEGACY_CHARS_PER_SECOND * 1000)
+                pause = max(pause, legacy)
+            return pause
 
         if section_type == SectionType.SLOW_SPEED and is_l2:
             return int(_BASE_PHRASE_PAUSE_MS * _SLOW_SPEED_FACTOR)
