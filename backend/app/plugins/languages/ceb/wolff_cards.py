@@ -68,6 +68,9 @@ from app.plugins.languages.ceb.wolff_dictionary import (
 
 LEXICON_PATH = Path(__file__).parent / "data" / "wolff_lexicon.json.gz"
 RELATIONS_PATH = Path(__file__).parent / "data" / "english_relations.json.gz"
+#: WordNet tagged-use counts per English word (scripts/build_english_pos.py), kept apart from the
+#: relations so a rebuild of either never moves the other (tunatale-iiwm.17).
+POS_PATH = Path(__file__).parent / "data" / "english_pos.json.gz"
 DECODED_PATH = Path(__file__).parent / "data" / "wolff_decoded.tsv"
 SENSE_LEAD_PATH = Path(__file__).parent / "data" / "wolff_sense_lead.tsv"
 ENTRY_CHOICE_PATH = Path(__file__).parent / "data" / "wolff_entry_choice.tsv"
@@ -345,6 +348,69 @@ class EnglishRelations:
             elif (self.defined_by.get(word, frozenset()) - LIGHT_WORDS) & bases:
                 defined += 1
         return len(card & gloss_words), related, defined
+
+
+_VERB_MARKERS = frozenset({"to", "be", "become", "will"})
+_ARTICLES = frozenset({"a", "an", "the"})
+# WordNet tags these as adjectives, which no card's Meaning should follow.
+_NUMERALS = frozenset(
+    [
+        "one",
+        "two",
+        "three",
+        "four",
+        "five",
+        "six",
+        "seven",
+        "eight",
+        "nine",
+        "ten",
+        "eleven",
+        "twelve",
+        "hundred",
+        "thousand",
+        "million",
+        "billion",
+    ]
+)
+_POS_RATIO, _POS_FLOOR = 10, 3  # measured: at 3x, ring/paint/cause moved to their verbs (design § 2)
+
+
+@dataclass(frozen=True)
+class EnglishPos:
+    """The part of speech a card's English names, from WordNet's tagged-use counts
+    (``scripts/build_english_pos.py``): ``counts`` is word -> (noun, verb, adjective) uses."""
+
+    counts: Mapping[str, Sequence[int]]
+
+    @classmethod
+    def empty(cls) -> EnglishPos:
+        return cls({})
+
+    @classmethod
+    def load(cls, path: Path = POS_PATH) -> EnglishPos:
+        with gzip.open(path, "rt", encoding="utf-8") as fh:
+            return cls(json.load(fh))
+
+    def pos(self, english: str) -> str | None:
+        """``n``, ``v`` or ``a`` for the English's first ``;``-part, else None.
+
+        A leading to/be/become/will is a verb and a/an/the a noun; one bare word takes the part
+        of speech with >= 10x the runner-up's tagged uses and >= 3 of them; numerals never get
+        one; anything else (a phrase, an untagged word) has none.
+        """
+        tokens = re.sub(r"\(.*?\)", " ", english.split(";")[0].lower()).split()
+        if not tokens:
+            return None
+        if tokens[0] in _VERB_MARKERS:
+            return "v"
+        if tokens[0] in _ARTICLES:
+            return "n"
+        word = tokens[0]
+        if len(tokens) > 1 or word in _NUMERALS or word.isdigit() or word not in self.counts:
+            return None
+        (best, top), (_, second) = sorted(zip("nva", self.counts[word], strict=True), key=lambda c: -c[1])[:2]
+        return best if top >= _POS_FLOOR and top >= _POS_RATIO * max(second, 0.5) else None
 
 
 class Miss(NamedTuple):
@@ -816,9 +882,11 @@ class WolffLexicon:
         decoded: Sequence[Decoded] = (),
         sense_lead: Mapping[str, Sequence[tuple[str, str]]] | None = None,
         entry_choice: Mapping[str, str] | None = None,
+        pos: EnglishPos | None = None,
     ):
         self.entries = list(entries)
         self.relations = relations if relations is not None else EnglishRelations.empty()
+        self.pos = pos if pos is not None else EnglishPos.empty()
         #: Every head spelling, marks and all: a stress form spelt like another word's head is
         #: that other word, not a variant (sákit 'torture' is also sákit 'socket').
         self._spellings = frozenset(h.lower() for rec in self.entries for h in rec["heads"])
@@ -883,6 +951,7 @@ class WolffLexicon:
         relations: EnglishRelations | None = None,
         decoded: Sequence[Decoded] | None = None,
         sense_lead: Mapping[str, Sequence[tuple[str, str]]] | None = None,
+        pos: EnglishPos | None = None,
     ) -> WolffLexicon:
         """This lexicon's entries with other *relations* or hand rows (*decoded*); None keeps this one's.
 
@@ -893,6 +962,7 @@ class WolffLexicon:
         new = object.__new__(WolffLexicon)
         new.entries = self.entries
         new.relations = self.relations if relations is None else relations
+        new.pos = self.pos if pos is None else pos
         new._spellings = self._spellings
         new._attested = self._attested
         new._index = self._index
@@ -1516,10 +1586,10 @@ class WolffLexicon:
                 ),
                 dictionary_entry=self._dictionary_entry(hit),
             )
-        verb = self._verb(hit, _words(english))
+        verb = self._verb(hit, english)
         return CardFields(
             spelling=self._spelling(cebuano, hit.surface, hit.entry),
-            meaning=self._meaning(hit, verb_shown=bool(verb)),
+            meaning=self._meaning(hit, english, verb_shown=bool(verb)),
             verb=verb,
             details=self._details(hit, cebuano, subjects=not verb),
             dictionary_entry=self._dictionary_entry(hit),
@@ -1550,8 +1620,28 @@ class WolffLexicon:
             senses = first + [s for s in senses if s not in first]
         return senses
 
-    def _meaning(self, hit: _Hit, *, verb_shown: bool = False) -> str:
+    def _meaning_senses(self, hit: _Hit, english: str) -> list[dict]:
+        """*hit*'s senses in the Meaning's order: the hand lead's, else the senses of the part of
+        speech the card's English names when Wolff leads with another (tunatale-iiwm.17).
+
+        The move happens only when Wolff's lead sense has a part of speech (one he prints with
+        none is never demoted) and some sense of the English's part of speech agrees with the
+        English by the relation tiers. Those lead, best tier first and in Wolff's order within a
+        tier; the rest follow in Wolff's order.
+        """
         senses = self._led_senses(hit)
+        if self._sense_lead.get(_marked(hit.surface)) or self._sense_lead.get(letters_key(hit.surface)):
+            return senses
+        pos = self.pos.pos(english)
+        if pos is None or not hit.english_matched or not senses or senses[0]["pos"] in (pos, None):
+            return senses
+        card = _words(english)
+        scored = [(self.relations.score(english, card, s["gloss"] or ""), s) for s in senses if s["pos"] == pos]
+        agree = [s for _, s in sorted((x for x in scored if any(x[0])), key=lambda x: x[0], reverse=True)]
+        return agree + [s for s in senses if s not in agree]
+
+    def _meaning(self, hit: _Hit, english: str = "", *, verb_shown: bool = False) -> str:
+        senses = self._meaning_senses(hit, english)
         if verb_shown and senses and senses[0]["pos"] != "v":
             senses = [s for s in senses if s["pos"] != "v"]  # the verb's own glosses lead its label
         glosses = list(dict.fromkeys(g for s in senses if (g := sense_before_idiom(s["gloss"] or ""))))
@@ -1569,16 +1659,21 @@ class WolffLexicon:
             f'<div class="wolff-under">Wolff, under {html.escape(rec["forms"][hit.form]["hb"] or "")}: {meaning}</div>'
         )
 
-    def _verb(self, hit: _Hit, card: set[str]) -> str:
+    def _verb(self, hit: _Hit, english: str) -> str:
         """The verb, when the card is the verb: its first sense is one, or its English is a
         verb sense's (a noun card such as bátà 'child' gets no verb line). The kind of verb,
-        then a row per affix, grouped by sense when senses take different affixes."""
+        then a row per affix, grouped by sense when senses take different affixes.
+
+        The gate reads Wolff's order (and the hand lead's), not the Meaning's: a card whose
+        Meaning now leads with a noun keeps its table, and its kind line says the verb is the
+        other use (tunatale-iiwm.17)."""
+        card = _words(english)
         senses = self._led_senses(hit)
         verbs = [s for s in senses if s["pos"] == "v"]
         if not verbs or not (senses[0]["pos"] == "v" or any(card & _words(s["gloss"]) for s in verbs)):
             return ""
         lead = verb_kinds([s["cls"] or "" for s in verbs])
-        if senses[0]["pos"] != "v":
+        if self._meaning_senses(hit, english)[0]["pos"] != "v":
             glosses = "; ".join(dict.fromkeys(s["gloss"] for s in verbs if s["gloss"]))
             lead.insert(0, f"Also a verb: {glosses.rstrip('.')}.")
         groups: dict[str, list[str]] = {}
@@ -1841,5 +1936,10 @@ def load_lexicon() -> WolffLexicon:
     """The committed lexicon."""
     with gzip.open(LEXICON_PATH, "rt", encoding="utf-8") as fh:
         return WolffLexicon(
-            json.load(fh)["entries"], EnglishRelations.load(), load_decoded(), load_sense_lead(), load_entry_choice()
+            json.load(fh)["entries"],
+            EnglishRelations.load(),
+            load_decoded(),
+            load_sense_lead(),
+            load_entry_choice(),
+            EnglishPos.load(),
         )
