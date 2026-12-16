@@ -9,9 +9,13 @@ come before it in the curriculum's order (``Curriculum.ordered_days``):
 - ``contained``: its words run, in order, inside an earlier key phrase. It
   leaves too: the learner drilled it as part of that one.
 - ``short_form``: the same words but for a short/long form the language lists
-  (a contraction, ``way``/``walay``, or a short-form pair, ``ron``/``karon``).
-  Only reported: whether a long form after its short form teaches something new
-  is a content call for an xhigh window, not a rule.
+  (a contraction, ``way``/``walay``, or a short-form pair, ``ron``/``karon``),
+  either way round. It leaves too: it is the same expression (xhigh call
+  2026-12-16; Wolff's dictionary, sapayan: "walay — you're welcome",
+  illustrated with "Way sapayan").
+
+What counts as taught is the curriculum's key phrases only, never the deck:
+reading the deck at import would make a lesson depend on when it was imported.
 
 The line stays in the dialogue whatever the verdict; only its Key Phrases slot goes.
 """
@@ -34,7 +38,6 @@ if TYPE_CHECKING:
 _log = logging.getLogger(__name__)
 
 SAME, CONTAINED, SHORT_FORM = "same", "contained", "short_form"
-_DROPPED = frozenset({SAME, CONTAINED})
 _WORD = re.compile(r"[^\W_]+(?:[-'’][^\W_]+)*")
 
 
@@ -114,16 +117,22 @@ def taught_before(store: ContentStore, curriculum_id: str, day: int) -> list[tup
 
 
 def drop_taught_key_phrases(store: ContentStore, curriculum_id: str, day: int, story: dict, code: str) -> dict:
-    """*story* without the key phrases an earlier day taught (same or contained); short-form pairs are logged only.
+    """*story* without the key phrases an earlier day taught (same, contained or a short-form pair), each logged.
 
     Returns *story* itself when nothing repeats, else a copy: the caller's dict is never changed.
     """
     phrases = [kp["phrase"] for kp in story.get("key_phrases", []) if isinstance(kp, dict) and kp.get("phrase")]
     repeats = find_repeats(phrases, taught_before(store, curriculum_id, day), code)
     for r in repeats:
-        tag = "KEY_PHRASE_ALREADY_TAUGHT" if r.kind in _DROPPED else "KEY_PHRASE_SHORT_FORM_PAIR"
-        _log.warning("%s day=%d phrase=%r kind=%s earlier=%r (day %d)", tag, day, r.phrase, r.kind, r.earlier, r.day)
-    drop = {r.phrase for r in repeats if r.kind in _DROPPED}
+        _log.warning(
+            "KEY_PHRASE_ALREADY_TAUGHT day=%d phrase=%r kind=%s earlier=%r (day %d)",
+            day,
+            r.phrase,
+            r.kind,
+            r.earlier,
+            r.day,
+        )
+    drop = {r.phrase for r in repeats}
     if not drop:
         return story
     story = copy.deepcopy(story)

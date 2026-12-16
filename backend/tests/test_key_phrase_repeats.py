@@ -7,8 +7,8 @@ the days before it in the curriculum's order:
 
 - the same phrase (case and punctuation aside): leaves Key Phrases;
 - a phrase contained, word for word, in an earlier key phrase: leaves too;
-- a short/long-form pair (a contraction the language lists): only reported,
-  for an xhigh call on whether the long form teaches something new.
+- a short/long-form pair (a contraction the language lists): leaves too, as the
+  same expression (xhigh call 2026-12-16).
 
 The line itself always stays in the dialogue.
 """
@@ -145,19 +145,27 @@ class TestAtImport:
 
 
 class TestAShortFormPair:
-    def test_walay_after_way_is_reported_and_kept(self, caplog):
-        """(a) Day 17's "Walay sapayan." after "Way sapayan." on day 2: reported for the xhigh call, not dropped."""
+    def test_walay_after_way_leaves_key_phrases(self, caplog):
+        """(a) Day 17's "Walay sapayan." after "Way sapayan." on day 2 is the same expression (xhigh call
+        2026-12-16: Wolff's dictionary, sapayan, "walay — you're welcome", illustrated with "Way sapayan"),
+        so it leaves Key Phrases like a repeat; the line stays in the dialogue."""
         caplog.set_level(logging.WARNING)
         store = _store("ceb")
         _import(store, 2, _story("Way sapayan."), "ceb")
 
         lesson = _import(store, 7, _story("Walay sapayan.", "Maayong buntag."), "ceb")
 
-        assert _key_phrases(lesson) == ["Walay sapayan.", "Maayong buntag."]
+        assert _key_phrases(lesson) == ["Maayong buntag."]
         assert any(
-            "KEY_PHRASE_SHORT_FORM_PAIR" in r.getMessage() and "Walay sapayan." in r.getMessage()
+            "KEY_PHRASE_ALREADY_TAUGHT" in r.getMessage()
+            and "Walay sapayan." in r.getMessage()
+            and "kind=short_form" in r.getMessage()
             for r in caplog.records
         )
+
+    def test_way_after_walay_leaves_too(self):
+        """Both directions: the short form after its long form is the same expression."""
+        assert [r.kind for r in find_repeats(["Way sapayan."], [(2, "Walay sapayan.")], "ceb")] == ["short_form"]
 
     def test_find_repeats_names_the_pair_and_the_day(self):
         found = find_repeats(["Walay sapayan."], [(2, "Way sapayan."), (6, "Way sapayan.")], "ceb")
