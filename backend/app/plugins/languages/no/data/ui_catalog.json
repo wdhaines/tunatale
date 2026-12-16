@@ -7667,6 +7667,17 @@
     }
    ]
   },
+  "lessonPager.day": {
+   "text": "Dag {position}",
+   "words": [
+    {
+     "form": "Dag",
+     "lemma": "dag",
+     "source": "anki",
+     "ref": "scheduling-new-cardsday"
+    }
+   ]
+  },
   "home.allLessons": {
    "text": "Alle leksjoner",
    "words": [

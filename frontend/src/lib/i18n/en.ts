@@ -573,7 +573,7 @@ export const en = {
   "lessonPage.confirmDelete": "Confirm delete",
   "lessonPage.deleteDay": "Delete day {position}",
   "lessonPage.lessonNavAria": "Lesson navigation",
-  "lessonPage.pagerDay": "Day {position}",
+  "lessonPager.day": "Day {position}",
   "lessonPage.rendering": "Rendering…",
   "lessonPage.renderAudio": "Render Audio",
   "rerender.title": "Re-render audio",

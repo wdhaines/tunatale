@@ -493,8 +493,8 @@
 				     prev hard left and next hard right, so it reads as one axis of travel
 				     rather than two links fighting the breadcrumb for the same corner. -->
 				<PagerBand
-					prev={prevLesson ? { href: `/c/${data.curriculum.id}/l/${prevLesson.lesson_id}`, label: t('lessonPage.pagerDay', { position: prevLesson.position }) } : null}
-					next={nextLesson ? { href: `/c/${data.curriculum.id}/l/${nextLesson.lesson_id}`, label: t('lessonPage.pagerDay', { position: nextLesson.position }) } : null}
+					prev={prevLesson ? { href: `/c/${data.curriculum.id}/l/${prevLesson.lesson_id}`, label: t('lessonPager.day', { position: prevLesson.position }) } : null}
+					next={nextLesson ? { href: `/c/${data.curriculum.id}/l/${nextLesson.lesson_id}`, label: t('lessonPager.day', { position: nextLesson.position }) } : null}
 					ariaLabel={t('lessonPage.lessonNavAria')}
 				/>
 		{/snippet}

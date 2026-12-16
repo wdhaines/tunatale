@@ -7189,6 +7189,17 @@
     }
    ]
   },
+  "lessonPager.day": {
+   "text": "Dan {position}",
+   "words": [
+    {
+     "form": "Dan",
+     "lemma": "dan",
+     "source": "anki",
+     "ref": "scheduling-new-cardsday"
+    }
+   ]
+  },
   "home.allLessons": {
    "text": "Vse lekcije",
    "words": [
