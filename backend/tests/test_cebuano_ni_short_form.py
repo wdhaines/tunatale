@@ -77,7 +77,9 @@ def test_a_language_without_the_rule_keeps_its_old_cache_key():
     """Norwegian's cached analyses must not be invalidated by a Cebuano rule."""
     no = TableLemmatizer("no", get_lemma_table_path("no"))
     try:
-        assert no._cache_version == f"table-{no._table.source_version}-{no._table.source_id}"
+        # Its own lemma repair (tunatale-8h3z, ``+verb-e1``) is in its key; Cebuano's rule is not.
+        base = f"table-{no._table.source_version}-{no._table.source_id}"
+        assert no._cache_version.removesuffix("+verb-e1") == base
     finally:
         no.close()
 

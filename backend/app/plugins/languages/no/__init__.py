@@ -21,7 +21,12 @@ from app.plugins.languages.no.l2_scoring import score_norwegian_l2
 from app.plugins.languages.no.lexicon import DB_PATH as NST_DB_PATH
 from app.plugins.languages.no.lexicon import EXTRACT_PATH as NST_EXTRACT_PATH
 from app.plugins.languages.no.lexicon import build_lexicon_db, create_nst_lexicon
-from app.plugins.languages.no.morphology import is_definite_form, is_lemma_plausible
+from app.plugins.languages.no.morphology import (
+    CLIPPED_VERB_REV,
+    is_definite_form,
+    is_lemma_plausible,
+    repair_clipped_verb_lemma,
+)
 from app.plugins.languages.no.multiword import trapped_pairs
 from app.plugins.languages.no.norwegian_breakdown import (
     build_norwegian_breakdown_spans,
@@ -167,6 +172,8 @@ register(
         lemmatizer_type="stanza",
         definite_form_fn=is_definite_form,
         lemma_plausible_fn=is_lemma_plausible,
+        lemma_repair_fn=repair_clipped_verb_lemma,
+        lemma_repair_rev=CLIPPED_VERB_REV,
         multiword_traps_fn=trapped_pairs,
         slow_word_fn=slow_norwegian_word,
         variant_separator=",",
