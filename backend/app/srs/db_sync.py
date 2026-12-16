@@ -641,14 +641,40 @@ class DbSyncMixin:
         A course card (a lesson card list's own row) is refused: the next Grade
         Save or import rebuilds it from the lesson's stored list and would undo
         the edit silently (tunatale-lb8r). Change it with
-        ``lesson_card_mint.replace_card_list``.
+        ``lesson_card_mint.replace_card_list``. So is a blank the learner mined
+        on a line that holds a course card: the Grade Save rewrites every row of
+        that line from the list (``_update_line``), the mined one included
+        (tunatale-p3io). A line whose list cards the learner turned off in Grade
+        (a not-wanted mark) has no course row left but is still rewritten, so a
+        mark on the line refuses the edit too. One gap stays: a course row
+        deleted on the Cards page leaves no row and no mark until the next Grade
+        Save mints it again, and an edit made in between is reverted by it.
+        A mined row on a line no list has minted keeps the edit.
         """
         with self._get_conn() as conn:
-            row = conn.execute("SELECT source FROM collocations WHERE guid = ?", (guid,)).fetchone()
+            row = conn.execute("SELECT source, sibling_group FROM collocations WHERE guid = ?", (guid,)).fetchone()
             if row is not None and row["source"] == COURSE_SOURCE:
                 raise ValueError(
                     f"{guid} is a lesson card list's own row: a direct edit is undone by the next Grade Save; "
                     "use app.srs.lesson_card_mint.replace_card_list"
+                )
+            if (
+                row is not None
+                and row["sibling_group"]
+                and (
+                    conn.execute(
+                        "SELECT 1 FROM collocations WHERE sibling_group = ? AND source = ? LIMIT 1",
+                        (row["sibling_group"], COURSE_SOURCE),
+                    ).fetchone()
+                    or conn.execute(
+                        "SELECT 1 FROM sentence_card_marks WHERE card_key = ? OR substr(card_key, 1, ?) = ? LIMIT 1",
+                        (row["sibling_group"], len(row["sibling_group"]) + 1, row["sibling_group"] + ":"),
+                    ).fetchone()
+                )
+            ):
+                raise ValueError(
+                    f"{guid} is a blank mined on {row['sibling_group']}, a line of a lesson card list: the next "
+                    "Grade Save rebuilds it from the list; use app.srs.lesson_card_mint.replace_card_list"
                 )
             conn.execute(
                 "UPDATE collocations SET card_data = ?, translation = ?, source_sentence = ?, "
