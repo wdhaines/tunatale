@@ -362,6 +362,10 @@ class LanguageConfig:
     # A word's short/long pairs (tunatale-0rlg): which comma headwords are one word
     # (``shares_card``), and which second senses a Short form line tells apart.
     short_form_pairs_fn: Callable[[], tuple[ShortFormPair, ...]] | None = None
+    # A contraction and the words it can be said in full as (``way`` -> ``walay``,
+    # ``bay`` -> ``ba ang``): the take check's rivals, and the key-phrase repeat
+    # check's short/long pairs (tunatale-14b9). ``None``: the language lists none.
+    contraction_rivals_fn: Callable[[], Mapping[str, tuple[str, ...]]] | None = None
     # Function giving a word's short dictionary gloss, "" when the dictionary does
     # not settle it: a new card's English when the model cannot gloss it
     # (tunatale-iiwm.5). ``None`` (the default): the language has no dictionary.
@@ -930,6 +934,12 @@ def short_form_pairs(code: str) -> tuple[ShortFormPair, ...]:
     """*code*'s short/long word pairs; ``()`` for a language that lists none."""
     fn = _facet(code, "short_form_pairs_fn", None)
     return fn() if fn is not None else ()
+
+
+def contraction_rivals(code: str) -> Mapping[str, tuple[str, ...]]:
+    """*code*'s contractions and their full forms; ``{}`` for a language that lists none."""
+    fn = _facet(code, "contraction_rivals_fn", None)
+    return fn() if fn is not None else {}
 
 
 def dictionary_gloss(code: str, word: str) -> str:
