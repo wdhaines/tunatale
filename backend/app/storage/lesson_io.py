@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from app.audio.model_pin import KNOWN_GEMINI_MODELS
 from app.generation.ids import mint_id
+from app.generation.key_phrase_repeats import drop_taught_key_phrases
 from app.generation.section_builder import STORY_DRILL_KINDS
 from app.generation.story import build_lesson_from_story
 from app.models.language import Language
@@ -292,6 +293,7 @@ def import_lesson(store: ContentStore, file: dict, language: Language) -> tuple[
     # unmeasurable, so the meter simply reports 0 of 0.
     curriculum = store.get_curriculum(file["curriculum_id"])
     review_words = curriculum.review_request(file["day"]) if curriculum is not None else ()
+    story = drop_taught_key_phrases(store, file["curriculum_id"], file["day"], story, language.code)
     lesson = build_lesson_from_story(story, language=language, review_words=review_words)
     lesson_id = mint_id(lesson.title)
     store.save_lesson(lesson_id, file["curriculum_id"], file["day"], lesson)

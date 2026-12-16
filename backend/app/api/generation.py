@@ -22,6 +22,7 @@ from app.api.models import (
 from app.config import settings
 from app.generation.glossing import ensure_dialogue_glosses
 from app.generation.json_parsing import parse_json_object
+from app.generation.key_phrase_repeats import drop_taught_key_phrases
 from app.generation.publishing import CurriculumDayTarget, publish_lesson
 from app.generation.story import (
     StoryGenerationError,
@@ -164,6 +165,7 @@ async def import_story(body: ImportLessonRequest, request: Request):
         validate_story(story, language=language)
         curriculum = store.get_curriculum(body.curriculum_id)
         review_words = curriculum.review_request(body.day) if curriculum is not None else ()
+        story = drop_taught_key_phrases(store, body.curriculum_id, body.day, story, language.code)
         lesson = build_lesson_from_story(story, language=language, review_words=review_words)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e

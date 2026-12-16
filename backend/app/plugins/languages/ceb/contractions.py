@@ -25,6 +25,8 @@ from app.audio.take_check import ctc_log_likelihood
 from app.plugins.languages.ceb.take_check import spell_for_model
 
 # Testplan § 2b's rivals, fixed before any take was heard. Same order as the testplan.
+# Import reads them too (contraction_rivals_fn, tunatale-14b9): a change here also changes which key phrases
+# leave Key Phrases as a short form of an earlier one.
 RIVALS: dict[str, tuple[str, ...]] = {
     "dihas": ("diha sa",),
     "ngaris": ("ngari sa",),
