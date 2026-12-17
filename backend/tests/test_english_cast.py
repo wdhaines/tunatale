@@ -243,10 +243,13 @@ def test_a_story_built_for_norwegian_uses_the_plugin_english_cast():
         # Cebuano female-3..5's English since 2026-12-15 (tunatale-tegj.24).
         # Anchored to Emma (-2.5) on the two audition lines of each character
         # both read for at least 1.5 s: Emma minus Lola +4.6/+6.3, minus
-        # Evelyn +2.4/+3.5, minus Cora 0.0/+1.0 LUFS.
+        # Evelyn +2.4/+3.5 LUFS.
         ("en-US-LolaMultilingualNeural", 3.0),
         ("en-US-EvelynMultilingualNeural", 0.4),
-        ("en-US-CoraMultilingualNeural", -2.0),
+        # Perla's English since 2026-12-17 (tunatale-rm9p), anchored to Emma
+        # on 8 of Perla's own lines of 2 s or more: Emma minus Phoebe
+        # +1.30 LUFS on average (0.1 to 2.3), so -2.5 + 1.3.
+        ("en-US-PhoebeMultilingualNeural", -1.2),
     ],
 )
 def test_english_gain_for_each_voice(voice_id, expected):
@@ -432,7 +435,9 @@ _EN_CASTS = {
         # Mrs. Abellana's, Inday's and Perla's own English, each beside Emma.
         "female-3": "en-US-LolaMultilingualNeural",  # Gacrux ~166
         "female-4": "en-US-EvelynMultilingualNeural",  # Achernar ~242
-        "female-5": "en-US-CoraMultilingualNeural",  # Aoede
+        # Perla: the owner's pick by ear, 2026-12-17 (tunatale-rm9p), after
+        # Cora, the 12-15 pick, turned out to clip every lone word.
+        "female-5": "en-US-PhoebeMultilingualNeural",  # Aoede
         "female": "en-US-EmmaMultilingualNeural",
         "male": "en-US-LewisMultilingualNeural",
         "narration": _DAVIS,
@@ -508,19 +513,25 @@ def test_english_gain_for_the_tagalog_and_slovene_readers(voice_id, expected):
     assert get_tts_voice_gain_db("en", voice_id) == expected
 
 
-def test_no_voice_in_the_cast_is_one_known_to_clip_one_word_lines():
-    """Brandon cannot say a short one-word line (tunatale-fx5n, 2026-10-01).
+# Voices that cannot say a short one-word line. Azure is deterministic, so no
+# re-render fixes it, and a lesson has no way to avoid a one-word line.
+# - Brandon (tunatale-fx5n, 2026-10-01): "Why?", "Yes.", "No.", "Okay.",
+#   "What?" and "Where?" each came back with 110-150 ms of sound, against
+#   190-470 ms for Lewis, Derek and Samuel, the same in five request shapes
+#   (with and without <lang>, <prosody> and a <break>). Picked by ear for
+#   Cebuano male-1 and dropped.
+# - Cora (tunatale-rm9p, 2026-12-17): "Yes." 90 ms, "Yes!" 100, "Yeah." 170,
+#   "Okay." 110, "O.K." 220, against Emma's 480/440 and 280-690 for nine other
+#   Multilingual voices. Picked by ear for Cebuano female-5 (Perla) and
+#   dropped; the owner heard her "Yes." as "chopped off" even padded.
+_CLIPS_ONE_WORD_LINES = ("en-US-BrandonMultilingualNeural", "en-US-CoraMultilingualNeural")
 
-    Measured through the product's own request: "Why?", "Yes.", "No.", "Okay.",
-    "What?" and "Where?" each came back with 110-150 ms of sound, against
-    190-470 ms for Lewis, Derek and Samuel, and it was the same in five request
-    shapes (with and without <lang>, <prosody> and a <break>). The user heard it
-    as "cut off". Azure is deterministic, so no re-render fixes it, and a lesson
-    has no way to avoid a one-word line. He was picked by ear for Cebuano male-1
-    and had to be dropped; this keeps him from being picked again.
-    """
+
+@pytest.mark.parametrize("voice", _CLIPS_ONE_WORD_LINES)
+def test_no_voice_in_the_cast_is_one_known_to_clip_one_word_lines(voice):
+    """A voice known to clip one-word lines is in no cast and has no gain entry."""
     for code in ("sl", "no", "tl", "ceb"):
         lang = get_language(code)
         voices = {*lang.tts_voice_map.values(), *lang.tts_en_voice_map.values()}
-        assert "en-US-BrandonMultilingualNeural" not in voices, code
-    assert "en-US-BrandonMultilingualNeural" not in get_language("en").tts_voice_gain_db
+        assert voice not in voices, code
+    assert voice not in get_language("en").tts_voice_gain_db

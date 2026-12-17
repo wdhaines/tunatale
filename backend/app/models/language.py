@@ -104,12 +104,15 @@ class Language:
                 # Cebuano male-3's English (2026-12-07), anchored to Adam on a
                 # shared line: -19.7 vs -19.0 LUFS.
                 "fr-FR-RemyMultilingualNeural": -1.3,
-                # Cebuano female-3..5's English (2026-12-15, tunatale-tegj.24),
+                # Cebuano female-3/4's English (2026-12-15, tunatale-tegj.24),
                 # anchored to Emma on each character's two audition lines of
                 # 1.5 s or more: Emma minus Lola +4.6/+6.3, minus Evelyn
-                # +2.4/+3.5, minus Cora 0.0/+1.0 LUFS.
+                # +2.4/+3.5 LUFS.
                 "en-US-LolaMultilingualNeural": 3.0,
                 "en-US-EvelynMultilingualNeural": 0.4,
-                "en-US-CoraMultilingualNeural": -2.0,
+                # Perla's English since 2026-12-17 (tunatale-rm9p; Cora before
+                # it clipped lone words), anchored to Emma on 8 of Perla's own
+                # lines of 2 s or more: Emma minus Phoebe +1.30 LUFS on average.
+                "en-US-PhoebeMultilingualNeural": -1.2,
             },
         )
