@@ -51,7 +51,7 @@ def _lesson(sentence: str = _SENTENCE, *, key_phrases=None, story=None) -> Lesso
         sections=[
             Section(
                 section_type=SectionType.NATURAL_SPEED,
-                phrases=[Phrase(text=sentence, voice_id="female-1", language_code="no", role="female-1")],
+                phrases=[Phrase(text=sentence, voice_id="nb-NO-PernilleNeural", language_code="no", role="female-1")],
             )
         ],
         key_phrases=key_phrases or [],

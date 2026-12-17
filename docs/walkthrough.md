@@ -633,14 +633,14 @@ for code in ('sl', 'no', 'tl', 'ceb'):
   male-1      fil-PH-AngeloNeural                      reads English as en-US-AdamMultilingualNeural
   male-2      en-US-SamuelMultilingualNeural           reads English as en-US-SamuelMultilingualNeural
   key-phrases de-DE-SeraphinaMultilingualNeural        reads English as (narrator)
-== ceb  (8 voices have a measured gain)
+== ceb  (9 voices have a measured gain)
   narrator    en-US-DavisMultilingualNeural            reads English as (narrator)
   narration   ceb-PH-OrusGemini                        reads English as en-US-DavisMultilingualNeural
   female-1    ceb-PH-KoreGemini                        reads English as en-US-EmmaMultilingualNeural
   female-2    ceb-PH-DespinaGemini                     reads English as en-US-NancyMultilingualNeural
   male-1      ceb-PH-CharonGemini                      reads English as en-US-LewisMultilingualNeural
   male-2      ceb-PH-OrusGemini                        reads English as en-US-DustinMultilingualNeural
-  male-3      ceb-PH-AlgenibGemini                     reads English as fr-FR-RemyMultilingualNeural
+  male-3      ceb-PH-AlgiebaGemini                     reads English as fr-FR-RemyMultilingualNeural
   female-3    ceb-PH-GacruxGemini                      reads English as en-US-LolaMultilingualNeural
   female-4    ceb-PH-AchernarGemini                    reads English as en-US-EvelynMultilingualNeural
   female-5    ceb-PH-AoedeGemini                       reads English as en-US-PhoebeMultilingualNeural

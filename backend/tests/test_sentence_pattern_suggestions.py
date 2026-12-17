@@ -57,7 +57,9 @@ def _lesson(pattern: str | None = "mo-mi", lines=LINES) -> Lesson:
     return Lesson(
         title="Paglakaw",
         language_code="ceb",
-        sections=[Section(SectionType.NATURAL_SPEED, [Phrase(t, "voice", "ceb", role=s) for s, t, _ in lines])],
+        sections=[
+            Section(SectionType.NATURAL_SPEED, [Phrase(t, "ceb-PH-KoreGemini", "ceb", role=s) for s, t, _ in lines])
+        ],
         generation_metadata=metadata,
     )
 

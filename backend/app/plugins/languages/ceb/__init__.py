@@ -156,15 +156,32 @@ register(
                 # Kore) and Orus (32.0 Hz from Charon) are the widest pairs.
                 # ⚠️ Renders vary per call, so these are one render's numbers;
                 # gaps of 24-32 Hz are robust to that, a 3 Hz one was not.
+                # On gemini-3.8 (tunatale-tegj.27, 2026-12-17, read only; .beads-tasks/briefs/
+                # findings-tegj27-cast-pitch-38-2026-12-17.md), median of per-take medians,
+                # Praat 65-450 Hz, (takes):
+                #   30 Wolff 1-2 lines, shipped style: Charon 114.3 (30) | Orus 152.7 (20) |
+                #     Algenib 110.6 (11) | Kore 191.1 (12) | Despina 179.0 (12)
+                #   live Wolff 3 lessons: Charon 117.2 (421, drills) | Orus 141.4 (66, drills),
+                #     156.8 (18, dialogue) | Gacrux 153.1 (28) | Achernar 178.2 (3) |
+                #     Kore 188.7 (30) | Aoede 189.0 (38)
+                # Charon and Orus still separate (24-38 Hz, three sets).
+                # ⚠️ Compare voices on the SAME lines: each character's lines carry
+                # their own pitch, so medians over different lines mislead.
                 "female-1": "ceb-PH-KoreGemini",
                 "female-2": "ceb-PH-DespinaGemini",
                 "male-1": "ceb-PH-CharonGemini",
                 "male-2": "ceb-PH-OrusGemini",
-                # male-3 by the owner's ear, 2026-12-07 (tunatale-h0q3.4), from
-                # 16 male voices on Wolff lines: Wolff 1 has three men, and
-                # Gamelo borrowing Charon made Inting and him one voice. Algenib
-                # is the deepest (~90 Hz there, vs Charon 105, Orus 146).
-                "male-3": "ceb-PH-AlgenibGemini",
+                # male-3 (Gamelo, Dr. Fernandez): Wolff 1 has three men, and
+                # Gamelo borrowing Charon made Inting and him one voice
+                # (tunatale-h0q3.4). Algenib, the owner's pick by ear on 2.5,
+                # did not separate enough in the lessons, and on 3.8 he sits at
+                # Charon's pitch (117.0 vs 118.0 Hz, gap 1.0, CI -9.4..11.7).
+                # Re-picked on 3.8, 2026-12-17 (tunatale-tegj.20): 13 other male
+                # voices on male-3's own 8 lines, one take each. Algieba is the
+                # only one at least 13.7 Hz from both others with one sign on 7
+                # of 8 lines: 16.0 Hz below Charon, 37.8 below Orus. By pitch
+                # only, not yet by ear. Wolff 1-2 as stored still say Algenib.
+                "male-3": "ceb-PH-AlgiebaGemini",
                 # female-3..5 by the owner's ear, 2026-12-15 (tunatale-tegj.24),
                 # on gemini-3.8 from 14 female voices on the characters' own
                 # Wolff 3 lines: Wolff 3 puts Miss Wilby (Kore), Perla, Mrs.
@@ -208,7 +225,9 @@ register(
                 "male-1": "en-US-LewisMultilingualNeural",
                 "male-2": "en-US-DustinMultilingualNeural",
                 # The owner's pick by ear, 2026-12-07, from 13 voices on the
-                # characters' own English: the deepest, like Algenib.
+                # characters' own English: the deepest, as male-3's Cebuano
+                # voice is among the men (Algenib then, Algieba since
+                # 2026-12-17).
                 "male-3": "fr-FR-RemyMultilingualNeural",
                 # The owner's picks by ear, 2026-12-15 (tunatale-tegj.24), from
                 # 13 voices on each character's own English beside Emma (Miss
@@ -237,8 +256,15 @@ register(
                 "ceb-PH-CharonGemini": -3.1,
                 "ceb-PH-OrusGemini": -5.0,
                 # Not on the 8-sentence set: anchored to Charon on two Wolff
-                # lines both read, 2026-12-07 (-16.7 vs -17.5 LUFS).
+                # lines both read, 2026-12-07 (-16.7 vs -17.5 LUFS). Out of the
+                # cast since 2026-12-17; the stored Wolff 1-2 lessons still say
+                # male-3 with him, so his gain stays.
                 "ceb-PH-AlgenibGemini": -2.3,
+                # The 8 audition lines of 2026-12-17 (gemini-3.8), mean LUFS
+                # Charon -15.98, Orus -15.58, Algieba -15.13. Anchored to Charon
+                # he is -3.95, to Orus -5.45 (their own gains are 2.5-era and sit
+                # 1.5 dB apart on 3.8), so the mean; straight to -20.0 is -4.9.
+                "ceb-PH-AlgiebaGemini": -4.7,
                 # Not on the 8-sentence set: anchored to Kore on the 2026-12-15
                 # audition lines every voice read (gemini-3.8, mean of Kore's
                 # LUFS minus the voice's: Gacrux +1.05 on 4, Achernar +1.28 on
