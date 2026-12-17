@@ -213,6 +213,13 @@ _NEAR |= {"l": "rdn", "r": "ld", "s": "h", "h": "s", "w": "b", "y": "l"}
 _VOWEL_PAD_SECONDS = 0.02
 
 
+# The checks whose failure changes what the line means (owner, 2026-12-17: a
+# contraction said in full is acceptable, a change of meaning never is). A take
+# that fails one is the last to be kept, and the gave-up bead leads with it
+# (``.claude/hooks/take_gave_up_bead.py`` holds the same names, pinned by a test).
+BLOCKING_CHECKS = frozenset({"word"})
+
+
 @dataclass(frozen=True)
 class Check:
     """One question asked of a take: did it pass, by how much (0 is the line), and what was heard."""
@@ -221,6 +228,11 @@ class Check:
     passed: bool
     margin: float
     reason: str
+
+    @property
+    def blocking(self) -> bool:
+        """Whether failing this check changes the meaning of what is said (:data:`BLOCKING_CHECKS`)."""
+        return self.name in BLOCKING_CHECKS
 
 
 def letters(text: str) -> str:
@@ -569,6 +581,15 @@ class TakeChecker:
         if margin is None:
             return []
         return [Check("contraction", margin >= 0, margin, f"a contraction in {text!r} said in full")]
+
+    def other_word(self, audio: bytes, text: str) -> list[Check]:
+        """Whether *audio* said a listed word of *text* as a different word (tegj.17): one ``Check``, or none."""
+        fn = self._config.other_word_fn
+        said = self._asked(fn, audio, text) if fn is not None else None
+        if said is None:
+            return []
+        margin, word, rival = said
+        return [Check("word", margin >= 0, margin, f"{word!r} said as {rival!r}")]
 
     def doubled_vowel(self, audio: bytes, text: str) -> list[Check]:
         """Whether *audio* said the doubled vowel *text* opens with (Aa) as one vowel (tegj.25): one ``Check``, or none."""

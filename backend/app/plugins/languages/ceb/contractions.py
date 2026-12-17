@@ -12,6 +12,9 @@ KC1 115/116, recall 29/29, false alarms 1/100. Every text ends with the word bre
 take's end (tegj.13's fix). A word type that is not in ``RIVALS`` is not gated: the list was fixed in the
 testplan before any take was heard, and adding to it needs the same measurement.
 
+Only contractions belong here: said in full, one is still the same expression. A word said as a DIFFERENT word
+(kiring as kining, which this list held until 2026-12-17) is ``word_rivals``'s, tunatale-tegj.17.
+
 Source: ``~/TunaTaleLive/research/gemini38-round5-2026-12/detector.py`` (``RIVALS``, ``strip``, ``replaced``).
 """
 
@@ -37,7 +40,6 @@ RIVALS: dict[str, tuple[str, ...]] = {
     "nia": ("ania",),
     "naa": ("anaa", "na"),
     "nang": ("kanang",),
-    "kiring": ("kining",),
 }
 
 # The model's word break, said at the end of every take.
@@ -55,22 +57,26 @@ def contraction_types(text: str) -> list[str]:
     return [_strip(word).lower() for word in text.split() if _strip(word).lower() in RIVALS]
 
 
-def rival_lines(text: str) -> list[str]:
-    """*text* with one gated occurrence at a time replaced by one of its rivals, in ``RIVALS`` order.
+def _replaced(text: str, rivals: Mapping[str, tuple[str, ...]]) -> list[tuple[str, str, str]]:
+    """``(line, word, rival)``: *text* with one occurrence at a time of a word *rivals* lists replaced by a rival.
 
-    The rival takes the capitalisation of the token it replaces and the token's punctuation is kept.
+    The rival takes the capitalisation of the token it replaces and the token's punctuation is kept; *word* and
+    *rival* are as *rivals* writes them.
     """
     words = text.split()
-    lines: list[str] = []
+    found: list[tuple[str, str, str]] = []
     for j, word in enumerate(words):
         token = _strip(word)
-        rivals = RIVALS.get(token.lower())
-        if rivals is None:
-            continue
-        for rival in rivals:
+        for rival in rivals.get(token.lower(), ()):
             replacement = rival[0].upper() + rival[1:] if token[0].isupper() else rival
-            lines.append(" ".join([*words[:j], word.replace(token, replacement, 1), *words[j + 1 :]]))
-    return lines
+            line = " ".join([*words[:j], word.replace(token, replacement, 1), *words[j + 1 :]])
+            found.append((line, token.lower(), rival))
+    return found
+
+
+def rival_lines(text: str) -> list[str]:
+    """*text* with one gated occurrence at a time replaced by one of its rivals, in ``RIVALS`` order."""
+    return [line for line, _, _ in _replaced(text, RIVALS)]
 
 
 def _likelihood(log_probs: np.ndarray, vocab: Mapping[str, int], blank: int, text: str) -> float | None:
@@ -84,21 +90,33 @@ def _likelihood(log_probs: np.ndarray, vocab: Mapping[str, int], blank: int, tex
     return ctc_log_likelihood(log_probs, [vocab[ch] for ch in spelled + _WORD_BREAK], blank)
 
 
+def best_rival(
+    log_probs: np.ndarray, vocab: Mapping[str, int], blank: int, text: str, rivals: Mapping[str, tuple[str, ...]]
+) -> tuple[float, str, str] | None:
+    """*text*'s log-likelihood minus its best rival's, with the word *rivals* lists and the rival that scored best.
+
+    ``None`` when *text* holds no listed word, or when the line or any rival cannot be spelled for the model.
+    """
+    replaced = _replaced(text, rivals)
+    if not replaced:
+        return None
+    base = _likelihood(log_probs, vocab, blank, text)
+    if base is None:
+        return None
+    scored: list[tuple[float, str, str]] = []
+    for line, word, rival in replaced:
+        value = _likelihood(log_probs, vocab, blank, line)
+        if value is None:
+            return None
+        scored.append((value, word, rival))
+    best, word, rival = max(scored)
+    return base - best, word, rival
+
+
 def contraction_margin(log_probs: np.ndarray, vocab: Mapping[str, int], blank: int, text: str) -> float | None:
     """*text*'s log-likelihood minus its best rival's. Negative: the take said the full form.
 
     ``None`` when *text* holds no gated type, or when the line or any rival cannot be spelled for the model.
     """
-    rivals = rival_lines(text)
-    if not rivals:
-        return None
-    base = _likelihood(log_probs, vocab, blank, text)
-    if base is None:
-        return None
-    best = float("-inf")
-    for rival in rivals:
-        value = _likelihood(log_probs, vocab, blank, rival)
-        if value is None:
-            return None
-        best = max(best, value)
-    return base - best
+    found = best_rival(log_probs, vocab, blank, text, RIVALS)
+    return None if found is None else found[0]

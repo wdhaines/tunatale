@@ -592,6 +592,19 @@ def resolve_ipa(
     return ipa, ipa is not None
 
 
+def failure_texts(failed: list[Check]) -> list[str]:
+    """Each failed check as the logs write it: ``name (reason, margin)``."""
+    return [f"{c.name} ({c.reason}, {c.margin:.1f})" for c in failed]
+
+
+# One format for a take kept although every draw failed: the gave-up bead parses it
+# (``.claude/hooks/take_gave_up_bead.py``).
+GAVE_UP = (
+    "TAKE_CHECK_GAVE_UP %r%s: %d takes, every one failed; kept the take that failed least: %s"
+    " — cached as it is; evict it with scripts/reroll_tts_clip.py"
+)
+
+
 @dataclass(frozen=True)
 class _Verdict:
     """What the take check made of one take."""
@@ -612,13 +625,15 @@ class _Verdict:
     @property
     def failures(self) -> str:
         parts = [] if self.consonant_ok else [f"consonant (scored {self.margin:.1f})"]
-        return "; ".join(parts + [f"{c.name} ({c.reason}, {c.margin:.1f})" for c in self.failed])
+        return "; ".join(parts + failure_texts(self.failed))
 
     @property
-    def rank(self) -> tuple[bool, int, float, float]:
-        """Lower is better: a passed consonant first, then fewer failures, then the stress, then the consonant margin."""
+    def rank(self) -> tuple[bool, bool, int, float, float]:
+        """Lower is better: no word said as another first (tunatale-tegj.17), then a passed consonant, then fewer
+        failures, then the stress, then the consonant margin."""
         stress = next((c.margin for c in self.heard if c.name == "stress"), 0.0)
-        return (not self.consonant_ok, len(self.failed), -stress, -(self.margin or 0.0))
+        blocked = any(c.blocking for c in self.failed)
+        return (blocked, not self.consonant_ok, len(self.failed), -stress, -(self.margin or 0.0))
 
 
 class GeminiTTSService:
@@ -870,8 +885,9 @@ class GeminiTTSService:
         voice was told it (*stress*, "la-ME-sa") and the check was measured on
         *voice* (``TakeChecker.hears_stress_on``). Every re-draw is logged with
         the checks the take failed, and so is giving up: the take that failed
-        least is kept and cached (a failed consonant counts before any number of
-        other failures, then the fewest failures, then the stress margin), and
+        least is kept and cached (a word said as another counts before everything,
+        tunatale-tegj.17; then a failed consonant, before any number of other
+        failures; then the fewest failures, then the stress margin), and
         ``scripts/reroll_tts_clip.py`` is the way to evict it. The models run
         off the event loop; it is CPU work.
         """
@@ -901,8 +917,7 @@ class GeminiTTSService:
         if verdict.passed:
             return verdict.take
         logger.warning(
-            "TAKE_CHECK_GAVE_UP %r%s: %d takes, every one failed; kept the take that failed least: %s"
-            " — cached as it is; evict it with scripts/reroll_tts_clip.py",
+            GAVE_UP,
             text,
             " (naming prompt)" if stress is not None else "",
             TAKE_CHECK_REROLLS + 1,

@@ -332,6 +332,9 @@ class _Checker:
     def doubled_vowel(self, audio: bytes, text: str) -> list:
         return []
 
+    def other_word(self, audio: bytes, text: str) -> list:
+        return []
+
 
 @respx.mock
 async def test_the_stress_check_logs_but_never_redraws_on_3_8(tmp_path, caplog):
@@ -753,6 +756,58 @@ async def test_a_ladder_flagged_on_every_take_keeps_the_least_flagged(tmp_path, 
     assert route.call_count == 4
     assert got[0] == b"MP3:b#0"
     assert "LADDER_GAVE_UP" in caplog.text
+
+
+class _WordChecker(_Checker):
+    """Says the word as another on pieces 0 and 3 of every take not in *right*; adds a word on every piece of those."""
+
+    def __init__(self, right: set[bytes]) -> None:
+        super().__init__()
+        self.right = right
+        self.asked: list[str] = []
+
+    def added(self, audio: bytes, text: str) -> list:
+        from app.audio.take_check import Check
+
+        return [Check("added", False, -1.0, "added")] if audio[4:5] in self.right else []
+
+    def other_word(self, audio: bytes, text: str) -> list:
+        from app.audio.take_check import Check
+
+        self.asked.append(text)
+        wrong = audio[4:5] not in self.right and audio[-1:] in {b"0", b"3"}
+        return [Check("word", not wrong, -12.0, "'kiri' said as 'kini'")]
+
+
+@respx.mock
+async def test_every_piece_of_a_ladder_is_heard_for_another_word_and_the_take_without_one_is_kept(tmp_path, caplog):
+    """Take c flags all four pieces for a small fault; the others flag two for another word. c is kept."""
+    respx.post(URL).mock(side_effect=[_reply(b"a"), _reply(b"b"), _reply(b"c"), _reply(b"d")])
+    checker = _WordChecker(right={b"c"})
+
+    got = await _ladder(_svc(cut=_cutter([]), take_checker=lambda locale: checker), tmp_path)
+
+    assert checker.asked[:4] == ["mat", "la", "lamat", "Salamat."]
+    assert got[0] == b"MP3:c#0"
+    assert "TAKE_CHECK_GAVE_UP" not in caplog.text
+
+
+@respx.mock
+async def test_a_ladder_that_gives_up_on_another_word_says_so_for_each_piece(tmp_path, caplog):
+    """In the line the gave-up bead counts: LADDER_GAVE_UP alone reaches no one."""
+    respx.post(URL).mock(return_value=_reply(b"a"))
+
+    await _ladder(_svc(cut=_cutter([]), take_checker=lambda locale: _WordChecker(right=set())), tmp_path)
+
+    gave_up = [r.getMessage() for r in caplog.records if r.getMessage().startswith("TAKE_CHECK_GAVE_UP")]
+    assert [line.split(":", 1)[0] for line in gave_up] == [
+        "TAKE_CHECK_GAVE_UP 'mat' (build-up piece)",
+        "TAKE_CHECK_GAVE_UP 'Salamat.' (build-up piece)",
+    ]
+    assert all(
+        "kept the take that failed least: word ('kiri' said as 'kini', -12.0) — cached as it is" in line
+        for line in gave_up
+    )
 
 
 @respx.mock

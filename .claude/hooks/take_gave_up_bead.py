@@ -18,6 +18,9 @@ from pathlib import Path
 
 LABEL = "take-gave-up"
 COUNTED_TOKENS = ("TAKE_CHECK_GAVE_UP", "WORD_TAKE_GAVE_UP", "TAKE_UNRESOLVED")
+# A failure that changes the meaning, never acceptable (owner, 2026-12-17): its rows lead.
+# The names are app.audio.take_check.BLOCKING_CHECKS (a hook cannot import the app).
+BLOCKING_CHECKS = ("word",)
 
 _WORD_RE = re.compile(r"\s*(?P<literal>'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\")")
 _TS_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)")
@@ -29,8 +32,9 @@ DESCRIPTION_INTRO = (
     "later lines open a new one. Evict a clip with scripts/reroll_tts_clip.py."
 )
 TABLE_HEADER = "| word | times | last | failed checks |\n| --- | --- | --- | --- |"
-TITLE_TEMPLATE = "Take checks gave up on {n} word(s) (rolling; close when handled)"
-OUTPUT_TEMPLATE = "Take checks gave up on {n} word(s): bd show {bead_id}  (close it when handled)"
+TITLE_TEMPLATE = "Take checks gave up on {n} word(s){blocking} (rolling; close when handled)"
+OUTPUT_TEMPLATE = "Take checks gave up on {n} word(s){blocking}: bd show {bead_id}  (close it when handled)"
+BLOCKING_TEMPLATE = ", {n} BLOCKING (said as another word)"
 
 
 class BDFailure(Exception):
@@ -111,13 +115,18 @@ def group_warnings(lines, cutoff=None):
     return groups
 
 
+def is_blocking(entry):
+    return not entry["checks"].isdisjoint(BLOCKING_CHECKS)
+
+
 def render_description(groups):
-    """Render the one intro line and a sorted markdown table of grouped words."""
+    """Render the one intro line and a markdown table of grouped words, blocking ones first, then by word."""
     rows = []
-    for word in sorted(groups):
+    for word in sorted(groups, key=lambda w: (not is_blocking(groups[w]), w)):
         entry = groups[word]
+        mark = "**BLOCKING** " if is_blocking(entry) else ""
         rows.append(
-            f"| {word} | {entry['count']} | {entry['last'][:10]} | {', '.join(sorted(entry['checks']))} |"
+            f"| {word} | {entry['count']} | {entry['last'][:10]} | {mark}{', '.join(sorted(entry['checks']))} |"
         )
     return DESCRIPTION_INTRO + "\n\n" + TABLE_HEADER + "\n" + "\n".join(rows)
 
@@ -194,7 +203,9 @@ def _run():
     if not groups:
         return 0
 
-    title = TITLE_TEMPLATE.format(n=len(groups))
+    blocked = sum(is_blocking(entry) for entry in groups.values())
+    blocking = BLOCKING_TEMPLATE.format(n=blocked) if blocked else ""
+    title = TITLE_TEMPLATE.format(n=len(groups), blocking=blocking)
     description = render_description(groups)
     open_bead = _open_bead(beads)
     if open_bead is None:
@@ -203,7 +214,7 @@ def _run():
         bead_id = str(open_bead["id"])
         if open_bead.get("description") != description:
             update_bead(bead_id, title, description)
-    print(OUTPUT_TEMPLATE.format(n=len(groups), bead_id=bead_id))
+    print(OUTPUT_TEMPLATE.format(n=len(groups), blocking=blocking, bead_id=bead_id))
     return 0
 
 

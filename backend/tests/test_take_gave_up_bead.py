@@ -271,3 +271,30 @@ def test_emitter_log_format_is_still_the_one_parsed(env):
     ):
         assert fragment in source
     assert {"TAKE_CHECK_GAVE_UP", "WORD_TAKE_GAVE_UP", "TAKE_UNRESOLVED"} <= set(env.module.COUNTED_TOKENS)
+
+
+# B13 (tunatale-tegj.17): a word said as another word changes the meaning, which is never acceptable (owner).
+_WORD = "word ('kiri' said as 'kini', -12.3)"
+
+
+def test_a_word_said_as_another_leads_and_is_marked_blocking(env, capsys):
+    env.log.write_text(_check_line() + _check_line(word="'kiri siya'", checks=_WORD))
+    assert env.module.main() == 0
+    assert capsys.readouterr().out == (
+        "Take checks gave up on 2 word(s), 1 BLOCKING (said as another word): bd show tunatale-fake1"
+        "  (close it when handled)\n"
+    )
+    create = _created(env)
+    assert create[1] == (
+        "Take checks gave up on 2 word(s), 1 BLOCKING (said as another word) (rolling; close when handled)"
+    )
+    # "dali" sorts before "kiri siya"; the blocking row still comes first.
+    assert _option(create, "-d") == _description(
+        ["| kiri siya | 1 | 2026-11-09 | **BLOCKING** word |", "| dali | 1 | 2026-11-09 | consonant, stress |"]
+    )
+
+
+def test_the_blocking_names_are_the_checkers_own(env):
+    from app.audio.take_check import BLOCKING_CHECKS
+
+    assert set(env.module.BLOCKING_CHECKS) == set(BLOCKING_CHECKS) == {"word"}

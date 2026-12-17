@@ -116,6 +116,12 @@ class TakeCheckConfig:
     # (``True``), or ran them into one (``False``); ``None`` when the line opens
     # with no such word. Same arguments as the two above.
     doubled_vowel_fn: Callable[[Any, Mapping[str, int], int, str], bool | None] | None = None
+    # Asked of every 3.8 take (tunatale-tegj.17): whether it said a listed word as a
+    # DIFFERENT word, which changes the meaning (Cebuano: kiri "this, near me" said
+    # kini "this, near us both"). ``(margin, the word, the word heard)``, the margin
+    # below zero when the other word was said; ``None`` when the text holds no listed
+    # word. Same arguments as the three above.
+    other_word_fn: Callable[[Any, Mapping[str, int], int, str], tuple[float, str, str] | None] | None = None
 
 
 class LexiconOutcome(enum.StrEnum):
