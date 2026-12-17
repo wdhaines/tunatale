@@ -796,6 +796,8 @@ export const en = {
 
   // SentenceLineEditor.svelte (tunatale-h0q3.67)
   "sentenceLine.cards": { one: "{count} card", other: "{count} cards" },
+  // A part of its scene line (tunatale-tegj.28), beside the speaker on the Grade page.
+  "sentenceLine.part": "part {part} of {parts}",
   "sentenceLine.whole": "whole sentence",
   "sentenceLine.wholeOn": "whole sentence ✓",
   "sentenceLine.wholeCard": "The whole-sentence card",

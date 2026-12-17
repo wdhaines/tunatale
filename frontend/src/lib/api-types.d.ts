@@ -4806,6 +4806,16 @@ export interface components {
       english: string;
       /** Line Key */
       line_key: string;
+      /**
+       * Line Part
+       * @default 0
+       */
+      line_part: number;
+      /**
+       * Line Parts
+       * @default 0
+       */
+      line_parts: number;
       /** Linked */
       linked: boolean;
       /** Speaker */

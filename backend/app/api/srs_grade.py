@@ -337,6 +337,8 @@ def _line_dict(line) -> dict:
         "whole": _token_dict(line.whole),
         "dialogue_index": line.dialogue_index,
         "spoken_map": line.spoken_map,
+        "line_part": line.line_part,
+        "line_parts": line.line_parts,
     }
 
 

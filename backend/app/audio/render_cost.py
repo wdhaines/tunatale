@@ -628,11 +628,12 @@ def estimate_render(
     instrument cannot disagree. The lesson title's one clip is not priced; the
     renderer synthesizes it outside the sections.
     """
-    scoped = (
-        lesson
-        if section_types is None
-        else replace(lesson, sections=[s for s in lesson.sections if s.section_type in section_types])
-    )
+    if section_types is None:
+        # A whole render draws the card list's parts too (tegj.28): price them with it.
+        parts = card_part_section(lesson)
+        scoped = lesson if parts is None else replace(lesson, sections=[*lesson.sections, parts])
+    else:
+        scoped = replace(lesson, sections=[s for s in lesson.sections if s.section_type in section_types])
     code = lesson.language_code
     cost = price_lessons(
         [scoped],
@@ -719,7 +720,65 @@ def _planned_requests(lesson: Lesson, section: Section) -> list[tuple[Phrase, Sy
     ]
 
 
-def record_takes(lesson: Lesson, *, cache_dir: Path, section_types: Collection[SectionType] = TAKE_SECTIONS) -> None:
+#: Where a render records the takes of the card list's parts (tegj.28): in no section.
+CARD_PARTS = "card_parts"
+
+
+def card_part_section(lesson: Lesson) -> Section | None:
+    """The card list's parts as one Natural Speed section no one plays (tunatale-tegj.28), or ``None``.
+
+    Each part is its line's own Natural Speed phrase (its voice, rate, everything) saying the
+    part's text instead, so it is planned, priced, drawn and checked as the line is. A part
+    whose line the lesson does not say in Natural Speed is left out: it has no voice to borrow.
+    """
+    story = lesson_story(lesson) or {}
+    items = [i for i in (story.get("cards") or {}).get("items", []) if i.get("kind") == "sentence" and "part" in i]
+    natural = next((s for s in lesson.sections if s.section_type is SectionType.NATURAL_SPEED), None)
+    if not items or natural is None:
+        return None
+    lines = [line["text"] for scene in story.get("scenes", []) for line in scene.get("lines", [])]
+    said = [p for p in natural.phrases if p.language_code == lesson.language_code]
+    phrases = []
+    for item in items:
+        whole = lines[item["line"] - 1] if item["line"] <= len(lines) else None
+        line = next((p for p in said if p.text == whole), None)
+        if line is not None:
+            phrases.append(replace(line, text=item["spoken"], source_word=None, syllable_span=None, upos=""))
+    return Section(SectionType.NATURAL_SPEED, phrases) if phrases else None
+
+
+def card_part_take(lesson: Lesson, text: str, *, cache_dir: Path, voice_id: str | None = None) -> Path | None:
+    """The cached take of the card list's part *text*, or ``None``: the row the render recorded, else
+    the clip :func:`card_part_section` plans for it. Only parts: no section's take stands in for one."""
+    for said, voice, name in (lesson.generation_metadata.get("takes") or {}).get(CARD_PARTS, []):
+        if said == text and voice_id in (None, voice) and (path := cache_dir / name).exists():
+            return path
+    section = card_part_section(lesson)
+    for phrase, request in _planned_requests(lesson, section) if section is not None else []:
+        if phrase.text == text and voice_id in (None, phrase.voice_id):
+            path = _take_path(request, cache_dir, lesson.gemini_model)
+            return path if path.exists() else None
+    return None
+
+
+def _take_rows(lesson: Lesson, section: Section, cache_dir: Path) -> list[list[str]]:
+    return [
+        [
+            phrase.text,
+            phrase.voice_id,
+            _take_path(request, cache_dir, lesson.gemini_model).relative_to(cache_dir).as_posix(),
+        ]
+        for phrase, request in _planned_requests(lesson, section)
+    ]
+
+
+def record_takes(
+    lesson: Lesson,
+    *,
+    cache_dir: Path,
+    section_types: Collection[SectionType] = TAKE_SECTIONS,
+    card_parts: bool = False,
+) -> None:
     """Write into *lesson* where each card-playable take of this render is (tunatale-5i1p.18).
 
     ``generation_metadata["takes"]`` maps a section type to ``[text, voice_id, file]`` rows,
@@ -727,18 +786,16 @@ def record_takes(lesson: Lesson, *, cache_dir: Path, section_types: Collection[S
     the same code. :func:`section_take` reads them first, so a later change that re-keys a
     step (a planner change, a prompt version) does not strand a take that is on disk.
     Only *section_types* are rewritten (a partial re-render's); the others keep theirs.
+    *card_parts*: the card list's parts were drawn too (a whole render's), so their rows
+    (``CARD_PARTS``) are rewritten; else they are kept.
     """
     takes = dict(lesson.generation_metadata.get("takes") or {})
     for section in lesson.sections:
         if section.section_type in TAKE_SECTIONS and section.section_type in section_types:
-            takes[section.section_type.value] = [
-                [
-                    phrase.text,
-                    phrase.voice_id,
-                    _take_path(request, cache_dir, lesson.gemini_model).relative_to(cache_dir).as_posix(),
-                ]
-                for phrase, request in _planned_requests(lesson, section)
-            ]
+            takes[section.section_type.value] = _take_rows(lesson, section, cache_dir)
+    parts = card_part_section(lesson) if card_parts else None
+    if parts is not None:
+        takes[CARD_PARTS] = _take_rows(lesson, parts, cache_dir)
     lesson.generation_metadata["takes"] = takes
 
 

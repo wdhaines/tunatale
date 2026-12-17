@@ -2178,6 +2178,10 @@ class SentenceLine(BaseModel):
     # counts differ (the editor then opens with no word on).
     dialogue_index: int | None
     spoken_map: list[int] | None
+    # A part of its scene line (tunatale-tegj.28): which part, 1-based, of how many; 0 and 0 for a
+    # whole line. Not ``part``: a token's ``part`` is a span inside one word (h0q3.70).
+    line_part: int = 0
+    line_parts: int = 0
 
 
 class SentenceLinesResponse(BaseModel):

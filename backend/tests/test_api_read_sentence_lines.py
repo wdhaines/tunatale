@@ -290,3 +290,20 @@ class TestR1SameEditSameDatabase:
         db = _install(_fresh_db(), _spoken_lesson())
         await _grade({})
         assert _snapshot(db) != read
+
+
+class TestPartedLines:
+    """tegj.28: a line the card list gives in parts is one line per part, each saying which part it is."""
+
+    async def test_each_part_is_its_own_line_and_names_its_part(self, srs_db):
+        from tests.test_lesson_card_parts import _story as parted_story
+
+        _install(srs_db, _spoken_lesson([("Hei!", "no"), ("Hei, Kari, hvordan gar det?", "no")], parted_story()))
+
+        lines = await _lines()
+
+        assert [(ln["line_key"], ln["line_part"], ln["line_parts"]) for ln in lines] == [
+            ("sent:test-01:1", 0, 0),
+            ("sent:test-01:2.1", 1, 2),
+            ("sent:test-01:2.2", 2, 2),
+        ]

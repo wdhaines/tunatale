@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 
@@ -85,6 +86,10 @@ class SentenceLine:
     # Its rows hold another text than the lesson's line now: any edit of it is refused
     # (``sentence_mining.LineChanged``), so nothing is offered on it (review N2).
     stale: bool = False
+    # A part of its line (tunatale-tegj.28): which part, 1-based, and how many the line has; 0 and 0
+    # for a whole line. Not ``part``: a token's ``part`` is a span inside one word (h0q3.70).
+    line_part: int = 0
+    line_parts: int = 0
 
 
 @dataclass(frozen=True)
@@ -97,6 +102,7 @@ class ListLine:
     whole: bool
     role: str = ""  # the line's voice role
     cue_role: str = ""  # its cue's; "" when the line has no cue
+    parts: int = 0  # how many parts the list gives the line (tegj.28); 0 for a line listed whole
 
     def key(self, span: tuple[int, int] | None) -> str:
         return self.card.with_blank(span, "").key if span else self.card.key
@@ -115,36 +121,39 @@ def line_set(lesson: Lesson, content_id: str) -> str:
     return lesson.generation_metadata.get("line_set") or content_id
 
 
-def list_lines(lesson: Lesson, content_id: str) -> dict[int, ListLine]:
-    """Every line of the lesson, by position, in story order: the list's card where the list names
-    the line, else the scene line's own (tunatale-h0q3.68)."""
+def list_lines(lesson: Lesson, content_id: str) -> dict[tuple[int, int], ListLine]:
+    """Every line of the lesson, by (position, part), in story order: the list's card where the list
+    names the line, else the scene line's own (tunatale-h0q3.68). A line the list gives in parts is one
+    entry per part, ``(position, k)``, and none for the whole line (tegj.28); any other is ``(position, 0)``."""
     story = lesson.generation_metadata.get("story") or {}
-    lines: dict[int, tuple[SentenceCard, set, list, str, str]] = {}
+    lines: dict[tuple[int, int], tuple[SentenceCard, set, list, str, str]] = {}
     for card in lesson_cards(story):
         sentence = sentence_card(card.unit)
         if sentence is None:
             continue
         base, blanks, whole, _, _ = lines.setdefault(
-            sentence.line_index, (_base(sentence), set(), [False], card.role, card.cue_role)
+            (sentence.line_index, sentence.line_part), (_base(sentence), set(), [False], card.role, card.cue_role)
         )
         if sentence.blank is None:
             whole[0] = True
         else:
             blanks.add(sentence.blank)
+    parts = Counter(pos for pos, part in lines if part)
     found = {
-        pos: ListLine(base, frozenset(blanks), whole[0], role, cue_role)
-        for pos, (base, blanks, whole, role, cue_role) in lines.items()
+        (pos, part): ListLine(base, frozenset(blanks), whole[0], role, cue_role, parts[pos] if part else 0)
+        for (pos, part), (base, blanks, whole, role, cue_role) in lines.items()
     }
+    named = {pos for pos, _ in found}
     set_id = line_set(lesson, content_id)
     glosses = _lesson_glosses(lesson)
     scene_lines = _scene_lines(story)
     labels = _speaker_labels(scene_lines)
     for pos, (line, before) in enumerate(scene_lines, start=1):
-        if pos not in found:
+        if pos not in named:
             card = _scene_card(set_id, pos, line, before, glosses, labels)
             # Lowercased, as the section builder resolves a voice (review N1).
             role, cue_role = line["speaker"].lower(), before["speaker"].lower() if before else ""
-            found[pos] = ListLine(card, frozenset(), False, role, cue_role)
+            found[(pos, 0)] = ListLine(card, frozenset(), False, role, cue_role)
     return dict(sorted(found.items()))
 
 
@@ -240,8 +249,9 @@ def _scene_card(
 
 
 def line_card(lesson: Lesson, position: int, content_id: str) -> SentenceCard | None:
-    """The whole-line card of the line at *position*: the list's, else the scene line's; None past the story."""
-    found = list_lines(lesson, content_id).get(position)
+    """The whole-line card of the line at *position*: the list's, else the scene line's; None past the
+    story, and for a line the list gives in parts (tegj.28), which has no whole-line card."""
+    found = list_lines(lesson, content_id).get((position, 0))
     return found.card if found is not None else None
 
 
@@ -309,6 +319,8 @@ def read_line(db, listed: ListLine, marks: set[str]) -> SentenceLine:
         whole=token(0, len(card.text), None, None),
         spoken_map=[_token_of(tokens, w) for w in shown] if len(shown) == len(spoken) else None,
         stale=stale,
+        line_part=card.line_part,
+        line_parts=listed.parts,
     )
 
 

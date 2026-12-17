@@ -36,6 +36,8 @@ const line = (over: Partial<SentenceLine> = {}): SentenceLine => ({
   linked: false,
   dialogue_index: 2,
   spoken_map: [0, 1, 2, 3],
+  line_part: 0,
+  line_parts: 0,
   tokens: [
     tok(0, 3, { gloss: "fine" }),
     tok(5, 9, { state: "on", origin: "lesson" }),
@@ -55,6 +57,18 @@ function mount(l: SentenceLine = line()) {
 }
 
 describe("SentenceLineEditor", () => {
+  it("names the part of its line a parted line's row is, beside the speaker (tegj.28)", () => {
+    const { view } = mount(line({ line_key: "sent:test-01:3.2", line_part: 2, line_parts: 2 }));
+    const top = view.container.querySelector(".line-top") as HTMLElement;
+    expect(top.querySelector(".who")?.textContent).toBe("Kari");
+    expect(top.querySelector(".part")?.textContent).toBe("part 2 of 2");
+  });
+
+  it("names no part on a whole line", () => {
+    const { view } = mount(line({ line_part: 0, line_parts: 0 }));
+    expect(view.container.querySelector(".line-top .part")).toBeNull();
+  });
+
   it("shows the server's words as buttons, the punctuation between them as text", () => {
     const { view } = mount();
     const say = view.container.querySelector(".say") as HTMLElement;

@@ -103,6 +103,7 @@ def lesson_cards(story: dict) -> list[LessonCard]:
             picture=item.get("picture", ""),
             scene=item.get("scene", ""),
             pitch=canonical(item["pitch"]) if item.get("pitch") is not None else "",
+            line_part=item.get("part", 0),
         )
         role = item["role"]
         cue_role = cue["role"] if cue is not None else ""
@@ -174,16 +175,20 @@ def fill_cue_context(story: dict, deck_cues: dict[tuple[str, ...], set[str]]) ->
     for scene in scenes:
         scene_start += [len(scene_start)] * len(scene.get("lines", []))
     # A line past the story's scenes (a stored list kept without them) has no lines to reach for.
+    # A part after a line's first is cued by the part before it, never a scene line (tegj.28): only
+    # part 1 of a parted line is keyed by its line here.
     items = [
         i
         for i in cards.get("items", [])
-        if i.get("kind") == "sentence" and i.get("cue") and i["line"] <= len(scene_texts)
+        if i.get("kind") == "sentence" and i.get("cue") and i["line"] <= len(scene_texts) and i.get("part", 1) == 1
     ]
     pos = {
         i["line"]: _cue_position(i["cue"]["spoken"], i["line"], scene_texts, scene_start[i["line"] - 1]) for i in items
     }
     items = [i for i in items if pos[i["line"]] is not None]
-    listed = {i["line"]: i for i in cards.get("items", []) if i.get("kind") == "sentence"}
+    listed = {i["line"]: i for i in cards.get("items", []) if i.get("kind") == "sentence" and "part" not in i}
+    for line, parted in _parted(cards).items():
+        listed[line] = _whole_of(parted, lines[line - 1])
     own = f"{SENTENCE_KEY_PREFIX}{cards.get('set')}:"
     deck = {chain: {k for k in keys if not k.startswith(own)} for chain, keys in deck_cues.items()}
     authored = {i["line"] for i in items if "before" in i["cue"]}
@@ -218,6 +223,29 @@ def fill_cue_context(story: dict, deck_cues: dict[tuple[str, ...], set[str]]) ->
         elif not item.get("picture"):
             left.append(item["line"])
     return left
+
+
+def _parted(cards: dict) -> dict[int, list[dict]]:
+    """A card list's parted lines, each with its parts in order (tegj.28)."""
+    out: dict[int, list[dict]] = {}
+    for item in cards.get("items", []):
+        if item.get("kind") == "sentence" and "part" in item:
+            out.setdefault(item["line"], []).append(item)
+    return out
+
+
+def _whole_of(parts: list[dict], line: dict) -> dict:
+    """A parted line as one line of the list: its parts' text joined, the scene line's own English.
+
+    No opener picture: a parted line is never an opener (its part 1 has the cue)."""
+    first = parts[0]
+    return {
+        "speaker": first["speaker"],
+        "role": first["role"],
+        "text": " ".join(p["text"] for p in parts),
+        "spoken": line["text"],
+        "english": line["translation"],
+    }
 
 
 def item_cue_key(item: dict) -> tuple[str, ...]:
@@ -288,6 +316,7 @@ def validate_cards(
         raise ValueError("cards.items must be a non-empty list")
     seen_forms: set[str] = set()
     seen_lines: set[int] = set()
+    parts: dict[int, list[tuple[str, dict]]] = {}  # a parted line's parts so far, with their paths (tegj.28)
     seen_drills: set[int] = set()
     seen_exercises: set[int] = set()
     for i, item in enumerate(items):
@@ -304,7 +333,13 @@ def validate_cards(
         elif kind == "exercise":
             _validate_drill(item, path, language, exercise_count, seen_exercises, field="exercise")
         else:
-            _validate_sentence(item, path, line_texts, scene_texts, scene_start, language, seen_lines)
+            _validate_sentence(item, path, line_texts, scene_texts, scene_start, language, seen_lines, parts)
+    for line, listed in parts.items():
+        if " ".join(p["spoken"] for _, p in listed) != scene_texts[line - 1]:
+            raise ValueError(
+                f"{listed[0][0]} parts of line {line} end at part {len(listed)} before the line does: "
+                f"{scene_texts[line - 1]!r}"
+            )
 
 
 def _non_empty_str(value: object) -> bool:
@@ -364,6 +399,32 @@ def _validate_drill(
     _validate_role(item["role"], f"{path}.role", language)
 
 
+def _validate_part(item: dict, path: str, line: int, part: int, line_text: str, listed: list[tuple[str, dict]]) -> None:
+    """Part *part* of scene line *line* (tunatale-tegj.28): the next part, and with the parts before it
+    whole words from the line's start (one space at each join, punctuation kept on its word)."""
+    if part <= len(listed):
+        raise ValueError(f"{path}.part {part} of line {line} is already listed")
+    if part != len(listed) + 1:
+        raise ValueError(f"{path}.part {part} of line {line} is listed before part {len(listed) + 1}")
+    listed.append((path, item))
+    said = " ".join(p["spoken"] for _, p in listed)
+    if said != line_text and not line_text.startswith(said + " "):
+        raise ValueError(
+            f"{path}.spoken {item['spoken']!r} is not whole words of line {line} {line_text!r} "
+            f"after the parts before it"
+        )
+
+
+def _validate_part_cue(cue: dict, path: str, line: int, before: dict) -> None:
+    """Part k's cue is part k-1 of its line, as the card list gives it (the xhigh list check, 12-16)."""
+    fields = ("speaker", "role", "text", "spoken", "english")
+    if not isinstance(cue, dict) or any(cue.get(f) != before[f] for f in fields):
+        raise ValueError(f"{path}.cue must be part {before['part']} of line {line}, the part before it")
+    _validate_glosses(cue.get("glosses"), f"{path}.cue.glosses")
+    if "before" in cue:
+        raise ValueError(f"{path}.cue.before: a part's cue is the part before it, and needs no earlier lines")
+
+
 def _validate_sentence(
     item: dict,
     path: str,
@@ -372,29 +433,39 @@ def _validate_sentence(
     scene_start: list[int],
     language: Language | None,
     seen_lines: set[int],
+    parts: dict[int, list[tuple[str, dict]]],
 ) -> None:
     if "cue" not in item:
         raise ValueError(f"{path} is missing required field 'cue'")
     line = item.get("line")
     if not _positive_int(line):
         raise ValueError(f"{path}.line must be a positive integer")
-    if line in seen_lines:
+    part = item.get("part")
+    if "part" in item and not _positive_int(part):
+        raise ValueError(f"{path}.part must be a positive integer")
+    if line in seen_lines or (part is None and line in parts):
         raise ValueError(f"{path}.line {line} is already listed")
-    seen_lines.add(line)
+    if part is None:
+        seen_lines.add(line)
     _validate_strings(item, _SENTENCE_FIELDS, path)
     _validate_role(item["role"], f"{path}.role", language)
-    _validate_spoken(item["spoken"], f"{path}.spoken", line_texts)
     if line > len(scene_texts):
         raise ValueError(f"{path}.line {line} is past the story's last line ({len(scene_texts)})")
-    if scene_texts[line - 1] != item["spoken"]:
-        raise ValueError(
-            f"{path}.line {line} is scene line {scene_texts[line - 1]!r}, not its spoken {item['spoken']!r}"
-        )
+    if part is None:
+        _validate_spoken(item["spoken"], f"{path}.spoken", line_texts)
+        if scene_texts[line - 1] != item["spoken"]:
+            raise ValueError(
+                f"{path}.line {line} is scene line {scene_texts[line - 1]!r}, not its spoken {item['spoken']!r}"
+            )
+    else:
+        _validate_part(item, path, line, part, scene_texts[line - 1], parts.setdefault(line, []))
     _validate_glosses(item.get("glosses"), f"{path}.glosses")
     cue = item["cue"]
     if cue is not None and not isinstance(cue, dict):
         raise ValueError(f"{path}.cue must be null or an object")
-    if cue is not None:
+    if part is not None and part > 1:
+        _validate_part_cue(cue, path, line, parts[line][-2][1])
+    elif cue is not None:
         _validate_strings(cue, _SENTENCE_FIELDS, f"{path}.cue")
         _validate_role(cue["role"], f"{path}.cue.role", language)
         _validate_spoken(cue["spoken"], f"{path}.cue.spoken", line_texts)

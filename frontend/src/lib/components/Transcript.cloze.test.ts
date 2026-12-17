@@ -63,6 +63,8 @@ const line = (over: Partial<SentenceLine> = {}): SentenceLine => ({
   whole: tok(0, 17),
   dialogue_index: 0,
   spoken_map: [0, 1, 2, 3],
+  line_part: 0,
+  line_parts: 0,
   ...over,
 });
 

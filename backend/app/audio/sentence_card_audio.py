@@ -10,6 +10,9 @@ A drill card (tunatale-5i1p.4) gets one row per clip any of its steps plays
 (``DrillCard.media_kinds``: ``drill_model``, ``drill_cue_<k>``,
 ``drill_answer_<k>``), each the lesson's take from its Drill section.
 
+A part of a line (tunatale-tegj.28) plays the take the lesson render drew for it
+(:func:`app.audio.render_cost.card_part_take`), and so does a later part's cue.
+
 Nothing here synthesizes. A take the cache does not hold (a lesson not rendered
 yet, or rendered on another machine) is logged and left out; attaching again
 after a render fills it in, and the ``audio`` flag carries it to a minted note.
@@ -22,7 +25,7 @@ import logging
 import shutil
 from pathlib import Path
 
-from app.audio.render_cost import natural_take, section_take
+from app.audio.render_cost import card_part_take, natural_take, section_take
 from app.models.lesson import Lesson, SectionType
 from app.srs.drill_card import DrillCard
 from app.srs.sentence_card import SentenceCard, cue_before_kind
@@ -53,15 +56,17 @@ def attach_sentence_card_audio(
     the row is flagged ``audio`` so a note already minted gets its sound.
     """
     added = False
-    wanted = [(_ANSWER, card.spoken, answer_voice)]
+    # A part of a line (tegj.28) answers with its own take, and part k's cue is part k-1's.
+    wanted = [(_ANSWER, card.spoken, answer_voice, card.line_part > 0)]
     if card.cue is not None:
-        wanted.append((_CUE, card.cue.spoken, cue_voice))
+        wanted.append((_CUE, card.cue.spoken, cue_voice, card.line_part > 1))
         for k, line in enumerate(card.cue.before, 1):
-            wanted.append((cue_before_kind(k), line.spoken, (voice_map or {}).get(line.role)))
-    for kind, spoken, voice in wanted:
+            wanted.append((cue_before_kind(k), line.spoken, (voice_map or {}).get(line.role), False))
+    for kind, spoken, voice, part in wanted:
         if db.has_media_row(collocation_id, kind):
             continue
-        take = natural_take(lesson, spoken, cache_dir=cache_dir, voice_id=voice)
+        find = card_part_take if part else natural_take
+        take = find(lesson, spoken, cache_dir=cache_dir, voice_id=voice)
         if take is None:
             _log.warning(
                 "SENTENCE_CARD_NO_TAKE key=%s kind=%s text=%r — the lesson's take is not in the TTS cache",
