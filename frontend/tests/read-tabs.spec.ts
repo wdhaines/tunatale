@@ -54,7 +54,28 @@ const CUES = [
 	cue("answer", "Ibilin ko kanang akong amigo dinhi.", 4),
 ];
 
-async function stubPractice(page: import("@playwright/test").Page, hold?: Promise<void>) {
+// tunatale-h0q3.16: two drills as an opted-in lesson serves them. Drill 1 says
+// its Cebuano and then its English, with a hint and a model; drill 2 is past
+// that, and its instruction (no model after it) is narration, like the title.
+at = 0;
+const SWITCHED = [
+	cue("narrator", "Drill", null, "en"),
+	{ ...cue("narrator", "Gamita ang bag-ong pulong.", 0), english: "Say it with the new word." }, // 0:02
+	cue("instruction_english", "Say it with the new word.", 0, "en"),
+	cue("instruction_note", "A short word like ko goes right after dili.", 0, "en"),
+	cue("model", "Dili ko moadto.", 0),
+	cue("prompt", "siya", 1),
+	cue("answer", "Dili siya moadto.", 1),
+	{ ...cue("narrator", "Tubaga ang pangutana.", null), english: "Answer the question." }, // 0:14
+	cue("prompt", "Kinsa ang dinhi?", 2),
+	cue("answer", "Si Inting.", 2),
+];
+
+async function stubPractice(
+	page: import("@playwright/test").Page,
+	hold?: Promise<void>,
+	CUES_SERVED: typeof CUES = CUES,
+) {
 	await page.route("**/api/story/*", async (route) => {
 		if (route.request().method() !== "GET") return route.continue();
 		const real = await (await route.fetch()).json();
@@ -79,9 +100,9 @@ async function stubPractice(page: import("@playwright/test").Page, hold?: Promis
 				audio_id: "stub-audio",
 				lesson_id: "any",
 				sections: [
-					{ audio_id: "stub-drill", section_index: 0, section_type: "affix_drill", title: "Drill", cues: CUES },
+					{ audio_id: "stub-drill", section_index: 0, section_type: "affix_drill", title: "Drill", cues: CUES_SERVED },
 				],
-				cues: CUES,
+				cues: CUES_SERVED,
 			}),
 		}),
 	);
@@ -186,4 +207,52 @@ test("a drill's Model ▶ plays the model, and a tab tapped before the recording
 	await page.getByRole("button", { name: "Play the model sentence" }).tap();
 	// Within a second: played from the instruction, the clock reaches 0:04 too, two seconds on.
 	await expect(clock).toHaveText(/^0:0[45]$/, { timeout: 1000 });
+});
+
+test("a drill whose instruction is said in Cebuano: as many tabs, the hint under it, English on a long-press", async ({
+	page,
+	request,
+}) => {
+	test.skip(!(await backendAvailable(request)), "Backend not available");
+	seeded ??= await seedWithCannedStory(request, "read-tabs-e2e");
+	const { curriculumId, lessonId } = seeded;
+	await stubPractice(page, undefined, SWITCHED);
+	await page.goto(`/c/${curriculumId}/l/${lessonId}`);
+
+	// The Outline: what the narrator says, and the hint in English.
+	const second = page.getByRole("button", { name: /^Drill 2/ });
+	await expect(second).toContainText("Tubaga ang pangutana.", { timeout: 15000 });
+	await expect(page.getByRole("button", { name: /^Drill 1/ })).toContainText("A short word like ko goes right after dili.");
+	await expect(page.getByRole("tab", { name: /^Drill/ })).toHaveCount(2);
+
+	// A press held on it shows the English, and opens nothing.
+	const bubble = page.locator("[data-label-reveal]");
+	const holdOn = async (text: string) => {
+		const box = (await page.getByText(text, { exact: true }).boundingBox())!;
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		await page.mouse.down();
+	};
+	await holdOn("Tubaga ang pangutana.");
+	await expect(bubble).toHaveText("Answer the question.");
+	await page.mouse.up();
+	await expect(bubble).toHaveCount(0);
+	await expect(page.getByRole("tab", { name: "Outline" })).toHaveAttribute("aria-selected", "true");
+
+	// The drill's own tab, landing on its instruction though that cue is narration.
+	const clock = page.locator(".time-labels span").first();
+	await expect(page.locator(".time-labels span").nth(1)).toHaveText(`0:${SECONDS}`, { timeout: 15000 });
+	await second.tap();
+	await expect(clock).toHaveText("0:14");
+	await page.getByRole("tab", { name: "Drill 1" }).tap();
+	await expect(clock).toHaveText("0:02");
+	await expect(page.locator(".hint")).toHaveText("A short word like ko goes right after dili.");
+	await holdOn("Gamita ang bag-ong pulong.");
+	await expect(bubble).toHaveText("Say it with the new word.");
+	await page.mouse.up();
+
+	// Listen: the line under the player names the drill playing.
+	await page.getByRole("tab", { name: "Drill 2" }).tap();
+	await page.getByRole("button", { name: "Listen", exact: true }).tap();
+	await expect(page.locator(".section-line")).toHaveText("Drill 2 of 2 · Tubaga ang pangutana.");
+	expect(await overflowX(page)).toBe(0);
 });

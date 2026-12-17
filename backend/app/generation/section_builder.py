@@ -17,6 +17,7 @@ from app.languages import get_breakdown_spans, get_prefix_fn
 from app.models.breakdown import BreakdownChunk
 from app.models.lesson import (
     DRILL_PROMPT_ROLE,
+    INSTRUCTION_NOTE_ROLE,
     TAKE_ROLE_ANSWER,
     TAKE_ROLE_CONTEXT,
     TAKE_ROLE_NAME,
@@ -39,7 +40,9 @@ logger = logging.getLogger(__name__)
 KeyPhrase = dict  # {"phrase": str, "translation": str}
 DialogueLine = dict  # {"speaker": str, "text": str, "translation": str}
 Scene = dict  # {"label": str, "lines": list[DialogueLine]}
-Drill = dict  # {"kind", "instruction", "speaker", "answer_speaker", "model": str; "steps": list[dict]}
+Drill = (
+    dict  # {"kind", "instruction", "instruction_note", "speaker", "answer_speaker", "model": str; "steps": list[dict]}
+)
 
 # Narrator-spoken section titles matching the demo format.
 # The "Slow" pass is enunciated speech — each word of the line said apart, no
@@ -585,6 +588,14 @@ def build_affix_drill_section(drill: AffixDrill, *, narrator_voice: str, l2_voic
     return Section(section_type=SectionType.AFFIX_DRILL, phrases=phrases)
 
 
+def drill_cue_speaker(drill: Drill, scenes: list[Scene]) -> str:
+    """Who says *drill*'s cues (and its model): the drill's own ``speaker``, else the dialogue's first character.
+
+    Lower-cased, as validation and the dialogue's own lines read a role.
+    """
+    return (drill.get("speaker") or _default_drill_speaker(scenes)).lower()
+
+
 def _default_drill_speaker(scenes: list[Scene]) -> str:
     """The first character in the dialogue, in scene order — narration is not one.
 
@@ -635,7 +646,8 @@ def build_story_drill_section(
     kind of drill to play these.
 
     The narrator opens with :data:`STORY_DRILL_TITLE`, then says one short
-    English line before each drill (:data:`STORY_DRILL_INSTRUCTIONS`). A
+    English line before each drill (:data:`STORY_DRILL_INSTRUCTIONS`), and after
+    it the drill's grammar hint (``instruction_note``) when it has one. A
     substitution drill models its sentence before asking for the changes; every
     drill then gives each step's cue and its answer back to back, which is the
     shape the pause calculator and the cues already understand.
@@ -646,7 +658,6 @@ def build_story_drill_section(
     call. Every role is resolved through :func:`_resolve_voice`, so a role no
     voice map names is refused here rather than at render time.
     """
-    default_speaker = _default_drill_speaker(scenes)
     phrases: list[Phrase] = [
         Phrase(text=STORY_DRILL_TITLE, voice_id=narrator_voice, language_code="en", role="narrator")
     ]
@@ -654,8 +665,16 @@ def build_story_drill_section(
         kind = drill["kind"]
         instruction = drill.get("instruction") or STORY_DRILL_INSTRUCTIONS[kind]
         phrases.append(Phrase(text=instruction, voice_id=narrator_voice, language_code="en", role="narrator"))
-        # Lower-cased, as validation and the dialogue's own lines read a role.
-        cue_speaker = (drill.get("speaker") or default_speaker).lower()
+        if drill.get("instruction_note"):
+            phrases.append(
+                Phrase(
+                    text=drill["instruction_note"],
+                    voice_id=narrator_voice,
+                    language_code="en",
+                    role=INSTRUCTION_NOTE_ROLE,
+                )
+            )
+        cue_speaker = drill_cue_speaker(drill, scenes)
         cue_voice = _resolve_voice(cue_speaker, l2_voice_map)
         answer_voice = _resolve_voice(_answer_speaker(drill, cue_speaker, scenes), l2_voice_map)
         if kind == "substitution":

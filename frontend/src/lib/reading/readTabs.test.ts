@@ -196,6 +196,8 @@ describe("seekForTab", () => {
       kind: "drill",
       target_index: 0,
     });
+    // By the cue too: narration cues all share one ref (tunatale-h0q3.16, S3).
+    expect(ctrl.seekToCue).toHaveBeenCalledWith(audio.sections[0].cues![1]);
   });
 
   it("selects the part's recording for Key phrases and Dialogue (R2)", () => {

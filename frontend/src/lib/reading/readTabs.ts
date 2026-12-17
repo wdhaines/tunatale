@@ -111,8 +111,12 @@ export function seekForTab(
       if (active !== "affix_drill") ctrl.selectTrack("affix_drill");
       break;
     case "story_drill":
-      if (active !== "affix_drill") ctrl.selectTrack("affix_drill", tab.drill!.opener.ref);
-      else if (!opening) ctrl.seekToCue(tab.drill!.opener);
+      // By the cue, not its ref: a question drill's instruction is narration, and
+      // every narration cue shares one ref, so the ref lands on drill 1 (h0q3.16).
+      if (active !== "affix_drill") {
+        ctrl.selectTrack("affix_drill", tab.drill!.opener.ref);
+        ctrl.seekToCue(tab.drill!.opener);
+      } else if (!opening) ctrl.seekToCue(tab.drill!.opener);
       break;
   }
 }

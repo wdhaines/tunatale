@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Cue } from "#lib/api.js";
+import { englishFor } from "#lib/i18n/labelReveal.js";
 import {
   captionKind,
   captionText,
@@ -55,6 +56,57 @@ function storyDrill(section = 0): Cue[] {
     cue(section, 7, "answer", "ceb", "Si Inting."),
   ];
 }
+
+// tunatale-h0q3.16: the instruction in Cebuano, its English (once) and the
+// grammar hint, as the backend lays them out and the audio route serves them.
+const SAID = "Tubaga ang pangutana.";
+const ENGLISH = "Answer the question.";
+function switchedDrill(): Cue[] {
+  return [
+    cue(0, 0, "narrator", "en", "Drill"),
+    { ...cue(0, 1, "narrator", "ceb", "Gamita ang bag-ong pulong."), english: "Say it with it." },
+    cue(0, 2, "instruction_english", "en", "Say it with it."),
+    cue(0, 3, "instruction_note", "en", "A short word moves up."),
+    cue(0, 4, "model", "ceb", "Nia siya dinhi."),
+    cue(0, 5, "prompt", "ceb", "ako"),
+    cue(0, 6, "answer", "ceb", "Nia ko dinhi."),
+    { ...cue(0, 7, "narrator", "ceb", SAID), english: ENGLISH },
+    cue(0, 8, "prompt", "ceb", "Kinsa ang dinhi?"),
+    cue(0, 9, "answer", "ceb", "Si Inting."),
+  ];
+}
+
+describe("instructions in the lesson's language (tunatale-h0q3.16)", () => {
+  it("makes the same drills: one per instruction, with its model, hint and steps", () => {
+    const cues = switchedDrill();
+    const drills = storyDrills(cues)!;
+    expect(drills.map((d) => d.opener)).toEqual([cues[1], cues[7]]);
+    expect(drills.map((d) => d.model)).toEqual([cues[4], null]);
+    expect(drills.map((d) => d.note)).toEqual(["A short word moves up.", ""]);
+    expect(drills.map((d) => d.steps.length)).toEqual([1, 1]);
+  });
+
+  it("names the drill by the instruction said, from its first line to its last", () => {
+    const cues = switchedDrill();
+    for (const at of [7, 8, 9])
+      expect(sectionLine(cues, cues[at], "Drill")).toBe(`Drill 2 of 2 · ${SAID}`);
+    expect(sectionLine(cues, cues[2], "Drill")).toBe("Drill 1 of 2 · Nia siya dinhi.");
+  });
+
+  it("keeps the English of a shown instruction for a long-press", () => {
+    expect(englishFor("Ikaw si Perla.")).toBeUndefined();
+    const perla = { ...cue(0, 1, "narrator", "ceb", "Ikaw si Perla.", "take_role") };
+    expect(captionText(perla)).toBe("Ikaw si Perla.");
+    expect(englishFor("Ikaw si Perla.")).toBeUndefined(); // rendered before the route knew it
+    captionText({ ...perla, english: "Take Perla's part. Say her lines." });
+    expect(englishFor("Ikaw si Perla.")).toBe("Take Perla's part. Say her lines.");
+  });
+
+  it("captions an instruction's English and a hint as directions on a take-a-role track", () => {
+    for (const role of ["narrator", "instruction_english", "instruction_note"])
+      expect(captionKind(cue(0, 1, role, "en", "x", "take_role"))).toBe("direction");
+  });
+});
 
 describe("sectionLine", () => {
   it("is empty with no current cue", () => {
@@ -159,7 +211,7 @@ describe("storyDrills", () => {
     const drills = storyDrills(cues);
     expect(drills).not.toBeNull();
     expect(drills!.map((d) => d.opener)).toEqual([cues[1], cues[5]]);
-    expect(drills!.map((d) => d.instruction)).toEqual([
+    expect(drills!.map((d) => d.opener.text)).toEqual([
       "Change the sentence.",
       "Answer the question.",
     ]);

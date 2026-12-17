@@ -1,0 +1,41 @@
+{
+ "locale": "ceb",
+ "lines": {
+  "new_word": {
+   "english": "Say it with the new word.",
+   "text": "Gamita ang bag-ong pulong.",
+   "gloss": "Use the new word.",
+   "sources": [
+    "Wolff, Beginning Cebuano: 'Gamita ang ...' directs the exercises of Lesson 6 ex. II A, Lesson 7 ex. III and V, Lesson 11 ex. I",
+    "Bunye & Yap 1971 p. 674, substitution with an informant: 'Mugamit ko ug laing pulong niining laraya' ('I'll use another word in this sentence')",
+    "Wolff's dictionary: gamit v 1 [A; a] 'use', imperative gamita; bag-u 1 'new', linked bag-ung; pulung 1 'word'"
+   ]
+  },
+  "answer": {
+   "english": "Answer the question.",
+   "text": "Tubaga ang pangutana.",
+   "gloss": "Answer the question.",
+   "sources": [
+    "Bunye & Yap 1971 p. 655, classroom expressions, item 11, word for word",
+    "Wolff, Beginning Cebuano: Lesson 7 ex. IV is headed with the same verb and noun",
+    "Wolff's dictionary: tubag v 1 'answer'"
+   ]
+  },
+  "true_false": {
+   "english": "Listen to each sentence. Is it true or false?",
+   "also": ["True or false?"],
+   "text": "Paminaw. Husto ba o dili husto?",
+   "gloss": "Listen. Is it right or not right?",
+   "sources": [
+    "Bunye & Yap 1971 p. 653, item 4: 'Paminaw'; p. 674: 'husto ba o sayop ba'",
+    "Wolff, Beginning Cebuano: the true-false exercises are headed hustu / dili hustu (Lesson 1 ex. IX, Lesson 2 ex. X, Lesson 3 ex. VI)"
+   ]
+  },
+  "take_role": {
+   "english": "Take Perla's part. Say her lines.",
+   "text": "Ikaw si Perla.",
+   "gloss": "You are Perla. (A lesson file writes its own, one per character: 'Ikaw ang drayber.')",
+   "sources": ["Bunye & Yap 1971 Lesson 5: 'Kinsa ako? Ikaw si Juan.' and 'Ikaw ang doktor.'"]
+  }
+ }
+}

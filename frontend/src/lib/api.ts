@@ -492,6 +492,8 @@ export interface Cue {
   text: string;
   // A drill cue's written spelling, where the lesson has one: what is shown. `text` is what is said.
   written?: string;
+  // The English of an instruction the narrator says in the lesson's language (tunatale-h0q3.16).
+  english?: string;
   ref: CueRef | null;
 }
 

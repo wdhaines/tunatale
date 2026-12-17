@@ -70,7 +70,8 @@ class NaturalPauseCalculator:
         - Affix Drill + a prompt (`role`): 2 s to think, plus `next_duration_s`,
           the length of the answer that follows it (nothing, if nothing does).
         - Affix Drill + L2: audio-duration-based (1:1), floor 1 s.
-        - Affix Drill + the narrator's other English: base 500 ms.
+        - Affix Drill + the narrator's other English, and an instruction in
+          any language (tunatale-h0q3.16): base 500 ms.
 
         - Take a Role (tunatale-h0q3.12), by the line's role:
           a prompt (the line or English before the learner's), or on a names
@@ -94,7 +95,8 @@ class NaturalPauseCalculator:
         if section_type == SectionType.AFFIX_DRILL:
             if role == DRILL_PROMPT_ROLE:
                 return _DRILL_THINK_MS + int((next_duration_s or 0.0) * 1000)
-            if is_l2:
+            # The narrator's instruction is never a form to repeat, in any language.
+            if is_l2 and role != "narrator":
                 return max(_DRILL_REPEAT_FLOOR_MS, int(audio_duration_s * 1000))
             return _BASE_PHRASE_PAUSE_MS
 

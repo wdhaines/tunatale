@@ -174,6 +174,10 @@ run play them unchanged — after the dialogue sections:
 - **`instruction`** — the narrator's English line before the drill, instead of
   the kind's own. Required on a transformation drill, which has no line of its
   own because what changes differs from step to step (`"Make it passive."`).
+- **`instruction_note`** — a grammar hint the narrator says in English right after
+  the instruction, on any kind of drill (`"A short word like ko goes right after
+  dili."`). Optional. Keep it out of `instruction`, so the instruction can switch
+  language (below).
 - **`steps`** — non-empty, each with a `cue` (what the learner hears, then
   answers into the pause) and its `answer` (always given, then repeated).
 - **A step's card** (optional, tunatale-h0q3.63) — **`english`**, shown on the back
@@ -196,6 +200,31 @@ run play them unchanged — after the dialogue sections:
   grammar lesson. Its drills speak in female-1 unless they name a `speaker`.
 - Export writes `drills` back verbatim (they are part of the persisted source),
   and their target-language text is normalised like every other L2 field.
+
+### `instructions_l2`: the narrator's instructions in Cebuano (optional, tunatale-h0q3.16)
+
+`"instructions_l2": true` lets a lesson say its instructions in the learner's
+language. Absent, the lesson builds exactly as before. Cebuano only so far: a
+language with no `drill_instructions.json` refuses it.
+
+- **Which lines switch**: "Say it with the new word." (also what a substitution
+  drill says by default here, in place of "Change the sentence."), "Answer the
+  question.", "Listen to each sentence. Is it true or false?", and the
+  take-a-role line. Everything else the narrator says stays English: an
+  `instruction_note`, a one-off `instruction`, titles, speakers' names.
+- **When**: each line counts by itself, over the curriculum's earlier days. The
+  first 3 lessons that say it say it in English; the next says the Cebuano and
+  then the English; every later one says the Cebuano alone
+  (`app/generation/drill_instructions.py::switch_instructions`). Making a day
+  again gives it the stage it had.
+- **`take_role.instructions_l2`** — required beside it when the story has
+  `take_role`: each speaking character's line, `{ "Perla": "Ikaw si Perla.",
+  "Driver": "Ikaw ang drayber." }`.
+- **Refused**: an `instruction` that says one of these lines and goes on (put the
+  rest in `instruction_note`), and a drill cued by the voice that says the
+  instructions (the key-phrase voice, Kore for Cebuano), which a drill with no
+  `speaker` in a story with no dialogue would be.
+- **On the screens** the instruction shows as said; a long-press shows its English.
 
 ## File format & location
 

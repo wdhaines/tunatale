@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createPlaybackController } from "../playbackController.svelte";
 import type { Cue, LessonAudio } from "#lib/api.js";
+import { lessonDrills, readTabs, seekForTab } from "#lib/reading/readTabs.js";
+import type { ReadableLesson } from "#lib/api.js";
 
 // tunatale-fyhu items 1 and 4, on the controller the Read tabs drive. Every
 // assertion reads audioEl.currentTime / play(): the element is what plays, and
@@ -211,5 +213,46 @@ describe("a seek made before the recording has loaded survives the load", () => 
     el.currentTime = 3;
     loaded();
     expect(el.currentTime).toBe(3);
+  });
+});
+
+// tunatale-h0q3.16 S3: live days 13 and 14 open with a question drill, whose
+// instruction is narration, and every narration cue shares one ref.
+describe("a drill tab tapped from the dialogue", () => {
+  const questions = [
+    { ...cue(0, "narrator", null), language_code: "en" },
+    { ...cue(1, "narrator", null), language_code: "en" },
+    cue(2, "prompt", 0),
+    cue(3, "answer", 0),
+    { ...cue(4, "narrator", null), language_code: "en" },
+    cue(5, "prompt", 1),
+    cue(6, "answer", 1),
+  ];
+  const withQuestions: LessonAudio = {
+    ...audio,
+    sections: [audio.sections[0], { ...audio.sections[1], cues: questions }],
+  };
+  const lesson = { key_phrases: [], sections: [], drill: null } as unknown as ReadableLesson;
+
+  it.each([false, true])("lands on that drill's own first cue; playing stays %s", (playing) => {
+    const ctrl = createPlaybackController({
+      createAudio: () => el,
+      mediaSession: undefined,
+      storage: storageWith(),
+      lessonId: "l1",
+      lessonTitle: "Lesson 1",
+      audioUrl: null,
+      audio: withQuestions,
+      sectionUrl: (id: string) => `/api/audio/${id}`,
+    });
+    ctrl.selectTrack("natural_speed");
+    loaded();
+    if (playing) el.dispatchEvent(new Event("play"));
+    const tab = readTabs(lesson, lessonDrills(withQuestions)).find((x) => x.id === "drill-2")!;
+    seekForTab(tab, ctrl, withQuestions);
+    loaded();
+    expect(ctrl.activeSectionType).toBe("affix_drill");
+    expect(el.currentTime).toBe(questions[4].start_ms / 1000);
+    expect(el.play).toHaveBeenCalledTimes(playing ? 1 : 0);
   });
 });

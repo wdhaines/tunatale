@@ -83,6 +83,15 @@ class SectionType(Enum):
 # line: a prompt and the narrator's other English are otherwise the same phrase.
 DRILL_PROMPT_ROLE = "prompt"
 
+# What may follow a drill's (or a take-a-role track's) one ``narrator``
+# instruction, always in English and in the narrator's voice (tunatale-h0q3.16):
+# the English of an instruction just said in the learner's language, and the
+# drill's grammar hint. Roles of their own because the player counts drills by
+# their ``narrator`` lines.
+INSTRUCTION_ENGLISH_ROLE = "instruction_english"
+INSTRUCTION_NOTE_ROLE = "instruction_note"
+INSTRUCTION_FOLLOWER_ROLES = frozenset({INSTRUCTION_ENGLISH_ROLE, INSTRUCTION_NOTE_ROLE})
+
 # The other roles of a TAKE_ROLE section's lines (tunatale-h0q3.12). A line of
 # the learner's character is an ANSWER: the learner says it into the pause
 # after it. ANSWER_NEXT is the learner's line that another of theirs follows,
