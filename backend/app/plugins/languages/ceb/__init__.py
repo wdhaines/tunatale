@@ -8,6 +8,7 @@ from app.cards.vocab_notetype import ALSO_FIELD, CEBUANO_VOCAB
 from app.languages import LanguageConfig, read_same_meaning, read_spelling_pairs, register
 from app.models.language import NARRATOR_VOICE, Language
 from app.plugins.languages.ceb.a1_morphology import CEBUANO_A1_MORPHOLOGY
+from app.plugins.languages.ceb.contractions import RIVALS
 from app.plugins.languages.ceb.handbook_spelling import sound_key, strip_accents
 from app.plugins.languages.ceb.joined_parts import joined_parts
 from app.plugins.languages.ceb.marks import mark_word, spell_for_tts
@@ -277,6 +278,7 @@ register(
         # English settles the entry.
         dictionary_fields_fn=_wolff_note_fields,
         short_form_pairs_fn=short_form_pairs,
+        contraction_rivals_fn=lambda: RIVALS,
         # A new card's English when the model cannot gloss it (offline, tunatale-iiwm.5).
         dictionary_gloss_fn=_wolff_gloss,
         # A lesson word glossed by its parts, for the reader's popup (tunatale-h0q3.26).

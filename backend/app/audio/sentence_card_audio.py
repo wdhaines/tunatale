@@ -25,7 +25,7 @@ from pathlib import Path
 from app.audio.render_cost import natural_take, section_take
 from app.models.lesson import Lesson, SectionType
 from app.srs.drill_card import DrillCard
-from app.srs.sentence_card import SentenceCard
+from app.srs.sentence_card import SentenceCard, cue_before_kind
 
 _log = logging.getLogger(__name__)
 
@@ -42,8 +42,12 @@ def attach_sentence_card_audio(
     media_dir: Path,
     answer_voice: str | None = None,
     cue_voice: str | None = None,
+    voice_map: dict[str, str] | None = None,
 ) -> tuple[str | None, str | None]:
     """Attach *card*'s answer and cue takes from *lesson*; return their media filenames (or None).
+
+    A cue's earlier lines (``Cue.before``) get theirs too, each in its own role's
+    voice from *voice_map*, as ``cue_before_kind(k)``.
 
     Idempotent: a kind already attached is left as it is. When a new row lands,
     the row is flagged ``audio`` so a note already minted gets its sound.
@@ -52,6 +56,8 @@ def attach_sentence_card_audio(
     wanted = [(_ANSWER, card.spoken, answer_voice)]
     if card.cue is not None:
         wanted.append((_CUE, card.cue.spoken, cue_voice))
+        for k, line in enumerate(card.cue.before, 1):
+            wanted.append((cue_before_kind(k), line.spoken, (voice_map or {}).get(line.role)))
     for kind, spoken, voice in wanted:
         if db.has_media_row(collocation_id, kind):
             continue

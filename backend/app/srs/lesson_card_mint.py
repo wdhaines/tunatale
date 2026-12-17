@@ -39,11 +39,53 @@ from app.common.guid import compute_guid
 from app.languages import short_form_pairs, spelling_main
 from app.models.lesson import Lesson
 from app.srs.drill_card import DrillCard, drill_card
-from app.srs.lesson_cards import COURSE_SOURCE, LessonCard, lesson_cards
+from app.srs.lesson_cards import COURSE_SOURCE, LessonCard, fill_cue_context, item_cue_key, lesson_cards
 from app.srs.sense_match import names_same_sense, shared_sense_card
-from app.srs.sentence_card import SentenceCard, is_sentence_key, sentence_card, sibling_group
+from app.srs.sentence_card import SENTENCE_KEY_PREFIX, SentenceCard, is_sentence_key, sentence_card, sibling_group
 
 _log = logging.getLogger(__name__)
+
+
+def deck_cue_chains(db, language_code: str) -> dict[tuple[str, ...], set[str]]:
+    """Every cue the deck's sentence cards show (``Cue.key``), with the line keys it cues (tunatale-fo9q)."""
+    chains: dict[tuple[str, ...], set[str]] = {}
+    for _key, raw in db.list_drill_card_data(language_code):
+        card = SentenceCard.from_json(raw)
+        if card is not None and card.cue is not None:
+            chains.setdefault(card.cue.key, set()).add(card.line_key)
+    return chains
+
+
+def stored_cue_chains(store) -> dict[tuple[str, ...], set[str]]:
+    """Every cue of every stored card list (each day's latest lesson), with the line keys it cues.
+
+    A list attached before its day is studied has no rows yet, so the deck alone
+    cannot see it (PR #601 review F1: two Wolff 3 lists attached together never saw
+    each other's "Mayo.").
+    """
+    chains: dict[tuple[str, ...], set[str]] = {}
+    for curriculum in store.list_curricula():
+        for day in store.get_lesson_days(curriculum["id"]):
+            lesson = store.get_lesson(day["lesson_id"])
+            cards = ((lesson.generation_metadata or {}).get("story") or {}).get("cards") if lesson else None
+            for item in (cards or {}).get("items", []):
+                if item.get("kind") == "sentence" and item.get("cue"):
+                    key = f"{SENTENCE_KEY_PREFIX}{cards['set']}:{item['line']}"
+                    chains.setdefault(item_cue_key(item), set()).add(key)
+    return chains
+
+
+def fill_deck_cue_context(db, language_code: str, story: dict, *, store=None) -> None:
+    """``fill_cue_context`` against the deck's cues and every stored list's; a cue still shared is logged loudly."""
+    chains = deck_cue_chains(db, language_code) if db is not None else {}
+    for chain, keys in (stored_cue_chains(store) if store is not None else {}).items():
+        chains.setdefault(chain, set()).update(keys)
+    for line in fill_cue_context(story, chains):
+        _log.warning(
+            "LESSON_CUE_SHARED set=%s line=%d — its cue opens its scene and another card shows it too",
+            story["cards"].get("set"),
+            line,
+        )
 
 
 def _in_deck(db, card: LessonCard, language_code: str) -> bool:
@@ -243,6 +285,7 @@ def replace_card_list(store, db, lesson_id: str, cards: dict) -> set[str]:
     if cards.get("set") != old.get("set"):
         raise ValueError(f"lesson {lesson_id!r} holds set {old.get('set')!r}, not {cards.get('set')!r}")
     story["cards"] = cards
+    fill_deck_cue_context(db, lesson.language_code, story, store=store)  # as the import does (tunatale-fo9q)
     store.update_lesson_data(lesson_id, lesson)
     return update_listed_lines(db, story)
 
@@ -464,6 +507,7 @@ def attach_lesson_card_audio(
             media_dir=media_dir,
             answer_voice=voice_map.get(card.role),
             cue_voice=voice_map.get(card.cue_role) if card.cue_role else None,
+            voice_map=voice_map,
         )
         _copy_takes_to_mined(db, cid, sentence.line_key)
         if sentence.pitch:

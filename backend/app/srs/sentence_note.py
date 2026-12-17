@@ -15,7 +15,7 @@ import html
 import re
 
 from app.srs.drill_card import CHOICE, DrillCard, DrillView
-from app.srs.sentence_card import Gloss, SentenceCard, rich
+from app.srs.sentence_card import Cue, Gloss, SentenceCard, rich
 
 #: The whole line's cloze number.
 WHOLE_ORD = 1
@@ -157,10 +157,16 @@ def sentence_note_fields(
     source: str,
     ords: dict[str, int] | None = None,
     pitch: str | None = None,
+    cue_before_audio: list[str | None] | None = None,
 ) -> list[str]:
     """The note's fields in ``FIELD_NAMES`` order, for one line's *cards*, numbered *ords*
     (``cloze_ords``; computed fresh when omitted). *pitch* names the line's pitch-line
-    drawing, which leads ``English``: the back alone shows that field (h0q3.46)."""
+    drawing, which leads ``English``: the back alone shows that field (h0q3.46).
+
+    A cue with lines before it (``Cue.before``, tunatale-fo9q) leads ``Cue`` with them,
+    each a ``.tt-before`` the CSS draws small, and leads ``CueAudio`` with their takes
+    (*cue_before_audio*, earliest first; ``None`` for one not attached), so both apps
+    play them first. No notetype field is added."""
     ords = ords if ords is not None else cloze_ords(cards)
     line = cards[0]
     cue = line.cue
@@ -182,8 +188,8 @@ def sentence_note_fields(
         _text(cards, ords),
         _esc(line.speaker),
         _cue_speaker(cue.speaker, line.speaker) if cue is not None else "",
-        "" if cue is None else _esc(cue.text),
-        _sound(cue_audio) if cue is not None else "",
+        "" if cue is None else _before_lines(cue) + _esc(cue.text),
+        "" if cue is None else "".join(_sound(a) for a in (cue_before_audio or [])) + _sound(cue_audio),
         _sound(answer_audio),
         _picture(line),
         (f'<img class="tt-pitch" style="display:block;max-width:100%" src="{html.escape(pitch)}">' if pitch else "")
@@ -193,6 +199,16 @@ def sentence_note_fields(
         cue_means,
         _esc(source),
     ]
+
+
+def _before_lines(cue: Cue) -> str:
+    """The lines a shared cue carries before it (fo9q): who said each, then what, small."""
+    return "".join(
+        f'<div class="tt-before"><span class="tt-bw">{_esc(b.speaker)}</span> {_esc(b.text)}</div>'
+        if b.speaker
+        else f'<div class="tt-before">{_esc(b.text)}</div>'
+        for b in cue.before
+    )
 
 
 def _picture(line: SentenceCard) -> str:

@@ -21,6 +21,8 @@ no-hardcoded-language-logic rule.
 from __future__ import annotations
 
 import contextlib
+import functools
+import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -183,3 +185,48 @@ def is_definite_form(word: str) -> bool:
     if len(w) < _MIN_STEM + 1:
         return False
     return any(w.endswith(suffix) and len(w) - len(suffix) >= _MIN_STEM for suffix in _DEFINITE_SUFFIXES)
+
+
+@functools.cache
+def _nst_tags(word: str, db_path: Path | None = None) -> frozenset[str] | None:
+    """The NST lexicon's POS tags for *word* (empty: not a word); ``None`` when the lexicon is not built."""
+    from app.plugins.languages.no.lexicon import DB_PATH, nst_lexicon_installed
+
+    db_path = db_path or DB_PATH
+    if not nst_lexicon_installed(db_path):
+        return None
+    con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        return frozenset(p for (p,) in con.execute("SELECT DISTINCT pos FROM entries WHERE word = ?", (word,)))
+    finally:
+        con.close()
+
+
+#: The cache-version tag of :func:`repair_clipped_verb_lemma`.
+CLIPPED_VERB_REV = "verb-e1"
+
+
+def repair_clipped_verb_lemma(surface: str, upos: str, lemma: str, readings) -> str:
+    """An imperative the table clipped to a non-word -> its infinitive, the surface + ``e`` (tunatale-8h3z).
+
+    Only when every piece of evidence agrees: the lemma is no word of the NST
+    lexicon, the surface + ``e`` is an NST verb, and the table lemmatizes that
+    infinitive to itself. A lemma that is a word is kept even when wrong (``vent``
+    -> ``venne``): "+ e" would turn a past tense into another verb (``var`` ->
+    ``vare``). A surface in -et is a past participle and is kept. Without the
+    lexicon built, nothing is repaired.
+    """
+    if upos != "VERB":
+        return lemma
+    s = surface.casefold()
+    infinitive = s + "e"
+    if s.endswith("et") or lemma == infinitive:
+        return lemma
+    tags = _nst_tags(lemma)
+    if tags is None or tags:
+        return lemma
+    if "VB" not in (_nst_tags(infinitive) or ()):
+        return lemma
+    if not any(r.is_default and r.upos == "VERB" and r.lemma == infinitive for r in readings(infinitive)):
+        return lemma
+    return infinitive

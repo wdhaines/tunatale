@@ -319,6 +319,12 @@ class LanguageConfig:
     # from becoming a card front that teaches a non-word. ``None`` means "cannot
     # tell" — callers keep the lemma as-is, never a guess.
     lemma_plausible_fn: Callable[[str, str], bool] | None = None
+    # Repair of a lemma the lemma table got wrong: ``(surface, upos, lemma, readings)``
+    # -> the lemma to use, *readings* being the table's lookup for another surface.
+    # Norwegian repairs an imperative clipped to a non-word (tunatale-8h3z).
+    lemma_repair_fn: Callable[[str, str, str, Callable[[str], list]], str] | None = None
+    # Names the repair in the table lemmatizer's cache version: bump it when the rule changes.
+    lemma_repair_rev: str = ""
     # Fixed two-word expressions whose SECOND word must not be carded standalone
     # ("i går" = yesterday, not the verb `gå`). Empty for languages with no list.
     multiword_traps_fn: Callable[[], frozenset[tuple[str, str]]] | None = None
@@ -362,6 +368,10 @@ class LanguageConfig:
     # A word's short/long pairs (tunatale-0rlg): which comma headwords are one word
     # (``shares_card``), and which second senses a Short form line tells apart.
     short_form_pairs_fn: Callable[[], tuple[ShortFormPair, ...]] | None = None
+    # A contraction and the words it can be said in full as (``way`` -> ``walay``,
+    # ``bay`` -> ``ba ang``): the take check's rivals, and the key-phrase repeat
+    # check's short/long pairs (tunatale-14b9). ``None``: the language lists none.
+    contraction_rivals_fn: Callable[[], Mapping[str, tuple[str, ...]]] | None = None
     # Function giving a word's short dictionary gloss, "" when the dictionary does
     # not settle it: a new card's English when the model cannot gloss it
     # (tunatale-iiwm.5). ``None`` (the default): the language has no dictionary.
@@ -937,6 +947,12 @@ def short_form_pairs(code: str) -> tuple[ShortFormPair, ...]:
     return fn() if fn is not None else ()
 
 
+def contraction_rivals(code: str) -> Mapping[str, tuple[str, ...]]:
+    """*code*'s contractions and their full forms; ``{}`` for a language that lists none."""
+    fn = _facet(code, "contraction_rivals_fn", None)
+    return fn() if fn is not None else {}
+
+
 def dictionary_gloss(code: str, word: str) -> str:
     """*word*'s short gloss from *code*'s dictionary, or "" (no dictionary, or not settled)."""
     fn = _facet(code, "dictionary_gloss_fn", None)
@@ -1103,6 +1119,12 @@ def get_definite_form_checker(code: str) -> Callable[[str], bool] | None:
     tell" and leave the gloss untouched rather than guessing.
     """
     return _facet(code, "definite_form_fn", None)
+
+
+def get_lemma_repair(code: str) -> tuple[Callable[[str, str, str, Callable[[str], list]], str], str] | None:
+    """The language's lemma repair and its revision, or ``None`` when it has none."""
+    fn = _facet(code, "lemma_repair_fn", None)
+    return None if fn is None else (fn, _facet(code, "lemma_repair_rev", ""))
 
 
 def get_lemma_plausible(code: str) -> Callable[[str, str], bool] | None:

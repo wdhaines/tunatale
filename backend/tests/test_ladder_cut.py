@@ -243,14 +243,17 @@ def test_words_are_joined_by_one_gap_and_none_at_the_ends() -> None:
     assert stretches[0][0] < 0.22
 
 
-def test_each_word_is_said_longer_by_the_slow_word_stretch() -> None:
-    """Owner's pick, 2026-12-14 (tegj.18 follow-up 2): ffmpeg atempo at 1.2x; rubberband drew artifacts.
+def test_each_word_is_said_at_its_own_length() -> None:
+    """Owner's pick, 2026-12-16 (tunatale-n0t1, round 7): Pace 2, no stretch. 1.2x made a whole
+    lesson's slow section "excruciatingly slow".
 
-    Two joins of one word each, so the edges and the encoder's padding cancel: a word 0.5 s longer is
-    0.6 s longer once stretched (0.5 s if it were not)."""
+    Two joins of one word each, so the edges and the encoder's padding cancel: a word 0.5 s longer
+    joins 0.5 s longer (0.6 s at round 6's 1.2x). The literal, not 0.5 * SLOW_WORD_STRETCH, so a
+    change to the knob fails here."""
     long, short = (join_words([_wav(_hush(0.3), _tone(s), _hush(0.3))]) for s in (1.0, 0.5))
 
-    assert _seconds(long) - _seconds(short) == pytest.approx(0.5 * SLOW_WORD_STRETCH, abs=0.03)
+    assert _seconds(long) - _seconds(short) == pytest.approx(0.5, abs=0.03)
+    assert SLOW_WORD_STRETCH == 1.0
 
 
 def test_joining_no_words_is_a_refusal() -> None:

@@ -32,12 +32,13 @@ from app.cards.pitch_line import canonical
 from app.models.language import Language
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.drill_card import CHOICE, EXERCISE_KINDS, SET_SLUG, answer_parts, drill_cards
-from app.srs.sentence_card import Cue, Gloss, SentenceCard, blank_span
+from app.srs.sentence_card import SENTENCE_KEY_PREFIX, Cue, CueLine, Gloss, SentenceCard, blank_span, cue_key
 
 COURSE_SOURCE = "course"
 
 _SLUG = SET_SLUG  # one rule with the drill key's set part (drill_card.SET_SLUG)
 _SENTENCE_FIELDS = ("speaker", "role", "text", "spoken", "english")
+_BEFORE_FIELDS = ("role", "text", "spoken", "english")  # a narrator's line has no speaker name
 
 
 @dataclass(frozen=True)
@@ -127,7 +128,131 @@ def _cue(cue: dict | None) -> Cue | None:
         spoken=cue["spoken"],
         english=cue["english"],
         glosses=_gloss_tuple(cue["glosses"]),
+        before=tuple(
+            CueLine(b["speaker"], b["role"], b["text"], b["spoken"], b["english"]) for b in cue.get("before", ())
+        ),
     )
+
+
+# --------------------------------------------------------------------------
+# A cue another card shares (tunatale-fo9q)
+# --------------------------------------------------------------------------
+
+
+def _cue_position(spoken: str, line: int, scene_texts: list[str], start: int) -> int | None:
+    """The 0-based place of the cue *spoken* among its scene's lines before *line*: the nearest one.
+
+    ``None`` only for a list stored before the own-scene rule (PR #601 review F4):
+    such a cue is left as it is.
+    """
+    return max((i for i in range(start, line - 1) if scene_texts[i] == spoken), default=None)
+
+
+def fill_cue_context(story: dict, deck_cues: dict[tuple[str, ...], set[str]]) -> list[int]:
+    """Give each cue that another card shares the scene lines before it, until it is unique; return the lines left shared.
+
+    Owner 2026-12-15: a cue another card shares also plays the line before it, and
+    reaches back until no other card shows the same cue. *deck_cues* maps each cue
+    the deck holds (``Cue.chain``) to the line keys it cues; this list's own set is
+    left out of it, since a re-import's rows are the same cards. A cue that reaches
+    its scene's first line and is still shared takes the picture of that scene's
+    opener, when the list gives one and the card has none; one with neither is
+    returned, by line, for the caller to report. A ``before`` the author wrote is
+    kept as written. Edits *story* in place; writes nothing else.
+
+    Only this list's cards extend: a deck card it collides with keeps its bare
+    cue, for good. Filling that card's own list again does not extend it, because
+    the newcomer's cue now carries its earlier line and no longer matches. So the
+    order lists are attached in decides which card is told apart (PR #601
+    re-review F3: attach the later day first).
+    """
+    cards = story.get("cards") or {}
+    scenes = story.get("scenes", [])
+    lines = [line for scene in scenes for line in scene.get("lines", [])]
+    scene_texts = [line["text"] for line in lines]
+    scene_start: list[int] = []
+    for scene in scenes:
+        scene_start += [len(scene_start)] * len(scene.get("lines", []))
+    # A line past the story's scenes (a stored list kept without them) has no lines to reach for.
+    items = [
+        i
+        for i in cards.get("items", [])
+        if i.get("kind") == "sentence" and i.get("cue") and i["line"] <= len(scene_texts)
+    ]
+    pos = {
+        i["line"]: _cue_position(i["cue"]["spoken"], i["line"], scene_texts, scene_start[i["line"] - 1]) for i in items
+    }
+    items = [i for i in items if pos[i["line"]] is not None]
+    listed = {i["line"]: i for i in cards.get("items", []) if i.get("kind") == "sentence"}
+    own = f"{SENTENCE_KEY_PREFIX}{cards.get('set')}:"
+    deck = {chain: {k for k in keys if not k.startswith(own)} for chain, keys in deck_cues.items()}
+    authored = {i["line"] for i in items if "before" in i["cue"]}
+
+    def chain(item: dict) -> tuple[str, ...]:
+        return item_cue_key(item)
+
+    def shared(item: dict) -> bool:
+        mine = chain(item)
+        return bool(deck.get(mine)) or any(o is not item and chain(o) == mine for o in items)
+
+    stuck: set[int] = set()
+    changed = True
+    while changed:
+        changed = False
+        for item in [i for i in items if i["line"] not in authored | stuck and shared(i)]:
+            first = pos[item["line"]] - len(item["cue"].get("before", ())) - 1
+            if first < scene_start[item["line"] - 1]:
+                stuck.add(item["line"])
+                continue
+            item["cue"]["before"] = [_before_line(lines[first], listed.get(first + 1)), *item["cue"].get("before", ())]
+            changed = True
+    left = []
+    for item in items:
+        if not shared(item):
+            continue
+        opener = listed.get(scene_start[item["line"] - 1] + 1)
+        if not item.get("picture") and opener is not None and opener.get("picture") and not opener.get("cue"):
+            item["picture"] = opener["picture"]
+            if opener.get("scene"):
+                item["scene"] = opener["scene"]
+        elif not item.get("picture"):
+            left.append(item["line"])
+    return left
+
+
+def item_cue_key(item: dict) -> tuple[str, ...]:
+    """A card list item's cue as ``Cue.key`` gives it for the card it makes."""
+    return cue_key([*(b["spoken"] for b in item["cue"].get("before", ())), item["cue"]["spoken"]])
+
+
+def _before_line(line: dict, item: dict | None) -> dict:
+    """A scene line as a cue's earlier line: the card list's own text and name for it when it lists it."""
+    if item is not None:
+        return {k: item[k] for k in ("speaker", "role", "text", "spoken", "english")}
+    return {
+        "speaker": line.get("character", ""),
+        "role": line["speaker"],
+        "text": line["text"],
+        "spoken": line["text"],
+        "english": line["translation"],
+    }
+
+
+def _validate_before(cue: dict, path: str, line: int, scene_texts: list[str], start: int, language) -> None:
+    before = cue["before"]
+    if not isinstance(before, list) or not before:
+        raise ValueError(f"{path}.before must be a non-empty list")
+    for k, b in enumerate(before):
+        if not isinstance(b, dict):
+            raise ValueError(f"{path}.before[{k}] must be an object")
+        _validate_strings(b, _BEFORE_FIELDS, f"{path}.before[{k}]")
+        if not isinstance(b.get("speaker"), str):
+            raise ValueError(f"{path}.before[{k}].speaker must be a string (empty for a narrator)")
+        _validate_role(b["role"], f"{path}.before[{k}].role", language)
+    p = _cue_position(cue["spoken"], line, scene_texts, start)
+    first = p - len(before)
+    if first < start or [b["spoken"] for b in before] != scene_texts[first:p]:
+        raise ValueError(f"{path}.before is not the {len(before)} line(s) just before its cue in its scene")
 
 
 def validate_cards(
@@ -277,6 +402,8 @@ def _validate_sentence(
         if cue["spoken"] not in scene_texts[scene_start[line - 1] : line - 1]:
             raise ValueError(f"{path}.cue {cue['spoken']!r} is not an earlier line of its own scene")
         _validate_glosses(cue.get("glosses"), f"{path}.cue.glosses")
+        if "before" in cue:
+            _validate_before(cue, f"{path}.cue", line, scene_texts, scene_start[line - 1], language)
     picture = item.get("picture")
     if picture is not None and not isinstance(picture, str):
         raise ValueError(f"{path}.picture must be a string")

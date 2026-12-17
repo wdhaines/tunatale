@@ -312,6 +312,116 @@ test("review: a lesson line card is a dialogue, and its blank, gloss and English
   expect(seen.sort()).toEqual(["blank", "opener", "same"]);
 });
 
+// A cue two cards share (tunatale-fo9q): "Ja." cues lines 3 and 6, so the import gives each
+// card the line before its cue, and the front shows it first and small. Invented Slovene.
+const SHARED_LINES = [
+  { speaker: "female-1", character: "Ana", text: "Greš domov?", translation: "Are you going home?" },
+  { speaker: "male-1", character: "Per", text: "Ja.", translation: "Yes." },
+  { speaker: "female-1", character: "Ana", text: "Dobro.", translation: "Good." },
+  { speaker: "male-1", character: "Per", text: "Si lačna?", translation: "Are you hungry?" },
+  { speaker: "female-1", character: "Ana", text: "Ja.", translation: "Yes." },
+  { speaker: "male-1", character: "Per", text: "Potem jemo.", translation: "Then we eat." },
+];
+const sharedItem = (line: number, cue: number) => {
+  const who = (n: number) => SHARED_LINES[n - 1].character;
+  const at = (n: number) => SHARED_LINES[n - 1];
+  return {
+    kind: "sentence",
+    line,
+    speaker: who(line),
+    role: at(line).speaker,
+    text: at(line).text,
+    spoken: at(line).text,
+    english: at(line).translation,
+    glosses: [],
+    cue: {
+      speaker: who(cue),
+      role: at(cue).speaker,
+      text: at(cue).text,
+      spoken: at(cue).text,
+      english: at(cue).translation,
+      glosses: [],
+    },
+    whole: true,
+    blanks: [],
+  };
+};
+const SHARED_STORY = {
+  ...CANNED_STORY,
+  scenes: [{ label: "Doma", lines: SHARED_LINES }],
+  cards: { set: "e2e-shared", items: [sharedItem(3, 2), sharedItem(6, 5)] },
+};
+
+test("review: a cue another card shares shows the line before it, first and small", async ({
+  page,
+  request,
+}) => {
+  test.skip(!(await backendAvailable(request)), "Backend not available");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const topic = "e2e shared cue";
+  const curr = await request.post(`${BACKEND}/api/curriculum/import`, {
+    data: {
+      topic,
+      language_code: "sl",
+      cefr_level: "A1",
+      days: [
+        {
+          day: 1,
+          title: "Shared",
+          focus: topic,
+          collocations: ["ja"],
+          learning_objective: "shared",
+          story_guidance: "shared",
+        },
+      ],
+    },
+  });
+  expect(curr.ok(), await curr.text()).toBe(true);
+  const imp = await request.post(`${BACKEND}/api/story/import`, {
+    data: { curriculum_id: (await curr.json()).id, day: 1, story: SHARED_STORY },
+  });
+  expect(imp.ok(), await imp.text()).toBe(true);
+  const planUrl = `${BACKEND}/api/srs/content/${(await imp.json()).id}/grade-plan`;
+  const plan = await (await request.get(planUrl)).json();
+  declinedWords = plan.suggestions.words.map((w: { key: string }) => w.key);
+  const declined = [
+    ...declinedWords.map((key) => ({ kind: "word", key })),
+    ...plan.suggestions.contrast.map((c: { form: string }) => ({ kind: "contrast", key: c.form })),
+  ];
+  const studied = await request.post(planUrl.replace("/grade-plan", "/grade"), {
+    data: { declined },
+  });
+  expect(studied.ok(), await studied.text()).toBe(true);
+
+  await page.goto("/review");
+  const card = page.locator(".drill-card");
+  const seen: string[] = [];
+  for (let n = 0; n < 2; n++) {
+    await expect(page.getByRole("button", { name: "Show" })).toBeVisible({ timeout: 10000 });
+    const before = card.locator(".tt-front .tt-them .tt-before");
+    await expect(before).toHaveCount(1);
+    const earlier = (await before.textContent())!;
+    seen.push(earlier);
+    // The earlier line, then the cue, in one bubble; the earlier one smaller.
+    await expect(card.locator(".tt-front .tt-them .tt-text")).toHaveText(`${earlier}Ja.`);
+    const size = (sel: string) =>
+      card.locator(sel).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    expect(await size(".tt-front .tt-them .tt-before")).toBeLessThan(
+      await size(".tt-front .tt-them .tt-text"),
+    );
+    for (const theme of ["light", "dark"] as const) {
+      const ratios = await textContrast(page, ".drill-card .tt-front .tt-before", theme);
+      expect(ratios.length, theme).toBe(1);
+      expect(ratios[0], theme).toBeGreaterThanOrEqual(4.5);
+    }
+    await page.getByRole("button", { name: "Show" }).click();
+    await expect(card.locator(".tt-line")).toHaveCount(1);
+    await page.getByRole("button", { name: "Good" }).click();
+  }
+  // Each earlier line names who said it (the scene line's character): the line before ITS "Ja.".
+  expect(seen.sort()).toEqual(["Ana Greš domov?", "Per Si lačna?"]);
+});
+
 // Exercise cards (tunatale-h0q3.83, oracle W1-W3 of design-h0q3.45-exercise-cards-2026-12.md):
 // three choice cards from one lesson, minted and served by the real backend, drawn on the
 // real Review page at a phone's width, then the same rows on the Grade page.
