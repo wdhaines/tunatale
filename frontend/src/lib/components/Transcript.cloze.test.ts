@@ -63,6 +63,8 @@ const line = (over: Partial<SentenceLine> = {}): SentenceLine => ({
   whole: tok(0, 17),
   dialogue_index: 0,
   spoken_map: [0, 1, 2, 3],
+  line_part: 0,
+  line_parts: 0,
   ...over,
 });
 
@@ -164,6 +166,55 @@ describe("Read's Cloze…", () => {
     const { container } = await mount([line({ spoken_map: [0, 1, 2] })]);
     await openCloze(container, 2);
     expect(tokenButton(container, "og").className).not.toContain("on");
+  });
+
+  describe("a line the card list gives in parts (tegj.28 review F2)", () => {
+    // "Bra, takk, og du?" in two parts: "Bra, takk," and "og du?". Each part has its own tokens
+    // and a spoken_map over its own words; both carry the line's transcript index.
+    const parts = () => [
+      line({
+        line_key: "sent:test-01:3.1",
+        text: "Bra, takk,",
+        tokens: [tok(0, 3), tok(5, 9)],
+        whole: tok(0, 10),
+        spoken_map: [0, 1],
+        line_part: 1,
+        line_parts: 2,
+      }),
+      line({
+        line_key: "sent:test-01:3.2",
+        text: "og du?",
+        tokens: [tok(0, 2), tok(3, 5)],
+        whole: tok(0, 6),
+        spoken_map: [0, 1],
+        line_part: 2,
+        line_parts: 2,
+      }),
+    ];
+
+    it("a tap on a word of part 1 opens part 1 with that word on", async () => {
+      const { container } = await mount(parts());
+      await openCloze(container, 1);
+      expect(editor(container)!.textContent).toContain("takk");
+      expect(editor(container)!.textContent).not.toContain("du");
+      expect(tokenButton(container, "takk").className).toContain("mine");
+    });
+
+    it("a tap on a word of part 2 opens part 2 with that word on", async () => {
+      const { container } = await mount(parts());
+      await openCloze(container, 3);
+      expect(editor(container)!.textContent).toContain("du");
+      expect(editor(container)!.textContent).not.toContain("takk");
+      expect(tokenButton(container, "du").className).toContain("mine");
+    });
+
+    it("opens the tapped word's part with no word on when the parts' maps do not cover the line", async () => {
+      const [one, two] = parts();
+      const { container } = await mount([one, { ...two, spoken_map: [0] }]);
+      await openCloze(container, 3);
+      expect(editor(container)!.textContent).toContain("du");
+      expect(tokenButton(container, "du").className).not.toContain("on");
+    });
   });
 
   it("leaves a word that is already a card as it is", async () => {

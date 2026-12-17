@@ -991,6 +991,31 @@
     }
    ]
   },
+  "sentenceLine.part": {
+   "text": "bahin {part} sa {parts}",
+   "words": [
+    {
+     "form": "bahin",
+     "lemma": "bahin",
+     "source": "wolff",
+     "entry": "báhin",
+     "label": "báhin",
+     "sense": "2",
+     "gloss": "section, portion"
+    },
+    {
+     "form": "sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations",
+     "gates": false
+    }
+   ],
+   "drafted": "opus-2026-12-17"
+  },
   "lessonPlayer.nextSentence": {
    "text": "Sunod nga tudling",
    "words": [

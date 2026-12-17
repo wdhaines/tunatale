@@ -68,6 +68,8 @@
 <div class="line" data-line-key={line.line_key}>
 	<div class="line-top">
 		<span class="who">{line.speaker}</span>
+		{#if line.line_parts}<span class="part">{t('sentenceLine.part', { part: line.line_part, parts: line.line_parts })}</span
+			>{/if}
 		<span class="ncards">{t('sentenceLine.cards', { count })}</span>
 	</div>
 	<div class="say">
@@ -155,9 +157,14 @@
 		gap: 0.5rem;
 	}
 	.who,
+	.part,
 	.ncards {
 		font-size: 0.75rem;
 		color: var(--color-muted);
+	}
+	/* A part's label sits by its speaker; the card count stays at the far end (tegj.28). */
+	.part {
+		margin-inline-end: auto;
 	}
 	.ncards {
 		font-variant-numeric: tabular-nums;

@@ -404,5 +404,5 @@ def test_n1_a_scene_lines_role_is_the_voice_maps_lowercase_key(speaker):
     story = _no_list()
     story["scenes"][0]["lines"][2]["speaker"] = speaker
     story["scenes"][0]["lines"][1]["speaker"] = speaker
-    listed = list_lines(Lesson(title="t", language_code="no", generation_metadata={"story": story}), "c")[3]
+    listed = list_lines(Lesson(title="t", language_code="no", generation_metadata={"story": story}), "c")[(3, 0)]
     assert (listed.role, listed.cue_role) == ("female-1", "female-1")

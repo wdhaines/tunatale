@@ -30,7 +30,9 @@ earlier shape, each card its own c1 Cloze note (h0q3.42); they still write the
 cards minted that way, which keep ``sibling_group`` NULL until re-minted.
 
 The key is ``sent:<lesson>:<line>`` for the whole sentence and
-``sent:<lesson>:<line>:<start>-<end>`` for a blank. ``sent:`` keeps the card
+``sent:<lesson>:<line>:<start>-<end>`` for a blank. A card of part *k* of its
+line (tunatale-tegj.28) is keyed ``sent:<lesson>:<line>.<k>``, and its blanks
+under that: each part is a line of its own, with its own note. ``sent:`` keeps the card
 out of the mastery grouping, as ``morph:`` does for the grammar cards.
 
 Nothing here writes anything.
@@ -164,11 +166,18 @@ class SentenceCard:
     picture: str = ""  # an opener's picture (a media filename), shown where a cue would be
     scene: str = ""  # an opener's scene label: English, so the back shows it under the picture (h0q3.62)
     pitch: str = ""  # the line's pitch levels (``pitch_line.canonical``), drawn on the back (h0q3.46)
+    # The part of its scene line this card says, 1-based; 0 = the whole line (tunatale-tegj.28).
+    # Not ``part``: ``sentence_lines`` calls the piece a list blanks inside one word that (h0q3.70).
+    line_part: int = 0
 
     @property
     def line_key(self) -> str:
-        """The line's key: the whole-line card's key, and the sibling group of all the line's cards."""
-        return f"{SENTENCE_KEY_PREFIX}{self.lesson_id}:{self.line_index}"
+        """The line's key: the whole-line card's key, and the sibling group of all the line's cards.
+
+        A part of a line is a line of its own here (``sent:<set>:<line>.<k>``): its own note, its
+        own cards (tunatale-tegj.28)."""
+        part = f".{self.line_part}" if self.line_part else ""
+        return f"{SENTENCE_KEY_PREFIX}{self.lesson_id}:{self.line_index}{part}"
 
     @property
     def key(self) -> str:
@@ -221,9 +230,9 @@ class SentenceCard:
         return "".join(parts)
 
     def to_json(self) -> str:
-        """A card with no scene label or pitch line serialises as it did before either existed, so its stored rows hold."""
+        """A card with no scene label, pitch line or line part serialises as it did before any existed, so its stored rows hold."""
         d = asdict(self)
-        for optional in ("scene", "pitch"):
+        for optional in ("scene", "pitch", "line_part"):
             if not d[optional]:
                 del d[optional]
         if d["cue"] is not None and not d["cue"]["before"]:
@@ -250,6 +259,7 @@ class SentenceCard:
                 picture=d["picture"],
                 scene=d.get("scene", ""),  # rows stored before h0q3.62 have none
                 pitch=d.get("pitch", ""),  # nor before h0q3.46
+                line_part=d.get("line_part", 0),  # nor before tegj.28
             )
         except ValueError, TypeError, KeyError:
             return None

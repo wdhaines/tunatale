@@ -108,7 +108,8 @@ def cloze_numbers_in(text_field: str, line_text: str) -> dict[tuple[int, int] | 
 def source_label(card: SentenceCard) -> str:
     """Where the line comes from, as the back's fold-out names it: ``Wolff 1 · line 4``."""
     title = card.lesson_id.replace("-", " ")
-    return f"{title[:1].upper()}{title[1:]} · line {card.line_index}"
+    part = f", part {card.line_part}" if card.line_part else ""  # a part of its line (tegj.28)
+    return f"{title[:1].upper()}{title[1:]} · line {card.line_index}{part}"
 
 
 def _text(cards: list[SentenceCard], ords: dict[str, int]) -> str:

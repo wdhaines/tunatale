@@ -97,6 +97,7 @@ from app.audio.render_cost import (  # noqa: E402, F401
     gemini_cache_path,
     gemini_files,
     price_lessons,
+    whole_render,
 )
 from app.audio.slicer import PARENT_RATE, alignment_installed  # noqa: E402
 from app.config import settings  # noqa: E402
@@ -214,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
     cache_dir = args.cache_dir or settings.tts_cache_dir
     no_alignment = get_alignment(code)
     cost = price_lessons(
-        lessons,
+        [whole_render(lesson) for lesson in lessons],
         language_code=code,
         preprocessor=get_preprocessor(code),
         planner=get_phoneme_planner(code),

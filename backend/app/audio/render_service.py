@@ -23,7 +23,7 @@ from app.audio.cues import Cue, CueTiming, build_cue_manifest
 from app.audio.model_pin import pin_lesson_gemini_model, pinned_model
 from app.audio.paths import resolve_audio_path
 from app.audio.ports import TTSExhausted
-from app.audio.render_cost import record_takes
+from app.audio.render_cost import card_part_section, record_takes
 from app.audio.transcode import CODEC_EXT, encode_audio_stream
 from app.config import settings
 from app.generation.section_builder import SECTION_TITLES
@@ -248,9 +248,24 @@ def _store_takes(store: ContentStore, lesson_id: str, section_types=None) -> Non
     stored = store.get_lesson(lesson_id)
     if stored is None:
         return
-    kw = {} if section_types is None else {"section_types": section_types}
+    kw = {"card_parts": True} if section_types is None else {"section_types": section_types}
     record_takes(stored, cache_dir=settings.tts_cache_dir, **kw)
     store.update_lesson_data(lesson_id, stored)
+
+
+async def _render_card_parts(renderer, lesson, lesson_id: str, ext: str) -> None:
+    """Draw the card list's parts (tunatale-tegj.28) through *renderer*, as the lesson's lines are
+    drawn and checked, for their takes in the TTS cache. Their audio is kept nowhere: no section
+    plays a part, and the card copies its take from the cache."""
+    parts = card_part_section(lesson)
+    if parts is None:
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / f"parts.{ext}"
+        await _with_render_retries(
+            lambda: renderer.render(replace(lesson, sections=[parts]), None, section_paths=[path]),
+            f"lesson {lesson_id!r} card parts",
+        )
 
 
 async def _render_lesson_audio(
@@ -288,6 +303,7 @@ async def _render_lesson_audio(
         f"lesson {lesson_id!r}",
     )
     cues_json = json.dumps([asdict(c) for c in cues], ensure_ascii=False)
+    await _render_card_parts(renderer, lesson, lesson_id, ext)
 
     section_cues = derive_section_cues(cues, lesson)
 

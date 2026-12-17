@@ -75,8 +75,8 @@ class TestLetters:
 
     def test_the_voice_that_says_the_line_is_still_its_role(self):
         listed = list_lines(_lesson(), CID)
-        assert (listed[3].role, listed[3].cue_role) == ("female-1", "male-2")
-        assert (listed[1].role, listed[1].cue_role) == ("narration", "")
+        assert (listed[(3, 0)].role, listed[(3, 0)].cue_role) == ("female-1", "male-2")
+        assert (listed[(1, 0)].role, listed[(1, 0)].cue_role) == ("narration", "")
 
     def test_control_a_list_named_line_keeps_the_lists_name(self):
         """The list names a speaker (a person); only lines the list does not name are lettered."""

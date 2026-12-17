@@ -5226,6 +5226,16 @@
             "title": "Line Key",
             "type": "string"
           },
+          "line_part": {
+            "default": 0,
+            "title": "Line Part",
+            "type": "integer"
+          },
+          "line_parts": {
+            "default": 0,
+            "title": "Line Parts",
+            "type": "integer"
+          },
           "linked": {
             "title": "Linked",
             "type": "boolean"

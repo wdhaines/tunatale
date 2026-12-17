@@ -21,7 +21,9 @@ Format::
       ]
     }
 
-A ``drill`` item (tunatale-5i1p.4) is tested in ``test_lesson_drill_cards.py``.
+A ``drill`` item (tunatale-5i1p.4) is tested in ``test_lesson_drill_cards.py``. A ``sentence``
+item may carry ``"part": <int >= 1>`` to name a part of its line (tunatale-tegj.28), tested in
+``test_lesson_card_parts.py``.
 
 ``text`` is what the card shows (it may carry accents the lesson line lacks);
 ``spoken`` is the lesson line whose take is the card's audio, so it must be one
