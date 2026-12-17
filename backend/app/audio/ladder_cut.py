@@ -58,9 +58,15 @@ SAMPLE_RATE = 24000
 # atempo at 1.2x picked on every line answered (0.12 s gaps twice, 0.2 s once);
 # rubberband at 1.2x drew "hard audio artifacts" on both lines it was judged on.
 # With the 60 ms the trim keeps at each word's edge, 0.12 s is 0.24 s of quiet.
+# Round 7 (tunatale-n0t1, 2026-12-16): heard as a whole lesson (day 17), the slow
+# section at 1.2x was "excruciatingly slow" (1.89x the natural lines). Ear page of
+# 10 consecutive day-17 lines, 4 paces: (1.2, 0.12) 65.4 s, (1.0, 0.12) 56.9 s,
+# (0.9, 0.05) 50.4 s, (0.8, 0.05) 46.1 s, natural 37.0 s. Owner picked Pace 2:
+# no stretch, gaps unchanged.
 WORD_GAP_SECONDS = 0.12
-# How much longer each lone word is said, by atempo before the trim.
-SLOW_WORD_STRETCH = 1.2
+# How much longer each lone word is said, by atempo before the trim. 1.0 is a
+# pass-through (round 7); the knob stays for the next round.
+SLOW_WORD_STRETCH = 1.0
 
 # Round 5's edge filter, minus its loudnorm: 150 ms of silence kept at each edge.
 _EDGE_FILTER = (
