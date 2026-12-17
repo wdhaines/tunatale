@@ -341,8 +341,11 @@ def _plain(text: str) -> str:
     return " ".join(m.group() for m in WORD.finditer(folded))
 
 
-def _dialogue_indexes(lesson: Lesson, cards: list[SentenceCard]) -> list[int | None]:
-    """Each card's transcript line: the cards and what the voice says, aligned by text in order.
+def _dialogue_indexes(lesson: Lesson, lines: list[tuple[int, SentenceCard]]) -> list[int | None]:
+    """Each card's transcript line: the lines and what the voice says, aligned by text in order.
+
+    *lines* is ``(position, card)`` in story order. The parts of a line share its position and are
+    aligned as the whole line they join into, so every part gets the line's index (tegj.28 review F2).
 
     Measured 2026-11-22 on the live Cebuano lessons and review sessions: 17 of 17 with scenes align
     one to one. The alignment is a longest-matching-blocks diff, not a greedy walk (review N1): a line
@@ -350,12 +353,14 @@ def _dialogue_indexes(lesson: Lesson, cards: list[SentenceCard]) -> list[int | N
     story lacks shifts nothing after it.
     """
     said = [_plain(text) for text in _said(lesson)]
-    wants = [_plain(card.spoken) for card in cards]
-    out: list[int | None] = [None] * len(cards)
+    positions = list(dict.fromkeys(pos for pos, _ in lines))
+    joined = {pos: " ".join(card.spoken for p, card in lines if p == pos) for pos in positions}
+    wants = [_plain(joined[pos]) for pos in positions]
+    at: dict[int, int] = {}
     for block in SequenceMatcher(None, wants, said, autojunk=False).get_matching_blocks():
         for k in range(block.size):
-            out[block.a + k] = block.b + k
-    return out
+            at[positions[block.a + k]] = block.b + k
+    return [at.get(pos) for pos, _ in lines]
 
 
 def _token_of(tokens: list[LineToken], word: tuple[int, int]) -> int:
@@ -417,8 +422,9 @@ def sentence_lines(db, lesson: Lesson, content_id: str) -> list[SentenceLine]:
     ``suggested`` (design § 8).
     """
     marks = db.sentence_card_marks()
-    listed = list(list_lines(lesson, content_id).values())
-    indexes = _dialogue_indexes(lesson, [line.card for line in listed])
+    by_key = list_lines(lesson, content_id)
+    listed = list(by_key.values())
+    indexes = _dialogue_indexes(lesson, [(pos, line.card) for (pos, _), line in by_key.items()])
     read = [
         (line, replace(read_line(db, line, marks), dialogue_index=index))
         for line, index in zip(listed, indexes, strict=True)

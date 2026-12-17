@@ -1029,3 +1029,27 @@ def test_an_enunciated_gemini_line_is_a_hit_only_on_the_clip_made_from_its_readi
     gemini._cache_path(_CEB_LINE, KORE, "+0%", _CEB_LINE_IPA, True).write_bytes(b"x")
     warm = _price_ceb_line(cache_dir)
     assert (warm.gemini_phrase.hits, warm.gemini_phrase.misses, warm.gemini_phrase.audio_tokens) == (1, 0, 0)
+
+
+def _total_misses(out: str) -> int:
+    (line,) = [ln for ln in out.splitlines() if ln.startswith("TOTAL\t")]
+    return int(line.split("misses=")[1].split("\t")[0])
+
+
+def test_main_prices_a_card_lists_parts(capsys, tmp_path: Path) -> None:
+    """tegj.28 review F1: the script prices what a whole render draws, the list's parts included,
+    so it agrees with ``estimate_render``. Control: the same lesson with no card list."""
+    from tests.test_card_part_takes import _lesson as parted
+
+    bare = parted()
+    bare.generation_metadata = {}
+    _seed(parted(), lesson_id="parted")
+    _seed(bare, lesson_id="bare")
+    cache = str(tmp_path / "cache")
+
+    main(["--language", "no", "--lesson", "parted", "--cache-dir", cache])
+    with_parts = _total_misses(capsys.readouterr().out)
+    main(["--language", "no", "--lesson", "bare", "--cache-dir", cache])
+    without = _total_misses(capsys.readouterr().out)
+
+    assert with_parts - without == 2

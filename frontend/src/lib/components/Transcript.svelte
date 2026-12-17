@@ -93,10 +93,20 @@
 	// is offered when the server matched it to a transcript line (`dialogue_index`). The editor
 	// opens under that line with the tapped word on, when the transcript's words map to its tokens.
 	let sentenceLines = $state<SentenceLine[]>([]);
-	let cloze = $state<{ lineIndex: number; tapped: number | null } | null>(null);
+	let cloze = $state<{ lineIndex: number; line: SentenceLine; tapped: number | null } | null>(null);
 	let clozeNotice = $state<{ lineIndex: number; text: string } | null>(null);
-	const lineAt = $derived(
-		new Map(sentenceLines.flatMap((l) => (l.dialogue_index == null ? [] : [[l.dialogue_index, l] as const])))
+	// A transcript line's sentence lines: one, or each part of a line the card list splits (tegj.28),
+	// in part order.
+	const linesAt = $derived(
+		new Map(
+			[...new Set(sentenceLines.flatMap((l) => (l.dialogue_index == null ? [] : [l.dialogue_index])))].map(
+				(i) =>
+					[
+						i,
+						sentenceLines.filter((l) => l.dialogue_index === i).sort((a, b) => a.line_part - b.line_part),
+					] as const,
+			),
+		),
 	);
 
 	async function loadLines(id: string) {
@@ -114,16 +124,23 @@
 
 	/** Cloze… is offered on a line the lesson's sentence lines cover, while nothing else is open on the page. */
 	const canCloze = (lineIndex: number) =>
-		lineAt.has(lineIndex) && cloze === null && picking === null && selection === null;
+		linesAt.has(lineIndex) && cloze === null && picking === null && selection === null;
 
+	/** The line (or the part of it) holding the tapped word, and that word's token there. A part's
+	 * words follow its earlier parts' words; the word is on only when the maps cover the whole line. */
 	function openCloze(lineIndex: number, wordIdx: number) {
-		const line = lineAt.get(lineIndex)!;
-		const map = line.spoken_map;
+		const parts = linesAt.get(lineIndex)!;
 		const said = transcript.dialogue_lines[lineIndex].words.length;
+		const lengths = parts.map((p) => p.spoken_map?.length ?? 0);
+		const covered = parts.every((p) => p.spoken_map) && lengths.reduce((a, b) => a + b, 0) === said;
+		let k = 0;
+		let offset = 0;
+		while (k < parts.length - 1 && wordIdx >= offset + lengths[k]) offset += lengths[k++];
+		const line = parts[k];
 		picking = null;
 		selection = null;
 		clozeNotice = null;
-		cloze = { lineIndex, tapped: map && map.length === said ? map[wordIdx] : null };
+		cloze = { lineIndex, line, tapped: covered ? line.spoken_map![wordIdx - offset] : null };
 	}
 
 	async function clozeSaved(lineIndex: number, result: { created: number; not_made: { word: string }[] }) {
@@ -755,7 +772,7 @@
 					{#if cloze && cloze.lineIndex === lineIndex}
 						<ReadClozeBar
 							contentId={contentId!}
-							line={lineAt.get(lineIndex)!}
+							line={cloze.line}
 							tapped={cloze.tapped}
 							onsaved={(result) => clozeSaved(lineIndex, result)}
 							oncancel={() => (cloze = null)}

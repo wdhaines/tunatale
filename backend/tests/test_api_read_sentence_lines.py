@@ -307,3 +307,31 @@ class TestPartedLines:
             ("sent:test-01:2.1", 1, 2),
             ("sent:test-01:2.2", 2, 2),
         ]
+
+    async def test_each_part_carries_its_lines_transcript_index(self, srs_db):
+        """Review F2 (12-17): the parts are aligned as their whole line, so Read offers Cloze… on a parted line."""
+        from tests.test_lesson_card_parts import _story as parted_story
+
+        _install(srs_db, _spoken_lesson([("Hei!", "no"), ("Hei, Kari, hvordan gar det?", "no")], parted_story()))
+
+        lines = await _lines()
+
+        assert [(ln["line_key"], ln["dialogue_index"]) for ln in lines] == [
+            ("sent:test-01:1", 0),
+            ("sent:test-01:2.1", 1),
+            ("sent:test-01:2.2", 1),
+        ]
+
+    async def test_a_line_the_voice_does_not_say_stays_unaligned(self, srs_db):
+        """Control: a spoken line the story lacks matches nothing, parted or not."""
+        from tests.test_lesson_card_parts import _story as parted_story
+
+        _install(srs_db, _spoken_lesson([("Hei!", "no"), ("Noe helt annet.", "no")], parted_story()))
+
+        lines = await _lines()
+
+        assert [(ln["line_key"], ln["dialogue_index"]) for ln in lines] == [
+            ("sent:test-01:1", 0),
+            ("sent:test-01:2.1", None),
+            ("sent:test-01:2.2", None),
+        ]

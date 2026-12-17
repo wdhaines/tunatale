@@ -629,9 +629,7 @@ def estimate_render(
     renderer synthesizes it outside the sections.
     """
     if section_types is None:
-        # A whole render draws the card list's parts too (tegj.28): price them with it.
-        parts = card_part_section(lesson)
-        scoped = lesson if parts is None else replace(lesson, sections=[*lesson.sections, parts])
+        scoped = whole_render(lesson)
     else:
         scoped = replace(lesson, sections=[s for s in lesson.sections if s.section_type in section_types])
     code = lesson.language_code
@@ -722,6 +720,16 @@ def _planned_requests(lesson: Lesson, section: Section) -> list[tuple[Phrase, Sy
 
 #: Where a render records the takes of the card list's parts (tegj.28): in no section.
 CARD_PARTS = "card_parts"
+
+
+def whole_render(lesson: Lesson) -> Lesson:
+    """*lesson* as a whole render draws it: its sections, plus the card list's parts (tegj.28).
+
+    The one definition both pricing instruments use (``estimate_render`` and
+    ``scripts/report_render_cost.py``), so they cannot disagree (review F1, 2026-12-17).
+    """
+    parts = card_part_section(lesson)
+    return lesson if parts is None else replace(lesson, sections=[*lesson.sections, parts])
 
 
 def card_part_section(lesson: Lesson) -> Section | None:
