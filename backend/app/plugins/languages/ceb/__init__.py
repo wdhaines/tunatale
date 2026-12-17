@@ -213,10 +213,14 @@ register(
                 # The owner's picks by ear, 2026-12-15 (tunatale-tegj.24), from
                 # 13 voices on each character's own English beside Emma (Miss
                 # Wilby's); every one voices "So long." / "I'm fine." /
-                # "Good morning." with 0.6-0.9 s of speech, so none clips.
+                # "Good morning." with 0.6-0.9 s of speech, but that does not
+                # show a clipped ONE-word line: check "Yes." too (Cora below).
                 "female-3": "en-US-LolaMultilingualNeural",
                 "female-4": "en-US-EvelynMultilingualNeural",
-                "female-5": "en-US-CoraMultilingualNeural",
+                # Perla: the owner's second pick, 2026-12-17 (tunatale-rm9p).
+                # Cora, the first, clips every lone word ("Yes." 90 ms of
+                # voice, against 390 for Phoebe and 480 for Emma).
+                "female-5": "en-US-PhoebeMultilingualNeural",
                 "female": "en-US-EmmaMultilingualNeural",
                 "male": "en-US-LewisMultilingualNeural",
             },

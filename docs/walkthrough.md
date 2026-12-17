@@ -643,7 +643,7 @@ for code in ('sl', 'no', 'tl', 'ceb'):
   male-3      ceb-PH-AlgenibGemini                     reads English as fr-FR-RemyMultilingualNeural
   female-3    ceb-PH-GacruxGemini                      reads English as en-US-LolaMultilingualNeural
   female-4    ceb-PH-AchernarGemini                    reads English as en-US-EvelynMultilingualNeural
-  female-5    ceb-PH-AoedeGemini                       reads English as en-US-CoraMultilingualNeural
+  female-5    ceb-PH-AoedeGemini                       reads English as en-US-PhoebeMultilingualNeural
 ```
 
 Several design decisions are visible in that output.
