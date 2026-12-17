@@ -270,6 +270,29 @@ class TestAudio:
         assert (media / db.get_sentence_audio_filename(opener)).read_bytes() == f"Hei!|{NB_B}".encode()
         assert answer == f"take_{natural_take(lesson, 'Hei, hvordan gar det?', cache_dir=cache).name}"
 
+    def test_a_recast_role_still_finds_the_takes_the_lesson_was_rendered_with(self, tmp_path, language_no):
+        """A stored lesson keeps its voices when a role is recast, so its cards must ask for those.
+
+        Cebuano male-3 moved from Algenib to Algieba (tunatale-tegj.20) with Wolff 1-2 still said by
+        Algenib: a card minted after that asked for Algieba's take, found none and stayed silent.
+        """
+        db = SRSDatabase(":memory:")
+        cache, media = tmp_path / "cache", tmp_path / "media"
+        cache.mkdir()
+        media.mkdir()
+        lesson = _lesson_with_takes(cache)
+        minted = mint_lesson_cards(db, "no", {"cards": _cards()})
+        recast = {role: "nb-NO-RecastNeural" for role in language_no.tts_voice_map}
+
+        attach_lesson_card_audio(db, minted, lesson, recast, cache_dir=cache, media_dir=media)
+
+        by_key = {card.unit.disambig_key: cid for cid, card in minted if card.unit.disambig_key}
+        line2 = by_key["sent:test-01:2"]
+        answer, cue = db.get_sentence_audio_filename(line2), db.get_media_filename(line2, "audio_cue")
+        assert answer is not None and cue is not None
+        assert (media / answer).read_bytes() == f"Hei, hvordan gar det?|{NB_A}".encode()
+        assert (media / cue).read_bytes() == f"Hei!|{NB_B}".encode()
+
     def test_a_word_is_left_to_the_listen_media(self, tmp_path, language_no):
         db = SRSDatabase(":memory:")
         cache, media = tmp_path / "cache", tmp_path / "media"

@@ -429,7 +429,8 @@ _EN_CASTS = {
         "male-2": "en-US-DustinMultilingualNeural",  # Orus 139.2
         # The owner's ear, 2026-12-07 (tunatale-h0q3.4), from 13 voices on
         # Gamelo's and Dr. Fernandez's own English: the deepest (97 Hz on
-        # those lines), like Algenib (~90 Hz) among the Cebuano men.
+        # those lines). Algieba, male-3 since 2026-12-17, is again the deepest
+        # of the Cebuano men (tunatale-tegj.20), so Remy stays.
         "male-3": "fr-FR-RemyMultilingualNeural",
         # The owner's ear, 2026-12-15 (tunatale-tegj.24), from 13 voices on
         # Mrs. Abellana's, Inday's and Perla's own English, each beside Emma.

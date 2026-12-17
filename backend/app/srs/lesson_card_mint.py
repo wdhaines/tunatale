@@ -37,7 +37,7 @@ from app.audio.sentence_card_audio import attach_drill_card_audio, attach_senten
 from app.cards.pitch_line import write_pitch_media
 from app.common.guid import compute_guid
 from app.languages import short_form_pairs, spelling_main
-from app.models.lesson import Lesson
+from app.models.lesson import Lesson, SectionType
 from app.srs.drill_card import DrillCard, drill_card
 from app.srs.lesson_cards import COURSE_SOURCE, LessonCard, fill_cue_context, item_cue_key, lesson_cards
 from app.srs.sense_match import names_same_sense, shared_sense_card
@@ -466,6 +466,21 @@ def _relocate(card: SentenceCard, text: str) -> tuple[int, int] | None:
     return found[occurrence].span() if occurrence < len(found) else None
 
 
+def _lesson_voices(lesson: Lesson) -> dict[str, str]:
+    """Each speaker's role and the voice *lesson* itself says it in, read off its Natural Speed lines.
+
+    A stored lesson keeps its voices when the language recasts a role, so its takes are in
+    these and not in today's ``tts_voice_map`` (Cebuano male-3, tunatale-tegj.20).
+    """
+    return {
+        phrase.role: phrase.voice_id
+        for section in lesson.sections
+        if section.section_type is SectionType.NATURAL_SPEED
+        for phrase in section.phrases
+        if phrase.role and phrase.language_code == lesson.language_code
+    }
+
+
 def attach_lesson_card_audio(
     db,
     minted: list[tuple[int, LessonCard]],
@@ -480,15 +495,20 @@ def attach_lesson_card_audio(
     from the TTS cache ``scripts/voice_exercises.py`` filled (``exercise_card_audio``). *minted* is every row to
     voice (:func:`lesson_card_rows`); a kind a row already has is left as it is.
 
+    A take is asked for in the voice the lesson says the role in; *voice_map*, the
+    language's cast today, answers for a role the lesson's lines do not have, and for an
+    exercise, whose clips were made from it.
+
     The blanks the learner mined on a line are in no card list: each gets a copy
     of its line's takes, as ``sentence_mining.add_blank`` gives one at the tap.
     A word's audio is not here: it is an ordinary vocab card, voiced by the
     listen's media step like any other.
     """
+    voices = {**voice_map, **_lesson_voices(lesson)}
     for cid, card in minted:
         drill = drill_card(card.unit)
         if drill is not None:
-            voice = voice_map.get(card.role)
+            voice = (voice_map if drill.exercise else voices).get(card.role)
             # An exercise is in no lesson audio: its clips are its own section's (tunatale-h0q3.45).
             source = exercise_lesson(drill, lesson.language_code, voice) if drill.exercise else lesson
             attach_drill_card_audio(
@@ -505,9 +525,9 @@ def attach_lesson_card_audio(
             lesson,
             cache_dir=cache_dir,
             media_dir=media_dir,
-            answer_voice=voice_map.get(card.role),
-            cue_voice=voice_map.get(card.cue_role) if card.cue_role else None,
-            voice_map=voice_map,
+            answer_voice=voices.get(card.role),
+            cue_voice=voices.get(card.cue_role) if card.cue_role else None,
+            voice_map=voices,
         )
         _copy_takes_to_mined(db, cid, sentence.line_key)
         if sentence.pitch:

@@ -817,9 +817,10 @@ class TestCebuanoRegistration:
             "female-2": "ceb-PH-DespinaGemini",
             "male-1": "ceb-PH-CharonGemini",
             "male-2": "ceb-PH-OrusGemini",
-            # The owner's ear, 2026-12-07 (tunatale-h0q3.4): Gamelo and
-            # Dr. Fernandez stop borrowing male-1 / male-2.
-            "male-3": "ceb-PH-AlgenibGemini",
+            # Gamelo and Dr. Fernandez. Algenib until 2026-12-17: on gemini-3.8
+            # he sits at Charon's pitch, and Algieba is the one voice of 13 that
+            # keeps its distance from Charon and Orus (tunatale-tegj.20).
+            "male-3": "ceb-PH-AlgiebaGemini",
             # The owner's ear, 2026-12-15 (tunatale-tegj.24): Wolff 3 has four
             # women in its scenes. Mrs. Abellana, Inday, and Perla (who leaves
             # Despina, too close to Kore; Despina stays female-2 for Wolff 2).
@@ -843,7 +844,14 @@ class TestCebuanoRegistration:
             "ceb-PH-OrusGemini": -5.0,
             # Anchored to Charon on two Wolff lines both voices read
             # (2026-12-07): Charon -16.7 vs Algenib -17.5 LUFS, so -3.1 + 0.8.
+            # Out of the cast since 2026-12-17, but stored Wolff 1-2 lessons
+            # still say male-3 with him: without his gain they would re-assemble
+            # 2.3 dB too loud.
             "ceb-PH-AlgenibGemini": -2.3,
+            # Anchored to Charon AND Orus on the 8 audition lines all three read
+            # (gemini-3.8, 2026-12-17): -3.95 from Charon, -5.45 from Orus,
+            # whose own 2.5-era gains are 1.5 dB apart on 3.8. The mean.
+            "ceb-PH-AlgiebaGemini": -4.7,
             # Anchored to Kore on the 2026-12-15 audition lines all read
             # (gemini-3.8, raw LUFS, mean Kore-minus-voice): Gacrux +1.05 over
             # 4 lines, Achernar +1.28 over 4, Aoede +3.04 over 7.

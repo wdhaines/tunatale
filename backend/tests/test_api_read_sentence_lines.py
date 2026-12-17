@@ -33,7 +33,7 @@ def _spoken_lesson(phrases: list[tuple[str, str]] | None = None, story: dict | N
         sections=[
             Section(
                 SectionType.NATURAL_SPEED,
-                [Phrase(text, "voice", lang, role="female-1") for text, lang in phrases],
+                [Phrase(text, "nb-NO-PernilleNeural", lang, role="female-1") for text, lang in phrases],
             )
         ],
         generation_metadata={"story": story if story is not None else _story()},

@@ -24,6 +24,21 @@ control: kini/kining takes scored as if the text said kiri/kiring     68  68    
 It is asked of every 3.8 take that holds a listed word: lines, build-up pieces and words said on their own. The
 evidence for a lone word that is right is thin: two of the weak 2.5 labels ("kiri", +6.19 and +6.30). Add a word
 only with the same measurement. Wolff also lists a short form *ri*, which no take has been heard for.
+
+No respelling or style note fixes 3.8's kiri, and a re-draw can. Takes this check passed, of 6 (Charon and Kore,
+three each, 2026-12-17; ``~/TunaTaleLive/research/gemini38-kiri-2026-12/scores.json``, scored, not heard):
+
+=====================  ============  ========  =============  =========  ====
+request                Kiri siyay …  Kiri bay  Imo ba kiring  kiri siya  kiri
+=====================  ============  ========  =============  =========  ====
+as sent today          2             4         1              3          6
+Wolff's accent (kirí)  1             2         0              the same   the same
+split (ki-ri)          2             2         0              3          3
+a style note           1             2         1              5          6
+=====================  ============  ========  =============  =========  ====
+
+So the request stays as it is, and a give-up, logged as blocking, is worth another round of draws: 'kiri siya' in
+the live day 32 gave up once (four of four said kini) and came right on the third take of the next round.
 """
 
 from __future__ import annotations
