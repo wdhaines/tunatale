@@ -340,6 +340,8 @@ register(
         # Every word cites Wolff's dictionary; tests/test_ui_catalog.py checks each
         # citation against the shipped lexicon (tunatale-xqqz.2).
         ui_catalog_path=_DATA / "ui_catalog.json",
+        # What the narrator says before a drill, in Cebuano (tunatale-h0q3.16).
+        drill_instructions_path=_DATA / "drill_instructions.json",
         # The catalog's missing words, released 3 a day by the sync (tunatale-xqqz.4).
         ui_cards_path=_DATA / "ui_cards.tsv",
         # The Gemini drill voices are told what to say by an instruction rather

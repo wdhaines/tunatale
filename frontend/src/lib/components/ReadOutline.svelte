@@ -40,7 +40,10 @@
 					{#if drill.model}
 						<span class="ceb">{shownText(drill.model)}</span>
 					{/if}
-					<span class="note">{drill.instruction}</span>
+					<span class="note">{shownText(drill.opener)}</span>
+					{#if drill.note}
+						<span class="note">{drill.note}</span>
+					{/if}
 				{:else}
 					<span class="head">{tab.label}</span>
 					{#if tab.kind === 'key_phrases' && keyPhraseCount !== null}

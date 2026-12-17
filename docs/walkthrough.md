@@ -496,7 +496,7 @@ print(textwrap.fill(', '.join(names), 100))
 ```
 
 ```output
-68 LanguageConfig fields:
+69 LanguageConfig fields:
 language, preprocessor_factory, deck_id, mint_deck_id, notetype_profiles, vocab_notetype, l2_scorer,
 lemmatizer_type, syllabifier_fn, morphology_profile, slow_word_fn, story_text_normalizer,
 definite_form_fn, lemma_plausible_fn, lemma_repair_fn, lemma_repair_rev, multiword_traps_fn,
@@ -505,11 +505,11 @@ dictionary_fields_fn, short_form_pairs_fn, contraction_rivals_fn, dictionary_glo
 cloze_parts_fn, joined_parts_fn, card_word_stress_fn, card_word_final_stop_fn, chart_link_fn,
 chart_card_html_fn, prefix_fn, infinitive_marker, verb_headword_fn, gender_articles, noun_gender_fn,
 style_notes, cefr_descriptions, function_words_path, numbers_path, spatial_path, pronouns_path,
-verb_chart_path, calendar_path, ui_catalog_path, ui_cards_path, disambig_pos_keyed,
-breakdown_spans_fn, alignment, take_check, spelling_marks_fn, tts_spelling_fn, planner_example,
-wordfreq_lang, frequency_table_path, a1_morphology, lexicon_factory, phoneme_planner_factory,
-ipa_read_in_voice_locale, ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines,
-ipa_for_card_words, phrase_match_exact_form, lemma_table_path, built_data
+verb_chart_path, calendar_path, ui_catalog_path, drill_instructions_path, ui_cards_path,
+disambig_pos_keyed, breakdown_spans_fn, alignment, take_check, spelling_marks_fn, tts_spelling_fn,
+planner_example, wordfreq_lang, frequency_table_path, a1_morphology, lexicon_factory,
+phoneme_planner_factory, ipa_read_in_voice_locale, ipa_for_drill_phrases, ipa_for_enunciated_lines,
+ipa_for_natural_lines, ipa_for_card_words, phrase_match_exact_form, lemma_table_path, built_data
 ```
 
 The nine fields added since the 2026-10-01 edition are all Cebuano's, and all are about a dictionary or a voice: `variant_pairs_fn` and `short_form_pairs_fn` (which spellings are one word, §3.9), `dictionary_fields_fn`, `dictionary_gloss_fn` and `parts_fn` (Wolff's dictionary on cards and in the reader, §3.9, §11.10), `take_check` (re-drawing a Gemini take that says a `t` as `p`, §7.3), and three IPA flags, `ipa_for_enunciated_lines`, `ipa_for_natural_lines` and `ipa_for_card_words`, that send a whole line or card word to the voice with its reading. Since then `spelling_marks_fn` (tunatale-tegj.5): a word's stress spelled as an accent for gemini-3.8, which reads no IPA (`ceb/marks.py`). And `joined_parts_fn` (tunatale-xz8x): how a marker joined to its host is written in the reader's parts line (`unsa + -y`, `ko + -g (og)`), moved out of core `transcript.py` so core keeps no Cebuano tails (`ceb/joined_parts.py`). And `contraction_rivals_fn` (tunatale-14b9): the contractions the take check already knew (`way` for `walay`), now read at import too, so a key phrase that only swaps a short form for its long one leaves Key Phrases rather than being taught as new (`generation/key_phrase_repeats.py`). And `lemma_repair_fn` with its `lemma_repair_rev` (tunatale-8h3z): Norwegian's repair of an imperative the lemma table clipped to a non-word (`spis` → `spi` becomes `spise`), applied by the table lemmatizer, whose cache key carries the revision (`no/morphology.py`).
@@ -547,10 +547,10 @@ ceb Cebuano    locale=ceb-PH  lemmatizer=table  style=True
       dictionary_fields_fn, short_form_pairs_fn, contraction_rivals_fn, dictionary_gloss_fn, parts_fn,
       cloze_parts_fn, joined_parts_fn, card_word_stress_fn, card_word_final_stop_fn, chart_link_fn,
       chart_card_html_fn, prefix_fn, cefr_descriptions, function_words_path, numbers_path,
-      spatial_path, pronouns_path, verb_chart_path, calendar_path, ui_catalog_path, ui_cards_path,
-      take_check, spelling_marks_fn, tts_spelling_fn, frequency_table_path, a1_morphology,
-      phoneme_planner_factory, ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines,
-      ipa_for_card_words, lemma_table_path
+      spatial_path, pronouns_path, verb_chart_path, calendar_path, ui_catalog_path,
+      drill_instructions_path, ui_cards_path, take_check, spelling_marks_fn, tts_spelling_fn,
+      frequency_table_path, a1_morphology, phoneme_planner_factory, ipa_for_drill_phrases,
+      ipa_for_enunciated_lines, ipa_for_natural_lines, ipa_for_card_words, lemma_table_path
 en  English    locale=en-US  lemmatizer=lowercase  style=False
       (none: gloss language only)
 no  Norwegian  locale=nb-NO  lemmatizer=stanza  style=True
@@ -1749,7 +1749,7 @@ tl ['magkape ako', 'ko', 'a', 'ako', 'pe', 'ka', 'kape', 'mag', 'magkape', 'magk
 
 Seven call sites write lesson-shaped content: the pipeline's generate path, the pipeline's grammar-day path (a drill-only lesson, §6.12), `POST /api/story/generate`, `POST /api/story/import`, and the review-session create, paste-import and in-place import routes. Each used to perform the post-generation steps by hand and drop different ones; the observable bug was that creating a review session never rendered audio while creating a lesson always did. `generation/publishing.py::publish_lesson` is the one ordering they now share, and the ordering is load-bearing:
 
-0. `target.prepare(lesson, srs_db=..., lemmatizer=...)`: what only the placement knows. For a curriculum day that is the closing affix drill of the day's pattern (`CurriculumDayTarget.prepare` calls `story_pattern.add_day_drill`, §6.12). It lives here, not in the two places that generate or import a story, so a lesson made by hand from the exported prompt ends on the same drill as one the pipeline wrote. A review session's `prepare` does nothing.
+0. `target.prepare(lesson, srs_db=..., lemmatizer=...)`: what only the placement knows. For a curriculum day that is the closing affix drill of the day's pattern (`CurriculumDayTarget.prepare` calls `story_pattern.add_day_drill`, §6.12). Then `drill_instructions.py::switch_instructions` says the narrator's instructions in the learner's language where the lesson opts in (docs/lesson-authoring.md § `instructions_l2`). It lives here, not in the two places that generate or import a story, so a lesson made by hand from the exported prompt ends on the same drill as one the pipeline wrote. A review session's `prepare` does nothing.
 1. `resolve_lesson_lemmas` (awaited): disambiguates words for table-lemmatizer languages (§8); a no-op for others. `llm` is a required keyword so a new writer cannot skip it.
 2. `annotate_chunk_upos_for_lesson` (awaited, **before** the write): tags breakdown chunks with part of speech so the IPA planner (§7) can choose pronunciations. A detached task races the write, so the tags land on an in-memory object nobody persists again. On 2026-08-26 a fresh lesson had 0 of 47 chunks tagged, and re-annotating the stored copy tagged all 47.
 3. `known_buildups.trim_well_known_buildups`: a word the learner knows well (`mastery.is_well_known`, the due-date rule of §8.7, read off the transcript) loses its syllable-by-syllable pieces, in key phrases and drill alike; the word and the phrase built backwards from it stay (owner, 2026-10-14: "that would save some length as well"). It is an enrichment, so a failure logs a warning and the lesson keeps every buildup.

@@ -7,10 +7,12 @@ from dataclasses import dataclass, field
 from app.generation.section_builder import key_phrase_groups
 from app.models.lesson import (
     DRILL_PROMPT_ROLE,
+    INSTRUCTION_FOLLOWER_ROLES,
     TAKE_ROLE_CONTEXT,
     TAKE_ROLE_NAME,
     TAKE_ROLE_YOUR_TURN,
     Lesson,
+    Phrase,
     SectionType,
 )
 
@@ -49,12 +51,20 @@ def _next_is_l2(section, timing: list[CueTiming], idx: int, l2_code: str) -> boo
     return next_phrase.language_code == l2_code
 
 
-def _next_is_prompt(section, timing: list[CueTiming], idx: int) -> bool:
-    """Whether the phrase after ``timing[idx]`` is an L2 drill prompt.
+def _is_form(phrase: Phrase, l2_code: str) -> bool:
+    """Whether a drill phrase is a form: the target language, unless the narrator says it (tunatale-h0q3.16)."""
+    return phrase.language_code == l2_code and phrase.role != "narrator"
 
-    Only asked once :func:`_next_is_l2` has said there is an L2 phrase there.
+
+def _opens_on_a_form(section, timing: list[CueTiming], idx: int, l2_code: str) -> bool:
+    """Whether the narrator's line at ``timing[idx]`` leads into a form that is not a prompt.
+
+    What follows an instruction (its English, its hint) is part of its block,
+    so the phrase asked about is the first one after them.
     """
-    return section.phrases[timing[idx + 1].phrase_index].role == DRILL_PROMPT_ROLE
+    after = (section.phrases[te.phrase_index] for te in timing[idx + 1 :])
+    following = next((p for p in after if p.role not in INSTRUCTION_FOLLOWER_ROLES), None)
+    return following is not None and _is_form(following, l2_code) and following.role != DRILL_PROMPT_ROLE
 
 
 def _build_dialogue_refs(lesson: Lesson, timing: list[CueTiming], section_idx: int) -> list[Cue]:
@@ -129,6 +139,10 @@ def _build_drill_refs(lesson: Lesson, timing: list[CueTiming], section_idx: int)
     opens on an English title, so a form never comes before the first item;
     ``max`` only keeps a malformed section's index from going negative.
 
+    The narrator's instruction may itself be in the target language, and its
+    English or a hint may follow it (tunatale-h0q3.16). The three are one block
+    with one ref, opened or not by what comes after the block.
+
     Never a ``line`` ref: that is an index into the transcript's dialogue, and
     a drill item is not in it.
     """
@@ -140,14 +154,17 @@ def _build_drill_refs(lesson: Lesson, timing: list[CueTiming], section_idx: int)
     # in it, so a built-up form (whole, its pieces, whole again) is ONE item, as
     # a key phrase is.
     item_n = -1
+    ref: dict = {"kind": "narration"}
 
     for i, te in enumerate(timing):
         phrase = section.phrases[te.phrase_index]
-        if phrase.language_code == l2_code:
+        if phrase.role in INSTRUCTION_FOLLOWER_ROLES:
+            pass  # the block's: the ref its instruction has
+        elif _is_form(phrase, l2_code):
             if phrase.role == DRILL_PROMPT_ROLE:
                 item_n += 1
-            ref: dict = {"kind": "drill", "target_index": max(item_n, 0)}
-        elif _next_is_l2(section, timing, i, l2_code) and not _next_is_prompt(section, timing, i):
+            ref = {"kind": "drill", "target_index": max(item_n, 0)}
+        elif _opens_on_a_form(section, timing, i, l2_code):
             item_n += 1
             ref = {"kind": "drill", "target_index": item_n}
         else:
@@ -205,7 +222,7 @@ def _build_take_role_refs(lesson: Lesson, timing: list[CueTiming], section_idx: 
         if _opens_take_role_item(phrase.role, before):
             item_n += 1
         before = phrase.role
-        if phrase.role == "narrator":
+        if phrase.role == "narrator" or phrase.role in INSTRUCTION_FOLLOWER_ROLES:
             ref: dict = {"kind": "narration"}
         else:
             ref = {"kind": "drill", "target_index": item_n}

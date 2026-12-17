@@ -81,6 +81,7 @@ from app.audio.renderer import build_lesson_renderer  # noqa: E402
 from app.audio.tts_factory import get_tts_service  # noqa: E402
 from app.cards.pronoun_picture import has_second_sense  # noqa: E402
 from app.config import settings  # noqa: E402
+from app.generation.drill_instructions import switch_instructions  # noqa: E402
 from app.generation.known_buildups import trim_well_known_buildups  # noqa: E402
 from app.generation.story import build_lesson_from_story  # noqa: E402
 from app.generation.story_pattern import add_day_drill  # noqa: E402
@@ -88,7 +89,7 @@ from app.languages import (  # noqa: E402
     get_language,
     resolve_db_path,
 )
-from app.models.lesson import Lesson, Section  # noqa: E402
+from app.models.lesson import INSTRUCTION_FOLLOWER_ROLES, Lesson, Section  # noqa: E402
 from app.srs.database import SRSDatabase  # noqa: E402
 from app.storage.store import ContentStore  # noqa: E402
 
@@ -115,6 +116,8 @@ def rebuild(
     # lines are chosen against the learner's deck AS IT IS NOW (*srs_db*), so a
     # rebuild can end on lines the first build held back.
     add_day_drill(rebuilt, language, curriculum, day, srs_db=srs_db, lemmatizer=None, store=store, owner=owner)
+    # As publishing does: an opted-in lesson's instructions, counted over the earlier days.
+    switch_instructions(rebuilt, language, curriculum_id, day, store=store)
     # As publishing does: words the learner knows well are not taken apart.
     if srs_db is not None:
         trim_well_known_buildups(rebuilt, srs_db, None)
@@ -178,7 +181,8 @@ def voices_only(stored: Lesson, rebuilt: Lesson) -> tuple[Lesson, list[str]]:
             kept.append(ss.section_type.value)
             phrases = [
                 replace(p, voice_id=rebuilt.narrator_voice)
-                if p.role == "narrator" and p.voice_id == stored.narrator_voice
+                if (p.role == "narrator" or p.role in INSTRUCTION_FOLLOWER_ROLES)
+                and p.voice_id == stored.narrator_voice
                 else p
                 for p in ss.phrases
             ]

@@ -12,9 +12,10 @@ Design: docs/lesson-authoring.md.
 from __future__ import annotations
 
 from app.audio.model_pin import KNOWN_GEMINI_MODELS
+from app.generation.drill_instructions import carries_hint, instruction_lines, instruction_voice
 from app.generation.ids import mint_id
 from app.generation.key_phrase_repeats import drop_taught_key_phrases
-from app.generation.section_builder import STORY_DRILL_KINDS
+from app.generation.section_builder import STORY_DRILL_KINDS, drill_cue_speaker
 from app.generation.story import build_lesson_from_story
 from app.models.language import Language
 from app.models.lesson import (
@@ -76,10 +77,11 @@ def _validate_take_role(take_role: object, scenes: list) -> None:
 
 
 def _validate_per_character(take_role: dict, field: str, speaking: list[str]) -> None:
-    """``take_role.<field>``: a non-empty English string for each speaking character, and for no one else.
+    """``take_role.<field>``: a non-empty string for each speaking character, and for no one else.
 
     ``instructions`` is said before a character's tracks; ``names`` is how the
-    narrator says the name at each change of speaker (tunatale-h0q3.92).
+    narrator says the name at each change of speaker (tunatale-h0q3.92);
+    ``instructions_l2`` is the instruction in the learner's language (tunatale-h0q3.16).
     """
     entries = take_role.get(field)
     if not isinstance(entries, dict):
@@ -92,6 +94,34 @@ def _validate_per_character(take_role: dict, field: str, speaking: list[str]) ->
             raise ValueError(f"take_role.{field}.{character} names a character with no line")
         if not isinstance(text, str) or not text.strip():
             raise ValueError(f"take_role.{field}.{character} must be a non-empty string")
+
+
+def _validate_instructions_l2(story: dict, scenes: list, drills: list[dict], language: Language | None) -> None:
+    """The opt-in to instructions in the learner's language (tunatale-h0q3.16).
+
+    The narrator switches whole lines, so a hint written onto the end of one
+    would stay in the way: it goes in the drill's ``instruction_note``. And the
+    voice that says the instruction may not be the one that then says the drill's
+    first cue, half a second later.
+    """
+    if story["instructions_l2"] is not True:
+        raise ValueError("instructions_l2 must be true when present")
+    if "take_role" in story:
+        speaking = list(dict.fromkeys(line["character"] for scene in scenes for line in scene.get("lines", [])))
+        _validate_per_character(story["take_role"], "instructions_l2", speaking)
+    if language is None:
+        return
+    lines = instruction_lines(language)
+    voice = instruction_voice(language)
+    for i, drill in enumerate(drills):
+        if carries_hint(drill.get("instruction") or "", lines):
+            raise ValueError(
+                f"drills[{i}].instruction goes on after a line the narrator says in {language.name}: "
+                "put the hint in instruction_note"
+            )
+        speaker = drill_cue_speaker(drill, scenes)
+        if language.tts_voice_map[speaker] == voice:
+            raise ValueError(f"drills[{i}] is cued by {speaker!r}, the voice that says the instructions: name another")
 
 
 def validate_story(story: object, language: Language | None = None) -> None:
@@ -161,6 +191,8 @@ def validate_story(story: object, language: Language | None = None) -> None:
                 _require(drill, path, (field,))
         if kind == "transformation" or "instruction" in drill:
             _require(drill, path, ("instruction",))
+        if "instruction_note" in drill:
+            _require(drill, path, ("instruction_note",))
         for field in ("speaker", "answer_speaker"):
             if field in drill:
                 _require(drill, path, (field,))
@@ -180,6 +212,8 @@ def validate_story(story: object, language: Language | None = None) -> None:
 
     for i, drill in enumerate(drills):
         validate_drill(drill, f"drills[{i}]")
+    if "instructions_l2" in story:
+        _validate_instructions_l2(story, scenes, drills, language)
     exercises = story.get("exercises", [])
     validate_exercises(exercises, validate_drill)
     if "cards" in story:

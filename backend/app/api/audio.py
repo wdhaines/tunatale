@@ -145,6 +145,14 @@ def _with_spellings(cues: list[dict], spellings: dict[str, str]) -> list[dict]:
     ]
 
 
+def _with_english(cues: list[dict], instructions: dict[str, str]) -> list[dict]:
+    """*cues* with the English of each instruction the narrator says in the lesson's language (tunatale-h0q3.16)."""
+    return [
+        {**c, "english": instructions[c["text"]]} if c["role"] == "narrator" and c["text"] in instructions else c
+        for c in cues
+    ]
+
+
 def _stored_section(lesson: Lesson | None, index: int, section_type: str) -> Section | None:
     """The lesson's section at *index*, if it is still the one this audio row was rendered from."""
     sections = lesson.sections if lesson is not None else []
@@ -170,11 +178,16 @@ async def get_lesson_audio(lesson_id: str, request: Request):
     lesson = store.get_readable_content(lesson_id)
     spellings = story_drill_spellings(lesson_story(lesson)) if lesson is not None else {}
 
+    instructions = ((lesson.generation_metadata or {}) if lesson is not None else {}).get("instructions", {})
+
+    def shown(raw: str) -> list[dict]:
+        return _with_english(_with_spellings(json.loads(raw), spellings), instructions)
+
     sections = []
     for r in section_rows:
         section_type_str = r["section_type"] or ""
         title = _section_title(section_type_str)
-        section_cues = _with_spellings(json.loads(r["cues_json"]), spellings) if r["cues_json"] else None
+        section_cues = shown(r["cues_json"]) if r["cues_json"] else None
         sections.append(
             {
                 "audio_id": r["id"],
@@ -189,7 +202,7 @@ async def get_lesson_audio(lesson_id: str, request: Request):
     cues: list | None = None
     raw = full_row.get("cues_json")
     if raw is not None:
-        cues = _with_spellings(json.loads(raw), spellings)
+        cues = shown(raw)
 
     return {
         "audio_id": full_row["id"],

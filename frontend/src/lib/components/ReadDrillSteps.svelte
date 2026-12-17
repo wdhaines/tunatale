@@ -36,7 +36,10 @@
 	);
 </script>
 
-<p class="instruction">{drill.instruction}</p>
+<p class="instruction">{shownText(drill.opener)}</p>
+{#if drill.note}
+	<p class="hint">{drill.note}</p>
+{/if}
 {#if drill.model}
 	<div class="model">
 		<span class="label">{t('readDrill.model')}</span>
@@ -73,6 +76,11 @@
 <style>
 	.instruction {
 		margin: 0 0 0.6rem;
+		color: var(--color-muted);
+	}
+	.hint {
+		margin: -0.35rem 0 0.6rem;
+		font-size: 0.88rem;
 		color: var(--color-muted);
 	}
 	.model {

@@ -48,6 +48,7 @@ from pathlib import Path
 from typing import Protocol
 
 from app.audio.render_service import render_lesson_audio
+from app.generation.drill_instructions import switch_instructions
 from app.generation.ids import mint_id
 from app.generation.known_buildups import trim_well_known_buildups
 from app.generation.lemma_annotation import _prewarm_lesson, annotate_chunk_upos_for_lesson
@@ -158,6 +159,9 @@ class CurriculumDayTarget:
         as one the pipeline wrote. A grammar lesson and a lesson that already
         has a drill are left alone (``add_closing_drill``). The learner's deck
         decides which whole lines the drill may end on.
+
+        Then the narrator's instructions, in the learner's language when the
+        lesson opts in and the earlier days have said them enough in English.
         """
         add_day_drill(
             lesson,
@@ -168,6 +172,10 @@ class CurriculumDayTarget:
             lemmatizer=lemmatizer,
             store=self._store,
             owner=self._user_id is None,
+        )
+        # After the drill, so the lesson's drill section is whole.
+        switch_instructions(
+            lesson, get_language(self._language_code), self._curriculum_id, self._day, store=self._store
         )
 
     def taught_prefixes(self, srs_db) -> frozenset[str]:

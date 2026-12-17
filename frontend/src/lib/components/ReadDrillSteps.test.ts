@@ -3,6 +3,7 @@ import { fireEvent, render } from "@testing-library/svelte";
 import type { Cue } from "#lib/api.js";
 import type { PlaybackController } from "#lib/playback/playbackController.svelte.js";
 import type { StoryDrill } from "#lib/playback/sectionLine.js";
+import { englishFor } from "#lib/i18n/labelReveal.js";
 import { captionBlurPref } from "#lib/stores/captionBlurPref.svelte.js";
 import ReadDrillSteps from "./ReadDrillSteps.svelte";
 
@@ -30,7 +31,7 @@ const a1 = cue(4, "answer", "Nia si Huwan dinhi.", 1);
 const p2 = cue(5, "prompt", "sila", null); // a cue with no ref: seek to it instead
 const drill: StoryDrill = {
   opener,
-  instruction: opener.text,
+  note: "",
   model,
   label: model.text,
   steps: [
@@ -59,6 +60,25 @@ describe("ReadDrillSteps", () => {
     expect(getByText("Nia siya dinhi.")).toBeTruthy();
     expect(getByText("si Huwan")).toBeTruthy();
     expect(getByText("sila")).toBeTruthy();
+  });
+
+  it("writes a Cebuano instruction as said, the hint under it, the English for a long-press", () => {
+    const said = {
+      ...cue(1, "narrator", "Gamita ang bag-ong pulong.", 0),
+      english: "Say it with the new word.",
+    };
+    const note = "A short word like ko goes right after dili.";
+    const { container } = render(ReadDrillSteps, {
+      props: { drill: { ...drill, opener: said, note }, controller: null },
+    });
+    expect(container.querySelector(".instruction")!.textContent).toBe("Gamita ang bag-ong pulong.");
+    expect(container.querySelector(".hint")!.textContent).toBe(note);
+    expect(englishFor("Gamita ang bag-ong pulong.")).toBe("Say it with the new word.");
+  });
+
+  it("has no hint line for a drill with no hint", () => {
+    const { container } = render(ReadDrillSteps, { props: { drill, controller: null } });
+    expect(container.querySelector(".hint")).toBeNull();
   });
 
   it("offers no ▶ without a player", () => {
@@ -133,7 +153,7 @@ describe("ReadDrillSteps", () => {
 
   it("leaves out the model line for a drill that has none", () => {
     const { queryByText } = render(ReadDrillSteps, {
-      props: { drill: { ...drill, model: null, label: drill.instruction }, controller: null },
+      props: { drill: { ...drill, model: null, label: opener.text }, controller: null },
     });
     expect(queryByText("Model")).toBeNull();
   });

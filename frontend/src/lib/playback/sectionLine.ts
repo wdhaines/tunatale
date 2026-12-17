@@ -7,7 +7,8 @@
 // rendered, with no new field and no re-render, because the story-drill
 // builder (section_builder.py::build_story_drill_section) emits a fixed shape:
 // the narrator's title, then for each drill exactly one narrator instruction,
-// an optional model, and cue/answer pairs. Its prompts are in the lesson's
+// that instruction's English or a hint (roles of their own), an optional model,
+// and cue/answer pairs. Its prompts are in the lesson's
 // language. A rule-built affix drill (build_affix_drill_section) speaks its
 // prompts in the narrator's English and has many narrator lines, so it is
 // told apart by its prompts and keeps the plain title. Measured on all 24
@@ -19,9 +20,15 @@
 
 import type { Cue } from "#lib/api.js";
 import { t } from "#lib/i18n/i18n.svelte.js";
+import { recordSwitched } from "#lib/i18n/labelReveal.js";
 
-/** The words a screen prints for a cue: its written spelling where it has one, else what is said. */
+/**
+ * The words a screen prints for a cue: its written spelling where it has one, else what is said.
+ * An instruction said in the lesson's language is a switched label (tunatale-h0q3.16): printing it
+ * records its English, as t() does, so a long-press shows it.
+ */
 export function shownText(cue: Cue | null): string {
+  if (cue?.english) recordSwitched(cue.text, cue.english);
   return cue?.written ?? cue?.text ?? "";
 }
 
@@ -36,6 +43,8 @@ const CAPTION_KINDS: Record<string, CaptionKind> = {
   your_turn: "your-turn",
   next: "direction",
   narrator: "direction",
+  instruction_english: "direction",
+  instruction_note: "direction",
 };
 
 /** What kind of take-a-role cue a caption shows, or null for a spoken line. */
@@ -60,15 +69,21 @@ export interface StoryDrillStep {
 
 /** One drill inside a story drill section, as its cues lay it out. */
 export interface StoryDrill {
-  /** The narrator's instruction the drill opens on: where a tab seeks to. */
+  /** The narrator's instruction the drill opens on, as said: where a tab seeks to. */
   opener: Cue;
-  instruction: string;
+  /** The grammar hint after it, always English; "" for a drill with none. */
+  note: string;
   /** A substitution drill's model sentence; a transformation or a question has none. */
   model: Cue | null;
   /** What names the drill: its model sentence, else its instruction. */
   label: string;
   steps: StoryDrillStep[];
 }
+
+// What may follow a drill's one narrator instruction, always in English
+// (tunatale-h0q3.16): its translation, the once it is said in both languages,
+// and the drill's grammar hint.
+const FOLLOWS_INSTRUCTION = new Set(["instruction_english", "instruction_note"]);
 
 /**
  * The drills in ONE section's cues, in order, or null when the section is not a
@@ -83,7 +98,8 @@ export function storyDrills(section: Cue[]): StoryDrill[] | null {
   const openers = section.flatMap((c, i) => (c.role === "narrator" && i > 0 ? [i] : []));
   return openers.map((at, k) => {
     const end = k + 1 < openers.length ? openers[k + 1] : section.length;
-    const body = section.slice(at + 1, end);
+    const all = section.slice(at + 1, end);
+    const body = all.filter((c) => !FOLLOWS_INSTRUCTION.has(c.role));
     const model = body[0]?.role === "model" ? body[0] : null;
     const steps: StoryDrillStep[] = body.flatMap((c, i) =>
       c.role === "prompt"
@@ -92,9 +108,9 @@ export function storyDrills(section: Cue[]): StoryDrill[] | null {
     );
     return {
       opener: section[at],
-      instruction: section[at].text,
+      note: all.find((c) => c.role === "instruction_note")?.text ?? "",
       model,
-      label: model ? shownText(model) : section[at].text,
+      label: shownText(model ?? section[at]),
       steps,
     };
   });
