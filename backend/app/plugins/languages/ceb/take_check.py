@@ -93,6 +93,7 @@ def take_check_config() -> TakeCheckConfig:
     # Here, not at the top: contractions reads this module's spell_for_model.
     from app.plugins.languages.ceb.contractions import contraction_margin
     from app.plugins.languages.ceb.take_check_model import create_consonant_model, create_listener
+    from app.plugins.languages.ceb.word_rivals import said_as_another_word
 
     # One checkpoint, two adapters, one copy in memory (take_check_model._base).
     return TakeCheckConfig(
@@ -111,6 +112,7 @@ def take_check_config() -> TakeCheckConfig:
         added_letters_fn=_added_letters,
         contraction_fn=contraction_margin,
         doubled_vowel_fn=_opening_aa_said,
+        other_word_fn=said_as_another_word,
     )
 
 

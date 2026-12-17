@@ -125,6 +125,8 @@ jobs were folded into `backend` and `frontend` (tunatale-1l26.16).
 - **Gave-up words** (SessionStart). `.claude/hooks/take_gave_up_bead.py` reads the live
   `warnings.log` (and its rotated files) for `TAKE_CHECK_GAVE_UP`, `WORD_TAKE_GAVE_UP` and
   `TAKE_UNRESOLVED`, and keeps ONE rolling bead (label `take-gave-up`) grouped by word.
+  A word said as another word (check `word`: kiri said as kini) changes the meaning, so its rows
+  lead and read **BLOCKING**.
   Closing that bead is the "handled" mark: only lines after its `closed_at` count, and a
   later line opens a new bead. It prints one line while a bead is open, nothing when
   there is nothing, and one line for a missing log or a failing `bd`; it always exits 0.

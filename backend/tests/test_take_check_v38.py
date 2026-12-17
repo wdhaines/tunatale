@@ -13,6 +13,7 @@ import base64
 
 import httpx
 import numpy as np
+import pytest
 import respx
 
 from app.audio.gemini38_tts import Gemini38TTSService
@@ -35,7 +36,7 @@ class _Model:
         return np.log(np.full((4, len(_VOCAB)), 1 / len(_VOCAB)))
 
 
-def _config(model: _Model, *, added=None, contraction=None) -> TakeCheckConfig:
+def _config(model: _Model, *, added=None, contraction=None, other_word=None) -> TakeCheckConfig:
     return TakeCheckConfig(
         model_id="test-model",
         model_language="test",
@@ -44,6 +45,7 @@ def _config(model: _Model, *, added=None, contraction=None) -> TakeCheckConfig:
         normalize=lambda text: text.lower(),
         added_letters_fn=added,
         contraction_fn=contraction,
+        other_word_fn=other_word,
     )
 
 
@@ -178,6 +180,9 @@ class _Listening:
         from app.audio.take_check import Check
 
         return [Check("contraction", audio not in self.contracted_takes, -1.0, "said in full")]
+
+    def other_word(self, audio, text):
+        return []
 
     def doubled_vowel(self, audio, text):
         return []
@@ -341,3 +346,80 @@ async def test_3_8_does_not_ask_it_of_a_take_that_is_not_a_whole_line(tmp_path):
     await _svc38(checker).synthesize("Aa", "ceb-PH-KoreGemini", tmp_path / "o.mp3")
 
     assert checker.asked == []
+
+
+# --- a word said as another word (tunatale-tegj.17) -----------------------------------
+
+
+def test_a_word_said_as_another_word_fails_its_own_check_and_the_reason_names_both():
+    [wrong] = _checker(_Model(), other_word=lambda *a: (-12.3, "kiri", "kini")).other_word(b"take", "kiri siya")
+    [right] = _checker(_Model(), other_word=lambda *a: (6.2, "kiri", "kini")).other_word(b"take", "kiri siya")
+
+    assert (wrong.name, wrong.passed, wrong.margin) == ("word", False, -12.3)
+    assert wrong.reason == "'kiri' said as 'kini'"
+    assert wrong.blocking
+    assert right.passed
+
+
+def test_only_a_word_said_as_another_word_is_blocking():
+    """A contraction said in full is acceptable, a change of meaning never is (owner, 2026-12-17)."""
+    [contraction] = _checker(_Model(), contraction=lambda *a: -4.5).contracted(b"take", "Naa ba?")
+    [added] = _checker(_Model(), added=lambda *a: 3).added(b"take", "sila")
+
+    assert not contraction.blocking
+    assert not added.blocking
+
+
+def test_a_text_with_no_such_word_or_a_language_that_lists_none_is_not_asked():
+    assert _checker(_Model(), other_word=lambda *a: None).other_word(b"take", "Kini siya.") == []
+    assert _checker(_Model()).other_word(b"take", "kiri siya") == []
+
+
+class _OtherWord(_Listening):
+    """Says the word as another on the takes in *wrong*, adds a word on those in *added*."""
+
+    def __init__(self, wrong: set[bytes], added: frozenset[bytes] = frozenset()) -> None:
+        super().__init__(added=set(added), contracted=set())
+        self.wrong = wrong
+        self.asked: list[str] = []
+
+    def other_word(self, audio, text):
+        from app.audio.take_check import Check
+
+        self.asked.append(text)
+        return [Check("word", audio not in self.wrong, -12.0, "'kiri' said as 'kini'")]
+
+
+@respx.mock
+@pytest.mark.parametrize(("text", "line"), [("Kiri siyay akong amigo.", True), ("kiri siya", False), ("kiri", False)])
+async def test_3_8_asks_it_of_every_take_and_draws_again(tmp_path, text, line):
+    route = respx.post(_URL).mock(side_effect=[_reply(b"kini"), _reply(b"kiri")])
+    checker = _OtherWord(wrong={b"MP3:kini"})
+
+    await _svc38(checker).synthesize(text, "ceb-PH-KoreGemini", tmp_path / "o.mp3", line=line)
+
+    assert route.call_count == 2
+    assert checker.asked == [text, text]
+    assert (tmp_path / "o.mp3").read_bytes() == b"MP3:kiri"
+
+
+@respx.mock
+async def test_the_kept_take_says_the_right_word_before_any_other_fault_counts(tmp_path, caplog):
+    """Three takes say another word; one says the right word with an added one. No take is clean: the last is kept."""
+    respx.post(_URL).mock(side_effect=[_reply(b"a"), _reply(b"b"), _reply(b"c"), _reply(b"d")])
+    checker = _OtherWord(wrong={b"MP3:a", b"MP3:c", b"MP3:d"}, added=frozenset({b"MP3:b"}))
+
+    await _svc38(checker).synthesize("kiri siya", "ceb-PH-KoreGemini", tmp_path / "o.mp3")
+
+    assert (tmp_path / "o.mp3").read_bytes() == b"MP3:b"
+
+
+@respx.mock
+async def test_giving_up_names_the_word_check(tmp_path, caplog):
+    respx.post(_URL).mock(return_value=_reply(b"kini"))
+
+    await _svc38(_OtherWord(wrong={b"MP3:kini"})).synthesize("kiri siya", "ceb-PH-KoreGemini", tmp_path / "o.mp3")
+
+    [line] = [r.getMessage() for r in caplog.records if "TAKE_CHECK_GAVE_UP" in r.getMessage()]
+    assert line.startswith("TAKE_CHECK_GAVE_UP 'kiri siya': 4 takes")
+    assert "kept the take that failed least: word ('kiri' said as 'kini', -12.0) — cached as it is" in line

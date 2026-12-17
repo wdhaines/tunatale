@@ -178,6 +178,14 @@ class TestAShortFormPair:
             "short_form"
         ]
 
+    def test_kiring_is_not_a_short_form_of_kining(self):
+        """Two words, not one: *kiri* is near the speaker only, *kini* near both (Wolff; tunatale-tegj.17).
+
+        Control: kanang/kining, a pair no list ever held, reports nothing either.
+        """
+        assert find_repeats(["Kiring balaya."], [(1, "Kining balaya.")], "ceb") == []
+        assert find_repeats(["Kanang balaya."], [(1, "Kining balaya.")], "ceb") == []
+
     def test_a_language_with_no_short_forms_reports_no_pair(self):
         assert find_repeats(["Takk skal du ha."], [(1, "Tusen takk.")], LANG) == []
 

@@ -57,6 +57,7 @@ from pathlib import Path
 from typing import Any
 
 from app.audio.gemini_tts import (
+    GAVE_UP,
     MAX_LINE_TAKES,
     MAX_WORD_TAKES,
     REPEAT_SPEECH_FACTOR,
@@ -66,6 +67,7 @@ from app.audio.gemini_tts import (
     _off_loop,
     _parse_voice_id,
     _stress_prompt,
+    failure_texts,
 )
 from app.audio.ladder_cut import cut_ladder, join_words
 from app.audio.ports import Enunciation, Ladder
@@ -425,9 +427,12 @@ class Gemini38TTSService(GeminiTTSService):
         """The ladder's take with the right piece count and fewest flagged pieces, cut; else single steps.
 
         The split gate: the cut must give one piece per ladder text. Each piece
-        is heard for added words, and the last (the phrase) for a contraction
-        said in full (design § 2.3). Four draws at most; none cut right falls
-        back to each piece rendered as a single step (``LADDER_FELL_BACK``).
+        is heard for added words and for a word said as another, and the last
+        (the phrase) for a contraction said in full (design § 2.3). Four draws
+        at most; none cut right falls back to each piece rendered as a single
+        step (``LADDER_FELL_BACK``). The take kept has the fewest pieces with a
+        word said as another, then the fewest flagged; a piece kept with such a
+        word is logged as a take given up on, so the gave-up bead counts it.
         """
         files = self._piece_files(sent, voice_id, style, len(ladder))
         if files is not None and all(f.exists() for f in files):
@@ -435,7 +440,7 @@ class Gemini38TTSService(GeminiTTSService):
         self._refuse_retired(sent)
         checker = self._take_checker(locale) if self._take_checker is not None else None
         texts = [text for text, _ in ladder]
-        best: tuple[int, list[bytes]] | None = None
+        best: tuple[tuple[int, int], list[tuple[str, list[Check]]], list[bytes]] | None = None
         for _ in range(LADDER_TAKES):
             audio = await self._with_retry(lambda: self._generate(sent, locale, name, style))
             pieces = await _off_loop(self._cut, audio, len(ladder))
@@ -443,9 +448,10 @@ class Gemini38TTSService(GeminiTTSService):
                 logger.info("LADDER_SPLIT_WRONG %r: the take did not cut into %d pieces", texts[-1], len(ladder))
                 continue
             flagged = await self._flagged(checker, pieces, texts)
-            if best is None or flagged < best[0]:
-                best = (flagged, pieces)
-            if flagged == 0:
+            rank = (sum(any(c.blocking for c in failed) for _, failed in flagged), len(flagged))
+            if best is None or rank < best[0]:
+                best = (rank, flagged, pieces)
+            if not flagged:
                 break
         if best is None:
             logger.warning(
@@ -453,25 +459,34 @@ class Gemini38TTSService(GeminiTTSService):
             )
             pieces = await self._single_steps(ladder, voice_id)
         else:
-            if best[0]:
-                logger.warning("LADDER_GAVE_UP %r: kept the take with %d flagged pieces", texts[-1], best[0])
-            pieces = best[1]
+            _, flagged, pieces = best
+            if flagged:
+                logger.warning("LADDER_GAVE_UP %r: kept the take with %d flagged pieces", texts[-1], len(flagged))
+            for text, failed in flagged:
+                if any(c.blocking for c in failed):
+                    failures = "; ".join(failure_texts(failed))
+                    logger.warning(GAVE_UP, text, " (build-up piece)", LADDER_TAKES, failures)
         if files is not None:
             files[0].parent.mkdir(parents=True, exist_ok=True)
             for f, piece in zip(files, pieces, strict=True):
                 f.write_bytes(piece)
         return pieces
 
-    async def _flagged(self, checker: TakeChecker | None, pieces: list[bytes], texts: list[str]) -> int:
-        """How many of a ladder take's pieces fail a check: added words on each, a contraction on the last."""
+    async def _flagged(
+        self, checker: TakeChecker | None, pieces: list[bytes], texts: list[str]
+    ) -> list[tuple[str, list[Check]]]:
+        """The pieces of a ladder take that fail a check, each with what it failed: an added word
+        or a word said as another on every piece, a contraction said in full on the last."""
         if checker is None:
-            return 0
-        flagged = 0
+            return []
+        flagged = []
         for i, (piece, text) in enumerate(zip(pieces, texts, strict=True)):
-            checks = await _off_loop(checker.added, piece, text)
+            checks = await _off_loop(checker.added, piece, text) + await _off_loop(checker.other_word, piece, text)
             if i == len(pieces) - 1:
                 checks += await _off_loop(checker.contracted, piece, text)
-            flagged += any(not c.passed for c in checks)
+            failed = [c for c in checks if not c.passed]
+            if failed:
+                flagged.append((text, failed))
         return flagged
 
     async def _single_steps(self, ladder: Ladder, voice_id: str) -> list[bytes]:
@@ -518,16 +533,17 @@ class Gemini38TTSService(GeminiTTSService):
     # ------------------------------------------------------------------
 
     async def _more_checks(self, checker: TakeChecker, take: bytes, text: str, *, line: bool) -> list[Check]:
-        """The checks new with 3.8 (design § 2.3): an added word on every take; a contraction
-        said in full on a whole *line* only, where it was measured (owner, review F5, 2026-12-14),
-        and on a line only too, an opening Aa said as one a (tunatale-tegj.25: measured on
-        natural-speed lines; a slow line is lone-word takes, where the decode misses it).
-        A ladder's last piece is heard for a contraction in :meth:`_flagged`."""
-        added = await _off_loop(checker.added, take, text)
+        """The checks new with 3.8 (design § 2.3): an added word, and a word said as another
+        (tunatale-tegj.17: a change of meaning is never acceptable, in a lone word either), on
+        every take; a contraction said in full on a whole *line* only, where it was measured
+        (owner, review F5, 2026-12-14), and on a line only too, an opening Aa said as one a
+        (tunatale-tegj.25: measured on natural-speed lines; a slow line is lone-word takes, where
+        the decode misses it). A ladder's pieces are heard in :meth:`_flagged`."""
+        every = await _off_loop(checker.added, take, text) + await _off_loop(checker.other_word, take, text)
         if not line:
-            return added
+            return every
         return (
-            added + await _off_loop(checker.contracted, take, text) + await _off_loop(checker.doubled_vowel, take, text)
+            every + await _off_loop(checker.contracted, take, text) + await _off_loop(checker.doubled_vowel, take, text)
         )
 
     def cache_path(self, kind: str, sent: str, voice_id: str, style: str) -> Path:
