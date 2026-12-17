@@ -12,6 +12,7 @@ from collections.abc import Sequence
 
 from app.languages import (
     PlannerExample,
+    get_cefr_descriptions,
     get_language,
     get_morphology_profile,
     get_planner_example,
@@ -220,8 +221,11 @@ _CEFR_DESCRIPTIONS = {
 _CEFR_HEADER = "**CEFR Level:** {cefr_level}\nCalibrate all dialogue to this level:"
 
 
-def _build_cefr_block(cefr_level: str) -> str:
-    """Render the CEFR calibration block for *cefr_level*.
+def _build_cefr_block(cefr_level: str, language_code: str) -> str:
+    """Render the CEFR calibration block for *cefr_level*, in the language's own terms.
+
+    A plugin that describes the levels itself (``get_cefr_descriptions``) replaces the
+    default table: Cebuano's are by trigger and realis/irrealis, not tense (tunatale-u8nz.35).
 
     Only the level in play is described. The other three were shipped on every
     request for contrastive calibration ("A1 means short, not A2's connected
@@ -234,9 +238,10 @@ def _build_cefr_block(cefr_level: str) -> str:
     so an unexpected value can never strip the calibration entirely.
     """
     header = _CEFR_HEADER.format(cefr_level=cefr_level)
-    described = _CEFR_DESCRIPTIONS.get(cefr_level)
+    table = get_cefr_descriptions(language_code) or _CEFR_DESCRIPTIONS
+    described = table.get(cefr_level)
     if described is None:
-        lines = [f"- {level}: {text}" for level, text in _CEFR_DESCRIPTIONS.items()]
+        lines = [f"- {level}: {text}" for level, text in table.items()]
     else:
         lines = [f"- {cefr_level}: {described}"]
     return "\n".join([header, *lines])

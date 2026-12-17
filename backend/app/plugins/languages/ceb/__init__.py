@@ -20,6 +20,34 @@ from app.plugins.languages.ceb.take_check import take_check_config
 
 _DATA = Path(__file__).parent / "data"
 _style_notes = (_DATA / "style.md").read_text(encoding="utf-8").strip()
+# The CEFR levels in the affix chart's terms (tunatale-u8nz.35): Cebuano verbs mark reality status
+# (realis begun / irrealis not begun) and trigger, not tense, so the default table's 'present
+# tense' at A1 asked for something the language cannot do. Never 'focus', never 'tense' (memory
+# project_affix_reference_terminology). Paced by Wolff (owner 2026-12-17): each level names only
+# what Wolff's Beginning Cebuano introduces in its range, A1 = Lessons 1-5, A2 = 6-9, B1 = 10-15,
+# B2 = Part Two. Wording and sources: .beads-tasks/briefs/findings-review-2026-12-16-pr588.md;
+# the order is pinned by tests/test_cefr_per_language.py::WOLFF_LESSON.
+_CEFR_DESCRIPTIONS = {
+    "A1": (
+        "Short simple sentences; agent trigger verbs only, in realis and irrealis: mo-/mi-, mag-/nag-, maN-/naN- and "
+        "potential maka-/naka-; the irrealis also for habits and after gusto, mahimo, kinahanglan, dili and wala "
+        "(wala siya moadto); connectors ug, pero, kay, and ug or kun for 'if, when'; nga joins a modifier or a short "
+        "verb phrase to its noun"
+    ),
+    "A2": (
+        "Simple connected sentences; adds the patient and circumstance triggers (-on/gi-, -an/gi-...-an) and their "
+        "potentials (ma-, na-: nakita); the patient trigger is commoner than the agent, and the trigger follows what "
+        "the sentence is about (what someone does, or what happens to someone or something); wala with the dependent "
+        "form (-a, -i: wala pa nako lutoa), also the patient and circumstance imperative (lutoa, bantayi); pag- and "
+        "inig- clauses meaning 'when'"
+    ),
+    "B1": (
+        "Multi-clause sentences; adds the instrument trigger (i-), stative ma-/na- (natingala, mahadlok), paN- in the "
+        "patient and circumstance triggers, the agent imperative from the bare base or pag- (dala, pagdala), causative "
+        "pa-, the accidental -an/-i, and nga before a clause after verbs of saying or knowing (niingon siya nga ...)"
+    ),
+    "B2": "Complex sentences, nuanced register and a variety of styles, idiomatic expressions",
+}
 
 
 @cache
@@ -272,6 +300,7 @@ register(
         # dominant in training data (tunatale-u8nz.4). All three data files are
         # orchestrator-drafted and not yet native-checked (tunatale-u8nz.9).
         style_notes=_style_notes,
+        cefr_descriptions=_CEFR_DESCRIPTIONS,
         function_words_path=_DATA / "function_words.json",
         numbers_path=_DATA / "numbers.json",
         spatial_path=_DATA / "spatial.json",

@@ -225,7 +225,7 @@ def build_story_prompts(
             new_collocations=new_collocations,
             review_collocations=build_review_block(review_words, review_pressure),
             source_block=_source_block(transcript),
-            cefr_block=_build_cefr_block(cefr_level),
+            cefr_block=_build_cefr_block(cefr_level, language.code),
             pattern_block=affix_block,
         )
 
@@ -286,7 +286,7 @@ def _build_review_prompts(language: Language, cefr_level: str, review_words: Seq
         language_name=language.name,
         language_code=language.code,
         review_collocations=build_review_block(review_words, ReviewPressure.INSISTENT),
-        cefr_block=_build_cefr_block(cefr_level),
+        cefr_block=_build_cefr_block(cefr_level, language.code),
     )
     return StoryPrompts(build_story_system_prompt(language), user_prompt, tuple(review_words))
 
