@@ -392,6 +392,12 @@ register(
         # Cebuano news (tunatale-u8nz.6), built by
         # scripts/build_cebuano_frequency.py; see data/ATTRIBUTION.md.
         frequency_table_path=_DATA / "cebuano_frequency.tsv.gz",
+        # The same news by written form: tells a Cebuano word in a drill's English
+        # line (tunatale-h0q3.109), where 'ako' must be marked and 'to' is English.
+        surface_frequency_path=_DATA / "cebuano_surface_frequency.tsv.gz",
+        # English has 'may' too, so the frequencies cannot tell which one a line
+        # says; a line about the Cebuano word marks it (design-drill-openings-2026-12.md).
+        english_line_refused={"may": 'write "can" for the English, or mark the Cebuano word {may}'},
         # Stage 2 (tunatale-u8nz.20): an affixed form (milakaw) becomes an
         # inflection cloze on its root card once the root is in production review.
         a1_morphology=CEBUANO_A1_MORPHOLOGY,

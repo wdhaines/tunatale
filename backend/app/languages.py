@@ -531,6 +531,15 @@ class LanguageConfig:
     # language wordfreq does not cover. Consulted only when ``wordfreq_lang``
     # is None; ``None`` here too means occurrence-count ranking.
     frequency_table_path: Path | None = None
+    # The same corpus counted by WRITTEN form, not by lemma (``word<TAB>count<TAB>docs``),
+    # for a language wordfreq does not cover: what tells a word of this language in an
+    # English line from an English word (``generation.english_lines``, tunatale-h0q3.109).
+    # ``None``: such a line is checked only against ``english_line_refused``.
+    surface_frequency_path: Path | None = None
+    # The words of this language an English line may not say unmarked even though
+    # English has them too, each with what to write instead (Cebuano 'may': write
+    # "can"). An English line about such a word marks it ``{may}``.
+    english_line_refused: Mapping[str, str] = field(default_factory=dict)
     # Per-language A1 morphology vocabulary: how a UD analysis maps to a TT
     # feature string, which feature strings validate as A1, and how they render
     # as hint text (Slovene's person/number vocabulary vs Norwegian's
@@ -1493,6 +1502,31 @@ def zipf_for(code: str) -> Callable[[str], float] | None:
     import wordfreq
 
     return lambda word: wordfreq.zipf_frequency(word, wordfreq_lang)
+
+
+def surface_zipf_for(code: str) -> Callable[[str], float] | None:
+    """Return a written form → zipf-frequency callable for *code*, or ``None``.
+
+    :func:`zipf_for` answers for a lemma; this answers for a word as it is written.
+    wordfreq counts written forms, so a language with a ``wordfreq_lang`` gets it;
+    otherwise the plugin's ``surface_frequency_path``.
+    """
+    wordfreq_lang = get_wordfreq_lang(code)
+    if wordfreq_lang is not None:
+        import wordfreq
+
+        return lambda word: wordfreq.zipf_frequency(word, wordfreq_lang)
+    path = _facet(code, "surface_frequency_path", None)
+    if path is None:
+        return None
+    from app.srs.frequency_table import load_frequency_table
+
+    return load_frequency_table(path).zipf
+
+
+def english_line_refused(code: str) -> Mapping[str, str]:
+    """*code*'s words an English line may not say unmarked, each with what to write instead."""
+    return _facet(code, "english_line_refused", {})
 
 
 def cloze_answer_spelling(code: str, text: str) -> str:

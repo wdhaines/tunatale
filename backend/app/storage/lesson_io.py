@@ -11,14 +11,19 @@ Design: docs/lesson-authoring.md.
 
 from __future__ import annotations
 
+import re
+
 from app.audio.model_pin import KNOWN_GEMINI_MODELS
 from app.generation.drill_instructions import carries_hint, instruction_lines, instruction_voice
+from app.generation.english_lines import l2_words_in_english, lesson_names
 from app.generation.ids import mint_id
 from app.generation.key_phrase_repeats import drop_taught_key_phrases
 from app.generation.section_builder import STORY_DRILL_KINDS, drill_cue_speaker
 from app.generation.story import build_lesson_from_story
+from app.languages import english_line_refused
 from app.models.language import Language
 from app.models.lesson import (
+    MARKED_WORD,
     Lesson,
     SectionType,
     extract_sentence_translations_from_translated,
@@ -94,6 +99,70 @@ def _validate_per_character(take_role: dict, field: str, speaking: list[str]) ->
             raise ValueError(f"take_role.{field}.{character} names a character with no line")
         if not isinstance(text, str) or not text.strip():
             raise ValueError(f"take_role.{field}.{character} must be a non-empty string")
+
+
+# What a drill's narrator says in English (tunatale-h0q3.109): a word of the lesson's language may be
+# marked in these, and is refused in them unmarked.
+_ENGLISH_LINES = ("instruction", "instruction_note", "shown_english")
+
+
+def _story_l2_texts(story: dict) -> list[str]:
+    """Every line of its own language *story* says: key phrases, dialogue, and each drill's and exercise's forms."""
+    texts = [kp.get("phrase", "") for kp in story.get("key_phrases") or [] if isinstance(kp, dict)]
+    texts += [
+        line.get("text", "")
+        for scene in story.get("scenes") or []
+        if isinstance(scene, dict)
+        for line in scene.get("lines") or []
+        if isinstance(line, dict)
+    ]
+    for drill in [*(story.get("drills") or []), *(story.get("exercises") or [])]:
+        if isinstance(drill, dict):
+            texts.append(drill.get("model") or "")
+            texts += [
+                step.get(k) or ""
+                for step in drill.get("steps") or []
+                if isinstance(step, dict)
+                for k in ("cue", "answer")
+            ]
+    return [t for t in texts if isinstance(t, str)]
+
+
+def _validate_english_line(text: str, path: str, language: Language | None, names: frozenset[str]) -> None:
+    """A drill's English line: at most one marked word, a word and well formed, and no unmarked word of the lesson's.
+
+    The narrator's voice reads a Cebuano word as English ("ako" as A-K-O, the owner,
+    2026-12-17), so a line names one only when it is about it, marked ``{may}``.
+    """
+    marks = MARKED_WORD.findall(text)
+    if "{" in MARKED_WORD.sub("", text) or "}" in MARKED_WORD.sub("", text):
+        raise ValueError(f"{path} has a brace with no pair: mark a word as {{word}}")
+    if len(marks) > 1:
+        raise ValueError(f"{path} marks {len(marks)} words: one at most, the word the line is about")
+    if marks and not re.fullmatch(r"[^\W\d_]+(?:['’-][^\W\d_]+)*", marks[0]):
+        raise ValueError(f"{path} marks {marks[0]!r}: one word")
+    if language is None:
+        return
+    for word in l2_words_in_english(text, language.code, names=names):
+        advice = english_line_refused(language.code).get(word) or (
+            f"say it in English, or mark it {{{word}}} if the line is about the word"
+        )
+        raise ValueError(f"{path} says {word!r} unmarked, which the English voice reads as English: {advice}")
+
+
+def _validate_shown(drill: dict, path: str) -> None:
+    """``shown`` and ``shown_english`` (tunatale-h0q3.109): the steps said for the learner, and the model's English."""
+    steps = len(drill["steps"])
+    if "shown" in drill:
+        shown = drill["shown"]
+        if not isinstance(shown, int) or isinstance(shown, bool) or not 1 <= shown < steps:
+            raise ValueError(f"{path}.shown must be a whole number from 1 to {steps - 1}: the learner says the rest")
+    if "shown_english" in drill:
+        _require(drill, path, ("shown_english",))
+        if "shown" not in drill:
+            raise ValueError(f"{path}.shown_english needs shown: it is said before the steps shown")
+        if drill["kind"] != "substitution":
+            raise ValueError(f"{path}.shown_english is the model's English: only a substitution drill has a model")
 
 
 def _validate_instructions_l2(story: dict, scenes: list, drills: list[dict], language: Language | None) -> None:
@@ -179,6 +248,8 @@ def validate_story(story: object, language: Language | None = None) -> None:
     if not isinstance(drills, list):
         raise ValueError("drills must be a list")
 
+    names = lesson_names(_story_l2_texts(story))
+
     def validate_drill(drill: dict, path: str) -> None:
         _require(drill, path, ("kind",))
         kind = drill["kind"]
@@ -209,6 +280,10 @@ def validate_story(story: object, language: Language | None = None) -> None:
                 step_path,
                 tuple(f for f in ("cue_written", "answer_written", "english", "cue_english") if f in step),
             )
+        _validate_shown(drill, path)
+        for field in _ENGLISH_LINES:
+            if field in drill:
+                _validate_english_line(drill[field], f"{path}.{field}", language, names)
 
     for i, drill in enumerate(drills):
         validate_drill(drill, f"drills[{i}]")

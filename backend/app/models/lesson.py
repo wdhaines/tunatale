@@ -6,6 +6,7 @@ Pimsleur lesson format ported from micro-demo-0.0/tunatale/core/models/.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import Enum
@@ -90,7 +91,41 @@ DRILL_PROMPT_ROLE = "prompt"
 # their ``narrator`` lines.
 INSTRUCTION_ENGLISH_ROLE = "instruction_english"
 INSTRUCTION_NOTE_ROLE = "instruction_note"
-INSTRUCTION_FOLLOWER_ROLES = frozenset({INSTRUCTION_ENGLISH_ROLE, INSTRUCTION_NOTE_ROLE})
+
+# A drill that opens with its first steps done for the learner (tunatale-h0q3.109):
+# the narrator's English inside that opening (the model's English, "Listen.",
+# "Now you."), and the steps said for the learner, a cue and its answer. Not
+# ``prompt`` and ``answer``: nobody answers a shown cue, so no pause waits for it,
+# and the player counts the learner's steps by their prompts.
+DRILL_OPENING_ROLE = "opening"
+DRILL_SHOWN_CUE_ROLE = "shown_cue"
+DRILL_SHOWN_ANSWER_ROLE = "shown_answer"
+INSTRUCTION_FOLLOWER_ROLES = frozenset({INSTRUCTION_ENGLISH_ROLE, INSTRUCTION_NOTE_ROLE, DRILL_OPENING_ROLE})
+
+# A word of the learner's language inside an English line, marked ``{may}``
+# (tunatale-h0q3.109): said in the key-phrase voice, joined to the English around it
+# (``synth_plan.cut_marked_words``). One word a line, the line's subject.
+MARKED_WORD = re.compile(r"\{([^{}]*)\}")
+
+
+def unmarked(text: str) -> str:
+    """*text* as a screen shows it: a marked word without its braces."""
+    return MARKED_WORD.sub(r"\1", text)
+
+
+def marked_pieces(text: str) -> list[tuple[str, bool]]:
+    """*text* cut at its marks: each piece with whether it is the marked word, in order.
+
+    A piece with no word in it (the "." after a final mark) is dropped, and the
+    spaces at a cut go with it: the pieces are said one after another.
+    """
+    pieces: list[tuple[str, bool]] = []
+    for i, piece in enumerate(MARKED_WORD.split(text)):
+        piece = piece.strip()
+        if i % 2 or re.search(r"\w", piece):
+            pieces.append((piece, bool(i % 2)))
+    return pieces
+
 
 # The other roles of a TAKE_ROLE section's lines (tunatale-h0q3.12). A line of
 # the learner's character is an ANSWER: the learner says it into the pause
@@ -401,12 +436,20 @@ def _text(value: object) -> str:
     return value if isinstance(value, str) else ""
 
 
+def _shown(drill: dict) -> int:
+    """How many of *drill*'s first steps are said for the learner: ``shown``, or none."""
+    shown = drill.get("shown")
+    return shown if isinstance(shown, int) and not isinstance(shown, bool) else 0
+
+
 def lesson_outline(lesson: Lesson) -> dict:
     """What a lesson holds, for a curriculum row that opens in place (tunatale-cs3p).
 
     ``parts`` are the distinct parts in section order; ``drills`` are the drills
     the story authored (``generation_metadata["story"]["drills"]``), each as its
-    kind, model sentence, instruction and step count. Only a substitution drill
+    kind, model sentence, instruction (as shown: a marked word without its
+    braces) and the count of steps the learner says (the shown ones are said
+    for them). Only a substitution drill
     has a model; a transformation has an instruction, a question-and-answer
     drill neither (``section_builder.Drill``). A rule-built affix drill has the
     part but no authored drills. ``generation_metadata`` is free-form JSON, so
@@ -423,8 +466,9 @@ def lesson_outline(lesson: Lesson) -> dict:
         {
             "kind": _text(d.get("kind")),
             "model": _text(d.get("model")),
-            "instruction": _text(d.get("instruction")),
-            "steps": len(d["steps"]),
+            "instruction": unmarked(_text(d.get("instruction"))),
+            # The steps the learner says: a drill that shows its first ones goes on after them.
+            "steps": len(d["steps"]) - _shown(d),
         }
         for d in (stored if isinstance(stored, list) else [])
         if isinstance(d, dict) and isinstance(d.get("steps"), list)

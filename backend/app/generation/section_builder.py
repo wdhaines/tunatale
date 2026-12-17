@@ -16,7 +16,10 @@ from app.generation.syllabify import syllabify_word
 from app.languages import get_breakdown_spans, get_prefix_fn
 from app.models.breakdown import BreakdownChunk
 from app.models.lesson import (
+    DRILL_OPENING_ROLE,
     DRILL_PROMPT_ROLE,
+    DRILL_SHOWN_ANSWER_ROLE,
+    DRILL_SHOWN_CUE_ROLE,
     INSTRUCTION_NOTE_ROLE,
     TAKE_ROLE_ANSWER,
     TAKE_ROLE_CONTEXT,
@@ -40,9 +43,9 @@ logger = logging.getLogger(__name__)
 KeyPhrase = dict  # {"phrase": str, "translation": str}
 DialogueLine = dict  # {"speaker": str, "text": str, "translation": str}
 Scene = dict  # {"label": str, "lines": list[DialogueLine]}
-Drill = (
-    dict  # {"kind", "instruction", "instruction_note", "speaker", "answer_speaker", "model": str; "steps": list[dict]}
-)
+# {"kind", "instruction", "instruction_note", "speaker", "answer_speaker", "model", "shown_english": str;
+#  "shown": int; "steps": list[dict]}
+Drill = dict
 
 # Narrator-spoken section titles matching the demo format.
 # The "Slow" pass is enunciated speech — each word of the line said apart, no
@@ -82,6 +85,12 @@ STORY_DRILL_INSTRUCTIONS: dict[str, str] = {
     "true_false": "True or false?",
 }
 STORY_DRILL_KINDS: tuple[str, ...] = (*STORY_DRILL_INSTRUCTIONS, "transformation")
+
+# What the narrator says around the steps a drill shows (tunatale-h0q3.109): before
+# them, and before the learner's own. English, like the note: no source in the
+# library has a Cebuano "now you" (design-drill-openings-2026-12.md).
+DRILL_LISTEN = "Listen."
+DRILL_NOW_YOU = "Now you."
 
 
 def _resolve_voice(speaker: str, l2_voice_map: dict[str, str]) -> str:
@@ -632,6 +641,18 @@ def _answer_speaker(drill: Drill, cue_speaker: str, scenes: list[Scene]) -> str:
     return cue_speaker
 
 
+def _english(text: str, narrator_voice: str, role: str) -> Phrase:
+    return Phrase(text=text, voice_id=narrator_voice, language_code="en", role=role)
+
+
+def _step(step: dict, voices: tuple[str, str], l2_code: str, roles: tuple[str, str]) -> list[Phrase]:
+    """A drill step's cue and its answer, in the (cue, answer) *voices* and *roles*."""
+    return [
+        Phrase(text=step["cue"], voice_id=voices[0], language_code=l2_code, role=roles[0]),
+        Phrase(text=step["answer"], voice_id=voices[1], language_code=l2_code, role=roles[1]),
+    ]
+
+
 def build_story_drill_section(
     drills: list[Drill],
     scenes: list[Scene],
@@ -652,6 +673,13 @@ def build_story_drill_section(
     drill then gives each step's cue and its answer back to back, which is the
     shape the pause calculator and the cues already understand.
 
+    A drill with ``shown`` (tunatale-h0q3.109) does its first steps for the
+    learner, the way Wolff's informant does at the blackboard: after the model,
+    its English (``shown_english``) and "Listen.", the first ``shown`` cues and
+    answers in the drill's voice, then the note on what was just heard, then
+    "Now you." and the steps from the next one on. The drill goes on from there
+    rather than starting again, because each step changes the one before it.
+
     Voices come from the drill or from the dialogue: the cue (and the model) is
     the drill's ``speaker``, else the dialogue's first character
     (:func:`_default_drill_speaker`); the answer is :func:`_answer_speaker`'s
@@ -663,25 +691,30 @@ def build_story_drill_section(
     ]
     for drill in drills:
         kind = drill["kind"]
+        shown = drill.get("shown", 0)
         instruction = drill.get("instruction") or STORY_DRILL_INSTRUCTIONS[kind]
-        phrases.append(Phrase(text=instruction, voice_id=narrator_voice, language_code="en", role="narrator"))
-        if drill.get("instruction_note"):
-            phrases.append(
-                Phrase(
-                    text=drill["instruction_note"],
-                    voice_id=narrator_voice,
-                    language_code="en",
-                    role=INSTRUCTION_NOTE_ROLE,
-                )
-            )
+        phrases.append(_english(instruction, narrator_voice, "narrator"))
+        note = drill.get("instruction_note")
+        notes = [_english(note, narrator_voice, INSTRUCTION_NOTE_ROLE)] if note else []
+        if not shown:
+            phrases.extend(notes)
         cue_speaker = drill_cue_speaker(drill, scenes)
-        cue_voice = _resolve_voice(cue_speaker, l2_voice_map)
-        answer_voice = _resolve_voice(_answer_speaker(drill, cue_speaker, scenes), l2_voice_map)
+        voices = (
+            _resolve_voice(cue_speaker, l2_voice_map),
+            _resolve_voice(_answer_speaker(drill, cue_speaker, scenes), l2_voice_map),
+        )
         if kind == "substitution":
-            phrases.append(Phrase(text=drill["model"], voice_id=cue_voice, language_code=l2_code, role="model"))
-        for step in drill["steps"]:
-            phrases.append(Phrase(text=step["cue"], voice_id=cue_voice, language_code=l2_code, role=DRILL_PROMPT_ROLE))
-            phrases.append(Phrase(text=step["answer"], voice_id=answer_voice, language_code=l2_code, role="answer"))
+            phrases.append(Phrase(text=drill["model"], voice_id=voices[0], language_code=l2_code, role="model"))
+        if shown:
+            if drill.get("shown_english"):
+                phrases.append(_english(drill["shown_english"], narrator_voice, DRILL_OPENING_ROLE))
+            phrases.append(_english(DRILL_LISTEN, narrator_voice, DRILL_OPENING_ROLE))
+            for step in drill["steps"][:shown]:
+                phrases.extend(_step(step, voices, l2_code, (DRILL_SHOWN_CUE_ROLE, DRILL_SHOWN_ANSWER_ROLE)))
+            phrases.extend(notes)
+            phrases.append(_english(DRILL_NOW_YOU, narrator_voice, DRILL_OPENING_ROLE))
+        for step in drill["steps"][shown:]:
+            phrases.extend(_step(step, voices, l2_code, (DRILL_PROMPT_ROLE, "answer")))
     return Section(section_type=SectionType.AFFIX_DRILL, phrases=phrases)
 
 

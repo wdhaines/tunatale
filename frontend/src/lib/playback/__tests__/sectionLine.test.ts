@@ -108,6 +108,64 @@ describe("instructions in the lesson's language (tunatale-h0q3.16)", () => {
   });
 });
 
+// tunatale-h0q3.109: a drill that does its first steps for the learner. After the
+// model come its English and "Listen." (role opening), the steps said for the
+// learner (shown_cue, shown_answer), the note, "Now you.", then the learner's own.
+function openingDrills(): Cue[] {
+  return [
+    cue(0, 0, "narrator", "en", "Drill"),
+    cue(0, 1, "narrator", "en", "Say it with the new word."),
+    cue(0, 2, "model", "ceb", "Dunay amigo si Huwan."),
+    cue(0, 3, "opening", "en", "John has a friend."),
+    cue(0, 4, "opening", "en", "Listen."),
+    cue(0, 5, "shown_cue", "ceb", "ako"),
+    cue(0, 6, "shown_answer", "ceb", "Duna akoy amigo."),
+    cue(0, 7, "shown_cue", "ceb", "si Perla"),
+    cue(0, 8, "shown_answer", "ceb", "Dunay amigo si Perla."),
+    cue(0, 9, "instruction_note", "en", "Words like I and he move up to second place."),
+    cue(0, 10, "opening", "en", "Now you."),
+    cue(0, 11, "prompt", "ceb", "siya"),
+    cue(0, 12, "answer", "ceb", "Duna siyay amigo."),
+    cue(0, 13, "narrator", "en", "Make it negative."),
+    cue(0, 14, "opening", "en", "Listen."),
+    cue(0, 15, "shown_cue", "ceb", "Duna koy kwarta."),
+    cue(0, 16, "shown_answer", "ceb", "Wala koy kwarta."),
+    cue(0, 17, "opening", "en", "Now you."),
+    cue(0, 18, "prompt", "ceb", "Duna kay dyip."),
+    cue(0, 19, "answer", "ceb", "Wala kay dyip."),
+  ];
+}
+
+const pairText = (steps: { prompt: Cue; answer: Cue | null }[]) =>
+  steps.map((s) => [s.prompt.text, s.answer?.text ?? null]);
+
+describe("a drill that shows its first steps (tunatale-h0q3.109)", () => {
+  it("keeps the steps done for the learner apart from the learner's own", () => {
+    const [first, second] = storyDrills(openingDrills())!;
+    expect(pairText(first.examples)).toEqual([
+      ["ako", "Duna akoy amigo."],
+      ["si Perla", "Dunay amigo si Perla."],
+    ]);
+    expect(pairText(first.steps)).toEqual([["siya", "Duna siyay amigo."]]);
+    expect(first.note).toBe("Words like I and he move up to second place.");
+    expect(first.model?.text).toBe("Dunay amigo si Huwan.");
+    expect(pairText(second.examples)).toEqual([["Duna koy kwarta.", "Wala koy kwarta."]]);
+    expect(second.model).toBeNull();
+    expect(second.label).toBe("Make it negative.");
+  });
+
+  it("still counts one drill per instruction, from its first line to its last", () => {
+    const cues = openingDrills();
+    expect(storyDrills(cues)).toHaveLength(2);
+    expect(sectionLine(cues, cues[10], "Drill")).toBe("Drill 1 of 2 · Dunay amigo si Huwan.");
+    expect(sectionLine(cues, cues[14], "Drill")).toBe("Drill 2 of 2 · Make it negative.");
+  });
+
+  it("a drill with no shown steps has no examples (control)", () => {
+    expect(storyDrills(storyDrill())!.map((d) => d.examples)).toEqual([[], []]);
+  });
+});
+
 describe("sectionLine", () => {
   it("is empty with no current cue", () => {
     expect(sectionLine(storyDrill(), null, "Drill")).toBe("");

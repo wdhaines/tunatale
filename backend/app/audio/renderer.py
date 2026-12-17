@@ -21,10 +21,11 @@ from app.audio.pause_calculator import NaturalPauseCalculator
 from app.audio.ports import TTSService
 from app.audio.preprocessing.base import TextPreprocessor
 from app.audio.slicer import ChunkSlicer, SliceSpec
-from app.audio.synth_plan import MemoKey, SynthRequest, plan_section
+from app.audio.synth_plan import MemoKey, SynthRequest, cut_marked_words, plan_section
 from app.audio.transcode import encode_audio_stream
 from app.languages import (
     PhonemePlanner,
+    get_language,
     get_phoneme_planner,
     get_preprocessor,
     get_slow_word,
@@ -257,6 +258,41 @@ _ENGLISH_CODE = "en"
 _KEEP_CLIP_SECTIONS = frozenset({SectionType.AFFIX_DRILL, SectionType.TAKE_ROLE})
 
 
+def _join_marked(
+    lines: Section, cut: Section, owners: list[int], files: list[Path], tmp: Path, section_idx: int
+) -> list[Path]:
+    """One file per phrase of *lines*: a line cut at its marked word said as its pieces back to back.
+
+    Each piece is cut to what is said in it (``_trim_edges``), so what is left
+    between two pieces is a piece's own margins, 100 ms after the voice and 20 ms
+    before the next, and no list-like pause (tunatale-h0q3.109). Measured on a
+    scratch render of Wolff 3's l03p3 and l03p5 (2026-12-17, -40 dB): 160-270 ms
+    of quiet at a join, where the narrator's own comma pauses in the same lines run
+    230-570 ms and a line ends on a 500 ms pause. A piece keeps its own voice's
+    level: the line's gain is applied to the whole at assembly, so a piece gets the
+    difference between the two here.
+    """
+    out: list[Path] = []
+    for i, line in enumerate(lines.phrases):
+        mine = [j for j, owner in enumerate(owners) if owner == i]
+        if len(mine) == 1 and cut.phrases[mine[0]] is line:
+            out.append(files[mine[0]])
+            continue
+        own = get_tts_voice_gain_db(line.language_code, line.voice_id)
+        pieces = [
+            _apply_voice_gain(
+                _read_trimmed(files[j]),
+                get_tts_voice_gain_db(cut.phrases[j].language_code, cut.phrases[j].voice_id) - own,
+            )
+            for j in mine
+        ]
+        joined = _concat(pieces)
+        path = tmp / f"s{section_idx}_p{i}_joined.wav"
+        sf.write(str(path), joined.samples, joined.rate)
+        out.append(path)
+    return out
+
+
 def _voiced(audio: _Audio) -> tuple[float, int]:
     """(RMS dBFS, ms) over the 20 ms frames above -50 dBFS; (-inf, 0) for silence."""
     n = max(1, audio.rate * _LEVEL_FRAME_MS // 1000)
@@ -302,6 +338,7 @@ class LessonRenderer:
         phoneme_planners: dict[str, PhonemePlanner] | None = None,
         tts_locales: dict[str, str] | None = None,
         slow_word_fns: dict[str, Callable[[str], str]] | None = None,
+        marked_word_voices: dict[str, str] | None = None,
     ) -> None:
         self._tts = tts
         self._preprocessors = preprocessors
@@ -332,6 +369,10 @@ class LessonRenderer:
         # whole, which is right for a language that registers no rule and a
         # silent loss for one that does, hence ``build_lesson_renderer``.
         self._slow_word_fns = slow_word_fns or {}
+        # language code -> the voice that says a word an English line marks
+        # (``{may}``, tunatale-h0q3.109): the key-phrase voice. Injected like the
+        # maps above; a mark in a language with no entry is refused, never guessed.
+        self._marked_word_voices = marked_word_voices or {}
 
     @property
     def pause_calculator(self) -> NaturalPauseCalculator:
@@ -567,7 +608,10 @@ class LessonRenderer:
             )
         # WHAT each phrase is sent as is decided by ``plan_section``, which the
         # cost report calls too, so the two cannot disagree about which clips a
-        # lesson needs. What follows here is only the sending.
+        # lesson needs. What follows here is only the sending. A line that marks
+        # a word is planned as its pieces, and said as one clip (``_join_marked``).
+        lines = section
+        section, owners = cut_marked_words(section, language_code, self._marked_word_voices.get(language_code))
         requests = plan_section(
             section,
             language_code,
@@ -654,6 +698,9 @@ class LessonRenderer:
         # Offload the sync assembly (file I/O + numpy) so the event loop stays
         # responsive.
         play_files = await self._apply_slicing(section, phrase_files, tmp, section_idx, language_code, ipa_indices)
+        if section is not lines:
+            joined = await asyncio.to_thread(_join_marked, lines, section, owners, play_files, tmp, section_idx)
+            return joined, joined
         return play_files, phrase_files
 
     async def _apply_slicing(
@@ -1005,4 +1052,7 @@ def build_lesson_renderer(
             code: locale for code in [*codes, Language.english().code] if (locale := get_tts_locale(code)) is not None
         },
         slow_word_fns={code: fn for code in codes if (fn := get_slow_word(code)) is not None},
+        marked_word_voices={
+            code: voice for code in codes if (voice := get_language(code).key_phrase_voice) is not None
+        },
     )

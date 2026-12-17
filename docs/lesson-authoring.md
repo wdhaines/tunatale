@@ -175,9 +175,9 @@ run play them unchanged — after the dialogue sections:
   the kind's own. Required on a transformation drill, which has no line of its
   own because what changes differs from step to step (`"Make it passive."`).
 - **`instruction_note`** — a grammar hint the narrator says in English right after
-  the instruction, on any kind of drill (`"A short word like ko goes right after
-  dili."`). Optional. Keep it out of `instruction`, so the instruction can switch
-  language (below).
+  the instruction, on any kind of drill (`"Words like I and this go right before the
+  verb."`), or after the steps the drill shows (below). Optional. Keep it out of
+  `instruction`, so the instruction can switch language (below).
 - **`steps`** — non-empty, each with a `cue` (what the learner hears, then
   answers into the pause) and its `answer` (always given, then repeated).
 - **A step's card** (optional, tunatale-h0q3.63) — **`english`**, shown on the back
@@ -193,6 +193,39 @@ run play them unchanged — after the dialogue sections:
 - **What the narrator says** — "Drill" once, then one short English line at the
   start of each drill: "Change the sentence.", "Answer the question.", "True or
   false?", or the drill's own `instruction`. Nothing between steps.
+- **`shown`** (optional, tunatale-h0q3.109) — how many of the first steps the drill
+  does for the learner, as Wolff's informant does at the blackboard: at least 1,
+  fewer than the steps. The drill then opens: instruction, model, its English
+  (**`shown_english`**, a substitution drill only), "Listen.", the shown cues and
+  answers in the drill's voice, the note on what was just heard, "Now you.", and the
+  steps from the next one on. It goes on from there rather than starting again: each
+  step changes the one before it. `shown_english` is the model's English as the
+  narrator says it, not `model_english`, which is the card's ("(near you)" and all).
+  The shown steps stay on the drill card; Read lists them first, marked as examples.
+- **A word of the lesson's language in an English line** (tunatale-h0q3.109) — the
+  narrator's voice reads one as English (the owner heard "ako" as A-K-O). In an
+  `instruction`, `instruction_note` or `shown_english`, name one only when the line
+  is about that word, and mark it: `"Make it positive, with {may}."`. One mark a line,
+  one word. The word is said in the key-phrase voice (Kore for Cebuano), joined to the
+  English around it as one sentence; every screen shows it without the braces. An
+  unmarked one is refused at import by name: a word at least 100 times more frequent
+  in the language's written text than in English's (`ako`, `og`, `wala`;
+  `app/generation/english_lines.py`), or one the language lists because English has
+  it too (Cebuano `may`: write "can"). `to`, `say`, `pay`, `lay` and the lesson's own
+  names read as English.
+- **Wolff 4 onward** (design-drill-openings-2026-12.md):
+  - every substitution and transformation drill gets `shown: 1`; `shown_english` is
+    the English Wolff prints over the step;
+  - raise `shown` until the shown steps hold the contrast the step's heading names
+    (a name against a pronoun, with and without *may*);
+  - write a note only when something moves or changes form: one or two short
+    sentences, at most 22 words, about what was just heard, in plain words (I, he, the
+    verb, a name), true of every step;
+  - a Cebuano word only when the line is about that word, marked, one a line;
+  - the check is part of the build: each note comes with a test over its drill's
+    steps, as `~/Books/wolff/tt/l03_teach.py` does.
+  "Listen." and "Now you." stay English, like the note: no source in the library has
+  a Cebuano "now you".
 - **A story of drills alone** — a story may have `drills` and no `key_phrases`
   and no `scenes` (a Wolff Practice lesson, tunatale-h0q3.58). Its lesson is the
   drill section alone: no empty key-phrase or dialogue tracks are rendered, the
