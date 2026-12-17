@@ -339,6 +339,9 @@ def _tone(seconds: float, rate: int = 24000) -> bytes:
     return path.read_bytes()
 
 
+# Writes the section through the delivery encoder, a real ffmpeg; CI's hostile-hour job has none
+# and deselects -m ffmpeg (pyproject.toml markers), as test_renderer.py does.
+@pytest.mark.ffmpeg
 async def test_t7_the_pieces_are_said_as_one_line_with_no_pause_inside(tmp_path):
     """Three clips, one cue: its text has no braces, and its length is the three said back to back."""
     asked: list[tuple[str, str]] = []
