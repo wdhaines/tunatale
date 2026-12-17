@@ -287,7 +287,7 @@ def replace_card_list(store, db, lesson_id: str, cards: dict) -> set[str]:
     story["cards"] = cards
     fill_deck_cue_context(db, lesson.language_code, story, store=store)  # as the import does (tunatale-fo9q)
     store.update_lesson_data(lesson_id, lesson)
-    return update_listed_lines(db, story)
+    return update_listed_lines(db, story) | update_unlisted_lines(db, lesson, lesson_id)
 
 
 def update_unlisted_lines(db, lesson: Lesson, content_id: str) -> set[str]:
@@ -297,11 +297,19 @@ def update_unlisted_lines(db, lesson: Lesson, content_id: str) -> set[str]:
     line it does not name has only mined rows, built from the scene line
     (``sentence_lines.line_card``), and only an import changes that text (PR #449 review F2).
     Same rule as a list line: every row of the line or none, and what has no place is held.
+
+    So are the rows of a line the list now gives in another shape, whole or in parts
+    (``sentence_lines.left_over_lines``, tunatale-36i0): no card of the list takes their place.
     """
-    from app.srs.sentence_lines import list_lines  # sentence_lines is built on lesson_cards, as this module is
+    # sentence_lines is built on lesson_cards, as this module is
+    from app.srs.sentence_lines import left_over_lines, list_lines
 
     held: set[str] = set()
-    for listed in list_lines(lesson, content_id).values():
+    lines = list_lines(lesson, content_id)
+    for left in left_over_lines(db, lesson, content_id, lines).values():
+        _hold(left.card.line_key, "the card list now gives this line in another shape (whole or parts)")
+        held.add(left.card.line_key)
+    for listed in lines.values():
         if listed.blanks or listed.whole:
             continue
         line = listed.card.line_key

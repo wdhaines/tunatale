@@ -157,6 +157,34 @@ def list_lines(lesson: Lesson, content_id: str) -> dict[tuple[int, int], ListLin
     return dict(sorted(found.items()))
 
 
+def left_over_lines(
+    db, lesson: Lesson, content_id: str, lines: dict[tuple[int, int], ListLine]
+) -> dict[tuple[int, int], ListLine]:
+    """The lines the deck still holds in a shape the lesson no longer gives, keyed as :func:`list_lines`
+    keys them: a whole line now in parts, or the parts of a line now whole (tunatale-36i0).
+
+    *lines* is the lesson's :func:`list_lines`, which cannot name these: their rows sit under another
+    key of the same position. Their text is the rows' own, and none of their cards is the list's.
+    """
+    found: dict[tuple[int, int], SentenceCard] = {}
+    known = {listed.card.line_key for listed in lines.values()}
+    positions = {pos for pos, _ in lines}
+    for group in db.list_sibling_groups(f"sent:{line_set(lesson, content_id)}:"):
+        if group in known:
+            continue
+        cards = [sentence_card(item.syntactic_unit) for _, item, _ in db.list_sibling_rows(group)]
+        card = next((c for c in cards if c is not None), None)
+        if card is not None and card.line_index in positions:
+            found[(card.line_index, card.line_part)] = _base(card)
+    parts = Counter(pos for pos, part in found if part)
+    out: dict[tuple[int, int], ListLine] = {}
+    for (pos, part), card in found.items():
+        first = lines.get((pos, 0)) or lines[(pos, 1)]  # says the position's role, and its cue's
+        cue_role = first.role if part > 1 else first.cue_role
+        out[(pos, part)] = ListLine(card, frozenset(), False, first.role, cue_role, parts[pos] if part else 0)
+    return out
+
+
 def has_mined_lines(db, set_id: str) -> bool:
     """Whether a line keyed under *set_id* holds a row the learner mined (not the course's)."""
     return any(
@@ -420,6 +448,9 @@ def sentence_lines(db, lesson: Lesson, content_id: str) -> list[SentenceLine]:
 
     In a lesson that drills a word pattern, the first word of each of its forms no card covers is
     ``suggested`` (design § 8).
+
+    A line the deck holds in another shape than the list gives (:func:`left_over_lines`) is a line too,
+    beside the list's, so its cards can be turned off; a form is suggested on the list's line first.
     """
     marks = db.sentence_card_marks()
     by_key = list_lines(lesson, content_id)
@@ -429,4 +460,7 @@ def sentence_lines(db, lesson: Lesson, content_id: str) -> list[SentenceLine]:
         (line, replace(read_line(db, line, marks), dialogue_index=index))
         for line, index in zip(listed, indexes, strict=True)
     ]
-    return PatternForms(lesson).suggest(read, marks)
+    at = {pos: index for (pos, _), index in zip(by_key, indexes, strict=True)}
+    for (pos, _), line in left_over_lines(db, lesson, content_id, by_key).items():
+        read.append((line, replace(read_line(db, line, marks), dialogue_index=at[pos])))
+    return sorted(PatternForms(lesson).suggest(read, marks), key=lambda line: (line.position, line.line_part))
