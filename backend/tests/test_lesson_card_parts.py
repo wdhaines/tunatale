@@ -351,3 +351,119 @@ class TestPartsOnTheGradePage:
 
         assert line_card(_lesson(), 2, "lesson-1") is None
         assert line_card(_lesson(), 1, "lesson-1") is not None
+
+
+_WHOLE_KEY = "sent:test-01:2"
+_WHOLE_TEXT = "Hei, Kari, hvordan går det?"
+
+
+def _whole_story() -> dict:
+    """The same lesson with line 2 listed whole, one card and one blank (går)."""
+    story = _story()
+    item = copy.deepcopy(_items(story)[0])
+    del item["part"]
+    item.update(
+        text=_WHOLE_TEXT,
+        spoken=_WHOLE_TEXT,
+        english="Hi Kari, how are you?",
+        blanks=[{"form": "går", "gloss": "_goes_"}],
+    )
+    story["cards"]["items"] = [item]
+    return story
+
+
+def _no_line_2() -> dict:
+    """The same lesson with a list that names line 1 only."""
+    story = _whole_story()
+    _items(story)[0].update(
+        line=1, speaker="Kari", role="female-1", text="Hei!", spoken="Hei!", english="Hi!", cue=None, blanks=[]
+    )
+    _items(story)[0].pop("cue_role", None)
+    return story
+
+
+class TestReSplitLine:
+    """tunatale-36i0: a line's cards minted in one shape, then listed in the other, stay in the deck. The
+    edit holds and logs them, and the Grade page shows them, as it does a line the list drops."""
+
+    def _edited(self, old: dict, new: dict, caplog):
+        from app.srs.database import SRSDatabase
+        from app.srs.lesson_card_mint import update_listed_lines, update_unlisted_lines
+
+        db = SRSDatabase(":memory:")
+        _mint(db, old)
+        caplog.clear()
+        update_listed_lines(db, new)
+        return db, update_unlisted_lines(db, _lesson(new), "lesson-1")
+
+    def test_a_whole_line_now_in_parts_is_held_and_logged(self, caplog):
+        db, held = self._edited(_whole_story(), _story(), caplog)
+
+        assert held == {_WHOLE_KEY}
+        assert f"LESSON_LINE_UPDATE_HELD line={_WHOLE_KEY} " in caplog.text
+        assert len(db.list_sibling_rows(_WHOLE_KEY)) == 2  # nothing deleted
+
+    def test_a_parted_line_now_whole_is_held_and_logged(self, caplog):
+        _db, held = self._edited(_story(), _whole_story(), caplog)
+
+        assert held == {f"{_WHOLE_KEY}.1", f"{_WHOLE_KEY}.2"}
+        assert f"LESSON_LINE_UPDATE_HELD line={_WHOLE_KEY}.2 " in caplog.text
+
+    def test_a_parted_line_the_list_drops_is_held(self, caplog):
+        _db, held = self._edited(_story(), _no_line_2(), caplog)
+        assert held == {f"{_WHOLE_KEY}.1", f"{_WHOLE_KEY}.2"}
+
+    def test_control_a_whole_line_the_list_drops_is_held(self, caplog):
+        _db, held = self._edited(_whole_story(), _no_line_2(), caplog)
+        assert held == {_WHOLE_KEY}
+
+    def test_control_the_same_list_again_holds_nothing(self, caplog):
+        for story in (_story(), _whole_story()):
+            _db, held = self._edited(story, story, caplog)
+            assert held == set()
+            assert "HELD" not in caplog.text
+
+    def test_the_grade_page_shows_the_left_over_card_beside_the_parts(self, caplog):
+        from app.srs.sentence_lines import sentence_lines
+
+        db, _ = self._edited(_whole_story(), _story(), caplog)
+        _mint(db)
+        lines = sentence_lines(db, _lesson(), "lesson-1")
+
+        assert [(line.line_key, line.line_part, line.line_parts) for line in lines] == [
+            ("sent:test-01:1", 0, 0),
+            (_WHOLE_KEY, 0, 0),
+            (f"{_WHOLE_KEY}.1", 1, 2),
+            (f"{_WHOLE_KEY}.2", 2, 2),
+        ]
+        left = lines[1]
+        assert left.text == _WHOLE_TEXT
+        assert (left.whole.state, left.whole.in_deck) == ("on", True)
+        assert [left.text[t.start : t.end] for t in left.tokens if t.state == "on"] == ["går"]
+
+    def test_the_grade_page_can_turn_the_left_over_card_off(self, caplog):
+        from app.srs import sentence_mining as mining
+        from app.srs.sentence_lines import sentence_lines
+
+        db, _ = self._edited(_whole_story(), _story(), caplog)
+        lesson = _lesson()
+        start = _WHOLE_TEXT.index("går")
+        edit = {"line_key": _WHOLE_KEY, "on": [], "off": ["whole", [start, start + 3]]}
+        plan = mining.plan_line_edits(db, lesson, "lesson-1", [edit])
+        mining.write_marks(db, plan)
+        mining.apply_rows(db, "no", lesson, plan, {}, studied=True)
+
+        assert db.list_sibling_rows(_WHOLE_KEY) == []
+        assert _WHOLE_KEY not in [line.line_key for line in sentence_lines(db, lesson, "lesson-1")]
+
+    def test_replacing_the_stored_list_holds_it_too(self, caplog):
+        """``replace_card_list``, the live-deck way to fix a list, says what it left behind."""
+        from app.srs.database import SRSDatabase
+        from app.srs.lesson_card_mint import replace_card_list
+        from app.storage.store import ContentStore
+
+        db, store = SRSDatabase(":memory:"), ContentStore(":memory:")
+        _mint(db, _whole_story())
+        store.save_lesson("lesson-1", "c1", 1, _lesson(_whole_story()))
+
+        assert replace_card_list(store, db, "lesson-1", _story()["cards"]) == {_WHOLE_KEY}

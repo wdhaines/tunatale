@@ -25,7 +25,7 @@ from app.models.lesson import Lesson
 from app.models.srs_item import SRSItem
 from app.srs.lesson_cards import LessonCard
 from app.srs.sentence_card import SentenceCard, sentence_card
-from app.srs.sentence_lines import ListLine, PatternForms, _reviewed, list_lines, read_line
+from app.srs.sentence_lines import ListLine, PatternForms, _reviewed, left_over_lines, list_lines, read_line
 
 #: The line's takes, which every card of the line plays (``app.audio.sentence_card_audio``).
 _TAKE_KINDS = ("audio_tts_sentence", "audio_cue")
@@ -220,7 +220,9 @@ def plan_line_edits(db, lesson: Lesson, content_id: str, edits: list[dict]) -> L
     Anki keeps at least one card, counted after the edit: the only thing that
     takes a note out of Anki is a sibling flagged by a deletion.
     """
-    lines = {listed.card.line_key: listed for listed in list_lines(lesson, content_id).values()}
+    given = list_lines(lesson, content_id)
+    left = left_over_lines(db, lesson, content_id, given)
+    lines = {listed.card.line_key: listed for listed in [*given.values(), *left.values()]}
     marks = db.sentence_card_marks()
     # A word saying the day's pattern is a suggestion (design § 8): turned off, it is marked not wanted.
     forms = PatternForms(lesson)
