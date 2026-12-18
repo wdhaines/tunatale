@@ -1595,3 +1595,58 @@ def test_a_sense_that_is_only_an_idiom_stays(committed):
 )
 def test_sense_before_idiom(gloss, kept):
     assert sense_before_idiom(gloss) == kept
+
+
+# ── the exact-head index (tunatale-ote1 step 3) ───────────────────────────────────────────
+# _readings, _first_pos and the hand-row table scanned all 21,740 entries per call with
+# ``root in rec["heads"]``. _by_head answers the same test from an index.
+
+
+def test_the_head_index_lists_each_entry_once_in_order_with_marks_kept():
+    from app.plugins.languages.ceb.wolff_cards import _index_heads
+
+    entries = [
+        {"id": "a", "heads": ["bata", "báta", "bata"], "forms": [_form("bata", "báta")], "text": ""},
+        {"id": "b", "heads": ["kaun"], "forms": [_form("kaun", "káon")], "text": ""},
+        {"id": "c", "heads": ["bata"], "forms": [_form("bata", "batá")], "text": ""},
+    ]
+    assert _index_heads(entries) == {"bata": (0, 2), "báta": (0,), "kaun": (1,)}
+
+
+def test_a_hand_row_is_found_through_the_head_index_and_survives_a_variant():
+    entries = [
+        {"id": "x", "heads": ["balu"], "forms": [_form("balu", "báló"), _form("ka-", "kabaló")], "text": ""},
+        {"id": "y", "heads": ["bala"], "forms": [_form("ka-", "kabála")], "text": ""},
+    ]
+    row = Decoded("kabalo", "kabaló", "balu", "ka-", "ka-", "")
+    lex = WolffLexicon(entries, decoded=[row])
+    assert (lex._decoded[letters_key("kabalo")].entry, lex._decoded[letters_key("kabalo")].form) == (0, 1)
+    other = lex.variant(decoded=[Decoded("kabala", "kabála", "bala", "ka-", "ka-", "")])
+    assert (other._decoded["kabala"].entry, other._decoded["kabala"].form) == (1, 0)
+    with pytest.raises(ValueError, match="names 0 sub-entries"):
+        lex.variant(decoded=[Decoded("kabalo", "kabaló", "báló", "ka-", "ka-", "")])
+
+
+class _ScanCountingList(list):
+    """The entry list, counting every walk over all of it."""
+
+    walks = 0
+
+    def __iter__(self):
+        type(self).walks += 1
+        return super().__iter__()
+
+
+def test_no_public_method_walks_every_entry(committed):
+    """A lookup reads entries by index: 21,740 of them per call is what made a first open slow
+    (tunatale-ote1), and with entries parsed on access a walk would parse them all."""
+    from tests._helpers.ceb_lexicon_corpus import corpus, outputs
+
+    rows = corpus(committed, every=400, roots=2, ui_every=40)
+    lex = committed.variant()
+    lex.entries = _ScanCountingList(committed.entries)
+    _ScanCountingList.walks = 0
+    for row in rows:
+        outputs(lex, row)
+    assert len(rows) > 100
+    assert _ScanCountingList.walks == 0

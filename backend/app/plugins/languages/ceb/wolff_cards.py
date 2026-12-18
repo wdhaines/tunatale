@@ -874,6 +874,16 @@ class _Hit(NamedTuple):
     decoded: Decoded | None = None  # came through a hand row, not the letters
 
 
+def _index_heads(entries: Sequence[dict]) -> dict[str, tuple[int, ...]]:
+    """Each head as written, marks and all, -> the indexes of the entries that list it, ascending
+    and each once (tunatale-ote1): the ``root in rec["heads"]`` test without a scan of all entries."""
+    table: dict[str, list[int]] = {}
+    for ei, rec in enumerate(entries):
+        for h in dict.fromkeys(rec["heads"]):
+            table.setdefault(h, []).append(ei)
+    return {h: tuple(ids) for h, ids in table.items()}
+
+
 class WolffLexicon:
     def __init__(
         self,
@@ -890,6 +900,7 @@ class WolffLexicon:
         #: Every head spelling, marks and all: a stress form spelt like another word's head is
         #: that other word, not a variant (sákit 'torture' is also sákit 'socket').
         self._spellings = frozenset(h.lower() for rec in self.entries for h in rec["heads"])
+        self._by_head = _index_heads(self.entries)
         self._decoded_rows = tuple(decoded)
         self._decoded = self._index_decoded(self._decoded_rows)
         self._attested: dict[str, list[tuple[int, str, int, str, str]]] = {}
@@ -935,9 +946,8 @@ class WolffLexicon:
         for row in decoded:
             found = [
                 (ei, fi)
-                for ei, rec in enumerate(self.entries)
-                if row.head in rec["heads"]
-                for fi, f in enumerate(rec["forms"])
+                for ei in self._by_head.get(row.head, ())
+                for fi, f in enumerate(self.entries[ei]["forms"])
                 if f["label"] == row.label
             ]
             if len(found) != 1:
@@ -967,6 +977,7 @@ class WolffLexicon:
         new._attested = self._attested
         new._index = self._index
         new._heads = self._heads
+        new._by_head = self._by_head
         new._decoded_rows = self._decoded_rows if decoded is None else tuple(decoded)
         new._decoded = self._decoded if decoded is None else new._index_decoded(new._decoded_rows)
         new.__dict__["_decoder"] = self._decoder  # the cached_property's slot: built once, shared
@@ -1301,7 +1312,7 @@ class WolffLexicon:
 
     def _first_pos(self, root: str) -> str | None:
         """The part of speech *root*'s main entry opens with (ínit 'hot, warm': a)."""
-        senses = next(r for r in self.entries if root in r["heads"])["forms"][0]["senses"]
+        senses = self.entries[self._by_head[root][0]]["forms"][0]["senses"]
         return senses[0]["pos"] if senses else None
 
     def _agreeing(self, senses: list[dict], english: str) -> list[tuple[dict, tuple[int, int, int]]]:
@@ -1344,15 +1355,14 @@ class WolffLexicon:
         it) over *root*'s forms and stress forms, a pointer ('suwat = sulat') followed. A root's
         part of speech stands in only when no form reads as a verb (abut 'arrive' is a verb;
         the homograph abut, a kind of grain, does not make mi- 'became')."""
+        # (target entry, target form, the form as found, is the main form, target entry's index)
         candidates = []
-        for ei, rec in enumerate(self.entries):
-            if root not in rec["heads"]:
-                continue
-            for fi, form in enumerate(rec["forms"]):
+        for ei in self._by_head.get(root, ()):
+            for fi, form in enumerate(self.entries[ei]["forms"]):
                 if fi and form["label"] not in _ROOT_FORMS:
                     continue
                 tei, tfi = self._resolve(ei, fi, letters_key(root)) or (ei, fi)
-                candidates.append((self.entries[tei], self.entries[tei]["forms"][tfi], form, not fi))
+                candidates.append((self.entries[tei], self.entries[tei]["forms"][tfi], form, not fi, tei))
         # The card's own stress names a word. A final-stress form it spells, and the root does
         # not, is the word ('nakakitâ' is kitâ, not kítà). When the card names the root, a
         # differently stressed sub-entry that is also another headword is not it (nagsakít is
@@ -1361,7 +1371,7 @@ class WolffLexicon:
         finals = [c for c in named if not c[3] and c[2]["label"] == "(→)"]
         # The card names a stress form that two entries both spell: two words, and neither is
         # the word's (buhî is both 'alive''s 'raise' and 'set free''s, tunatale-30t0).
-        if len({id(c[0]) for c in finals}) > 1:
+        if len({c[4] for c in finals}) > 1:
             return {}
         final = [c for c in finals if c[2]["xref"] is None]
         if final and not any(c[3] for c in named):
@@ -1380,11 +1390,11 @@ class WolffLexicon:
             card = _words(english)
             agrees = any(
                 any((t := self.relations.score(english, card, s["gloss"]))[0] or t[1] for s in form["senses"])
-                for _, form, _, _ in candidates
+                for _, form, _, _, _ in candidates
             )
             kinds = (False, True) if agrees else (False,)
         for by_kind in kinds:
-            for rec, form, shown, _ in candidates:
+            for rec, form, shown, _, _ in candidates:
                 reading = self._reading(rec, form, pieces, inflections, english, by_kind=by_kind, root_rows=root_rows)
                 if reading is not None:
                     readings.setdefault(reading[0], (form, reading[1], shown, reading[2]))

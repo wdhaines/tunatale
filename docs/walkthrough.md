@@ -4870,6 +4870,7 @@ anki_sync_create_new.py
 anki_sync_pull.py
 anki_sync_push.py
 api_app_state.py
+ceb_lexicon_corpus.py
 col_crt.py
 cpu_budget.py
 lemmatizer.py

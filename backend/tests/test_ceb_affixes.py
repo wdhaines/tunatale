@@ -559,6 +559,35 @@ def test_a_repeated_decode_is_answered_from_the_cache():
     assert _decoded.cache_info().hits == hits + 1
 
 
+# ── the decoder's memos are bounded (tunatale-ote1 step 1) ────────────────────────────────
+# Warming the reader over all 134 stored Cebuano lessons grew the API by ~180 MiB through
+# two unbounded memos: _generated (176,996 entries, 0 hits, its one hot caller _surfaces is
+# itself memoized) and _surfaces (37% hits). Design: briefs/design-lexicon-off-heap-2026-12.md.
+
+
+def test_the_forms_of_a_root_and_affix_are_not_memoized_twice():
+    from app.plugins.languages.ceb import affixes
+
+    assert not hasattr(affixes._generated, "cache_info")
+
+
+def test_the_surface_memo_is_bounded():
+    from app.plugins.languages.ceb import affixes
+
+    assert affixes._surfaces.cache_info().maxsize == 16384
+
+
+def test_an_evicted_surface_memo_still_decodes_the_same():
+    from app.plugins.languages.ceb import affixes
+
+    roots = frozenset(("palit", "lakaw"))
+    before = decode("gipalitan", roots)
+    affixes._surfaces.cache_clear()
+    affixes._decoded.cache_clear()
+    assert decode("gipalitan", roots) == before
+    assert before
+
+
 def test_a_caller_changing_its_result_does_not_change_the_next_one():
     roots = frozenset(("palit", "lakaw"))
     first = decode("mipalit", roots)
