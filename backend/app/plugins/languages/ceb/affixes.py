@@ -360,12 +360,12 @@ def _derived(
                 yield full, rules
 
 
-@cache
 def _generated(root: str, affix: str) -> tuple[Candidate, ...]:
-    """§5's forms for (root, affix), cached: decoding asks the same pair over and over.
+    """§5's forms for (root, affix).
 
-    A tuple, because the cache hands the same object to every caller and a list could
-    be mutated through it; :func:`generate` copies it out.
+    Not memoized: its one hot caller, :func:`_surfaces`, is, and a second memo here held
+    176,996 entries with 0 hits after the reader had seen every stored lesson, ~90 MiB
+    (tunatale-ote1).
     """
     pre, inf, suf, shift = _split_affix(affix)
     out: dict[str, tuple[str, ...]] = {}
@@ -506,13 +506,18 @@ def _core(target: str, pre: str, inf: str, suf: str) -> str | None:
     return _uninfixed(core, inf) if inf and _infix_inside(pre) else core
 
 
-@cache
+@lru_cache(maxsize=16384)
 def _surfaces(root: str, affix: str) -> dict[str, tuple[str, ...]]:
     """The letters of §5's forms for (root, affix) -> the rules of the first one so spelt.
 
     Cached: ``generate`` plus ``strip_marks`` was most of the decoder's time, and the
     first form in :func:`generate`'s order is the one decode records, so the collapse
     must keep that order.
+
+    Bounded (tunatale-ote1): unbounded it grew ~90 MiB over the reader's whole corpus. At
+    16,384 entries warming every stored lesson grew the process +30-47 MiB for +13% time,
+    against +86-109 MiB unbounded; 32,768 grew +60 MiB. Eviction never changes a dict a
+    caller already holds.
     """
     out: dict[str, tuple[str, ...]] = {}
     for cand in _generated(root, affix):

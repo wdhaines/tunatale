@@ -125,6 +125,7 @@ from app.srs.sentence_card import is_sentence_key, sentence_card
 from app.srs.tokenizer import tokenize
 from app.srs.transcript import (
     LemmaCard,
+    TranscriptData,
     _build_inflection_index,
     _build_variant_index,
     build_phrase_index,
@@ -2117,7 +2118,14 @@ async def build_transcript_payload(content_id: str, lesson, request: Request) ->
     # to a worker thread so it doesn't block the event loop and stall every other
     # in-flight request (the lesson page fires several API calls at once).
     lemmatizer = get_lemmatizer(lesson.language_code)
-    transcript = await anyio.to_thread.run_sync(extract_transcript, lesson, db, lemmatizer, today)
+
+    def extract() -> TranscriptData:
+        # One connection for the whole transcript, in the worker thread that reads it: a
+        # hold is per thread. Per query, a first open made 372-1042 connections (tunatale-ote1).
+        with db.held_connection():
+            return extract_transcript(lesson, db, lemmatizer, today)
+
+    transcript = await anyio.to_thread.run_sync(extract)
 
     return {
         "lesson_id": content_id,
