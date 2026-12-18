@@ -34,7 +34,7 @@ from app.audio.alignment import (
     resample_to_model_rate,
     trim_silence,
 )
-from app.audio.model_pin import LEGACY_GEMINI_MODEL, pinned_model_now
+from app.audio.model_pin import LEGACY_GEMINI_MODEL, gemini_model_for, pinned_model_now
 from app.audio.slicing import SlicedWord, polish, raw_span, refine_splice
 
 if TYPE_CHECKING:
@@ -183,7 +183,8 @@ class ChunkSlicer:
         # its own boundaries. Extended only past the legacy model, for the same
         # reason as the locale: every entry already on disk stays addressable.
         # (Runs in ``asyncio.to_thread``, which carries the render's pin over.)
-        pin = pinned_model_now()
+        # No pin is the configured model for a Gemini voice (tunatale-tegj.8), never 2.5 by default.
+        pin = gemini_model_for(pinned_model_now(), [voice_id])
         if pin is not None and pin != LEGACY_GEMINI_MODEL:
             parts.append(pin)
         key = "\x1f".join(parts)

@@ -518,7 +518,9 @@ def attach_lesson_card_audio(
         if drill is not None:
             voice = (voice_map if drill.exercise else voices).get(card.role)
             # An exercise is in no lesson audio: its clips are its own section's (tunatale-h0q3.45).
-            source = exercise_lesson(drill, lesson.language_code, voice) if drill.exercise else lesson
+            source = (
+                exercise_lesson(drill, lesson.language_code, voice, lesson.gemini_model) if drill.exercise else lesson
+            )
             attach_drill_card_audio(
                 db, cid, drill, source, cache_dir=cache_dir, media_dir=media_dir, answer_voice=voice
             )

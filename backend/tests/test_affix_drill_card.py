@@ -45,6 +45,8 @@ KEY = "sent:affix-mo-mi:drill-1"
 _MAKA_KEY = "sent:affix-maka-naka:drill-1"
 _DAY_3 = ["uban", "inom", "adto", "anhi", "lakaw"]
 _DAY_5 = ["sulod", "adto", "inom", "anhi"]
+# The 2.5 adapter these tests answer for (_svc); a card from a 3.8 lesson: test_gemini_default_switch.py.
+_V25 = "gemini-2.5-flash-tts"
 
 
 def _drill_lesson(roots: list[str], *, pattern: str = "mo-mi", language_code: str = "ceb") -> Lesson:
@@ -262,7 +264,9 @@ async def test_a1_a_mint_synthesizes_13_clips_and_attaches_each_from_the_cache(o
     cache, media = tmp_path / "cache", tmp_path / "media"
     media.mkdir()
 
-    await synthesize_drill_card_audio(db, cid, card, "ceb", tts=_svc(cache_dir=cache), cache_dir=cache, media_dir=media)
+    await synthesize_drill_card_audio(
+        db, cid, card, "ceb", tts=_svc(cache_dir=cache), cache_dir=cache, media_dir=media, model=_V25
+    )
 
     assert route.call_count == 13
     kinds = _media(db, cid)
@@ -272,7 +276,9 @@ async def test_a1_a_mint_synthesizes_13_clips_and_attaches_each_from_the_cache(o
     assert "audio" in db.get_dirty_fields(db.get_collocation_by_id(cid)[1].guid)
 
     # Attaching again is idempotent and asks the vendor for nothing more.
-    await synthesize_drill_card_audio(db, cid, card, "ceb", tts=_svc(cache_dir=cache), cache_dir=cache, media_dir=media)
+    await synthesize_drill_card_audio(
+        db, cid, card, "ceb", tts=_svc(cache_dir=cache), cache_dir=cache, media_dir=media, model=_V25
+    )
     assert route.call_count == 13
     assert _media(db, cid) == kinds
 
@@ -361,6 +367,7 @@ async def test_a_clip_the_cache_does_not_hold_is_logged_and_left_out(owner, tmp_
             tts=_svc(cache_dir=tmp_path / "elsewhere"),
             cache_dir=tmp_path / "cache",
             media_dir=tmp_path,
+            model=_V25,
         )
 
     assert _media(db, cid) == {}

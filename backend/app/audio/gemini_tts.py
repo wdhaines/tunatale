@@ -775,8 +775,8 @@ class GeminiTTSService:
         if is_v38_model(self.current_model()):
             if self._v38 is None:
                 raise RuntimeError(
-                    f"The lesson rendering now is pinned to {self.current_model()}, and this adapter was built "
-                    "with no 3.8 adapter to send it to (tts_factory builds one)."
+                    f"This request is for {self.current_model()} (the lesson's pin, else the configured model), "
+                    "and this adapter was built with no 3.8 adapter to send it to (tts_factory builds one)."
                 )
             await self._v38.synthesize(
                 text,

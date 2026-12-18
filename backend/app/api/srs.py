@@ -1658,6 +1658,7 @@ def _schedule_listen_media(
             tts=app_state.tts(request),
             cache_dir=settings.tts_cache_dir,
             media_dir=_MEDIA_DIR,
+            model=lesson.gemini_model,
         )
 
 

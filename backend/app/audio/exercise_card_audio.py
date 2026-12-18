@@ -20,38 +20,73 @@ from __future__ import annotations
 from pathlib import Path
 
 from app.audio.affix_card_audio import affix_drill_card_section, section_requests, synthesize_requests
+from app.audio.model_pin import pinned_model
 from app.audio.render_cost import RenderEstimate, estimate_render, section_take
 from app.models.lesson import Lesson, SectionType
 from app.srs.drill_card import DrillCard
 
 
-def exercise_lesson(card: DrillCard, language_code: str, voice: str) -> Lesson:
-    """A lesson of one AFFIX_DRILL section saying every clip of *card* in *voice*, in ``media_kinds`` order."""
+def exercise_lesson(card: DrillCard, language_code: str, voice: str, model: str | None = None) -> Lesson:
+    """A lesson of one AFFIX_DRILL section saying every clip of *card* in *voice*, in ``media_kinds`` order.
+
+    *model* is the Gemini model of the lesson whose card list names the exercise:
+    a card's audio follows its lesson (tunatale-tegj.3), so a Wolff 1-2 exercise
+    is looked up and said on 2.5 after the switch (tunatale-tegj.8).
+    """
     section = affix_drill_card_section(card, language_code, voice)
-    return Lesson(title=card.key, language_code=language_code, sections=[section], narrator_voice=None)
+    return Lesson(
+        title=card.key, language_code=language_code, sections=[section], narrator_voice=None, gemini_model=model
+    )
+
+
+def _by_model(lessons: list[Lesson]) -> dict[str | None, list[Lesson]]:
+    groups: dict[str | None, list[Lesson]] = {}
+    for lesson in lessons:
+        groups.setdefault(lesson.gemini_model, []).append(lesson)
+    return groups
 
 
 def price_exercises(lessons: list[Lesson], language_code: str, *, cache_dir: Path) -> RenderEstimate:
-    """What synthesizing *lessons*' clips costs against *cache_dir*: the render estimate's own instrument."""
-    whole = Lesson(
-        title="exercises",
-        language_code=language_code,
-        sections=[section for lesson in lessons for section in lesson.sections],
-        narrator_voice=None,
+    """What synthesizing *lessons*' clips costs against *cache_dir*: the render estimate's own instrument.
+
+    Priced one model at a time (one model per lesson), and summed.
+    """
+    parts = [
+        estimate_render(
+            Lesson(
+                title="exercises",
+                language_code=language_code,
+                sections=[section for lesson in group for section in lesson.sections],
+                narrator_voice=None,
+                gemini_model=model,
+            ),
+            None,
+            cache_dir=cache_dir,
+        )
+        for model, group in _by_model(lessons).items()
+    ]
+    return RenderEstimate(
+        billable_chars=sum(p.billable_chars for p in parts),
+        new_clips=sum(p.new_clips for p in parts),
+        cached_clips=sum(p.cached_clips for p in parts),
+        gemini_usd=sum(p.gemini_usd for p in parts),
     )
-    return estimate_render(whole, None, cache_dir=cache_dir)
 
 
 async def synthesize_exercises(lessons: list[Lesson], language_code: str, *, tts, cache_dir: Path) -> int:
     """Synthesize every clip of *lessons* that *cache_dir* lacks; return how many requests were sent."""
-    missing: dict[object, object] = {}  # by request key: one clip said twice is sent once
-    for lesson in lessons:
-        (section,) = lesson.sections
-        for phrase, request in zip(section.phrases, section_requests(section, language_code), strict=True):
-            take = section_take(
-                lesson, phrase.text, SectionType.AFFIX_DRILL, cache_dir=cache_dir, voice_id=phrase.voice_id
-            )
-            if take is None:
-                missing.setdefault(request.key, request)
-    await synthesize_requests(list(missing.values()), tts)
-    return len(missing)
+    sent = 0
+    for model, group in _by_model(lessons).items():
+        missing: dict[object, object] = {}  # by request key: one clip said twice is sent once
+        for lesson in group:
+            (section,) = lesson.sections
+            for phrase, request in zip(section.phrases, section_requests(section, language_code, model), strict=True):
+                take = section_take(
+                    lesson, phrase.text, SectionType.AFFIX_DRILL, cache_dir=cache_dir, voice_id=phrase.voice_id
+                )
+                if take is None:
+                    missing.setdefault(request.key, request)
+        with pinned_model(model, "exercises"):
+            await synthesize_requests(list(missing.values()), tts)
+        sent += len(missing)
+    return sent

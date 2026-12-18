@@ -17,7 +17,7 @@ from app.audio import gemini38_tts, gemini_tts
 from app.audio.azure_tts import AzureTTSService
 from app.audio.gemini38_tts import Gemini38TTSService, Planned
 from app.audio.gemini_tts import GeminiTTSService, enunciates, resolve_ipa
-from app.audio.model_pin import is_v38_model
+from app.audio.model_pin import effective_gemini_model, gemini_model_for, is_v38_model
 from app.audio.ports import Enunciation, Ladder
 from app.audio.preprocessing.base import TextPreprocessor
 from app.audio.slicer import PARENT_RATE
@@ -332,8 +332,8 @@ def collect_keys(
                 locale_for=locale_for,
                 slow_word=slow_word_fn,
                 said=said,
-                split_readings=is_v38_model(lesson.gemini_model),
-                ladders=is_v38_model(lesson.gemini_model),
+                split_readings=is_v38_model(gemini_model_for(lesson.gemini_model, _voices(section))),
+                ladders=is_v38_model(gemini_model_for(lesson.gemini_model, _voices(section))),
             )
             # Exactly as renderer.py::_synthesize_section computes it before _apply_slicing.
             # As the renderer computes it: a ladder piece is never sliced either.
@@ -498,7 +498,7 @@ def gemini_files(gemini: GeminiTTSService, value: _SynthValue) -> list[tuple[Pat
     line that says it.
     """
     text, voice_id, _rate, phonemes, _locale, enunciation, line, _stressed, spelling, model, ladder, _i = value
-    if not is_v38_model(model):
+    if not is_v38_model(effective_gemini_model(model)):
         path = gemini_cache_path(gemini, value)
         return [(path, (path,), text)]
     adapter = Gemini38TTSService(cache_dir=gemini._cache_dir, model=model)
@@ -552,7 +552,7 @@ def _gemini_leg_stats(keys: Mapping[object, _SynthValue], gemini: GeminiTTSServi
     v38: dict[str, Gemini38TTSService] = {}
     for value in keys.values():
         text, voice_id, rate, phonemes, _speak_locale, enunciation, line, _stressed, spelling, model, ladder, _i = value
-        if is_v38_model(model):
+        if is_v38_model(effective_gemini_model(model)):
             adapter = v38.setdefault(model, Gemini38TTSService(cache_dir=gemini._cache_dir, model=model))
             planned = adapter.planned(
                 text,
@@ -670,6 +670,11 @@ def natural_take(lesson: Lesson, text: str, *, cache_dir: Path, voice_id: str | 
 TAKE_SECTIONS = (SectionType.NATURAL_SPEED, SectionType.AFFIX_DRILL)
 
 
+def _voices(section: Section) -> list[str | None]:
+    """The voices *section* is said in: whether an unpinned lesson's clips are Gemini's (``gemini_model_for``)."""
+    return [phrase.voice_id for phrase in section.phrases]
+
+
 def _take_path(request: SynthRequest, cache_dir: Path, model: str | None) -> Path:
     """Where the adapter that owns *request*'s voice caches its clip, *model* the lesson's pin."""
     if provider_for(request.voice_id) == "gemini":
@@ -687,7 +692,7 @@ def _take_path(request: SynthRequest, cache_dir: Path, model: str | None) -> Pat
             request.ladder,
             request.ladder_index,
         )
-        if not is_v38_model(model):
+        if not is_v38_model(effective_gemini_model(model)):
             return gemini_cache_path(GeminiTTSService(cache_dir=cache_dir), value)
         # A 3.8 take is the file the 3.8 adapter wrote (review F1). A take
         # section's phrase is one request of one file: never a slow line
@@ -723,8 +728,8 @@ def _planned_requests(lesson: Lesson, section: Section) -> list[tuple[Phrase, Sy
         locale_for=get_tts_locale,
         slow_word=get_slow_word(code),
         said=story_said(lesson_story(lesson)),
-        split_readings=is_v38_model(lesson.gemini_model),
-        ladders=is_v38_model(lesson.gemini_model),
+        split_readings=is_v38_model(gemini_model_for(lesson.gemini_model, _voices(section))),
+        ladders=is_v38_model(gemini_model_for(lesson.gemini_model, _voices(section))),
     )
     return [
         (phrase, request)

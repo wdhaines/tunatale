@@ -54,8 +54,37 @@ V38_MODELS = frozenset({"gemini-3.8-flash-tts"})
 
 
 def is_v38_model(model: str | None) -> bool:
-    """Whether *model* renders through the 3.8 adapter."""
+    """Whether *model* renders through the 3.8 adapter. ``None`` (no Gemini model) never does."""
     return model in V38_MODELS
+
+
+def effective_gemini_model(model: str | None) -> str:
+    """The model a GEMINI clip pinned to *model* is said by: the pin, else the configured one.
+
+    For a clip already known to be in a Gemini voice. "Not pinned" means the
+    configured model there (tunatale-tegj.8); read as 2.5, it planned 2.5-shaped
+    requests and looked up takes under keys no file has once the setting moved
+    to 3.8. The adapter's own fallback (``GeminiTTSService.current_model``) is
+    the same setting, so the two always agree.
+    """
+    if model is not None:
+        return model
+    from app.config import settings
+
+    return settings.gemini_tts_model
+
+
+def gemini_model_for(model: str | None, voices: Iterable[Any]) -> str | None:
+    """The Gemini model clips in *voices* pinned to *model* are planned for, or ``None``.
+
+    A pin is its own model. No pin is the configured model when any of *voices*
+    is a Gemini voice (a lesson not rendered yet, card or review audio), and no
+    model at all otherwise: an Azure lesson is never planned as 3.8, whose
+    ladders the router refuses for a voice that is not Gemini.
+    """
+    if model is not None:
+        return model
+    return effective_gemini_model(None) if _uses_gemini(voices) else None
 
 
 # What a lesson file may name as its model (``story.gemini_model``).
@@ -66,13 +95,14 @@ def card_set_gemini_model(store: ContentStore, card_set: str) -> str | None:
     """The model the lesson whose card list is *card_set* is pinned to, or ``None``.
 
     A card's TTS follows its source lesson's pin (tunatale-tegj.5, owner option
-    A): a word card minted from a 3.8 lesson renders on 3.8. The newest lesson
-    of the set wins, since a re-import is a new lesson id of the same list.
+    A): a word card minted from a 3.8 lesson renders on 3.8. The newest pinned
+    lesson of the set wins, since a re-import is a new lesson id of the same
+    list; one not rendered yet has no pin and is passed over (tunatale-tegj.8).
     """
     model = None
     for _id, _curriculum, _day, lesson in store.list_lessons():
         cards = (lesson.generation_metadata.get("story") or {}).get("cards") or {}
-        if cards.get("set") == card_set:
+        if cards.get("set") == card_set and lesson.gemini_model is not None:
             model = lesson.gemini_model
     return model
 
@@ -135,7 +165,7 @@ def stored_lesson_uses_gemini(data: dict) -> bool:
 
 
 def pin_lesson_gemini_model(store: ContentStore, lesson_id: str, lesson: Lesson) -> str | None:
-    """The model *lesson* renders with, pinning the configured one on its first render.
+    """The model *lesson* renders with, pinned on its first render: its card list's, else the configured one.
 
     Stored before anything is synthesized, so a render that fails half-way
     leaves the lesson on the model its cached clips were made with. Nothing is
@@ -154,8 +184,11 @@ def pin_lesson_gemini_model(store: ContentStore, lesson_id: str, lesson: Lesson)
         # the stored pin stands, and is never re-pinned to today's setting.
         lesson.gemini_model = stored.gemini_model
         return lesson.gemini_model
-    from app.config import settings
-
-    stored.gemini_model = lesson.gemini_model = settings.gemini_tts_model
+    # A re-import is a new lesson id of the same card list: it keeps the list's
+    # model, so a Wolff 1-2 fix re-imported after the switch stays on 2.5
+    # (tunatale-tegj.8). Only a lesson of no earlier list takes the setting.
+    card_set = ((stored.generation_metadata.get("story") or {}).get("cards") or {}).get("set")
+    model = card_set_gemini_model(store, card_set) if card_set else None
+    stored.gemini_model = lesson.gemini_model = effective_gemini_model(model)
     store.update_lesson_data(lesson_id, stored)
     return lesson.gemini_model

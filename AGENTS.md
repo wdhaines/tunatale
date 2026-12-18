@@ -76,6 +76,7 @@ CI job layout and its rationale: `.claude/rules/gate-and-ci.md`. The local/CI as
 - **Azure Neural HD (Dragon) voices are ruled out** (the user's call). HD bills from the first character even on F0. Enforced by `test_languages.py::test_no_voice_map_names_a_paid_hd_voice`.
 - **Before any TTS render, price it in billable characters** with `backend/scripts/report_render_cost.py` and put the number in your report. Quote the incremental figure for "what will this run cost" and say which figure you quote; cold and incremental have differed ~7x. There is no usable Azure-side character meter, so this local estimate is the only instrument.
 - Never print a key; compare keys by hash.
+- **Gemini model split** (tegj.3, owner 2026-12-17): `gemini-3.8-flash-tts` is the configured model. `gemini-2.5-flash-tts` lives on only in the lessons pinned to it (Wolff 1-2, `Lesson.gemini_model`) and their cards; Google retires it on 2027-06-15, after which a 2.5 cache miss fails loudly and nothing re-renders on 2.5. A lesson's model is its pin, and a card's is its lesson's. Detail: `paid-vendors.md` § Gemini.
 
 Measurements, commands, and the wrong claims these replaced: `.claude/rules/paid-vendors.md`.
 

@@ -44,8 +44,14 @@ def _lessons(paths: list[Path], code: str) -> list:
             drill = drill_card(card.unit)
             if drill is None or not drill.exercise:
                 continue
-            lessons.append(exercise_lesson(drill, code, language.tts_voice_map[card.role]))
-            print(f"{path.name}\t{drill.key}\t{len(drill.media_kinds())} clips\t{card.role}")
+            # The file's model: an exercise is said on its lesson's (tunatale-tegj.8). A
+            # file naming none renders on the configured model, which is wrong for a
+            # Wolff 1-2 file (pinned to 2.5 in the store, not in the file): the model
+            # is printed so a price on the wrong one shows.
+            model = story.get("gemini_model")
+            lessons.append(exercise_lesson(drill, code, language.tts_voice_map[card.role], model))
+            shown = model or f"{settings.gemini_tts_model} (configured)"
+            print(f"{path.name}\t{drill.key}\t{len(drill.media_kinds())} clips\t{card.role}\t{shown}")
     return lessons
 
 

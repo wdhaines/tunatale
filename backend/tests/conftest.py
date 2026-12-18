@@ -84,6 +84,14 @@ def _settings_overrides(monkeypatch, tmp_path):
     # and a busy laptop tipped it over (tests/test_auth_passwords.py::TestCostProfile
     # covers the default cost; the prod profile refuses "minimal").
     monkeypatch.setattr(settings, "password_hash_cost", "minimal")
+    # The configured Gemini model, pinned to 2.5 for the suite. The shipped
+    # default is 3.8 since tunatale-tegj.8, but most Gemini tests were written
+    # about the 2.5 path an unpinned clip took (slicer, enunciation, the cost
+    # report, re-roll), and they still describe it: the Wolff 1-2 lessons and
+    # their cards live on it until 2027-06-15. Tests of the switch itself set
+    # 3.8 (test_gemini_default_switch.py) and read the shipped default off the
+    # field, so this pin cannot hide a change to it.
+    monkeypatch.setattr(settings, "gemini_tts_model", "gemini-2.5-flash-tts")
     # Startup DB-backup rotation writes here; pin to tmp so the suite never
     # snapshots into the real ~/.tunatale/db-backups.
     monkeypatch.setattr(settings, "db_backup_dir", tmp_path / "db-backups")

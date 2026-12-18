@@ -311,9 +311,13 @@ class Settings(BaseSettings):
     # metadata server, gcloud), which is why the default is empty and not a
     # path: a missing .env must still boot the app.
     google_application_credentials: str = ""
-    # Sent as voice.model_name. The Flash model is the one measured against
-    # this endpoint; the Pro tier costs more per character and is not bought.
-    gemini_tts_model: str = "gemini-2.5-flash-tts"
+    # The model anything not pinned to a lesson renders with: a new lesson's
+    # first render pins it, and a card from an unpinned or absent set and review
+    # audio use it (app/audio/model_pin.py). gemini-3.8 since tunatale-tegj.8:
+    # Google retires gemini-2.5-flash-tts on 2027-06-15, and 2.5 lives on only
+    # in the lessons pinned to it (Wolff 1-2) and their cards. The Pro tiers cost
+    # more and are not bought.
+    gemini_tts_model: str = "gemini-3.8-flash-tts"
     # The Vertex project gemini-3.8-flash-tts is billed to (tunatale-tegj.5). Empty
     # means the service-account key's own project_id.
     gemini_vertex_project: str = ""
