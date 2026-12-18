@@ -158,8 +158,10 @@ PINNED = {
             "{{c1::Hun er her.}}",
             "",
             '<span class="tt-step">1 / 4</span>',
-            'Han er her.<div class="tt-sub">+ hun</div>',
-            "[sound:drill_model.mp3]",
+            # Layout A (tunatale-h0q3.105): the parts as rows, each with its clip; CueAudio empty.
+            '<div class="tt-part">[sound:drill_model.mp3]<div><div>Han er her.</div></div></div>'
+            '<div class="tt-part tt-sub"><div><div>+ hun</div></div></div>',
+            "",
             "[sound:drill_answer_0.mp3]",
             "",
             "",

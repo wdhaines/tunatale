@@ -183,7 +183,11 @@ class TestReviewPayload:
             )
         async with _client() as c:
             fields = (await _queue_item(c, drill_id))["sentence_note"]["fields"]
-        assert fields["CueAudio"] == "[sound:drill_model.mp3][sound:drill_cue_0.mp3]"
+        # Layout A (tunatale-h0q3.105): each part's clip in its own row of the Cue.
+        assert fields["CueAudio"] == ""
+        rows = fields["Cue"].split('<div class="tt-part')[1:]
+        assert [row.count("[sound:") for row in rows] == [1, 1]
+        assert "[sound:drill_model.mp3]" in rows[0] and "[sound:drill_cue_0.mp3]" in rows[1]
         assert fields["AnswerAudio"] == "[sound:drill_answer_0.mp3]"
 
     async def test_a_transformation_payload_carries_its_worked_pair(self):

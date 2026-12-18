@@ -127,8 +127,9 @@ SUBSTITUTION = {
     "kind": "substitution",
     "model": "Han er her.",
     "steps": [
-        {"cue": "hun", "answer": "Hun er her."},
-        {"cue": "de", "answer": "De er her."},
+        # Part English (tunatale-h0q3.79), drawn as layout A on the back (h0q3.105).
+        {"cue": "hun", "answer": "Hun er her.", "english": "She is here.", "cue_english": "she"},
+        {"cue": "de", "answer": "De er her.", "english": "They are here.", "cue_english": "they"},
         {"cue": "vi", "answer": "Vi er der.", "english": "We are there."},
     ],
 }

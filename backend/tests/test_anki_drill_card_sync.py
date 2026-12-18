@@ -862,7 +862,9 @@ class TestFullSyncKeepsDrillAudio:
                 assert f"DRILL_ROTATED key={SUB} step={step}" in caplog.text
                 fields = _note(anki, db, cid)["flds"].split("\x1f")
                 assert fields[0] == _expected(db, cid, step=step).split("\x1f")[0]
-                assert fields[4].count("[sound:") == 2, fields[4]  # CueAudio: the sentence before, then the cue
+                # Each part's take sits in its own row of the Cue (tunatale-h0q3.105): CueAudio is empty.
+                assert fields[3].count("[sound:") == 2, fields[3]  # the sentence before, then the cue
+                assert fields[4] == "", fields[4]
                 assert fields[5].count("[sound:") == 1, fields[5]  # AnswerAudio
                 assert db.list_media_kinds_for_collocation(cid) == set(kinds)
 

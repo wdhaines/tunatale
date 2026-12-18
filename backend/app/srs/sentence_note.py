@@ -247,37 +247,28 @@ def _step_label(view: DrillView) -> str:
 def drill_note_fields(view: DrillView, *, media: dict[str, str], source: str) -> list[str]:
     """A drill card's note fields in ``FIELD_NAMES`` order, for the step *view* shows (tunatale-5i1p.5).
 
-    The same notetype as a lesson line, no new field or template: ``Text`` is the
-    step's answer as cloze 1; ``Cue`` is the sentence before (or a transformation's
-    worked pair), then the cue as its own block (``+ cue`` for a substitution, so it
-    reads right before any CSS); ``CueAudio`` plays those parts in order and
-    ``AnswerAudio`` the answer. *media* maps a part's media kind (``view.*_media``)
-    to its file; a part missing from it has no ``[sound:]``. English only where the
-    lesson gives the step one, then where an exercise's item is from. No speaker: the
+    The same notetype as a lesson line, no new field: ``Text`` is the step's answer
+    as cloze 1; ``Cue`` is the parts of the prompt, one row each with its play
+    buttons and its English (:func:`_drill_cue`, layout A); ``CueAudio`` is empty
+    (the takes are in the rows) and ``AnswerAudio`` plays the answer. *media* maps a part's media kind (``view.*_media``)
+    to its file; a part missing from it has no ``[sound:]``. ``English`` is the
+    answer's English only where the lesson gives the step one, then where an
+    exercise's item is from. No speaker: the
     bubbles show none; ``CueSpeaker`` carries the step count instead (``_step_label``). A ``choice`` step (an exercise's) is ``_choice_note_fields``.
     """
     if view.kind == CHOICE:
         return _choice_note_fields(view, media=media, source=source)
     if any(mark in view.answer for mark in ("{{", "}}", "::")):
         raise ValueError(f"cloze syntax in a drill step's answer: {view.answer!r}")
-    if view.before is None:
-        cue = _esc(view.cue)
-    elif view.before_cue is None:
-        cue = f'{_esc(view.before)}<div class="tt-sub">+ {_esc(view.cue)}</div>'
-    else:
-        cue = f'{_esc(view.before_cue)} → {_esc(view.before)}<div class="tt-sub">{_esc(view.cue)} → ?</div>'
-    cue_audio = "".join(
-        _sound(media.get(kind)) for kind in (view.before_cue_media, view.before_media, view.cue_media) if kind
-    )
     return [
         f"{{{{c{WHOLE_ORD}::{_esc(view.answer)}}}}}",
         "",
         _step_label(view),
-        cue,
-        cue_audio,
+        _drill_cue(view, media),
+        "",
         _sound(media.get(view.answer_media)),
         "",
-        _esc(view.english) + _prompt_english(view) + _where_line(view),
+        _esc(view.english) + _where_line(view),
         "",
         "",
         "",
@@ -285,22 +276,36 @@ def drill_note_fields(view: DrillView, *, media: dict[str, str], source: str) ->
     ]
 
 
-def _prompt_english(view: DrillView) -> str:
-    """The prompt's English under the answer's (tunatale-h0q3.79): one Cebuano | English row per part.
+def _drill_cue(view: DrillView, media: dict[str, str]) -> str:
+    """A drill step's cue as layout A draws it (tunatale-h0q3.105, the owner's pick): one row per part.
 
-    In the order the front says them: a worked pair's cue, the sentence before, then the
-    cue (``+ cue`` for a substitution, as the front writes it). A part with no English has
-    no row; none, and no block. The rows are the note's word-by-word grid (``.tt-glosses``),
-    so the notetype is unchanged. The back only: no front field reads this.
+    Each row is the part's play buttons, then its text, then its English (``.tt-pe``,
+    tunatale-h0q3.79) under it. The CSS hides ``.tt-pe`` on the front, so the front
+    stays Cebuano, and shows it on the back, inside the cue bubble. The parts' takes
+    sit in their rows rather than in ``CueAudio``: each play button is beside the
+    line it plays, and both apps autoplay the front's sounds in the order the rows
+    say them (a worked pair's cue, the sentence before, then the cue). The rows are:
+
+    - a plain step: the cue;
+    - a substitution: the sentence before, then ``+ cue`` (``.tt-sub``);
+    - a transformation: the worked pair ``cue → answer``, then ``cue → ?`` (``.tt-sub``).
     """
-    cue = f"+ {view.cue}" if view.before is not None and view.before_cue is None else view.cue
-    parts = ((view.before_cue, view.before_cue_english), (view.before, view.before_english), (cue, view.cue_english))
-    rows = "".join(
-        f'<div class="tt-w">{_esc(text)}</div><div class="tt-g">{_esc(english)}</div>'
-        for text, english in parts
-        if text and english
-    )
-    return f'<div class="tt-glosses">{rows}</div>' if rows else ""
+    sound = lambda kind: _sound(media.get(kind)) if kind else ""  # noqa: E731
+    if view.before is None:
+        return _part(sound(view.cue_media), view.cue, view.cue_english)
+    if view.before_cue is None:
+        first = _part(sound(view.before_media), view.before, view.before_english)
+        return first + _part(sound(view.cue_media), f"+ {view.cue}", view.cue_english, sub=True)
+    pair = " → ".join(e for e in (view.before_cue_english, view.before_english) if e)
+    first = _part(sound(view.before_cue_media) + sound(view.before_media), f"{view.before_cue} → {view.before}", pair)
+    return first + _part(sound(view.cue_media), f"{view.cue} → ?", view.cue_english, sub=True)
+
+
+def _part(sounds: str, text: str, english: str | None, *, sub: bool = False) -> str:
+    """One row of a drill's cue: its sounds, its text, and its English under it where there is one."""
+    gloss = f'<div class="tt-pe">{_esc(english)}</div>' if english else ""
+    cls = "tt-part tt-sub" if sub else "tt-part"
+    return f'<div class="{cls}">{sounds}<div><div>{_esc(text)}</div>{gloss}</div></div>'
 
 
 def _where_line(view: DrillView) -> str:

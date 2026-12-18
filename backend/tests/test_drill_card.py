@@ -317,7 +317,7 @@ class TestWritten:
     def test_the_note_shows_the_written_one(self):
         fields = _note(_written(SUBSTITUTION), 0)
         assert fields[0] == "{{c1::HUN ER HER.}}"
-        assert fields[3] == 'HAN ER HER.<div class="tt-sub">+ HUN</div>'
+        assert fields[3] == _rows(("", "HAN ER HER.", ""), ("", "+ HUN", ""))
 
 
 # --------------------------------------------------------------------------
@@ -361,6 +361,17 @@ def test_u5_plain_sentence_cards_serialise_byte_for_byte_as_before():
 # --------------------------------------------------------------------------
 
 
+def _row(sounds: str, text: str, english: str, cls: str = "") -> str:
+    """One part of a drill's cue as layout A draws it (tunatale-h0q3.105): its play buttons beside it, its English under it."""
+    en = f'<div class="tt-pe">{english}</div>' if english else ""
+    return f'<div class="tt-part{cls}">{sounds}<div><div>{text}</div>{en}</div></div>'
+
+
+def _rows(first: tuple[str, str, str], second: tuple[str, str, str]) -> str:
+    """The part before and the cue: the cue's row is ``.tt-sub``."""
+    return _row(*first) + _row(*second, cls=" tt-sub")
+
+
 def _note(drill: dict, reps: int, media: dict[str, str] | None = None) -> list[str]:
     from app.srs.sentence_note import drill_note_fields, drill_source_label
 
@@ -377,8 +388,8 @@ class TestNoteFields:
             "{{c1::De er her.}}",
             "",
             '<span class="tt-step">2 / 4</span>',
-            'Hun er her.<div class="tt-sub">+ de</div>',
-            "[sound:a0.mp3][sound:c1.mp3]",
+            _rows(("[sound:a0.mp3]", "Hun er her.", ""), ("[sound:c1.mp3]", "+ de", "")),
+            "",
             "[sound:a1.mp3]",
             "",
             "",
@@ -390,20 +401,23 @@ class TestNoteFields:
 
     def test_substitution_step_0_follows_the_model_and_plays_its_take(self):
         fields = _note(SUBSTITUTION, 0, {"drill_model": "m.mp3", "drill_cue_0": "c0.mp3"})
-        assert fields[3:5] == ['Han er her.<div class="tt-sub">+ hun</div>', "[sound:m.mp3][sound:c0.mp3]"]
+        assert fields[3:5] == [_rows(("[sound:m.mp3]", "Han er her.", ""), ("[sound:c0.mp3]", "+ hun", "")), ""]
 
     def test_a_transformation_step_shows_one_worked_pair_then_the_new_cue(self):
         fields = _note(
             TRANSFORMATION, 3, {"drill_cue_2": "c2.mp3", "drill_answer_2": "a2.mp3", "drill_cue_3": "c3.mp3"}
         )
         assert fields[0] == "{{c1::Hvor er vi?}}"
-        assert fields[3] == 'De er hjemme. → Hvor er de?<div class="tt-sub">Vi er ute. → ?</div>'
-        assert fields[4] == "[sound:c2.mp3][sound:a2.mp3][sound:c3.mp3]"
+        assert fields[3] == _rows(
+            ("[sound:c2.mp3][sound:a2.mp3]", "De er hjemme. → Hvor er de?", ""),
+            ("[sound:c3.mp3]", "Vi er ute. → ?", ""),
+        )
+        assert fields[4] == ""
 
     def test_a_true_false_statement_stands_alone(self):
         fields = _note(TRUE_FALSE, 1, {"drill_cue_1": "c1.mp3", "drill_answer_1": "a1.mp3"})
         assert fields[0] == "{{c1::Nei.}}"
-        assert fields[3:6] == ["Bergen er i Sverige.", "[sound:c1.mp3]", "[sound:a1.mp3]"]
+        assert fields[3:6] == [_row("[sound:c1.mp3]", "Bergen er i Sverige.", ""), "", "[sound:a1.mp3]"]
 
     def test_english_goes_on_the_back_only_where_the_lesson_gives_it(self):
         assert _note(SUBSTITUTION, 3)[7] == "We are there."
@@ -417,7 +431,7 @@ class TestNoteFields:
         drill = {**SUBSTITUTION, "model": "A <b> & B.", "steps": [{"cue": "x<y", "answer": "C & D."}]}
         fields = _note(drill, 0)
         assert fields[0] == "{{c1::C &amp; D.}}"
-        assert fields[3] == 'A &lt;b&gt; &amp; B.<div class="tt-sub">+ x&lt;y</div>'
+        assert fields[3] == _rows(("", "A &lt;b&gt; &amp; B.", ""), ("", "+ x&lt;y", ""))
 
     def test_cloze_syntax_in_an_answer_is_refused(self):
         drill = {**TRUE_FALSE, "steps": [{"cue": "Ja?", "answer": "{{c2::Ja}}"}]}

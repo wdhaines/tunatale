@@ -8,12 +8,12 @@ What carries it: a drill's ``model_english`` (the model sentence, step 1 of a
 substitution drill), each step's ``cue_english`` (the cue's gloss, a
 transformation's sentence to change, a question's English), and the previous
 step's ``english`` (already authored). The view hands them out as
-``before_english``, ``before_cue_english`` and ``cue_english``; the note's English
-field shows them under the answer's English as Cebuano | English rows in
-``.tt-glosses`` (no notetype change); the Grade payload carries them too.
+``before_english``, ``before_cue_english`` and ``cue_english``; the note's Cue
+puts each under its part (``.tt-pe``, layout A, tunatale-h0q3.105), shown on the
+back and hidden on the front by the notetype's CSS; the Grade payload carries
+them too.
 
-English never reaches a FRONT field. A drill with none of it serialises and
-renders byte for byte as before.
+No English is visible on a front. A drill with none of it serialises as before.
 
 Invented Norwegian drills: the course text never enters the public repo.
 """
@@ -110,42 +110,65 @@ class TestStored:
 
 
 class TestNoteBack:
-    def test_the_back_shows_the_sentence_before_and_the_cue_gloss_under_the_answers_english(self):
-        english = _fields(_card(SUBSTITUTION).view(0))["English"]
-        assert english == (
-            "She is here."
-            '<div class="tt-glosses">'
-            '<div class="tt-w">Han er her.</div><div class="tt-g">He is here.</div>'
-            '<div class="tt-w">+ hun</div><div class="tt-g">she</div>'
-            "</div>"
+    """Layout A (owner's pick, tunatale-h0q3.105): each part's English sits under that part,
+    inside the cue bubble; the answer's English under the answer; no table. Each piece once."""
+
+    def test_each_part_carries_its_english_under_it_in_the_cue(self):
+        cue = _fields(_card(SUBSTITUTION).view(0))["Cue"]
+        assert cue == (
+            '<div class="tt-part"><div><div>Han er her.</div><div class="tt-pe">He is here.</div></div></div>'
+            '<div class="tt-part tt-sub"><div><div>+ hun</div><div class="tt-pe">she</div></div></div>'
         )
 
-    def test_a_transformation_back_shows_the_worked_pair_then_the_sentence_to_change(self):
-        english = _fields(_card(TRANSFORMATION).view(1))["English"]
-        assert english == (
-            "Where is she?"
-            '<div class="tt-glosses">'
-            '<div class="tt-w">Han er der.</div><div class="tt-g">He is there.</div>'
-            '<div class="tt-w">Hvor er han?</div><div class="tt-g">Where is he?</div>'
-            '<div class="tt-w">Hun er her.</div><div class="tt-g">She is here.</div>'
-            "</div>"
+    def test_the_english_field_is_the_answers_english_alone(self):
+        assert _fields(_card(SUBSTITUTION).view(0))["English"] == "She is here."
+
+    def test_each_piece_is_on_the_back_once(self):
+        fields = _fields(_card(SUBSTITUTION).view(0))
+        back = "".join(fields[name] for name in FIELD_NAMES if name != "Source")
+        for piece in ("Han er her.", "He is here.", "+ hun", ">she<", "She is here."):
+            assert back.count(piece) == 1, piece
+
+    def test_a_transformation_pairs_the_worked_pairs_english_and_glosses_the_sentence_to_change(self):
+        cue = _fields(_card(TRANSFORMATION).view(1))["Cue"]
+        assert cue == (
+            '<div class="tt-part"><div><div>Han er der. → Hvor er han?</div>'
+            '<div class="tt-pe">He is there. → Where is he?</div></div></div>'
+            '<div class="tt-part tt-sub"><div><div>Hun er her. → ?</div>'
+            '<div class="tt-pe">She is here.</div></div></div>'
         )
 
-    def test_a_part_with_no_english_has_no_row(self):
+    def test_a_question_glosses_its_question(self):
+        cue = _fields(_card(QUESTION_ANSWER).view(0))["Cue"]
+        assert (
+            cue == '<div class="tt-part"><div><div>Hvor er han?</div><div class="tt-pe">Where is he?</div></div></div>'
+        )
+
+    def test_a_part_with_no_english_has_none_under_it(self):
         drill = {**SUBSTITUTION, "model_english": ""}
-        english = _fields(_card(drill).view(0))["English"]
-        assert "Han er her." not in english
-        assert '<div class="tt-w">+ hun</div><div class="tt-g">she</div>' in english
+        cue = _fields(_card(drill).view(0))["Cue"]
+        assert '<div class="tt-part"><div><div>Han er her.</div></div></div>' in cue
+        assert '<div class="tt-pe">she</div>' in cue
 
     def test_text_is_escaped(self):
         drill = {**SUBSTITUTION, "model_english": "He's <here>."}
-        assert "He's &lt;here&gt;." in _fields(_card(drill).view(0))["English"]
+        assert "He's &lt;here&gt;." in _fields(_card(drill).view(0))["Cue"]
 
-    def test_no_english_reaches_a_front_field(self):
+    def test_english_in_a_front_field_is_only_ever_the_hidden_part_gloss(self):
+        """Card fronts never show English: the only English a front field holds is
+        each part's ``.tt-pe``, which the notetype's CSS hides on the front."""
+        import re
+
+        from app.cards.sentence_notetype import CSS
+
         fields = _fields(_card(SUBSTITUTION).view(0))
         front = fields["Text"] + fields["Cue"] + fields["CueSpeaker"] + fields["Speaker"]
-        for english in ("He is here.", "she", "She is here."):
-            assert english not in front
+        visible = re.sub(r'<div class="tt-pe">.*?</div>', "", front)
+        for english in ("He is here.", ">she<", "She is here."):
+            assert english not in visible
+        assert ".tt-front .tt-pe { display: none; }" in CSS
 
-    def test_a_drill_without_it_renders_as_before(self):
-        assert _fields(_card(BARE).view(0))["English"] == "She is here."
+    def test_a_drill_without_it_has_no_part_english(self):
+        fields = _fields(_card(BARE).view(0))
+        assert fields["English"] == "She is here."
+        assert "tt-pe" not in fields["Cue"]
