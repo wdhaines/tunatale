@@ -29,7 +29,7 @@
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import { confirmDialog } from '#lib/components/ConfirmDialog.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.js';
-	import { isDrillOnly } from '#lib/lessonKind.js';
+	import { isDrillOnly, isRoleOnly } from '#lib/lessonKind.js';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -463,7 +463,7 @@
 	     gloss" (ensure_dialogue_glosses returns before any call), not a loss: on
 	     2026-11-24 all 19 banners on the live Cebuano instance were practice
 	     lessons, with a Restore button offering an LLM call on nothing. -->
-	{#if data.lesson.gloss_entry_count === 0 && !isDrillOnly(data.lesson)}
+	{#if data.lesson.gloss_entry_count === 0 && !isDrillOnly(data.lesson) && !isRoleOnly(data.lesson)}
 		<Banner
 			tone="warning"
 			actionLabel={t('lessonPage.restoreGlosses')}
@@ -514,7 +514,7 @@
 				     stacked line in the action row — same information, no extra row. -->
 				<!-- Counted from the transcript's words, and a grammar lesson has
 				     no transcript: the line would report on nothing. -->
-				{#if !isDrillOnly(data.lesson)}
+				{#if !isDrillOnly(data.lesson) && !isRoleOnly(data.lesson)}
 					<MasteryLine {transcript} loading={transcriptLoading} />
 				{/if}
 		{/snippet}

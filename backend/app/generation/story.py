@@ -35,7 +35,16 @@ from app.languages import get_story_text_normalizer
 from app.llm.call_sites import CallSite
 from app.models.curriculum import CurriculumDay
 from app.models.language import NARRATOR_VOICE, Language
-from app.models.lesson import NAME_KINDS, KeyPhraseInfo, Lesson, Section, SectionType, story_gloss_words, story_lemmas
+from app.models.lesson import (
+    NAME_KINDS,
+    KeyPhraseInfo,
+    Lesson,
+    Section,
+    SectionType,
+    story_gloss_words,
+    story_lemmas,
+    story_scenes,
+)
 from app.models.strategy import ContentStrategy, ReviewPressure
 from app.srs.database import SRSDatabase
 from app.srs.function_words import fixed_gloss
@@ -542,7 +551,7 @@ def build_lesson_from_story(data: dict, language: Language, *, review_words: Seq
         data = copy.deepcopy(data)
         # Same shape assumptions as the reads below: scenes, lines and glosses
         # are dicts; a key phrase may not be (it is skipped with a warning).
-        for scene in data.get("scenes", []):
+        for scene in story_scenes(data):
             for line in scene.get("lines", []):
                 if "text" in line:
                     line["text"] = normalizer(line["text"])
@@ -565,7 +574,12 @@ def build_lesson_from_story(data: dict, language: Language, *, review_words: Seq
                         step[field] = normalizer(step[field])
 
     key_phrases = data.get("key_phrases", [])
-    scenes = data.get("scenes", [])
+    # A Take a Role lesson (tunatale-h0q3.110) keeps the dialogue's lines in take_role.scenes:
+    # its sections are built from them, but it has no dialogue of its own (`dialogue` below),
+    # so no word of it is measured, glossed or counted here.
+    scenes = story_scenes(data)
+    role_only = bool(scenes) and not data.get("scenes")
+    dialogue = [] if role_only else scenes
 
     drills = data.get("drills") or []
     if not key_phrases and not scenes and not drills:
@@ -608,6 +622,11 @@ def build_lesson_from_story(data: dict, language: Language, *, review_words: Seq
             )
         )
 
+    # The learner's turns alone: the dialogue sections they were copied from stay with the
+    # dialogue lesson, which already renders every clip.
+    if role_only:
+        sections = [s for s in sections if s.section_type is SectionType.TAKE_ROLE]
+
     # A story may author its own drills (tunatale-h0q3.3). They ride in ONE
     # AFFIX_DRILL section, after the dialogue sections, because that is the
     # section type the player's Drill phase and the hands-free run already play.
@@ -639,7 +658,7 @@ def build_lesson_from_story(data: dict, language: Language, *, review_words: Seq
     # entry in a token map, so the review meter falls back to a phrase search
     # over this list.
     dialogue_lines: list[str] = []
-    for scene in scenes:
+    for scene in dialogue:
         for line in scene.get("lines", []):
             text = line.get("text", "").strip()
             if not text:
@@ -707,7 +726,7 @@ def build_lesson_from_story(data: dict, language: Language, *, review_words: Seq
         _review_usage_log(review_used, review_unused, language.code)
 
     sentence_translations: dict[str, str] = {}
-    for scene in scenes:
+    for scene in dialogue:
         for line in scene.get("lines", []):
             l2 = line.get("text", "").strip()
             en = line.get("translation", "").strip()

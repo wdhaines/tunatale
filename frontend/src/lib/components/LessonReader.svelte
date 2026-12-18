@@ -3,7 +3,7 @@
 	import type { LessonAudio, ReadableLesson, TranscriptData } from '#lib/api.js';
 	import type { PlaybackController } from '#lib/playback/playbackController.svelte.js';
 	import type { createReadingActions } from '#lib/reading/readingActions.svelte.js';
-	import { isDrillOnly } from '#lib/lessonKind.js';
+	import { isDrillOnly, isRoleOnly } from '#lib/lessonKind.js';
 	import {
 		lessonDrills,
 		readTabs,
@@ -104,6 +104,11 @@
 	// toggle is not offered, and the table of what it drills stands where the
 	// transcript would. The stored mode is left alone for the next lesson.
 	const drillOnly = $derived(isDrillOnly(content));
+	// A Take a Role lesson (tunatale-h0q3.110) is Listen only: Read never plays a
+	// take-a-role track (review R4 of PR #520), and its lines are the dialogue
+	// lesson's, so there is nothing of its own to read. No switch, and the stored
+	// side is left alone.
+	const roleOnly = $derived(isRoleOnly(content));
 
 	// --- A lesson's own side and Read tab (tunatale-cs3p slice 3) ---
 	// The first open of a lesson is Read on the Outline tab; afterwards the side
@@ -174,7 +179,7 @@
 
 	// Without a lesson key, a drill-only lesson is Listen with no switch, as
 	// before; with one, it has a Read side of its own (R3).
-	const mode = $derived(lessonMode ?? (drillOnly ? 'listen' : lessonModePref.mode));
+	const mode = $derived(roleOnly ? 'listen' : (lessonMode ?? (drillOnly ? 'listen' : lessonModePref.mode)));
 	const tabbed = $derived(tab !== null && mode === 'read');
 	const recallInline = $derived(mode === 'read' && audio != null && playerCollapsedPref.collapsed);
 	// English and Recall act on text: not on Outline or a drill's tab (item 5).
@@ -204,7 +209,9 @@
 			<div class="header-band">{@render headerAbove()}</div>
 		{/if}
 		{@render header()}
-		{#if lessonMode}
+		{#if roleOnly}
+			<!-- Listen only: no switch. -->
+		{:else if lessonMode}
 			<ReadListenToggle collapsible={audio != null} mode={lessonMode} onselect={chooseMode} />
 		{:else if !drillOnly}
 			<ReadListenToggle collapsible={audio != null} />

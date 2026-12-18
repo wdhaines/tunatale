@@ -28,6 +28,7 @@ from app.models.lesson import (
     SectionType,
     extract_sentence_translations_from_translated,
     project_key_phrases,
+    story_scenes,
 )
 from app.srs.lesson_cards import validate_cards, validate_exercises
 from app.storage.store import ContentStore
@@ -111,7 +112,7 @@ def _story_l2_texts(story: dict) -> list[str]:
     texts = [kp.get("phrase", "") for kp in story.get("key_phrases") or [] if isinstance(kp, dict)]
     texts += [
         line.get("text", "")
-        for scene in story.get("scenes") or []
+        for scene in story_scenes(story)
         if isinstance(scene, dict)
         for line in scene.get("lines") or []
         if isinstance(line, dict)
@@ -219,10 +220,20 @@ def validate_story(story: object, language: Language | None = None) -> None:
         raise ValueError("title must be a non-empty string when present")
     key_phrases = story.get("key_phrases", [])
     scenes = story.get("scenes", [])
+    scenes_path = "scenes"
+    take_role = story.get("take_role")
+    if isinstance(take_role, dict) and "scenes" in take_role:
+        # A Take a Role lesson (tunatale-h0q3.110): the dialogue's lines, for the learner's turns
+        # alone. Anything beside them would be a second copy of the dialogue lesson's (its
+        # scenes would mint every line again on Grade), or a part this lesson has no place for.
+        for field in ("scenes", "key_phrases", "drills", "cards", "exercises"):
+            if field in story:
+                raise ValueError(f"a Take a Role lesson keeps its lines in take_role.scenes and has no {field}")
+        scenes, scenes_path = take_role["scenes"], "take_role.scenes"
     if not isinstance(key_phrases, list):
         raise ValueError("key_phrases must be a list")
     if not isinstance(scenes, list):
-        raise ValueError("scenes must be a list")
+        raise ValueError(f"{scenes_path} must be a list")
     if not key_phrases and not scenes and not story.get("drills") and not story.get("exercises"):
         raise ValueError("story needs at least one of 'key_phrases', 'scenes', 'drills' or 'exercises'")
     if not key_phrases and not scenes and not story.get("drills"):
@@ -232,16 +243,16 @@ def validate_story(story: object, language: Language | None = None) -> None:
         _require(kp, f"key_phrases[{i}]", ("phrase", "translation"))
     known = set(language.tts_voice_map) if language is not None else None
     for i, scene in enumerate(scenes):
-        _require(scene, f"scenes[{i}]", ("label",))
+        _require(scene, f"{scenes_path}[{i}]", ("label",))
         lines = scene.get("lines", [])
         if not isinstance(lines, list):
-            raise ValueError(f"scenes[{i}].lines must be a list")
+            raise ValueError(f"{scenes_path}[{i}].lines must be a list")
         for j, line in enumerate(lines):
-            _require(line, f"scenes[{i}].lines[{j}]", ("speaker", "text", "translation"))
+            _require(line, f"{scenes_path}[{i}].lines[{j}]", ("speaker", "text", "translation"))
             if known is not None:
                 _require_known_speaker(line["speaker"], language)
             if "character" in line or "take_role" in story:
-                _require(line, f"scenes[{i}].lines[{j}]", ("character",))
+                _require(line, f"{scenes_path}[{i}].lines[{j}]", ("character",))
     if "take_role" in story:
         _validate_take_role(story["take_role"], scenes)
     drills = story.get("drills", [])

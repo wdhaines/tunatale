@@ -147,8 +147,9 @@ function lessonAudio({
   offset = 0,
   names = false,
   cast = ROLES,
+  dialogue = true,
 } = {}): LessonAudio {
-  const sections: LessonAudio["sections"] = DIALOGUE.map((type, i) => ({
+  const sections: LessonAudio["sections"] = (dialogue ? DIALOGUE : []).map((type, i) => ({
     audio_id: type,
     section_index: i,
     section_type: type,
@@ -189,7 +190,7 @@ function lessonAudio({
     audio_id: "a1",
     lesson_id: "l1",
     sections,
-    cues: [cue(0, "key_phrases", line)],
+    cues: dialogue ? [cue(0, "key_phrases", line)] : sections[0].cues!,
     role_rotation_offset: offset,
   };
 }
@@ -204,12 +205,13 @@ async function studied(times: number) {
   await listened.hydrate();
 }
 
-function mount(audio = lessonAudio()) {
+function mount(audio = lessonAudio(), onSequenceEnd?: () => void) {
   let ctrl!: PlaybackController;
   base = created.length;
   const r = render(PillSyncHarness, {
     props: {
       audio,
+      onSequenceEnd,
       onController: (c: PlaybackController) => {
         ctrl = c;
       },
@@ -550,6 +552,85 @@ describe("Role tab (h0q3.88)", () => {
     m.ctrl.selectTrack("take_role");
     await tick();
     expect(m.tab("Role")!.classList.contains("active")).toBe(true);
+  });
+});
+
+// Take a Role as its own lesson (tunatale-h0q3.110, design rows R5-R7): the learner's
+// turns alone, at the end of a part's block.
+describe("a Take a Role lesson (h0q3.110)", () => {
+  const roleLesson = () => lessonAudio({ dialogue: false, drill: false });
+
+  it("R5: draws no phase row and opens on the role track, with its Role and English chips", async () => {
+    const m = mount(roleLesson());
+    await tick();
+    expect(m.container.querySelector(".phase-row")).toBeNull();
+    expect(m.ctrl.activeSectionType).toBe("take_role");
+    expect(playing()).toBe("role-Juan-ceb");
+    expect(m.roleChip()).not.toBeNull();
+    expect(m.roleEnglishChip()).not.toBeNull();
+  });
+
+  it("R5: the Role and English chips switch its track", async () => {
+    const m = mount(roleLesson());
+    await tick();
+    await fireEvent.click(m.roleChip()!);
+    await tick();
+    expect(playing()).toBe("role-Maria-ceb");
+    await fireEvent.click(m.roleEnglishChip()!);
+    await tick();
+    expect(playing()).toBe("role-Maria-en");
+  });
+
+  it("R5: a remembered Key phrases selection still opens it on its role track", async () => {
+    localStorage.setItem(
+      "lessonPlayerSelection",
+      JSON.stringify({ phase: "key_phrases", enunciation: "natural", english: "off" }),
+    );
+    const m = mount(roleLesson());
+    await tick();
+    expect(m.ctrl.activeSectionType).toBe("take_role");
+    expect(m.roleChip()).not.toBeNull();
+  });
+
+  it("R7: studied once it plays the second character, twice the third", async () => {
+    await studied(1);
+    const first = mount(roleLesson());
+    await tick();
+    expect(playing()).toBe("role-Maria-ceb");
+    first.unmount();
+    await studied(2);
+    mount(roleLesson());
+    await tick();
+    expect(playing()).toBe("role-Pedro-ceb");
+  });
+
+  it("R5/R6: hands-free plays its role track and then hands on, with the Take a Role pass switched off", async () => {
+    localStorage.setItem("handsFreePassesOff", "role");
+    handsFreePassesPref.init();
+    handsFreePref.set("on");
+    handsFreePref.armHandoff();
+    const onSequenceEnd = vi.fn();
+    const m = mount(roleLesson(), onSequenceEnd);
+    await tick();
+    expect(m.ctrl.activeSectionType).toBe("take_role");
+    expect(playing()).toBe("role-Juan-ceb");
+    expect(m.roleChip()).not.toBeNull();
+    ended();
+    await tick();
+    expect(onSequenceEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it("R6 control: on a dialogue lesson the switched-off pass is stepped over", async () => {
+    localStorage.setItem("handsFreePassesOff", "role");
+    handsFreePassesPref.init();
+    const m = mount();
+    await tick();
+    m.ctrl.setHandsFree(true);
+    m.ctrl.selectTrack("translated", null, true);
+    await tick();
+    ended();
+    await tick();
+    expect(m.ctrl.activeSectionType).toBe("affix_drill");
   });
 });
 

@@ -259,6 +259,38 @@ language with no `drill_instructions.json` refuses it.
   `speaker` in a story with no dialogue would be.
 - **On the screens** the instruction shows as said; a long-press shows its English.
 
+### A Take a Role lesson: `take_role.scenes` (tunatale-h0q3.110)
+
+From Wolff 3 on, Take a Role is its own lesson, at the end of each part's block,
+after the practices and just before the next part (owner, 2026-12-17). Wolff 1
+and 2 keep it as the last pass of the dialogue lesson. A role lesson keeps the
+dialogue's lines inside `take_role` and has **no top-level `scenes`**:
+
+```json
+{ "title": "Take a Role: Looking for a Room (Wolff 3, part 1)", "gemini_model": "gemini-3.8-flash-tts",
+  "take_role": { "scenes": [ ...the part's scenes, unchanged... ], "instructions": { ... }, "names": { ... } } }
+```
+
+- **Why inside `take_role`**: Grade's sentence lines, the lesson card list and the
+  card part of a price read `story["scenes"]`. A role lesson that carried them would
+  offer every dialogue line again on Grade, under a new card set, with no error. Its
+  lines are already the dialogue lesson's cards, so Grade offers nothing here.
+- **Built**: the TAKE_ROLE sections alone, phrase for phrase the ones the same scenes
+  give a dialogue lesson, so every clip is already rendered (0 new Cebuano clips for
+  Wolff 3's three). No words are measured or glossed: no `dialogue_glosses`.
+- **Refused**: top-level `scenes`, `key_phrases`, `drills`, `cards` or `exercises`
+  beside `take_role.scenes`, by name. Its lines are checked like a dialogue's, each
+  with its `character`, and named by their place (`take_role.scenes[0].lines[1]`).
+- **On the screens**: the curriculum row says "Take a Role"; the Listen player opens
+  on the role track with no phase row (the Role, English and Names chips work); the
+  rotation counts the role lesson's own studies, the biggest part first; hands-free
+  plays it even on a device that turned the Take a Role pass off, since it is the
+  lesson's one pass. It is Listen only: no Read/Listen switch, no transcript, no
+  word counts.
+- **The dialogue lessons it comes from** lose `take_role`, so their Role tab and last
+  hands-free pass go with it. Two dialogue lessons of one part join into one role
+  lesson (Wolff 3 part 1: days 17 and 19). Wolff's files: `tt/make_l03_roles.py`.
+
 ## File format & location
 
 **Recommendation: JSON**, 1:1 with the schema above (no transform, no new

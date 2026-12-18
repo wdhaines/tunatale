@@ -74,6 +74,7 @@
 		key_phrases: () => t('curriculum.part.key_phrases'),
 		dialogue: () => t('curriculum.part.dialogue'),
 		drill: () => t('curriculum.part.drill'),
+		take_role: () => t('curriculum.part.take_role'),
 	};
 
 	// A part a newer backend adds before this build knows it shows by its token.
