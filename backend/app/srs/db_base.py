@@ -281,6 +281,8 @@ class SRSDatabaseBase:
         # everywhere else (tests, CLI one-offs), which skips the snapshot.
         self._pre_migration_backup_dir = pre_migration_backup_dir
         self._path: str | None = None
+        # This thread's connection while a held_connection() block runs.
+        self._held = threading.local()
         self._in_memory = db_path == ":memory:"
         if self._in_memory:
             self._conn = sqlite3.connect(":memory:", check_same_thread=False)
@@ -331,13 +333,43 @@ class SRSDatabaseBase:
             conn.close()
 
     @contextmanager
+    def held_connection(self):
+        """Reuse one connection for this thread's calls until the block ends (tunatale-38ke).
+
+        Each call still commits on exit, exactly as with its own connection, so
+        a write is durable and its lock released call by call; only connect,
+        the pragmas and close are paid once. The hold is per thread because one
+        db object serves every request. ``begin_transaction`` still takes
+        precedence, a nested hold reuses the outer one, and ``:memory:`` (one
+        connection already) ignores it. Measured: ``GET /api/srs/due-counts``
+        over 41 lessons opened 3012 connections, ~1.8 s of 2.6 s.
+        """
+        local = self._held
+        if self._in_memory or getattr(local, "conn", None) is not None:
+            yield self
+            return
+        conn = sqlite3.connect(self._path, check_same_thread=False)
+        conn.row_factory = sqlite3.Row
+        _configure_connection(conn)
+        local.conn = conn
+        try:
+            yield self
+        finally:
+            local.conn = None
+            conn.close()
+
+    @contextmanager
     def _get_conn(self):
         txn = getattr(self, "_txn_conn", None)
+        held = getattr(self._held, "conn", None)
         if txn is not None:
             yield txn
         elif self._in_memory:
             with self._mem_lock:
                 yield self._conn
+        elif held is not None:
+            yield held
+            held.commit()
         else:
             with self._file_conn() as conn:
                 yield conn

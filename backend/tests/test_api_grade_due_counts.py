@@ -158,3 +158,38 @@ class TestSharedRead:
         words = srs_mod._analyze_lesson_words(lesson, db)
         words.phrase_cards[999_999] = None  # in the index, gone from the deck
         assert srs_mod._listen_key_phrases(lesson, words, db) == list(lesson.key_phrases)
+
+
+class TestDueCountsHoldsOneConnection:
+    """tunatale-38ke: one request opens one connection to the deck file, not one per query.
+
+    Profiled 2026-12-18 on the Wolff course (41 lessons): 3012 connections in one
+    request, ~1.8 s of 2.6 s spent on connect, pragmas and close.
+    """
+
+    async def test_three_lessons_open_the_deck_file_once(self, tmp_path, monkeypatch):
+        import sqlite3
+
+        from app.srs.database import SRSDatabase
+
+        path = str(tmp_path / "tt.db")
+        db = _install(SRSDatabase(f"sqlite:///{path}"))
+        store = app.state.content_store
+        store.save_lesson("lesson-2", "curriculum-1", 2, _lesson("fisk"))
+        store.save_lesson("lesson-3", "curriculum-1", 3, _lesson("hus"))
+        _card(db, "hus")
+        _review(db, "hus", due_in=0)
+        opened: list[str] = []
+        real_connect = sqlite3.connect
+
+        def counting_connect(target, *args, **kwargs):
+            if str(target) == path:
+                opened.append(path)
+            return real_connect(target, *args, **kwargs)
+
+        monkeypatch.setattr(sqlite3, "connect", counting_connect)
+
+        counts = await _counts({"content_id": ["lesson-1", "lesson-2", "lesson-3"], "range_days": 0})
+
+        assert counts == {"lesson-1": 1, "lesson-2": 0, "lesson-3": 1}
+        assert len(opened) == 1

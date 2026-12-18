@@ -84,3 +84,27 @@ def test_request_bodies_are_capped_above_the_upload_limit(text):
     match = re.search(r"max_size\s+(\d+)MB", text)
     assert match, "no request_body max_size"
     assert 10 < int(match.group(1)) <= 20, match.group(0)
+
+
+def _encode_block(text) -> str:
+    m = re.search(r"^\s*encode\s+([^\n{]*)\{(.*?)^\s*\}\s*$\s*^\s*\}", text, re.MULTILINE | re.DOTALL)
+    assert m, "no `encode ... { match { ... } }` block"
+    return m.group(1) + m.group(2)
+
+
+def test_json_and_text_responses_are_compressed(text):
+    """tunatale-ote1: a long Wolff lesson's /api/audio/lesson payload was 582 KiB of
+    uncompressed JSON (measured on the box 2026-12-18; no `encode` directive)."""
+    block = _encode_block(text)
+    assert "gzip" in block.split("{")[0]
+    for content_type in ("application/json*", "text/*", "application/javascript*"):
+        assert re.search(rf"header\s+Content-Type\s+{re.escape(content_type)}", block), content_type
+
+
+def test_audio_and_images_are_not_compressed(text):
+    """Media is already compressed, and audio is fetched with Range requests (206),
+    which the service worker's offline cache depends on: only named text types match."""
+    block = _encode_block(text)
+    for kind in ("audio/", "video/", "image/jpeg", "image/png", "image/webp"):
+        assert kind not in block, kind
+    assert re.search(r"^\s*match\s*\{", block, re.MULTILINE), "encode must list its types, not use Caddy's defaults"
