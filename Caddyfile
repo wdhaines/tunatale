@@ -13,6 +13,19 @@
 		max_size 12MB
 	}
 
+	# Compress JSON and text only (tunatale-ote1: a long lesson's audio-cue JSON
+	# was 582 KiB uncompressed on a phone link). The types are listed rather
+	# than left to Caddy's defaults so audio and pictures, already compressed
+	# and fetched with Range requests the service worker relies on, never are.
+	encode zstd gzip {
+		match {
+			header Content-Type application/json*
+			header Content-Type text/*
+			header Content-Type application/javascript*
+			header Content-Type image/svg+xml*
+		}
+	}
+
 	header {
 		# One year, this host only: the other subdomains are served elsewhere,
 		# and includeSubDomains/preload are hard to undo.

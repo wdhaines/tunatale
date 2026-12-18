@@ -159,4 +159,5 @@ def test_public_method_count_pinned() -> None:
     # +request_production, production_request_states (the reader's Make a production card — dvdm.4)
     # +clear_production_request, decline_production_request (its served and declined ends — PR #582 review)
     # +record_same_meaning (the picture editor's same-meaning answer — fau0.5)
-    assert count == 182
+    # +held_connection (one connection for a whole due-counts request — 38ke)
+    assert count == 183

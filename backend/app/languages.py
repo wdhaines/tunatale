@@ -1387,11 +1387,27 @@ def card_surface_variants(code: str, text: str) -> list[str]:
     return [text]
 
 
+_SPELLING_PAIRS_CACHE: dict[Path, tuple[tuple[int, int], dict[str, str]]] = {}
+
+
 def read_spelling_pairs(path: Path) -> dict[str, str]:
     """A ``variant<TAB>main<TAB>...`` table as variant -> main, casefolded.
 
-    Comment lines (``#``) and the ``variant`` header row are skipped.
+    Comment lines (``#``) and the ``variant`` header row are skipped. Parsed once
+    per file until its mtime or size changes; every caller only reads the map, so
+    one dict is shared (tunatale-38ke: due-counts re-read it 1480 times).
     """
+    st = path.stat()
+    stamp = (st.st_mtime_ns, st.st_size)
+    cached = _SPELLING_PAIRS_CACHE.get(path)
+    if cached is not None and cached[0] == stamp:
+        return cached[1]
+    pairs = _parse_spelling_pairs(path)
+    _SPELLING_PAIRS_CACHE[path] = (stamp, pairs)
+    return pairs
+
+
+def _parse_spelling_pairs(path: Path) -> dict[str, str]:
     pairs = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.startswith("#") or line.startswith("variant\t"):

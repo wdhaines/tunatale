@@ -363,12 +363,15 @@ async def get_due_counts(
     def count_all() -> dict[str, int]:
         indexes = _DeckIndexes(db)
         counts: dict[str, int] = {}
-        for cid in content_id or []:
-            lesson = store.get_readable_content(cid)
-            if lesson is None:
-                continue
-            _words, plan = _lesson_plan(db, store, lesson, cid, indexes)
-            counts[cid] = len(_plan_rows(db, lesson, plan, window, range_days, cid)[0])
+        # One connection for the whole count, in this worker thread: the per-word
+        # card lookups opened 3012 over 41 lessons (tunatale-38ke).
+        with db.held_connection():
+            for cid in content_id or []:
+                lesson = store.get_readable_content(cid)
+                if lesson is None:
+                    continue
+                _words, plan = _lesson_plan(db, store, lesson, cid, indexes)
+                counts[cid] = len(_plan_rows(db, lesson, plan, window, range_days, cid)[0])
         return counts
 
     return {"counts": await anyio.to_thread.run_sync(count_all)}
