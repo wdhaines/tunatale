@@ -9,7 +9,9 @@
 	 * One story drill written out (tunatale-cs3p slice 3): the instruction, the
 	 * model, and every step, each playable. The answers are what the audio asks
 	 * for, so they follow the Captions setting like DrillForms' forms: blurred
-	 * while captions are blurred, each shown by a tap.
+	 * while captions are blurred, each shown by a tap. The steps the drill does for
+	 * the learner come first, each marked as an example, its answer in plain sight:
+	 * the audio says it too (tunatale-h0q3.109).
 	 */
 	interface Props {
 		drill: StoryDrill;
@@ -50,6 +52,17 @@
 	</div>
 {/if}
 <ol class="steps">
+	{#each drill.examples as step (step.prompt.index)}
+		<li class="example" class:current={playing !== null && step.prompt.ref?.target_index === playing}>
+			<span class="cue"><span class="example-label">{t('readDrill.example')}</span> {shownText(step.prompt)}</span>
+			{#if controller}
+				<button type="button" class="play" aria-label={t('readDrill.play')} onclick={() => play(step.prompt)}>▶</button>
+			{/if}
+			{#if step.answer}
+				<span class="answer ceb">{shownText(step.answer)}</span>
+			{/if}
+		</li>
+	{/each}
 	{#each drill.steps as step (step.prompt.index)}
 		{@const hidden = captionBlurPref.enabled && !shown.has(step.prompt.index)}
 		<li class:current={playing !== null && step.prompt.ref?.target_index === playing}>
@@ -121,6 +134,13 @@
 	}
 	.steps li.current {
 		background: var(--color-surface-2);
+	}
+	.example-label {
+		margin-right: 0.35rem;
+		font-size: 0.7rem;
+		font-weight: 600;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
 	}
 	.cue {
 		color: var(--color-muted);

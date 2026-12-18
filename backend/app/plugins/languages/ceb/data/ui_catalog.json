@@ -5573,6 +5573,22 @@
    ],
    "drafted": "opus-2026-12-07"
   },
+  "readDrill.example": {
+   "text": "Pananglitan",
+   "words": [
+    {
+     "form": "Pananglitan",
+     "lemma": "pananglit",
+     "source": "wolff",
+     "entry": "sanglit",
+     "label": "paN-",
+     "sense": null,
+     "gloss": "example, supposition",
+     "form_note": "paN-an = pananglit, n. in Wolff's dictionary; Wolff's course heads its examples 'Pananglitan' ('example', Beginning Cebuano, Lesson 3, book p. 118)"
+    }
+   ],
+   "drafted": "opus-2026-12-17"
+  },
   "readCloze.save": {
    "text": "Tipigi",
    "words": [

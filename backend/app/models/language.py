@@ -44,6 +44,15 @@ class Language:
     # language that leaves this unset behaves exactly as before: no wrapper.
     tts_locale: str | None = None
 
+    @property
+    def key_phrase_voice(self) -> str | None:
+        """The voice that reads the key phrases: ``key-phrases`` if the map names one, else female-1.
+
+        It also says the drill instructions in this language (tunatale-h0q3.16) and
+        a word an English line marks (tunatale-h0q3.109): one clear teaching voice.
+        """
+        return self.tts_voice_map.get("key-phrases") or self.tts_voice_map.get("female-1")
+
     @classmethod
     def english(cls) -> Language:
         return cls(

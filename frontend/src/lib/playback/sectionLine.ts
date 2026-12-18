@@ -8,7 +8,9 @@
 // builder (section_builder.py::build_story_drill_section) emits a fixed shape:
 // the narrator's title, then for each drill exactly one narrator instruction,
 // that instruction's English or a hint (roles of their own), an optional model,
-// and cue/answer pairs. Its prompts are in the lesson's
+// and cue/answer pairs. A drill that does its first steps for the learner
+// (tunatale-h0q3.109) says them as shown_cue/shown_answer pairs inside an
+// opening, between English lines of the opening role. Its prompts are in the lesson's
 // language. A rule-built affix drill (build_affix_drill_section) speaks its
 // prompts in the narrator's English and has many narrator lines, so it is
 // told apart by its prompts and keeps the plain title. Measured on all 24
@@ -77,13 +79,17 @@ export interface StoryDrill {
   model: Cue | null;
   /** What names the drill: its model sentence, else its instruction. */
   label: string;
+  /** The first steps, done for the learner before their turn (tunatale-h0q3.109); none on most drills. */
+  examples: StoryDrillStep[];
+  /** The steps the learner says. */
   steps: StoryDrillStep[];
 }
 
 // What may follow a drill's one narrator instruction, always in English
 // (tunatale-h0q3.16): its translation, the once it is said in both languages,
-// and the drill's grammar hint.
-const FOLLOWS_INSTRUCTION = new Set(["instruction_english", "instruction_note"]);
+// the drill's grammar hint, and the English of an opening that shows the first
+// steps (its model's English, "Listen.", "Now you.", tunatale-h0q3.109).
+const FOLLOWS_INSTRUCTION = new Set(["instruction_english", "instruction_note", "opening"]);
 
 /**
  * The drills in ONE section's cues, in order, or null when the section is not a
@@ -101,17 +107,19 @@ export function storyDrills(section: Cue[]): StoryDrill[] | null {
     const all = section.slice(at + 1, end);
     const body = all.filter((c) => !FOLLOWS_INSTRUCTION.has(c.role));
     const model = body[0]?.role === "model" ? body[0] : null;
-    const steps: StoryDrillStep[] = body.flatMap((c, i) =>
-      c.role === "prompt"
-        ? [{ prompt: c, answer: body[i + 1]?.role === "answer" ? body[i + 1] : null }]
-        : [],
-    );
+    const pairs = (cueRole: string, answerRole: string): StoryDrillStep[] =>
+      body.flatMap((c, i) =>
+        c.role === cueRole
+          ? [{ prompt: c, answer: body[i + 1]?.role === answerRole ? body[i + 1] : null }]
+          : [],
+      );
     return {
       opener: section[at],
       note: all.find((c) => c.role === "instruction_note")?.text ?? "",
       model,
       label: shownText(model ?? section[at]),
-      steps,
+      examples: pairs("shown_cue", "shown_answer"),
+      steps: pairs("prompt", "answer"),
     };
   });
 }

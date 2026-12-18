@@ -106,8 +106,10 @@ def instruction_voice(language: Language) -> str:
 
     Never the narration voice, which asks the questions in the drills.
     """
-    voices = language.tts_voice_map
-    return voices.get("key-phrases") or voices["female-1"]
+    voice = language.key_phrase_voice
+    if voice is None:
+        raise ValueError(f"{language.name} has no key-phrase voice to say its instructions")
+    return voice
 
 
 def _drill_line(drill: dict, lines: dict[str, InstructionLine]) -> str | None:

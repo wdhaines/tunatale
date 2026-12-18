@@ -14,11 +14,15 @@ from app.models.lesson import (
     Lesson,
     Phrase,
     SectionType,
+    unmarked,
 )
 
 
 @dataclass
 class Cue:
+    """One phrase of a render as the screens get it. ``text`` is the phrase's own,
+    a marked word without its braces (``lesson.unmarked``): what is on a screen."""
+
     index: int
     start_ms: int
     end_ms: int
@@ -114,7 +118,7 @@ def _build_dialogue_refs(lesson: Lesson, timing: list[CueTiming], section_idx: i
                 phrase_index=te.phrase_index,
                 role=phrase.role,
                 language_code=phrase.language_code,
-                text=phrase.text,
+                text=unmarked(phrase.text),
                 ref=ref,
             )
         )
@@ -179,7 +183,7 @@ def _build_drill_refs(lesson: Lesson, timing: list[CueTiming], section_idx: int)
                 phrase_index=te.phrase_index,
                 role=phrase.role,
                 language_code=phrase.language_code,
-                text=phrase.text,
+                text=unmarked(phrase.text),
                 ref=ref,
             )
         )
@@ -236,7 +240,7 @@ def _build_take_role_refs(lesson: Lesson, timing: list[CueTiming], section_idx: 
                 phrase_index=te.phrase_index,
                 role=phrase.role,
                 language_code=phrase.language_code,
-                text=phrase.text,
+                text=unmarked(phrase.text),
                 ref=ref,
             )
         )
@@ -287,7 +291,7 @@ def _build_key_phrases_refs(lesson: Lesson, timing: list[CueTiming], section_idx
                 phrase_index=0,
                 role=phrase.role,
                 language_code=phrase.language_code,
-                text=phrase.text,
+                text=unmarked(phrase.text),
                 ref={"kind": "narration"},
             )
         )
@@ -311,7 +315,7 @@ def _build_key_phrases_refs(lesson: Lesson, timing: list[CueTiming], section_idx
                 phrase_index=te.phrase_index,
                 role=phrase.role,
                 language_code=phrase.language_code,
-                text=phrase.text,
+                text=unmarked(phrase.text),
                 ref={"kind": "key_phrase", "target_index": k},
             )
         )

@@ -45,7 +45,7 @@ from app.languages import (
     get_ipa_read_in_voice_locale,
     get_syllabifier,
 )
-from app.models.lesson import Phrase, Section, SectionType
+from app.models.lesson import MARKED_WORD, Phrase, Section, SectionType, marked_pieces
 
 # (text, voice_id, rate, phoneme mapping, speak locale, enunciation, line,
 # stress span, named syllable) — none of the last five is an attribute of the
@@ -578,3 +578,38 @@ def _with_ladders(section: Section, language_code: str, requests: list[SynthRequ
         for i in [head, *steps]:
             out[i] = replace(requests[i], ladder=ladder, ladder_index=index.get(i, len(ladder) - 1))
     return out
+
+
+def cut_marked_words(section: Section, language_code: str, word_voice: str | None) -> tuple[Section, list[int]]:
+    """*section* with each line that marks a word (``{may}``) cut into its pieces, and each piece's line.
+
+    An English line about a word of the lesson's language says that word in the
+    key-phrase voice, *word_voice* (tunatale-h0q3.109): the English around it
+    stays the line's own phrase, and the word becomes a one-word phrase of the
+    lesson's language, planned like any other, so it is the clip a one-word step
+    in that voice already is. The renderer says the pieces of a line back to back
+    as one clip (``LessonRenderer._join_marked``), and the cost report prices the
+    same pieces, so this is called before ``plan_section`` by both.
+
+    Returns the section to plan and, per phrase of it, the index of the line it
+    came from. A section that marks nothing is returned as it is, with every
+    phrase its own line. A mark with no *word_voice* to say it is refused.
+    """
+    if not any(MARKED_WORD.search(phrase.text) for phrase in section.phrases):
+        return section, list(range(len(section.phrases)))
+    if word_voice is None:
+        raise ValueError(f"a line marks a word, and {language_code!r} has no voice to say it in")
+    phrases: list[Phrase] = []
+    owners: list[int] = []
+    for i, phrase in enumerate(section.phrases):
+        if not MARKED_WORD.search(phrase.text):
+            phrases.append(phrase)
+            owners.append(i)
+            continue
+        for piece, is_word in marked_pieces(phrase.text):
+            if is_word:
+                phrases.append(Phrase(text=piece, voice_id=word_voice, language_code=language_code, role=phrase.role))
+            else:
+                phrases.append(replace(phrase, text=piece, stressed=None))
+            owners.append(i)
+    return replace(section, phrases=phrases), owners

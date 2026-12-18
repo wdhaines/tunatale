@@ -42,7 +42,8 @@ def load_frequency_table(path: Path) -> FrequencyTable:
             if line.startswith("#total_tokens="):
                 total = int(line.partition("=")[2])
             elif line and not line.startswith("#"):
-                lemma, _, count = line.partition("\t")
+                # A surface table carries a third column (documents); the count is the second.
+                lemma, count = line.split("\t")[:2]
                 counts[lemma] = int(count)
     if total is None:
         raise ValueError(f"{path}: no #total_tokens= header, so no zipf can be computed")

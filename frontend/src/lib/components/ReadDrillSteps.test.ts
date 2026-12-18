@@ -34,6 +34,7 @@ const drill: StoryDrill = {
   note: "",
   model,
   label: model.text,
+  examples: [],
   steps: [
     { prompt: p1, answer: a1 },
     { prompt: p2, answer: null },
@@ -51,6 +52,40 @@ function controller(current: Cue | null = null): PlaybackController {
 beforeEach(() => {
   localStorage.clear();
   captionBlurPref.set(true);
+});
+
+// tunatale-h0q3.109: the steps the drill does for the learner, before their own.
+const e1 = cue(6, "shown_cue", "ako", 0);
+const ea1 = cue(7, "shown_answer", "Nia ko dinhi.", 0);
+const withExample: StoryDrill = { ...drill, examples: [{ prompt: e1, answer: ea1 }] };
+
+describe("ReadDrillSteps: the steps shown first (tunatale-h0q3.109)", () => {
+  it("lists them first, each marked as an example, its answer in plain sight", () => {
+    const { container, getAllByRole } = render(ReadDrillSteps, {
+      props: { drill: withExample, controller: null },
+    });
+    const items = [...container.querySelectorAll(".steps li")];
+    expect(items.map((li) => li.classList.contains("example"))).toEqual([true, false, false]);
+    expect(items[0].querySelector(".example-label")!.textContent).toBe("Example");
+    expect(items[0].querySelector(".cue")!.textContent).toContain("ako");
+    expect(items[0].querySelector(".answer")!.textContent).toBe("Nia ko dinhi.");
+    // Captions are blurred: only the learner's own answer hides behind a tap.
+    expect(getAllByRole("button", { name: "Show the answer" })).toHaveLength(1);
+  });
+
+  it("plays an example from its own cue", async () => {
+    const ctrl = controller();
+    const { container } = render(ReadDrillSteps, {
+      props: { drill: withExample, controller: ctrl },
+    });
+    await fireEvent.click(container.querySelector(".example .play")!);
+    expect(ctrl.playCue).toHaveBeenLastCalledWith("affix_drill", e1);
+  });
+
+  it("a drill with no examples marks none (control)", () => {
+    const { container } = render(ReadDrillSteps, { props: { drill, controller: null } });
+    expect(container.querySelectorAll(".example")).toHaveLength(0);
+  });
 });
 
 describe("ReadDrillSteps", () => {

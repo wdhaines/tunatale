@@ -275,6 +275,7 @@ export const en = {
   "readDrill.playModel": "Play the model sentence",
   "readDrill.reveal": "Show the answer",
   "readDrill.model": "Model",
+  "readDrill.example": "Example",
 
   // LlmActivityLog.svelte
   "llmActivity.heading": "LLM Activity",

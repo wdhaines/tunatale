@@ -260,12 +260,14 @@ class TestCitations:
         gradePage.held (tunatale-oj7x, 2026-12-11), drafted: 470 keys, 1614 words; one text for both
         plural forms, since CLDR Cebuano puts 3 in "one".
         sentenceLine.part (tunatale-tegj.28, 2026-12-17), drafted, both words cited to Wolff: 472 keys, 1617 words.
+        readDrill.example (tunatale-h0q3.109, 2026-12-17), drafted, Pananglitan cited to Wolff's sanglit paN-
+        (his course heads its examples with it): 473 keys, 1618 words.
         """
         cat = _load("ceb")
         assert cat["locale"] == "ceb"
-        assert len(cat["messages"]) == 472  # +lessonPager.day (12-16), +sentenceLine.part (12-17)
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1617
-        assert sum(bool(e.get("drafted")) for e in cat["messages"].values()) == 367
+        assert len(cat["messages"]) == 473  # +lessonPager.day (12-16), +sentenceLine.part, +readDrill.example (12-17)
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1618
+        assert sum(bool(e.get("drafted")) for e in cat["messages"].values()) == 368
 
     def test_the_described_speakers_say_what_wolffs_dialogues_say(self):
         """h0q3.101: the titles are Wolff's own (Drayber, Doktor, Mister); the person's name never gates,

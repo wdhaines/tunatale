@@ -34,7 +34,9 @@ _CURRICULUM = "c1"
 NEW_WORD = ("Gamita ang bag-ong pulong.", "Say it with the new word.")
 ANSWER = ("Tubaga ang pangutana.", "Answer the question.")
 TRUE_FALSE = ("Paminaw. Husto ba o dili husto?", "Listen to each sentence. Is it true or false?")
-HINT = "A short word like ko goes right after dili."
+# The note that replaced "A short word like ko goes right after dili.", which names two Cebuano
+# words in English and is refused at import since tunatale-h0q3.109.
+HINT = "Words like I and this go right before the verb. Anything else comes right after it."
 
 
 def _substitution(**more) -> dict:

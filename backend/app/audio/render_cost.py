@@ -21,10 +21,11 @@ from app.audio.model_pin import is_v38_model
 from app.audio.ports import Enunciation, Ladder
 from app.audio.preprocessing.base import TextPreprocessor
 from app.audio.slicer import PARENT_RATE
-from app.audio.synth_plan import MemoKey, SynthRequest, plan_section
+from app.audio.synth_plan import MemoKey, SynthRequest, cut_marked_words, plan_section
 from app.audio.tts_router import provider_for
 from app.languages import (
     PhonemePlanner,
+    get_language,
     get_phoneme_planner,
     get_preprocessor,
     get_slow_word,
@@ -266,6 +267,11 @@ class RenderKeys:
         return [*self.phrase.values(), *self.slicer.values()]
 
 
+def _marked_word_voice(code: str) -> str | None:
+    """The voice a word an English line marks is said in: the one ``build_lesson_renderer`` gives the renderer."""
+    return get_language(code).key_phrase_voice
+
+
 def collect_keys(
     lessons: Iterable[Lesson],
     *,
@@ -313,6 +319,8 @@ def collect_keys(
     for lesson in lessons:
         said = story_said(lesson_story(lesson))
         for section in lesson.sections:
+            # A line that marks a word is sent as its pieces, as the renderer cuts it.
+            section, _ = cut_marked_words(section, language_code, _marked_word_voice(language_code))
             # Rules 1-3, the phoneme plan and the Enunciated cut are NOT derived
             # here: ``plan_section`` is the function the renderer itself calls,
             # so what is priced is what is sent (tests/test_synth_plan_parity.py).
@@ -698,7 +706,14 @@ def _take_path(request: SynthRequest, cache_dir: Path, model: str | None) -> Pat
 
 
 def _planned_requests(lesson: Lesson, section: Section) -> list[tuple[Phrase, SynthRequest]]:
-    """Each target-language phrase of *section* with the request the running code plans for it."""
+    """Each target-language phrase of *section* with the request the running code plans for it.
+
+    These are the takes a card plays. A word an English line marks (``{may}``) is
+    a piece of that line, never a card's take, so the section is planned uncut:
+    a marked line is English and left out here, and a drill section plans each
+    phrase by itself. Cut, the note's 'may' in the key-phrase voice came before
+    the learner's cue 'may' and answered a card's lookup (tunatale-h0q3.109).
+    """
     code = lesson.language_code
     requests = plan_section(
         section,

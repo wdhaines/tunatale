@@ -496,7 +496,7 @@ print(textwrap.fill(', '.join(names), 100))
 ```
 
 ```output
-69 LanguageConfig fields:
+71 LanguageConfig fields:
 language, preprocessor_factory, deck_id, mint_deck_id, notetype_profiles, vocab_notetype, l2_scorer,
 lemmatizer_type, syllabifier_fn, morphology_profile, slow_word_fn, story_text_normalizer,
 definite_form_fn, lemma_plausible_fn, lemma_repair_fn, lemma_repair_rev, multiword_traps_fn,
@@ -507,9 +507,10 @@ chart_card_html_fn, prefix_fn, infinitive_marker, verb_headword_fn, gender_artic
 style_notes, cefr_descriptions, function_words_path, numbers_path, spatial_path, pronouns_path,
 verb_chart_path, calendar_path, ui_catalog_path, drill_instructions_path, ui_cards_path,
 disambig_pos_keyed, breakdown_spans_fn, alignment, take_check, spelling_marks_fn, tts_spelling_fn,
-planner_example, wordfreq_lang, frequency_table_path, a1_morphology, lexicon_factory,
-phoneme_planner_factory, ipa_read_in_voice_locale, ipa_for_drill_phrases, ipa_for_enunciated_lines,
-ipa_for_natural_lines, ipa_for_card_words, phrase_match_exact_form, lemma_table_path, built_data
+planner_example, wordfreq_lang, frequency_table_path, surface_frequency_path, english_line_refused,
+a1_morphology, lexicon_factory, phoneme_planner_factory, ipa_read_in_voice_locale,
+ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines, ipa_for_card_words,
+phrase_match_exact_form, lemma_table_path, built_data
 ```
 
 The nine fields added since the 2026-10-01 edition are all Cebuano's, and all are about a dictionary or a voice: `variant_pairs_fn` and `short_form_pairs_fn` (which spellings are one word, §3.9), `dictionary_fields_fn`, `dictionary_gloss_fn` and `parts_fn` (Wolff's dictionary on cards and in the reader, §3.9, §11.10), `take_check` (re-drawing a Gemini take that says a `t` as `p`, §7.3), and three IPA flags, `ipa_for_enunciated_lines`, `ipa_for_natural_lines` and `ipa_for_card_words`, that send a whole line or card word to the voice with its reading. Since then `spelling_marks_fn` (tunatale-tegj.5): a word's stress spelled as an accent for gemini-3.8, which reads no IPA (`ceb/marks.py`). And `joined_parts_fn` (tunatale-xz8x): how a marker joined to its host is written in the reader's parts line (`unsa + -y`, `ko + -g (og)`), moved out of core `transcript.py` so core keeps no Cebuano tails (`ceb/joined_parts.py`). And `contraction_rivals_fn` (tunatale-14b9): the contractions the take check already knew (`way` for `walay`), now read at import too, so a key phrase that only swaps a short form for its long one leaves Key Phrases rather than being taught as new (`generation/key_phrase_repeats.py`). And `lemma_repair_fn` with its `lemma_repair_rev` (tunatale-8h3z): Norwegian's repair of an imperative the lemma table clipped to a non-word (`spis` → `spi` becomes `spise`), applied by the table lemmatizer, whose cache key carries the revision (`no/morphology.py`).
@@ -549,8 +550,9 @@ ceb Cebuano    locale=ceb-PH  lemmatizer=table  style=True
       chart_card_html_fn, prefix_fn, cefr_descriptions, function_words_path, numbers_path,
       spatial_path, pronouns_path, verb_chart_path, calendar_path, ui_catalog_path,
       drill_instructions_path, ui_cards_path, take_check, spelling_marks_fn, tts_spelling_fn,
-      frequency_table_path, a1_morphology, phoneme_planner_factory, ipa_for_drill_phrases,
-      ipa_for_enunciated_lines, ipa_for_natural_lines, ipa_for_card_words, lemma_table_path
+      frequency_table_path, surface_frequency_path, english_line_refused, a1_morphology,
+      phoneme_planner_factory, ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines,
+      ipa_for_card_words, lemma_table_path
 en  English    locale=en-US  lemmatizer=lowercase  style=False
       (none: gloss language only)
 no  Norwegian  locale=nb-NO  lemmatizer=stanza  style=True
@@ -928,7 +930,7 @@ A lesson is the unit of audio. `app/models/lesson.py::Lesson` holds a `title`, `
 
 A `Phrase` is one thing to synthesize: `text`, `voice_id`, `language_code` (the *text's* language, which is what decides pause rules and gain tables), SSML-style `rate`/`pitch`/`volume`, a `role` (`narrator`, `female-1`, ...), the part-of-speech tag `upos`, and two breakdown provenance fields, `source_word` and `syllable_span`, explained in §4.6. `role` is structure and `voice_id` is presentation: an English translation keeps `role="narrator"` even when a speaker-matched English voice reads it (§3.3), so cue pairing and key-phrase grouping never depend on which voice was chosen.
 
-A drill step also uses two more fields. `role` names what the step is (`narrator`, `model`, `answer`, or `DRILL_PROMPT_ROLE`, `"prompt"`, which tells the pause calculator to wait for the learner's answer rather than for the next line), and `stressed` is a `(start, stop)` span of the English the narrator says with weight on it: the object-focus drill is cued only by which noun is meant, "HE ate fish" against "he ate THE FISH" (§6.12). `stressed` is `None` on every target-language line. A `Lesson` carries a `kind`, `thematic` (a story) or `grammar` (an affix drill and nothing else), the same two values as `CurriculumDay.kind`, so whatever holds a lesson knows which it is without finding its day.
+A drill step also uses two more fields. `role` names what the step is (`narrator`, `model`, `answer`, or `DRILL_PROMPT_ROLE`, `"prompt"`, which tells the pause calculator to wait for the learner's answer rather than for the next line), and `stressed` is a `(start, stop)` span of the English the narrator says with weight on it: the object-focus drill is cued only by which noun is meant, "HE ate fish" against "he ate THE FISH" (§6.12). `stressed` is `None` on every target-language line. A story drill that does its first steps for the learner (`shown`, tunatale-h0q3.109) says them as `shown_cue` and `shown_answer`, which no pause waits on, between narrator lines of role `opening` (the model's English, "Listen.", "Now you."); the whole opening is one cue item. An English drill line may mark one word of the lesson's language, `{may}`: the renderer says it in the key-phrase voice, joined to the English around it as one clip (`app/audio/synth_plan.py::cut_marked_words`), the cost report prices the same pieces, and every screen gets the line without its braces (`lesson.py::unmarked`). An unmarked one is refused at import (`app/generation/english_lines.py`). A `Lesson` carries a `kind`, `thematic` (a story) or `grammar` (an affix drill and nothing else), the same two values as `CurriculumDay.kind`, so whatever holds a lesson knows which it is without finding its day.
 
 `SectionType` has nine members, and the Pimsleur design is visible in their names: one drill section, then the dialogue at natural speed, then slow ("enunciated") and bilingual variants in both orders, and last the drill section (`affix_drill`), which holds a story's own authored `drills` and the affix drill, neither of them a retelling of the story. `take_role` is the learner playing one character of the dialogue, built only when an authored story carries `take_role` (tunatale-h0q3.12): one section per (character, cue form), sitting between the dialogue and the drill, told apart by the `Section`'s own `role` (the character) and `english_cue` fields, which `to_json` leaves out at their defaults. Its lines are copies of the Natural Speed and English Before phrases with only their `role` changed (`answer`, `answer_next`, `context`, or the prompt), so a render adds no dialogue clip, only the title and the authored instruction. The narrator announces each section by its display title, which lives in `app/generation/section_builder.py::SECTION_TITLES` rather than on the enum, because it is spoken content and changes with listening tests (the slow pass is now "Enunciated" because it is the same line with a pause after each word, not a rate change). The drill section is the exception: its display title is "Drill", and the affix drill opens with its own spoken `AFFIX_DRILL_TITLE` ("Affix Drill"), an authored drill block with `STORY_DRILL_TITLE` ("Drill").
 
