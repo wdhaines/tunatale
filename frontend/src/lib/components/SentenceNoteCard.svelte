@@ -39,7 +39,11 @@
 	const html = $derived(
 		toPage(renderCard(revealed ? notetype.afmt : notetype.qfmt, note.fields, note.ord, revealed ? 'back' : 'front'))
 	);
-	const autoplay = $derived(revealed ? sounds(note.fields.AnswerAudio) : sounds(note.fields.CueAudio));
+	// The front plays the cue's clips: a line's are in CueAudio, a drill's in the rows of its Cue
+	// (tunatale-h0q3.105, each beside the part it says), as Anki plays every sound on the front.
+	const autoplay = $derived(
+		revealed ? sounds(note.fields.AnswerAudio) : sounds(note.fields.CueAudio + note.fields.Cue)
+	);
 
 	let queue: string[] = $state([]);
 	let audioEl: HTMLAudioElement | undefined = $state();
