@@ -19,6 +19,7 @@ from app.api.models import (
     LessonSourceResponse,
     ReglossLessonResponse,
 )
+from app.audio.model_pin import import_gemini_model
 from app.config import settings
 from app.generation.glossing import ensure_dialogue_glosses
 from app.generation.json_parsing import parse_json_object
@@ -187,6 +188,8 @@ async def import_story(body: ImportLessonRequest, request: Request):
     # The day's mined sentence lines keep their keys across the import (PR #449 review F1):
     # every import is a new lesson id, and a lesson with no card list keys its lines by it.
     _carry_line_set(store, srs_db, body, story, lesson)
+    # Pinned before publishing: the card attach below and the first render read it (review 2026-12-18 F1, F2).
+    lesson.gemini_model = import_gemini_model(store, story, body.replaces)
 
     lesson_id = await publish_lesson(
         lesson,

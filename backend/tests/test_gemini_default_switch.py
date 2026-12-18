@@ -381,3 +381,125 @@ async def test_an_azure_lesson_renders_with_no_ladder_on_a_3_8_setting(on_v38, t
 
     assert asked
     assert all(kw.get("ladder") is None for kw in asked)
+
+
+# --- review 2026-12-18 F1/F2: the model is decided at import, before anything reads it ------------
+
+
+def _ceb_story(*, cards: bool) -> dict:
+    story = {
+        "title": "Visiting Mr. Abaya (Wolff 1, part 1)",
+        "key_phrases": [{"phrase": "Maayong buntag.", "translation": "Good morning."}],
+        "scenes": [
+            {
+                "label": "At the door.",
+                "lines": [{"speaker": "female-1", "text": "Maayong buntag.", "translation": "Good morning."}],
+            }
+        ],
+        "dialogue_glosses": [{"word": "maayong", "translation": "good"}, {"word": "buntag", "translation": "morning"}],
+    }
+    if cards:
+        story["cards"] = {"set": "wolff-01b", "items": []}
+    return story
+
+
+def test_import_takes_the_storys_model_first(on_v38):
+    from app.audio.model_pin import import_gemini_model
+    from app.storage.store import ContentStore
+
+    store = ContentStore()
+    store.save_lesson("old", "wolff", 1, _story_lesson("wolff-01b", LEGACY_GEMINI_MODEL))
+    assert import_gemini_model(store, {**_ceb_story(cards=True), "gemini_model": V38}, "old") == V38
+
+
+def test_a_reimport_with_no_card_list_keeps_the_replaced_lessons_model(on_v38):
+    """F1: days 1, 3 and 4 (Wolff 1 part 1, Wolff 2 parts 1-2) have no card list."""
+    from app.audio.model_pin import import_gemini_model
+    from app.storage.store import ContentStore
+
+    store = ContentStore()
+    old = _key_phrase_lesson(LEGACY_GEMINI_MODEL)
+    store.save_lesson("old", "wolff", 1, old)
+    assert import_gemini_model(store, _ceb_story(cards=False), "old") == LEGACY_GEMINI_MODEL
+
+
+def test_a_new_story_with_a_card_list_takes_the_lists_model(on_v38):
+    from app.audio.model_pin import import_gemini_model
+    from app.storage.store import ContentStore
+
+    store = ContentStore()
+    store.save_lesson("old", "wolff", 2, _story_lesson("wolff-01b", LEGACY_GEMINI_MODEL))
+    assert import_gemini_model(store, _ceb_story(cards=True), None) == LEGACY_GEMINI_MODEL
+
+
+def test_control_a_new_story_of_a_new_list_is_left_to_the_setting(on_v38):
+    from app.audio.model_pin import import_gemini_model
+    from app.storage.store import ContentStore
+
+    assert import_gemini_model(ContentStore(), _ceb_story(cards=False), None) is None
+
+
+def _ceb_import_app():
+    from app.generation.pipeline import LessonPipeline
+    from app.languages import get_language
+    from app.llm.activity import ActivityLog
+    from app.main import app
+    from app.models.curriculum import Curriculum, CurriculumDay
+    from app.srs.database import SRSDatabase
+    from app.storage.store import ContentStore
+
+    store = ContentStore(":memory:")
+    day = CurriculumDay(day=1, title="d", focus="f", learning_objective="o", collocations=[])
+    store.save_curriculum("wolff", Curriculum(id="wolff", topic="t", language_code="ceb", cefr_level="A1", days=[day]))
+    app.state.content_store = store
+    app.state.language = get_language("ceb")
+    app.state.srs_db = SRSDatabase(":memory:")
+    app.state.pipeline = LessonPipeline(
+        story_generator=None,
+        renderer=None,
+        audio_dir=None,
+        content_stores={"ceb": store},
+        languages={"ceb": get_language("ceb")},
+        srs_dbs={},
+        activity_log=ActivityLog(maxlen=100),
+        llm_client=None,
+    )
+    return app, store
+
+
+async def test_the_import_route_stores_the_replaced_lessons_model_before_any_render(on_v38):
+    """F1 + F2 at the route: the new lesson is pinned when it is published, so the card
+    attach right after it and the first render both read 2.5."""
+    from httpx import ASGITransport, AsyncClient
+
+    from app.generation.story import build_lesson_from_story
+    from app.languages import get_language
+
+    app, store = _ceb_import_app()
+    old = build_lesson_from_story(_ceb_story(cards=False), language=get_language("ceb"))
+    old.gemini_model = LEGACY_GEMINI_MODEL
+    store.save_lesson("old-1", "wolff", 1, old)
+    body = {"curriculum_id": "wolff", "day": 1, "story": _ceb_story(cards=False), "replaces": "old-1"}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.post("/api/story/import", json=body, headers={"X-TT-Language": "ceb"})
+
+    assert resp.status_code == 201, resp.text
+    assert store.get_lesson(resp.json()["id"]).gemini_model == LEGACY_GEMINI_MODEL
+
+
+def test_the_file_import_keeps_the_days_lessons_model(on_v38):
+    """The CLI import (lesson_io.import_lesson): the day's latest lesson is the one it replaces."""
+    from app.generation.story import build_lesson_from_story
+    from app.languages import get_language
+    from app.storage.lesson_io import import_lesson
+
+    _app, store = _ceb_import_app()
+    old = build_lesson_from_story(_ceb_story(cards=False), language=get_language("ceb"))
+    old.gemini_model = LEGACY_GEMINI_MODEL
+    store.save_lesson("old-1", "wolff", 1, old)
+
+    _id, lesson = import_lesson(
+        store, {"curriculum_id": "wolff", "day": 1, "story": _ceb_story(cards=False)}, get_language("ceb")
+    )
+
+    assert lesson.gemini_model == LEGACY_GEMINI_MODEL

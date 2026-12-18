@@ -107,6 +107,27 @@ def card_set_gemini_model(store: ContentStore, card_set: str) -> str | None:
     return model
 
 
+def import_gemini_model(store: ContentStore, story: dict, replaces: str | None) -> str | None:
+    """The model an imported lesson is pinned to when it is stored, or ``None`` to leave it to its first render.
+
+    Decided at import, before anything reads the lesson (review 2026-12-18 F1, F2): a
+    studied day's import attaches its card audio right after publishing, before any
+    render, and an unpinned lesson's takes are planned and looked up under the setting.
+    In order: the model the story names; else the pin of the lesson it replaces (a
+    Wolff 1-2 day with no card list, re-imported after the switch, stays on 2.5); else
+    its card list's (``card_set_gemini_model``). A new story of a new list gets
+    ``None``, and its first render pins the setting (``pin_lesson_gemini_model``).
+    """
+    if story.get("gemini_model"):
+        return story["gemini_model"]
+    if replaces is not None:
+        replaced = store.get_lesson(replaces)
+        if replaced is not None and replaced.gemini_model is not None:
+            return replaced.gemini_model
+    card_set = (story.get("cards") or {}).get("set")
+    return card_set_gemini_model(store, card_set) if card_set else None
+
+
 # (model, the lesson's title) while a lesson renders.
 _PIN: ContextVar[tuple[str, str] | None] = ContextVar("gemini_model_pin", default=None)
 
