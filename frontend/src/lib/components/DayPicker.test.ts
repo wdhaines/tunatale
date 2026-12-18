@@ -384,6 +384,19 @@ describe("DayPicker", () => {
       expect(items).toEqual(["Key phrases", "Dialogue", "Drill 1 · Nia. | 3 steps"]);
     });
 
+    it("R4 (h0q3.110): names a Take a Role lesson's row Take a Role, not Dialogue", async () => {
+      const role = new Map([[1, { day: 1, parts: ["take_role"], drills: [] }]]);
+      const { getByRole, getByTestId } = render(DayPicker, {
+        props: { curriculum, onSelectDay: vi.fn(), outlines: role },
+      });
+      expect(getByTestId("day-1").querySelector("small")!.textContent!.trim()).toBe("Take a Role");
+      await fireEvent.click(getByRole("button", { name: "What's in Title 1" }));
+      const items = [...getByTestId("outline-1").querySelectorAll("li")].map((li) =>
+        li.textContent?.trim(),
+      );
+      expect(items).toEqual(["Take a Role"]);
+    });
+
     it("names a rule-built drill by its part, having no model sentence", () => {
       const grammar = new Map([[1, { day: 1, parts: ["drill"], drills: [] }]]);
       const { getByTestId } = render(DayPicker, {

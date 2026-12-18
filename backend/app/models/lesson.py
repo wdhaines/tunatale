@@ -296,6 +296,23 @@ def story_drill_spellings(story: dict) -> dict[str, str]:
     return {spoken: spelled for spoken, spelled in written.items() if spoken not in clashing}
 
 
+def story_scenes(story: dict) -> list:
+    """The dialogue a story SAYS: its ``scenes``, or a Take a Role lesson's ``take_role.scenes`` (tunatale-h0q3.110).
+
+    Only the readers that build what a lesson speaks read a role lesson's lines through here
+    (its sections, their readings, the normaliser, validation). The readers that offer cards
+    (Grade's sentence lines, the lesson card list, the card part of a price) read
+    ``story["scenes"]`` on purpose: a role lesson's lines are already the dialogue lesson's cards.
+    """
+    scenes = story.get("scenes")
+    if scenes:
+        return scenes
+    take_role = story.get("take_role")
+    if isinstance(take_role, dict) and isinstance(take_role.get("scenes"), list):
+        return take_role["scenes"]
+    return []
+
+
 def story_said(story: dict) -> dict[str, str]:
     """How each text the lesson speaks is SAID, by the spoken text (tunatale-h0q3.99).
 
@@ -306,7 +323,7 @@ def story_said(story: dict) -> dict[str, str]:
     said two ways in one lesson is left out: it is read from its letters.
     """
     parts: list[tuple[dict, str, str]] = [(p, "phrase", "said") for p in story.get("key_phrases") or []]
-    parts += [(line, "text", "said") for scene in story.get("scenes") or [] for line in scene.get("lines") or []]
+    parts += [(line, "text", "said") for scene in story_scenes(story) for line in scene.get("lines") or []]
     for drill in story.get("drills") or []:
         parts.append((drill, "model", "model_said"))
         parts += [(step, k, f"{k}_said") for step in drill.get("steps") or [] for k in ("cue", "answer")]
@@ -458,6 +475,9 @@ def lesson_outline(lesson: Lesson) -> dict:
     parts: list[str] = []
     for section in lesson.sections:
         part = _OUTLINE_PART[section.section_type]
+        # A lesson of the learner's turns alone is Take a Role, with no dialogue of its own (tunatale-h0q3.110).
+        if all(s.section_type is SectionType.TAKE_ROLE for s in lesson.sections):
+            part = "take_role"
         if part not in parts:
             parts.append(part)
     story = lesson.generation_metadata.get("story")

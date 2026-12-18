@@ -201,6 +201,15 @@ describe("handsFreePassesPref, per lesson", () => {
     expect(lessonPasses(true)).toEqual(HANDS_FREE_PASSES);
   });
 
+  it("R6 (h0q3.110): a Take a Role lesson offers only Take a Role, and plays it with the pass off", () => {
+    expect(lessonPasses(true, true)).toEqual(["role"]);
+    seeded("role");
+    const p = handsFreePassesPref.forLesson(lessonPasses(true, true));
+    expect(p.skippedSections).toEqual([]);
+    expect(p.isOn("role")).toBe(true);
+    expect(p.setOn("role", false)).toBe(false);
+  });
+
   it("on such a lesson the last dialogue pass cannot be turned off, whatever Take a Role is", () => {
     seeded("natural,english");
     const p = handsFreePassesPref.forLesson(dialogue);

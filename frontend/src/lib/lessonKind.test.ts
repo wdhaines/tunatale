@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isDrillOnly } from "./lessonKind";
+import { isDrillOnly, isRoleOnly } from "./lessonKind";
 import type { LessonDrill, ReadableLesson } from "./api";
 
 const drill: LessonDrill = {
@@ -40,5 +40,25 @@ describe("isDrillOnly", () => {
   it("is false of a lesson with no drill, whether the field is null or absent", () => {
     expect(isDrillOnly(lesson(["natural_speed"], null))).toBe(false);
     expect(isDrillOnly(lesson(["natural_speed"], undefined))).toBe(false);
+  });
+});
+
+// Take a Role as its own lesson (tunatale-h0q3.110): the learner's turns alone.
+describe("isRoleOnly", () => {
+  it("is true of a lesson whose every section is a take-a-role track", () => {
+    expect(isRoleOnly(lesson(["take_role", "take_role"], null))).toBe(true);
+  });
+
+  it("is false of a dialogue lesson that ends with take-a-role", () => {
+    expect(isRoleOnly(lesson(["natural_speed", "take_role"], null))).toBe(false);
+  });
+
+  it("is false of a lesson with no sections, and of a drill lesson", () => {
+    expect(isRoleOnly(lesson([], null))).toBe(false);
+    expect(isRoleOnly(lesson(["affix_drill"], null))).toBe(false);
+  });
+
+  it("a role lesson is not a drill lesson", () => {
+    expect(isDrillOnly(lesson(["take_role"], null))).toBe(false);
   });
 });

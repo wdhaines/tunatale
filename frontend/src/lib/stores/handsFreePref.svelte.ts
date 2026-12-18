@@ -115,8 +115,13 @@ const passesPref = createLocalPref<readonly HandsFreePass[]>("handsFreePassesOff
   serialize: (off) => off.join(","),
 });
 
-/** The passes a lesson offers: the dialogue's three, and take-a-role where the lesson has it. */
-export function lessonPasses(hasRole: boolean): readonly HandsFreePass[] {
+/**
+ * The passes a lesson offers: the dialogue's three, and take-a-role where the lesson has it.
+ * A Take a Role lesson (tunatale-h0q3.110) has that pass alone, so it plays even on a device
+ * that switched the pass off for dialogue lessons: it is the one pass this lesson has.
+ */
+export function lessonPasses(hasRole: boolean, roleOnly = false): readonly HandsFreePass[] {
+  if (roleOnly) return ["role"];
   return hasRole ? HANDS_FREE_PASSES : HANDS_FREE_PASSES.filter((p) => p !== "role");
 }
 

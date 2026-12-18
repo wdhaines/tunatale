@@ -683,6 +683,7 @@ export const en = {
   "curriculum.part.key_phrases": "Key phrases",
   "curriculum.part.dialogue": "Dialogue",
   "curriculum.part.drill": "Drill",
+  "curriculum.part.take_role": "Take a Role",
   "curriculum.drillCount": { one: "{count} drill", other: "{count} drills" },
   "curriculum.drillLine": "Drill {n} · {model}",
   "curriculum.drillKind.question_answer": "Questions and answers",

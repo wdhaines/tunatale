@@ -13,3 +13,12 @@ import type { ReadableLesson } from "#lib/api.js";
 export function isDrillOnly(lesson: ReadableLesson): boolean {
   return lesson.sections.length > 0 && lesson.sections.every((s) => s.type === "affix_drill");
 }
+
+/**
+ * Whether a lesson is ONLY the learner's turns in a dialogue: a Take a Role
+ * lesson (bd tunatale-h0q3.110), at the end of a part's block. Its lines are the
+ * dialogue lesson's, so like a drill lesson it has no story of its own to read.
+ */
+export function isRoleOnly(lesson: ReadableLesson): boolean {
+  return lesson.sections.length > 0 && lesson.sections.every((s) => s.type === "take_role");
+}

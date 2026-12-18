@@ -129,6 +129,9 @@
 		)
 	];
 	const hasRole = roleOrder.length > 0;
+	// A Take a Role lesson (tunatale-h0q3.110) is the learner's turns alone: it
+	// always sits on the Role tab, and like a drill lesson draws no phase row.
+	const roleOnly = hasRole && sectionTypes.size === 1;
 	// The character a tap chose, for this sitting; null follows the rotation.
 	let rolePicked: string | null = $state(null);
 	let roleEnglishCue = $state(false);
@@ -256,7 +259,7 @@
 		return opt?.rate ?? 1.0;
 	}
 
-	let phase: Phase = $state('dialogue');
+	let phase: Phase = $state(roleOnly ? 'role' : 'dialogue');
 	let enunLevel: string = $state('natural');
 	let englishMode: EnglishMode = $state('off');
 
@@ -446,7 +449,7 @@
 
 	// The device's choice as this lesson reads it: Take a Role is offered only
 	// where the lesson has it, and "at least one on" counts this lesson's passes.
-	const lessonPassList = lessonPasses(hasRole);
+	const lessonPassList = lessonPasses(hasRole, roleOnly);
 	const passes = $derived(handsFreePassesPref.forLesson(lessonPassList));
 
 	// The controller reads the set only when it advances, so a change never
@@ -730,7 +733,7 @@
 			ctrl.setRoleTrack(activeRole, roleEnglishCue, roleNames);
 			lessonPlayerPref.init();
 			const sel = lessonPlayerPref.selection;
-			phase = sel.phase;
+			phase = roleOnly ? 'role' : sel.phase;
 			enunLevel = sel.enunciation;
 			englishMode = sel.english;
 			applyTrack();
@@ -748,7 +751,7 @@
 						// Arrived because the previous item's sequence finished: start
 						// this one at the top of the sequence, not on the pass that
 						// happened to end. Deliberately not persisted — see the mirror.
-						phase = 'key_phrases';
+						phase = roleOnly ? 'role' : 'key_phrases';
 						applyTrack();
 						ctrl.play();
 					} else if (ctrl.resumeSection !== null && ctrl.resumeSection !== ctrl.activeSectionType) {
@@ -810,7 +813,7 @@
 	     Phrases and Dialogue, so collapsing it would strand the reader in
 	     whichever half they were already in. Space is never worth removing the
 	     only route somewhere. -->
-	{#if trackMode && !drillOnly && (phaseRow || !compact)}
+	{#if trackMode && !drillOnly && !roleOnly && (phaseRow || !compact)}
 		<div class="phase-row">
 			<button
 				class="phase-btn"
