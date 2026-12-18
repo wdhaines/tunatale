@@ -65,7 +65,14 @@ async def _run(db_path: str, code: str, apply: bool) -> int:
             continue
         cid, card = mint_affix_drill_card(db, store, lesson)
         await synthesize_drill_card_audio(
-            db, cid, card, code, tts=tts, cache_dir=settings.tts_cache_dir, media_dir=settings.media_dir
+            db,
+            cid,
+            card,
+            code,
+            tts=tts,
+            cache_dir=settings.tts_cache_dir,
+            media_dir=settings.media_dir,
+            model=lesson.gemini_model,  # the card's audio follows its lesson (review 2026-12-18 F4)
         )
         print(f"{key}\tminted row {cid}")
     return 0

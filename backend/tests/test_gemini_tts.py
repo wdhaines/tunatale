@@ -61,6 +61,8 @@ def _svc(**kw):
     # inter-request pacing and the auth path are all real code paths here, they
     # just cost nothing. Patching asyncio.sleep or a credential builder would
     # have meant a mock_allowlist.txt entry for a tuning knob.
+    # The 2.5 adapter's own behaviour: named, since the configured model is 3.8 (tunatale-tegj.8).
+    kw.setdefault("model", "gemini-2.5-flash-tts")
     kw.setdefault("min_delay", 0)
     kw.setdefault("token_provider", _fake_token)
     # The fake provider answers with nine bytes that are not audio, so the real
@@ -896,7 +898,7 @@ def test_the_shipped_settings_defaults():
 
     defaults = {name: field.default for name, field in Settings.model_fields.items()}
 
-    assert defaults["gemini_tts_model"] == "gemini-2.5-flash-tts"
+    assert defaults["gemini_tts_model"] == "gemini-3.8-flash-tts"
     assert defaults["gemini_tts_min_delay"] == 2.0
     assert defaults["google_application_credentials"] == ""
 

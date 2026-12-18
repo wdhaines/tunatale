@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-from app.audio.model_pin import KNOWN_GEMINI_MODELS
+from app.audio.model_pin import KNOWN_GEMINI_MODELS, import_gemini_model
 from app.generation.drill_instructions import carries_hint, instruction_lines, instruction_voice
 from app.generation.english_lines import l2_words_in_english, lesson_names
 from app.generation.ids import mint_id
@@ -415,6 +415,9 @@ def import_lesson(store: ContentStore, file: dict, language: Language) -> tuple[
     review_words = curriculum.review_request(file["day"]) if curriculum is not None else ()
     story = drop_taught_key_phrases(store, file["curriculum_id"], file["day"], story, language.code)
     lesson = build_lesson_from_story(story, language=language, review_words=review_words)
+    # The day's latest lesson is the one this replaces (latest wins): its model stands (review 2026-12-18 F1).
+    current = store.get_latest_lesson_by_day(file["curriculum_id"], file["day"])
+    lesson.gemini_model = import_gemini_model(store, story, current[0] if current is not None else None)
     lesson_id = mint_id(lesson.title)
     store.save_lesson(lesson_id, file["curriculum_id"], file["day"], lesson)
     sync_curriculum_day_title(store, file["curriculum_id"], file["day"], lesson.title)

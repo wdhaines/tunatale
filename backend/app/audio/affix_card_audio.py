@@ -23,6 +23,7 @@ import logging
 import tempfile
 from pathlib import Path
 
+from app.audio.model_pin import gemini_model_for, is_v38_model, pinned_model
 from app.audio.render_cost import section_take
 from app.audio.sentence_card_audio import add_take
 from app.audio.synth_plan import plan_section
@@ -58,8 +59,8 @@ def affix_drill_card_section(card: DrillCard, language_code: str, voice: str | N
     return section
 
 
-def section_requests(section: Section, language_code: str) -> list:
-    """The requests the renderer would send for *section*: ``plan_section`` with the app's resolvers."""
+def section_requests(section: Section, language_code: str, model: str | None = None) -> list:
+    """The requests the renderer would send for *section* on *model*: ``plan_section`` with the app's resolvers."""
     return plan_section(
         section,
         language_code,
@@ -67,6 +68,8 @@ def section_requests(section: Section, language_code: str) -> list:
         planner=get_phoneme_planner(language_code),
         locale_for=get_tts_locale,
         slow_word=get_slow_word(language_code),
+        split_readings=is_v38_model(gemini_model_for(model, [phrase.voice_id for phrase in section.phrases])),
+        ladders=is_v38_model(gemini_model_for(model, [phrase.voice_id for phrase in section.phrases])),
     )
 
 
@@ -89,18 +92,34 @@ async def synthesize_requests(requests: list, tts) -> None:
 
 
 async def synthesize_drill_card_audio(
-    db, collocation_id: int, card: DrillCard, language_code: str, *, tts, cache_dir: Path, media_dir: Path
+    db,
+    collocation_id: int,
+    card: DrillCard,
+    language_code: str,
+    *,
+    tts,
+    cache_dir: Path,
+    media_dir: Path,
+    model: str | None = None,
 ) -> None:
-    """Synthesize every clip *card* plays into *cache_dir*, then attach each as its media row."""
+    """Synthesize every clip *card* plays into *cache_dir*, then attach each as its media row.
+
+    *model* is the Gemini model of the lesson the card was minted from: a card's
+    audio follows its lesson (tunatale-tegj.3), so a Wolff 1-2 card stays on 2.5
+    after the switch, and the clips are planned, said and looked up under it.
+    """
     section = affix_drill_card_section(card, language_code)
-    lesson = Lesson(title=card.key, language_code=language_code, sections=[section], narrator_voice=None)
+    lesson = Lesson(
+        title=card.key, language_code=language_code, sections=[section], narrator_voice=None, gemini_model=model
+    )
     wanted = [(kind, text) for kind, text in card.media_kinds() if not db.has_media_row(collocation_id, kind)]
     if not wanted:
         return
     try:
         if tts is None:
             raise RuntimeError("no TTS service")
-        await synthesize_requests(section_requests(section, language_code), tts)
+        with pinned_model(model, f"affix card {card.key}"):
+            await synthesize_requests(section_requests(section, language_code, model), tts)
     except Exception as exc:
         _log.warning("DRILL_CARD_SYNTH_FAILED key=%s error=%r — the card is left without sound", card.key, exc)
         return

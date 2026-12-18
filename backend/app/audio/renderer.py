@@ -16,7 +16,7 @@ import soundfile as sf
 
 from app.audio import assembly as _assembly
 from app.audio.cues import Cue, CueTiming, build_cue_manifest
-from app.audio.model_pin import is_v38_model, pinned_model, pinned_model_now
+from app.audio.model_pin import gemini_model_for, is_v38_model, pinned_model, pinned_model_now
 from app.audio.pause_calculator import NaturalPauseCalculator
 from app.audio.ports import TTSService
 from app.audio.preprocessing.base import TextPreprocessor
@@ -315,6 +315,12 @@ def _lone_english_word(audio: _Audio) -> _Audio:
     return audio
 
 
+def _on_v38(section: Section) -> bool:
+    """Whether *section*'s Gemini clips are said on 3.8: the lesson's pin, else the configured
+    model for a Gemini voice, never for an Azure lesson (``gemini_model_for``, tunatale-tegj.8)."""
+    return is_v38_model(gemini_model_for(pinned_model_now(), [phrase.voice_id for phrase in section.phrases]))
+
+
 class LessonRenderer:
     """Renders a Lesson to a WAV audio file using soundfile + numpy for assembly.
 
@@ -486,7 +492,7 @@ class LessonRenderer:
         # padding before anything measures them (see ``_trim_edges``).
         read = _read_trimmed if section.section_type is SectionType.AFFIX_DRILL else _read_audio
         # Read once: the lesson's pin is inherited by this thread from the render (tunatale-yi7g).
-        v38 = is_v38_model(pinned_model_now())
+        v38 = _on_v38(section)
         for i, phrase in enumerate(section.phrases):
             phrase_audio = read(phrase_files[i])
             # Per-voice loudness gain, applied to the clip that goes into the
@@ -620,8 +626,8 @@ class LessonRenderer:
             locale_for=self._tts_locales.get,
             slow_word=self._slow_word_fns.get(language_code),
             said=said,
-            split_readings=is_v38_model(pinned_model_now()),
-            ladders=is_v38_model(pinned_model_now()),
+            split_readings=_on_v38(section),
+            ladders=_on_v38(section),
         )
         # A ladder piece is cut from its ladder's take, so it is never sliced either.
         ipa_indices = {

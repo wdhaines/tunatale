@@ -25,6 +25,7 @@ import sys
 from pathlib import Path
 
 from app.audio.exercise_card_audio import exercise_lesson, price_exercises, synthesize_exercises
+from app.audio.model_pin import gemini_model_for
 from app.audio.tts_factory import get_tts_service
 from app.config import settings
 from app.languages import get_language
@@ -44,8 +45,19 @@ def _lessons(paths: list[Path], code: str) -> list:
             drill = drill_card(card.unit)
             if drill is None or not drill.exercise:
                 continue
-            lessons.append(exercise_lesson(drill, code, language.tts_voice_map[card.role]))
-            print(f"{path.name}\t{drill.key}\t{len(drill.media_kinds())} clips\t{card.role}")
+            # The file's model: an exercise is said on its lesson's (tunatale-tegj.8). A Gemini
+            # file naming none is refused (review 2026-12-18 F3): a Wolff 1-2 file is pinned to
+            # 2.5 in the store, not in the file, and voicing it on the setting pays for clips
+            # no card plays, while the attach looks them up under 2.5 and the cards stay silent.
+            voice = language.tts_voice_map[card.role]
+            model = story.get("gemini_model")
+            if model is None and gemini_model_for(None, [voice]) is not None:
+                sys.exit(
+                    f"{path.name} names no gemini_model, and its exercises are said by a Gemini voice ({voice}). "
+                    "Add the lesson's model to the file (Wolff 1-2: gemini-2.5-flash-tts) and run again."
+                )
+            lessons.append(exercise_lesson(drill, code, voice, model))
+            print(f"{path.name}\t{drill.key}\t{len(drill.media_kinds())} clips\t{card.role}\t{model or '-'}")
     return lessons
 
 

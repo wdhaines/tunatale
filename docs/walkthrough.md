@@ -2139,7 +2139,7 @@ print(_ipa_prompt('Cebuano ', 'ʊɡˈma'))
 Say only this one Cebuano syllable or word, exactly once, with nothing before or after it. Pronounce it exactly as the IPA /ʊɡˈma/.
 ```
 
-The third line is the "refuse rather than guess" rule: "ko ang ko" is three tokens over two map entries, so the step stays plain instead of being rendered from a reading with a word missing. The model is `gemini-2.5-flash-tts`, chosen by listening test: it follows the IPA instruction, whereas the 3.x family treats the text as a verbatim transcript.
+The third line is the "refuse rather than guess" rule: "ko ang ko" is three tokens over two map entries, so the step stays plain instead of being rendered from a reading with a word missing. This is the 2.5 request shape: `gemini-2.5-flash-tts` follows the IPA instruction, whereas the 3.x family treats the text as a verbatim transcript, so a lesson on `gemini-3.8-flash-tts` sends accent marks and the named syllable instead (`gemini38_tts.py`). Which model a clip is said on is the lesson's pin (`model_pin.py`): Wolff 1-2 stay on 2.5, and everything else renders on 3.8, the configured model since tunatale-tegj.8.
 
 **Every fresh take is checked before it is cached.** A nondeterministic voice with a permanent cache means a bad take is heard on every render after it, so since mid-October the adapter measures what it got and draws again rather than keeping it. There are three checks, and each one came from a fault the owner heard in a lesson:
 

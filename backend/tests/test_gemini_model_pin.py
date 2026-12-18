@@ -54,6 +54,8 @@ async def _no_token() -> str:
 
 
 def _svc(**kw) -> GeminiTTSService:
+    # The 2.5 adapter's own behaviour: named, since the configured model is 3.8 (tunatale-tegj.8).
+    kw.setdefault("model", "gemini-2.5-flash-tts")
     kw.setdefault("min_delay", 0)
     kw.setdefault("token_provider", _fake_token)
     kw.setdefault("speech_seconds", lambda audio: 0.0)

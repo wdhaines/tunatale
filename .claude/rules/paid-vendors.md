@@ -76,6 +76,32 @@ day with hundreds of syntheses, and `Ratelimit` returned no data. A
 `BlockedCalls` of 0 therefore proves nothing, and nothing cloud-side will catch a
 mistake in your local estimate — the local estimate is the instrument.
 
+## Gemini: which model says a clip
+
+Decided on tunatale-tegj.3 (owner, 2026-12-17), switched by tunatale-tegj.8:
+
+- **`gemini-3.8-flash-tts` is the configured model** (`settings.gemini_tts_model`).
+  A new lesson takes it at its first render; a card from an unpinned or absent
+  card set, and review audio, use it.
+- **`gemini-2.5-flash-tts` lives on only where a lesson is pinned to it**: the
+  Wolff 1-2 lessons (pinned by the store's backfill, since their files name no
+  model) and their cards. No 2.5 card recordings are made ahead of the
+  retirement.
+- **One model per lesson, and a card follows its lesson.** The pin is
+  `Lesson.gemini_model` (`app/audio/model_pin.py`). A re-import is a new lesson
+  id of the same card list and keeps the list's model, so a Wolff 1-2 fix stays
+  on 2.5. Word cards (`audio_prestage`), affix drill cards and exercise cards
+  render under their lesson's model.
+- **"No pin" is the configured model only for a Gemini voice** (`gemini_model_for`).
+  An Azure lesson has no Gemini model, and is never planned as 3.8.
+- **From 2027-06-15 Google answers 2.5 with 404.** A 2.5 cache miss then raises
+  `TTSModelRetired` before any request, naming the lesson or card set and the
+  fix (re-pin the whole lesson and re-render it: price first, owner approves).
+
+A 3.8 render is priced like any other: `report_render_cost.py` prices each
+lesson on its own model. The 2.5 tests run with the suite's setting pinned to
+2.5 (`tests/conftest.py`), and `test_gemini_default_switch.py` holds the switch.
+
 ## Card audio on a metered voice is rendered late, on purpose
 
 A card's word audio is Forvo first, TTS when Forvo has nothing. For a language
