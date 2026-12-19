@@ -1602,3 +1602,22 @@ def test_rule_6b_reads_the_same_across_a_process_pool():
         ("nahurot", "VERB", "hurot", 1),
     }
     assert apply_wolff_roots(rows, surfaces, lex, counts={"moapil": 6}, jobs=3) == serial
+
+
+def test_the_committed_build_decodes_over_every_core(tmp_path, monkeypatch):
+    """deploy.sh rebuilds the table before each box deploy: on one core that was 9 minutes (2026-12-19)."""
+    from scripts import build_cebuano_lemma_table as mod
+
+    asked = []
+    real = mod.apply_wolff_roots
+
+    def recording(*args, jobs=1, **kwargs):
+        asked.append(jobs)
+        return real(*args, jobs=1, **kwargs)
+
+    monkeypatch.setattr(mod, "apply_wolff_roots", recording)
+    monkeypatch.setattr(mod, "corpus_words", lambda path: ["mobilar"])
+    monkeypatch.setattr(mod, "load_spelling_variants", lambda path: [])  # they name words this fixture lacks
+    monkeypatch.setattr(mod.os, "cpu_count", lambda: 7)
+    mod.build_committed(write_fixture(tmp_path, [entry("bilar", "verb")]), tmp_path / "x.tsv.gz", wolff=wolff(BILAR))
+    assert asked == [7]

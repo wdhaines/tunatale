@@ -144,10 +144,11 @@ import gzip
 import hashlib
 import io
 import json
+import os
 import sys
 import unicodedata
 from collections import Counter, defaultdict
-from functools import cache
+from functools import cache, partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -778,8 +779,11 @@ def build_from_path(
     spelling_variants: Path | None = None,
     frequency: Path | None = None,
     wolff: Lexicon | None = None,
+    jobs: int = 1,
 ) -> dict:
-    """Build the table from *source* JSONL into *output* ``.tsv.gz``, print the report."""
+    """Build the table from *source* JSONL into *output* ``.tsv.gz``, print the report.
+
+    *jobs* > 1 spreads rule 6b, nearly all of the time, over that many processes; same rows."""
     sha_hex = _sha256(source)
     with open(source, encoding="utf-8") as fh:
         entries = [json.loads(line) for line in fh if line.strip()]
@@ -864,6 +868,7 @@ def build_from_path(
             keep={s for s, _, _, _ in listed},
             counts=corpus_counts(frequency),
             capitalised=corpus_capitalised(frequency),
+            jobs=jobs,
         )
         wolff_count = len({r for r in rows if r[3] == 1} - before)
     # Rule 7: hand-kept spelling variants read as their main spelling (the user,
@@ -1261,7 +1266,8 @@ def build_committed(source: Path, output: Path, build=None, wolff: Lexicon | Non
     tests (the real build takes minutes, the lexicon over a second to load).
     """
     lex = wolff if wolff is not None else wolff_lexicon()
-    stats = (build or build_from_path)(source, output, BASE_LIST, CLOSED_CLASS, SPELLING_VARIANTS, CORPUS_WORDS, lex)
+    build = build or partial(build_from_path, jobs=os.cpu_count() or 1)
+    stats = build(source, output, BASE_LIST, CLOSED_CLASS, SPELLING_VARIANTS, CORPUS_WORDS, lex)
     record = {"about": ABOUT, "inputs": input_digests(wolff=lex)}
     inputs_path(output).write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return stats
