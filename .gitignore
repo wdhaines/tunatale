@@ -88,7 +88,9 @@ backend/app/plugins/languages/no/data/stanza_lemmas.sqlite3
 backend/app/plugins/languages/tl/data/tagalog_lemmas.sqlite3
 # ...and Cebuano's, from cebuano_lemmas.tsv.gz (see ceb/data/ATTRIBUTION.md)
 backend/app/plugins/languages/ceb/data/cebuano_lemmas.sqlite3
-# ...and its staging file WITH SQLite's companions (-journal/-wal/-shm): CI builds
+# The compact Wolff lexicon (and its staging file), built by app.build_data from the ceb plugin folder
+backend/app/plugins/languages/ceb/data/wolff_lexicon.pickle*
+# ...and the tables' staging files WITH SQLite's companions (-journal/-wal/-shm): CI builds
 # the table mid-run, and an unignored journal moved the commit-gate test's tree
 # fingerprint (tunatale-i3kd, run 35753114899). Any language's table, not just no.
 backend/app/plugins/languages/*/data/*.sqlite3.*.tmp*

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from app.cards.field_map import BackFieldSpec, NotetypeProfile
 from app.cards.vocab_notetype import ALSO_FIELD, CEBUANO_VOCAB
-from app.languages import LanguageConfig, read_same_meaning, read_spelling_pairs, register
+from app.languages import BuiltPayload, LanguageConfig, read_same_meaning, read_spelling_pairs, register
 from app.models.language import NARRATOR_VOICE, Language
 from app.plugins.languages.ceb.a1_morphology import CEBUANO_A1_MORPHOLOGY
 from app.plugins.languages.ceb.contractions import RIVALS
@@ -17,6 +17,7 @@ from app.plugins.languages.ceb.preprocessor import CebuanoPreprocessor
 from app.plugins.languages.ceb.short_forms import short_form_line, short_form_pairs
 from app.plugins.languages.ceb.syllabify import syllabify_cebuano_word
 from app.plugins.languages.ceb.take_check import take_check_config
+from app.plugins.languages.ceb.wolff_cards import PAYLOAD_PATH, build_payload, payload_is_current
 
 _DATA = Path(__file__).parent / "data"
 _style_notes = (_DATA / "style.md").read_text(encoding="utf-8").strip()
@@ -329,6 +330,8 @@ register(
         chart_card_html_fn=_chart_card_html,
         prefix_fn=_wolff_prefix,
         preload_fn=_preload_wolff,
+        # ...and that dictionary, built ahead of time: in the image on the server (tunatale-ote1).
+        built_data=(BuiltPayload(PAYLOAD_PATH, payload_is_current, build_payload),),
         # A card word's stress by its sense, when its reading has none (tunatale-p5ua).
         card_word_stress_fn=card_word_stress,
         # ...and its final glottal stop by its sense (review of #510, F2).

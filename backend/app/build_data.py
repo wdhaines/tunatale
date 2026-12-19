@@ -8,7 +8,8 @@ second before the laptop instance listens. Two kinds of artifact:
 
 * each language's lemma table (``LanguageConfig.lemma_table_path``), built by
   ``app.srs.lemma_table``, which keeps its own staleness stamp;
-* each plugin's ``BuiltData`` registrations — today the NST lexicon.
+* each plugin's ``built_data`` registrations — the NST lexicon (a ``BuiltData``) and
+  the compact Wolff lexicon (a ``BuiltPayload``, which carries and checks its own key).
 
 A ``BuiltData`` build is stamped with the sha256 of the extract it came from, in
 a ``built_data_meta`` table, so a regenerated extract can never be served from
@@ -30,7 +31,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from app.languages import BuiltData, all_built_data, all_lemma_table_paths
+from app.languages import BuiltData, BuiltPayload, all_built_data, all_lemma_table_paths
 from app.srs.lemma_table import db_path_for, ensure_lemma_table_db
 
 _META = "built_data_meta"
@@ -40,8 +41,10 @@ def _source_id(extract: Path) -> str:
     return hashlib.sha256(extract.read_bytes()).hexdigest()
 
 
-def is_current(art: BuiltData) -> bool:
-    """Whether *art*'s build exists and is stamped with its extract's current bytes."""
+def is_current(art: BuiltData | BuiltPayload) -> bool:
+    """Whether *art*'s build exists and is stamped with its sources' current bytes."""
+    if isinstance(art, BuiltPayload):
+        return art.is_current(art.path)
     if not art.db.exists() or not art.extract.exists():
         return False
     conn = sqlite3.connect(f"file:{art.db}?mode=ro", uri=True)
@@ -54,33 +57,40 @@ def is_current(art: BuiltData) -> bool:
     return row is not None and row[0] == _source_id(art.extract)
 
 
-def ensure(art: BuiltData) -> Path:
+def ensure(art: BuiltData | BuiltPayload) -> Path:
     """Return *art*'s build, (re)building and stamping it if missing or stale.
 
     Built into a temporary file and moved into place, so a reader never sees a
-    half-written database and a failed build leaves nothing behind.
+    half-written file and a failed build leaves nothing behind.
     """
-    if not art.extract.exists():
+    if isinstance(art, BuiltData) and not art.extract.exists():
         raise FileNotFoundError(f"built-data extract missing: {art.extract}")
     if is_current(art):
-        return art.db
-    tmp = art.db.with_name(art.db.name + ".build.tmp")
+        return art.path
+    tmp = art.path.with_name(art.path.name + ".build.tmp")
     try:
-        art.build(art.extract, tmp)
-        with sqlite3.connect(tmp) as conn:
-            conn.execute(f"CREATE TABLE {_META} (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
-            conn.execute(f"INSERT INTO {_META} VALUES ('source_id', ?)", (_source_id(art.extract),))
-        conn.close()
-        tmp.replace(art.db)
+        if isinstance(art, BuiltPayload):
+            art.build(tmp)
+        else:
+            _build_stamped(art, tmp)
+        tmp.replace(art.path)
     finally:
         tmp.unlink(missing_ok=True)
-    return art.db
+    return art.path
+
+
+def _build_stamped(art: BuiltData, tmp: Path) -> None:
+    art.build(art.extract, tmp)
+    with sqlite3.connect(tmp) as conn:
+        conn.execute(f"CREATE TABLE {_META} (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        conn.execute(f"INSERT INTO {_META} VALUES ('source_id', ?)", (_source_id(art.extract),))
+    conn.close()
 
 
 def main(
     argv: Sequence[str],
     *,
-    artifacts: Sequence[BuiltData] | None = None,
+    artifacts: Sequence[BuiltData | BuiltPayload] | None = None,
     lemma_tables: Sequence[Path] | None = None,
 ) -> int:
     """Build (default) or verify (``--check``) every artifact; 1 if any is missing.
@@ -91,7 +101,7 @@ def main(
     arts = list(all_built_data() if artifacts is None else artifacts)
     tables = list(all_lemma_table_paths() if lemma_tables is None else lemma_tables)
     if "--check" in argv:
-        missing = [str(a.db) for a in arts if not is_current(a)]
+        missing = [str(a.path) for a in arts if not is_current(a)]
         missing += [str(db_path_for(t)) for t in tables if not db_path_for(t).exists()]
         for path in missing:
             print(f"built data missing or stale: {path}", file=sys.stderr)

@@ -12,6 +12,7 @@ import pickle
 import subprocess
 import sys
 import threading
+from functools import cache
 
 import pytest
 
@@ -79,7 +80,7 @@ def test_shared_gives_equal_values_one_object_and_keeps_every_type():
 
 @_BUILDS
 def test_every_public_method_answers_alike_on_the_plain_and_the_child_built_lexicon(plain):
-    compact = load_lexicon()
+    compact = wolff_cards.lexicon_from_child()
     assert isinstance(compact.entries, LazyEntries)
     rows = corpus(plain, every=400, roots=2, ui_every=40)
     assert len(rows) > 100
@@ -113,9 +114,9 @@ def test_looking_words_up_parses_few_entries(plain):
 
 _GC_PROBE = """
 import gc
-from app.plugins.languages.ceb.wolff_cards import load_lexicon
+from app.plugins.languages.ceb.wolff_cards import lexicon_from_child
 gc.collect(); before = len(gc.get_objects())
-load_lexicon()
+lexicon = lexicon_from_child()
 gc.collect(); gc.collect()
 print(len(gc.get_objects()) - before)
 """
@@ -148,7 +149,9 @@ def test_the_child_imports_this_processes_code_not_the_current_folders(tmp_path,
     assert unpickled_from_child("import app, pickle, sys; pickle.dump(app.__file__, sys.stdout.buffer)") == app.__file__
 
 
-def test_two_threads_asking_at_once_start_one_child(monkeypatch):
+def test_two_threads_asking_at_once_start_one_child(monkeypatch, tmp_path):
+    # no payload, whatever this machine has built: the child is what is counted
+    monkeypatch.setattr(wolff_cards, "_committed", cache(lambda: wolff_cards.committed_lexicon(tmp_path / "absent")))
     real, started = subprocess.Popen, []
 
     def counting(*args, **kwargs):

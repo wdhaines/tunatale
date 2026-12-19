@@ -94,7 +94,7 @@ build() {  # $1 = commit. Check out and build it in the instance's worktree, onc
   ln -sfn "$REPO/backend/.env" "$APP/backend/.env"
   ln -sfn "$REPO/certs" "$APP/certs"
   # The prod image's dependency set (Dockerfile) PLUS the alignment group, and
-  # its built data (lemma tables AND the NST lexicon — app.build_data,
+  # its built data (lemma tables, the NST and compact Wolff lexicons — app.build_data,
   # tunatale-ip8q). alignment is the owner's call, 2026-10-14 (tunatale-ve4p.29):
   # its model checks every Gemini take for a t said as p and draws again. It
   # also turns on Norwegian syllable slicing here, as it is on the dev server.

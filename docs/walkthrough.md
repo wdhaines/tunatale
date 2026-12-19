@@ -267,7 +267,7 @@ In order of operation:
 6. **Renderer and pipeline.** `get_tts_service` and `build_lesson_renderer` (§7), then `LessonPipeline` (§6), started unless `pipeline_autostart` is false.
 7. **Lemmatizer warm-up as a background task.** `_warm_lemmatizer` must not be awaited before `yield`: loading a heavy model (~15 s) in the startup event stops uvicorn binding the port, so every frontend `/api/*` call is refused until the model finishes. It swallows per-language errors so one missing model does not stop the others from warming.
 
-   The same task then runs `_warm_reader` (tunatale-ote1): a language with a `preload_fn` (Cebuano, for Wolff's dictionary) loads it, and every stored lesson's transcript is built once, newest first, and thrown away. That fills the word caches a lesson open reads. The dictionary is built by a child process (`ceb/lexicon_compact.py`) that hands over a compact form, because the memory its parse takes is never returned to the system; entries are parsed one at a time, when first read.
+   The same task then runs `_warm_reader` (tunatale-ote1): a language with a `preload_fn` (Cebuano, for Wolff's dictionary) loads it, and every stored lesson's transcript is built once, newest first, and thrown away. That fills the word caches a lesson open reads. The dictionary is held in a compact form (`ceb/lexicon_compact.py`) that another process builds, because the memory its parse takes is never returned to the system. `python -m app.build_data` writes that form to a file, in the image at its build; `wolff_cards.py::committed_lexicon` reads it when its key (a hash of the plugin folder and the Python version) matches the running code, and otherwise logs a warning and starts a child process to build it, which took four minutes on the small production box. Either way entries are parsed one at a time, when first read.
 
 Shutdown stops the lesson reading at the next lesson, awaits the warm-up, drains the pipeline, and closes each database.
 
@@ -554,7 +554,7 @@ ceb Cebuano    locale=ceb-PH  lemmatizer=table  style=True
       drill_instructions_path, ui_cards_path, take_check, spelling_marks_fn, tts_spelling_fn,
       frequency_table_path, surface_frequency_path, english_line_refused, a1_morphology,
       phoneme_planner_factory, ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines,
-      ipa_for_card_words, lemma_table_path
+      ipa_for_card_words, lemma_table_path, built_data
 en  English    locale=en-US  lemmatizer=lowercase  style=False
       (none: gloss language only)
 no  Norwegian  locale=nb-NO  lemmatizer=stanza  style=True
@@ -726,20 +726,21 @@ None None
 
 Each plugin's remaining facets decide how a lesson's words become SRS cards (§8, §11).
 
-**Lemmatizer wiring.** `lemmatizer_type` names the engine a language's own transcripts are analysed with (`classla`, `stanza`, `table`, else `lowercase`). It is a property of the *language*, not the process, because multi-language mode runs several languages in one process and a global singleton would analyse a Norwegian transcript with the Slovene model. `settings.lemmatizer_type` remains the global switch (`lowercase` turns all off; `table` is production and serves a language from its `lemma_table_path`). The table is a gzipped `surface, upos, lemma, is_default` TSV that reproduces the real model without PyTorch. Norwegian's is distilled from stanza, Tagalog's and Cebuano's from kaikki.org Wiktionary extracts by scripts under `backend/scripts/`. Slovene registers none, so on prod it lowercases; classla runs only where its optional dependency group is installed. Tables are built by `python -m app.build_data` (the Dockerfile and `switch.sh` run it), which also builds each plugin's `BuiltData` registration: a committed extract, a gitignored build beside it, and a function joining them, stamped with the extract's sha256 so a regenerated extract can never be served from a stale build. `--check` fails a start when something is missing. It exists because the NST lexicon had no registered builder and its absence silently re-enabled compound over-splitting on prod.
+**Lemmatizer wiring.** `lemmatizer_type` names the engine a language's own transcripts are analysed with (`classla`, `stanza`, `table`, else `lowercase`). It is a property of the *language*, not the process, because multi-language mode runs several languages in one process and a global singleton would analyse a Norwegian transcript with the Slovene model. `settings.lemmatizer_type` remains the global switch (`lowercase` turns all off; `table` is production and serves a language from its `lemma_table_path`). The table is a gzipped `surface, upos, lemma, is_default` TSV that reproduces the real model without PyTorch. Norwegian's is distilled from stanza, Tagalog's and Cebuano's from kaikki.org Wiktionary extracts by scripts under `backend/scripts/`. Slovene registers none, so on prod it lowercases; classla runs only where its optional dependency group is installed. Tables are built by `python -m app.build_data` (the Dockerfile and `switch.sh` run it), which also builds each plugin's `BuiltData` registration: a committed extract, a gitignored build beside it, and a function joining them, stamped with the extract's sha256 so a regenerated extract can never be served from a stale build. A `BuiltPayload` registration is the same for a file that depends on more than one extract and so carries its own key (the compact Wolff lexicon, §2). `--check` fails a start when something is missing. It exists because the NST lexicon had no registered builder and its absence silently re-enabled compound over-splitting on prod.
 
 ```bash
 cd backend && uv run python -c "
 from app.languages import all_built_data, all_lemma_table_paths
 for a in all_built_data():
-    print('built data :', a.extract.parent.parent.name, a.extract.name, '->', a.db.name)
+    print('built data :', a.path.parent.parent.name, '->', a.path.name)
 for p in all_lemma_table_paths():
     print('lemma table:', p.parent.parent.name, p.name)
 "
 ```
 
 ```output
-built data : no nst_lexicon.tsv.gz -> nst_lexicon.sqlite3
+built data : ceb -> wolff_lexicon.pickle
+built data : no -> nst_lexicon.sqlite3
 lemma table: ceb cebuano_lemmas.tsv.gz
 lemma table: no stanza_lemmas.tsv.gz
 lemma table: tl tagalog_lemmas.tsv.gz
@@ -5118,7 +5119,7 @@ grep "^FROM\|^CMD\|^RUN /app\|^RUN uv sync\|^USER" Dockerfile
 FROM oven/bun:1-alpine AS frontend-build
 FROM ghcr.io/astral-sh/uv:python3.14-bookworm AS api
 RUN uv sync --frozen --no-dev --no-group slovene --no-group norwegian --no-group alignment
-RUN /app/.venv/bin/python -m app.build_data
+RUN /app/.venv/bin/python -m app.build_data \
 USER appuser
 CMD ["/app/.venv/bin/python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 FROM caddy:2-alpine AS web
@@ -5127,7 +5128,7 @@ FROM caddy:2-alpine AS web
 Three design decisions in these files are worth knowing:
 
 - **One compose file for dev and the box.** A prod-only copy would drift from the dev copy silently, and the drift would surface as a production-only bug. `image:` is what the box pulls; `build:` is what a laptop uses. `TT_TAG` has no default (`${TT_TAG:?...}`, not `:-latest`), so a mistyped deploy fails closed instead of shipping whatever "latest" happens to be.
-- **The API image is lean.** `uv sync --no-dev --no-group slovene --no-group norwegian --no-group alignment` leaves out PyTorch, Stanza and Classla. Prod serves lemmas from a shipped table (`LEMMATIZER_TYPE=table`, §8), and `python -m app.build_data` runs at image build time so the lemma tables' SQLite indexes and the Norwegian NST lexicon exist before the container starts. That step exists because the lexicon was once missing from every image, and its absence silently re-enabled compound over-splitting (§3); `app.build_data --check` is the "a missing artifact must stop a start" form that `switch.sh` runs before the laptop instance listens.
+- **The API image is lean.** `uv sync --no-dev --no-group slovene --no-group norwegian --no-group alignment` leaves out PyTorch, Stanza and Classla. Prod serves lemmas from a shipped table (`LEMMATIZER_TYPE=table`, §8), and `python -m app.build_data` runs at image build time so the lemma tables' SQLite indexes, the Norwegian NST lexicon and the compact Wolff lexicon exist before the container starts; `--check` then runs in a second process, so a build the app would not accept fails the image. That step exists because the lexicon was once missing from every image, and its absence silently re-enabled compound over-splitting (§3); `app.build_data --check` is the "a missing artifact must stop a start" form that `switch.sh` runs before the laptop instance listens.
 - **The healthcheck has a 90 s `start_period`**, measured, not guessed. On the e2-micro the app binds in about 18 s from a warm deploy but took about 70 s after a full VM reboot, when everything starts at once. A shorter window made a working box report `unhealthy`, which is the signal a deploy script or monitor acts on. The check itself is `curl -sf /api/health` (§12.8).
 
 `web` is intentionally *not* pinned to `linux/amd64` in compose: Caddy segfaults under the Mac's QEMU amd64 emulation. The amd64 guarantee for shipped artifacts belongs to the build workflow (§15.3), not the compose file.

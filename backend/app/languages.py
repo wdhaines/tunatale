@@ -157,6 +157,24 @@ class BuiltData:
     db: Path
     build: Callable[[Path, Path], None]
 
+    @property
+    def path(self) -> Path:
+        return self.db
+
+
+@dataclass(frozen=True)
+class BuiltPayload:
+    """A built file that depends on more than one extract, so its plugin keys it (tunatale-ote1).
+
+    ``build(path)`` writes the file with its own stamp inside, and ``is_current(path)`` says
+    whether the file there is the one this code and data would build. Built and checked by
+    ``app.build_data`` with the :class:`BuiltData` ones.
+    """
+
+    path: Path
+    is_current: Callable[[Path], bool]
+    build: Callable[[Path], None]
+
 
 @dataclass(frozen=True)
 class LexiconResolution:
@@ -624,10 +642,10 @@ class LanguageConfig:
     # ``app.srs.lemma_table``). Served when ``settings.lemmatizer_type == "table"``
     # — production. ``None`` for languages without one: they stay lowercase there.
     lemma_table_path: Path | None = None
-    # Data files this plugin needs built from a committed extract (see
-    # ``BuiltData``). Lemma tables stay on ``lemma_table_path``, which predates
+    # Data files this plugin needs built rather than committed (see ``BuiltData``
+    # and ``BuiltPayload``). Lemma tables stay on ``lemma_table_path``, which predates
     # this and carries its own staleness check.
-    built_data: tuple[BuiltData, ...] = ()
+    built_data: tuple[BuiltData | BuiltPayload, ...] = ()
 
 
 _CONFIGS: dict[str, LanguageConfig] = {}
@@ -1577,12 +1595,12 @@ def get_lemma_table_path(code: str) -> Path | None:
     return _facet(code, "lemma_table_path", None)
 
 
-def get_built_data(code: str) -> tuple[BuiltData, ...]:
+def get_built_data(code: str) -> tuple[BuiltData | BuiltPayload, ...]:
     """Return *code*'s built data artifacts; ``()`` for a language with none."""
     return _facet(code, "built_data", ())
 
 
-def all_built_data() -> list[BuiltData]:
+def all_built_data() -> list[BuiltData | BuiltPayload]:
     """Every registered language's built data artifacts, in registration order."""
     discover()
     return [art for c in _CONFIGS.values() for art in c.built_data]
