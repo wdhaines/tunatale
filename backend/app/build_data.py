@@ -16,6 +16,11 @@ a ``built_data_meta`` table, so a regenerated extract can never be served from
 an old build. A build with no stamp (one made by a script before this module
 existed) cannot be proven current and is rebuilt once.
 
+The same inputs must build the same bytes: the Dockerfile ships these files as one
+image layer, which a deploy pulls again whenever a byte of it differs. It runs the build
+with ``PYTHONHASHSEED=0`` because a pickled set follows the hash seed. Do not stamp a
+build with a time or a path.
+
 Why ``--check`` exists (tunatale-ip8q): the NST lexicon was built by nothing
 that ships, and its absence made ``lexicon_has_secondary_stress`` answer "no
 signal" for every word, which silently re-enabled compound over-splitting on
