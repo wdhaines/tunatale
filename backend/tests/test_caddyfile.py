@@ -58,14 +58,16 @@ def _csp_directives(text) -> dict[str, list[str]]:
 def test_the_csp_admits_only_this_origin(text):
     """`connect-src 'self'` is what stops a successful injection from shipping
     data anywhere, and `frame-ancestors 'none'` stops the app being framed for
-    clickjacking. The one cross-origin load is below."""
+    clickjacking. The two cross-origin loads, both pictures, are below."""
     directives = _csp_directives(text)
     assert directives["default-src"] == ["'self'"]
     assert directives["connect-src"] == ["'self'"]
     assert directives["frame-ancestors"] == ["'none'"]
     assert directives["object-src"] == ["'none'"]
     hosts = {name: [v for v in values if "http" in v] for name, values in directives.items()}
-    assert {name: v for name, v in hosts.items() if v} == {"img-src": ["https://cdn.pixabay.com"]}
+    assert {name: v for name, v in hosts.items() if v} == {
+        "img-src": ["https://cdn.pixabay.com", "https://cdn.langeek.co"]
+    }
 
 
 def test_the_image_picker_can_show_pixabay_thumbnails(text):
@@ -75,6 +77,15 @@ def test_the_image_picker_can_show_pixabay_thumbnails(text):
     shipped broken on prod the day the CSP went on, because the comment above
     the policy claimed the frontend loads nothing cross-origin."""
     assert "https://cdn.pixabay.com" in _csp_directives(text)["img-src"]
+
+
+def test_the_image_picker_can_show_langeek_illustrations(text):
+    """The picker's LanGeek row renders each sense's picture from the host the
+    save route knows. It came after the policy and only the box has the policy,
+    so every illustration was a broken image there (owner's phone, 2026-12-19)."""
+    from app.api.srs_images import _LANGEEK_IMAGE_HOST
+
+    assert f"https://{_LANGEEK_IMAGE_HOST}" in _csp_directives(text)["img-src"]
 
 
 def test_request_bodies_are_capped_above_the_upload_limit(text):
