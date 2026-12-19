@@ -618,11 +618,22 @@ export TT_DEPLOY_USER=<os-login name>   # § Connecting
 ./switch.sh to-laptop --apply           # prod -> laptop; prints the phone URL
 ./switch.sh to-prod --apply             # laptop -> prod
 ./switch.sh start | stop                # the laptop instance alone (after a reboot)
-./switch.sh update                      # after a deploy, while on the laptop; moves no data
+./switch.sh update [<commit>]           # put main on the laptop instance; seconds, moves no data
 ./switch.sh prepare                     # pre-build prod's commit; moves no data
 ```
 
-⚠️ **After a deploy while learning is on the laptop, run `update`, never
+**The laptop is the primary instance** (owner, 2026-12-19). `update` takes `main` as
+pushed (or any commit on it) straight to the laptop: the app is down for the build,
+about 10 seconds when no dependency changed. It does not wait for prod, whose images
+take 5-15 minutes to build and pull; a commit that fails to build puts the laptop
+back on the one it had. Deploy prod afterwards, in the background: the old containers
+serve until the new images are pulled, then are replaced. `to-prod` refuses while
+prod lacks the laptop's commit, because the laptop's code may already have migrated
+the data, so keeping prod caught up is what keeps that switch quick. `deploy.sh`'s
+freshness checks of the Wolff lexicon and the Cebuano lemma table run there, not in
+`update`.
+
+⚠️ **To move the laptop to new code, run `update`, never
 `to-laptop`.** Prod then holds the OLDER copy, and `to-laptop` copies it DOWN
 over everything studied since the switch. `switch.sh` refuses `to-laptop` while
 the laptop holds the AnkiWeb sync, for exactly this reason.
@@ -630,8 +641,8 @@ the laptop holds the AnkiWeb sync, for exactly this reason.
 Quit desktop Anki before `--apply` (the transfer refuses otherwise). The dev
 server can stay running: the laptop instance never touches it.
 
-**The laptop instance is not the dev server.** It is a git worktree at the
-commit prod runs (`~/TunaTaleLive/app`), built with prod's dependency set plus the
+**The laptop instance is not the dev server.** It is a git worktree at a
+merged commit (`~/TunaTaleLive/app`; prod's or newer), built with prod's dependency set plus the
 `alignment` group (its model checks each Gemini take for a t said as p and draws
 again, `app/audio/take_check.py`; the prod image logs `TAKE_CHECK_UNAVAILABLE`), on
 its own data (`~/TunaTaleLive/data`, laid out exactly like prod's volume) and
