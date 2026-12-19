@@ -5112,14 +5112,18 @@ Three compose services, all from one `docker-compose.yml`:
 All mutable state lives on one named volume mounted at `/data`: the per-language SQLite databases, `auth.db`, `users/`, `media/`, `output/audio/`, and everything that defaults to `tt_home()` (§2.1), because the container sets `HOME=/data`. A second pair of volumes (`caddy_data`, `caddy_config`) holds issued certificates, so a redeploy does not re-request one (Let's Encrypt allows five duplicates a week).
 
 ```bash
-grep "^FROM\|^CMD\|^RUN /app\|^RUN uv sync\|^USER" Dockerfile
+grep "^FROM\|^CMD\|^RUN .*build_data\|^COPY --link\|^RUN uv sync\|^USER" Dockerfile
 ```
 
 ```output
 FROM oven/bun:1-alpine AS frontend-build
-FROM ghcr.io/astral-sh/uv:python3.14-bookworm AS api
+FROM ghcr.io/astral-sh/uv:python3.14-bookworm AS api-base
 RUN uv sync --frozen --no-dev --no-group slovene --no-group norwegian --no-group alignment
-RUN /app/.venv/bin/python -m app.build_data \
+FROM api-base AS api-data
+RUN PYTHONHASHSEED=0 /app/.venv/bin/python -m app.build_data \
+FROM api-base AS api
+COPY --link --from=api-data /built/ /app/
+RUN /app/.venv/bin/python -m app.build_data --check
 USER appuser
 CMD ["/app/.venv/bin/python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 FROM caddy:2-alpine AS web
@@ -5128,7 +5132,7 @@ FROM caddy:2-alpine AS web
 Three design decisions in these files are worth knowing:
 
 - **One compose file for dev and the box.** A prod-only copy would drift from the dev copy silently, and the drift would surface as a production-only bug. `image:` is what the box pulls; `build:` is what a laptop uses. `TT_TAG` has no default (`${TT_TAG:?...}`, not `:-latest`), so a mistyped deploy fails closed instead of shipping whatever "latest" happens to be.
-- **The API image is lean.** `uv sync --no-dev --no-group slovene --no-group norwegian --no-group alignment` leaves out PyTorch, Stanza and Classla. Prod serves lemmas from a shipped table (`LEMMATIZER_TYPE=table`, §8), and `python -m app.build_data` runs at image build time so the lemma tables' SQLite indexes, the Norwegian NST lexicon and the compact Wolff lexicon exist before the container starts; `--check` then runs in a second process, so a build the app would not accept fails the image. That step exists because the lexicon was once missing from every image, and its absence silently re-enabled compound over-splitting (§3); `app.build_data --check` is the "a missing artifact must stop a start" form that `switch.sh` runs before the laptop instance listens.
+- **The API image is lean.** `uv sync --no-dev --no-group slovene --no-group norwegian --no-group alignment` leaves out PyTorch, Stanza and Classla. Prod serves lemmas from a shipped table (`LEMMATIZER_TYPE=table`, §8), and `python -m app.build_data` runs at image build time, in its own stage whose files are copied in as one layer, so a deploy pulls them again only when they change, so the lemma tables' SQLite indexes, the Norwegian NST lexicon and the compact Wolff lexicon exist before the container starts; `--check` then runs in a second process, so a build the app would not accept fails the image. That step exists because the lexicon was once missing from every image, and its absence silently re-enabled compound over-splitting (§3); `app.build_data --check` is the "a missing artifact must stop a start" form that `switch.sh` runs before the laptop instance listens.
 - **The healthcheck has a 90 s `start_period`**, measured, not guessed. On the e2-micro the app binds in about 18 s from a warm deploy but took about 70 s after a full VM reboot, when everything starts at once. A shorter window made a working box report `unhealthy`, which is the signal a deploy script or monitor acts on. The check itself is `curl -sf /api/health` (§12.8).
 
 `web` is intentionally *not* pinned to `linux/amd64` in compose: Caddy segfaults under the Mac's QEMU amd64 emulation. The amd64 guarantee for shipped artifacts belongs to the build workflow (§15.3), not the compose file.

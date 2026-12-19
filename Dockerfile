@@ -6,8 +6,8 @@ RUN bun install --frozen-lockfile
 COPY frontend/ ./
 RUN bun run build
 
-# ── Stage 2: production Python API ───────────────────────────────────────────
-FROM ghcr.io/astral-sh/uv:python3.14-bookworm AS api
+# ── Stage 2: what the API image and its built data share ─────────────────────
+FROM ghcr.io/astral-sh/uv:python3.14-bookworm AS api-base
 
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg curl \
     && rm -rf /var/lib/apt/lists/*
@@ -17,16 +17,33 @@ WORKDIR /app
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-group slovene --no-group norwegian --no-group alignment
 
+# ── Stage 3: the built data, as a layer that changes only when the data does ─
+# Every built-not-committed data file (the lemma tables' SQLite indexes, the NST
+# lexicon and the compact Wolff lexicon): ~125 MB that the box used to pull again
+# on every deploy. A layer is named by its bytes, so the same data must give the
+# same bytes: the fixed hash seed makes the Wolff pickle identical from build to
+# build (set order), and the fixed times do the same for the layer.
+FROM api-base AS api-data
+
+COPY backend/app ./app
+RUN PYTHONHASHSEED=0 /app/.venv/bin/python -m app.build_data \
+    && mkdir /built \
+    && find app -path '*/data/*' \( -name '*.sqlite3' -o -name '*.pickle' \) -exec cp --parents {} /built/ \; \
+    && find /built -exec touch -d @0 {} +
+
+# ── Stage 4: production Python API ───────────────────────────────────────────
+FROM api-base AS api
+
+COPY --link --from=api-data /built/ /app/
 COPY backend/app ./app
 
-# Build every built-not-committed data file now (the lemma tables' SQLite
-# indexes, the NST lexicon and the compact Wolff lexicon), so the running container never writes into /app
-# (appuser does not own it) and the first request is not slow. The lexicon was
+# The data is built above, so the running container never writes into /app
+# (appuser does not own it) and the first request is not slow. The NST lexicon was
 # missing from every image before app.build_data existed (tunatale-ip8q). The
-# check is a second process: a build the running app would not accept as current
-# fails here, not as a four-minute restart on the box (tunatale-ote1).
-RUN /app/.venv/bin/python -m app.build_data \
-    && /app/.venv/bin/python -m app.build_data --check
+# check runs in the final image: a build the running app would not accept as
+# current, or a file the copy above missed, fails here, not as a four-minute
+# restart on the box (tunatale-ote1).
+RUN /app/.venv/bin/python -m app.build_data --check
 
 RUN useradd --home-dir /data --no-create-home appuser \
     && chown appuser:appuser /app
@@ -37,7 +54,7 @@ EXPOSE 8000
 
 CMD ["/app/.venv/bin/python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
-# ── Stage 3: Caddy reverse-proxy + static SPA ───────────────────────────────
+# ── Stage 5: Caddy reverse-proxy + static SPA ───────────────────────────────
 FROM caddy:2-alpine AS web
 
 COPY Caddyfile /etc/caddy/Caddyfile
