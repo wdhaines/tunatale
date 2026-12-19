@@ -2,6 +2,9 @@
 
 import asyncio
 import logging
+import threading
+import time
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -22,7 +25,7 @@ from app.config import clock_runtime_problems, prod_profile_problems, settings
 from app.generation.pipeline import LessonPipeline
 from app.generation.planner import CurriculumPlanner
 from app.generation.story import NoReviewVocabularyError, StoryGenerator
-from app.languages import get_language
+from app.languages import get_language, get_preload
 from app.llm.activity import ActivityLog
 from app.llm.cassette import CassetteLLMClient
 from app.llm.client import LLMClient, LLMError, LLMQuotaExceededError, reasoning_params_for_model
@@ -31,6 +34,7 @@ from app.logging_sink import install_warning_file_handler, llm_failure_mirror
 from app.models.lesson import SectionType
 from app.srs.database import SRSDatabase
 from app.srs.lemmatizer import analyze_sentence_cached, get_lemmatizer, model_version_for
+from app.srs.transcript import extract_transcript
 from app.storage.db_backup import rotate_db_backups
 from app.storage.store import ContentStore
 from app.storage.user_dbs import UserDatabases, owner_user_id, user_data_root
@@ -89,6 +93,54 @@ def _warm_from_lessons(
             if phrase.language_code != lesson.language_code:
                 continue
             analyze_sentence_cached(srs_db, lemmatizer, phrase.text, lesson.language_code, model_version)
+
+
+async def _warm_reader(
+    srs_dbs: dict[str, SRSDatabase], content_stores: dict[str, ContentStore], stop: threading.Event
+) -> None:
+    """Load each language's dictionary and read its stored lessons, so no lesson open pays for either.
+
+    Runs in the background after the lemmatizer warm-up, for languages with a ``preload_fn``
+    (tunatale-ote1). A failure is logged as an error and the app goes on: the next real lookup
+    raises for itself.
+    """
+    for code, srs_db in srs_dbs.items():
+        preload = get_preload(code)
+        if preload is None:
+            continue
+        try:
+            await anyio.to_thread.run_sync(_read_every_lesson, code, preload, srs_db, content_stores[code], stop)
+        except Exception:
+            logger.exception("Reader warm-up failed for %s", code)
+
+
+def _read_every_lesson(
+    code: str, preload: Callable[[], None], srs_db: SRSDatabase, store: ContentStore, stop: threading.Event
+) -> None:
+    """Build each stored lesson's transcript once, newest first, and throw it away.
+
+    The transcript's own function, called as a request calls it, so the word caches it fills are
+    the ones a request reads. Newest first: those are the lessons opened next. *stop* ends it
+    between lessons, so a shutdown does not wait for the rest.
+    """
+    started = time.perf_counter()
+    preload()
+    loaded = time.perf_counter()
+    read = 0
+    for lesson_id in store.lesson_ids_newest_first():
+        if stop.is_set():
+            break
+        lesson = store.get_lesson(lesson_id)
+        with srs_db.held_connection():
+            extract_transcript(lesson, srs_db, get_lemmatizer(lesson.language_code))
+        read += 1
+    logger.info(
+        "Reader warm-up for %s: dictionary %.1f s, %d lessons %.1f s",
+        code,
+        loaded - started,
+        read,
+        time.perf_counter() - loaded,
+    )
 
 
 def _language_db_map() -> dict[str, str]:
@@ -264,13 +316,20 @@ async def lifespan(app: FastAPI):
     # event, so the port never binds and every frontend /api/* request is refused until
     # "Done loading processors!". As a background task, the port binds immediately and
     # classla still warms eagerly. A no-op for the default lowercase lemmatizer.
-    warmup_task = asyncio.create_task(_warm_lemmatizer(srs_dbs, content_stores))
+    stop_warming = threading.Event()
+
+    async def warm() -> None:
+        await _warm_lemmatizer(srs_dbs, content_stores)
+        await _warm_reader(srs_dbs, content_stores, stop_warming)
+
+    warmup_task = asyncio.create_task(warm())
 
     logger.info("TunaTale backend starting up")
     yield
 
-    # Let the warm-up settle on shutdown. _warm_lemmatizer swallows its own exceptions,
-    # so this never raises; by normal shutdown the pipeline is long since loaded.
+    # Let the warm-up settle on shutdown. Both halves swallow their own exceptions, so
+    # this never raises; the lesson reading stops at the next lesson.
+    stop_warming.set()
     await warmup_task
     await pipeline.shutdown()
     for db in srs_dbs.values():

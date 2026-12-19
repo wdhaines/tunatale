@@ -414,6 +414,10 @@ class LanguageConfig:
     # built root first (``app.generation.buildup_rules``). ``None`` for a
     # language with no affix decoder: its long words are built in pairs.
     prefix_fn: Callable[[str], str | None] | None = None
+    # Loads what this language's lookups need before anyone asks (Cebuano's Wolff
+    # dictionary: seconds on the box). Startup calls it in a worker thread, then reads
+    # every stored lesson once. ``None``: nothing worth loading ahead.
+    preload_fn: Callable[[], None] | None = None
     # Infinitive-marker word prepended to a VERB headword when minting a TT vocab
     # card ("å" + lemma → "å lyve", matching the convention already used across
     # the user's Anki collection). None (the default) means the language has no
@@ -1066,6 +1070,11 @@ def get_l2_scorer(code: str) -> Callable[[str], float] | None:
 def get_prefix_fn(code: str) -> Callable[[str], str | None] | None:
     """Return *code*'s clean-prefix function, or ``None`` (see ``LanguageConfig.prefix_fn``)."""
     return _facet(code, "prefix_fn", None)
+
+
+def get_preload(code: str) -> Callable[[], None] | None:
+    """Return *code*'s startup preload, or ``None`` (see ``LanguageConfig.preload_fn``)."""
+    return _facet(code, "preload_fn", None)
 
 
 def get_breakdown_spans(code: str) -> Callable[[str], list[BreakdownChunk]] | None:
