@@ -39,6 +39,7 @@ import difflib
 import gzip
 import html
 import json
+import logging
 import pickle
 import re
 import sys
@@ -54,7 +55,15 @@ from typing import Any, NamedTuple
 from app.cards.vocab_notetype import DICTIONARY_FIELDS
 from app.plugins.languages.ceb import affixes
 from app.plugins.languages.ceb.handbook_spelling import SpellingLexicon, convert_text, handbook_spelling
-from app.plugins.languages.ceb.lexicon_compact import LazyEntries, shared, unpickled_from_child
+from app.plugins.languages.ceb.lexicon_compact import (
+    LazyEntries,
+    folder_key,
+    payload_has_key,
+    read_payload,
+    shared,
+    unpickled_from_child,
+    write_payload,
+)
 from app.plugins.languages.ceb.wolff_dictionary import (
     CAUSE,
     DIRECT,
@@ -70,7 +79,11 @@ from app.plugins.languages.ceb.wolff_dictionary import (
     strip_marks,
 )
 
+logger = logging.getLogger(__name__)
+
 LEXICON_PATH = Path(__file__).parent / "data" / "wolff_lexicon.json.gz"
+#: The compact lexicon, built by ``python -m app.build_data`` (gitignored).
+PAYLOAD_PATH = Path(__file__).parent / "data" / "wolff_lexicon.pickle"
 RELATIONS_PATH = Path(__file__).parent / "data" / "english_relations.json.gz"
 #: WordNet tagged-use counts per English word (scripts/build_english_pos.py), kept apart from the
 #: relations so a rebuild of either never moves the other (tunatale-iiwm.17).
@@ -2004,7 +2017,39 @@ def lexicon_from_child(path: Path = LEXICON_PATH) -> WolffLexicon:
     return WolffLexicon.from_compact(unpickled_from_child(code, str(path)))
 
 
-_committed = cache(lexicon_from_child)
+def _build_key() -> str:
+    """What the compact lexicon depends on: its build runs no code and reads no data outside this
+    folder (pinned by ``test_ceb_lexicon_payload.py``)."""
+    return folder_key(Path(__file__).parent)
+
+
+def build_payload(path: Path) -> None:
+    """Write the compact lexicon to *path*, so that a server need not build it at startup."""
+    write_payload(path, _build_key(), build_lexicon().to_compact())
+
+
+def payload_is_current(path: Path) -> bool:
+    """Whether *path* holds the compact lexicon that this code and data build."""
+    return payload_has_key(path, _build_key())
+
+
+def committed_lexicon(payload: Path = PAYLOAD_PATH) -> WolffLexicon:
+    """The committed lexicon, from *payload* when it is current and from a child otherwise.
+
+    The child is right on a laptop and takes minutes on the server, hence the warning.
+    """
+    state = read_payload(payload, _build_key())
+    if state is not None:
+        return WolffLexicon.from_compact(state)
+    logger.warning(
+        "No current Wolff lexicon at %s: building it in a child process, which takes ~400 MiB "
+        "and minutes on a small server. `python -m app.build_data` builds the file.",
+        payload,
+    )
+    return lexicon_from_child()
+
+
+_committed = cache(committed_lexicon)
 _loading = threading.Lock()
 
 

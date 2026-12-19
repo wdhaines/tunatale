@@ -20,10 +20,13 @@ RUN uv sync --frozen --no-dev --no-group slovene --no-group norwegian --no-group
 COPY backend/app ./app
 
 # Build every built-not-committed data file now (the lemma tables' SQLite
-# indexes AND the NST lexicon), so the running container never writes into /app
+# indexes, the NST lexicon and the compact Wolff lexicon), so the running container never writes into /app
 # (appuser does not own it) and the first request is not slow. The lexicon was
-# missing from every image before app.build_data existed (tunatale-ip8q).
-RUN /app/.venv/bin/python -m app.build_data
+# missing from every image before app.build_data existed (tunatale-ip8q). The
+# check is a second process: a build the running app would not accept as current
+# fails here, not as a four-minute restart on the box (tunatale-ote1).
+RUN /app/.venv/bin/python -m app.build_data \
+    && /app/.venv/bin/python -m app.build_data --check
 
 RUN useradd --home-dir /data --no-create-home appuser \
     && chown appuser:appuser /app

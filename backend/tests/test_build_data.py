@@ -151,5 +151,7 @@ class TestRegistry:
     def test_every_registered_artifact_ships_its_extract(self):
         """The extract is the committed half; a registration naming a missing one
         would make every build fail, so pin it here rather than at deploy."""
-        for art in all_built_data():
-            assert art.extract.exists(), art.extract
+        extracts = [art.extract for art in all_built_data() if isinstance(art, BuiltData)]
+        assert extracts
+        for extract in extracts:
+            assert extract.exists(), extract
