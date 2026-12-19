@@ -160,4 +160,6 @@ def test_public_method_count_pinned() -> None:
     # +clear_production_request, decline_production_request (its served and declined ends — PR #582 review)
     # +record_same_meaning (the picture editor's same-meaning answer — fau0.5)
     # +held_connection (one connection for a whole due-counts request — 38ke)
-    assert count == 183
+    # +list_new_card_keys, +get_items_by_ids (the queue orders the new pool from its sort
+    #  keys and builds only the cards it serves — xnv9.6)
+    assert count == 185

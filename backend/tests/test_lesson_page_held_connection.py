@@ -77,3 +77,18 @@ async def test_control_the_counter_sees_per_call_connections(opened):
     for w in ("bil", "hus", "katt", "hund"):
         db.get_collocation(w)
     assert len(seen) - before >= 4
+
+
+@pytest.mark.parametrize("path_", ["review-queue", "review-queue?session_start=1", "queue-stats"])
+async def test_the_requests_after_a_grade_open_the_deck_file_at_most_a_few_times(opened, path_):
+    """Both run after every grade (tunatale-xnv9.6): a live Cebuano review-queue opened 74."""
+    path, seen = opened
+    db = _install(SRSDatabase(f"sqlite:///{path}"), _lesson(_WORDS))
+    for w in ("bil", "hus", "katt", "hund"):
+        _card(db, w)
+    before = len(seen)
+
+    resp = await _get(f"/api/srs/{path_}")
+
+    assert resp.status_code == 200, resp.text
+    assert len(seen) - before <= 3, f"{len(seen) - before} connections for one {path_}"

@@ -38,20 +38,26 @@ class DbUiLatchMixin:
         Norwegian deck's ``nå|adverb``), a gate with no sense also takes a card whose
         key is a part-of-speech label; a sense gate stays exact (tunatale-xqqz.9).
         Clozes are not word cards: they have no Understand side.
+
+        One read of the cards for all the keys: this runs after every grade, and a scan
+        per key cost 0.5 s on the live Norwegian deck (tunatale-xnv9.6).
         """
-        found: dict[tuple[str, str], list[int]] = {}
+        found: dict[tuple[str, str], list[int]] = {(lemma, disambig): [] for lemma, disambig in keys}
+        wanted = {lemma for lemma, _ in found}
+        by_name: dict[str, list[tuple[int, str]]] = {}
         with self._get_conn() as conn:
-            for lemma, disambig in keys:
-                rows = conn.execute(
-                    "SELECT id, COALESCE(disambig_key, '') AS d FROM collocations WHERE card_type = 'vocab' "
-                    "AND (lower(lemma) = ? OR ((lemma IS NULL OR lemma = '') AND lower(text) = ?)) ORDER BY id",
-                    (lemma, lemma),
-                ).fetchall()
-                found[(lemma, disambig)] = [
-                    int(r["id"])
-                    for r in rows
-                    if r["d"] == disambig or (pos_keyed and not disambig and upos_for_disambig(r["d"]) is not None)
-                ]
+            for card_id, name, disambig in conn.execute(
+                "SELECT id, lower(COALESCE(NULLIF(lemma, ''), text)), COALESCE(disambig_key, '') "
+                "FROM collocations WHERE card_type = 'vocab' ORDER BY id"
+            ):
+                if name in wanted:
+                    by_name.setdefault(name, []).append((int(card_id), disambig))
+        for (lemma, disambig), ids in found.items():
+            ids.extend(
+                card_id
+                for card_id, d in by_name.get(lemma, [])
+                if d == disambig or (pos_keyed and not disambig and upos_for_disambig(d) is not None)
+            )
         return found
 
     def ui_counted_cards(self, card_ids: Iterable[int]) -> set[int]:

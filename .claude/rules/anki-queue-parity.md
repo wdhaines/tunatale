@@ -527,7 +527,7 @@ it; verify it is still firing, then look for new edge cases.
 **Queue head wrong (new-card placement):**
 - **Check first: the production introduction gate (Layer 65).** A **production**
   NEW card is withheld from the new pool until its recognition sibling graduates
-  past the learning arc (`get_new_items` `NOT EXISTS` clause, production direction
+  past the learning arc (`db_queue.py::_introduction_gate`, production direction
   only; recognition is never gated; cloze is always introducible). So for a paired
   both-NEW note, **recognition is introduced first and production is held**. This
   matches the user's Anki, which orders by deck position with recognition at the
@@ -540,10 +540,13 @@ it; verify it is still firing, then look for new edge cases.
   = 1". Don't put a direction-derived ord back into `queue_engine._template_ord`.
 - Verify the intersperser ratio `(R_remaining + 1) / (N_quota + 1)`, with no
   session-start override (Layer 14).
-- Sibling-bury: `_compute_live_main` gathers
-  `_NEW_OVERFETCH = max(count_new_available(), new_quota + 50)` new cards, buries
-  siblings, then caps at `new_quota`.
-- **Sort key (Layers 25, 83):** `get_new_items` orders by `d.anki_due` in the
+- Sibling-bury: `_compute_live_main` reads the whole new pool of both directions
+  (never a quota-sized slice, Layer 32), buries siblings, then caps at `new_quota`.
+  The pool is sort keys only (`list_new_card_keys`); the cards that survive the cap
+  are built last (`get_items_by_ids`, tunatale-xnv9.6), because this runs after every
+  grade. A new sort key goes into `NewCardKey` too.
+- **Sort key (Layers 25, 83):** `get_new_items`, and `_merge_directions` for the
+  queue, order by `d.anki_due` in the
   deck's mirrored gather direction (ASC under DECK, DESC under HighestPosition),
   `NULLS FIRST` either way, then `c.created_at DESC, d.anki_card_id ASC, c.id ASC`.
   The direction is read from the deck's preset at sync (tunatale-qf6.13), so it

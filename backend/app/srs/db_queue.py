@@ -7,14 +7,58 @@ the Layer 25/65 ORDER BY + Phase-3 introduction gate; see
 .claude/rules/anki-queue-parity.md before changing anything here.
 """
 
+from collections.abc import Iterable
 from datetime import date, datetime, time
+from typing import NamedTuple
 
 from app.models.srs_item import Direction, SRSItem
 from app.srs.db_base import (
+    _IN_CHUNK,
     _LEARNING_STATES,
     _NON_REVIEWABLE_STATES,
     _anki_day_bounds_utc,
 )
+
+
+class NewCardPosition(NamedTuple):
+    """What the gather order reads from a NEW direction (a slice of ``DirectionState``)."""
+
+    anki_due: int | None
+    anki_card_id: int | None
+    anki_ord: int | None
+
+
+class NewCardKey(NamedTuple):
+    """A NEW card's sort keys, shaped like the ``SRSItem`` the queue sorts (tunatale-xnv9.6)."""
+
+    anki_note_id: int | None
+    directions: dict[Direction, NewCardPosition]
+
+
+def _introduction_gate(direction: Direction) -> str:
+    """The SQL clause that withholds a NEW card from the pool; shared by every read of it."""
+    # Phase 3 introduction gate (TT-only): a PRODUCTION new card is not
+    # introducible until its recognition sibling has graduated past the
+    # learning arc (recognition state not in new/learning/relearning). This
+    # makes TT introduce recognition before production — which is what Anki
+    # does too: Anki is direction-agnostic and orders new cards by deck
+    # position, and `create_note` places the recognition card (ord 0) at a
+    # lower position than production (ord 1), so recognition surfaces first
+    # (empirically 604/36 across the user's paired notes — the prior
+    # "production-first" parity assumption was wrong). A cloze note has no
+    # recognition direction, so NOT EXISTS is true and it stays introducible.
+    # The recognition direction is never gated. See
+    # ~/.claude/plans/word-learning-state-machine.md Phase 3 and
+    # docs/anki-parity-layers.md.
+    if direction != Direction.PRODUCTION:
+        return ""
+    return """
+                  AND NOT EXISTS (
+                    SELECT 1 FROM collocation_directions r
+                    WHERE r.collocation_id = c.id
+                      AND r.direction = 'recognition'
+                      AND r.state IN ('new', 'learning', 'relearning')
+                  )"""
 
 
 class DbQueueMixin:
@@ -103,30 +147,7 @@ class DbQueueMixin:
         ``gather_descending`` overrides the mirrored setting; tests use it to pin
         both directions against one fixture.
         """
-        # Phase 3 introduction gate (TT-only): a PRODUCTION new card is not
-        # introducible until its recognition sibling has graduated past the
-        # learning arc (recognition state not in new/learning/relearning). This
-        # makes TT introduce recognition before production — which is what Anki
-        # does too: Anki is direction-agnostic and orders new cards by deck
-        # position, and `create_note` places the recognition card (ord 0) at a
-        # lower position than production (ord 1), so recognition surfaces first
-        # (empirically 604/36 across the user's paired notes — the prior
-        # "production-first" parity assumption was wrong). A cloze note has no
-        # recognition direction, so NOT EXISTS is true and it stays introducible.
-        # The recognition direction is never gated. See
-        # ~/.claude/plans/word-learning-state-machine.md Phase 3 and
-        # docs/anki-parity-layers.md.
-        gate = (
-            """
-                  AND NOT EXISTS (
-                    SELECT 1 FROM collocation_directions r
-                    WHERE r.collocation_id = c.id
-                      AND r.direction = 'recognition'
-                      AND r.state IN ('new', 'learning', 'relearning')
-                  )"""
-            if direction == Direction.PRODUCTION
-            else ""
-        )
+        gate = _introduction_gate(direction)
         if gather_descending is None:
             # Lazy import: anki_mirror.queue_stats imports the database package, so a
             # module-level import here would close the cycle.
@@ -151,6 +172,44 @@ class DbQueueMixin:
             ).fetchall()
             items = self._rows_to_items(conn, rows)
             return [(r["id"], item, r["language_code"]) for r, item in zip(rows, items, strict=True)]
+
+    def list_new_card_keys(self, direction: Direction) -> list[tuple[int, NewCardKey, str]]:
+        """Every NEW card :meth:`get_new_items` could return for *direction*, as sort keys only.
+
+        The review queue orders and buries the whole pool to serve the day's few new
+        cards, after every grade. Building an ``SRSItem`` for each of them was most of
+        that request on the live Norwegian deck (2,600 cards, tunatale-xnv9.6); it builds
+        the survivors with :meth:`get_items_by_ids`. In id order: the caller sorts
+        (``queue_engine._merge_directions``, whose key ends in the id).
+        """
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT c.id, c.anki_note_id, c.language_code, d.anki_due, d.anki_card_id, d.anki_ord
+                FROM collocations c
+                JOIN collocation_directions d ON d.collocation_id = c.id
+                WHERE d.direction = ? AND d.state = 'new'{_introduction_gate(direction)}
+                ORDER BY c.id
+                """,
+                (direction.value,),
+            ).fetchall()
+        return [
+            (row_id, NewCardKey(note_id, {direction: NewCardPosition(due, card_id, ord_)}), lang)
+            for row_id, note_id, lang, due, card_id, ord_ in rows
+        ]
+
+    def get_items_by_ids(self, row_ids: Iterable[int]) -> dict[int, SRSItem]:
+        """The items of *row_ids*, by id; an id with no row is absent."""
+        ids = list(dict.fromkeys(row_ids))
+        out: dict[int, SRSItem] = {}
+        with self._get_conn() as conn:
+            for start in range(0, len(ids), _IN_CHUNK):
+                chunk = ids[start : start + _IN_CHUNK]
+                rows = conn.execute(
+                    f"SELECT * FROM collocations WHERE id IN ({','.join('?' * len(chunk))})", chunk
+                ).fetchall()
+                out.update(zip((r["id"] for r in rows), self._rows_to_items(conn, rows), strict=True))
+        return out
 
     def list_anki_cards_graded_today(self, today: date) -> list[tuple[int, str]]:
         """Return (anki_card_id, state) for every direction with last_review today.

@@ -57,9 +57,8 @@ class DbCountsMixin:
     def count_new_available(self) -> int:
         """Count all collocation_directions rows in the NEW state (both directions).
 
-        Raw, bury-unaware total. Used as the upper bound for the per-direction
-        new-pool overfetch in ``_compute_live_main``. The badge uses the
-        bury-aware ``count_new_available_collocations`` instead.
+        Raw, bury-unaware total: the badge's count when ``bury_new`` is off. With
+        it on, the badge uses ``count_new_available_collocations`` instead.
         """
         with self._get_conn() as conn:
             return conn.execute("SELECT COUNT(*) FROM collocation_directions WHERE state = 'new'").fetchone()[0]

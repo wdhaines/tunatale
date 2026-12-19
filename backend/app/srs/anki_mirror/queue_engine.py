@@ -31,6 +31,7 @@ from app.srs.anki_mirror.queue_stats import (
     set_session_main_queue,
 )
 from app.srs.anki_mirror.rollover import anki_today
+from app.srs.db_queue import NewCardKey, NewCardPosition
 from app.srs.fsrs import FSRSParams, compute_retrievability
 
 _FNV_OFFSET_BASIS_64 = 0xCBF29CE484222325
@@ -107,7 +108,7 @@ def _merge_by_retrievability_ascending(
     return combined
 
 
-def _template_ord(ds: DirectionState, direction: Direction) -> int:
+def _template_ord(ds: DirectionState | NewCardPosition, direction: Direction) -> int:
     """The Anki ``cards.ord`` of the card behind *ds*: what TEMPLATE sorts new cards by.
 
     The pull stores it (``anki_ord``). A direction only implies it: recognition is
@@ -121,12 +122,12 @@ def _template_ord(ds: DirectionState, direction: Direction) -> int:
     return 0 if direction == Direction.RECOGNITION else 1
 
 
-def _merge_directions(
-    rec: list[tuple[int, SRSItem, str]],
-    prod: list[tuple[int, SRSItem, str]],
+def _merge_directions[NewCard: (SRSItem, NewCardKey)](
+    rec: list[tuple[int, NewCard, str]],
+    prod: list[tuple[int, NewCard, str]],
     *,
     gather_descending: bool = False,
-) -> list[tuple[int, SRSItem, str, Direction]]:
+) -> list[tuple[int, NewCard, str, Direction]]:
     """Merge new-card directions in Anki's gather order.
 
     Mirrors Anki's `add_new_card` (rslib `queue/builder/gathering.rs:63-169`),
@@ -147,20 +148,20 @@ def _merge_directions(
     reproduces the gather → bury → Template-sort pipeline exactly.
 
     Phase 3 note (Layer 65): the production NEW pool is gated upstream in
-    `get_new_items` — a production card is withheld until its recognition
+    `list_new_card_keys` — a production card is withheld until its recognition
     sibling has graduated past the learning arc. So for a paired both-NEW note
     no production card reaches this merge; recognition wins. The "higher-anki_due
     sibling wins" behavior only applies once recognition is REVIEW (production
     introducible) or among recognition cards / cloze cards.
     """
-    combined: list[tuple[int, SRSItem, str, Direction]] = []
+    combined: list[tuple[int, NewCard, str, Direction]] = []
     for row_id, item, lang in rec:
         combined.append((row_id, item, lang, Direction.RECOGNITION))
     for row_id, item, lang in prod:
         combined.append((row_id, item, lang, Direction.PRODUCTION))
 
     def _gather_key(
-        t: tuple[int, SRSItem, str, Direction],
+        t: tuple[int, NewCard, str, Direction],
     ) -> tuple[int, int, int, int, int]:
         row_id, item, _lang, direction = t
         ds = item.directions[direction]
@@ -173,8 +174,10 @@ def _merge_directions(
         # populated — typically a cross-note homonym link that sync_pull can't
         # reach via the parent collocation. Sinking phantoms to the bottom keeps
         # them out of the queue head while preserving the listen-first benefit.
-        position = -ds.anki_due if gather_descending else ds.anki_due
-        primary = ((0, 0) if item.anki_note_id is None else (2, 0)) if ds.anki_due is None else (1, position)
+        if ds.anki_due is None:
+            primary = (0, 0) if item.anki_note_id is None else (2, 0)
+        else:
+            primary = (1, -ds.anki_due if gather_descending else ds.anki_due)
         return (*primary, ord_value, ds.anki_card_id or (1 << 62), row_id)
 
     combined.sort(key=_gather_key)
@@ -298,23 +301,18 @@ def _compute_live_main(db) -> list[tuple[int, SRSItem, str, Direction]]:
     # Anki counts and serves every due card, and so does TT, and each charges the
     # review budget below.
 
-    # Layer 32: fetch the FULL per-direction new pool, not a quota-based overfetch.
+    # Layer 32: read the FULL per-direction new pool, never a quota-sized slice of it.
     # The bug was that a small per-direction limit truncates one direction before
     # the other, breaking cross-direction sibling-bury. For a paired note whose
     # prod sits outside the limit but whose rec slips in (because new_rec has
     # fewer total cards), the merge sees rec without prod → no bury → rec
-    # survives → Template sort puts it ahead. Fetching unbounded per direction
-    # makes the bury step see both siblings whenever both are state=new.
-    # `count_new_available` is the total across both directions; using it as the
-    # per-direction cap is a strict upper bound.
-    _NEW_OVERFETCH = max(db.count_new_available(), new_quota + 50)
+    # survives → Template sort puts it ahead. Reading the whole pool makes the
+    # bury step see both siblings whenever both are state=new. Only the sort keys
+    # are read here; the cards that survive to the quota are built at the end
+    # (tunatale-xnv9.6).
     gather_descending = new_cards_gather_descending(db)
-    new_rec = db.get_new_items(
-        direction=Direction.RECOGNITION, limit=_NEW_OVERFETCH, gather_descending=gather_descending
-    )
-    new_prod = db.get_new_items(
-        direction=Direction.PRODUCTION, limit=_NEW_OVERFETCH, gather_descending=gather_descending
-    )
+    new_rec = db.list_new_card_keys(Direction.RECOGNITION)
+    new_prod = db.list_new_card_keys(Direction.PRODUCTION)
     new_combined = _merge_directions(new_rec, new_prod, gather_descending=gather_descending)
     if bury_new:
         new_combined = [t for t in new_combined if _sib(t[0]) not in buried]
@@ -371,6 +369,11 @@ def _compute_live_main(db) -> list[tuple[int, SRSItem, str, Direction]]:
     # sort is stable, so the gather order survives within a template rank.
     if new_cards_ranked_by_template(db):
         nonlearning_new.sort(key=lambda t: _template_ord(t[1].directions[t[3]], t[3]))
+
+    # The order is settled on keys; build the items it serves. A row deleted since the
+    # keys were read is not served.
+    new_items = db.get_items_by_ids(t[0] for t in nonlearning_new)
+    nonlearning_new = [(r, new_items[r], lang, d) for r, _key, lang, d in nonlearning_new if r in new_items]
 
     if spread == 1:
         return nonlearning_due + nonlearning_new
