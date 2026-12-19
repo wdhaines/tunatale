@@ -2482,70 +2482,72 @@ async def get_queue_stats(request: Request, response: Response):
     # served from heuristic disk cache and the badges go stale.
     response.headers["Cache-Control"] = "no-store"
     db = request.state.srs_db
-    today = anki_today()
-    db.unbury_if_needed(today)
-    new_cap, new_cap_source = resolve_daily_new_cap(db)
-    _, fsrs_source = resolve_fsrs_params(db)
-    # "Introduced today" is counted from TT state: the `introduced_at` column,
-    # stamped once on a direction's first NEW→non-NEW transition (Layer 26). It
-    # captures TT-side grades immediately and synced Anki grades after the next
-    # sync. No live `collection.anki2` read on the request path — sync is the
-    # cross-app alignment moment.
-    introduced_today = db.count_new_introduced_today(today)
-    remaining_quota = max(0, new_cap - introduced_today)
-    # Badge tracks TT's view directly so every TT grade visibly decrements
-    # the count (the graded card's due_date moves into the future and drops
-    # out of `count_review_due_collocations`). Cross-app catch-up happens at
-    # sync time: sync_pull updates TT's due_dates from Anki, so after sync
-    # the count reflects Anki's grades too. Tab-visibility refetch (added in
-    # the same layer) keeps the badge fresh between syncs as TT state mutates.
-    review_due_raw = db.count_review_due_collocations(today)
-    review_cap, review_cap_source = resolve_daily_review_cap(db)
-    reviews_today = db.count_reviews_completed_today(today)
-    # Anki's "New cards ignore review limit" deck option (default OFF, synced from
-    # `newCardsIgnoreReviewLimit` into the cache — brief #4a). When OFF, today's
-    # new-card intros ALSO charge the review-per-day limit AND the review budget
-    # caps the new count; when ON, both couplings are lifted.
-    ignore_review_limit = resolve_new_cards_ignore_review_limit(db)
-    # Anki charges today's new-card introductions against the review-per-day
-    # limit too (Layer 76 — rslib/decks/limits.rs:104-108), unless the flag is ON.
-    # Interday learning cards due today charge it as well (Layer 79 —
-    # gathering.rs gathers queue=3 under LimitKind::Review), flag or no flag.
-    review_budget = effective_review_budget(
-        review_cap,
-        reviews_today,
-        introduced_today,
-        interday_learning_due=db.count_interday_learning_due(today),
-        new_cards_ignore_review_limit=ignore_review_limit,
-    )
-    review_remaining = min(review_due_raw, review_budget)
-    # New-sibling bury (Anki's bury_new): a new card whose sibling is gathered
-    # into today's queue (review-due-today / learning / graded-today) is buried
-    # out of the new pool. `_compute_live_main` already applies this to the
-    # served queue; the bury-aware count keeps the badge consistent with it.
-    # Falls back to the raw count when bury_new is off (no regression).
-    bury_new, _ = resolve_bury_new(db)
-    new_available = db.count_new_available_collocations(today) if bury_new else db.count_new_available()
-    new_badge = min(remaining_quota, new_available)
-    # When "New cards ignore review limit" is OFF, the review limit also caps new
-    # cards: when the day's review budget is consumed by due reviews, Anki shows 0
-    # new even with new/day > 0 (e.g. review cap 50 + 194 due → 0 new). The served
-    # queue applies the same cap (`_compute_live_main`, Layer 77). `review_budget`
-    # already nets out reviews AND new intros done today (Layer 76), matching Anki's
-    # `new = min(new_limit, review_limit - review_count)` after both are charged.
-    # Brief #4a: skip this cap entirely when the flag is ON (new ignores the limit).
-    if not ignore_review_limit:
-        new_badge = min(new_badge, max(0, review_budget - review_remaining))
-    return {
-        "new": new_badge,
-        "learning": db.count_learning(today),
-        "review": review_remaining,
-        "daily_new_cap": new_cap,
-        "cap_source": new_cap_source,
-        "daily_review_cap": review_cap,
-        "review_cap_source": review_cap_source,
-        "fsrs_source": fsrs_source,
-    }
+    # One connection for the request: it runs after every grade (tunatale-xnv9.6).
+    with db.held_connection():
+        today = anki_today()
+        db.unbury_if_needed(today)
+        new_cap, new_cap_source = resolve_daily_new_cap(db)
+        _, fsrs_source = resolve_fsrs_params(db)
+        # "Introduced today" is counted from TT state: the `introduced_at` column,
+        # stamped once on a direction's first NEW→non-NEW transition (Layer 26). It
+        # captures TT-side grades immediately and synced Anki grades after the next
+        # sync. No live `collection.anki2` read on the request path — sync is the
+        # cross-app alignment moment.
+        introduced_today = db.count_new_introduced_today(today)
+        remaining_quota = max(0, new_cap - introduced_today)
+        # Badge tracks TT's view directly so every TT grade visibly decrements
+        # the count (the graded card's due_date moves into the future and drops
+        # out of `count_review_due_collocations`). Cross-app catch-up happens at
+        # sync time: sync_pull updates TT's due_dates from Anki, so after sync
+        # the count reflects Anki's grades too. Tab-visibility refetch (added in
+        # the same layer) keeps the badge fresh between syncs as TT state mutates.
+        review_due_raw = db.count_review_due_collocations(today)
+        review_cap, review_cap_source = resolve_daily_review_cap(db)
+        reviews_today = db.count_reviews_completed_today(today)
+        # Anki's "New cards ignore review limit" deck option (default OFF, synced from
+        # `newCardsIgnoreReviewLimit` into the cache — brief #4a). When OFF, today's
+        # new-card intros ALSO charge the review-per-day limit AND the review budget
+        # caps the new count; when ON, both couplings are lifted.
+        ignore_review_limit = resolve_new_cards_ignore_review_limit(db)
+        # Anki charges today's new-card introductions against the review-per-day
+        # limit too (Layer 76 — rslib/decks/limits.rs:104-108), unless the flag is ON.
+        # Interday learning cards due today charge it as well (Layer 79 —
+        # gathering.rs gathers queue=3 under LimitKind::Review), flag or no flag.
+        review_budget = effective_review_budget(
+            review_cap,
+            reviews_today,
+            introduced_today,
+            interday_learning_due=db.count_interday_learning_due(today),
+            new_cards_ignore_review_limit=ignore_review_limit,
+        )
+        review_remaining = min(review_due_raw, review_budget)
+        # New-sibling bury (Anki's bury_new): a new card whose sibling is gathered
+        # into today's queue (review-due-today / learning / graded-today) is buried
+        # out of the new pool. `_compute_live_main` already applies this to the
+        # served queue; the bury-aware count keeps the badge consistent with it.
+        # Falls back to the raw count when bury_new is off (no regression).
+        bury_new, _ = resolve_bury_new(db)
+        new_available = db.count_new_available_collocations(today) if bury_new else db.count_new_available()
+        new_badge = min(remaining_quota, new_available)
+        # When "New cards ignore review limit" is OFF, the review limit also caps new
+        # cards: when the day's review budget is consumed by due reviews, Anki shows 0
+        # new even with new/day > 0 (e.g. review cap 50 + 194 due → 0 new). The served
+        # queue applies the same cap (`_compute_live_main`, Layer 77). `review_budget`
+        # already nets out reviews AND new intros done today (Layer 76), matching Anki's
+        # `new = min(new_limit, review_limit - review_count)` after both are charged.
+        # Brief #4a: skip this cap entirely when the flag is ON (new ignores the limit).
+        if not ignore_review_limit:
+            new_badge = min(new_badge, max(0, review_budget - review_remaining))
+        return {
+            "new": new_badge,
+            "learning": db.count_learning(today),
+            "review": review_remaining,
+            "daily_new_cap": new_cap,
+            "cap_source": new_cap_source,
+            "daily_review_cap": review_cap,
+            "review_cap_source": review_cap_source,
+            "fsrs_source": fsrs_source,
+        }
 
 
 # ── Admin endpoints ────────────────────────────────────────────────────────────
@@ -3437,40 +3439,44 @@ async def get_review_queue(
     response.headers["Cache-Control"] = "no-store"
 
     db = request.state.srs_db
-    ordered = assemble_review_queue(db, session_start=session_start)
+    # One connection for the request, which runs after every grade: each call opening
+    # its own cost 74 of them on the live Cebuano deck (tunatale-xnv9.6). Nothing here
+    # awaits, so the thread's hold covers this request alone.
+    with db.held_connection():
+        ordered = assemble_review_queue(db, session_start=session_start)
 
-    # A deck open is the other moment to top up word audio (the first is the end
-    # of a sync): it is the only one a learner without Anki ever has, and it
-    # covers a card that came due between syncs. Not on the per-grade refetch —
-    # once per session is enough, and the pass does nothing when no card lacks
-    # audio. Never touches the Anki collection.
-    if session_start and settings.prestage_audio_limit > 0:
-        from app.cards.media.audio_prestage import prestage_card_audio
+        # A deck open is the other moment to top up word audio (the first is the end
+        # of a sync): it is the only one a learner without Anki ever has, and it
+        # covers a card that came due between syncs. Not on the per-grade refetch —
+        # once per session is enough, and the pass does nothing when no card lacks
+        # audio. Never touches the Anki collection.
+        if session_start and settings.prestage_audio_limit > 0:
+            from app.cards.media.audio_prestage import prestage_card_audio
 
-        background_tasks.add_task(
-            app_state.background_work(request.app).track("prestage_audio", prestage_card_audio),
-            db,
-            language_code=request.state.language_code,
-            limit=settings.prestage_audio_limit,
-            # A lesson card's TTS follows its lesson's model pin (tunatale-tegj.5).
-            store=getattr(request.state, "content_store", None),
-        )
-
-    # POS is a disambiguator: show it only where a surface spans >=2 word classes;
-    # the context sentence, where a spelling has >=2 cards of any key.
-    # Computed once per language present in the queue, then passed per item.
-    ambiguous_by_lang: dict[str, set[str]] = {}
-    homographs_by_lang: dict[str, set[str]] = {}
-    for _rid, _item, qlang, _dir in ordered:
-        if qlang not in ambiguous_by_lang:
-            ambiguous_by_lang[qlang] = db.get_ambiguous_surfaces(qlang)
-            homographs_by_lang[qlang] = db.get_homograph_surfaces(qlang)
-    prefetched = _QueuePrefetch(db, list({rid for rid, _it, _ql, _qd in ordered}))
-    return {
-        "queue": [
-            _queue_item_to_dict(
-                rid, it, qlang, qdir, db, ambiguous_by_lang[qlang], homographs_by_lang[qlang], prefetched=prefetched
+            background_tasks.add_task(
+                app_state.background_work(request.app).track("prestage_audio", prestage_card_audio),
+                db,
+                language_code=request.state.language_code,
+                limit=settings.prestage_audio_limit,
+                # A lesson card's TTS follows its lesson's model pin (tunatale-tegj.5).
+                store=getattr(request.state, "content_store", None),
             )
-            for rid, it, qlang, qdir in ordered
-        ]
-    }
+
+        # POS is a disambiguator: show it only where a surface spans >=2 word classes;
+        # the context sentence, where a spelling has >=2 cards of any key.
+        # Computed once per language present in the queue, then passed per item.
+        ambiguous_by_lang: dict[str, set[str]] = {}
+        homographs_by_lang: dict[str, set[str]] = {}
+        for _rid, _item, qlang, _dir in ordered:
+            if qlang not in ambiguous_by_lang:
+                ambiguous_by_lang[qlang] = db.get_ambiguous_surfaces(qlang)
+                homographs_by_lang[qlang] = db.get_homograph_surfaces(qlang)
+        prefetched = _QueuePrefetch(db, list({rid for rid, _it, _ql, _qd in ordered}))
+        return {
+            "queue": [
+                _queue_item_to_dict(
+                    rid, it, qlang, qdir, db, ambiguous_by_lang[qlang], homographs_by_lang[qlang], prefetched=prefetched
+                )
+                for rid, it, qlang, qdir in ordered
+            ]
+        }

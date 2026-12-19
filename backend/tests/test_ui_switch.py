@@ -542,3 +542,45 @@ class TestRoute:
         monkeypatch.setattr(_CONFIGS["tl"], "ui_catalog_path", None)
         resp = await _get_switched("tl")
         assert resp.json() == {"keys": []}
+
+
+class TestCost:
+    """The route runs after every grade, so its cost must not grow with the catalog (tunatale-xnv9.6).
+
+    Measured 2026-12-19 on a copy of the live Norwegian DB: 0.5 s per call, one scan of the
+    card table for each word the catalog gates on.
+    """
+
+    @staticmethod
+    def _statements(db, keys) -> tuple[int, dict]:
+        seen: list[str] = []
+        db._conn.set_trace_callback(seen.append)
+        try:
+            found = db.ui_word_cards(keys)
+        finally:
+            db._conn.set_trace_callback(None)
+        return len(seen), found
+
+    def test_thirty_words_read_the_cards_as_often_as_one(self, db):
+        ids = [_card(db, f"pulong{i}") for i in range(30)]
+        one, _ = self._statements(db, [CardKey("pulong0")])
+        thirty, found = self._statements(db, [CardKey(f"pulong{i}") for i in range(30)])
+        assert one == thirty > 0
+        assert found == {(f"pulong{i}", ""): [ids[i]] for i in range(30)}
+
+    def test_each_word_keeps_its_own_cards_in_id_order(self, db):
+        """Lemma before text, senses apart, text only for a card with no lemma, and [] for a word with no card."""
+        plain = _card(db, "Basa")
+        read = _card(db, "basa", disambig="read")
+        inflected = _card(db, "mobasa", lemma="BASA")
+        other = _card(db, "tubig", lemma="inom")
+        with db._get_conn() as conn:
+            conn.execute("UPDATE collocations SET lemma = NULL WHERE id = ?", (plain,))
+            conn.execute("UPDATE collocations SET lemma = '' WHERE id = ?", (read,))
+        found = db.ui_word_cards([CardKey("basa"), CardKey("basa", "read"), CardKey("tubig"), CardKey("inom")])
+        assert found == {
+            ("basa", ""): [plain, inflected],
+            ("basa", "read"): [read],
+            ("tubig", ""): [],
+            ("inom", ""): [other],
+        }

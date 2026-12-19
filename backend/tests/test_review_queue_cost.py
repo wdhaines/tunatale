@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.main import app
@@ -143,18 +144,19 @@ def test_a_deck_open_builds_the_main_queue_once(api_app_state, monkeypatch):
         SyntacticUnit(text="fresh", translation="x", word_count=1, difficulty=1, source="t"), language_code="no"
     )
     reads = [0]
-    real = db.get_new_items
+    real = db.list_new_card_keys
 
     def counting(*a, **k):
         reads[0] += 1
         return real(*a, **k)
 
-    monkeypatch.setattr(db, "get_new_items", counting)
+    monkeypatch.setattr(db, "list_new_card_keys", counting)
 
     plain = assemble_review_queue(db, session_start=False)
     plain_reads, reads[0] = reads[0], 0
     opened = assemble_review_queue(db, session_start=True)
 
+    assert plain_reads > 0  # else the counter watches a getter the build no longer calls
     assert reads[0] == plain_reads, f"deck open read the new-card pool {reads[0]}x, a refetch {plain_reads}x"
     assert [(r, d) for r, _i, _l, d in opened] == [(r, d) for r, _i, _l, d in plain]
 
@@ -250,3 +252,106 @@ def test_a_row_with_one_direction_gets_only_that_one(srs_db):
     by_text = {i.syntactic_unit.text: i for _, i, _ in items}
     assert set(by_text["w1"].directions) == {Direction.RECOGNITION}
     assert set(by_text["w0"].directions) == {Direction.RECOGNITION, Direction.PRODUCTION}
+
+
+# ── the new-card pool is ordered from its sort keys; only served cards are built (xnv9.6) ──
+#
+# Measured 2026-12-19 on a copy of the live Norwegian DB: one refetch built 2,686 full
+# SRSItems (105 of 187 profiled ms) to serve ~50 cards, after every grade.
+
+
+def _set_new_positions(db, rows: list[tuple[str, int | None, int | None, int | None]]) -> None:
+    """Give each card's two directions a position: ``(text, anki_note_id, rec_due, prod_due)``."""
+    with db._get_conn() as conn:
+        for i, (text, note_id, rec_due, prod_due) in enumerate(rows):
+            cid = conn.execute("SELECT id FROM collocations WHERE text = ?", (text,)).fetchone()["id"]
+            conn.execute("UPDATE collocations SET anki_note_id = ? WHERE id = ?", (note_id, cid))
+            for ord_, (direction, due) in enumerate((("recognition", rec_due), ("production", prod_due))):
+                conn.execute(
+                    "UPDATE collocation_directions SET anki_due = ?, anki_ord = ?, anki_card_id = ? "
+                    "WHERE collocation_id = ? AND direction = ?",
+                    (due, ord_, None if note_id is None else 10_000 - 2 * i + ord_, cid, direction),
+                )
+
+
+def test_only_the_new_cards_served_are_built(srs_db, monkeypatch):
+    from app.srs.anki_mirror.queue_engine import assemble_review_queue
+
+    _seed_new(srs_db, 60)
+    built = [0]
+    real = srs_db._row_to_item
+
+    def counting(*a, **k):
+        built[0] += 1
+        return real(*a, **k)
+
+    monkeypatch.setattr(srs_db, "_row_to_item", counting)
+
+    queue = assemble_review_queue(srs_db, session_start=False)
+
+    assert 0 < len(queue) < 60  # the daily new cap is what makes the rest of the pool unserved
+    assert built[0] == len(queue)
+
+
+@pytest.mark.parametrize("descending", [False, True])
+def test_the_new_card_keys_order_the_pool_as_the_full_items_do(srs_db, descending):
+    """The sort keys carry all the gather order reads: unsynced rows first, a linked row with no position last."""
+    from app.srs.anki_mirror.queue_engine import _merge_directions
+
+    _seed_new(srs_db, 6)
+    _set_new_positions(
+        srs_db,
+        [
+            ("w0", 900, 30, 31),
+            ("w1", None, None, None),  # never pushed: the head
+            ("w2", 901, 10, 50),
+            ("w3", 902, None, None),  # linked, its position never learned: the tail
+            ("w4", 903, 30, 30),  # ties w0 on position
+            ("w5", None, None, None),
+        ],
+    )
+    # w0 and w2 are past recognition, so their production cards are introducible.
+    for text in ("w0", "w2"):
+        with srs_db._get_conn() as conn:
+            conn.execute(
+                "UPDATE collocation_directions SET state = 'review' WHERE direction = 'recognition' "
+                "AND collocation_id = (SELECT id FROM collocations WHERE text = ?)",
+                (text,),
+            )
+
+    full = _merge_directions(
+        srs_db.get_new_items(50, Direction.RECOGNITION, gather_descending=descending),
+        srs_db.get_new_items(50, Direction.PRODUCTION, gather_descending=descending),
+        gather_descending=descending,
+    )
+    keys = _merge_directions(
+        srs_db.list_new_card_keys(Direction.RECOGNITION),
+        srs_db.list_new_card_keys(Direction.PRODUCTION),
+        gather_descending=descending,
+    )
+
+    assert len(full) == 6
+    assert [(r, lang, d) for r, _k, lang, d in keys] == [(r, lang, d) for r, _i, lang, d in full]
+
+
+def _fields(item) -> tuple:
+    return item.syntactic_unit, item.directions, item.guid, item.anki_note_id
+
+
+def test_items_by_id_are_the_getters_own_items(srs_db):
+    _seed_new(srs_db, 3)
+    expected = {row_id: _fields(item) for row_id, item, _ in srs_db.get_new_items(limit=50, gather_descending=False)}
+    wanted = list(expected)[:2]
+    got = {row_id: _fields(item) for row_id, item in srs_db.get_items_by_ids([*wanted, 999_999]).items()}
+    assert got == {i: expected[i] for i in wanted}
+    assert srs_db.get_items_by_ids([]) == {}
+
+
+def test_an_unsynced_new_card_is_served_under_highest_position(srs_db, monkeypatch):
+    """A card not in Anki yet has no position; negating it broke the whole queue (found building xnv9.6)."""
+    from app.srs.anki_mirror import queue_engine
+
+    _seed_new(srs_db, 1)
+    monkeypatch.setattr(queue_engine, "new_cards_gather_descending", lambda db: True)
+
+    assert len(queue_engine.assemble_review_queue(srs_db, session_start=False)) == 1
