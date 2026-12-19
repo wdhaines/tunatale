@@ -1,6 +1,7 @@
 """FastAPI application for TunaTale language learning."""
 
 import asyncio
+import gc
 import logging
 import threading
 import time
@@ -123,11 +124,17 @@ def _read_every_lesson(
     the ones a request reads. Newest first: those are the lessons opened next. *stop* ends it
     between lessons, so a shutdown does not wait for the rest. A lesson that cannot be read is
     logged by name and the others are still read.
+
+    What the dictionary and the lessons leave in memory stays until shutdown, so it is frozen:
+    garbage collections pass over it. A collection that walks it reads it back from swap on the
+    production box, with every request waiting (26 s during a review, tunatale-ote1). No
+    ``gc.collect()`` first, as is often advised: that is the same walk.
     """
     if stop.is_set():
         return
     started = time.perf_counter()
     preload()
+    gc.freeze()
     loaded = time.perf_counter()
     read = 0
     for lesson_id in store.lesson_ids_newest_first():
@@ -143,6 +150,7 @@ def _read_every_lesson(
             logger.exception("Reader warm-up could not read lesson %s (%s)", lesson_id, code)
             continue
         read += 1
+    gc.freeze()
     logger.info(
         "Reader warm-up for %s: dictionary %.1f s, %d lessons %.1f s",
         code,
@@ -340,6 +348,7 @@ async def lifespan(app: FastAPI):
     # this never raises; the lesson reading stops at the next lesson.
     stop_warming.set()
     await warmup_task
+    gc.unfreeze()
     await pipeline.shutdown()
     for db in srs_dbs.values():
         db.close()

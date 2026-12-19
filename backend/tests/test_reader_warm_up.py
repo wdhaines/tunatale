@@ -7,6 +7,7 @@ that request, and each word was decoded for the first time.
 from __future__ import annotations
 
 import asyncio
+import gc
 import logging
 import threading
 
@@ -46,6 +47,14 @@ def stores(tmp_path):
     yield db, store
     db.close()
     store.close()
+
+
+@pytest.fixture(autouse=True)
+def _thawed():
+    """Each test starts and leaves with this process's garbage collector as usual."""
+    gc.unfreeze()
+    yield
+    gc.unfreeze()
 
 
 def test_lesson_ids_come_newest_first(stores):
@@ -149,6 +158,28 @@ async def test_a_language_with_nothing_to_preload_is_left_alone(tmp_path, caplog
     assert not caplog.records
 
 
+# ── what the warm-up loaded is taken out of garbage collections ──────────────
+
+
+def test_the_dictionary_is_frozen_before_the_lessons_are_read_and_the_rest_after(stores, monkeypatch):
+    """A collection that walks the settled heap reads it back from swap on the box, and nothing is
+    answered meanwhile: 26 s in the middle of a review on 2026-12-18."""
+    db, store = stores
+    frozen: list[int] = []
+    listed = store.lesson_ids_newest_first
+
+    def listing():
+        frozen.append(gc.get_freeze_count())
+        return listed()
+
+    monkeypatch.setattr(store, "lesson_ids_newest_first", listing)
+    dictionary = []
+    _read_every_lesson("ceb", lambda: dictionary.extend([n] for n in range(5000)), db, store, threading.Event())
+    assert frozen[0] >= 5000
+    assert not any(o is dictionary[0] for o in gc.get_objects())
+    assert gc.get_freeze_count() > frozen[0]
+
+
 # ── startup and shutdown call it (review of #615, F1) ────────────────────────
 
 
@@ -174,6 +205,8 @@ async def test_startup_reads_the_stored_lessons(ceb_app):
         async with asyncio.timeout(30):
             while not ceb._wolff_parts.cache_info().misses:
                 await asyncio.sleep(0.02)
+        assert gc.get_freeze_count() > 0
+    assert gc.get_freeze_count() == 0  # a stopped app holds nothing back from the collector
 
 
 async def test_shutdown_ends_the_lesson_reading(ceb_app, monkeypatch):
