@@ -13,8 +13,8 @@
 # Without --apply the two switches are dry runs: they show what would move.
 #
 # The laptop is the primary instance (owner, 2026-12-19): `update` does not wait for
-# prod, whose images take 5-15 minutes to build and pull. Run ./deploy.sh afterwards,
-# in the background; to-prod refuses while prod lacks the laptop's commit.
+# prod, whose images take 5-15 minutes to build and pull. Prod is deployed only before a switch
+# to it (owner, same day): to-prod refuses while prod lacks the laptop's commit.
 #
 # The laptop instance is NOT the dev server. It is a separate checkout of one
 # merged commit (~/TunaTaleLive/app), on its own data
@@ -282,7 +282,6 @@ case "${1:-}" in
     fi
     start
     echo "==> the laptop instance now runs ${ref:0:10}; no data moved"
-    echo "    prod is separate: ./deploy.sh $ref (once its images are built)"
     ;;
   start) start ;;
   stop) stop ;;

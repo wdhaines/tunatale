@@ -165,6 +165,7 @@ Committing and pushing are standing-authorized; merging into `main` is the check
 - **Substantial** (anything touching Anki/SRS/sync, spanning several modules, or whose blast radius you would have to think about): branch and open a PR, then stop and ask the owner whether it gets an Opus xhigh review (§ Models and review). The user approves the merge. A run of direct-to-`main` commits on work that should have been branched means this checkpoint has silently stopped existing.
 - **If it feels risky for any reason you can name, ask**, even when it is small.
 - **Don't stack a PR on another open PR's branch.** Merging the parent deletes the base branch, and GitHub closes the child PR for good (#103 → #104). Base the second PR on `main` and state the merge order in its body, or keep going on the same branch.
+- **Deploying means the laptop** (owner, 2026-12-19): `./switch.sh update` puts merged `main` on the laptop instance in seconds and needs no image build. The box is deployed (`deploy.yml`, then `./deploy.sh <sha>`) only before a switch to it. Detail: `docs/deployment.md` § Switching where you learn.
 - Executors (BP et al.) leave their work uncommitted by default (`.beads-tasks/DISPATCH-PREAMBLE.md`). The orchestrator may let one commit on its own branch for mechanical work — never for Anki/SRS/sync.
 - Always: `./test.sh` green on the exact tree before every commit, never amend an audited commit, and beads sync stays standing-authorized.
 

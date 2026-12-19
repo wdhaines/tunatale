@@ -626,10 +626,10 @@ export TT_DEPLOY_USER=<os-login name>   # § Connecting
 pushed (or any commit on it) straight to the laptop: the app is down for the build,
 about 10 seconds when no dependency changed. It does not wait for prod, whose images
 take 5-15 minutes to build and pull; a commit that fails to build puts the laptop
-back on the one it had. Deploy prod afterwards, in the background: the old containers
-serve until the new images are pulled, then are replaced. `to-prod` refuses while
-prod lacks the laptop's commit, because the laptop's code may already have migrated
-the data, so keeping prod caught up is what keeps that switch quick. `deploy.sh`'s
+back on the one it had. **Prod is deployed only before a switch to it** (owner, same
+day), not after each laptop update. `to-prod` refuses while prod lacks the laptop's
+commit, because the laptop's code may already have migrated the data, and names the
+`deploy.sh` command to run first; allow 5-15 minutes for that. `deploy.sh`'s
 freshness checks of the Wolff lexicon and the Cebuano lemma table run there, not in
 `update`.
 
