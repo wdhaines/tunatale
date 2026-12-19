@@ -81,14 +81,15 @@ def shared(value: Any, pool: dict | None = None) -> Any:
 def unpickled_from_child(code: str, *args: str) -> Any:
     """The one pickle that *code* writes to stdout, run in a child Python with this one's import path.
 
-    A child that fails raises RuntimeError with its stderr. There is no in-process fallback: it
+    ``-P`` keeps the current folder off the front of that path, where another checkout's ``app``
+    could be. A child that fails raises RuntimeError with its stderr. There is no in-process fallback: it
     would quietly bring back the memory the child exists to avoid. The pickle comes from our own
     child's pipe, never from a file or the network.
     """
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(p or os.getcwd() for p in sys.path)}
     with tempfile.TemporaryFile() as err:
         with subprocess.Popen(  # noqa: S603
-            [sys.executable, "-c", code, *args], stdout=subprocess.PIPE, stderr=err, env=env
+            [sys.executable, "-P", "-c", code, *args], stdout=subprocess.PIPE, stderr=err, env=env
         ) as child:
             problem = None
             try:

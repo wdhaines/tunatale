@@ -6,17 +6,20 @@ that request, and each word was decoded for the first time.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import threading
 
 import pytest
+from fastapi import FastAPI
 
+from app.config import settings
 from app.languages import get_preload, parts_line
-from app.main import _warm_reader
+from app.main import _read_every_lesson, _warm_reader, lifespan
 from app.models.lesson import Lesson, Phrase, Section, SectionType
 from app.plugins.languages import ceb
 from app.srs.database import SRSDatabase
-from app.srs.lemmatizer import get_lemmatizer
+from app.srs.lemmatizer import LowercaseLemmatizer, get_lemmatizer
 from app.srs.transcript import extract_transcript
 from app.storage.store import ContentStore
 
@@ -84,12 +87,56 @@ async def test_a_shutdown_stops_the_warm_up_before_the_next_lesson(stores):
     assert ceb._wolff_parts.cache_info().misses == 0
 
 
-async def test_a_failed_warm_up_is_logged_as_an_error_with_its_traceback(stores, caplog):
+async def test_a_stop_before_the_start_does_not_load_the_dictionary(stores):
+    """A SIGTERM just after the port answers: nothing to wait for (review of #615, F5)."""
+    db, store = stores
+    loads: list[str] = []
+    stop = threading.Event()
+    stop.set()
+    _read_every_lesson("ceb", lambda: loads.append("load"), db, store, stop)
+    assert loads == []
+
+
+async def test_an_unreadable_lesson_is_named_and_the_older_ones_are_still_read(stores, caplog):
     db, store = stores
     with store._get_conn() as conn:
         conn.execute("UPDATE lessons SET data_json = 'not json' WHERE id = 'new'")
+    ceb._wolff_parts.cache_clear()
+    with caplog.at_level(logging.INFO, logger="app.main"):
+        await _warm_reader({"ceb": db}, {"ceb": store}, threading.Event())
+    (record,) = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert "new" in record.getMessage() and record.exc_info
+    assert ceb._wolff_parts.cache_info().misses > 0  # 'old' was read
+    assert "1 lessons" in caplog.text
+
+
+async def test_a_lesson_deleted_during_the_warm_up_is_passed_over(stores, caplog):
+    db, store = stores
+
+    def preload_then_delete_newest():
+        ids = store.lesson_ids_newest_first
+
+        def ids_then_delete():
+            found = ids()
+            with store._get_conn() as conn:
+                conn.execute("DELETE FROM lessons WHERE id = 'new'")
+            return found
+
+        store.lesson_ids_newest_first = ids_then_delete
+
+    with caplog.at_level(logging.INFO, logger="app.main"):
+        _read_every_lesson("ceb", preload_then_delete_newest, db, store, threading.Event())
+    assert "1 lessons" in caplog.text
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+
+async def test_a_failed_warm_up_is_logged_as_an_error_with_its_traceback(tmp_path, caplog):
+    store = ContentStore(":memory:")
+    store.close()  # so that listing the lessons fails
+    db = SRSDatabase(":memory:")
     with caplog.at_level(logging.ERROR, logger="app.main"):
         await _warm_reader({"ceb": db}, {"ceb": store}, threading.Event())
+    db.close()
     (record,) = [r for r in caplog.records if r.levelno == logging.ERROR]
     assert "ceb" in record.getMessage() and record.exc_info
 
@@ -100,3 +147,55 @@ async def test_a_language_with_nothing_to_preload_is_left_alone(tmp_path, caplog
     with caplog.at_level(logging.INFO, logger="app.main"):
         await _warm_reader({"no": None}, {"no": None}, threading.Event())
     assert not caplog.records
+
+
+# ── startup and shutdown call it (review of #615, F1) ────────────────────────
+
+
+@pytest.fixture
+def ceb_app(tmp_path, monkeypatch) -> FastAPI:
+    """An app whose one language is Cebuano, with three stored lessons, not started yet."""
+    url = f"sqlite:///{tmp_path / 'app.db'}"
+    monkeypatch.setattr(settings, "database_url", url)
+    monkeypatch.setattr(settings, "database_urls", {"ceb": url})
+    monkeypatch.setattr(settings, "target_language", "ceb")
+    monkeypatch.setattr(settings, "llm_mode", "mock")
+    monkeypatch.setattr(settings, "pipeline_autostart", False)
+    store = ContentStore(str(tmp_path / "app.db"))
+    for day in (1, 2, 3):
+        store.save_lesson(f"l{day}", "c", day, _lesson("Nagluto ko.", {"nagluto": "cooked"}))
+    store.close()
+    return FastAPI()
+
+
+async def test_startup_reads_the_stored_lessons(ceb_app):
+    ceb._wolff_parts.cache_clear()
+    async with lifespan(ceb_app):
+        async with asyncio.timeout(30):
+            while not ceb._wolff_parts.cache_info().misses:
+                await asyncio.sleep(0.02)
+
+
+async def test_shutdown_ends_the_lesson_reading(ceb_app, monkeypatch):
+    read: list[str] = []
+    reading, release = threading.Event(), threading.Event()
+
+    def lemmatizer(code: str) -> LowercaseLemmatizer:
+        if threading.current_thread() is not threading.main_thread():  # the warm-up's own thread
+            read.append(code)
+            reading.set()
+            release.wait(30)
+        return LowercaseLemmatizer()
+
+    monkeypatch.setattr("app.main.get_lemmatizer", lemmatizer)
+    running = lifespan(ceb_app)
+    await running.__aenter__()
+    try:
+        assert await asyncio.to_thread(reading.wait, 30)
+        closing = asyncio.create_task(running.__aexit__(None, None, None))
+        await asyncio.sleep(0.05)  # the shutdown has begun, and waits for the lesson in hand
+        assert not closing.done()
+    finally:
+        release.set()
+    await closing
+    assert len(read) == 1

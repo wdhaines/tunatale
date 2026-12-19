@@ -15,8 +15,9 @@ import threading
 
 import pytest
 
+import app
 from app.plugins.languages.ceb import wolff_cards
-from app.plugins.languages.ceb.lexicon_compact import LazyEntries, shared
+from app.plugins.languages.ceb.lexicon_compact import LazyEntries, shared, unpickled_from_child
 from app.plugins.languages.ceb.wolff_cards import LEXICON_PATH, WolffLexicon, build_lexicon, emit, load_lexicon
 from tests._helpers.ceb_lexicon_corpus import corpus, outputs
 
@@ -135,6 +136,16 @@ def test_a_child_that_fails_raises_with_the_childs_own_error(tmp_path):
     bad.write_bytes(b"not a gzip file")
     with pytest.raises(RuntimeError, match="Not a gzipped file"):
         wolff_cards.lexicon_from_child(bad)
+
+
+def test_the_child_imports_this_processes_code_not_the_current_folders(tmp_path, monkeypatch):
+    """``python -c`` puts the current folder first on the import path, so a process started in
+    another checkout's backend folder built from that checkout's tables (review of #615, F3)."""
+    other = tmp_path / "app"
+    other.mkdir()
+    (other / "__init__.py").write_text("raise RuntimeError('another checkout')")
+    monkeypatch.chdir(tmp_path)
+    assert unpickled_from_child("import app, pickle, sys; pickle.dump(app.__file__, sys.stdout.buffer)") == app.__file__
 
 
 def test_two_threads_asking_at_once_start_one_child(monkeypatch):

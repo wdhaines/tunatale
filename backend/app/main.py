@@ -121,8 +121,11 @@ def _read_every_lesson(
 
     The transcript's own function, called as a request calls it, so the word caches it fills are
     the ones a request reads. Newest first: those are the lessons opened next. *stop* ends it
-    between lessons, so a shutdown does not wait for the rest.
+    between lessons, so a shutdown does not wait for the rest. A lesson that cannot be read is
+    logged by name and the others are still read.
     """
+    if stop.is_set():
+        return
     started = time.perf_counter()
     preload()
     loaded = time.perf_counter()
@@ -130,9 +133,15 @@ def _read_every_lesson(
     for lesson_id in store.lesson_ids_newest_first():
         if stop.is_set():
             break
-        lesson = store.get_lesson(lesson_id)
-        with srs_db.held_connection():
-            extract_transcript(lesson, srs_db, get_lemmatizer(lesson.language_code))
+        try:
+            lesson = store.get_lesson(lesson_id)
+            if lesson is None:
+                continue  # deleted since the list was read
+            with srs_db.held_connection():
+                extract_transcript(lesson, srs_db, get_lemmatizer(lesson.language_code))
+        except Exception:
+            logger.exception("Reader warm-up could not read lesson %s (%s)", lesson_id, code)
+            continue
         read += 1
     logger.info(
         "Reader warm-up for %s: dictionary %.1f s, %d lessons %.1f s",
