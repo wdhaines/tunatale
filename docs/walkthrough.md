@@ -267,7 +267,9 @@ In order of operation:
 6. **Renderer and pipeline.** `get_tts_service` and `build_lesson_renderer` (§7), then `LessonPipeline` (§6), started unless `pipeline_autostart` is false.
 7. **Lemmatizer warm-up as a background task.** `_warm_lemmatizer` must not be awaited before `yield`: loading a heavy model (~15 s) in the startup event stops uvicorn binding the port, so every frontend `/api/*` call is refused until the model finishes. It swallows per-language errors so one missing model does not stop the others from warming.
 
-Shutdown awaits the warm-up, drains the pipeline, and closes each database.
+   The same task then runs `_warm_reader` (tunatale-ote1): a language with a `preload_fn` (Cebuano, for Wolff's dictionary) loads it, and every stored lesson's transcript is built once, newest first, and thrown away. That fills the word caches a lesson open reads. The dictionary is built by a child process (`ceb/lexicon_compact.py`) that hands over a compact form, because the memory its parse takes is never returned to the system; entries are parsed one at a time, when first read.
+
+Shutdown stops the lesson reading at the next lesson, awaits the warm-up, drains the pipeline, and closes each database.
 
 The slicer is deliberately *not* wired into the renderer at startup. `app.audio.slicer` and `plugins/languages/no/alignment.py` stay in the tree and tested, but breakdown chunks are now rendered from pronunciation-lexicon `<phoneme>` input (§7), and `test_main_lifespan` asserts the slicer stays unwired so it cannot creep back.
 
@@ -496,21 +498,21 @@ print(textwrap.fill(', '.join(names), 100))
 ```
 
 ```output
-71 LanguageConfig fields:
+72 LanguageConfig fields:
 language, preprocessor_factory, deck_id, mint_deck_id, notetype_profiles, vocab_notetype, l2_scorer,
 lemmatizer_type, syllabifier_fn, morphology_profile, slow_word_fn, story_text_normalizer,
 definite_form_fn, lemma_plausible_fn, lemma_repair_fn, lemma_repair_rev, multiword_traps_fn,
 variant_separator, spelling_key_fn, variant_pairs_fn, spelling_pairs_fn, same_meaning_fn,
 dictionary_fields_fn, short_form_pairs_fn, contraction_rivals_fn, dictionary_gloss_fn, parts_fn,
 cloze_parts_fn, joined_parts_fn, card_word_stress_fn, card_word_final_stop_fn, chart_link_fn,
-chart_card_html_fn, prefix_fn, infinitive_marker, verb_headword_fn, gender_articles, noun_gender_fn,
-style_notes, cefr_descriptions, function_words_path, numbers_path, spatial_path, pronouns_path,
-verb_chart_path, calendar_path, ui_catalog_path, drill_instructions_path, ui_cards_path,
-disambig_pos_keyed, breakdown_spans_fn, alignment, take_check, spelling_marks_fn, tts_spelling_fn,
-planner_example, wordfreq_lang, frequency_table_path, surface_frequency_path, english_line_refused,
-a1_morphology, lexicon_factory, phoneme_planner_factory, ipa_read_in_voice_locale,
-ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines, ipa_for_card_words,
-phrase_match_exact_form, lemma_table_path, built_data
+chart_card_html_fn, prefix_fn, preload_fn, infinitive_marker, verb_headword_fn, gender_articles,
+noun_gender_fn, style_notes, cefr_descriptions, function_words_path, numbers_path, spatial_path,
+pronouns_path, verb_chart_path, calendar_path, ui_catalog_path, drill_instructions_path,
+ui_cards_path, disambig_pos_keyed, breakdown_spans_fn, alignment, take_check, spelling_marks_fn,
+tts_spelling_fn, planner_example, wordfreq_lang, frequency_table_path, surface_frequency_path,
+english_line_refused, a1_morphology, lexicon_factory, phoneme_planner_factory,
+ipa_read_in_voice_locale, ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines,
+ipa_for_card_words, phrase_match_exact_form, lemma_table_path, built_data
 ```
 
 The nine fields added since the 2026-10-01 edition are all Cebuano's, and all are about a dictionary or a voice: `variant_pairs_fn` and `short_form_pairs_fn` (which spellings are one word, §3.9), `dictionary_fields_fn`, `dictionary_gloss_fn` and `parts_fn` (Wolff's dictionary on cards and in the reader, §3.9, §11.10), `take_check` (re-drawing a Gemini take that says a `t` as `p`, §7.3), and three IPA flags, `ipa_for_enunciated_lines`, `ipa_for_natural_lines` and `ipa_for_card_words`, that send a whole line or card word to the voice with its reading. Since then `spelling_marks_fn` (tunatale-tegj.5): a word's stress spelled as an accent for gemini-3.8, which reads no IPA (`ceb/marks.py`). And `joined_parts_fn` (tunatale-xz8x): how a marker joined to its host is written in the reader's parts line (`unsa + -y`, `ko + -g (og)`), moved out of core `transcript.py` so core keeps no Cebuano tails (`ceb/joined_parts.py`). And `contraction_rivals_fn` (tunatale-14b9): the contractions the take check already knew (`way` for `walay`), now read at import too, so a key phrase that only swaps a short form for its long one leaves Key Phrases rather than being taught as new (`generation/key_phrase_repeats.py`). And `lemma_repair_fn` with its `lemma_repair_rev` (tunatale-8h3z): Norwegian's repair of an imperative the lemma table clipped to a non-word (`spis` → `spi` becomes `spise`), applied by the table lemmatizer, whose cache key carries the revision (`no/morphology.py`).
@@ -547,7 +549,7 @@ ceb Cebuano    locale=ceb-PH  lemmatizer=table  style=True
       variant_separator, spelling_key_fn, variant_pairs_fn, spelling_pairs_fn, same_meaning_fn,
       dictionary_fields_fn, short_form_pairs_fn, contraction_rivals_fn, dictionary_gloss_fn, parts_fn,
       cloze_parts_fn, joined_parts_fn, card_word_stress_fn, card_word_final_stop_fn, chart_link_fn,
-      chart_card_html_fn, prefix_fn, cefr_descriptions, function_words_path, numbers_path,
+      chart_card_html_fn, prefix_fn, preload_fn, cefr_descriptions, function_words_path, numbers_path,
       spatial_path, pronouns_path, verb_chart_path, calendar_path, ui_catalog_path,
       drill_instructions_path, ui_cards_path, take_check, spelling_marks_fn, tts_spelling_fn,
       frequency_table_path, surface_frequency_path, english_line_refused, a1_morphology,
@@ -3937,23 +3939,23 @@ grep -n "^OWNER =\|^USER =\|include_router" backend/app/main.py
 ```
 
 ```output
-526:OWNER = [Depends(require_user), Depends(require_owner)]
-527:USER = [Depends(require_user)]
-528:app.include_router(curriculum.router, dependencies=USER)
-529:app.include_router(generation.router, dependencies=USER)
-530:app.include_router(srs.router, dependencies=[Depends(require_user)])
-531:app.include_router(srs_grade_api.router, dependencies=[Depends(require_user)])
-532:app.include_router(srs_images_api.router, dependencies=[Depends(require_user)])
-533:app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
-534:app.include_router(audio.router, dependencies=USER)
-535:app.include_router(reference.router, dependencies=USER)
-536:app.include_router(ui_catalog.router, dependencies=USER)
-537:app.include_router(review_sessions_api.router, dependencies=USER)
-539:    app.include_router(anki.router, dependencies=OWNER)
-540:app.include_router(admin.router, dependencies=OWNER)
-545:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
-546:app.include_router(llm_api.router, dependencies=USER)
-547:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
+594:OWNER = [Depends(require_user), Depends(require_owner)]
+595:USER = [Depends(require_user)]
+596:app.include_router(curriculum.router, dependencies=USER)
+597:app.include_router(generation.router, dependencies=USER)
+598:app.include_router(srs.router, dependencies=[Depends(require_user)])
+599:app.include_router(srs_grade_api.router, dependencies=[Depends(require_user)])
+600:app.include_router(srs_images_api.router, dependencies=[Depends(require_user)])
+601:app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
+602:app.include_router(audio.router, dependencies=USER)
+603:app.include_router(reference.router, dependencies=USER)
+604:app.include_router(ui_catalog.router, dependencies=USER)
+605:app.include_router(review_sessions_api.router, dependencies=USER)
+607:    app.include_router(anki.router, dependencies=OWNER)
+608:app.include_router(admin.router, dependencies=OWNER)
+613:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
+614:app.include_router(llm_api.router, dependencies=USER)
+615:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
 ```
 
 Three tiers result:

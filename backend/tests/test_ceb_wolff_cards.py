@@ -382,7 +382,7 @@ def test_english_tokens():
 def test_the_committed_relations():
     rel = EnglishRelations.load()
     assert "storm" in rel.related["typhoon"]
-    assert {"brother", "sister"} <= rel.defined_by["sibling"]
+    assert {"brother", "sister"} <= set(rel.defined_by["sibling"])
     # One step down only: "person" -> "relative" -> "sibling" is too far.
     assert "sibling" not in rel.related["person"]
     assert rel.base["children"] == "child"

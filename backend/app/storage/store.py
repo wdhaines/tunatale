@@ -454,6 +454,12 @@ class ContentStore:
             ).fetchall()
         return [{"day": row["day"], "lesson_id": row["lesson_id"]} for row in rows]
 
+    def lesson_ids_newest_first(self) -> list[str]:
+        """Every lesson's id, newest first, without reading the lessons themselves."""
+        with self._get_conn() as conn:
+            rows = conn.execute("SELECT id FROM lessons ORDER BY created_at DESC, rowid DESC").fetchall()
+        return [r["id"] for r in rows]
+
     def list_lessons(self) -> list[tuple[str, str, int, Lesson]]:
         """Every lesson as ``(lesson_id, curriculum_id, day, Lesson)``, oldest first.
 

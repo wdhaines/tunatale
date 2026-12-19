@@ -115,6 +115,12 @@ def _wolff_prefix(word: str) -> str | None:
     return load_lexicon().prefix(word)
 
 
+def _preload_wolff() -> None:
+    from app.plugins.languages.ceb.wolff_cards import load_lexicon
+
+    load_lexicon()
+
+
 def _wolff_gloss(word: str) -> str:
     """Wolff's short gloss for a word, or "" when its letters do not settle the entry."""
     from app.plugins.languages.ceb.wolff_cards import load_lexicon
@@ -322,6 +328,7 @@ register(
         chart_link_fn=_chart_link,
         chart_card_html_fn=_chart_card_html,
         prefix_fn=_wolff_prefix,
+        preload_fn=_preload_wolff,
         # A card word's stress by its sense, when its reading has none (tunatale-p5ua).
         card_word_stress_fn=card_word_stress,
         # ...and its final glottal stop by its sense (review of #510, F2).

@@ -39,18 +39,22 @@ import difflib
 import gzip
 import html
 import json
+import pickle
 import re
+import sys
+import threading
 import unicodedata
 from collections import Counter
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass, fields, replace
 from functools import cache, cached_property
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from app.cards.vocab_notetype import DICTIONARY_FIELDS
 from app.plugins.languages.ceb import affixes
 from app.plugins.languages.ceb.handbook_spelling import SpellingLexicon, convert_text, handbook_spelling
+from app.plugins.languages.ceb.lexicon_compact import LazyEntries, shared, unpickled_from_child
 from app.plugins.languages.ceb.wolff_dictionary import (
     CAUSE,
     DIRECT,
@@ -313,8 +317,8 @@ class EnglishRelations:
     """
 
     base: dict[str, str]
-    related: dict[str, frozenset[str]]
-    defined_by: dict[str, frozenset[str]]
+    related: Mapping[str, Collection[str]]
+    defined_by: Mapping[str, Collection[str]]
 
     @classmethod
     def empty(cls) -> EnglishRelations:
@@ -326,8 +330,9 @@ class EnglishRelations:
             raw = json.load(fh)
         return cls(
             raw["base"],
-            {k: frozenset(v) for k, v in raw["related"].items()},
-            {k: frozenset(v) for k, v in raw["defined_by"].items()},
+            # tuples: a frozenset of the same words takes four times the memory (tunatale-ote1)
+            {k: tuple(v) for k, v in raw["related"].items()},
+            {k: tuple(v) for k, v in raw["defined_by"].items()},
         )
 
     def score(self, english: str, card: set[str], gloss: str) -> tuple[int, int, int]:
@@ -343,9 +348,9 @@ class EnglishRelations:
             if word[:5] in gloss_words:
                 continue
             forms = {word, self.base.get(word, word)}
-            if forms & bases or any(forms & self.related.get(u, frozenset()) for u in units):
+            if forms & bases or any(not forms.isdisjoint(self.related.get(u, ())) for u in units):
                 related += 1
-            elif (self.defined_by.get(word, frozenset()) - LIGHT_WORDS) & bases:
+            elif any(w in bases and w not in LIGHT_WORDS for w in self.defined_by.get(word, ())):
                 defined += 1
         return len(card & gloss_words), related, defined
 
@@ -885,6 +890,19 @@ def _index_heads(entries: Sequence[dict]) -> dict[str, tuple[int, ...]]:
 
 
 class WolffLexicon:
+    #: What ``__init__`` computes from the entries and the hand tables, which a compact lexicon carries over.
+    _INDEXES = (
+        "_spellings",
+        "_by_head",
+        "_decoded_rows",
+        "_decoded",
+        "_attested",
+        "_index",
+        "_heads",
+        "_sense_lead",
+        "_entry_choice",
+    )
+
     def __init__(
         self,
         entries: Sequence[dict],
@@ -983,6 +1001,27 @@ class WolffLexicon:
         new.__dict__["_decoder"] = self._decoder  # the cached_property's slot: built once, shared
         new._sense_lead = self._sense_lead if sense_lead is None else new._index_sense_lead(sense_lead)
         new._entry_choice = self._entry_choice
+        return new
+
+    def to_compact(self) -> dict[str, Any]:
+        """What :meth:`from_compact` rebuilds this lexicon from, with no entry left parsed: the
+        entries as JSON bytes, the indexes and the affix decoder's view with equal values shared."""
+        pool: dict = {}
+        return {
+            "entries": LazyEntries.of(self.entries).raw,
+            "relations": EnglishRelations(
+                *(shared(getattr(self.relations, f.name), pool) for f in fields(self.relations))
+            ),
+            "pos": EnglishPos(shared(self.pos.counts, pool)),
+            "_decoder": shared(self._decoder, pool),
+            **{name: shared(getattr(self, name), pool) for name in self._INDEXES},
+        }
+
+    @classmethod
+    def from_compact(cls, state: Mapping[str, Any]) -> WolffLexicon:
+        new = object.__new__(cls)
+        new.__dict__.update(state)  # _decoder lands in its cached_property's slot
+        new.entries = LazyEntries(state["entries"])
         return new
 
     def _resolve(self, ei: int, fi: int, word_key: str, depth: int = 0) -> tuple[int, int] | None:
@@ -1941,10 +1980,9 @@ class WolffLexicon:
         return f'<div class="wolff-cite">{CITATION}</div>{body}'
 
 
-@cache
-def load_lexicon() -> WolffLexicon:
-    """The committed lexicon."""
-    with gzip.open(LEXICON_PATH, "rt", encoding="utf-8") as fh:
+def build_lexicon(path: Path = LEXICON_PATH) -> WolffLexicon:
+    """The lexicon from *path* and the committed hand tables, with every entry parsed: ~300 MiB."""
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
         return WolffLexicon(
             json.load(fh)["entries"],
             EnglishRelations.load(),
@@ -1953,3 +1991,25 @@ def load_lexicon() -> WolffLexicon:
             load_entry_choice(),
             EnglishPos.load(),
         )
+
+
+def emit(path: str) -> None:
+    """Write the lexicon built from *path* to stdout, compact and pickled: the child's whole job."""
+    pickle.dump(build_lexicon(Path(path)).to_compact(), sys.stdout.buffer, protocol=pickle.HIGHEST_PROTOCOL)
+
+
+def lexicon_from_child(path: Path = LEXICON_PATH) -> WolffLexicon:
+    """The lexicon from *path*, built in a child process so that its parse never costs this one memory."""
+    code = f"import sys; from {__name__} import emit; emit(sys.argv[1])"
+    return WolffLexicon.from_compact(unpickled_from_child(code, str(path)))
+
+
+_committed = cache(lexicon_from_child)
+_loading = threading.Lock()
+
+
+def load_lexicon() -> WolffLexicon:
+    """The committed lexicon. One thread loads it and the others wait: ``cache`` alone lets two
+    first lookups at once each start a child."""
+    with _loading:
+        return _committed()
