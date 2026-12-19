@@ -5284,7 +5284,7 @@ The safety properties are the design:
 - **The Anki media pair moves one way only (to prod), and always together.** On the Mac `tt_collection.media` is a symlink into desktop Anki's own media folder; writing through it would rewrite the user's real library and `rsync --delete` would delete from it. The script refuses to write through any symlink. A media database listing files the folder lacks reads as deletions on the next media sync, which AnkiWeb propagates to every device.
 - **Accounts and learner decks are one unit** (§2.5): `auth.db` and `users/` move together or not at all, and only when the laptop side is a real deployment (`TT_LAPTOP_ROOT`). The dev checkout's `auth.db` is a throwaway and must never replace prod's.
 
-`./switch.sh` is the everyday form of this, for moving where you *learn* between prod and the laptop. The laptop side is a **separate live instance**, not the dev server: a git worktree at the exact commit prod runs (`~/TunaTaleLive/app`), built with prod's dependency set, on its own data and ports (API 8100, page 5273), so learning never runs code that is mid-edit and a dev-server reload never migrates live data. `to-laptop` copies data down, parks prod (`PARKED_AT`, §2.3), and starts the instance; `to-prod` reverses it. After a deploy while learning is on the laptop, `update` rebuilds the laptop instance at prod's new commit and moves no data, and `to-laptop` is refused while the laptop holds the AnkiWeb sync, because prod then holds the older copy and `to-laptop` would copy it over everything studied since. It builds only commits that know `TT_HOME` (§2.1) and refuses older ones, which would write into the dev server's `~/.tunatale`.
+`./switch.sh` is the everyday form of this, for moving where you *learn* between prod and the laptop. The laptop side is a **separate live instance**, not the dev server: a git worktree at one merged commit, prod's or newer (`~/TunaTaleLive/app`), built with prod's dependency set, on its own data and ports (API 8100, page 5273), so learning never runs code that is mid-edit and a dev-server reload never migrates live data. `to-laptop` copies data down, parks prod (`PARKED_AT`, §2.3), and starts the instance; `to-prod` reverses it. The laptop is the primary instance: while learning is there, `update` rebuilds it at `main` (or a given merged commit) without waiting for prod and moves no data. `to-prod` refuses until prod has that commit, since the laptop's code may have migrated the data. Also, `to-laptop` is refused while the laptop holds the AnkiWeb sync, because prod then holds the older copy and `to-laptop` would copy it over everything studied since. It builds only commits that know `TT_HOME` (§2.1) and refuses older ones, which would write into the dev server's `~/.tunatale`.
 
 ```bash
 awk 'NR>1 && /^#/{print; next} NR>1{exit}' switch.sh | head -11
@@ -5297,8 +5297,8 @@ awk 'NR>1 && /^#/{print; next} NR>1{exit}' switch.sh | head -11
 #   ./switch.sh to-laptop [--apply] prod -> laptop: copy data down, park prod, start the laptop instance
 #   ./switch.sh to-prod   [--apply] laptop -> prod: stop the laptop instance, copy data up, unpark prod
 #   ./switch.sh start | stop        the laptop instance alone (e.g. after a reboot)
-#   ./switch.sh update              after a deploy, while learning is ON THE LAPTOP: rebuild
-#                                   the laptop instance at prod's new commit; moves no data
+#   ./switch.sh update [<commit>]   while learning is ON THE LAPTOP: put main (or <commit>) on
+#                                   the laptop instance; seconds, moves no data, needs no prod
 #   ./switch.sh prepare             check out and build prod's commit now, moving no data
 #                                   (the first build takes minutes; to-laptop does it anyway)
 #

@@ -5,21 +5,25 @@
 #   ./switch.sh to-laptop [--apply] prod -> laptop: copy data down, park prod, start the laptop instance
 #   ./switch.sh to-prod   [--apply] laptop -> prod: stop the laptop instance, copy data up, unpark prod
 #   ./switch.sh start | stop        the laptop instance alone (e.g. after a reboot)
-#   ./switch.sh update              after a deploy, while learning is ON THE LAPTOP: rebuild
-#                                   the laptop instance at prod's new commit; moves no data
+#   ./switch.sh update [<commit>]   while learning is ON THE LAPTOP: put main (or <commit>) on
+#                                   the laptop instance; seconds, moves no data, needs no prod
 #   ./switch.sh prepare             check out and build prod's commit now, moving no data
 #                                   (the first build takes minutes; to-laptop does it anyway)
 #
 # Without --apply the two switches are dry runs: they show what would move.
 #
-# The laptop instance is NOT the dev server. It is a separate checkout of the
-# exact commit prod runs (~/TunaTaleLive/app), on its own data
+# The laptop is the primary instance (owner, 2026-12-19): `update` does not wait for
+# prod, whose images take 5-15 minutes to build and pull. Run ./deploy.sh afterwards,
+# in the background; to-prod refuses while prod lacks the laptop's commit.
+#
+# The laptop instance is NOT the dev server. It is a separate checkout of one
+# merged commit (~/TunaTaleLive/app), on its own data
 # (~/TunaTaleLive/data, laid out like prod's volume) and its own ports
 # (API 8100, web 5273), so learning never runs code that is mid-edit and the
 # dev server's databases are never touched. The dev server can keep running.
 #
 # Needs prod to run a commit with TT_HOME support (tunatale-qyw0 or later):
-# the laptop instance runs prod's commit, and build() refuses an older one.
+# to-laptop starts from prod's commit, and build() refuses an older one.
 #
 # Before --apply: quit desktop Anki (the transfer refuses otherwise). Moving the
 # data and handing AnkiWeb sync over is data-transfer.sh's job; this script
@@ -65,6 +69,29 @@ prod_ref() {  # the commit prod runs: the last tag deploy.sh recorded
   echo "$ref"
 }
 
+app_head() { git -C "$APP" rev-parse HEAD 2>/dev/null; }
+
+has_commit() { git -C "$REPO" merge-base --is-ancestor "$2" "$1"; }  # does $1 contain $2?
+
+update_ref() {  # $1 = a commit, or empty for main as pushed. Only merged code goes live.
+  git -C "$REPO" fetch -q origin || die "cannot fetch origin"
+  local ref
+  ref="$(git -C "$REPO" rev-parse -q --verify "${1:-origin/main}^{commit}")" || die "no such commit: $1"
+  has_commit origin/main "$ref" || die "${ref:0:10} is not on main — merge it first"
+  echo "$ref"
+}
+
+# The laptop's data may already be migrated by the laptop's code, so prod must
+# run that code, or newer, before it takes the data.
+require_prod_caught_up() {
+  local head ref
+  head="$(app_head)" || return 0
+  ref="$(prod_ref)"
+  git -C "$REPO" fetch -q origin
+  has_commit "$ref" "$head" \
+    || die "prod runs ${ref:0:10}, which lacks the laptop's ${head:0:10} — first: ./deploy.sh $head"
+}
+
 # The laptop is live when the last handover gave IT the AnkiWeb sync.
 laptop_live() { grep -qx 'SYNC_ENABLED=true' "$LIVE_ENV" 2>/dev/null; }
 
@@ -89,6 +116,7 @@ build() {  # $1 = commit. Check out and build it in the instance's worktree, onc
   local head; head="$(git -C "$APP" rev-parse HEAD)"
   if [ "$(cat "$RUN/built" 2>/dev/null)" = "$head" ]; then return 0; fi
   echo "==> building ${head:0:10} (once per commit)"
+  rm -f "$RUN/built"  # until this build ends, nothing here is a finished build
   # The keys (Groq, Azure, Pixabay) come from the dev .env; everything this
   # instance must NOT share with dev is overridden in start().
   ln -sfn "$REPO/backend/.env" "$APP/backend/.env"
@@ -242,16 +270,28 @@ case "${1:-}" in
   prepare) build "$(prod_ref)" ;;
   update)
     laptop_live || die "learning is not on the laptop — nothing to update (switch with to-laptop)"
-    ref="$(prod_ref)"
+    ref="$(update_ref "${2:-}")"
+    old="$(app_head)"
     running && stop
-    build "$ref"
+    # In a child, so a failed step is seen here and the app comes back on the old commit.
+    if ! TT_LIVE_REF="$ref" "$REPO/switch.sh" prepare; then
+      echo "switch: ${ref:0:10} did not build — going back to ${old:0:10}" >&2
+      build "$old"
+      start
+      die "the laptop instance still runs ${old:0:10}"
+    fi
     start
     echo "==> the laptop instance now runs ${ref:0:10}; no data moved"
+    echo "    prod is separate: ./deploy.sh $ref (once its images are built)"
     ;;
   start) start ;;
   stop) stop ;;
   to-laptop)
     ref="$(prod_ref)"
+    # A laptop checkout that already contains prod's commit stays: its code can read
+    # prod's data, and there is nothing to build.
+    git -C "$REPO" fetch -q origin
+    if head="$(app_head)" && has_commit "$head" "$ref"; then ref="$head"; fi
     # Learning already on the laptop means prod holds the OLDER copy, and this
     # would copy it DOWN over everything studied since the last switch. After a
     # deploy, what is wanted is `update`. (Written the wrong way round in the
@@ -259,7 +299,7 @@ case "${1:-}" in
     laptop_live && die "learning is already on the laptop — to-laptop would overwrite it with prod's older copy. After a deploy use: ./switch.sh update"
     [ "${2:-}" = --apply ] || { transfer to-dev; exit 0; }
     running && stop
-    build "$ref"          # the SAME commit as prod, so the data's schema matches the code
+    build "$ref"          # prod's commit or newer, so the code can read prod's data
     touch "$LIVE_ENV"
     seed_media_db
     transfer to-dev --apply
@@ -267,11 +307,12 @@ case "${1:-}" in
     echo "==> learning is on the laptop: $(laptop_url)  (prod is parked and points there)"
     ;;
   to-prod)
+    require_prod_caught_up
     [ "${2:-}" = --apply ] || { transfer to-prod; exit 0; }
     running && stop
     transfer to-prod --apply
     echo "==> learning is on prod again (the laptop instance is stopped)"
     ;;
-  -h|--help|"") sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|"") sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command: $1 (try --help)" ;;
 esac
