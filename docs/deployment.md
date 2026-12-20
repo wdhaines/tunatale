@@ -670,6 +670,23 @@ sync would fail looking like missing credentials. `switch.sh` refuses to build a
 commit that predates `tt_home()`, because that code would ignore `TT_HOME` and
 write into the dev server's `~/.tunatale`.
 
+**The two must match, and say so when they don't.** A switch moves data, never
+settings, so a setting made on one side stays unset on the other (PARKED_LANGUAGES,
+tunatale-fc8f). `./switch.sh compare` asks each side's own interpreter for its Python,
+SQLite, OpenSSL, UTC offset, package versions and settings, and prints what differs; it
+exits 1 on a difference and 2 when a side could not be read. Every switch and every
+`deploy.sh` ends with it. Differences that are meant (paths, the sync handover, the
+alignment packages, ffmpeg) are listed with their reasons in
+`scripts/compare_instances.py::DELIBERATE`; a new setting is compared until it is listed.
+Secrets are compared as hashes and never printed.
+
+**One Python version,** in `backend/.python-version`: uv reads it on the dev checkout, in
+CI, in the image and on the laptop instance, and each installs uv's own build, which
+carries its SQLite and OpenSSL. To move, change that one line and pick a version
+`uv python list 3.14 --only-downloads` offers; the Dockerfile's uv must know it too.
+uv sometimes rebuilds one version with a newer SQLite; when `compare` shows only that, run
+`uv python install --reinstall <version>` on the laptop.
+
 **Parking.** `to-laptop` writes `PARKED_AT=<laptop URL>` into prod's
 `backend/.env`; `to-prod` removes it. While it is set, every `/api/*` route
 except `/api/health` answers 503 with `parked_at`, and the app shows only a

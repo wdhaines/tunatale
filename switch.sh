@@ -9,6 +9,8 @@
 #                                   the laptop instance; seconds, moves no data, needs no prod
 #   ./switch.sh prepare             check out and build prod's commit now, moving no data
 #                                   (the first build takes minutes; to-laptop does it anyway)
+#   ./switch.sh compare             where the two instances' runtimes and settings differ
+#                                   (each switch and each deploy ends with it; moves nothing)
 #
 # Without --apply the two switches are dry runs: they show what would move.
 #
@@ -132,6 +134,51 @@ build() {  # $1 = commit. Check out and build it in the instance's worktree, onc
   echo "$head" > "$RUN/built"
 }
 
+# The laptop instance's whole environment beyond live.env, in INSTANCE_ENV: what
+# start() gives the server and compare_instances asks about.
+instance_env() {
+  # Only languages whose plugin exists in THIS checkout. The instance runs
+  # prod's pinned commit, not this repo's, and its lifespan raises KeyError on
+  # a DATABASE_URLS code it has no plugin for: listing ceb here before that
+  # commit had the plugin would have kept the instance from booting (2026-09-25).
+  local code
+  dburls=""
+  for code in sl no tl ceb; do
+    [ -d "$APP/backend/app/plugins/languages/$code" ] || continue
+    dburls="${dburls:+$dburls, }\"$code\": \"sqlite:///$DATA/tunatale_$code.db\""
+  done
+  INSTANCE_ENV=(
+    TT_HOME="$DATA/.tunatale" MEDIA_DIR="$DATA/media" AUDIO_DIR="$DATA/output/audio"
+    DATABASE_URL="sqlite:///$DATA/tunatale_sl.db"
+    DATABASE_URLS="{$dburls}"
+    AUTH_DATABASE_URL="sqlite:///$DATA/auth.db" LEMMATIZER_TYPE=table
+    SYNC_ENABLED="${SYNC_ENABLED:-false}" PARKED_AT="${PARKED_AT:-}"
+  )
+}
+
+# Say where the two instances differ (tunatale-fc8f). Each side's own interpreter
+# reports on itself. Exit: 0 match, 1 differ, 2 one side could not be read.
+compare_instances() {
+  local dburls INSTANCE_ENV script="$REPO/backend/scripts/compare_instances.py" tmp rc=0
+  tmp="$(mktemp -d)"
+  if ! (
+    [ -f "$LIVE_ENV" ] && cd "$APP/backend" || exit 1
+    # shellcheck disable=SC1090
+    set -a; . "$LIVE_ENV"; set +a
+    instance_env
+    env "${INSTANCE_ENV[@]}" .venv/bin/python - report < "$script" > "$tmp/laptop.json"
+  ); then
+    echo "!!! settings NOT compared: the laptop instance could not report its own" >&2; rc=2
+  elif [ -z "$USER_AT" ] || ! ssh_box "cd $REMOTE_DIR && sudo docker compose exec -T api /app/.venv/bin/python - report" \
+      < "$script" > "$tmp/box.json"; then
+    echo "!!! settings NOT compared: the box did not report its own (TT_DEPLOY_USER set? Tailscale up?)" >&2; rc=2
+  else
+    python3 "$script" compare "$tmp/laptop.json" "$tmp/box.json" || rc=$?
+  fi
+  rm -rf "$tmp"
+  return "$rc"
+}
+
 start() {
   [ -f "$LIVE_ENV" ] || die "no $LIVE_ENV — run ./switch.sh to-laptop --apply first"
   running && { echo "laptop instance already running"; return 0; }
@@ -147,15 +194,8 @@ start() {
       die "port $port is in use by pid $(lsof -tiTCP:"$port" -sTCP:LISTEN | head -1) — ./switch.sh stop, or find what holds it"
     fi
   done
-  # Only languages whose plugin exists in THIS checkout. The instance runs
-  # prod's pinned commit, not this repo's, and its lifespan raises KeyError on
-  # a DATABASE_URLS code it has no plugin for: listing ceb here before that
-  # commit had the plugin would have kept the instance from booting (2026-09-25).
-  local code dburls=""
-  for code in sl no tl ceb; do
-    [ -d "$APP/backend/app/plugins/languages/$code" ] || continue
-    dburls="${dburls:+$dburls, }\"$code\": \"sqlite:///$DATA/tunatale_$code.db\""
-  done
+  local dburls INSTANCE_ENV
+  instance_env
   echo "==> starting the laptop instance (sync ${SYNC_ENABLED:-false}; languages: ${dburls//\"/})"
   # Half a start is worse than none: if anything below dies, take down what did start.
   trap 'stop >/dev/null 2>&1 || true' ERR EXIT
@@ -181,11 +221,7 @@ got = get_lemmatizer("no")
 if not isinstance(got, TableLemmatizer):
     raise SystemExit(f"lemmatizer for no is {type(got).__name__}, not TableLemmatizer")
 ' || die "the laptop instance would not use the lemma table — check lemmatizer_type in $REPO/backend/.env"
-  env TT_HOME="$DATA/.tunatale" MEDIA_DIR="$DATA/media" AUDIO_DIR="$DATA/output/audio" \
-    DATABASE_URL="sqlite:///$DATA/tunatale_sl.db" \
-    DATABASE_URLS="{$dburls}" \
-    AUTH_DATABASE_URL="sqlite:///$DATA/auth.db" LEMMATIZER_TYPE=table \
-    SYNC_ENABLED="${SYNC_ENABLED:-false}" PARKED_AT="${PARKED_AT:-}" \
+  env "${INSTANCE_ENV[@]}" \
     nohup .venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port "$API_PORT" \
       --ssl-keyfile ../certs/localhost-key.pem --ssl-certfile ../certs/localhost.pem \
       < /dev/null > "$RUN/api.log" 2>&1 &
@@ -293,6 +329,7 @@ case "${1:-}" in
     ;;
   start) start ;;
   stop) stop ;;
+  compare) compare_instances ;;
   to-laptop)
     ref="$(prod_ref)"
     # A laptop checkout that already contains prod's commit stays: its code can read
@@ -304,7 +341,7 @@ case "${1:-}" in
     # deploy, what is wanted is `update`. (Written the wrong way round in the
     # 2026-09-21 handoff and caught before it was run.)
     laptop_live && die "learning is already on the laptop — to-laptop would overwrite it with prod's older copy. After a deploy use: ./switch.sh update"
-    [ "${2:-}" = --apply ] || { transfer to-dev; exit 0; }
+    [ "${2:-}" = --apply ] || { transfer to-dev; compare_instances || true; exit 0; }
     running && stop
     build "$ref"          # prod's commit or newer, so the code can read prod's data
     touch "$LIVE_ENV"
@@ -313,14 +350,16 @@ case "${1:-}" in
     start
     echo "==> learning is on the laptop: $(laptop_url)  (prod is parked and points there)"
     unchecked_takes
+    compare_instances || true
     ;;
   to-prod)
     require_prod_caught_up
-    [ "${2:-}" = --apply ] || { transfer to-prod; exit 0; }
+    [ "${2:-}" = --apply ] || { transfer to-prod; compare_instances || true; exit 0; }
     running && stop
     transfer to-prod --apply
     echo "==> learning is on prod again (the laptop instance is stopped)"
+    compare_instances || true
     ;;
-  -h|--help|"") sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|"") sed -n '2,32p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command: $1 (try --help)" ;;
 esac

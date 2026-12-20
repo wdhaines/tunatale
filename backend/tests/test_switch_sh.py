@@ -10,6 +10,7 @@ here reads or stops the real laptop instance. `uv` and `bun` are stubs.
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -80,8 +81,11 @@ class Sandbox:
         )
         return done.stdout.strip()
 
-    def run(self, *args: str, prod: str | None = None) -> subprocess.CompletedProcess[str]:
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("TT_", "GIT_"))}
+    def run(
+        self, *args: str, prod: str | None = None, env: dict[str, str] | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        extra = env or {}
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("TT_", "GIT_"))} | extra
         env |= {"PATH": f"{self.bin}:{env['PATH']}", "TT_LIVE_ROOT": str(self.root)}
         if prod:
             env["TT_LIVE_REF"] = prod  # what prod is said to run
@@ -175,3 +179,65 @@ def test_status_says_how_many_takes_the_box_could_not_check(box):
         (listed / name).write_text("{}")
     out = box.run("status").stdout
     assert "2 audio take(s)" in out and "./tt-live check-takes" in out
+
+
+def _report(parked: str) -> str:
+    runtime = {k: "1" for k in ("python", "sqlite", "openssl", "ffmpeg", "utc_offset")}
+    return json.dumps({"runtime": runtime, "packages": {}, "settings": {"parked_languages": parked}})
+
+
+def _instances_report(box: Sandbox, *, laptop: str, prod: str | None) -> dict[str, str]:
+    """Stub both sides' interpreters: each swallows the piped script and answers with its report."""
+    scripts = box.repo / "backend/scripts"
+    scripts.mkdir(parents=True, exist_ok=True)
+    shutil.copy(REPO / "backend/scripts/compare_instances.py", scripts)
+    python = box.root / "app/backend/.venv/bin/python"
+    box._script(
+        python,
+        f'[ "$*" = "-m app.build_data" ] && exit 0\n[ "$1" = - ] || exit 1\ncat >/dev/null\n'
+        f'echo "$DATABASE_URLS $PARKED_LANGUAGES" > "{box.root}/seen"\necho \'{_report(laptop)}\'',
+    )
+    answer = "exit 255" if prod is None else f"cat >/dev/null; echo '{_report(prod)}'"
+    box._script(box.bin / "ssh", f'case "$*" in *compose*exec*) {answer} ;; esac')
+    with (box.root / "live.env").open("a") as env:
+        env.write("PARKED_LANGUAGES='[\"sl\"]'\n")
+    (box.root / "app/backend/app/plugins/languages/ceb").mkdir(parents=True, exist_ok=True)
+    return {"TT_DEPLOY_USER": "someone"}
+
+
+def test_compare_passes_when_the_two_instances_match(box):
+    box.laptop_at(box.commits[2])
+    env = _instances_report(box, laptop="x", prod="x")
+    result = box.run("compare", env=env)
+    assert result.returncode == 0, result.stderr
+    assert "match" in result.stdout
+    # The laptop answers with the settings its server runs on, not the dev server's.
+    assert (box.root / "seen").read_text() == f'{{"ceb": "sqlite:///{box.root}/data/tunatale_ceb.db"}} ["sl"]\n'
+
+
+def test_compare_fails_when_they_differ(box):
+    box.laptop_at(box.commits[2])
+    result = box.run("compare", env=_instances_report(box, laptop="x", prod="y"))
+    assert result.returncode == 1
+    assert "PARKED_LANGUAGES" in result.stdout
+
+
+@pytest.mark.parametrize("args", [("to-prod",), ("to-prod", "--apply"), ("to-laptop",)])
+def test_a_switch_ends_by_naming_what_differs_and_still_switches(box, args):
+    box.laptop_at(box.commits[2], live=args[0] == "to-prod")
+    env = _instances_report(box, laptop="x", prod="y")
+    result = box.run(*args, prod=box.commits[2], env=env)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.index("TRANSFER") < result.stdout.index("PARKED_LANGUAGES")
+
+
+def test_an_instance_that_cannot_be_read_is_said_not_passed(box):
+    box.laptop_at(box.commits[2])
+    result = box.run("compare", env=_instances_report(box, laptop="x", prod=None))
+    assert result.returncode == 2
+    assert "NOT compared" in result.stderr
+
+
+def test_deploy_compares_after_the_box_is_healthy():
+    deploy = (REPO / "deploy.sh").read_text()
+    assert deploy.index('echo "==> deployed $TAG"') < deploy.index('"$REPO_ROOT/switch.sh" compare')

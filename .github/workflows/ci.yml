@@ -149,7 +149,8 @@ jobs:
           cache-suffix: lean-py
 
       - name: Set up Python
-        run: uv python install 3.14
+        working-directory: backend  # where .python-version is
+        run: uv python install
 
       - name: Install dependencies
         run: uv sync --no-default-groups --group dev
@@ -342,7 +343,8 @@ jobs:
           cache-suffix: lean-py
 
       - name: Set up Python
-        run: uv python install 3.14
+        working-directory: backend  # where .python-version is
+        run: uv python install
 
       - name: Install dependencies
         run: uv sync --no-default-groups --group dev
@@ -440,7 +442,8 @@ jobs:
           cache-suffix: lean-py
 
       - name: Set up Python
-        run: uv python install 3.14
+        working-directory: backend  # where .python-version is
+        run: uv python install
 
       - name: Install backend dependencies (rule 6b check)
         working-directory: backend
@@ -596,7 +599,8 @@ jobs:
           cache-suffix: lean-e2e
 
       - name: Set up Python
-        run: uv python install 3.14
+        working-directory: backend  # where .python-version is
+        run: uv python install
 
       # E2E DELIBERATELY DIVERGES FROM THE OTHER JOBS, and only this job does.
       # The three heavy groups exist for lemmatization (classla/stanza) and
@@ -970,7 +974,8 @@ jobs:
           cache-suffix: lean-py
 
       - name: Set up Python
-        run: uv python install 3.14
+        working-directory: backend  # where .python-version is
+        run: uv python install
 
       - name: Install dependencies
         run: uv sync --no-default-groups --group dev

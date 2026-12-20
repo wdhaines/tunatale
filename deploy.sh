@@ -170,3 +170,6 @@ if [ -n "$STALE" ]; then
   ssh_box "sudo docker rmi $(printf '%s ' $STALE) >/dev/null" || echo "deploy: image prune failed (harmless; disk only)" >&2
 fi
 ssh_box "sudo docker compose -f $REMOTE_DIR/docker-compose.yml ps --format '{{.Service}}\t{{.Image}}\t{{.Status}}'"
+
+# A difference is named, never a failed deploy: the box is already healthy on $TAG.
+"$REPO_ROOT/switch.sh" compare || true
