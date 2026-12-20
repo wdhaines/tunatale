@@ -148,6 +148,12 @@
 	// longer due post-grade. Single-level, mirrors the backend snapshot.
 	const undoable = $derived(Boolean(tooltipActions?.isGradeUndoable?.(word)));
 
+	// The tap that starts a word answers in its own time; the word says so
+	// meanwhile, and says when it failed (tunatale-v7c4.3). No buttons while it
+	// waits: the second half of a double tap would land on whichever took the
+	// place of "Start learning".
+	const addStatus = $derived(tooltipActions?.wordAddStatus?.(word) ?? null);
+
 	// The normal due-grade path: the active direction is due and tracked.
 	const gotItApplies = $derived(
 		word.is_due && word.active_direction != null && word.srs_item_id != null
@@ -172,7 +178,7 @@
 	// Grade-button label
 	const ratable = $derived(gotItApplies || readAheadApplies);
 	const gradeLabel = $derived(
-		productionCloze && !undoable
+		addStatus === 'adding' || (productionCloze && !undoable)
 			? null
 			: undoable
 			? t('wordSpan.undo')
@@ -216,15 +222,19 @@
 	cardTranslation={gloss.card}
 	{word}
 	{sentence}
-	actions={tooltipActions}
+	actions={addStatus === 'adding' ? undefined : tooltipActions}
+	status={addStatus && {
+		text: t(addStatus === 'adding' ? 'wordSpan.adding' : 'wordSpan.addFailed'),
+		failed: addStatus === 'failed'
+	}}
 	suppressed={!showTooltip}
 	{gradeLabel}
 	{onGrade}
 	{ratings}
 	{masteryLabel}
 	{masterySides}
-	{onStartPhrase}
-	{onCloze}
+	onStartPhrase={addStatus === 'adding' ? null : onStartPhrase}
+	onCloze={addStatus === 'adding' ? null : onCloze}
 >
 	<span
 		class="word-wrapper"
@@ -238,11 +248,14 @@
 			class:word-overdue={!productionCloze && overdueRatio >= 1 && overdueRatio < 3}
 			class:word-overdue-far={!productionCloze && overdueRatio >= 3}
 			class:word-blurred={blurred}
+			class:word-adding={addStatus === 'adding'}
+			class:word-add-failed={addStatus === 'failed'}
 			style={railProps ?? undefined}
 			role="button"
 			tabindex="0"
 			data-line-index={lineIndex}
 			data-word-index={wordIndex}
+			aria-busy={addStatus === 'adding' ? 'true' : undefined}
 			aria-label={blurred ? t('wordSpan.hiddenWord') : undefined}
 			onclick={blurred ? reveal : undefined}
 			onkeydown={handleKeydown}
@@ -296,6 +309,24 @@
 		   copying out the answer. */
 		filter: blur(5px);
 		user-select: none;
+	}
+	.word-adding {
+		background-color: rgba(99, 102, 241, 0.28);
+		animation: word-adding 1s ease-in-out infinite alternate;
+	}
+	@keyframes word-adding {
+		to {
+			background-color: rgba(99, 102, 241, 0.08);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.word-adding {
+			animation: none;
+		}
+	}
+	.word-add-failed {
+		outline: 2px solid var(--color-danger, #dc2626);
+		outline-offset: 1px;
 	}
 	.word-selected {
 		background-color: rgba(99, 102, 241, 0.2);

@@ -589,17 +589,20 @@ describe("/c/[curriculumId]/l/[lessonId] page", () => {
           translation: "",
           // Where a cloze's sentence translation is looked up (tunatale-0ycs).
           lesson_id: "l1",
+          // Introduced + reviewed: the server records the first Good (tunatale-v7c4.3).
+          start: true,
         });
-        // Introduced + reviewed: the newly created card id is graded recognition.
-        expect(mockSubmitDrill).toHaveBeenCalledWith(1, "recognition", "good");
+        expect(mockSubmitDrill).not.toHaveBeenCalled();
         expect(mockGetTranscript).toHaveBeenCalledWith("l1");
       });
     });
 
-    it("unknown FUNCTION word grades PRODUCTION: its base card is a production-only cloze", async () => {
+    it("unknown FUNCTION word undoes PRODUCTION: its base card is a production-only cloze", async () => {
       // Live 2026-09-24: "Start learning" on Tagalog "ba" created the cloze, then
-      // graded recognition — a direction the cloze does not have — and 500'd.
+      // graded recognition — a direction the cloze does not have — and 500'd. The
+      // server picks the graded direction now; the page picks the undone one.
       const t = makeTranscriptWithWord({ active_state: "unknown" });
+      const started = makeTranscriptWithWord({ active_state: "learning", srs_item_id: 7 });
       mockCreateBaseCard.mockResolvedValue({
         id: 7,
         was_created: true,
@@ -631,8 +634,7 @@ describe("/c/[curriculumId]/l/[lessonId] page", () => {
           },
         },
       });
-      mockSubmitDrill.mockResolvedValue({ new_due_at: "", new_state: "learning" });
-      mockGetTranscript.mockResolvedValue(t);
+      mockGetTranscript.mockResolvedValue(started);
 
       const { findByRole } = render(Page, {
         props: { data: { curriculum, lesson, audio, transcript: t } },
@@ -640,10 +642,10 @@ describe("/c/[curriculumId]/l/[lessonId] page", () => {
 
       await fireEvent.click(await findByRole("button", { name: "Start learning" }));
 
+      await fireEvent.click(await findByRole("button", { name: "Undo ↩" }));
       await waitFor(() => {
-        expect(mockSubmitDrill).toHaveBeenCalledWith(7, "production", "good");
+        expect(vi.mocked(api.undoGrade)).toHaveBeenCalledWith(7, "production");
       });
-      expect(mockSubmitDrill).not.toHaveBeenCalledWith(7, "recognition", "good");
     });
 
     it.each(["production", "recognition"] as const)(

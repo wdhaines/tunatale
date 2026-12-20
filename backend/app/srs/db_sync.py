@@ -707,7 +707,7 @@ class DbSyncMixin:
             ).fetchone()
         return (row["dirty_fields"] or "") if row else ""
 
-    def set_translation_dirty(self, guid: str, translation: str) -> None:
+    def set_translation_dirty(self, guid: str, translation: str, *, unless_changed_from: str | None = None) -> bool:
         """Backfill `translation` for `guid` and append it to dirty_fields.
 
         The gloss-retry path (``cards/gloss_llm``): a word the lesson generator
@@ -720,14 +720,18 @@ class DbSyncMixin:
         Deliberately does NOT recompute the guid, unlike
         ``update_collocation_fields``: the guid is keyed on the card's FRONT, and
         a gloss arriving late must not re-key a row that Anki already links to.
+
+        With *unless_changed_from*, the meaning the card had when the gloss was
+        asked for, a card that says something else by now was edited and is kept
+        (tunatale-v7c4.3). Returns whether it wrote.
         """
         with self._get_conn() as conn:
             row = conn.execute(
-                "SELECT dirty_fields FROM collocations WHERE guid = ?",
+                "SELECT translation, dirty_fields FROM collocations WHERE guid = ?",
                 (guid,),
             ).fetchone()
-            if row is None:
-                return
+            if row is None or (unless_changed_from is not None and row["translation"] != unless_changed_from):
+                return False
             existing = {f for f in (row["dirty_fields"] or "").split(",") if f}
             existing.add("translation")
             conn.execute(
@@ -736,6 +740,7 @@ class DbSyncMixin:
                 (translation, ",".join(sorted(existing)), guid),
             )
             self._commit(conn)
+        return True
 
     def set_sentence_translation_dirty(self, guid: str, sentence_translation: str) -> None:
         """Update sentence_translation for `guid` and append `sentence_translation` to dirty_fields.

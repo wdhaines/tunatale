@@ -73,7 +73,6 @@
 	let error = $state('');
 	let confirmingDeleteDay = $state(false);
 	let deletingDay = $state(false);
-	let wordActionInFlight = $state(false);
 	let showRegenHelp = $state(false);
 
 	let playbackController = $state<PlaybackController | null>(null);
@@ -184,9 +183,10 @@
 		transcript = null;
 		transcriptLoading = true;
 		error = '';
+		const lands = reading.beginRead();
 		api.getTranscript(lessonId)
 			.then((t) => {
-				if (data.lesson.id === lessonId) transcript = t;
+				if (data.lesson.id === lessonId && lands()) transcript = t;
 			})
 			.catch((e) => {
 				if (data.lesson.id === lessonId) error = e instanceof Error ? e.message : String(e);

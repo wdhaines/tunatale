@@ -1539,12 +1539,18 @@ export class TunaTaleAPI {
     language_code: string;
     translation?: string;
     lesson_id?: string;
+    /** Record the first Good too, so the card is learning when this answers. */
+    start?: boolean;
   }): Promise<{ id: number; was_created: boolean; item: SRSItemDetail }> {
-    return this.request("/api/srs/items/base", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    const pending = this.request<{ id: number; was_created: boolean; item: SRSItemDetail }>(
+      "/api/srs/items/base",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+    );
+    return body.start ? changesCards(pending) : pending;
   }
 
   /** A second card for a spelling's other meaning (bd tunatale-ceuc): `item_id`

@@ -1713,7 +1713,12 @@ export interface paths {
      *       - content word  → vocab (recognition + production)
      *     Both created in NEW state. Idempotent by the base guid. Honors the
      *     add_collocation card-adding contract (no Anki ids; sync_create_new mints +
-     *     links). No LLM auto-translate here — the caller passes the transcript gloss.
+     *     links).
+     *
+     *     Nothing here waits on a network (tunatale-v7c4.3: one tap took 38 s). The card
+     *     is made with the meaning at hand, graded when the caller asks to ``start`` it,
+     *     and answered; ``_complete_base_card`` then gets the model's gloss, the picture
+     *     and the sound.
      */
     post: operations["create_base_card_api_srs_items_base_post"];
     delete?: never;
@@ -2673,6 +2678,11 @@ export interface components {
       lesson_id?: string | null;
       /** Sentence */
       sentence: string;
+      /**
+       * Start
+       * @default false
+       */
+      start: boolean;
       /** Surface */
       surface: string;
       /**

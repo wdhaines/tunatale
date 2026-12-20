@@ -2618,6 +2618,15 @@ async def create_item(body: CreateItemRequest, request: Request):
     return _item_to_dict(row_id, item, lang, image_url, audio_url, db=db)
 
 
+def _insert_card(db, unit: SyntacticUnit, language_code: str) -> tuple[int, bool]:
+    """Add *unit* (idempotent by guid); its ``(collocation id, was_created)``."""
+    was_created = db.add_collocation(unit, language_code=language_code)
+    coll_id = db.get_collocation_id_by_guid(compute_guid(unit.text, language_code, unit.disambig_key or ""))
+    if coll_id is None:  # pragma: no cover — defensive; add_collocation just inserted
+        raise HTTPException(status_code=500, detail="Failed to create collocation")
+    return coll_id, was_created
+
+
 async def _persist_new_card(
     db,
     unit: SyntacticUnit,
@@ -2631,22 +2640,18 @@ async def _persist_new_card(
 ) -> dict:
     """Add a NEW collocation and return its ``{id, was_created, item}`` dict.
 
-    Shared persistence tail for the card-creating endpoints (``/items/base`` and
-    ``/inflection-clozes``): insert (idempotent by guid), look the id back up,
+    Shared persistence tail for the card-creating endpoints that complete the card
+    before they answer (``/items/sense`` and ``/inflection-clozes``): insert (idempotent by guid), look the id back up,
     best-effort synthesize cloze audio when ``synthesize`` and the row is newly
     created, then serialize. ``audio_sentence`` is the *raw* sentence (never the
     pre-clozed ``source_sentence``) and ``audio_word`` the surface to voice.
     ``media_word`` is forwarded to ``_generate_add_time_media`` as the word to
     fetch image/audio for — ``None`` (the default) falls back to ``unit.text``,
     so the /inflection-clozes caller needs no change. For a
-    newly-created *vocab* base card, fetch image + word audio inline so it's
+    newly-created *vocab* card, fetch image + word audio inline so it's
     complete in /review without a sync (no-op for cloze / missing Pixabay key).
     """
-    was_created = db.add_collocation(unit, language_code=language_code)
-    guid = compute_guid(unit.text, language_code, unit.disambig_key or "")
-    coll_id = db.get_collocation_id_by_guid(guid)
-    if coll_id is None:  # pragma: no cover — defensive; add_collocation just inserted
-        raise HTTPException(status_code=500, detail="Failed to create collocation")
+    coll_id, was_created = _insert_card(db, unit, language_code)
 
     if synthesize and was_created:
         try:
@@ -2757,7 +2762,7 @@ def _gloss_fits(passed: str, model: str) -> bool:
 
 
 async def _dictionary_gloss(
-    request: Request, *, surface: str, front: str, language_code: str, upos: str | None, sentence: str
+    llm_client, *, surface: str, front: str, language_code: str, upos: str | None, sentence: str
 ) -> str:
     """The dictionary meaning of a vocab card's *front*, or "" to keep the gloss.
 
@@ -2771,7 +2776,6 @@ async def _dictionary_gloss(
     sense the model picked for a "pumunta" card (live, 2026-09-24). "" with no
     model, or on an answer that is not a gloss.
     """
-    llm_client = app_state.llm(request)
     if llm_client is None:
         return ""
     return await generate_word_gloss(
@@ -2824,7 +2828,7 @@ def _backfill_sentence_translation(
     status_code=200,
     response_model=CreateCardResponse,
 )
-async def create_base_card(body: CreateBaseCardRequest, request: Request) -> dict:
+async def create_base_card(body: CreateBaseCardRequest, request: Request, background_tasks: BackgroundTasks) -> dict:
     """Create a base card for an unknown clicked word (Phase 5, Part C / decision 8, C-a).
 
     Branches by word type (the word-learning state machine):
@@ -2832,7 +2836,12 @@ async def create_base_card(body: CreateBaseCardRequest, request: Request) -> dic
       - content word  → vocab (recognition + production)
     Both created in NEW state. Idempotent by the base guid. Honors the
     add_collocation card-adding contract (no Anki ids; sync_create_new mints +
-    links). No LLM auto-translate here — the caller passes the transcript gloss.
+    links).
+
+    Nothing here waits on a network (tunatale-v7c4.3: one tap took 38 s). The card
+    is made with the meaning at hand, graded when the caller asks to ``start`` it,
+    and answered; ``_complete_base_card`` then gets the model's gloss, the picture
+    and the sound.
     """
     db = request.state.srs_db
     lang = body.language_code
@@ -2876,26 +2885,18 @@ async def create_base_card(body: CreateBaseCardRequest, request: Request) -> dic
     # gloss. A cloze keeps its gloss: it names a grammatical role, and the
     # curated ones (og, si) must not be re-glossed away.
     translation = body.translation
+    settled = ""
     if card_type == "vocab":
-        gloss = await _dictionary_gloss(
-            request, surface=body.surface, front=front, language_code=lang, upos=upos, sentence=body.sentence
-        )
-        # No model (offline, 2026-10-21) used to keep the lesson's in-context gloss
-        # silently, and the base card hibalo kept nakahibalo's 'knew' (tunatale-iiwm.5).
-        # The language's dictionary stands in, and either fallback says so.
-        if not gloss and (gloss := dictionary_gloss(lang, front)):
-            _logger.warning("base card %r: no gloss from the model; took the dictionary's %r", front, gloss)
-        elif not gloss:
-            _logger.warning(
-                "base card %r: no gloss from the model or the dictionary; kept the lesson's %r", front, translation
-            )
-        translation = gloss or translation
         # A listed pronoun's gloss is the pronoun table's (kami is "we (not
         # including you)", not "we"), under the same tag gate as the pronoun veto:
         # a listed word the tagger read as something else is not that pronoun.
         if upos in (None, "", "PRON"):
-            translation = pronoun_gloss(lemma, lang) or translation
-        translation = spatial_gloss(lemma, lang) or translation
+            settled = pronoun_gloss(lemma, lang) or ""
+        settled = spatial_gloss(lemma, lang) or settled
+        # Any other word's is the model's, after the response. Until then, and for
+        # good when there is no answer, the language's dictionary stands in, then
+        # the lesson's gloss.
+        translation = settled or dictionary_gloss(lang, front) or translation
 
     # A cloze shows its sentence, so it carries the sentence's English (Anki's
     # Back Extra). Before tunatale-0ycs this endpoint dropped it, and every
@@ -2921,18 +2922,85 @@ async def create_base_card(body: CreateBaseCardRequest, request: Request) -> dic
         # lemmatizer) falls back to the lemma lookup (tunatale-vvb6).
         article=get_gender_article(lang, gender, lemma=headword) if upos == "NOUN" else "",
     )
-    result = await _persist_new_card(
-        db,
-        unit,
-        lang,
-        synthesize=is_func,
-        audio_sentence=body.sentence,
-        audio_word=body.surface,
-        llm=app_state.llm(request),
-        media_word=headword,
-    )
+    coll_id, was_created = _insert_card(db, unit, lang)
+    if body.start:
+        # Through the one grading path. No await reaches the event loop between the
+        # insert and this, so nothing can read the card in between.
+        directions = db.get_collocation_by_id(coll_id)[1].directions
+        first = Direction.RECOGNITION if Direction.RECOGNITION in directions else Direction.PRODUCTION
+        if directions[first].state is SRSState.NEW:
+            await drill_feedback(coll_id, first.value, DrillRequest(rating="good"), request)
+    if was_created:
+        background_tasks.add_task(
+            app_state.background_work(request.app).track("base_card", _complete_base_card),
+            db,
+            app_state.llm(request),
+            coll_id,
+            unit,
+            language_code=lang,
+            surface=body.surface,
+            sentence=body.sentence,
+            upos=upos,
+            media_word=headword,
+            settled=bool(settled),
+        )
+    result = _card_response(db, coll_id, db.get_collocation_by_id(coll_id)[1], lang, was_created=was_created)
     _backfill_sentence_translation(db, unit, lang, sentence_translation, result)
     return result
+
+
+async def _complete_base_card(
+    db,
+    llm,
+    coll_id: int,
+    unit: SyntacticUnit,
+    *,
+    language_code: str,
+    surface: str,
+    sentence: str,
+    upos: str | None,
+    media_word: str,
+    settled: bool,
+) -> None:
+    """Give a card the reader just added its dictionary meaning, picture and sound, AFTER the response.
+
+    The gloss comes first because the picture is looked up by it (as in
+    ``_complete_listen_media``). It is written dirty, since a sync may have minted
+    the note meanwhile, and only over the meaning the card was made with: an edit
+    made while the model was thinking is kept. *settled*: the meaning is a
+    curated table's and is not asked about.
+    """
+    if unit.card_type == "cloze":
+        try:
+            await synthesize_cloze_audios(db, coll_id, sentence, surface, voice=get_tts_voice(language_code))
+        except Exception:
+            _logger.warning("Failed to synthesize cloze audio for %r", unit.text)
+        return
+    if not settled:
+        gloss = await _dictionary_gloss(
+            llm, surface=surface, front=unit.text, language_code=language_code, upos=upos, sentence=sentence
+        )
+        if gloss:
+            guid = compute_guid(unit.text, language_code, unit.disambig_key or "")
+            db.set_translation_dirty(guid, gloss, unless_changed_from=unit.translation)
+        else:
+            # Said out loud: offline on 2026-10-21 the base card hibalo silently kept
+            # nakahibalo's 'knew' (tunatale-iiwm.5).
+            why = (
+                "no gloss from the model; took the dictionary's"
+                if dictionary_gloss(language_code, unit.text)
+                else "no gloss from the model or the dictionary; kept the lesson's"
+            )
+            _logger.warning("base card %r: %s %r", unit.text, why, unit.translation)
+    now = db.get_collocation_by_id(coll_id)
+    if now is None:
+        return  # Removed while the gloss was asked for.
+    try:
+        await _generate_add_time_media(
+            db, llm, coll_id, now[1].syntactic_unit, language_code=language_code, media_word=media_word
+        )
+    except Exception:
+        _logger.warning("base card %r: media failed", unit.text, exc_info=True)
 
 
 @router.post("/items/sense", status_code=200, response_model=CreateCardResponse)
@@ -2985,7 +3053,7 @@ async def create_sense_card(body: CreateSenseCardRequest, request: Request) -> d
 
     analysis = await _analyze_surface(db, lang, body.sentence, body.surface)
     regloss = await _dictionary_gloss(
-        request,
+        app_state.llm(request),
         surface=body.surface,
         front=first.text,
         language_code=lang,

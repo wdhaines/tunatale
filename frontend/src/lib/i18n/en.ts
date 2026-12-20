@@ -826,6 +826,8 @@ export const en = {
   // WordSpan.svelte
   "wordSpan.undo": "Undo ↩",
   "wordSpan.startLearning": "Start learning",
+  "wordSpan.adding": "Adding…",
+  "wordSpan.addFailed": "Not added. Try again.",
 
   // AudioDownloads.svelte
   "audioDownloads.downloadAll": "Download All Sections",
