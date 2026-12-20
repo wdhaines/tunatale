@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -74,16 +75,21 @@ def test_every_deliberate_difference_is_a_real_setting_with_a_reason():
 
 
 def _run_report(**env) -> dict:
-    """As switch.sh runs it: piped into the instance's own interpreter, whatever its commit."""
-    done = subprocess.run(
-        [sys.executable, "-", "report"],
-        input=SCRIPT.read_text(),
-        capture_output=True,
-        text=True,
-        check=True,
-        cwd=BACKEND,
-        env={"PATH": os.environ["PATH"], **env},
-    )
+    """As switch.sh runs it: piped into the instance's own interpreter, whatever its commit.
+
+    From an empty folder, because Settings reads ``.env`` from the working directory and a
+    developer's own DATABASE_URLS there is merged into the one given here.
+    """
+    with tempfile.TemporaryDirectory() as empty:
+        done = subprocess.run(
+            [sys.executable, "-", "report"],
+            input=SCRIPT.read_text(),
+            capture_output=True,
+            text=True,
+            check=True,
+            cwd=empty,
+            env={"PATH": os.environ["PATH"], "PYTHONPATH": str(BACKEND), **env},
+        )
     return json.loads(done.stdout)
 
 

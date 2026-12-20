@@ -1642,11 +1642,13 @@ def test_no_public_method_walks_every_entry(committed):
     (tunatale-ote1), and with entries parsed on access a walk would parse them all."""
     from tests._helpers.ceb_lexicon_corpus import corpus, outputs
 
-    rows = corpus(committed, every=400, roots=2, ui_every=40)
+    # Every row asks every public method, so a few dozen show a walk. 218 rows cost ~13 ms each on
+    # a cold decoder, which the CPU budget's warm re-run sometimes still is (tunatale-davu).
+    rows = corpus(committed, every=1000, roots=1, ui_every=100)
     lex = committed.variant()
     lex.entries = _ScanCountingList(committed.entries)
     _ScanCountingList.walks = 0
     for row in rows:
         outputs(lex, row)
-    assert len(rows) > 100
+    assert len(rows) > 50
     assert _ScanCountingList.walks == 0
