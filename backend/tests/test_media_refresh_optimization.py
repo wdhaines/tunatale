@@ -12,6 +12,8 @@ import hashlib
 import os
 import sqlite3
 
+import pytest
+
 from app.srs.database import SRSDatabase
 
 # ---------------------------------------------------------------------------
@@ -381,6 +383,66 @@ class TestHashSkip:
             row = db.find_media_by_anki_filename("changing.jpg", collocation_id=coll_id)
             assert row is not None
             assert row["mtime_ns"] == new_mtime
+        finally:
+            db.close()
+
+
+_S = 1_700_000_000 * 1_000_000_000  # a whole second, in nanoseconds
+
+
+class TestWholeSecondTimes:
+    """switch.sh's rsync carries whole seconds, so a stored time and its file's can differ
+    by the lost fraction alone (tunatale-qr3o). Same size and second, one side without a
+    fraction: the same file, not read again.
+
+    The file's bytes are swapped for others of the same length, so a re-read shows up as
+    ``updated_media`` and a skip as ``unchanged_media``.
+    """
+
+    @pytest.mark.parametrize(
+        ("stored", "on_disk", "reread"),
+        [
+            pytest.param(_S + 123_456_789, _S, False, id="file-lost-its-fraction"),
+            pytest.param(_S, _S + 123_456_789, False, id="row-has-no-fraction"),
+            pytest.param(_S + 999_999_999, _S, False, id="truncated-not-rounded"),
+            pytest.param(_S + 123_456_789, _S + 123_456_790, True, id="both-fractions-differ"),
+            pytest.param(_S, _S + 1_000_000_000, True, id="whole-seconds-differ"),
+            pytest.param(_S + 999_999_999, _S + 1_000_000_000, True, id="next-second-without-fraction"),
+        ],
+    )
+    def test_reread_only_when_the_time_really_differs(self, tmp_path, stored, on_disk, reread):
+        result = self._refresh(tmp_path, stored, on_disk, b"differentcontent!")
+        assert (result["updated_media"], result["unchanged_media"]) == ((1, 0) if reread else (0, 1))
+
+    def test_another_size_in_the_same_second_is_reread(self, tmp_path):
+        result = self._refresh(tmp_path, _S + 123_456_789, _S, b"longer content than before")
+        assert (result["updated_media"], result["unchanged_media"]) == (1, 0)
+
+    @staticmethod
+    def _refresh(tmp_path, stored: int, on_disk: int, new_bytes: bytes) -> dict:
+        from app.models.syntactic_unit import SyntacticUnit
+        from app.plugins.anki_sync.import_seed import _refresh_media_for_collocation
+
+        media_dir = tmp_path / "tt_media"
+        media_dir.mkdir()
+        anki_dir = tmp_path / "anki_media"
+        anki_dir.mkdir()
+        src = anki_dir / "hus.jpg"
+        src.write_bytes(b"original content!")
+        os.utime(src, ns=(stored, stored))
+
+        db = SRSDatabase(":memory:")
+        try:
+            coll_id = db.add_collocation(
+                SyntacticUnit(text="hus", translation="house", word_count=1, difficulty=1, source="anki")
+            )
+            for content, mtime in ((b"original content!", stored), (new_bytes, on_disk)):
+                src.write_bytes(content)
+                os.utime(src, ns=(mtime, mtime))
+                assert src.stat().st_mtime_ns == mtime  # the filesystem kept the nanoseconds
+                results = {"new_media": 0, "updated_media": 0, "unchanged_media": 0, "collapsed_media": 0}
+                _refresh_media_for_collocation(anki_dir, ['<img src="hus.jpg">'], coll_id, media_dir, db, results)
+            return results
         finally:
             db.close()
 

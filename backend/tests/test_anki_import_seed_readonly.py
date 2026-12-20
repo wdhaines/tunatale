@@ -1078,6 +1078,34 @@ class TestRefreshMediaFromConn:
             db.close()
         assert res == {"new_media": 0, "updated_media": 0, "unchanged_media": 0, "collapsed_media": 0}
 
+    def test_logs_its_start_before_any_file_is_read(self, caplog):
+        """A long refresh must not be silent: 3 min 26 s on the box looked like a hang (tunatale-qr3o)."""
+        import logging
+        from pathlib import Path
+
+        from app.plugins.anki_sync.import_seed import refresh_media_from_conn
+        from app.srs.database import SRSDatabase
+        from tests._helpers.anki_sync_create_new import _make_dual_collection_conn
+
+        conn = _make_dual_collection_conn()
+        db = SRSDatabase(":memory:")
+        try:
+            with caplog.at_level(logging.INFO, logger="app.anki.sync"):
+                refresh_media_from_conn(
+                    conn,
+                    deck_name="0. Slovene",
+                    anki_media_path=Path("/nonexistent"),
+                    media_dir=Path("/nonexistent"),
+                    db=db,
+                )
+        finally:
+            db.close()
+        lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("MEDIA_REFRESH")]
+        assert lines == [
+            "MEDIA_REFRESH start deck='0. Slovene' notes=0 stored_files=0",
+            "MEDIA_REFRESH done new=0 updated=0 unchanged=0 collapsed=0",
+        ]
+
     def test_linked_notes_returns_media_counts(self):
         """refresh_media_from_conn processes linked notes and returns media dict."""
         from pathlib import Path

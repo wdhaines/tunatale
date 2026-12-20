@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import hashlib
+import logging
 import re
 from pathlib import Path
 from typing import Any
@@ -50,6 +51,26 @@ from app.srs.contrast_card import note_unit
 from app.srs.database import SRSDatabase
 from app.srs.drill_card import is_drill_media
 from app.srs.lemmatizer import headword_lemma
+
+_log = logging.getLogger("app.anki.sync")
+
+_NS_PER_S = 1_000_000_000
+
+
+def _same_mtime(stored_ns: int | None, current_ns: int) -> bool:
+    """Whether a stored modification time and a file's are the same one.
+
+    ``switch.sh`` copies media with rsync, which carries whole seconds: after a switch
+    every time differs from its stored one by the lost fraction, and the first sync re-read
+    and hashed every file (tunatale-qr3o). So a side with no fraction is compared by the
+    second. When both have one, they must be equal, which still catches a file changed
+    twice within a second.
+    """
+    if stored_ns is None:
+        return False
+    if stored_ns % _NS_PER_S and current_ns % _NS_PER_S:
+        return stored_ns == current_ns
+    return stored_ns // _NS_PER_S == current_ns // _NS_PER_S
 
 
 def _refresh_media_for_collocation(
@@ -93,11 +114,7 @@ def _refresh_media_for_collocation(
             existing_row = db.find_media_by_anki_filename(filename, collocation_id=coll_id)
         if existing_row is not None:
             stat = src.stat()
-            if (
-                existing_row["mtime_ns"] is not None
-                and existing_row["mtime_ns"] == stat.st_mtime_ns
-                and existing_row["bytes"] == stat.st_size
-            ):
+            if existing_row["bytes"] == stat.st_size and _same_mtime(existing_row["mtime_ns"], stat.st_mtime_ns):
                 results["unchanged_media"] = results.get("unchanged_media", 0) + 1
                 current_by_kind.setdefault(existing_row["kind"], set()).add(filename)
                 continue
@@ -195,6 +212,8 @@ def refresh_media_from_conn(
 
     linked = db.list_linked_anki_note_ids()
     preloaded_media = db.list_media_by_collocation_and_filename()
+    # Before the first file, so a long run says what it is doing.
+    _log.info("MEDIA_REFRESH start deck=%r notes=%d stored_files=%d", deck_name, len(notes), len(preloaded_media))
     with db.begin_transaction():
         for note in notes:
             coll_id = linked.get(note.id)
@@ -210,6 +229,13 @@ def refresh_media_from_conn(
                 preloaded_media=preloaded_media,
             )
 
+    _log.info(
+        "MEDIA_REFRESH done new=%d updated=%d unchanged=%d collapsed=%d",
+        results["new_media"],
+        results["updated_media"],
+        results["unchanged_media"],
+        results["collapsed_media"],
+    )
     return results
 
 
