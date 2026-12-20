@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.tt_live import LiveClient, LiveError, delete_item, main, plan_delete, read_token
+from scripts.tt_live import LiveClient, LiveError, check_takes, delete_item, main, plan_delete, read_token
 from tests.conftest import build_minimal_anki_db
 
 TOKEN = "agent-token-XYZ"
@@ -578,3 +578,55 @@ class TestRerender:
             )
         ]
         assert '"new_clips": 4' in capsys.readouterr().out
+
+
+class TestCheckTakes:
+    _CHECK = ("POST", "/api/admin/unchecked-takes/check")
+
+    @staticmethod
+    def _report(**kw) -> dict:
+        base = {"listed": 0, "waiting": 1, "passed": 1, "gone": 0, "unheard": 0, "failed": [], "max_usd": 0.0}
+        return base | {"cards": 0, "languages": [], "lessons": [], "lessons_not_rendered": []} | kw
+
+    def _run(self, server, report: dict, **kw):
+        url, seen, responses = server
+        responses[self._CHECK] = (200, report)
+        lines: list[str] = []
+        ok = check_takes(LiveClient(url, TOKEN), out=lines.append, **({"max_usd": 0.0, "since": None} | kw))
+        return ok, lines, seen
+
+    def test_all_good_draws_and_syncs_nothing(self, server) -> None:
+        ok, lines, seen = self._run(server, self._report())
+        assert ok and len(lines) == 1
+        assert [(s["path"], s["body"]) for s in seen] == [(self._CHECK[1], {"max_usd": 0.0})]
+
+    def test_a_bad_take_is_named_with_the_command_that_pays_for_it(self, server) -> None:
+        failed = [{"text": "kiri", "lesson": None, "failures": ["word"], "redrawn": False}]
+        ok, lines, _ = self._run(server, self._report(failed=failed, max_usd=0.0021), since="2026-12-19T18:57:00Z")
+        assert not ok
+        assert "kiri" in lines[-1] and "at most $0.0021" in lines[-1] and "--max-usd 0.01" in lines[-1]
+
+    def test_the_languages_changed_are_synced(self, server) -> None:
+        failed = [{"text": "kiri", "lesson": None, "failures": ["word"], "redrawn": True}]
+        ok, _, seen = self._run(server, self._report(failed=failed, max_usd=0.002, languages=["ceb"]), max_usd=0.01)
+        assert ok
+        assert [(s["path"], s["lang"]) for s in seen][1:] == [("/api/anki/peer-sync", "ceb")]
+
+    def test_what_is_left_undone_is_said(self, server) -> None:
+        failed = [{"text": "kiri", "lesson": None, "failures": ["word"], "redrawn": False}]
+        report = self._report(failed=failed, max_usd=0.002, unheard=2, lessons_not_rendered=["L"])
+        ok, lines, _ = self._run(server, report, max_usd=0.01)
+        assert not ok
+        assert "2 take(s) could not be heard" in lines[1]
+        assert "could not be drawn again: kiri" in lines[2]
+        assert lines[3].endswith(": L")
+
+    def test_the_command_exits_1_while_takes_wait(self, server, tmp_path, capsys) -> None:
+        url, _, responses = server
+        (tmp_path / "live.env").write_text("OWNER_EMAIL=o@example.com\n")
+        responses[("GET", "/api/auth/me")] = (200, {"email": "o@example.com"})
+        client = LiveClient(url, TOKEN)
+        responses[self._CHECK] = (200, self._report(unheard=1))
+        assert main(["check-takes"], client=client, root=tmp_path) == 1
+        responses[self._CHECK] = (200, self._report())
+        assert main(["check-takes", "--since", "2026-12-19T18:57:00Z"], client=client, root=tmp_path) == 0

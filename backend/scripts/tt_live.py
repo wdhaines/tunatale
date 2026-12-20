@@ -11,6 +11,8 @@ token's only reader, and it never prints it, logs it, or puts it in argv.
     tt-live delete-item ceb 812          # graves the Anki note, deletes the row, syncs
     tt-live render-estimate ceb <lesson> --section key_phrases
     tt-live rerender ceb <lesson> --section key_phrases --max-usd 0.01
+    tt-live check-takes                  # hear the takes the box could not check; draws nothing
+    tt-live check-takes --max-usd 0.05   # ... and draw the bad ones again, then sync
 
 The suggested permission rules allow ``health``, ``peer-sync`` and
 ``patch-item`` and leave ``delete-item`` to ask (owner: deletes still ask).
@@ -35,6 +37,13 @@ before running it). ``--section`` (repeatable) names section types; none means
 the whole lesson. A re-render after ``reroll_tts_clip.py`` evicts a take is how
 that take is redrawn on the live instance.
 
+``check-takes`` hears every take drawn where the take checks had no model (the
+box; tunatale-bcrf), through the live API, which has the models. Hearing is
+free. The bad ones are drawn again only when the dearest outcome fits
+``--max-usd`` (default 0: none), and then each language with a changed card is
+synced. ``--since`` also lists every card word voiced since that moment, for
+takes drawn before the list existed.
+
 ``patch-item`` sends both fields the route requires, taking the one not given
 from the row (read-only).
 
@@ -49,6 +58,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sqlite3
 import ssl
@@ -160,6 +170,28 @@ def rerender(client: LiveClient, lang: str, lesson_id: str, sections: list[str] 
         )
     body = _selection(lesson_id, sections)
     return client.request("POST", "/api/audio/rerender", lang=lang, body=body, timeout=RENDER_TIMEOUT_S)
+
+
+def check_takes(client: LiveClient, *, max_usd: float, since: str | None, out) -> bool:
+    """Hear the unchecked takes, replace what *max_usd* allows, sync what changed. False: some still wait."""
+    body = {"max_usd": max_usd, **({"since": since} if since else {})}
+    report = client.request("POST", "/api/admin/unchecked-takes/check", body=body, timeout=RENDER_TIMEOUT_S)
+    out(json.dumps(report, ensure_ascii=False))
+    for lang in report["languages"]:
+        out(json.dumps(client.peer_sync(lang)))
+    bad = [t["text"] for t in report["failed"] if not t["redrawn"]]
+    if report["unheard"]:
+        out(f"{report['unheard']} take(s) could not be heard: the check models did not load (see warnings.log)")
+    if bad and report["max_usd"] > max_usd:
+        out(
+            f"{len(bad)} bad take(s) still play: {', '.join(bad)}. Drawing them again costs at most "
+            f"${report['max_usd']:.4f}: tt-live check-takes --max-usd {math.ceil(report['max_usd'] * 100) / 100:.2f}"
+        )
+    elif bad:
+        out(f"{len(bad)} bad take(s) could not be drawn again: {', '.join(bad)} (see warnings.log)")
+    if report["lessons_not_rendered"]:
+        out(f"render these lessons again from the tools menu: {', '.join(report['lessons_not_rendered'])}")
+    return not (bad or report["unheard"] or report["lessons_not_rendered"])
 
 
 def mkcert_ca() -> str | None:
@@ -306,6 +338,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_delete = sub.add_parser("delete-item", help="grave the Anki note, delete the TT row, sync")
     p_delete.add_argument("lang")
     p_delete.add_argument("item_id", type=int)
+    p_takes = sub.add_parser("check-takes", help="hear the takes the box could not check; replace the bad ones")
+    p_takes.add_argument("--max-usd", type=float, default=0.0, help="draw bad takes again up to this (default: none)")
+    p_takes.add_argument("--since", help="also list card words voiced since this moment (ISO 8601 with a zone)")
     for name, help_ in (
         ("render-estimate", "what re-rendering a lesson (or some sections) would cost"),
         ("rerender", "re-render a lesson (or some sections), refused over --max-usd"),
@@ -348,6 +383,8 @@ def main(argv: list[str] | None = None, *, client: LiveClient | None = None, roo
             out(json.dumps(client.patch_item(args.lang, args.item_id, fields)))
         elif args.command == "render-estimate":
             out(json.dumps(render_estimate(client, args.lang, args.lesson_id, args.sections)))
+        elif args.command == "check-takes":
+            return 0 if check_takes(client, max_usd=args.max_usd, since=args.since, out=out) else 1
         elif args.command == "rerender":
             done = rerender(client, args.lang, args.lesson_id, args.sections, max_usd=args.max_usd, out=out)
             out(json.dumps(done))

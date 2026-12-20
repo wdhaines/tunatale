@@ -11,6 +11,7 @@ from typing import Any, Literal
 import anyio
 
 from app.audio.synth_plan import card_word_readings, stress_spelling, word_readings
+from app.audio.unchecked_takes import carry_normalized
 from app.languages import (
     card_surface_variants,
     get_ipa_for_card_words,
@@ -129,6 +130,21 @@ async def _langeek_image(
     return None
 
 
+def card_word_request(word: str, language_code: str, english: str) -> dict[str, Any]:
+    """What the app voice is asked for a card's *word*: the text, its reading and its stressed syllable.
+
+    A front listing spellings of one word ('manong, nong') is voiced as its first,
+    the full form, as 'dili, di' is (the owner, 2026-10-23). A phrase stays whole.
+    """
+    spoken = card_surface_variants(language_code, word)[0]
+    readings = _card_word_readings(spoken, language_code, english)
+    return {
+        "text": spoken,
+        "phonemes": readings,
+        "stress_spelling": stress_spelling(spoken, language_code, readings),
+    }
+
+
 def _card_word_readings(word: str, language_code: str, english: str) -> dict[str, str] | None:
     """The reading a card's word is voiced with, for a language that asked for one.
 
@@ -205,8 +221,6 @@ async def fetch_card_media(
     # Resolve the synthesis voice from the card's language so a non-Slovene card
     # never gets Slovene TTS. Callers may still override explicitly (tests).
     voice = tts_voice or get_tts_voice(language_code)
-    # A front listing spellings of one word ('manong, nong') is voiced as its first,
-    # the full form, as 'dili, di' is (the owner, 2026-10-23). A phrase stays whole.
     spoken = card_surface_variants(language_code, word)[0]
 
     result = MediaResult()
@@ -245,19 +259,18 @@ async def fetch_card_media(
         # Every non-FOUND outcome still falls back to TTS — the card must not be
         # blocked on a nice-to-have. audio_status is what keeps that fallback
         # from being silent.
-        readings = _card_word_readings(spoken, language_code, english)
-        audio = await tts_fn(
-            spoken,
-            voice=voice,
-            phonemes=readings,
-            stress_spelling=stress_spelling(spoken, language_code, readings),
-        )
+        asked = card_word_request(word, language_code, english)
+        audio = await tts_fn(asked.pop("text"), voice=voice, **asked)
         if audio is not None:
             result.audio_source = "tts"
             result.audio_bytes = audio
 
     if result.audio_bytes is not None and normalize:
-        result.audio_bytes = await anyio.to_thread.run_sync(norm_fn, result.audio_bytes)
+        drawn = result.audio_bytes
+        result.audio_bytes = await anyio.to_thread.run_sync(norm_fn, drawn)
+        if result.audio_source == "tts":
+            # A take no check could hear is listed by its bytes, which just changed (tunatale-bcrf).
+            await anyio.to_thread.run_sync(carry_normalized, drawn, result.audio_bytes)
 
     if not want_image:
         result.image_status = "skipped"

@@ -8,10 +8,12 @@ so the two can never disagree; the script's docstring explains every rule.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from app.audio import gemini38_tts, gemini_tts
 from app.audio.azure_tts import AzureTTSService
@@ -659,6 +661,44 @@ def estimate_render(
         cached_clips=cost.hits + cost.gemini_hits,
         gemini_usd=cost.gemini_usd,
     )
+
+
+def price_gemini_request(voice_id: str, model: str, request: Mapping[str, Any], *, today: date | None = None) -> float:
+    """The dollars one draw of *request* (``UncheckedTake.request``) costs, whatever the cache holds."""
+    value: _SynthValue = (
+        request["text"],
+        voice_id,
+        request.get("rate", "+0%"),
+        request.get("phonemes"),
+        None,
+        request.get("enunciation"),
+        request.get("line", False),
+        None,
+        request.get("stress_spelling"),
+        model,
+        request.get("ladder"),
+        None,
+    )
+    nowhere = GeminiTTSService(cache_dir=Path(os.devnull))  # no file is ever found there: every request is a miss
+    return _gemini_leg_stats({"draw": value}, nowhere, today=today if today is not None else date.today()).usd
+
+
+def lesson_gemini_files(lesson: Lesson, *, cache_dir: Path) -> set[str]:
+    """The names of the cache files a whole render of *lesson* plays from a Gemini voice."""
+    code = lesson.language_code
+    keys = collect_keys(
+        [whole_render(lesson)],
+        language_code=code,
+        preprocessor=get_preprocessor(code),
+        planner=get_phoneme_planner(code),
+        target_locale=get_tts_locale(code),
+        syllabify_fn=None,
+        slicer_enabled=False,
+        parent_rate=PARENT_RATE,
+        slow_word_fn=get_slow_word(code),
+    )
+    gemini = GeminiTTSService(cache_dir=cache_dir)
+    return {f.name for v in keys.gemini_values for _path, files, _said in gemini_files(gemini, v) for f in files}
 
 
 def natural_take(lesson: Lesson, text: str, *, cache_dir: Path, voice_id: str | None = None) -> Path | None:

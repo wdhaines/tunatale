@@ -25,6 +25,14 @@ completed  # GET /api/admin/background-work (ops endpoint, no screen calls it).
 errors  # POST /api/admin/refresh-media (ops endpoint, no screen calls it).
 unchanged  # POST /api/admin/refresh-media (ops endpoint, no screen calls it).
 present  # GET /api/admin/tts-cache (ops endpoint, no screen calls it).
+drawn_at  # GET /api/admin/unchecked-takes (ops endpoint, no screen calls it).
+takes  # GET /api/admin/unchecked-takes (ops endpoint, no screen calls it).
+failures  # POST /api/admin/unchecked-takes/check (read by `tt-live check-takes`, no screen calls it).
+lessons_not_rendered  # POST /api/admin/unchecked-takes/check (read by `tt-live check-takes`, no screen calls it).
+listed  # POST /api/admin/unchecked-takes/check (read by `tt-live check-takes`, no screen calls it).
+max_usd  # POST /api/admin/unchecked-takes/check (read by `tt-live check-takes`, no screen calls it).
+redrawn  # POST /api/admin/unchecked-takes/check (read by `tt-live check-takes`, no screen calls it).
+unheard  # POST /api/admin/unchecked-takes/check (read by `tt-live check-takes`, no screen calls it).
 #
 # KEPT BY OWNER DECISION 2026-12-02 (tunatale-p1ln) — a screen calls the route and
 # drops the field on purpose; each line says who the field is for.

@@ -119,6 +119,13 @@ class UserDatabases:
         """The configured languages ``user_id`` has a deck for, in config order."""
         return [code for code in self._codes if self.path_for(user_id, code).is_file()]
 
+    def every_deck(self) -> list[tuple[int, str]]:
+        """``(user_id, code)`` of every non-owner deck on disk, for work that is about the files, not a request."""
+        if not self._root.is_dir():
+            return []
+        ids = sorted(int(d.name) for d in self._root.iterdir() if d.name.isdecimal() and int(d.name) > 0)
+        return [(user_id, code) for user_id in ids for code in self.languages_for(user_id)]
+
     def get(self, user_id: int, code: str) -> tuple[SRSDatabase, ContentStore] | None:
         """The user's (SRSDatabase, ContentStore) for ``code``, or None.
 

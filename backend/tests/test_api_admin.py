@@ -3,8 +3,12 @@
 import sqlite3
 import sys
 
+import pytest
 from httpx import ASGITransport, AsyncClient
 
+from app.api import admin
+from app.audio.render_cost import lesson_gemini_files
+from app.audio.tts_router import RoutingTTSService
 from app.config import settings
 from app.main import app
 from tests._helpers.anki_sync_create_new import _make_dual_collection_conn
@@ -192,3 +196,140 @@ class TestTtsCacheStatsEndpoint:
         resp = await _tts_cache()
         assert resp.status_code == 200
         assert resp.json() == {"present": False, "file_count": 0, "total_bytes": 0}
+
+
+class TestUncheckedTakes:
+    """The routes over ``take_recheck`` (its own behaviour: ``test_unchecked_takes.py``)."""
+
+    @pytest.fixture
+    def live(self, tmp_path, monkeypatch):
+        """The app's state as the lifespan builds it: an owner's deck, another learner's, and a voice that hears."""
+        from app.audio.gemini_tts import GeminiTTSService
+        from app.srs.database import SRSDatabase
+        from app.storage.store import ContentStore
+        from app.storage.user_dbs import UserDatabases
+        from tests.test_gemini38_tts import _svc
+        from tests.test_unchecked_takes import Ear
+
+        monkeypatch.setattr(settings, "gemini_tts_model", "gemini-3.8-flash-tts")  # the live setting
+        owner, theirs = str(tmp_path / "ceb.db"), tmp_path / "users/2/tunatale_ceb.db"
+        theirs.parent.mkdir(parents=True)
+        (tmp_path / "users/notes").mkdir()
+        SRSDatabase(str(theirs))
+        ear = Ear()
+        v38 = _svc(take_checker=lambda locale: ear, cache_dir=settings.tts_cache_dir)
+        gemini = GeminiTTSService(v38=v38, take_checker=lambda locale: ear, min_delay=0)
+        tts = RoutingTTSService(gemini, gemini)
+        for name, value in {
+            "srs_dbs": {"ceb": SRSDatabase(owner)},
+            "content_stores": {"ceb": ContentStore(owner)},
+            "languages": {"ceb": None},
+            "user_dbs": UserDatabases(tmp_path / "users", ["ceb"]),
+            "tts": tts,
+            "renderer": object(),  # reaches only the render the lesson test replaces
+            "audio_dir": tmp_path / "audio",
+            "lesson_renders": set(),
+        }.items():
+            monkeypatch.setattr(app.state, name, value, raising=False)
+        return app.state
+
+    @staticmethod
+    async def _post(body):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test", headers={"X-TT-Language": "ceb"}
+        ) as client:
+            return await client.post("/api/admin/unchecked-takes/check", json=body)
+
+    @staticmethod
+    def _word(db, text, audio):
+        import hashlib
+
+        from app.models.syntactic_unit import SyntacticUnit
+
+        db.add_collocation(
+            SyntacticUnit(text=text, translation="x", word_count=1, difficulty=1, source="user"), language_code="ceb"
+        )
+        ((coll_id, _item, _lang),) = db.list_collocations(limit=5)[0]
+        settings.media_dir.mkdir(parents=True, exist_ok=True)
+        (settings.media_dir / f"tts_{text}.mp3").write_bytes(audio)
+        name = f"tts_{text}.mp3"
+        db.add_media(coll_id, "audio_tts", name, f"media/{name}", name, hashlib.sha256(audio).hexdigest(), len(audio))
+
+    async def test_lists_then_hears_the_words_voiced_since(self, live):
+        self._word(live.srs_dbs["ceb"], "hatod", b"good")
+        self._word(live.user_dbs.get(2, "ceb")[0], "tana", b"BAD")
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test", headers={"X-TT-Language": "ceb"}
+        ) as client:
+            assert (await client.get("/api/admin/unchecked-takes")).json() == {"waiting": 0, "takes": []}
+        done = (await self._post({"since": "2000-01-01T02:00:00+02:00"})).json()
+        assert (done["listed"], done["waiting"], done["passed"]) == (2, 2, 1)
+        (failed,) = done["failed"]
+        assert failed["text"] == "tana" and not failed["redrawn"] and done["max_usd"] > 0
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test", headers={"X-TT-Language": "ceb"}
+        ) as client:
+            left = (await client.get("/api/admin/unchecked-takes")).json()
+        assert left["waiting"] == 1 and left["takes"][0]["text"] == "tana"
+        assert live.lesson_renders == set()
+
+    async def test_one_run_at_a_time(self, live):
+        live.lesson_renders.add("unchecked")
+        assert (await self._post({})).status_code == 409
+
+    async def test_without_a_voice_service_it_says_so(self, live):
+        live.tts = None
+        assert (await self._post({})).status_code == 503
+
+    async def test_with_no_other_learners_only_the_owners_decks_are_heard(self, live):
+        live.user_dbs = None
+        assert (await self._post({})).json()["waiting"] == 0
+
+    async def test_the_price_cannot_be_negative_nor_the_moment_without_a_zone(self, live):
+        assert (await self._post({"max_usd": -1})).status_code == 422
+        assert (await self._post({"since": "2026-12-19T18:57:00"})).status_code == 422
+
+    async def test_a_lesson_playing_a_bad_take_is_rendered_again(self, live, tmp_path, monkeypatch):
+        """The render itself is ``rerender_lesson_audio``'s; what is ours is which lesson, whose store, and the marker."""
+        import respx
+
+        from app.audio.unchecked_takes import UncheckedTake, UncheckedTakes, sha256
+        from tests.test_gemini38_tts import MODEL, URL, _reply
+        from tests.test_unchecked_takes import VOICE, _lesson
+
+        store = live.content_stores["ceb"]
+        lesson = _lesson("L", "Asa ka?")
+        monkeypatch.setattr(store, "list_lessons", lambda: [("l1", "c", 1, lesson)])
+        monkeypatch.setattr(store, "lesson_ids_with_audio", lambda ids: set(ids))
+        rendered = []
+
+        async def render(**kw):
+            rendered.append((kw["store"], kw["lesson_id"], kw["section_types"], set(live.lesson_renders)))
+
+        monkeypatch.setattr(admin, "rerender_lesson_audio", render)
+        ((name,)) = lesson_gemini_files(lesson, cache_dir=settings.tts_cache_dir)
+        settings.tts_cache_dir.mkdir(parents=True, exist_ok=True)
+
+        async def check():
+            (settings.tts_cache_dir / name).write_bytes(b"BAD")
+            UncheckedTakes(settings.tts_cache_dir / "unchecked").add(
+                UncheckedTake(
+                    pieces=[{"shas": [sha256(b"BAD")], "file": name}],
+                    voice_id=VOICE,
+                    model=MODEL,
+                    lesson="L",
+                    text="Asa ka?",
+                    request={"text": "Asa ka?", "line": True},
+                )
+            )
+            with respx.mock:
+                respx.post(URL).mock(return_value=_reply())
+                return (await self._post({"max_usd": 1})).json()
+
+        done = await check()
+        assert done["lessons"] == ["L"] and done["failed"][0]["redrawn"]
+        assert rendered == [(store, "l1", None, {"unchecked", "l1"})]
+        assert live.lesson_renders == set()
+
+        live.lesson_renders.add("l1")  # someone is rendering it from the tools menu
+        assert (await check())["lessons_not_rendered"] == ["L"]

@@ -23,6 +23,7 @@ from app.audio.gemini_tts import GeminiTTSService
 from app.audio.ports import TTSService
 from app.audio.take_check import checkers_by_locale
 from app.audio.tts_router import RoutingTTSService
+from app.audio.unchecked_takes import DIR_NAME, UncheckedTakes
 
 
 def get_tts_service(cache_dir: Path | None = None) -> TTSService:
@@ -44,6 +45,8 @@ def get_tts_service(cache_dir: Path | None = None) -> TTSService:
     # One checker lookup for both Gemini adapters, so each model loads once.
     checkers = checkers_by_locale()
     # A lesson pinned to a 3.8 model renders through this one (tunatale-tegj.5).
-    v38 = Gemini38TTSService(cache_dir=cache_dir, take_checker=checkers)
-    gemini = GeminiTTSService(cache_dir=cache_dir, take_checker=checkers, v38=v38)
+    # Always the app's own list, whatever *cache_dir* is: a card's word is drawn with no cache at all.
+    unchecked = UncheckedTakes(settings.tts_cache_dir / DIR_NAME)
+    v38 = Gemini38TTSService(cache_dir=cache_dir, take_checker=checkers, unchecked=unchecked)
+    gemini = GeminiTTSService(cache_dir=cache_dir, take_checker=checkers, v38=v38, unchecked=unchecked)
     return RoutingTTSService(azure, gemini, cache_dir=cache_dir)

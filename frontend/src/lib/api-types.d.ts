@@ -74,6 +74,49 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/unchecked-takes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Unchecked Takes
+     * @description The takes drawn where the take checks could not run, which no check has heard yet (tunatale-bcrf).
+     */
+    get: operations["unchecked_takes_api_admin_unchecked_takes_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/unchecked-takes/check": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check Unchecked Takes
+     * @description Hear every listed take and replace the bad ones within *max_usd* (``take_recheck.recheck``).
+     *
+     *     Hearing is free. One run at a time. The caller syncs the languages the
+     *     answer names: the new clips are flagged, not pushed.
+     */
+    post: operations["check_unchecked_takes_api_admin_unchecked_takes_check_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/anki/peer-sync": {
     parameters: {
       query?: never;
@@ -3022,6 +3065,20 @@ export interface components {
         [key: string]: number;
       };
     };
+    /**
+     * FailedTakeResponse
+     * @description A take the checks failed, and whether a new one took its place.
+     */
+    FailedTakeResponse: {
+      /** Failures */
+      failures: string[];
+      /** Lesson */
+      lesson: string | null;
+      /** Redrawn */
+      redrawn: boolean;
+      /** Text */
+      text: string;
+    };
     /** FocusRun */
     FocusRun: {
       /** Bold */
@@ -5105,6 +5162,34 @@ export interface components {
       suspended: boolean;
     };
     /**
+     * TakeRecheckResponse
+     * @description Response of POST /api/admin/unchecked-takes/check (``take_recheck.RecheckReport``).
+     */
+    TakeRecheckResponse: {
+      /** Cards */
+      cards: number;
+      /** Failed */
+      failed: components["schemas"]["FailedTakeResponse"][];
+      /** Gone */
+      gone: number;
+      /** Languages */
+      languages: string[];
+      /** Lessons */
+      lessons: string[];
+      /** Lessons Not Rendered */
+      lessons_not_rendered: string[];
+      /** Listed */
+      listed: number;
+      /** Max Usd */
+      max_usd: number;
+      /** Passed */
+      passed: number;
+      /** Unheard */
+      unheard: number;
+      /** Waiting */
+      waiting: number;
+    };
+    /**
      * TranscriptChartLink
      * @description Where a reader word opens the verb chart (tunatale-h0q3.47): the chart row, the
      *     affixes to mark in it, and where the form stands in the chart's own words.
@@ -5305,6 +5390,28 @@ export interface components {
     UiSwitchedResponse: {
       /** Keys */
       keys: string[];
+    };
+    /**
+     * UncheckedTakeResponse
+     * @description One take no check has heard (``app.audio.unchecked_takes``).
+     */
+    UncheckedTakeResponse: {
+      /** Drawn At */
+      drawn_at: string;
+      /** Lesson */
+      lesson: string | null;
+      /** Text */
+      text: string;
+    };
+    /**
+     * UncheckedTakesResponse
+     * @description Response of GET /api/admin/unchecked-takes.
+     */
+    UncheckedTakesResponse: {
+      /** Takes */
+      takes: components["schemas"]["UncheckedTakeResponse"][];
+      /** Waiting */
+      waiting: number;
     };
     /**
      * UndoGradeResponse
@@ -5581,6 +5688,16 @@ export interface components {
        */
       source: "tts" | "forvo";
     };
+    /** _RecheckBody */
+    _RecheckBody: {
+      /**
+       * Max Usd
+       * @default 0
+       */
+      max_usd: number;
+      /** Since */
+      since?: string | null;
+    };
     /** _ReportBody */
     _ReportBody: {
       /**
@@ -5681,6 +5798,59 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["TtsCacheStatsResponse"];
+        };
+      };
+    };
+  };
+  unchecked_takes_api_admin_unchecked_takes_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UncheckedTakesResponse"];
+        };
+      };
+    };
+  };
+  check_unchecked_takes_api_admin_unchecked_takes_check_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["_RecheckBody"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TakeRecheckResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

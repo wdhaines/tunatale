@@ -253,10 +253,18 @@ transfer() {  # $1 = to-dev | to-prod, $2 = --apply or empty
     "$REPO/data-transfer.sh" "$1" ${2:+"$2"}
 }
 
+unchecked_takes() {  # say how many takes the box drew that no check has heard (tunatale-bcrf)
+  local n
+  n="$(find "$DATA/.tunatale/tts-cache/unchecked" -name '*.json' 2>/dev/null | wc -l | tr -d ' ')"
+  [ "$n" -gt 0 ] || return 0
+  echo "==> $n audio take(s) drawn on the box were never checked. Check them (free): ./tt-live check-takes"
+}
+
 status() {
   echo "laptop instance: $( running && echo "RUNNING at $(laptop_url)" || echo stopped )"
   [ -f "$LIVE_ENV" ] && echo "laptop sync:     $(grep -E '^SYNC_ENABLED=' "$LIVE_ENV" || echo unset)"
   [ -d "$APP" ] && echo "laptop commit:   $(git -C "$APP" rev-parse --short=10 HEAD)"
+  unchecked_takes
   if [ -n "$USER_AT" ] && ssh_box true 2>/dev/null; then
     echo "prod commit:     $(prod_ref | cut -c1-10)"
     echo "prod parked at:  $(ssh_box "grep -E '^PARKED_AT=' $REMOTE_DIR/backend/.env | cut -d= -f2-" || true)"
@@ -304,6 +312,7 @@ case "${1:-}" in
     transfer to-dev --apply
     start
     echo "==> learning is on the laptop: $(laptop_url)  (prod is parked and points there)"
+    unchecked_takes
     ;;
   to-prod)
     require_prod_caught_up

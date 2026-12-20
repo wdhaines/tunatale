@@ -123,6 +123,12 @@ class RoutingTTSService:
             **ladder,
         )
 
+    async def hear(
+        self, audios: list[bytes], voice_id: str, model: str, request: Mapping[str, Any]
+    ) -> tuple[list[str], bool]:
+        """The take checks on a stored Gemini take (``GeminiTTSService.hear``); only Gemini's are ever listed."""
+        return await self._gemini.hear(audios, voice_id, model, request)  # type: ignore[attr-defined]
+
     async def list_voices(self, language_code: str | None = None) -> list[dict]:
         """Return Azure's voice list; the other provider has none to list."""
         return await self._azure.list_voices(language_code)
