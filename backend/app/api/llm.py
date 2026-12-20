@@ -62,11 +62,13 @@ def _status_payload(client) -> dict:
             "retry_in_s": _relative(last_429["at"], last_429["retry_after_s"], now),
         }
 
+    # Groq's own number once a response has carried it, else the setting.
+    requests_limit = getattr(client, "requests_per_day_limit", settings.groq_requests_per_day_limit)
     ledger = getattr(client, "usage_ledger", None)
     if ledger is not None:
         budget = ledger.budget(
             tokens_limit=settings.groq_tokens_per_day_limit,
-            requests_limit=settings.groq_requests_per_day_limit,
+            requests_limit=requests_limit,
         )
         tokens_used_day = budget.tokens_used
         tokens_day_reset_in_s = budget.tokens_reset_in_s
@@ -98,7 +100,7 @@ def _status_payload(client) -> dict:
         "tokens_per_day_limit": settings.groq_tokens_per_day_limit,
         "tokens_day_reset_in_s": tokens_day_reset_in_s,
         "requests_used_day": requests_used_day,
-        "requests_per_day_limit": settings.groq_requests_per_day_limit,
+        "requests_per_day_limit": requests_limit,
         "requests_day_reset_in_s": requests_day_reset_in_s,
         "tokens_prompt_24h": split.prompt_tokens if split is not None else None,
         "tokens_completion_24h": split.completion_tokens if split is not None else None,

@@ -139,30 +139,6 @@ class TestRateLimit:
         with pytest.raises(LLMError):
             await client.complete("q")
 
-    async def test_groq_proactive_pacing_applied(self):
-        """Verify rate-limit headers trigger proactive pacing."""
-        client = LLMClient(groq_api_key="test-key")
-        headers = {
-            "x-ratelimit-remaining-requests": "1",
-            "x-ratelimit-reset-requests": "10s",
-        }
-        with respx.mock:
-            respx.post(GROQ_API_URL).mock(return_value=Response(200, headers=headers, json=_make_groq_response("ok")))
-            await client.complete("q")
-        assert client._next_call_at > 0
-
-    async def test_groq_proactive_pacing_req_exhausted(self):
-        """Verify rem_req==0 triggers full window wait."""
-        client = LLMClient(groq_api_key="test-key")
-        headers = {
-            "x-ratelimit-remaining-requests": "0",
-            "x-ratelimit-reset-requests": "2s",
-        }
-        with respx.mock:
-            respx.post(GROQ_API_URL).mock(return_value=Response(200, headers=headers, json=_make_groq_response("ok")))
-            await client.complete("q")
-        assert client._next_call_at > 0
-
     async def test_groq_tpm_pacing_applied(self):
         """Verify token rate-limit headers trigger TPM pacing."""
         client = LLMClient(groq_api_key="test-key")

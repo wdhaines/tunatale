@@ -55,7 +55,7 @@ uv sync --all-groups
 cp .env.example .env      # set GROQ_API_KEY, LLM_MODE=mock for CI-safe
 ```
 
-All commands use `uv run` (no manual venv activation). Never commit `.env`. Groq model: `openai/gpt-oss-120b` (free tier ~30 RPM; `LLMClient` handles 429 backoff). CI needs no API key (mock cassettes) but the backend job requires `ffmpeg`.
+All commands use `uv run` (no manual venv activation). Never commit `.env`. Groq model: `openai/gpt-oss-120b` (free tier: 100 requests a day, measured 2026-12-20; `LLMClient` warns when few are left and refuses at zero). CI needs no API key (mock cassettes) but the backend job requires `ffmpeg`.
 
 ## Testing Quirks
 

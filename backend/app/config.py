@@ -60,9 +60,11 @@ class Settings(BaseSettings):
     # the rate-limit UI compares against these numbers. Both are ORGANIZATION-level
     # and PER-MODEL: a second API key buys no extra budget, and changing llm_model
     # changes every number. RPD matters because a burst of tiny completions can
-    # hit the request ceiling while the token budget still reads healthy.
+    # hit the request ceiling while the token budget still reads healthy: Groq cut it
+    # from 1,000 (measured 2026-08-13) to 100 (measured 2026-12-20). The client takes
+    # the real number from the response headers; this one covers the time before a call.
     groq_tokens_per_day_limit: int = 200_000
-    groq_requests_per_day_limit: int = 1_000
+    groq_requests_per_day_limit: int = 100
     # Ollama/secondary fallback when Groq fails; default off — failures fail loudly.
     llm_allow_fallback: bool = False
     llm_usage_ledger_path: Path = Field(default_factory=lambda: tt_home() / "llm_usage.log")
