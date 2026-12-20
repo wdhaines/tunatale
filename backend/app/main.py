@@ -1,6 +1,7 @@
 """FastAPI application for TunaTale language learning."""
 
 import asyncio
+import gc
 import logging
 import threading
 import time
@@ -22,6 +23,7 @@ from app.audio.tts_factory import get_tts_service
 from app.auth.database import AuthDatabase
 from app.auth.session import COOKIE_NAME, get_session_user
 from app.config import clock_runtime_problems, prod_profile_problems, settings
+from app.gc_watch import watch_garbage_collections
 from app.generation.pipeline import LessonPipeline
 from app.generation.planner import CurriculumPlanner
 from app.generation.story import NoReviewVocabularyError, StoryGenerator
@@ -123,11 +125,17 @@ def _read_every_lesson(
     the ones a request reads. Newest first: those are the lessons opened next. *stop* ends it
     between lessons, so a shutdown does not wait for the rest. A lesson that cannot be read is
     logged by name and the others are still read.
+
+    What the dictionary and the lessons leave in memory stays until shutdown, so it is frozen:
+    garbage collections pass over it. A collection that walks it reads it back from swap on the
+    production box, with every request waiting (18 s during a review, tunatale-xnv9.8). No
+    ``gc.collect()`` first, as is often advised: that is the same walk.
     """
     if stop.is_set():
         return
     started = time.perf_counter()
     preload()
+    gc.freeze()
     loaded = time.perf_counter()
     read = 0
     for lesson_id in store.lesson_ids_newest_first():
@@ -143,6 +151,7 @@ def _read_every_lesson(
             logger.exception("Reader warm-up could not read lesson %s (%s)", lesson_id, code)
             continue
         read += 1
+    gc.freeze()
     logger.info(
         "Reader warm-up for %s: dictionary %.1f s, %d lessons %.1f s",
         code,
@@ -334,12 +343,14 @@ async def lifespan(app: FastAPI):
     warmup_task = asyncio.create_task(warm())
 
     logger.info("TunaTale backend starting up")
-    yield
+    with watch_garbage_collections():
+        yield
 
     # Let the warm-up settle on shutdown. Both halves swallow their own exceptions, so
     # this never raises; the lesson reading stops at the next lesson.
     stop_warming.set()
     await warmup_task
+    gc.unfreeze()
     await pipeline.shutdown()
     for db in srs_dbs.values():
         db.close()
