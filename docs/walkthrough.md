@@ -5119,7 +5119,7 @@ grep "^FROM\|^CMD\|^RUN .*build_data\|^COPY --link\|^RUN uv sync\|^USER" Dockerf
 
 ```output
 FROM oven/bun:1-alpine AS frontend-build
-FROM ghcr.io/astral-sh/uv:python3.14-bookworm AS api-base
+FROM ghcr.io/astral-sh/uv:0.13.12-trixie AS api-base
 RUN uv sync --frozen --no-dev --no-group slovene --no-group norwegian --no-group alignment
 FROM api-base AS api-data
 RUN PYTHONHASHSEED=0 /app/.venv/bin/python -m app.build_data \
@@ -5290,10 +5290,10 @@ The safety properties are the design:
 - **The Anki media pair moves one way only (to prod), and always together.** On the Mac `tt_collection.media` is a symlink into desktop Anki's own media folder; writing through it would rewrite the user's real library and `rsync --delete` would delete from it. The script refuses to write through any symlink. A media database listing files the folder lacks reads as deletions on the next media sync, which AnkiWeb propagates to every device.
 - **Accounts and learner decks are one unit** (§2.5): `auth.db` and `users/` move together or not at all, and only when the laptop side is a real deployment (`TT_LAPTOP_ROOT`). The dev checkout's `auth.db` is a throwaway and must never replace prod's.
 
-`./switch.sh` is the everyday form of this, for moving where you *learn* between prod and the laptop. The laptop side is a **separate live instance**, not the dev server: a git worktree at one merged commit, prod's or newer (`~/TunaTaleLive/app`), built with prod's dependency set, on its own data and ports (API 8100, page 5273), so learning never runs code that is mid-edit and a dev-server reload never migrates live data. `to-laptop` copies data down, parks prod (`PARKED_AT`, §2.3), and starts the instance; `to-prod` reverses it. The laptop is the primary instance: while learning is there, `update` rebuilds it at `main` (or a given merged commit) without waiting for prod and moves no data. `to-prod` refuses until prod has that commit, since the laptop's code may have migrated the data. Also, `to-laptop` is refused while the laptop holds the AnkiWeb sync, because prod then holds the older copy and `to-laptop` would copy it over everything studied since. It builds only commits that know `TT_HOME` (§2.1) and refuses older ones, which would write into the dev server's `~/.tunatale`.
+`./switch.sh` is the everyday form of this, for moving where you *learn* between prod and the laptop. The laptop side is a **separate live instance**, not the dev server: a git worktree at one merged commit, prod's or newer (`~/TunaTaleLive/app`), built with prod's dependency set, on its own data and ports (API 8100, page 5273), so learning never runs code that is mid-edit and a dev-server reload never migrates live data. `to-laptop` copies data down, parks prod (`PARKED_AT`, §2.3), and starts the instance; `to-prod` reverses it. The laptop is the primary instance: while learning is there, `update` rebuilds it at `main` (or a given merged commit) without waiting for prod and moves no data. `to-prod` refuses until prod has that commit, since the laptop's code may have migrated the data. Also, `to-laptop` is refused while the laptop holds the AnkiWeb sync, because prod then holds the older copy and `to-laptop` would copy it over everything studied since. It builds only commits that know `TT_HOME` (§2.1) and refuses older ones, which would write into the dev server's `~/.tunatale`. A switch moves data, not settings, so every switch and every `deploy.sh` ends with `./switch.sh compare`, which prints where the two sides' Python, packages or settings differ when they should not (`backend/scripts/compare_instances.py`).
 
 ```bash
-awk 'NR>1 && /^#/{print; next} NR>1{exit}' switch.sh | head -11
+awk 'NR>1 && /^#/{print; next} NR>1{exit}' switch.sh | head -13
 ```
 
 ```output
@@ -5307,6 +5307,8 @@ awk 'NR>1 && /^#/{print; next} NR>1{exit}' switch.sh | head -11
 #                                   the laptop instance; seconds, moves no data, needs no prod
 #   ./switch.sh prepare             check out and build prod's commit now, moving no data
 #                                   (the first build takes minutes; to-laptop does it anyway)
+#   ./switch.sh compare             where the two instances' runtimes and settings differ
+#                                   (each switch and each deploy ends with it; moves nothing)
 #
 ```
 

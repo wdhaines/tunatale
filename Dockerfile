@@ -7,12 +7,21 @@ COPY frontend/ ./
 RUN bun run build
 
 # ── Stage 2: what the API image and its built data share ─────────────────────
-FROM ghcr.io/astral-sh/uv:python3.14-bookworm AS api-base
+# Python is uv's own build, the one the laptop and CI run, at the version in
+# backend/.python-version; it carries its own SQLite and OpenSSL, so those match
+# too. The uv:python3.14-* bases bring Docker's Python instead, at whatever patch
+# the tag was last built with: ten months old on 2026-12-18 (tunatale-fc8f).
+FROM ghcr.io/astral-sh/uv:0.13.12-trixie AS api-base
+# Outside /root, so appuser can run it; and nothing else may stand in for it.
+ENV UV_PYTHON_INSTALL_DIR=/opt/python UV_PYTHON_PREFERENCE=only-managed
 
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg curl \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
+
+COPY backend/.python-version ./
+RUN uv python install
 
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-group slovene --no-group norwegian --no-group alignment
