@@ -267,7 +267,7 @@ In order of operation:
 6. **Renderer and pipeline.** `get_tts_service` and `build_lesson_renderer` (§7), then `LessonPipeline` (§6), started unless `pipeline_autostart` is false.
 7. **Lemmatizer warm-up as a background task.** `_warm_lemmatizer` must not be awaited before `yield`: loading a heavy model (~15 s) in the startup event stops uvicorn binding the port, so every frontend `/api/*` call is refused until the model finishes. It swallows per-language errors so one missing model does not stop the others from warming.
 
-   The same task then runs `_warm_reader` (tunatale-ote1): a language with a `preload_fn` (Cebuano, for Wolff's dictionary) loads it, and every stored lesson's transcript is built once, newest first, and thrown away. That fills the word caches a lesson open reads. The dictionary is held in a compact form (`ceb/lexicon_compact.py`) that another process builds, because the memory its parse takes is never returned to the system. `python -m app.build_data` writes that form to a file, in the image at its build; `wolff_cards.py::committed_lexicon` reads it when its key (a hash of the plugin folder and the Python version) matches the running code, and otherwise logs a warning and starts a child process to build it, which took four minutes on the small production box. Either way entries are parsed one at a time, when first read.
+   The same task then runs `_warm_reader` (tunatale-ote1): a language with a `preload_fn` (Cebuano, for Wolff's dictionary) loads it, and every stored lesson's transcript is built once, newest first, and thrown away. That fills the word caches a lesson open reads. The dictionary is held in a compact form (`ceb/lexicon_compact.py`) that another process builds, because the memory its parse takes is never returned to the system. `python -m app.build_data` writes that form to a file, in the image at its build; `wolff_cards.py::committed_lexicon` reads it when its key (a hash of the plugin folder and the Python version) matches the running code, and otherwise logs a warning and starts a child process to build it, which took four minutes on the small production box. Either way entries are parsed one at a time, when first read. What the warm-up loaded is then frozen (`gc.freeze()`), so a garbage collection does not walk it: on the box that walk read it back from swap while every request waited. `gc_watch.py::watch_garbage_collections` runs for as long as the app serves: a collection of half a second or more is a warning in the durable log, with its length and the pages it read back from disk.
 
 Shutdown stops the lesson reading at the next lesson, awaits the warm-up, drains the pipeline, and closes each database.
 
@@ -3940,23 +3940,23 @@ grep -n "^OWNER =\|^USER =\|include_router" backend/app/main.py
 ```
 
 ```output
-594:OWNER = [Depends(require_user), Depends(require_owner)]
-595:USER = [Depends(require_user)]
-596:app.include_router(curriculum.router, dependencies=USER)
-597:app.include_router(generation.router, dependencies=USER)
-598:app.include_router(srs.router, dependencies=[Depends(require_user)])
-599:app.include_router(srs_grade_api.router, dependencies=[Depends(require_user)])
-600:app.include_router(srs_images_api.router, dependencies=[Depends(require_user)])
-601:app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
-602:app.include_router(audio.router, dependencies=USER)
-603:app.include_router(reference.router, dependencies=USER)
-604:app.include_router(ui_catalog.router, dependencies=USER)
-605:app.include_router(review_sessions_api.router, dependencies=USER)
-607:    app.include_router(anki.router, dependencies=OWNER)
-608:app.include_router(admin.router, dependencies=OWNER)
-613:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
-614:app.include_router(llm_api.router, dependencies=USER)
-615:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
+605:OWNER = [Depends(require_user), Depends(require_owner)]
+606:USER = [Depends(require_user)]
+607:app.include_router(curriculum.router, dependencies=USER)
+608:app.include_router(generation.router, dependencies=USER)
+609:app.include_router(srs.router, dependencies=[Depends(require_user)])
+610:app.include_router(srs_grade_api.router, dependencies=[Depends(require_user)])
+611:app.include_router(srs_images_api.router, dependencies=[Depends(require_user)])
+612:app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
+613:app.include_router(audio.router, dependencies=USER)
+614:app.include_router(reference.router, dependencies=USER)
+615:app.include_router(ui_catalog.router, dependencies=USER)
+616:app.include_router(review_sessions_api.router, dependencies=USER)
+618:    app.include_router(anki.router, dependencies=OWNER)
+619:app.include_router(admin.router, dependencies=OWNER)
+624:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
+625:app.include_router(llm_api.router, dependencies=USER)
+626:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
 ```
 
 Three tiers result:
