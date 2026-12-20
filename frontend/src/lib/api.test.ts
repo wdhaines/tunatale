@@ -2799,6 +2799,18 @@ describe("image methods", () => {
     expect(id).toBe(41);
   });
 
+  it("sendMediaTrace POSTs the source and the lines, and returns how many were kept", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk({ accepted: 2 })));
+
+    const kept = await api.sendMediaTrace("voice", ["a", "b"]);
+
+    const [url, init] = (fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${BASE}/api/media-trace`);
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body as string)).toEqual({ source: "voice", lines: ["a", "b"] });
+    expect(kept).toBe(2);
+  });
+
   it("reportAudio sends no previous report by default", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk({ id: 1 })));
     await api.reportAudio(7, { letters: [], what: [], heard: "" });

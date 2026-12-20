@@ -136,6 +136,9 @@ class Settings(BaseSettings):
     # a hit-test, and a device console dies with the tab.
     client_log: Path = Field(default_factory=lambda: tt_home() / "logs/client.log")
     client_log_enabled: bool = False
+    # The phone's media-button log, sent from Settings in one tap (owner,
+    # 2026-12-20). Always on, unlike client_log: it writes only on that tap.
+    media_trace_log: Path = Field(default_factory=lambda: tt_home() / "logs/media-trace.log")
     # Dated record of every successful write request (tunatale-5i1p.1): which
     # actions get used. Appended by main.py::_count_write_actions.
     action_log: Path = Field(default_factory=lambda: tt_home() / "logs/actions.log")

@@ -3377,6 +3377,42 @@
         "title": "MeResponse",
         "type": "object"
       },
+      "MediaTraceRequest": {
+        "description": "Body for POST /api/media-trace: the phone's media-button log as it stands.\n\n``source`` is what the learner said was sending the buttons (car, headset,\nvoice, phone): nothing in the platform tells them apart (mediaTrace.ts).",
+        "properties": {
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "source": {
+            "default": "",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "title": "MediaTraceRequest",
+        "type": "object"
+      },
+      "MediaTraceResponse": {
+        "description": "Response of POST /api/media-trace: how many lines were kept (a send is capped, not refused).",
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "title": "MediaTraceResponse",
+        "type": "object"
+      },
       "NewCollocationsResponse": {
         "description": "Response of GET /api/srs/new.",
         "properties": {
@@ -9118,6 +9154,48 @@
         "summary": "Rate Limit Probe",
         "tags": [
           "llm"
+        ]
+      }
+    },
+    "/api/media-trace": {
+      "post": {
+        "description": "Append a header (time, source, line count) and the sent lines to the media-trace log.",
+        "operationId": "media_trace_api_media_trace_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MediaTraceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaTraceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Media Trace",
+        "tags": [
+          "media-trace"
         ]
       }
     },

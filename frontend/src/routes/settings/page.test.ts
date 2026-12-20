@@ -14,6 +14,7 @@ vi.mock("#lib/api.js", () => ({
     getMe: vi.fn(),
     login: vi.fn(),
     logout: vi.fn(),
+    sendMediaTrace: vi.fn(),
   },
   setUnauthorizedHandler: vi.fn(),
 }));
@@ -149,9 +150,46 @@ describe("/settings", () => {
       localStorage.setItem("mediaTraceLog", JSON.stringify(["first", "second"]));
     }
 
-    it("is hidden when the trace is off", () => {
-      const { queryByRole } = render(Settings);
-      expect(queryByRole("heading", { name: "Media button log" })).toBeNull();
+    // Owner, 2026-12-20: a ?mediatrace=on address and Copy-and-paste are both
+    // awkward on a phone. The section is always here, with its own switch.
+    it("is always shown, and Turn on starts the log with no address needed", async () => {
+      const { getByRole, queryByRole } = render(Settings);
+      expect(getByRole("heading", { name: "Media button log" })).toBeTruthy();
+      expect(queryByRole("button", { name: "Send to TunaTale" })).toBeNull();
+      await fireEvent.click(getByRole("button", { name: "Turn on" }));
+      expect(localStorage.getItem("mediaTrace")).toBe("on");
+      expect(getByRole("button", { name: "Send to TunaTale" })).toBeTruthy();
+    });
+
+    it("the source buttons say what is sending the buttons, and show which is chosen", async () => {
+      seedLog();
+      const { getByRole } = render(Settings);
+      await fireEvent.click(getByRole("button", { name: "Google voice" }));
+      expect(localStorage.getItem("mediaTraceSource")).toBe("voice");
+      expect(getByRole("button", { name: "Google voice" }).getAttribute("aria-pressed")).toBe(
+        "true",
+      );
+      expect(getByRole("button", { name: "Car buttons" }).getAttribute("aria-pressed")).toBe(
+        "false",
+      );
+    });
+
+    it("Send posts the source and the entries oldest first, then says how many arrived", async () => {
+      seedLog();
+      localStorage.setItem("mediaTraceSource", "car");
+      vi.mocked(api.sendMediaTrace).mockResolvedValue(2);
+      const { getByRole, findByText } = render(Settings);
+      await fireEvent.click(getByRole("button", { name: "Send to TunaTale" }));
+      expect(api.sendMediaTrace).toHaveBeenCalledWith("car", ["first", "second"]);
+      expect(await findByText("Sent 2 entries.")).toBeTruthy();
+    });
+
+    it("a failed Send says so", async () => {
+      seedLog();
+      vi.mocked(api.sendMediaTrace).mockRejectedValue(new Error("offline"));
+      const { getByRole, findByRole } = render(Settings);
+      await fireEvent.click(getByRole("button", { name: "Send to TunaTale" }));
+      expect((await findByRole("alert")).textContent).toContain("offline");
     });
 
     it("shows the count and the entries newest first when on", () => {
@@ -208,11 +246,20 @@ describe("/settings", () => {
       await fireEvent.click(copyButton);
     });
 
-    it("Turn off hides the section and writes the off key", async () => {
+    it("a failure that is not an Error still says what it was", async () => {
       seedLog();
-      const { getByRole, queryByRole } = render(Settings);
+      vi.mocked(api.sendMediaTrace).mockRejectedValue("503");
+      const { getByRole, findByRole } = render(Settings);
+      await fireEvent.click(getByRole("button", { name: "Send to TunaTale" }));
+      expect((await findByRole("alert")).textContent).toBe("Couldn't send: 503");
+    });
+
+    it("Turn off stops the log and hides its entries", async () => {
+      seedLog();
+      const { getByRole, container } = render(Settings);
       await fireEvent.click(getByRole("button", { name: "Turn off" }));
-      expect(queryByRole("heading", { name: "Media button log" })).toBeNull();
+      expect(container.querySelector(".media-trace")).toBeNull();
+      expect(getByRole("button", { name: "Turn on" })).toBeTruthy();
       expect(localStorage.getItem("mediaTrace")).toBe("off");
     });
   });
