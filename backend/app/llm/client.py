@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import math
 import re
 import shutil
 import subprocess
@@ -23,6 +24,9 @@ GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 # Groq 2026-06-30). It's a reasoning model, so __init__ auto-derives its
 # reasoning_effort via reasoning_params_for_model() unless the caller passes params.
 GROQ_DEFAULT_MODEL = "openai/gpt-oss-120b"
+# A budget under this share of its limit counts as low: tokens start to pace,
+# requests start to warn.
+LOW_BUDGET_FRACTION = 0.20
 OLLAMA_DEFAULT_URL = "http://localhost:11434"
 OLLAMA_DEFAULT_MODEL = "llama3.2"
 
@@ -43,17 +47,18 @@ def reasoning_params_for_model(model: str) -> dict | None:
 
 
 def _parse_reset_duration(s: str) -> float:
-    """Parse Groq's x-ratelimit-reset-requests header, e.g. '2s', '500ms', '1m30s' → seconds."""
-    total = 0.0
-    m = re.fullmatch(r"(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?(?:(\d+)ms)?", s.strip())
-    if m and any(m.groups()):
-        if m.group(1):
-            total += int(m.group(1)) * 60
-        if m.group(2):
-            total += float(m.group(2))
-        if m.group(3):
-            total += int(m.group(3)) / 1000
-    return total
+    """Parse a Groq x-ratelimit-reset-* header, e.g. '500ms', '1m30s', '2h24m0s' → seconds."""
+    m = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?(?:(\d+)ms)?", s.strip())
+    if m is None:
+        return 0.0
+    hours, minutes, seconds, millis = (float(g or 0) for g in m.groups())
+    return hours * 3600 + minutes * 60 + seconds + millis / 1000
+
+
+def _format_wait(seconds: float) -> str:
+    """Seconds → '14m' or '2h24m', rounded up so a wait never reads as 0m."""
+    hours, minutes = divmod(math.ceil(seconds / 60), 60)
+    return f"{hours}h{minutes}m" if hours else f"{minutes}m"
 
 
 class LLMError(Exception):
@@ -84,7 +89,7 @@ class LLMClient:
         usage_ledger=None,
         allow_fallback: bool = False,
         tokens_per_day_limit: int = 200_000,
-        requests_per_day_limit: int = 1_000,
+        requests_per_day_limit: int = 100,
     ) -> None:
         self.groq_api_key = groq_api_key
         self.groq_model = groq_model
@@ -122,6 +127,8 @@ class LLMClient:
         self.consecutive_primary_failures: int = 0
         self.last_primary_error: dict | None = None
         self._next_call_at: float = 0.0
+        # Monotonic instant the next request refills, set when Groq says none are left.
+        self._requests_refill_at: float = 0.0
         self._gate: PriorityGate | None = None
         self._gate_loop: asyncio.AbstractEventLoop | None = None
         self._groq_call_delay: float = 0.0
@@ -309,12 +316,11 @@ class LLMClient:
                     used, limit = status.tokens_used, status.tokens_limit
                 else:
                     used, limit = status.requests_used, status.requests_limit
-                hours, minutes = divmod(int(status.reset_in_s), 3600)
                 # Deliberately avoids the "rate-limited"/"Ollama" substrings the
                 # pipeline backoff retries on: a day-budget wall cannot be retried.
                 raise LLMQuotaExceededError(
                     f"Daily Groq budget exhausted: {status.exceeded} "
-                    f"({used:,} of {limit:,}); full budget restored in {hours}h{minutes}m"
+                    f"({used:,} of {limit:,}); full budget restored in {_format_wait(status.reset_in_s)}"
                 )
 
         # One call at a time, foreground first (tunatale-rwkz.3): see
@@ -336,6 +342,14 @@ class LLMClient:
                     )
                 await gate.acquire(priority, ticket)
                 try:
+                    # Asked after the gate, so callers already queued when the last
+                    # request went are refused too.
+                    refill_in_s = self._requests_refill_at - time.monotonic()
+                    if refill_in_s > 0:
+                        raise LLMQuotaExceededError(
+                            f"Daily Groq budget exhausted: requests per day (0 of {self.requests_per_day_limit:,} "
+                            f"left); next request in {_format_wait(refill_in_s)}"
+                        )
                     start = time.monotonic()
                     try:
                         response = await http.post(GROQ_API_URL, headers=headers, json=body)
@@ -380,6 +394,7 @@ class LLMClient:
                     rl_snapshot = self._snapshot_rate_limits(response)
                     if rl_snapshot is not None:
                         self.last_rate_limits = rl_snapshot
+                        self._adopt_requests_limit(rl_snapshot["requests_limit"])
 
                     if response.status_code == 429:
                         if self.usage_ledger is not None:
@@ -527,17 +542,9 @@ class LLMClient:
                             rate_limits=_rl if _rl else None,
                         )
 
-                    # Proactive pacing: RPM + TPM
-                    proactive_delay = 0.0
-                    rem_req_raw = response.headers.get("x-ratelimit-remaining-requests", "")
-                    rst_req_raw = response.headers.get("x-ratelimit-reset-requests", "")
-                    if rem_req_raw.isdigit() and rst_req_raw:
-                        rem_req = int(rem_req_raw)
-                        rst_req_s = _parse_reset_duration(rst_req_raw)
-                        if rem_req == 0 and rst_req_s > 0:
-                            proactive_delay = rst_req_s
-                        elif rem_req > 0 and rst_req_s > 0:
-                            proactive_delay = rst_req_s / rem_req
+                    # Proactive pacing. Requests never wait on a day budget (see
+                    # _request_pacing_delay); tokens refill every minute, so they do.
+                    proactive_delay = self._request_pacing_delay(rl_snapshot)
 
                     rem_tok_raw = response.headers.get("x-ratelimit-remaining-tokens", "")
                     rst_tok_raw = response.headers.get("x-ratelimit-reset-tokens", "")
@@ -548,7 +555,7 @@ class LLMClient:
                         lim_tok = int(lim_tok_raw)
                         if rem_tok == 0 and rst_tok_s > 0:
                             proactive_delay = max(proactive_delay, rst_tok_s)
-                        elif rem_tok > 0 and rst_tok_s > 0 and lim_tok > 0 and rem_tok < lim_tok * 0.20:
+                        elif rem_tok > 0 and rst_tok_s > 0 and lim_tok > 0 and rem_tok < lim_tok * LOW_BUDGET_FRACTION:
                             tokens_per_call = body.get("max_completion_tokens") or body.get("max_tokens") or max_tokens
                             calls_left = max(rem_tok / max(tokens_per_call, 1), 1.0)
                             tok_delay = rst_tok_s / calls_left
@@ -557,8 +564,8 @@ class LLMClient:
                     if proactive_delay > 0.5:
                         logger.info(
                             "Groq proactive pacing: req=%s/%s tok=%s/%s → %.2fs delay",
-                            rem_req_raw,
-                            rst_req_raw,
+                            rl_requests_remaining,
+                            response.headers.get("x-ratelimit-reset-requests", "?"),
                             rem_tok_raw,
                             rst_tok_raw,
                             proactive_delay,
@@ -570,6 +577,46 @@ class LLMClient:
                     gate.release()
 
         raise LLMError("Groq call loop exhausted", [])  # pragma: no cover
+
+    def _adopt_requests_limit(self, limit: int | None) -> None:
+        """Take the day's request limit from the header; the setting is only a first guess.
+
+        Groq cut this model from 1,000 to 100 requests a day between 2026-08-13 and
+        2026-12-19 without a word, and TT's own ledger went on allowing 1,000.
+        """
+        if limit and limit != self.requests_per_day_limit:
+            logger.warning(
+                "Groq allows %d requests a day for %s, not the %d TT assumed; using Groq's number",
+                limit,
+                self.groq_model,
+                self.requests_per_day_limit,
+            )
+            self.requests_per_day_limit = limit
+
+    def _request_pacing_delay(self, snapshot: dict | None) -> float:
+        """Seconds the next call must wait for the REQUEST budget: 0 unless it is empty.
+
+        The reset header is the time until the budget is FULL again, so it grows with
+        every call: 100 a day reads 14m24s after one call and 57m36s after four.
+        Spreading what is left over that time made each call wait longer than the last
+        with 96% unspent (tunatale-hx93). So a low budget warns, and an empty one
+        refuses until a request refills, so that callers fall back rather than sleep.
+        """
+        if snapshot is None or snapshot["requests_remaining"] is None or snapshot["requests_reset_s"] is None:
+            return 0.0
+        remaining, reset_s = snapshot["requests_remaining"], snapshot["requests_reset_s"]
+        limit = snapshot["requests_limit"] or self.requests_per_day_limit
+        if remaining < limit * LOW_BUDGET_FRACTION:
+            logger.warning(
+                "Groq request budget low: %d of %d left, full again in %s", remaining, limit, _format_wait(reset_s)
+            )
+        if remaining > 0:
+            return 0.0
+        refill_s = reset_s / limit
+        if refill_s <= self.max_retry_after_s:
+            return refill_s
+        self._requests_refill_at = time.monotonic() + refill_s
+        return 0.0
 
     @staticmethod
     def _snapshot_rate_limits(response: httpx.Response) -> dict | None:

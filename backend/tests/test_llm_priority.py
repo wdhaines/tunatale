@@ -91,8 +91,12 @@ class TestPacingSpacesTheQueue:
     async def test_queued_callers_are_spaced_by_the_pacing_each_response_sets(self):
         client = LLMClient(groq_api_key="k", groq_extra_body_params={})
         stamps: list[float] = []
-        # remaining=1, reset=0.15s → proactive delay of 0.15s after every call.
-        headers = {"x-ratelimit-remaining-requests": "1", "x-ratelimit-reset-requests": "0.15s"}
+        # No tokens left, back in 0.15s → a delay of 0.15s after every call.
+        headers = {
+            "x-ratelimit-limit-tokens": "8000",
+            "x-ratelimit-remaining-tokens": "0",
+            "x-ratelimit-reset-tokens": "0.15s",
+        }
 
         def _record(request):
             stamps.append(time.monotonic())

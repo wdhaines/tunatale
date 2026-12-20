@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gc
 import logging
+import re
 import resource
 from types import SimpleNamespace
 
@@ -24,7 +25,8 @@ def test_a_slow_collection_is_a_warning_with_its_generation_time_and_disk_reads(
     with caplog.at_level(logging.WARNING, logger="app.gc_watch"), watch_garbage_collections(slow_s=0.0):
         gc.collect()
     (message, *_) = [r.getMessage() for r in caplog.records if "generation 2" in r.getMessage()]
-    assert message.startswith("Garbage collection (generation 2) stopped everything for 0.")
+    # Any duration: under the gate's own load a full collection has taken 1.0 s.
+    assert re.match(r"Garbage collection \(generation 2\) stopped everything for \d+\.\d s;", message)
     assert message.endswith(" pages read back from disk")
 
 

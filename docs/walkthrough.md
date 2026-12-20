@@ -1179,7 +1179,7 @@ print(*(Settings.model_fields[k].default for k in ('llm_model', 'groq_tokens_per
 openai/gpt-oss-120b
 {'reasoning_effort': 'low'}
 None
-openai/gpt-oss-120b 200000 1000 False
+openai/gpt-oss-120b 200000 100 False
 ```
 
 `complete(prompt, system_prompt, temperature, max_tokens, *, now, call_site)` behaves as follows:
@@ -1196,6 +1196,7 @@ grep "^class \|^def \|^    def \|^    async def " backend/app/llm/client.py | he
 ```output
 def reasoning_params_for_model(model: str) -> dict | None:
 def _parse_reset_duration(s: str) -> float:
+def _format_wait(seconds: float) -> str:
 class LLMError(Exception):
     def __init__(self, message: str, attempts: list[dict] | None = None) -> None:
 class LLMQuotaExceededError(LLMError):
@@ -1207,6 +1208,8 @@ class LLMClient:
     def _update_health_after_groq(
     async def complete(
     async def _call_groq(
+    def _adopt_requests_limit(self, limit: int | None) -> None:
+    def _request_pacing_delay(self, snapshot: dict | None) -> float:
     def _snapshot_rate_limits(response: httpx.Response) -> dict | None:
     async def probe_rate_limits(self) -> dict | None:
     async def _start_ollama(self) -> bool:  # pragma: no cover
@@ -1291,7 +1294,7 @@ E
 exceeded: tokens per day
 ```
 
-Before every Groq request `_call_groq` asks `ledger.budget(...)` and, if either ceiling is blown, raises `LLMQuotaExceededError` (a subclass of `LLMError`) *without sending anything*. The message deliberately avoids the substrings "rate-limited" and "Ollama" that the pipeline's backoff retries on: a day-budget wall cannot be waited out in 90 seconds. "tokens per day" wins when both ceilings are exceeded. The limits are `settings.groq_tokens_per_day_limit` (200,000) and `groq_requests_per_day_limit` (1,000); both are organization-level and per-model on Groq, so changing `llm_model` changes every number.
+Before every Groq request `_call_groq` asks `ledger.budget(...)` and, if either ceiling is blown, raises `LLMQuotaExceededError` (a subclass of `LLMError`) *without sending anything*. The message deliberately avoids the substrings "rate-limited" and "Ollama" that the pipeline's backoff retries on: a day-budget wall cannot be waited out in 90 seconds. "tokens per day" wins when both ceilings are exceeded. The limits are `settings.groq_tokens_per_day_limit` (200,000) and `groq_requests_per_day_limit` (100); both are organization-level and per-model on Groq, so changing `llm_model` changes every number. Groq sends the request limit in a header, so the client adopts that number from its first response and warns when it differs from the setting. The same headers say how many requests are left: under 20% is logged as a warning, and at zero the client refuses calls until the next one refills (14m24s at 100 a day) instead of sleeping on it.
 
 `split_used` is the one deliberate exception to the bucket model. It is a flat 24-hour sum of prompt, completion and reasoning tokens, answering "which half should we trim" rather than "how close is the cap". Measured 2026-09-13: 100k tokens spread evenly across a day give `tokens_used == 0` and a split summing to 100,000. The API names its fields `_24h` versus `_day` to stop anyone comparing the two.
 
