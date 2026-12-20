@@ -144,8 +144,11 @@ describe("readingActions.onWordClick with a rating", () => {
     const unknown = makeWordToken({ surface: "haya", lemma: "haya", active_state: "unknown" });
     const { actions } = setup();
     await actions.onWordClick(unknown, 0);
-    expect(mockSubmit).toHaveBeenCalledTimes(1);
-    expect(mockSubmit).toHaveBeenCalledWith(77, "recognition", "good");
+    // The server records it with the card, in the one request (tunatale-v7c4.3).
+    expect(mockCreateBase).toHaveBeenCalledWith(expect.objectContaining({ start: true }));
+    expect(mockSubmit).not.toHaveBeenCalled();
+    await actions.tooltipActions.onUndoGrade(unknown);
+    expect(mockUndo).toHaveBeenCalledWith(77, "recognition");
   });
 
   it("starting a card that exists but was never studied still records Good", async () => {

@@ -24,6 +24,8 @@
 		// the backend's one snapshot).
 		isGradeUndoable?: (word: WordToken) => boolean;
 		onUndoGrade?: (word: WordToken) => Promise<void>;
+		// Whether the word's first card is being made, or could not be (tunatale-v7c4.3).
+		wordAddStatus?: (word: WordToken) => 'adding' | 'failed' | null;
 		// Blur-as-cloze reader (bd tunatale-dvdm.3): grade the word's PRODUCTION
 		// direction, through the review queue's own endpoint.
 		onProductionGrade?: (word: WordToken, rating: GradeRating) => Promise<void>;
@@ -71,6 +73,8 @@
 		masteryLabel?: string | null;
 		// Two-line "Understand: … / Produce: …" label for twin-rail popover.
 		masterySides?: readonly [string, string] | null;
+		// What the last tap on this word is doing ("Adding…") or failed to do; null hides the line.
+		status?: { text: string; failed: boolean } | null;
 	}
 
 	let {
@@ -88,7 +92,8 @@
 		onStartPhrase = null,
 		onCloze = null,
 		masteryLabel = null,
-		masterySides = null
+		masterySides = null,
+		status = null
 	}: Props = $props();
 
 	let open = $state(false);
@@ -438,6 +443,7 @@
 					masteryLabel ||
 					masterySides ||
 					dueLabel ||
+					status ||
 					showGrade ||
 					ratings != null ||
 					showDrillIn ||
@@ -486,6 +492,7 @@
 				>{/if}
 			{#if masterySides}<span class="tt-sides">{#each masterySides as line (line)}<span class="tt-side">{line}</span>{/each}</span>{/if}
 			{#if word?.production_request === 'asked' && actions?.onRequestProduction}<span class="tt-production-asked">{t('tooltip.productionAsked')}</span>{/if}
+			{#if status}<span class="tt-status" class:tt-status-failed={status.failed} role="status">{status.text}</span>{/if}
 			{#if ratings}
 				<GradeButtons variant="popover" onRate={ratings.onRate} />
 			{/if}
@@ -624,6 +631,13 @@
 </span>
 
 <style>
+	.tt-status {
+		display: block;
+		font-weight: 600;
+	}
+	.tt-status-failed {
+		color: #fca5a5;
+	}
 	.tt-wrap {
 		position: relative;
 		display: inline;

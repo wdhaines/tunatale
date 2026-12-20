@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "recorded_at": "2026-10-15T02:50:54.870035+00:00",
+  "recorded_at": "2026-12-20T17:44:14.090262+00:00",
   "calls": [
     {
       "prompt_hash": "sha256:0c7754f646249150",
@@ -166,6 +166,13 @@
     {
       "prompt_hash": "sha256:88b3cafbcdca6c6e",
       "prompt_preview": "in \u2014 in: Hvala lepa, zelo dobro, enain\u0161tirideset let imam in veliko kavo pijem v",
+      "max_tokens": 50,
+      "response": "",
+      "provider": "groq"
+    },
+    {
+      "prompt_hash": "sha256:aab11393685ae726",
+      "prompt_preview": "vrelnik \u2014 in: Marta vidi vrelnik danes.",
       "max_tokens": 50,
       "response": "",
       "provider": "groq"

@@ -3176,6 +3176,17 @@ describe("card-state hook (xqqz.4: labels recompute after a card changes)", () =
   const changers: [string, (a: TunaTaleAPI) => Promise<unknown>][] = [
     ["submitDrill", (a) => a.submitDrill(1, "recognition", "good")],
     ["undoGrade", (a) => a.undoGrade(1, "recognition")],
+    [
+      "createBaseCard with start",
+      (a) =>
+        a.createBaseCard({
+          surface: "hus",
+          lemma: "hus",
+          sentence: "",
+          language_code: "no",
+          start: true,
+        }),
+    ],
     ["saveGrades", (a) => a.saveGrades("c1", {})],
     ["peerSync", (a) => a.peerSync()],
     ["resetSRSItem", (a) => a.resetSRSItem(1)],

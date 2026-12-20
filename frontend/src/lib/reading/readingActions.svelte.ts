@@ -24,6 +24,7 @@
  * places this module knows nothing about, and taking them over would have
  * turned a behaviour extraction into a rewrite of that page.
  */
+import { SvelteMap } from "svelte/reactivity";
 import { api } from "#lib/api.js";
 import type { GradeRating, TranscriptData, WordToken } from "#lib/api.js";
 import { confirmDialog } from "#lib/components/ConfirmDialog.svelte";
@@ -50,73 +51,149 @@ export interface CreatePhraseArgs {
   source_line_index?: number;
 }
 
+/** "adding" while a word's first card is being made or started, "failed" when that did not work. */
+export type WordAddStatus = "adding" | "failed";
+
+// Shared by every page, because an action outlives the page that started it: a
+// word tapped, the lesson left and reopened, and the card lands in between (bd
+// tunatale-v7c4.3). The reopened page shows the mark and gets the re-read.
+const wordAdds = new SvelteMap<string, WordAddStatus>();
+
+interface Reader {
+  read: () => Promise<void>;
+  setError: (message: string) => void;
+  setUndoable: (grade: { itemId: number; direction: "recognition" | "production" }) => void;
+}
+/** The readers on screen, newest last. */
+const onScreen: Reader[] = [];
+
 export function createReadingActions(opts: ReadingActionsOptions) {
   // A just-graded item stays reversible from its popover ("Undo ↩") until
   // something else is graded, the page reloads, or a sync hands the review to
   // Anki (the backend 409s then).
   let undoable = $state<{ itemId: number; direction: "recognition" | "production" } | null>(null);
-  let wordActionInFlight = false;
 
-  // No fetcher parameter any more: /api/srs/content/{id}/transcript resolves a
-  // lesson OR a review session, so both callers re-read through the same route.
-  const refetch = async () => opts.setTranscript(await api.getTranscript(opts.contentId));
+  // Reads of this page's transcript land in the order they were asked for: the
+  // page's own first read, asked before a card existed, may answer after the
+  // re-read that shows the card, and must not put the old state back.
+  let asked = 0;
+  let landed = 0;
+  const beginRead = () => {
+    const mine = ++asked;
+    return () => {
+      if (mine < landed) return false;
+      landed = mine;
+      return true;
+    };
+  };
+
+  const self: Reader = {
+    // No fetcher parameter any more: /api/srs/content/{id}/transcript resolves a
+    // lesson OR a review session, so both callers re-read through the same route.
+    read: async () => {
+      const id = opts.contentId;
+      const lands = beginRead();
+      const fresh = await api.getTranscript(id);
+      if (opts.contentId === id && lands()) opts.setTranscript(fresh);
+    },
+    setError: opts.setError,
+    setUndoable: (grade) => {
+      undoable = grade;
+    },
+  };
+  // Where a finished action reports: the reader on screen now, which may not be
+  // the one it was started from.
+  const shown = () => onScreen.at(-1) ?? self;
+  const refetch = () => shown().read();
 
   const guarded = async (fn: () => Promise<void>) => {
     opts.setError("");
     try {
       await fn();
     } catch (e) {
-      opts.setError(e instanceof Error ? e.message : String(e));
+      shown().setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  // One action at a time per card, or per word while it has none: a double tap
+  // is dropped, a tap on another word is not.
+  const wordKey = (word: WordToken) =>
+    word.srs_item_id != null
+      ? `${opts.languageCode}:item:${word.srs_item_id}`
+      : `${opts.languageCode}:lemma:${word.lemma}`;
+  const inFlight = new Set<string>();
+  const oneAtATime = async (key: string, fn: () => Promise<void>) => {
+    if (inFlight.has(key) || wordAdds.get(key) === "adding") return;
+    inFlight.add(key);
+    await guarded(fn);
+    inFlight.delete(key);
+    // Held through the re-read, so the word goes from "Adding…" to learning and
+    // not by way of "Start learning" again.
+    if (wordAdds.get(key) === "adding") wordAdds.delete(key);
+  };
+  /** Marks the word as being added while *fn* and the re-read run; a failed *fn* leaves it marked failed. */
+  const marked = async (word: WordToken, fn: () => Promise<void>) => {
+    const key = wordKey(word);
+    wordAdds.set(key, "adding");
+    try {
+      await fn();
+    } catch (e) {
+      wordAdds.set(key, "failed");
+      throw e;
     }
   };
 
   async function onWordClick(word: WordToken, lineIndex: number, rating: GradeRating = "good") {
-    if (wordActionInFlight) return;
-    wordActionInFlight = true;
-    await guarded(async () => {
+    await oneAtATime(wordKey(word), async () => {
       if (word.active_state === "unknown") {
-        // Reading an untracked word introduces AND reviews it in one tap: create
-        // the base card, then record a first recognition review so it enters
-        // learning right away rather than parking at NEW.
+        // Reading an untracked word introduces AND reviews it in one tap: `start`
+        // has the server record a first Good on the new card, so it enters
+        // learning right away rather than parking at NEW. One request, so no page
+        // can load the card ungraded in between. The one-tap introduction has no
+        // rating to carry (the "Start learning" button and the keyboard path pass
+        // none): it is always Good.
         const sentence = opts.getTranscript()?.dialogue_lines[lineIndex]?.sentence ?? "";
-        const created = await api.createBaseCard({
-          surface: word.surface,
-          lemma: word.lemma,
-          sentence,
-          language_code: opts.languageCode,
-          translation: word.translation ?? "",
-          // Where a cloze's sentence translation is looked up (tunatale-0ycs).
-          lesson_id: opts.contentId,
+        await marked(word, async () => {
+          const created = await api.createBaseCard({
+            surface: word.surface,
+            lemma: word.lemma,
+            sentence,
+            language_code: opts.languageCode,
+            translation: word.translation ?? "",
+            // Where a cloze's sentence translation is looked up (tunatale-0ycs).
+            lesson_id: opts.contentId,
+            start: true,
+          });
+          // A function word's base card is a production-only cloze (Tagalog "ba"):
+          // the server graded the direction it has, so Undo names that one.
+          shown().setUndoable({
+            itemId: created.id,
+            direction: created.item.directions?.recognition === null ? "production" : "recognition",
+          });
         });
-        // A function word's base card is a production-only cloze: there is no
-        // recognition card to grade, and grading one 500s (Tagalog "ba", live
-        // 2026-09-24). Grade the direction the new card actually has.
-        const direction =
-          created.item.directions?.recognition === null ? "production" : "recognition";
-        // The one-tap introduction has no rating to carry (the "Start learning"
-        // button and the keyboard path pass none): it always records Good.
-        await api.submitDrill(created.id, direction, "good");
-        undoable = { itemId: created.id, direction };
       } else if (word.is_due && word.active_direction && word.srs_item_id != null) {
         const direction = word.active_direction as "recognition" | "production";
         await api.submitDrill(word.srs_item_id, direction, rating);
-        undoable = { itemId: word.srs_item_id, direction };
+        shown().setUndoable({ itemId: word.srs_item_id, direction });
       } else if (word.recognition_reviewable && word.srs_item_id != null) {
         // Read-ahead: reading a not-due word is a valid RECOGNITION review.
         // Always grade the literal recognition direction — never
         // active_direction, which flips to production once recognition
         // graduates (that would silently grade the wrong card).
         await api.submitDrill(word.srs_item_id, "recognition", rating);
-        undoable = { itemId: word.srs_item_id, direction: "recognition" };
+        shown().setUndoable({ itemId: word.srs_item_id, direction: "recognition" });
       } else if (word.active_state === "new" && word.active_direction && word.srs_item_id != null) {
         // A card that exists but was never started (a sync-minted cloze such as
         // Tagalog "ang") is not due, so none of the branches above apply. Same
         // one-tap introduction as an untracked word; last, so a due or
         // review-ahead grade always wins.
+        const itemId = word.srs_item_id;
         const direction = word.active_direction as "recognition" | "production";
         // Still the literal Good: the one-tap introduction carries no rating.
-        await api.submitDrill(word.srs_item_id, direction, "good");
-        undoable = { itemId: word.srs_item_id, direction };
+        await marked(word, async () => {
+          await api.submitDrill(itemId, direction, "good");
+          shown().setUndoable({ itemId, direction });
+        });
       } else {
         return;
       }
@@ -124,18 +201,14 @@ export function createReadingActions(opts: ReadingActionsOptions) {
       // A grade changes the review counts; keep the shared nav badge truthful.
       queueStatsStore.refresh();
     });
-    wordActionInFlight = false;
   }
 
   async function onCollocationStateChange(span_id: number, rating: GradeRating = "good") {
-    if (wordActionInFlight) return;
-    wordActionInFlight = true;
-    await guarded(async () => {
+    await oneAtATime(`${opts.languageCode}:item:${span_id}`, async () => {
       await api.submitDrill(span_id, "recognition", rating);
-      undoable = { itemId: span_id, direction: "recognition" };
+      shown().setUndoable({ itemId: span_id, direction: "recognition" });
       await refetch();
     });
-    wordActionInFlight = false;
   }
 
   async function onUndoGrade(itemId: number, direction: "recognition" | "production") {
@@ -256,16 +329,20 @@ export function createReadingActions(opts: ReadingActionsOptions) {
     // This is a real review and is charged like one.
     onProductionGrade: async (word: WordToken, rating: GradeRating) => {
       const itemId = word.srs_item_id;
-      if (itemId == null || wordActionInFlight) return;
-      wordActionInFlight = true;
-      await guarded(async () => {
+      if (itemId == null) return;
+      await oneAtATime(wordKey(word), async () => {
         await api.submitDrill(itemId, "production", rating);
-        undoable = { itemId, direction: "production" };
+        shown().setUndoable({ itemId, direction: "production" });
         await refetch();
         queueStatsStore.refresh();
       });
-      wordActionInFlight = false;
     },
+    // Only a word the tap would start: once it is learning, a mark left over
+    // from an earlier failure says nothing about it.
+    wordAddStatus: (word: WordToken): WordAddStatus | null =>
+      word.active_state === "unknown" || word.active_state === "new"
+        ? (wordAdds.get(wordKey(word)) ?? null)
+        : null,
   };
 
   // A collocation undo is always a RECOGNITION undo — collocations have no
@@ -280,6 +357,16 @@ export function createReadingActions(opts: ReadingActionsOptions) {
     onCollocationUndo,
     onCreatePhrase,
     tooltipActions,
+
+    /** The page's own transcript read starts here; the returned check says whether its answer may land. */
+    beginRead,
+    /** This reader is on screen until the returned function runs (LessonReader does both). */
+    attach: () => {
+      onScreen.push(self);
+      return () => {
+        onScreen.splice(onScreen.indexOf(self), 1);
+      };
+    },
 
     /**
      * Everything <Transcript> needs, as one object to spread.

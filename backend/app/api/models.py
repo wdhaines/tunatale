@@ -225,6 +225,10 @@ class CreateBaseCardRequest(BaseModel):
     # sentence translation is looked up (tunatale-0ycs). Optional, so a caller
     # without one still creates the card, with an empty translation.
     lesson_id: str | None = None
+    # Start learning it in the same request: a first Good on the direction the
+    # card has, so no page can load the card between its creation and its grade
+    # (tunatale-v7c4.3). A card already started is left alone.
+    start: bool = False
 
 
 class CreateSenseCardRequest(BaseModel):

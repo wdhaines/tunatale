@@ -99,6 +99,10 @@
 		sideKey = null
 	}: Props = $props();
 
+	// A word action that finishes now re-reads THIS page, whichever page it was
+	// tapped on (tunatale-v7c4.3).
+	$effect(() => reading.attach());
+
 	// A lesson that is only an affix drill (a grammar lesson) has nothing to
 	// read: no story, so no transcript. It is always in Listen, the Read/Listen
 	// toggle is not offered, and the table of what it drills stands where the

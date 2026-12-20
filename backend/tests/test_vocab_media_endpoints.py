@@ -69,8 +69,9 @@ async def test_create_item_without_key_skips_media(api_app_state):
     assert db.get_image_filename(data["id"]) is None
 
 
-async def test_base_card_vocab_attaches_media_inline(api_app_state, fake_media):
-    """A content-word base card (/items/base) also completes inline."""
+async def test_base_card_vocab_attaches_media_after_the_response(api_app_state, fake_media):
+    """A content-word base card (/items/base) is completed without a sync, after
+    the tap is answered (tunatale-v7c4.3)."""
     payload = {
         "lemma": "morje",
         "surface": "morje",
@@ -84,5 +85,6 @@ async def test_base_card_vocab_attaches_media_inline(api_app_state, fake_media):
     assert resp.status_code == 200
     data = resp.json()
     assert data["was_created"] is True
-    assert data["item"]["image_url"] == "/api/srs/media/img_sea_6b3cf57c.jpg"
-    assert data["item"]["audio_url"] == "/api/srs/media/sl_morje.mp3"
+    assert data["item"]["image_url"] is None
+    assert api_app_state.get_image_filename(data["id"]) == "img_sea_6b3cf57c.jpg"
+    assert api_app_state.get_audio_filename(data["id"]) == "sl_morje.mp3"

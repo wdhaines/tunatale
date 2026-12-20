@@ -171,10 +171,12 @@
 		// Client-side, not in `load`: the transcript runs the lemmatizer and can
 		// take seconds on a cold backend. The lesson page does the same, for the
 		// same reason — the shell renders at once and the words arrive after.
+		const lands = reading.beginRead();
 		try {
-			transcript = await api.getTranscript(data.session.id);
+			const t = await api.getTranscript(data.session.id);
+			if (lands()) transcript = t;
 		} catch {
-			transcript = null;
+			// No transcript to show; a later re-read may still bring one.
 		} finally {
 			transcriptLoading = false;
 		}

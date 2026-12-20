@@ -124,7 +124,8 @@ class TestCreateBaseCard:
         prompt = mock_llm.complete.await_args.kwargs["prompt"]
         assert prompt.startswith("pumunta (VERB)")
         assert sentence in prompt
-        assert resp.json()["item"]["translation"] == "go"
+        coll = api_app_state.get_collocation_by_guid(compute_guid("pumunta", "tl", ""))
+        assert coll.syntactic_unit.translation == "go"
 
     async def test_verb_base_card_keeps_gloss_when_llm_returns_empty(self, api_app_state, monkeypatch):
         """LLM failure/empty → keep the caller-provided gloss (fail-soft)."""
@@ -781,8 +782,11 @@ async def _add(word: str, sentence: str, translation: str, language_code: str = 
                 "translation": translation,
             },
         )
-    assert resp.status_code == 200
-    return resp.json()["item"]
+        assert resp.status_code == 200
+        # The gloss and media land after the response; read the card as it ends up.
+        listed = await client.get("/api/srs/items")
+    (item,) = [i for i in listed.json()["items"] if i["id"] == resp.json()["id"]]
+    return item
 
 
 class TestDictionaryGloss:
@@ -889,3 +893,173 @@ class TestDictionaryGloss:
 
         assert item["translation"] == "three"
         assert "base card 'tulo': no gloss from the model or the dictionary; kept the lesson's 'three'" in caplog.text
+
+
+class TestStartLearningInOneRequest:
+    """The reader's tap waits for no model, picture or sound (bd tunatale-v7c4.3).
+
+    Live 2026-12-19: 'dyip' took 38 s from the tap, all of it spent on the gloss
+    call and the media fetches, and the card sat ungraded between two requests.
+    ASGITransport returns only once the background tasks have run, so what proves
+    the response did not wait is the RESPONSE BODY: it was built before they did.
+    """
+
+    @pytest.fixture(autouse=True)
+    def _mock_audio(self, monkeypatch: pytest.MonkeyPatch):
+        import app.api.srs as srs_mod
+
+        self.audio = AsyncMock()
+        monkeypatch.setattr(srs_mod, "synthesize_cloze_audios", self.audio)
+
+    async def _post(self, surface, sentence, translation, *, start=True, lang="ceb"):
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            resp = await client.post(
+                "/api/srs/items/base",
+                json={
+                    "surface": surface,
+                    "lemma": surface,
+                    "sentence": sentence,
+                    "language_code": lang,
+                    "translation": translation,
+                    "start": start,
+                },
+            )
+        assert resp.status_code == 200
+        return resp.json()
+
+    async def test_the_response_does_not_wait_for_the_models_gloss(self, api_app_state, monkeypatch):
+        _stub_word(monkeypatch, "tulo", "tulo", "NUM")
+        llm = AsyncMock()
+        llm.complete.return_value = "drip"
+        app.state.llm = llm
+
+        body = await self._post("tulo", "Tulo ka bata.", "three")
+
+        assert body["item"]["translation"] == "three"
+        _, item, _ = api_app_state.get_collocation_by_id(body["id"])
+        assert item.syntactic_unit.translation == "drip"
+        assert "translation" in api_app_state.get_dirty_fields(item.guid)
+
+    async def test_the_dictionarys_gloss_stands_in_until_the_model_answers(self, api_app_state, monkeypatch):
+        _stub_word(monkeypatch, "nakahibalo", "hibalo", "VERB")
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            resp = await client.post(
+                "/api/srs/items/base",
+                json={
+                    "surface": "nakahibalo",
+                    "lemma": "hibalo",
+                    "sentence": "Gahapon ra ko nakahibalo.",
+                    "language_code": "ceb",
+                    "translation": "knew",
+                },
+            )
+        assert resp.json()["item"]["translation"] == "know"
+
+    async def test_a_late_gloss_does_not_overwrite_an_edit(self, api_app_state, monkeypatch):
+        _stub_word(monkeypatch, "tulo", "tulo", "NUM")
+
+        async def edited_meanwhile(**kwargs):
+            (row_id, item, _), *_ = api_app_state.list_collocations(limit=5, offset=0)[0]
+            api_app_state.update_collocation_fields(row_id, text=item.syntactic_unit.text, translation="my own word")
+            return "drip"
+
+        llm = AsyncMock()
+        llm.complete.side_effect = edited_meanwhile
+        app.state.llm = llm
+
+        body = await self._post("tulo", "Tulo ka bata.", "three")
+
+        _, item, _ = api_app_state.get_collocation_by_id(body["id"])
+        assert item.syntactic_unit.translation == "my own word"
+
+    async def test_a_card_removed_meanwhile_gets_no_media(self, api_app_state, monkeypatch):
+        import app.api.srs as srs_mod
+
+        _stub_word(monkeypatch, "tulo", "tulo", "NUM")
+        media = AsyncMock()
+        monkeypatch.setattr(srs_mod, "_generate_add_time_media", media)
+
+        async def removed_meanwhile(**kwargs):
+            (row_id, _, _), *_ = api_app_state.list_collocations(limit=5, offset=0)[0]
+            api_app_state.delete_collocation(row_id)
+            return "drip"
+
+        llm = AsyncMock()
+        llm.complete.side_effect = removed_meanwhile
+        app.state.llm = llm
+
+        await self._post("tulo", "Tulo ka bata.", "three")
+
+        assert media.await_count == 0
+
+    async def test_the_picture_is_looked_up_by_the_settled_gloss(self, api_app_state, monkeypatch):
+        import app.api.srs as srs_mod
+
+        _stub_word(monkeypatch, "babaye", "babaye", "NOUN")
+        media = AsyncMock()
+        monkeypatch.setattr(srs_mod, "_generate_add_time_media", media)
+        llm = AsyncMock()
+        llm.complete.return_value = "woman"
+        app.state.llm = llm
+
+        await self._post("babaye", "Daghan ang mga babaye.", "girls")
+
+        assert media.await_args.args[3].translation == "woman"
+
+    async def test_failed_media_is_logged_and_the_card_stays(self, api_app_state, monkeypatch, caplog):
+        import app.api.srs as srs_mod
+
+        _stub_word(monkeypatch, "babaye", "babaye", "NOUN")
+        monkeypatch.setattr(srs_mod, "_generate_add_time_media", AsyncMock(side_effect=RuntimeError("no disk")))
+
+        body = await self._post("babaye", "Daghan ang mga babaye.", "girls")
+
+        assert api_app_state.get_collocation_by_id(body["id"]) is not None
+        assert "base card 'babaye': media failed" in caplog.text
+
+    async def test_start_grades_the_new_card_good_in_the_same_request(self, api_app_state, monkeypatch):
+        _stub_word(monkeypatch, "babaye", "babaye", "NOUN")
+
+        body = await self._post("babaye", "Daghan ang mga babaye.", "girls")
+
+        assert body["item"]["directions"]["recognition"]["state"] == "learning"
+        _, item, _ = api_app_state.get_collocation_by_id(body["id"])
+        assert item.directions[Direction.RECOGNITION].state == SRSState.LEARNING
+        assert item.directions[Direction.PRODUCTION].state == SRSState.NEW
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            undone = await client.post(f"/api/srs/items/{body['id']}/direction/recognition/undo")
+        assert undone.json()["restored_state"] == "new"
+
+    async def test_start_on_a_function_word_grades_its_only_direction(self, api_app_state, monkeypatch):
+        _stub_word(monkeypatch, "sa", "sa", "ADP")
+
+        body = await self._post("sa", "Moadto ko sa merkado.", "to (location marker)")
+
+        _, item, _ = api_app_state.get_collocation_by_id(body["id"])
+        assert Direction.RECOGNITION not in item.directions
+        assert item.directions[Direction.PRODUCTION].state == SRSState.LEARNING
+        assert self.audio.await_count == 1
+
+    async def test_without_start_the_card_stays_new(self, api_app_state, monkeypatch):
+        _stub_word(monkeypatch, "babaye", "babaye", "NOUN")
+
+        body = await self._post("babaye", "Daghan ang mga babaye.", "girls", start=False)
+
+        _, item, _ = api_app_state.get_collocation_by_id(body["id"])
+        assert item.directions[Direction.RECOGNITION].state == SRSState.NEW
+
+    async def test_a_second_tap_from_a_stale_page_grades_and_glosses_nothing_again(self, api_app_state, monkeypatch):
+        _stub_word(monkeypatch, "babaye", "babaye", "NOUN")
+        llm = AsyncMock()
+        llm.complete.return_value = "woman"
+        app.state.llm = llm
+        first = await self._post("babaye", "Daghan ang mga babaye.", "girls")
+        calls = llm.complete.await_count
+        _, before, _ = api_app_state.get_collocation_by_id(first["id"])
+
+        second = await self._post("babaye", "Daghan ang mga babaye.", "girls")
+
+        assert second["was_created"] is False
+        assert llm.complete.await_count == calls
+        _, after, _ = api_app_state.get_collocation_by_id(first["id"])
+        assert after.directions[Direction.RECOGNITION] == before.directions[Direction.RECOGNITION]

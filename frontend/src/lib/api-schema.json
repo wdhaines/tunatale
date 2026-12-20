@@ -381,6 +381,11 @@
             "title": "Sentence",
             "type": "string"
           },
+          "start": {
+            "default": false,
+            "title": "Start",
+            "type": "boolean"
+          },
           "surface": {
             "title": "Surface",
             "type": "string"
@@ -10583,7 +10588,7 @@
     },
     "/api/srs/items/base": {
       "post": {
-        "description": "Create a base card for an unknown clicked word (Phase 5, Part C / decision 8, C-a).\n\nBranches by word type (the word-learning state machine):\n  - function word \u2192 production-only cloze (the *surface* blanked in the sentence)\n  - content word  \u2192 vocab (recognition + production)\nBoth created in NEW state. Idempotent by the base guid. Honors the\nadd_collocation card-adding contract (no Anki ids; sync_create_new mints +\nlinks). No LLM auto-translate here \u2014 the caller passes the transcript gloss.",
+        "description": "Create a base card for an unknown clicked word (Phase 5, Part C / decision 8, C-a).\n\nBranches by word type (the word-learning state machine):\n  - function word \u2192 production-only cloze (the *surface* blanked in the sentence)\n  - content word  \u2192 vocab (recognition + production)\nBoth created in NEW state. Idempotent by the base guid. Honors the\nadd_collocation card-adding contract (no Anki ids; sync_create_new mints +\nlinks).\n\nNothing here waits on a network (tunatale-v7c4.3: one tap took 38 s). The card\nis made with the meaning at hand, graded when the caller asks to ``start`` it,\nand answered; ``_complete_base_card`` then gets the model's gloss, the picture\nand the sound.",
         "operationId": "create_base_card_api_srs_items_base_post",
         "requestBody": {
           "content": {
