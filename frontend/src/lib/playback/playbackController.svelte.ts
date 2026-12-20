@@ -393,16 +393,17 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   // (review of PR #528, F2). A pending swap carries the same intent itself.
   let playOnLoad = false;
 
-  let currentCue = $derived.by(() => {
-    if (!activeCues || activeCues.length === 0) return null;
-    const tMs = currentTime * 1000;
+  // The line under the playhead at *seconds*.
+  function cueAt(seconds: number): Cue | null {
+    const tMs = seconds * 1000;
     let best: Cue | null = null;
-    for (const c of activeCues) {
+    for (const c of activeCues ?? []) {
       if (c.start_ms <= tMs) best = c;
       else break;
     }
     return best;
-  });
+  }
+  let currentCue = $derived(cueAt(currentTime));
 
   let currentSectionIndex = $derived(currentCue?.section_index ?? null);
 
@@ -432,12 +433,7 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   function applyEnunciationRate() {
     if (enunciationRate === 1) return;
     if (!activeCues || activeCues.length === 0) return;
-    const tMs = currentTime * 1000;
-    let best: Cue | null = null;
-    for (const c of activeCues) {
-      if (c.start_ms <= tMs) best = c;
-      else break;
-    }
+    const best = cueAt(currentTime);
     if (!best) return;
     // A slowed Speed is the Slow pass's, and nobody else's (the user's call,
     // 2026-09-29): Key Phrases and Natural play at natural speed even with
@@ -489,6 +485,35 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     mediaTrace(
       `${event} c=${controllerId} hf=${handsFree ? 1 : 0} section=${activeSectionType ?? "-"} t=${audioEl.currentTime.toFixed(1)}${extra ? " " + extra : ""}`,
     );
+  }
+
+  // Where a step action left the playhead (owner, 2026-12-20). The car's
+  // buttons, the phone's and "Hey Google" all arrive as the same four actions,
+  // so `from` (the line the step logic read, `currentCue`) and `to` (the line
+  // under the playhead now, read off the element, since `currentTime` waits
+  // for the next timeupdate) are what a drive's log is checked against. A
+  // pass step names its new track in `section=`.
+  function stepped(action: string, from: Cue | null, before: number): void {
+    // A pass step swaps the recording and seeks only once it has loaded, so
+    // where it lands is not known yet: say so rather than name the old line.
+    if (swapping) {
+      trace(`landed:${action}`, `moved=swap from=${from ? from.index : "-"} to=new-track`);
+      return;
+    }
+    const to = cueAt(audioEl.currentTime);
+    const label = (c: Cue | null) => (c ? `${c.index}:${c.role}` : "-");
+    const text = (to?.written ?? to?.text ?? "").replace(/"/g, "'").slice(0, 40);
+    trace(
+      `landed:${action}`,
+      `moved=${audioEl.currentTime === before ? 0 : 1} from=${label(from)} to=${label(to)} text="${text}"`,
+    );
+  }
+  function step(action: string, run: () => void): void {
+    trace(`action:${action}`);
+    const from = currentCue;
+    const before = audioEl.currentTime;
+    run();
+    stepped(action, from, before);
   }
 
   // Every play() in this controller goes through here. A browser that blocks
@@ -756,42 +781,38 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     // hands off to the next lesson. On a legacy full-track lesson or a track
     // outside the sequence, the cue-level section walk does the stepping.
     try {
-      ms.setActionHandler("seekbackward", () => {
-        trace("action:seekbackward");
-        if (sectionStepping()) {
-          prevSectionAction();
-        } else {
-          prevSection();
-        }
-      });
+      ms.setActionHandler("seekbackward", () =>
+        step("seekbackward", () => {
+          if (sectionStepping()) {
+            prevSectionAction();
+          } else {
+            prevSection();
+          }
+        }),
+      );
     } catch {
       trace("refused:seekbackward");
     }
     try {
-      ms.setActionHandler("seekforward", () => {
-        trace("action:seekforward");
-        if (sectionStepping()) {
-          nextSectionAction();
-        } else {
-          nextSection();
-        }
-      });
+      ms.setActionHandler("seekforward", () =>
+        step("seekforward", () => {
+          if (sectionStepping()) {
+            nextSectionAction();
+          } else {
+            nextSection();
+          }
+        }),
+      );
     } catch {
       trace("refused:seekforward");
     }
     try {
-      ms.setActionHandler("previoustrack", () => {
-        trace("action:previoustrack");
-        prevCueAction();
-      });
+      ms.setActionHandler("previoustrack", () => step("previoustrack", prevCueAction));
     } catch {
       trace("refused:previoustrack");
     }
     try {
-      ms.setActionHandler("nexttrack", () => {
-        trace("action:nexttrack");
-        nextCueAction();
-      });
+      ms.setActionHandler("nexttrack", () => step("nexttrack", nextCueAction));
     } catch {
       trace("refused:nexttrack");
     }

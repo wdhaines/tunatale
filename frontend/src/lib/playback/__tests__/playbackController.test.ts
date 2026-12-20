@@ -2913,6 +2913,16 @@ describe("playbackController", () => {
         expect(ctrl.activeSectionType).toBe(section);
       }
 
+      it("a pass step logs that it swapped, and names the new track", () => {
+        clearMediaTrace();
+        setMediaTraceEnabled(true);
+        const { ctrl, fwd } = handlers(seqAudio);
+        on(ctrl, "natural_speed");
+        fwd();
+        const line = readMediaTrace().find((l) => l.includes("landed:seekforward "));
+        expect(line).toMatch(/section=slow_speed .*moved=swap from=\S+ to=new-track$/);
+      });
+
       // tunatale-i3ds: ▶/⏩/⏪ walk the same sequence hands-free does, so a
       // pass the learner turned off is stepped over here too.
       it("fast-forward and rewind step over a skipped pass (i3ds)", () => {
@@ -3556,6 +3566,46 @@ describe("playbackController", () => {
       createController({ mediaSession: mediaSession as unknown as MediaSession });
       getHandler(mediaSession, action)({});
       expect(readMediaTrace().some((l) => l.includes(`action:${action}`))).toBe(true);
+    });
+
+    // Where each step LANDED (owner, 2026-12-20: "Hey Google, next" moves
+    // things, but is it the right line?). The car's buttons, the phone's and
+    // Assistant all arrive as these four actions, so a landing line per action
+    // is what lets a drive's log be checked against what the buttons do.
+    // Same legacy fixture and playheads as "the car's buttons" above.
+    it.each([
+      ["nexttrack", 1.6, 2, 3],
+      ["previoustrack", 2.9, 3, 2],
+      ["seekforward", 1.6, 2, 4],
+      ["seekbackward", 3.6, 4, 2],
+    ] as const)("%s logs the line it left and the line it landed on", (action, t, from, to) => {
+      const mediaSession = makeFakeMediaSession();
+      createController({ mediaSession: mediaSession as unknown as MediaSession });
+      audioEl.currentTime = t;
+      audioEl.dispatchEvent(new Event("timeupdate"));
+      getHandler(mediaSession, action)({});
+      const line = readMediaTrace().find((l) => l.includes(`landed:${action} `));
+      expect(line).toMatch(new RegExp(`from=${from}:\\S+ to=${to}:\\S+ `));
+      expect(line).toMatch(/ text="[^"]*"$/);
+    });
+
+    it("a lesson with no lines logs '-' for both ends and no text", () => {
+      const mediaSession = makeFakeMediaSession();
+      createController({
+        audio: { ...lessonAudio, cues: [] },
+        mediaSession: mediaSession as unknown as MediaSession,
+      });
+      getHandler(mediaSession, "nexttrack")({});
+      const line = readMediaTrace().find((l) => l.includes("landed:nexttrack "));
+      expect(line).toMatch(/moved=0 from=- to=- text=""$/);
+    });
+
+    it("a step with nowhere to go says it stayed", () => {
+      const mediaSession = makeFakeMediaSession();
+      createController({ mediaSession: mediaSession as unknown as MediaSession });
+      getHandler(mediaSession, "previoustrack")({});
+      const line = readMediaTrace().find((l) => l.includes("landed:previoustrack "));
+      expect(line).toMatch(/ moved=0 /);
     });
 
     it("seekto logs its seekTime", () => {
