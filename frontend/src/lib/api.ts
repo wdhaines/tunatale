@@ -1654,6 +1654,19 @@ export class TunaTaleAPI {
     );
   }
 
+  /** Send the phone's media-button log to the server; returns how many lines it kept. */
+  async sendMediaTrace(source: string, lines: string[]): Promise<number> {
+    const body = await this.request<components["schemas"]["MediaTraceResponse"]>(
+      "/api/media-trace",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source, lines }),
+      },
+    );
+    return body.accepted;
+  }
+
   /** Save what the learner heard wrong in a word card's take. `previousReportId` labels the take that report drew instead. */
   async reportAudio(
     id: number,

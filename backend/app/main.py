@@ -574,6 +574,7 @@ from app.api import admin, anki, audio, curriculum, generation, reference, srs, 
 from app.api import auth as auth_api  # noqa: E402
 from app.api import client_log as client_log_api  # noqa: E402
 from app.api import llm as llm_api  # noqa: E402
+from app.api import media_trace as media_trace_api  # noqa: E402
 from app.api import review_sessions as review_sessions_api  # noqa: E402
 from app.api import srs_audio as srs_audio_api  # noqa: E402
 from app.api import srs_grade as srs_grade_api  # noqa: E402
@@ -622,6 +623,8 @@ app.include_router(admin.router, dependencies=OWNER)
 # says who may write, the flag says whether the channel exists at all, and a
 # debug channel wants both.
 app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
+# The phone's media-button log, sent from Settings (app/api/media_trace.py).
+app.include_router(media_trace_api.router, dependencies=[Depends(require_user)])
 app.include_router(llm_api.router, dependencies=USER)
 app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
 

@@ -476,6 +476,7 @@ grep '"allow_headers"\|"allow_methods"\|"expose_headers"' backend/app/main.py
 - `app/logging_sink.py::install_warning_file_handler` attaches a rotating WARNING-and-above file (`warning_log`, 5 MB x 3). It is idempotent across `--reload`, **fails open** (a logging problem must never stop boot), and timestamps in UTC with a literal `Z`: `sync.log` is local time and is the odd one out, and reading one as the other cost a four-hour error on 2026-09-08.
 - `llm_failure_mirror` wraps the LLM activity callback so a failed call also reaches that sink. `LLMClient` warns on some failure paths and raises silently on others (a hard failure with `allow_fallback=False`), but every outcome passes through the callback, so wrapping it covers all of them without auditing raise sites.
 - `app/api/client_log.py` (`POST /api/client-log`) appends browser-supplied lines to `client_log`. It is off by default (`client_log_enabled`; 404 when off, so a disabled channel does not advertise itself), requires login, collapses whitespace so one submitted line is exactly one log line (no forged entries), and caps lines per batch and characters per line. It exists because a device console dies with the tab and the machine that could read it is not the one running the app.
+- `app/api/media_trace.py` (`POST /api/media-trace`) appends the phone's media-button log (frontend `mediaTrace.ts`) to `media_trace_log` when the learner taps Send on the Settings page: a header line (time, declared source, line count), then the lines. Always on, since it writes only on that tap; it requires login, collapses whitespace in each line and the source, and caps a send at the phone's own 500-line buffer.
 
 The other durable files (`sync.log`, `llm_usage.log`, `azure_tts_usage.log`) are append-only ledgers and are deliberately not rotated (§15).
 
@@ -3943,23 +3944,24 @@ grep -n "^OWNER =\|^USER =\|include_router" backend/app/main.py
 ```
 
 ```output
-605:OWNER = [Depends(require_user), Depends(require_owner)]
-606:USER = [Depends(require_user)]
-607:app.include_router(curriculum.router, dependencies=USER)
-608:app.include_router(generation.router, dependencies=USER)
-609:app.include_router(srs.router, dependencies=[Depends(require_user)])
-610:app.include_router(srs_grade_api.router, dependencies=[Depends(require_user)])
-611:app.include_router(srs_images_api.router, dependencies=[Depends(require_user)])
-612:app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
-613:app.include_router(audio.router, dependencies=USER)
-614:app.include_router(reference.router, dependencies=USER)
-615:app.include_router(ui_catalog.router, dependencies=USER)
-616:app.include_router(review_sessions_api.router, dependencies=USER)
-618:    app.include_router(anki.router, dependencies=OWNER)
-619:app.include_router(admin.router, dependencies=OWNER)
-624:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
-625:app.include_router(llm_api.router, dependencies=USER)
-626:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
+606:OWNER = [Depends(require_user), Depends(require_owner)]
+607:USER = [Depends(require_user)]
+608:app.include_router(curriculum.router, dependencies=USER)
+609:app.include_router(generation.router, dependencies=USER)
+610:app.include_router(srs.router, dependencies=[Depends(require_user)])
+611:app.include_router(srs_grade_api.router, dependencies=[Depends(require_user)])
+612:app.include_router(srs_images_api.router, dependencies=[Depends(require_user)])
+613:app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
+614:app.include_router(audio.router, dependencies=USER)
+615:app.include_router(reference.router, dependencies=USER)
+616:app.include_router(ui_catalog.router, dependencies=USER)
+617:app.include_router(review_sessions_api.router, dependencies=USER)
+619:    app.include_router(anki.router, dependencies=OWNER)
+620:app.include_router(admin.router, dependencies=OWNER)
+625:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
+627:app.include_router(media_trace_api.router, dependencies=[Depends(require_user)])
+628:app.include_router(llm_api.router, dependencies=USER)
+629:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
 ```
 
 Three tiers result:
@@ -3994,7 +3996,7 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
 ```
 
 ```output
-116 operations
+117 operations
  11  (untagged)
   5  admin
   3  anki
@@ -4003,6 +4005,7 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
  17  curriculum
   6  generation
   4  llm
+  1  media-trace
   3  pipeline
  15  review-sessions
  37  srs

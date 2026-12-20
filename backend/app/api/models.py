@@ -1907,6 +1907,23 @@ class ClientLogRequest(BaseModel):
     lines: list[str]
 
 
+class MediaTraceRequest(BaseModel):
+    """Body for POST /api/media-trace: the phone's media-button log as it stands.
+
+    ``source`` is what the learner said was sending the buttons (car, headset,
+    voice, phone): nothing in the platform tells them apart (mediaTrace.ts).
+    """
+
+    source: str = ""
+    lines: list[str]
+
+
+class MediaTraceResponse(BaseModel):
+    """Response of POST /api/media-trace: how many lines were kept (a send is capped, not refused)."""
+
+    accepted: int
+
+
 class ClientLogResponse(BaseModel):
     """Response of POST /api/client-log.
 

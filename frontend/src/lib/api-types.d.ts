@@ -985,6 +985,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/media-trace": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Media Trace
+     * @description Append a header (time, source, line count) and the sent lines to the media-trace log.
+     */
+    post: operations["media_trace_api_media_trace_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/reference": {
     parameters: {
       query?: never;
@@ -4104,6 +4124,30 @@ export interface components {
       email: string;
     };
     /**
+     * MediaTraceRequest
+     * @description Body for POST /api/media-trace: the phone's media-button log as it stands.
+     *
+     *     ``source`` is what the learner said was sending the buttons (car, headset,
+     *     voice, phone): nothing in the platform tells them apart (mediaTrace.ts).
+     */
+    MediaTraceRequest: {
+      /** Lines */
+      lines: string[];
+      /**
+       * Source
+       * @default
+       */
+      source: string;
+    };
+    /**
+     * MediaTraceResponse
+     * @description Response of POST /api/media-trace: how many lines were kept (a send is capped, not refused).
+     */
+    MediaTraceResponse: {
+      /** Accepted */
+      accepted: number;
+    };
+    /**
      * NewCollocationsResponse
      * @description Response of GET /api/srs/new.
      */
@@ -7057,6 +7101,39 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["RateLimitStatusResponse"];
+        };
+      };
+    };
+  };
+  media_trace_api_media_trace_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MediaTraceRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MediaTraceResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

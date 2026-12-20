@@ -6,8 +6,11 @@
 		mediaTraceEnabled,
 		readMediaTrace,
 		clearMediaTrace,
-		setMediaTraceEnabled
+		setMediaTraceEnabled,
+		mediaTraceSource,
+		setMediaTraceSource
 	} from '#lib/mediaTrace.js';
+	import { api } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/i18n.svelte.js';
 
 	// The header used to carry these controls inline; they're set-and-forget
@@ -21,10 +24,48 @@
 	];
 
 	// Media button log — the on-device trace is read HERE, on the phone, after
-	// the drive. Hidden unless it was switched on (`?mediatrace=on`), and a
-	// snapshot of the buffer is taken at mount.
+	// the drive, and a snapshot of the buffer is taken at mount. Switched on and
+	// sent from here (owner, 2026-12-20: typing ?mediatrace=on and pasting a
+	// Copy were both awkward on a phone); the URL switch still works.
 	let mediaTraceOn = $state(mediaTraceEnabled());
 	let mediaTraceEntries: string[] = $state(mediaTraceEnabled() ? readMediaTrace() : []);
+
+	// What is sending the buttons: nothing in the platform tells a car from a
+	// headset or Google apart, so the learner says (mediaTrace.ts).
+	const SOURCES: { value: string; label: MessageKey }[] = [
+		{ value: 'car', label: 'settings.mediaTraceSourceCar' },
+		{ value: 'voice', label: 'settings.mediaTraceSourceVoice' },
+		{ value: 'headset', label: 'settings.mediaTraceSourceHeadset' },
+		{ value: 'phone', label: 'settings.mediaTraceSourcePhone' }
+	];
+	let source = $state(mediaTraceSource());
+	function chooseSource(value: string) {
+		setMediaTraceSource(value);
+		source = value;
+	}
+
+	function turnOnMediaTrace() {
+		setMediaTraceEnabled(true);
+		mediaTraceOn = true;
+		mediaTraceEntries = readMediaTrace();
+	}
+
+	let sendNote = $state('');
+	let sendError = $state('');
+	let sending = $state(false);
+	async function sendMediaTrace() {
+		sending = true;
+		sendNote = '';
+		sendError = '';
+		try {
+			const kept = await api.sendMediaTrace(source, mediaTraceEntries);
+			sendNote = t('settings.mediaTraceSent', { count: kept });
+		} catch (e) {
+			sendError = t('settings.mediaTraceSendFailed', { error: e instanceof Error ? e.message : String(e) });
+		} finally {
+			sending = false;
+		}
+	}
 
 	function copyMediaTrace() {
 		const text = mediaTraceEntries.join('\n');
@@ -100,22 +141,45 @@
 		</section>
 	{/if}
 
-	{#if mediaTraceOn}
-		<section class="card setting">
-			<div class="setting-head">
-				<h2>{t('settings.mediaTraceHeading')}</h2>
-				<p>{t('settings.mediaTraceCount', { count: mediaTraceEntries.length })}</p>
-			</div>
+	<section class="card setting">
+		<div class="setting-head">
+			<h2>{t('settings.mediaTraceHeading')}</h2>
+			<p>
+				{mediaTraceOn
+					? t('settings.mediaTraceCount', { count: mediaTraceEntries.length })
+					: t('settings.mediaTraceDesc')}
+			</p>
+		</div>
+		{#if !mediaTraceOn}
+			<button type="button" class="media-trace-button" onclick={turnOnMediaTrace}>{t('settings.mediaTraceTurnOn')}</button>
+		{:else}
 			<div class="media-trace-body">
-				<pre class="media-trace">{mediaTraceEntries.slice().reverse().join('\n')}</pre>
+				<p class="media-trace-ask">{t('settings.mediaTraceSourceAsk')}</p>
+				<div class="segmented" role="group" aria-label={t('settings.mediaTraceSourceAsk')}>
+					{#each SOURCES as option (option.value)}
+						<button
+							type="button"
+							class="segment"
+							class:active={source === option.value}
+							aria-pressed={source === option.value}
+							onclick={() => chooseSource(option.value)}>{t(option.label)}</button
+						>
+					{/each}
+				</div>
 				<div class="media-trace-actions">
+					<button type="button" class="media-trace-button send" onclick={sendMediaTrace} disabled={sending}
+						>{t('settings.mediaTraceSend')}</button
+					>
 					<button type="button" class="media-trace-button" onclick={copyMediaTrace}>{t('settings.mediaTraceCopy')}</button>
 					<button type="button" class="media-trace-button" onclick={clearMediaTraceView}>{t('settings.mediaTraceClear')}</button>
 					<button type="button" class="media-trace-button" onclick={turnOffMediaTrace}>{t('settings.mediaTraceTurnOff')}</button>
 				</div>
+				{#if sendNote}<p class="media-trace-note">{sendNote}</p>{/if}
+				{#if sendError}<p class="media-trace-error" role="alert">{sendError}</p>{/if}
+				<pre class="media-trace">{mediaTraceEntries.slice().reverse().join('\n')}</pre>
 			</div>
-		</section>
-	{/if}
+		{/if}
+	</section>
 </main>
 
 <style>
@@ -252,8 +316,23 @@
 		gap: 0.5rem;
 		flex-wrap: wrap;
 	}
+	.media-trace-ask,
+	.media-trace-note,
+	.media-trace-error {
+		margin: 0;
+		font-size: 0.85rem;
+	}
+	.media-trace-error {
+		color: var(--color-danger);
+	}
+	.media-trace-button.send {
+		background: var(--color-primary);
+		border-color: var(--color-primary);
+		color: var(--color-on-primary);
+	}
 	.media-trace-button {
-		padding: 0.4rem 0.75rem;
+		min-height: 44px;
+		padding: 0.4rem 0.9rem;
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-pill);
 		background: var(--color-surface);

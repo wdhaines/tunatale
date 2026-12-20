@@ -52,7 +52,6 @@ last_review_time_ms  # DirectionStateResponse: a scheduling internal (revlog-id 
 files_removed  # DELETE /api/review-sessions/{id}: a cleanup count for curl; no screen shows it.
 session_id  # GET /api/review-sessions/{id}/source: an echo of the path parameter the caller already holds.
 start_day  # GET /api/curriculum/{id} proposed batch: a planner internal for curl; no screen shows it.
-accepted  # POST /api/client-log: fire-and-forget; the client never waits on the count.
 anki_card_id  # SRS item/queue payloads: an Anki identifier, for joins in scripts and sync diagnosis; no screen shows ids.
 anki_note_id  # SRS item/queue payloads: an Anki identifier, for joins in scripts and sync diagnosis; no screen shows ids.
 guid  # SRS item/queue payloads: an Anki note guid, for joins in scripts and sync diagnosis; no screen shows ids.

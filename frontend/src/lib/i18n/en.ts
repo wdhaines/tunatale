@@ -485,6 +485,17 @@ export const en = {
   "settings.mediaTraceCopy": "Copy",
   "settings.mediaTraceClear": "Clear",
   "settings.mediaTraceTurnOff": "Turn off",
+  "settings.mediaTraceTurnOn": "Turn on",
+  "settings.mediaTraceDesc":
+    "Records what the car, a headset or Google tells the player, and where each step lands, so a drive can be checked afterwards.",
+  "settings.mediaTraceSourceAsk": "What is sending them?",
+  "settings.mediaTraceSourceCar": "Car buttons",
+  "settings.mediaTraceSourceVoice": "Google voice",
+  "settings.mediaTraceSourceHeadset": "Headset",
+  "settings.mediaTraceSourcePhone": "Phone",
+  "settings.mediaTraceSend": "Send to TunaTale",
+  "settings.mediaTraceSent": { one: "Sent {count} entry.", other: "Sent {count} entries." },
+  "settings.mediaTraceSendFailed": "Couldn't send: {error}",
 
   // routes/+page.svelte
   "home.taglineNamed": "AI-powered {name}, tuned to what you know.",
