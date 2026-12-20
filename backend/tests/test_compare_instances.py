@@ -113,6 +113,11 @@ def test_a_secret_set_on_one_side_only_is_not_the_same_as_one_that_is_unset():
     assert "GROQ_API_KEY" in line
 
 
+def test_an_instance_without_ffmpeg_still_reports():
+    """CI's hostile-hour job has none, and neither may a half-installed laptop."""
+    assert _run_report(PATH="/nonexistent")["runtime"]["ffmpeg"] == "not installed"
+
+
 def test_the_command_line_says_so_either_way(tmp_path, capsys):
     a, b = tmp_path / "laptop.json", tmp_path / "box.json"
     a.write_text(json.dumps(_report()))

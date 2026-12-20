@@ -74,6 +74,7 @@ def report() -> dict:
     """What this instance runs on. Imports live here: ``compare`` has none of them."""
     import importlib.metadata
     import platform
+    import shutil
     import sqlite3
     import ssl
     import subprocess
@@ -87,13 +88,16 @@ def report() -> dict:
     for name, value in values.items():
         if value and _PRIVATE.search(name):
             values[name] = "sha256:" + hashlib.sha256(str(value).encode()).hexdigest()[:12]
-    ffmpeg = subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True, check=False).stdout
+    ffmpeg = "not installed"
+    if shutil.which("ffmpeg"):
+        said = subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True, check=True).stdout
+        ffmpeg = said.split()[2]
     return {
         "runtime": {
             "python": platform.python_version(),
             "sqlite": sqlite3.sqlite_version,
             "openssl": ssl.OPENSSL_VERSION.split()[1],
-            "ffmpeg": (ffmpeg.split() + ["?"] * 3)[2],
+            "ffmpeg": ffmpeg,
             "utc_offset": str(datetime.now().astimezone().utcoffset()),
         },
         "packages": {d.metadata["Name"].lower(): d.version for d in importlib.metadata.distributions()},
