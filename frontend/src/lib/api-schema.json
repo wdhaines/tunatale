@@ -1159,6 +1159,45 @@
         "title": "DueCountsResponse",
         "type": "object"
       },
+      "FailedTakeResponse": {
+        "description": "A take the checks failed, and whether a new one took its place.",
+        "properties": {
+          "failures": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Failures",
+            "type": "array"
+          },
+          "lesson": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lesson"
+          },
+          "redrawn": {
+            "title": "Redrawn",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "lesson",
+          "failures",
+          "redrawn"
+        ],
+        "title": "FailedTakeResponse",
+        "type": "object"
+      },
       "FocusRun": {
         "properties": {
           "bold": {
@@ -5912,6 +5951,82 @@
         "title": "SuspendRequest",
         "type": "object"
       },
+      "TakeRecheckResponse": {
+        "description": "Response of POST /api/admin/unchecked-takes/check (``take_recheck.RecheckReport``).",
+        "properties": {
+          "cards": {
+            "title": "Cards",
+            "type": "integer"
+          },
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/FailedTakeResponse"
+            },
+            "title": "Failed",
+            "type": "array"
+          },
+          "gone": {
+            "title": "Gone",
+            "type": "integer"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "lessons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lessons",
+            "type": "array"
+          },
+          "lessons_not_rendered": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lessons Not Rendered",
+            "type": "array"
+          },
+          "listed": {
+            "title": "Listed",
+            "type": "integer"
+          },
+          "max_usd": {
+            "title": "Max Usd",
+            "type": "number"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "integer"
+          },
+          "unheard": {
+            "title": "Unheard",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "listed",
+          "waiting",
+          "passed",
+          "gone",
+          "unheard",
+          "failed",
+          "max_usd",
+          "cards",
+          "languages",
+          "lessons",
+          "lessons_not_rendered"
+        ],
+        "title": "TakeRecheckResponse",
+        "type": "object"
+      },
       "TranscriptChartLink": {
         "description": "Where a reader word opens the verb chart (tunatale-h0q3.47): the chart row, the\naffixes to mark in it, and where the form stands in the chart's own words.",
         "properties": {
@@ -6497,6 +6612,59 @@
           "keys"
         ],
         "title": "UiSwitchedResponse",
+        "type": "object"
+      },
+      "UncheckedTakeResponse": {
+        "description": "One take no check has heard (``app.audio.unchecked_takes``).",
+        "properties": {
+          "drawn_at": {
+            "title": "Drawn At",
+            "type": "string"
+          },
+          "lesson": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lesson"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "lesson",
+          "drawn_at"
+        ],
+        "title": "UncheckedTakeResponse",
+        "type": "object"
+      },
+      "UncheckedTakesResponse": {
+        "description": "Response of GET /api/admin/unchecked-takes.",
+        "properties": {
+          "takes": {
+            "items": {
+              "$ref": "#/components/schemas/UncheckedTakeResponse"
+            },
+            "title": "Takes",
+            "type": "array"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "waiting",
+          "takes"
+        ],
+        "title": "UncheckedTakesResponse",
         "type": "object"
       },
       "UndoGradeResponse": {
@@ -7131,6 +7299,30 @@
         "title": "_DrawBody",
         "type": "object"
       },
+      "_RecheckBody": {
+        "properties": {
+          "max_usd": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Max Usd",
+            "type": "number"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          }
+        },
+        "title": "_RecheckBody",
+        "type": "object"
+      },
       "_ReportBody": {
         "properties": {
           "heard": {
@@ -7276,6 +7468,70 @@
           }
         },
         "summary": "Tts Cache Stats",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/unchecked-takes": {
+      "get": {
+        "description": "The takes drawn where the take checks could not run, which no check has heard yet (tunatale-bcrf).",
+        "operationId": "unchecked_takes_api_admin_unchecked_takes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UncheckedTakesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Unchecked Takes",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/unchecked-takes/check": {
+      "post": {
+        "description": "Hear every listed take and replace the bad ones within *max_usd* (``take_recheck.recheck``).\n\nHearing is free. One run at a time. The caller syncs the languages the\nanswer names: the new clips are flagged, not pushed.",
+        "operationId": "check_unchecked_takes_api_admin_unchecked_takes_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/_RecheckBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeRecheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Unchecked Takes",
         "tags": [
           "admin"
         ]

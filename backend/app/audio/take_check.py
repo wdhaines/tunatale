@@ -512,6 +512,16 @@ class TakeChecker:
                 )
         return self._model
 
+    def unavailable(self, *, one_word: bool) -> bool:
+        """Whether a take just asked about went unheard because a model would not load (tunatale-bcrf).
+
+        Known only after asking: the models load on the first take that needs
+        them. *one_word*: the take was also put to the listener. A language that
+        names no listener is not missing one.
+        """
+        wants_listener = self._config.listener_id is not None and self._config.listener_factory is not None
+        return self._unavailable or (one_word and wants_listener and self._listener_unavailable)
+
     def hears_stress_on(self, voice: str) -> bool:
         """Whether a take by *voice* is asked its stress: only a voice it was measured on."""
         return voice in self._config.stress_voices

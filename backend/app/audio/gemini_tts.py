@@ -52,6 +52,7 @@ from app.audio.ports import Enunciation, Ladder, TTSExhausted, TTSService
 from app.audio.speech_length import longest_pause as measure_longest_pause
 from app.audio.speech_length import speech_seconds as measure_speech_seconds
 from app.audio.take_check import TAKE_CHECK_REROLLS, Check, TakeChecker
+from app.audio.unchecked_takes import UncheckedTake, UncheckedTakes, sha256
 from app.audio.word_gaps import rewrite_word_gaps
 from app.generation.section_builder import _SENTENCE_PUNCTUATION
 from app.languages import language_name_for_tts_locale
@@ -605,6 +606,13 @@ GAVE_UP = (
 )
 
 
+def _request(**arguments: Any) -> dict[str, Any]:
+    """A synthesize() call's arguments as an unchecked take records them: the ones that say something."""
+    if arguments.get("phonemes") is not None:
+        arguments["phonemes"] = dict(arguments["phonemes"])
+    return {k: v for k, v in arguments.items() if v is not None and v is not False and (k, v) != ("rate", "+0%")}
+
+
 @dataclass(frozen=True)
 class _Verdict:
     """What the take check made of one take."""
@@ -623,9 +631,13 @@ class _Verdict:
         return self.consonant_ok and not self.failed
 
     @property
-    def failures(self) -> str:
+    def failure_list(self) -> list[str]:
         parts = [] if self.consonant_ok else [f"consonant (scored {self.margin:.1f})"]
-        return "; ".join(parts + failure_texts(self.failed))
+        return parts + failure_texts(self.failed)
+
+    @property
+    def failures(self) -> str:
+        return "; ".join(self.failure_list)
 
     @property
     def rank(self) -> tuple[bool, bool, int, float, float]:
@@ -661,6 +673,7 @@ class GeminiTTSService:
         take_checker: Callable[[str], TakeChecker | None] | None = None,
         today: Callable[[], date] | None = None,
         v38: TTSService | None = None,
+        unchecked: UncheckedTakes | None = None,
     ) -> None:
         if model is None or min_delay is None:
             from app.config import settings
@@ -714,6 +727,8 @@ class GeminiTTSService:
         # The adapter a lesson pinned to a 3.8 model renders through (tunatale-tegj.5):
         # another endpoint and other request shapes, so its own class.
         self._v38 = v38
+        # Where a take the checker had no model to hear is listed (tunatale-bcrf); None lists nothing.
+        self._unchecked = unchecked
 
     # ------------------------------------------------------------------
     # TTSService Protocol implementation
@@ -839,27 +854,101 @@ class GeminiTTSService:
                     text, language_code, name, speaking_rate, ipa, phrase, enunciated
                 )
 
-        # One word said on its own is also heard for its stress and its sounds:
-        # both were measured on single words, never on a line.
-        one_word = text if not (enunciated or line) and len(text.split()) == 1 else None
-        # Careful speech is held to a listed word's s; speech at natural speed
-        # is not, because sh there is how the word is said (owner, 2026-12-10,
-        # tunatale-82iq). Careful: an Enunciated line, and a word said on its
-        # own (a card's, a build-up's one-word step, a piece of a word). A step
-        # of several words told its reading, an affix drill sentence or a key
-        # phrase's build-up, is natural speed (owner, option B, tunatale-7f0e).
-        careful = enunciated or one_word is not None
-        audio = await self._checked(
-            await draw(), text, language_code, draw, word=one_word, stress=stress, voice=name, careful=careful
+        request = _request(
+            text=text,
+            rate=rate,
+            phonemes=phonemes,
+            enunciation=enunciation,
+            line=line,
+            stress_spelling=stress_spelling,
         )
+        questions = self._questions(voice_id, request)
+        audio = await self._checked(await draw(), text, language_code, draw, **questions)
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_bytes(audio)
 
+        cached = None
         if self._cache_dir is not None:
             cached = self._cache_path(text, voice_id, rate, ipa, enunciated, stress)
             cached.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(output_path, cached)
+        self._list_unchecked([(audio, cached)], voice_id, text, request, one_word=questions["word"] is not None)
+
+    def _questions(self, voice_id: str, request: Mapping[str, Any]) -> dict[str, Any]:
+        """What :meth:`_checked` asks of a take of *request*, besides its text and language.
+
+        One word said on its own is also heard for its stress and its sounds:
+        both were measured on single words, never on a line. Careful speech is
+        held to a listed word's s; speech at natural speed is not, because sh
+        there is how the word is said (owner, 2026-12-10, tunatale-82iq).
+        Careful: an Enunciated line, and a word said on its own (a card's, a
+        build-up's one-word step, a piece of a word). A step of several words
+        told its reading, an affix drill sentence or a key phrase's build-up, is
+        natural speed (owner, option B, tunatale-7f0e).
+        """
+        text = request["text"]
+        whole = enunciates(request.get("enunciation")) or request.get("line", False)
+        word = text if not whole and len(text.split()) == 1 else None
+        return {
+            "word": word,
+            "stress": None if whole else request.get("stress_spelling"),
+            "voice": _parse_voice_id(voice_id)[1],
+            "careful": enunciates(request.get("enunciation")) or word is not None,
+        }
+
+    async def hear(
+        self, audios: list[bytes], voice_id: str, model: str, request: Mapping[str, Any]
+    ) -> tuple[list[str], bool]:
+        """What the take checks say of a stored take of *request*: (each failure, whether a model was missing).
+
+        For a take drawn where the checks could not run (tunatale-bcrf): the
+        same questions :meth:`_checked` asks of a fresh one, and no draw. *audios*
+        is one clip, or a ladder's pieces in order.
+        """
+        if is_v38_model(model) and self._v38 is not None:
+            return await self._v38.hear(audios, voice_id, model, request)  # type: ignore[attr-defined]
+        locale = _parse_voice_id(voice_id)[0]
+        checker = self._take_checker(locale) if self._take_checker is not None else None
+        if checker is None:
+            return [], True  # nothing heard it, which is not a pass
+        return await self._heard(checker, audios, request, self._questions(voice_id, request))
+
+    async def _heard(
+        self, checker: TakeChecker, audios: list[bytes], request: Mapping[str, Any], questions: dict[str, Any]
+    ) -> tuple[list[str], bool]:
+        verdict = await self._judge(checker, audios[0], request["text"], **questions)
+        return verdict.failure_list, checker.unavailable(one_word=questions["word"] is not None)
+
+    def _list_unchecked(
+        self,
+        clips: list[tuple[bytes, Path | None]],
+        voice_id: str,
+        text: str,
+        request: dict[str, Any],
+        *,
+        one_word: bool = False,
+    ) -> None:
+        """List the take just kept if a model it needed would not load. Never fails the render."""
+        if self._unchecked is None or self._take_checker is None:
+            return
+        checker = self._take_checker(_parse_voice_id(voice_id)[0])
+        if checker is None or not checker.unavailable(one_word=one_word):
+            return
+        pin = _PIN.get()
+        try:
+            self._unchecked.add(
+                UncheckedTake(
+                    pieces=[{"shas": [sha256(audio)], "file": f.name if f is not None else None} for audio, f in clips],
+                    voice_id=voice_id,
+                    model=self.current_model(),
+                    lesson=pin[1] if pin is not None else None,
+                    text=text,
+                    request=request,
+                )
+            )
+        except OSError as exc:
+            logger.warning("UNCHECKED_TAKE_NOT_RECORDED %r: %s", text, exc)
 
     async def _checked(
         self,
@@ -895,16 +984,10 @@ class GeminiTTSService:
         if checker is None:
             return audio
 
-        heard_stress = stress if checker.hears_stress_on(voice) else None
-
         async def judge(take: bytes) -> _Verdict:
-            margin = await _off_loop(checker.margin, take, text)
-            heard = await _off_loop(checker.listen, take, word, heard_stress) if word is not None else []
-            heard += await _off_loop(checker.doubled, take, text)
-            if careful:
-                heard += await _off_loop(checker.hushed, take, text)
-            heard += await self._more_checks(checker, take, text, line=line)
-            return _Verdict(take, margin, checker.passes(margin), heard)
+            return await self._judge(
+                checker, take, text, word=word, stress=stress, voice=voice, careful=careful, line=line
+            )
 
         verdict = best = await judge(audio)
         for attempt in range(1, TAKE_CHECK_REROLLS + 1):
@@ -924,6 +1007,28 @@ class GeminiTTSService:
             best.failures,
         )
         return best.take
+
+    async def _judge(
+        self,
+        checker: TakeChecker,
+        take: bytes,
+        text: str,
+        *,
+        word: str | None,
+        stress: str | None,
+        voice: str,
+        careful: bool,
+        line: bool = False,
+    ) -> _Verdict:
+        """Every check that applies to one take (:meth:`_checked` says which and why)."""
+        margin = await _off_loop(checker.margin, take, text)
+        heard_stress = stress if checker.hears_stress_on(voice) else None
+        heard = await _off_loop(checker.listen, take, word, heard_stress) if word is not None else []
+        heard += await _off_loop(checker.doubled, take, text)
+        if careful:
+            heard += await _off_loop(checker.hushed, take, text)
+        heard += await self._more_checks(checker, take, text, line=line)
+        return _Verdict(take, margin, checker.passes(margin), heard)
 
     async def _more_checks(self, checker: TakeChecker, take: bytes, text: str, *, line: bool) -> list[Check]:
         """Checks a subclass asks of a take besides these (*line*: the take is a whole line): none on 2.5."""

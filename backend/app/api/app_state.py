@@ -126,6 +126,10 @@ def review_render_failures(app: Any) -> dict[str, str]:
     return failures
 
 
+def srs_dbs(request: Request) -> dict[str, Any] | None:
+    return _optional(request, "srs_dbs")
+
+
 def lesson_renders(app: Any) -> set[str]:
     """The ids of lessons currently re-rendering from the tools menu (tunatale-9paa).
 

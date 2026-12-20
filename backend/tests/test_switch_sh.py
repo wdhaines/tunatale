@@ -163,3 +163,15 @@ def test_to_laptop_runs_the_newer_of_the_two_commits(box, laptop, prod, expected
     result = box.run("to-laptop", "--apply", prod=box.commits[prod])
     assert "TRANSFER to-dev --apply" in result.stdout, result.stderr
     assert box.laptop_commit() == box.commits[expected]
+
+
+def test_status_says_how_many_takes_the_box_could_not_check(box):
+    """tunatale-bcrf: the list travels with the TTS cache, and the owner is told what to run."""
+    box.laptop_at(box.commits[0])
+    assert "never checked" not in box.run("status").stdout
+    listed = box.root / "data/.tunatale/tts-cache/unchecked"
+    listed.mkdir(parents=True)
+    for name in ("a.json", "b.json", "c.part"):
+        (listed / name).write_text("{}")
+    out = box.run("status").stdout
+    assert "2 audio take(s)" in out and "./tt-live check-takes" in out

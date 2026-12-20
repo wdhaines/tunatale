@@ -644,13 +644,22 @@ server can stay running: the laptop instance never touches it.
 **The laptop instance is not the dev server.** It is a git worktree at a
 merged commit (`~/TunaTaleLive/app`; prod's or newer), built with prod's dependency set plus the
 `alignment` group (its model checks each Gemini take for a t said as p and draws
-again, `app/audio/take_check.py`; the prod image logs `TAKE_CHECK_UNAVAILABLE`), on
+again, `app/audio/take_check.py`; the prod image logs `TAKE_CHECK_UNAVAILABLE` and
+lists the take, below), on
 its own data (`~/TunaTaleLive/data`, laid out exactly like prod's volume) and
 its own ports: API 8100, page 5273 at `https://<mac>.ts.net:5273`. So learning
 never runs code that is mid-edit, and a dev-server reload never migrates your
 live data. Its keys come from the dev `backend/.env`; everything it must not
 share is set on its command line, and `~/TunaTaleLive/live.env` holds its
 `SYNC_ENABLED` (flipped by the transfer) and optional `PARKED_AT`.
+
+**Takes the box could not check.** Prod has no check models, so each Gemini take it
+draws is listed in `<tts-cache>/unchecked/` (`app/audio/unchecked_takes.py`), and the
+list travels with the cache. `to-laptop` and `status` say how many wait.
+`./tt-live check-takes` hears them on the laptop, which costs nothing, and prints what
+drawing the bad ones again costs at most; `--max-usd` allows it, replaces each bad
+clip on its cards and lessons, and syncs. For card words drawn before a side had the
+list, add `--since 2026-12-19T18:57:00Z` (the moment learning moved to the box).
 
 **`TT_HOME`, not `HOME`.** Every `~/.tunatale` path derives from
 `app.config.tt_home()`, so the instance points `TT_HOME` at its own data dir.

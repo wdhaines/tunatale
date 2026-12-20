@@ -162,4 +162,6 @@ def test_public_method_count_pinned() -> None:
     # +held_connection (one connection for a whole due-counts request — 38ke)
     # +list_new_card_keys, +get_items_by_ids (the queue orders the new pool from its sort
     #  keys and builds only the cards it serves — xnv9.6)
-    assert count == 185
+    # +list_media_by_sha256, list_word_tts_since, replace_media_file (hearing the takes the
+    #  box could not check, and swapping a bad one on every card that plays it — tunatale-bcrf)
+    assert count == 188

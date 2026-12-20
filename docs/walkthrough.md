@@ -3991,9 +3991,9 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
 ```
 
 ```output
-114 operations
+116 operations
  11  (untagged)
-  3  admin
+  5  admin
   3  anki
   6  audio
   1  client-log
@@ -4149,6 +4149,8 @@ llm    POST        /api/llm/rate-limit/probe
 admin  GET         /api/admin/background-work
 admin  POST        /api/admin/refresh-media
 admin  GET         /api/admin/tts-cache
+admin  GET         /api/admin/unchecked-takes
+admin  POST        /api/admin/unchecked-takes/check
 anki   POST        /api/anki/peer-sync
 anki   GET         /api/anki/preset-change
 anki   POST        /api/anki/preset-change/dismiss
@@ -4272,7 +4274,7 @@ grep "^def " backend/app/api/app_state.py | cut -d'(' -f1 | cut -c5- | tr '\n' '
 ```
 
 ```output
-_optional activity_log audio_dir auth_db content_stores language languages lemmatizer llm model_version pipeline renderer tts user_dbs idempotent_writes review_renders review_render_failures lesson_renders background_work 
+_optional activity_log audio_dir auth_db content_stores language languages lemmatizer llm model_version pipeline renderer tts user_dbs idempotent_writes review_renders review_render_failures srs_dbs lesson_renders background_work 
 ```
 
 Three accessors create their state on first use rather than in the lifespan: `idempotent_writes`, `review_renders` and `background_work`. The reason is test ergonomics: tests set `app.state.*` by hand and never run the lifespan, so a lifespan-only initialiser would `AttributeError`. `review_renders` is the in-memory in-flight set behind `GET /api/review-sessions/{id}/render-status`. `app/common/background_work.py::BackgroundWork.track` wraps fire-and-forget jobs (image prestage after a sync, for example), counting in-flight, completed and failed ones and logging `BACKGROUND_DONE`; `GET /api/admin/background-work` exposes the snapshot.
@@ -5356,6 +5358,7 @@ What rotates and what deliberately does not:
 - `sync.log`, `llm_usage.log`, `azure_tts_usage.log`: append-only and unrotated on purpose. About 20 MB a year combined, and the two usage ledgers are cost records that budgets read back, so rotating them would lose data.
 - Docker images: pruned by `deploy.sh` (§15.3).
 - `GET /api/admin/tts-cache` reports the TTS clip cache's file count and bytes. It is a readout only; there is no eviction.
+- `GET /api/admin/unchecked-takes` lists the Gemini takes drawn where the take checks had no model (the box), and `POST /api/admin/unchecked-takes/check` hears them with the same checks a fresh take gets. A bad one is drawn again only when `max_usd` covers the dearest outcome; it then replaces the old clip on every learner's cards and re-renders the lessons that play it. The list is `app/audio/unchecked_takes.py`, the run `app/audio/take_recheck.py`, and `./tt-live check-takes` the way to start it.
 
 **The disk alert** is an hourly systemd timer on the box that runs `backend/scripts/disk_alert.py` on the host's own `python3` (stdlib only, so it must stay 3.12-compatible: ruff targets 3.14 and rewrites `except (A, B):` into the 3.14 comma form, a `SyntaxError` on the box). It emails through Gmail's submission port with an app password read from a root-only file, never argv or the environment, and `./install-disk-alert.sh` installs it. The decision logic is a pure function, so its state machine can be shown directly (75% threshold, hourly polls, a 5-point recovery margin so a disk hovering at the line does not email every hour):
 

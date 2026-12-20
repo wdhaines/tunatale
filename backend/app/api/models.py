@@ -1767,6 +1767,46 @@ class RefreshMediaResponse(BaseModel):
     errors: int
 
 
+class UncheckedTakeResponse(BaseModel):
+    """One take no check has heard (``app.audio.unchecked_takes``)."""
+
+    text: str
+    lesson: str | None
+    drawn_at: str
+
+
+class UncheckedTakesResponse(BaseModel):
+    """Response of GET /api/admin/unchecked-takes."""
+
+    waiting: int
+    takes: list[UncheckedTakeResponse]
+
+
+class FailedTakeResponse(BaseModel):
+    """A take the checks failed, and whether a new one took its place."""
+
+    text: str
+    lesson: str | None
+    failures: list[str]
+    redrawn: bool
+
+
+class TakeRecheckResponse(BaseModel):
+    """Response of POST /api/admin/unchecked-takes/check (``take_recheck.RecheckReport``)."""
+
+    listed: int
+    waiting: int
+    passed: int
+    gone: int
+    unheard: int
+    failed: list[FailedTakeResponse]
+    max_usd: float
+    cards: int
+    languages: list[str]
+    lessons: list[str]
+    lessons_not_rendered: list[str]
+
+
 class TtsCacheStatsResponse(BaseModel):
     """Response of GET /api/admin/tts-cache.
 

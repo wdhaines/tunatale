@@ -66,6 +66,7 @@ from app.audio.gemini_tts import (
     UnusableLineError,
     _off_loop,
     _parse_voice_id,
+    _request,
     _stress_prompt,
     failure_texts,
 )
@@ -250,7 +251,13 @@ class Gemini38TTSService(GeminiTTSService):
         kind, sent, style = self._shape(text, phonemes, line, stress_spelling, locale, language)
         audio = await self._once(
             self._cache_key(kind, sent, voice_id, style),
-            lambda: self._take(text, kind, sent, style, voice_id, locale, name, stress_spelling),
+            lambda: self._take(
+                kind,
+                sent,
+                style,
+                voice_id,
+                _request(text=text, phonemes=phonemes, line=line, stress_spelling=stress_spelling),
+            ),
         )
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_bytes(audio)
@@ -275,16 +282,15 @@ class Gemini38TTSService(GeminiTTSService):
 
     async def _take(
         self,
-        text: str,
         kind: str,
         sent: str,
         style: str,
         voice_id: str,
-        locale: str,
-        name: str,
-        stress_spelling: str | None,
+        asked: dict[str, Any],
     ) -> bytes:
-        """The cached take of one request, else a fresh one, checked and cached."""
+        """The cached take of one request (*asked*: as it came to us), else a fresh one, checked and cached."""
+        text = asked["text"]
+        locale, name = _parse_voice_id(voice_id)
         cached = self.cache_path(kind, sent, voice_id, style) if self._cache_dir is not None else None
         if cached is not None and cached.exists():
             return cached.read_bytes()
@@ -305,24 +311,44 @@ class Gemini38TTSService(GeminiTTSService):
         else:
             draw = request
 
-        one_word = text.strip().rstrip(_STEP_END) if kind != "line" and len(sent.split()) == 1 else None
-        audio = await self._checked(
-            await draw(),
-            text,
-            locale,
-            draw,
-            word=one_word,
-            stress=None,
-            voice=name,
-            careful=one_word is not None,
-            line=kind == "line",
-        )
+        questions = self._questions_of(text, kind, sent, name)
+        one_word = questions["word"]
+        audio = await self._checked(await draw(), text, locale, draw, **questions)
         if kind == "stress" and one_word is not None:
-            await self._report_stress(audio, one_word, stress_spelling, locale, name)
+            await self._report_stress(audio, one_word, asked["stress_spelling"], locale, name)
         if cached is not None:
             cached.parent.mkdir(parents=True, exist_ok=True)
             cached.write_bytes(audio)
+        self._list_unchecked([(audio, cached)], voice_id, text, asked, one_word=one_word is not None)
         return audio
+
+    @staticmethod
+    def _questions_of(text: str, kind: str, sent: str, name: str) -> dict[str, Any]:
+        """What the take check asks of a 3.8 take: its kind decides, and the stress is never asked (design § 3)."""
+        word = text.strip().rstrip(_STEP_END) if kind != "line" and len(sent.split()) == 1 else None
+        return {"word": word, "stress": None, "voice": name, "careful": word is not None, "line": kind == "line"}
+
+    def _questions(self, voice_id: str, request: Mapping[str, Any]) -> dict[str, Any]:
+        locale, name = _parse_voice_id(voice_id)
+        kind, sent, _style = self._shape(
+            request["text"],
+            request.get("phonemes"),
+            request.get("line", False),
+            request.get("stress_spelling"),
+            locale,
+            language_name_for_tts_locale(locale) or "",
+        )
+        return self._questions_of(request["text"], kind, sent, name)
+
+    async def _heard(
+        self, checker: TakeChecker, audios: list[bytes], request: Mapping[str, Any], questions: dict[str, Any]
+    ) -> tuple[list[str], bool]:
+        """A ladder's pieces are asked what its own render asks (:meth:`_flagged`); any other take as on 2.5."""
+        if "ladder" not in request:
+            return await super()._heard(checker, audios, request, questions)
+        flagged = await self._flagged(checker, audios, [text for text, _ in request["ladder"]])
+        failures = [f"{text!r}: {'; '.join(failure_texts(failed))}" for text, failed in flagged]
+        return failures, checker.unavailable(one_word=False)
 
     async def _ladder_pieces(self, ladder: Ladder, voice_id: str, locale: str, name: str, language: str) -> list[bytes]:
         """Every piece of *ladder*, rendered once for all the calls that ask for one."""
@@ -470,6 +496,8 @@ class Gemini38TTSService(GeminiTTSService):
             files[0].parent.mkdir(parents=True, exist_ok=True)
             for f, piece in zip(files, pieces, strict=True):
                 f.write_bytes(piece)
+        clips = list(zip(pieces, files if files is not None else [None] * len(pieces), strict=True))
+        self._list_unchecked(clips, voice_id, texts[-1], {"text": texts[-1], "ladder": ladder})
         return pieces
 
     async def _flagged(

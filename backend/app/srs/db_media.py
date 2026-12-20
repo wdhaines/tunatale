@@ -327,6 +327,34 @@ class DbMediaMixin:
             ).fetchone()
         return dict(row) if row is not None else None
 
+    def list_media_by_sha256(self, sha256: str) -> list[dict[str, Any]]:
+        """Every media row, on any card and of any kind, whose file is these bytes."""
+        with self._get_conn() as conn:
+            return [dict(r) for r in conn.execute("SELECT * FROM media WHERE sha256 = ? ORDER BY id", (sha256,))]
+
+    def list_word_tts_since(self, created_at: str) -> list[dict[str, Any]]:
+        """The app-voice word clips of TunaTale's own vocab cards stored at or after *created_at* (UTC)."""
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                """
+                SELECT m.* FROM media m JOIN collocations c ON c.id = m.collocation_id
+                WHERE m.kind = 'audio_tts' AND m.created_at >= ? AND c.card_type = 'vocab' AND c.source != 'anki'
+                ORDER BY m.id
+                """,
+                (created_at,),
+            )
+            return [dict(r) for r in rows]
+
+    def replace_media_file(self, row_id: int, *, filename: str, sha256: str, size_bytes: int) -> None:
+        """Point one media row at another file, keeping its card, its kind and its place among its siblings."""
+        with self._get_conn() as conn:
+            conn.execute(
+                "UPDATE media SET filename = ?, path = ?, anki_filename = ?, sha256 = ?, bytes = ?, mtime_ns = NULL"
+                " WHERE id = ?",
+                (filename, f"media/{filename}", filename, sha256, size_bytes, row_id),
+            )
+            self._commit(conn)
+
     def update_media_file(self, row_id: int, sha256: str, size_bytes: int, *, mtime_ns: int | None = None) -> None:
         """Update sha256, size_bytes, and optionally mtime_ns for an existing media row."""
         with self._get_conn() as conn:
