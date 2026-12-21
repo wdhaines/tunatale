@@ -374,6 +374,24 @@ def _sentence_end(prev: str) -> bool:
     return prev.endswith((".", "?", "!", "’", "”")) and not prev.endswith(_ABBREVIATIONS)
 
 
+#: The most words a 'short for' phrase runs to ('siákù short for unsa bay ákù').
+_SHORT_FOR_WORDS = 3
+
+
+def _short_for_words(target: list[str]) -> int:
+    """How many of *target*'s words the 'short for' names: a phrase when it ends a clause
+    within a few words ('tana short for tala na.', 'bíi short for Maáyung gabíi,'), else one.
+    'or' starts an alternative ('dù short for undù or dudù'), a bracket a note ('kaw short for
+    ikaw (dialectal).') and an abbreviation a gloss ('mu short for nímu kanímu dat. form'), so
+    none makes a phrase."""
+    for n, word in enumerate(target[:_SHORT_FOR_WORDS], 1):
+        if word == "or" or word.startswith("(") or word.endswith(_ABBREVIATIONS):
+            return 1
+        if word.endswith((".", ",")):
+            return n
+    return 1
+
+
 def _senses(text: str) -> tuple[list[Sense], list[str], tuple[str, str] | None]:
     """A form's body -> (senses, short forms, cross-reference)."""
     short: list[str] = []
@@ -427,8 +445,17 @@ def _senses(text: str) -> tuple[list[Sense], list[str], tuple[str, str] | None]:
             i += 2
             continue
         if t == "short" and i + 1 < len(tokens) and tokens[i + 1] == "for" and cur is None and not senses:
-            xref = ("short for", tokens[i + 2].rstrip(".")) if i + 2 < len(tokens) else None
-            i += 3
+            target = tokens[i + 2 :]
+            n = _short_for_words(target)
+            # a phrase drops its closing comma; one word keeps it, as it always has ('kapitan,')
+            xref = ("short for", " ".join(target[:n]).rstrip(".," if n > 1 else ".")) if target else None
+            i += 2 + max(n, 1)
+            # 'tala na. see tala_1.' only says which tala, and 'murtar sin. = murtal_1, a2' where
+            # it is glossed: the short-for pointer stands, so the cross-reference is passed over
+            if i < len(tokens) and tokens[i] in ("see", "See", "="):
+                while i < len(tokens) and not _sentence_end(tokens[i]):
+                    i += 1
+                i += 1
             continue
         m = _SENSE_NUMBER.fullmatch(t)
         bare = (

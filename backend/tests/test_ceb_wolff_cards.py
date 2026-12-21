@@ -1652,3 +1652,17 @@ def test_no_public_method_walks_every_entry(committed):
         outputs(lex, row)
     assert len(rows) > 50
     assert _ScanCountingList.walks == 0
+
+
+def test_a_short_form_of_a_phrase_names_the_whole_phrase(committed):
+    # 'tana, tána short for tala na': the card said 'short for talá' (the owner, 2026-12-20)
+    assert "Short form of <b>talá na</b>" in committed.card_fields("tana", "let’s go").details
+    assert committed.full_form("tana", "let’s go") == "talá na"
+
+
+def test_a_record_spells_the_rest_of_a_short_for_phrase():
+    entries = [parse_entry("tana, tána short for tala na. see tala_1."), parse_entry("ka short for ikaw.")]
+    spelling = build_lexicon(freq={}, entries={}, es_words=[], en_sounds=[], english_common=set())
+    tana, ka = (entry_record(e, spelling)["forms"][0] for e in entries)
+    assert (tana["xref"], tana["full_tail"]) == (["short for", "tala na"], "na")
+    assert "full_tail" not in ka  # one word: nothing to add to the head's spelling

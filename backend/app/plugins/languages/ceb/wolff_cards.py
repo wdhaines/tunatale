@@ -153,7 +153,16 @@ def _form_record(form: Form, lex: SpellingLexicon) -> dict:
         "short": [[w, handbook_spelling(w, lex).text] for w in form.short_forms],
         "xref": list(form.xref) if form.xref else None,
         "senses": senses,
+        **_phrase_tail(form, lex),
     }
+
+
+def _phrase_tail(form: Form, lex: SpellingLexicon) -> dict:
+    """The words after the first of a 'short for' phrase, in Handbook spelling ('tana short
+    for tala na' -> 'na'), which the card's full form adds to the head's spelling."""
+    if not form.xref or form.xref[0] != "short for" or " " not in form.xref[1]:
+        return {}
+    return {"full_tail": convert_text(form.xref[1].split(" ", 1)[1], lex)}
 
 
 def entry_record(entry: Entry, lex: SpellingLexicon) -> dict:
@@ -1895,7 +1904,8 @@ class WolffLexicon:
         kind = via["xref"][0] if via["xref"] else None
         listed = {letters_key(w) for w, _ in form["short"]} & {short, letters_key(hit.surface)}
         if kind == "short for" or listed or (kind == "see" and len(short) < len(full) and _in_order(short, full)):
-            return form["hb"]
+            tail = via.get("full_tail")
+            return f"{form['hb']} {tail}" if tail else form["hb"]
         return None
 
     def full_form(self, cebuano: str, english: str) -> str | None:

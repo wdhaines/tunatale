@@ -485,3 +485,43 @@ def test_the_english_test_counts_whole_words_not_lemmas():
     counts = _cebuano_counts()
     assert counts.get("magsige", 0) > counts.get("magsigi", 0) > 0
     assert counts.get("long", 0) < 20
+
+
+# 'tana, tána short for tala na': Wolff's full form is a phrase, and the pointer kept
+# only 'tala', so the card read 'short for talá' (the owner, 2026-12-20). The phrase
+# runs to the first word ending a clause; 'or' starts an alternative and an
+# abbreviation ('dat.') is a gloss, so both still stop at one word.
+@pytest.mark.parametrize(
+    ("text", "xref", "glosses"),
+    [
+        ("tana, tána short for tala na. see tala_1.", ("short for", "tala na"), []),
+        ("íta short for tagái ta. please give me some.", ("short for", "tagái ta"), ["please give me some"]),
+        ("siákù short for unsa bay ákù. see unsa, 1d.", ("short for", "unsa bay ákù"), []),
+        ("masig short for maskin ug.", ("short for", "maskin ug"), []),
+        ("bíi short for Maáyung gabíi, Good evening.", ("short for", "Maáyung gabíi"), ["Good evening"]),
+        ("dù short for undù or dudù.", ("short for", "undù"), ["or dudù"]),
+        ("mu short for nímu kanímu dat. form.", ("short for", "nímu"), ["kanímu dat. form"]),
+        ("ka short for ikaw used in constructions.", ("short for", "ikaw"), ["used in constructions"]),
+        ("kap short for kapitan, captain.", ("short for", "kapitan,"), ["captain"]),
+    ],
+)
+def test_a_short_for_pointer_keeps_a_phrase_whole(text, xref, glosses):
+    root = parse_entry(text).root
+    assert root.xref == xref
+    assert [s.gloss for s in root.senses] == glosses
+
+
+@pytest.mark.parametrize(
+    ("text", "xref", "glosses"),
+    [
+        ("kaw short for ikaw (dialectal).", ("short for", "ikaw"), ["(dialectal)"]),
+        ("tarsin short for murtar sin. = murtal_1, a2.", ("short for", "murtar sin"), []),
+        ("masig_2 short for maskin ug. See bísan.", ("short for", "maskin ug"), []),
+        ("sáun short for unsáun. see unsa.", ("short for", "unsáun"), []),
+    ],
+)
+def test_a_short_for_pointer_is_not_lost_to_what_follows_it(text, xref, glosses):
+    # 'sáun short for unsáun. see unsa.' was a 'see unsa' pointer, so the card named unsa
+    root = parse_entry(text).root
+    assert root.xref == xref
+    assert [s.gloss for s in root.senses] == glosses
