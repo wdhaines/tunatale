@@ -8,23 +8,26 @@
 	import { tick } from 'svelte';
 	import { page } from '$app/state';
 	import { api, type VerbChart as Chart } from '#lib/api.js';
+	import LoadError from '#lib/components/LoadError.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import VerbChart from '#lib/components/VerbChart.svelte';
 	import { languageStore } from '#lib/stores/language.svelte.js';
 	import { t } from '#lib/i18n/i18n.svelte.js';
 
 	let chart = $state<Chart | null>(null);
-	let failed = $state(false);
+	/** `none`: this language has no chart (a 404), which is an answer and not a failure. */
+	let missing = $state<'none' | 'failed' | null>(null);
 	const targetRow = $derived(page.url.searchParams.get('row'));
 	// The affixes to mark in that row: the form a card or a reader word opened it at.
 	const targetAffixes = $derived(page.url.searchParams.getAll('affix'));
 
 	async function load(): Promise<void> {
-		failed = false;
+		missing = null;
 		try {
 			chart = await api.getVerbChart();
-		} catch {
+		} catch (e) {
 			chart = null;
-			failed = true;
+			missing = (e as { status?: number }).status === 404 ? 'none' : 'failed';
 			return;
 		}
 		await tick();
@@ -50,14 +53,21 @@
 	{#if chart}
 		<h1>{chart.title}</h1>
 		<VerbChart {chart} {targetRow} {targetAffixes} />
-	{:else if failed}
+	{:else if missing === 'none'}
 		<p class="empty">{t('reference.noChart')}</p>
+	{:else if missing === 'failed'}
+		<LoadError message={t('reference.chartFailed')} onretry={load} />
 	{:else}
-		<p class="empty">{t('reference.loading')}</p>
+		<p class="title-place"><Skeleton width="12rem" /></p>
+		<Skeleton width="100%" height="24rem" />
 	{/if}
 </main>
 
 <style>
+	.title-place {
+		font-size: 2em;
+		margin: 0.1em 0 0.5em;
+	}
 	.chart-page {
 		max-width: 84rem;
 		margin: 0 auto;

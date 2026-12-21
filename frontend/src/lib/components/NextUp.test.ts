@@ -120,4 +120,18 @@ describe("NextUp", () => {
     });
     expect(queryByRole("button")).toBeNull();
   });
+
+  it("holds its place while what decides it is loading", () => {
+    const { container, queryByRole } = render(NextUp, {
+      props: {
+        curriculum: wolff,
+        progress: new Map(),
+        ready: false,
+        pending: true,
+        onSelectDay: vi.fn(),
+      },
+    });
+    expect(queryByRole("button")).toBeNull();
+    expect(container.querySelector(".next-up.place .sk")).toBeTruthy();
+  });
 });

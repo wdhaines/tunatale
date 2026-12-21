@@ -11,7 +11,7 @@
 		'id' | 'session_date' | 'title' | 'review_requested' | 'review_used'
 	>;
 
-	let { sessions }: { sessions: Session[] } = $props();
+	let { sessions, pending = 0 }: { sessions: Session[]; pending?: number } = $props();
 
 	function coverageLine(s: Session): string | null {
 		// null is "never measured" and gets NO line. [] is a measured zero and
@@ -38,4 +38,4 @@
 	Rows render in the order GIVEN: the index orders the list and this renders
 	it, so there is one ordering (lib/reading/nextReviewSession.ts).
 -->
-<CardList {rows} testid="review-session-row" />
+<CardList {rows} {pending} testid="review-session-row" />

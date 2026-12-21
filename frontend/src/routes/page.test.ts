@@ -12,12 +12,17 @@ vi.mock("$app/navigation", () => ({ goto: (...args: unknown[]) => mockGoto(...ar
 
 // Mock #lib/api — listCurricula (this page)
 vi.mock("#lib/api.js", () => ({
+  LANGUAGE_STORAGE_KEY: "tt-language",
+  setCardStateChangedHandler: vi.fn(),
   api: {
     listCurricula: vi.fn(),
     startPlan: vi.fn(),
     getCurriculum: vi.fn(),
     getCurriculumProgress: vi.fn(),
     listReviewSessions: vi.fn(),
+    getLanguages: vi.fn(),
+    getUiCatalog: vi.fn().mockResolvedValue({ locale: "en", messages: {} }),
+    getUiSwitched: vi.fn().mockResolvedValue({ keys: [] }),
     createReviewSession: vi.fn(),
   },
 }));
@@ -29,11 +34,13 @@ vi.mock("#lib/stores/listened.svelte.js", () => ({
     lastListenedAt: vi.fn().mockReturnValue(null),
     loaded: vi.fn().mockReturnValue(true),
     failed: vi.fn().mockReturnValue(false),
+    refresh: vi.fn(),
   },
 }));
 
 import { api } from "#lib/api.js";
 import { listenedStore } from "#lib/stores/listened.svelte.js";
+import { languageStore } from "#lib/stores/language.svelte.js";
 const mockListCurricula = vi.mocked(api.listCurricula);
 const mockStartPlan = vi.mocked(api.startPlan);
 const mockGetCurriculum = vi.mocked(api.getCurriculum);
@@ -98,10 +105,14 @@ describe("Lessons library (home)", () => {
     expect(document.title).toBe("Lessons · TunaTale");
   });
 
-  it("shows loading state initially", () => {
+  it("holds the places of what is on its way, and claims nothing is missing", () => {
     mockListCurricula.mockReturnValue(new Promise(() => {})); // never resolves
-    const { getByText } = render(Page);
-    expect(getByText("Loading…")).toBeTruthy();
+    vi.mocked(api.listReviewSessions).mockReturnValue(new Promise(() => {}));
+    const { getAllByTestId, queryByText } = render(Page);
+    expect(getAllByTestId("recent-lesson-row-pending")).toHaveLength(3);
+    expect(getAllByTestId("review-session-row-pending")).toHaveLength(3);
+    expect(queryByText(/no curricula yet/i)).toBeNull();
+    expect(queryByText(/no review sessions yet/i)).toBeNull();
   });
 
   it("renders curricula as links after load", async () => {
@@ -125,16 +136,13 @@ describe("Lessons library (home)", () => {
     expect(await findByText(/no curricula yet/i)).toBeTruthy();
   });
 
-  it("shows error when listCurricula rejects with an Error", async () => {
-    mockListCurricula.mockRejectedValue(new Error("fetch failed"));
-    const { findByText } = render(Page);
-    expect(await findByText("fetch failed")).toBeTruthy();
-  });
-
-  it("shows stringified error when listCurricula rejects with a non-Error", async () => {
-    mockListCurricula.mockRejectedValue("boom");
-    const { findByText } = render(Page);
-    expect(await findByText("boom")).toBeTruthy();
+  it("says the curricula failed to load, and Retry asks again", async () => {
+    mockListCurricula.mockRejectedValueOnce(new Error("fetch failed"));
+    const { findByText, getByRole, queryByRole } = render(Page);
+    expect(await findByText("Couldn't load your curricula.")).toBeTruthy();
+    await fireEvent.click(getByRole("button", { name: "Retry" }));
+    expect(await findByText("test")).toBeTruthy();
+    expect(queryByRole("alert")).toBeNull();
   });
 });
 
@@ -224,12 +232,50 @@ describe("Recent lessons", () => {
     mockGetCurriculumProgress.mockResolvedValue(lessons(2));
     mockGetCurriculum.mockRejectedValue(new Error("boom"));
 
-    const { findAllByTestId } = render(Page);
+    const { findAllByTestId, findByText } = render(Page);
 
+    expect(await findByText("Couldn't load the lesson titles.")).toBeTruthy();
     // The day label stands in for the title rather than repeating beside it.
     expect(rowFacts(await findAllByTestId("recent-lesson-row"))).toEqual([
       { title: "Day 1", meta: "", href: "/c/slug-abc123/l/lesson-1" },
     ]);
+  });
+
+  it("a row is a link before its title lands", async () => {
+    mockListCurricula.mockResolvedValue(one);
+    mockGetCurriculumProgress.mockResolvedValue(lessons(2));
+    mockGetCurriculum.mockReturnValue(new Promise(() => {}));
+
+    const { findAllByTestId } = render(Page);
+
+    const [row] = await findAllByTestId("recent-lesson-row");
+    expect(row.querySelector("a")?.getAttribute("href")).toBe("/c/slug-abc123/l/lesson-1");
+    expect(row.querySelector(".topic .sk")).toBeTruthy();
+    expect(row.querySelector(".meta")?.textContent).toBe("Day 1");
+  });
+
+  it("names the language once it is known; until then the line is held", async () => {
+    vi.mocked(api.getLanguages).mockResolvedValue({
+      languages: [{ code: "no", name: "Norwegian" }],
+      active: "no",
+      sync_available: true,
+    });
+    const { container } = render(Page);
+    expect(container.querySelector(".tagline .sk")).toBeTruthy();
+    await languageStore.init();
+    await waitFor(() =>
+      expect(container.querySelector(".tagline")!.textContent).toContain("Norwegian"),
+    );
+  });
+
+  it("Retry on the listens asks for the listens again", async () => {
+    mockListCurricula.mockResolvedValue(one);
+    mockGetCurriculumProgress.mockResolvedValue(lessons(2));
+    mockListenedLoaded.mockReturnValue(false);
+    mockListenedFailed.mockReturnValue(true);
+    const { findByRole } = render(Page);
+    await fireEvent.click(await findByRole("button", { name: "Retry" }));
+    expect(listenedStore.refresh).toHaveBeenCalledOnce();
   });
 
   it("links 'All lessons' to the curriculum page", async () => {
@@ -246,8 +292,9 @@ describe("Recent lessons", () => {
     mockListCurricula.mockResolvedValue(one);
     mockGetCurriculumProgress.mockRejectedValue(new Error("boom"));
 
-    const { findByRole, queryByText, queryAllByTestId } = render(Page);
+    const { findByRole, findByText, queryByText, queryAllByTestId } = render(Page);
 
+    expect(await findByText("Couldn't load your lessons.")).toBeTruthy();
     expect(
       ((await findByRole("link", { name: "Ordering Coffee" })) as HTMLAnchorElement).getAttribute(
         "href",
@@ -321,6 +368,17 @@ describe("Recent lessons", () => {
       expect(getAllByTestId("other-curriculum-row")[0].textContent).toContain(
         "0 of 4 days listened",
       );
+    });
+
+    it("names no lead until the progress that decides it is in", async () => {
+      mockListCurricula.mockResolvedValue(two);
+      mockGetCurriculumProgress.mockReturnValue(new Promise(() => {}));
+
+      const { findByTestId, queryByText } = render(Page);
+
+      expect(await findByTestId("other-curriculum-row-pending")).toBeTruthy();
+      expect(queryByText("Ordering Coffee")).toBeNull();
+      expect(queryByText("At the Airport")).toBeNull();
     });
 
     it("lists another curriculum by name alone when its progress never loaded", async () => {

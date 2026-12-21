@@ -4,6 +4,8 @@
 	import { dueStudyDay } from '#lib/studyDay.js';
 	import type { SRSItemDetail, SRSListParams, QueueStats } from '#lib/api.js';
 	import { syncStore } from '#lib/stores/sync.svelte.js';
+	import LoadError from '#lib/components/LoadError.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import ImageEditModal from '#lib/components/ImageEditModal.svelte';
 	import SoundsWrongSheet from '#lib/components/SoundsWrongSheet.svelte';
 	import ClozeSentenceModal from '#lib/components/ClozeSentenceModal.svelte';
@@ -33,7 +35,11 @@
 	let editingId = $state<number | null>(null);
 	let editText = $state('');
 	let editTranslation = $state('');
-	let loading = $state(false);
+	let loading = $state(true);
+	// The list has landed at least once; from then on a reload keeps its rows.
+	let loaded = $state(false);
+	let listFailed = $state(false);
+	let statsFailed = $state(false);
 	let error = $state<string | null>(null);
 	let queueStats = $state<QueueStats | null>(null);
 	let syncStatus = $state<string | null>(null);
@@ -77,16 +83,22 @@
 			// image stayed invisible after the image modal closed (tunatale-o8ik).
 			api.fetchQueueStats().then(
 				(stats) => {
-					if (seq === fetchSeq) queueStats = stats;
+					if (seq !== fetchSeq) return;
+					queueStats = stats;
+					statsFailed = false;
 				},
-				() => {}
+				() => {
+					if (seq === fetchSeq) statsFailed = true;
+				}
 			);
 			const data = await api.listSRSItems(params);
 			if (seq !== fetchSeq) return;
 			items = data.items;
 			total = data.total;
-		} catch (e) {
-			error = e instanceof Error ? e.message : String(e);
+			loaded = true;
+			listFailed = false;
+		} catch {
+			if (seq === fetchSeq) listFailed = true;
 		} finally {
 			if (seq === fetchSeq) loading = false;
 		}
@@ -288,7 +300,10 @@
 
 <main>
 	<div class="toolbar">
-		<h1>{t('cards.pageTitle')} <span class="muted">· {total} {t('cards.statTotal')}{#if queueStats} · {queueStats.new} {t('cards.statNew')} · {queueStats.learning} {t('cards.statLearning')} · {queueStats.review} {t('cards.statReview')}{/if}</span></h1>
+		<h1>{t('cards.pageTitle')} <span class="muted">· {#if loaded}{total}{:else}<Skeleton width="2.2rem" />{/if} {t('cards.statTotal')}{#if queueStats} · {queueStats.new} {t('cards.statNew')} · {queueStats.learning} {t('cards.statLearning')} · {queueStats.review} {t('cards.statReview')}{:else if !statsFailed} · <Skeleton width="0.8rem" /> {t('cards.statNew')} · <Skeleton width="0.8rem" /> {t('cards.statLearning')} · <Skeleton width="1.4rem" /> {t('cards.statReview')}{/if}</span></h1>
+		{#if statsFailed && !queueStats}
+			<LoadError message={t('curriculum.dueFailed')} onretry={loadItems} />
+		{/if}
 		<div class="controls">
 			<input
 				type="search"
@@ -319,7 +334,7 @@
 		<p class="error">{error}</p>
 	{/if}
 
-	<div class="table-wrap">
+	<div class="table-wrap" class:updating={loading && loaded} aria-busy={loading}>
 		<div class="row header">
 			<span class="col-check">
 				<input type="checkbox" checked={selected.size === items.length && items.length > 0} onchange={toggleSelectAll} />
@@ -333,8 +348,21 @@
 			<span class="col-actions">{t('cards.colActions')}</span>
 		</div>
 
-		{#if loading}
-			<p class="muted pulse">{t('cards.loading')}</p>
+		{#if listFailed}
+			<div class="failed"><LoadError message={t('cards.failed')} onretry={loadItems} /></div>
+		{:else if !loaded}
+			{#each { length: 8 } as _, i (i)}
+				<div class="row">
+					<span class="col-check"></span>
+					<span class="col-img"><span class="thumb-btn"><Skeleton width="100%" height="100%" /></span></span>
+					<span class="col-text"><Skeleton width="8rem" /></span>
+					<span class="col-trans"><Skeleton width="7rem" /></span>
+					<span class="col-state"><Skeleton width="4rem" /></span>
+					<span class="col-due"><Skeleton width="5rem" /></span>
+					<span class="col-reps"><Skeleton width="2rem" /></span>
+					<span class="col-actions"></span>
+				</div>
+			{/each}
 		{:else if items.length === 0}
 			<p class="muted">{t('cards.noItemsFound')}</p>
 		{:else}
@@ -413,7 +441,7 @@
 
 	<div class="pagination">
 		<button disabled={page === 0} onclick={() => { page -= 1; }}>◀ {t('cards.prev')}</button>
-		<span>{t('cards.pageLabel')} {page + 1} / {totalPages}</span>
+		<span>{t('cards.pageLabel')} {page + 1} / {#if loaded}{totalPages}{:else}<Skeleton width="1.5rem" />{/if}</span>
 		<button disabled={page >= totalPages - 1} onclick={() => { page += 1; }}>{t('cards.next')} ▶</button>
 	</div>
 </main>
@@ -523,6 +551,13 @@
 		   preserved by rounding the first/last rows directly, below. */
 		background: var(--color-surface);
 		box-shadow: var(--shadow-sm);
+	}
+	/* The last answer's rows, while the next one (a sort, a search) is on its way. */
+	.table-wrap.updating {
+		opacity: 0.55;
+	}
+	.table-wrap > .failed {
+		padding: 0.5rem 0.75rem;
 	}
 	.table-wrap > :first-child {
 		border-top-left-radius: var(--radius-lg);

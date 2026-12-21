@@ -43,7 +43,7 @@
 		transcript: TranscriptData;
 		lesson?: ReadableLesson;
 		onWordClick?: (word: WordToken, lineIndex: number, rating?: GradeRating) => void;
-		onCollocationStateChange?: (span_id: number, rating?: GradeRating) => void;
+		onCollocationStateChange?: (span_id: number, rating?: GradeRating) => unknown;
 		// Undo cycle for phrase grades: when undoableItemId matches a span_id the
 		// phrase popover shows "Undo ↩" (calling onCollocationUndo) instead of its
 		// grade label. Word-level undo flows through tooltipActions instead.

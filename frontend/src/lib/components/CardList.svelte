@@ -2,7 +2,8 @@
 	export interface CardRow {
 		id: string;
 		href: string;
-		title: string;
+		/** null: on its way, drawn as a placeholder. */
+		title: string | null;
 		meta: string;
 		/** Third line (phone) / right-hand text (desktop). Absent: no element. */
 		note?: string | null;
@@ -12,7 +13,11 @@
 </script>
 
 <script lang="ts">
-	let { rows, testid }: { rows: CardRow[]; testid: string } = $props();
+	import Skeleton from './Skeleton.svelte';
+
+	/** `pending`: hold the places of this many rows while the list loads. */
+	let { rows, testid, pending = 0 }: { rows: CardRow[]; testid: string; pending?: number } =
+		$props();
 </script>
 
 <!--
@@ -22,12 +27,24 @@
 	kind of list item — bespoke markup per list is what made one page look
 	like two.
 -->
-<ul class="library">
+<ul class="library" aria-busy={pending > 0}>
+	{#each { length: pending } as _, i (i)}
+		<li data-testid="{testid}-pending">
+			<div class="curric-card card">
+				<div class="card-link">
+					<span class="topic"><Skeleton width="60%" /></span>
+					<span class="meta"><Skeleton width="4rem" /></span>
+				</div>
+				<!-- The first row is the one to do next, whose note is a pill. -->
+				<p class="progress-line" class:pill-place={i === 0}><Skeleton width="5rem" /></p>
+			</div>
+		</li>
+	{/each}
 	{#each rows as r (r.id)}
 		<li data-testid={testid}>
 			<div class="curric-card card" class:emphasis={r.emphasis}>
 				<a class="card-link" href={r.href}>
-					<span class="topic">{r.title}</span>
+					<span class="topic">{#if r.title === null}<Skeleton width="60%" />{:else}{r.title}{/if}</span>
 					<span class="meta">{r.meta}</span>
 				</a>
 				{#if r.note}
@@ -86,6 +103,11 @@
 	}
 	.curric-card.emphasis {
 		border-color: var(--color-primary);
+	}
+	/* The pill's own height, without its colour. */
+	.progress-line.pill-place {
+		padding: 0.2rem 0;
+		font-size: 0.78rem;
 	}
 	.progress-line.pill {
 		align-self: flex-start;

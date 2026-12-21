@@ -4,16 +4,19 @@
 	// order (the book's own, when the plan carries one), so "first" is list order.
 	import type { CurriculumSummary } from '#lib/api.js';
 	import { listenedStore } from '#lib/stores/listened.svelte.js';
+	import Skeleton from './Skeleton.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.js';
 
 	interface Props {
 		curriculum: CurriculumSummary;
 		progress: Map<number, string>;
 		ready: boolean;
+		/** Still finding out: hold the card's place. */
+		pending?: boolean;
 		onSelectDay: (day: number) => void | Promise<void>;
 	}
 
-	let { curriculum, progress, ready, onSelectDay }: Props = $props();
+	let { curriculum, progress, ready, pending = false, onSelectDay }: Props = $props();
 
 	const next = $derived(
 		curriculum.days.find(d => {
@@ -32,6 +35,13 @@
 		</span>
 		<span aria-hidden="true">▶</span>
 	</button>
+{:else if pending}
+	<div class="next-up place" data-testid="next-up-pending">
+		<span class="text">
+			<small><Skeleton width="8rem" /></small>
+			<b><Skeleton width="12rem" /></b>
+		</span>
+	</div>
 {/if}
 
 <style>
@@ -50,6 +60,11 @@
 		text-align: left;
 		font: inherit;
 		cursor: pointer;
+	}
+	.next-up.place {
+		box-sizing: border-box;
+		background: var(--color-surface-2);
+		cursor: default;
 	}
 	.text {
 		display: flex;

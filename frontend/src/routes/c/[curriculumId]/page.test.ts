@@ -31,6 +31,7 @@ vi.mock("#lib/stores/listened.svelte.js", () => ({
     has: vi.fn().mockReturnValue(false),
     loaded: vi.fn().mockReturnValue(true),
     failed: vi.fn().mockReturnValue(false),
+    refresh: vi.fn(),
   },
 }));
 
@@ -743,11 +744,26 @@ describe("load function for /c/[curriculumId]", () => {
       expect(api.getCurriculumOutline).toHaveBeenCalledWith("cid-1");
     });
 
-    it("silently shows no outlines when the outline call fails", async () => {
+    it("says the outlines failed, and Retry brings them", async () => {
       vi.mocked(api.getCurriculumOutline).mockRejectedValueOnce(new Error("Network error"));
-      const { getByTestId } = render(Page, { props: { data: { curriculum } } });
-      await waitFor(() => expect(api.getCurriculumOutline).toHaveBeenCalled());
-      expect(getByTestId("day-1").querySelector("small")).toBeNull();
+      const { getByRole, findByText, queryByText } = render(Page, {
+        props: { data: { curriculum } },
+      });
+      expect(await findByText("Couldn't load what each lesson holds.")).toBeTruthy();
+      await fireEvent.click(getByRole("button", { name: "Retry" }));
+      await waitFor(() => expect(queryByText("Couldn't load what each lesson holds.")).toBeNull());
+    });
+
+    it("Retry on a failed progress asks for the progress and the listens", async () => {
+      vi.mocked(api.getCurriculumProgress).mockRejectedValueOnce(new Error("Network error"));
+      const { getByRole, findByText, queryByText } = render(Page, {
+        props: { data: { curriculum } },
+      });
+      const said = "Couldn't load your listening progress, so Next up is hidden.";
+      expect(await findByText(said)).toBeTruthy();
+      await fireEvent.click(getByRole("button", { name: "Retry" }));
+      await waitFor(() => expect(queryByText(said)).toBeNull());
+      expect(listenedStore.refresh).toHaveBeenCalledOnce();
     });
 
     it("puts Next up on top, and it opens that day like its row does", async () => {

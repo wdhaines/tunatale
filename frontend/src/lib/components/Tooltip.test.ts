@@ -2,7 +2,7 @@
  * Tests for Tooltip.svelte — interactive hover popover.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, fireEvent } from "@testing-library/svelte";
+import { render, fireEvent, waitFor } from "@testing-library/svelte";
 import { tick, createRawSnippet } from "svelte";
 import Tooltip from "./Tooltip.svelte";
 import TooltipTest from "./TooltipTest.svelte";
@@ -636,6 +636,23 @@ describe("Tooltip", () => {
         (b.textContent ?? "").trim(),
       );
       expect(labels).toEqual(["Again", "Hard", "Good", "Easy"]);
+    });
+
+    it("waits, busy, while a rating saves, and takes no second one", async () => {
+      let saved!: () => void;
+      const onRate = vi.fn(() => new Promise<void>((r) => (saved = r)));
+      const word = makeWordToken({ is_due: true, srs_item_id: 1 });
+      const { container, getByRole } = render(TooltipTest, {
+        props: { word, childText: "test", ratings: { onRate } },
+      });
+      const good = getByRole("button", { name: "Good" }) as HTMLButtonElement;
+      await fireEvent.click(good);
+      const buttons = [...container.querySelectorAll<HTMLButtonElement>(".grade-popover button")];
+      expect(buttons.every((b) => b.disabled)).toBe(true);
+      good.click(); // a real click: a disabled button takes none
+      expect(onRate).toHaveBeenCalledOnce();
+      saved();
+      await waitFor(() => expect(buttons.every((b) => !b.disabled)).toBe(true));
     });
 
     it("renders no rating row for the plain grade button (ratings is null)", () => {

@@ -2,8 +2,8 @@
  * Tests for TranscriptPlaceholder.svelte — plain, classla-free transcript preview
  * shown while the enriched (word-state) transcript is being fetched.
  */
-import { describe, it, expect } from "vitest";
-import { render } from "@testing-library/svelte";
+import { describe, it, expect, vi } from "vitest";
+import { fireEvent, render } from "@testing-library/svelte";
 import TranscriptPlaceholder from "./TranscriptPlaceholder.svelte";
 import type { LessonDetail } from "#lib/api.js";
 
@@ -37,13 +37,15 @@ const emptyLesson: LessonDetail = {
 
 describe("TranscriptPlaceholder", () => {
   it("always shows the preparing hint", () => {
-    const { getByText } = render(TranscriptPlaceholder, { props: { lesson: emptyLesson } });
+    const { getByText } = render(TranscriptPlaceholder, {
+      props: { lesson: emptyLesson, onretry: vi.fn() },
+    });
     expect(getByText(/Preparing word states/)).toBeTruthy();
   });
 
   it("renders key phrases and L2 dialogue, dropping non-L2 lines", () => {
     const { getByText, queryByText } = render(TranscriptPlaceholder, {
-      props: { lesson: lessonWithDialogue },
+      props: { lesson: lessonWithDialogue, onretry: vi.fn() },
     });
     // Key phrase + translation
     expect(getByText("dober dan")).toBeTruthy();
@@ -56,8 +58,23 @@ describe("TranscriptPlaceholder", () => {
     expect(queryByText("Narrator")).toBeFalsy();
   });
 
+  it("after a failure keeps the text, undimmed, and offers a retry", async () => {
+    const onretry = vi.fn();
+    const { getByText, getByRole, queryByText, container } = render(TranscriptPlaceholder, {
+      props: { lesson: lessonWithDialogue, failed: true, onretry },
+    });
+    expect(getByText("Dober dan")).toBeTruthy();
+    expect(getByRole("alert").textContent).toContain("Couldn't load the word marks.");
+    expect(queryByText(/Preparing word states/)).toBeNull();
+    expect(container.querySelector(".placeholder.failed[aria-busy='false']")).toBeTruthy();
+    await fireEvent.click(getByRole("button", { name: "Retry" }));
+    expect(onretry).toHaveBeenCalledOnce();
+  });
+
   it("shows neither section when there is no natural-speed dialogue or key phrases", () => {
-    const { queryByText } = render(TranscriptPlaceholder, { props: { lesson: emptyLesson } });
+    const { queryByText } = render(TranscriptPlaceholder, {
+      props: { lesson: emptyLesson, onretry: vi.fn() },
+    });
     expect(queryByText("Key Phrases")).toBeFalsy();
     expect(queryByText("Dialogue")).toBeFalsy();
   });
@@ -87,7 +104,9 @@ describe("TranscriptPlaceholder", () => {
       key_phrases: [],
     };
 
-    const { getByText } = render(TranscriptPlaceholder, { props: { lesson: lessonWithScenes } });
+    const { getByText } = render(TranscriptPlaceholder, {
+      props: { lesson: lessonWithScenes, onretry: vi.fn() },
+    });
     // Scene headers appear
     expect(getByText("At the hotel")).toBeTruthy();
     expect(getByText("In the lobby")).toBeTruthy();

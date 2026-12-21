@@ -3,7 +3,7 @@
  * copy of it that is laid out (the grid on a desktop, the card on a phone).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, waitFor } from "@testing-library/svelte";
+import { fireEvent, render, waitFor } from "@testing-library/svelte";
 import type { VerbChart } from "#lib/api.js";
 import chartJson from "../../../../../backend/app/plugins/languages/ceb/data/verb_chart.json";
 
@@ -40,10 +40,10 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("/reference/verb-chart", () => {
-  it("says it is loading, then draws the chart under its title", async () => {
+  it("holds the chart's place, then draws the chart under its title", async () => {
     mockChart.mockResolvedValue(chart);
-    const { getByText, findByRole } = render(ChartPage);
-    expect(getByText("Loading…")).toBeTruthy();
+    const { container, findByRole } = render(ChartPage);
+    expect(container.querySelector(".sk")).toBeTruthy();
     expect((await findByRole("heading", { level: 1 })).textContent).toBe("The verb chart");
     expect(scrolled).toEqual([]);
   });
@@ -76,8 +76,18 @@ describe("/reference/verb-chart", () => {
   });
 
   it("says the language has no chart when the server has none", async () => {
-    mockChart.mockRejectedValue(new Error("404"));
+    mockChart.mockRejectedValue(Object.assign(new Error("no chart"), { status: 404 }));
     const { findByText } = render(ChartPage);
     expect(await findByText("No verb chart for this language.")).toBeTruthy();
+  });
+
+  it("does not call a failed load a missing chart; Retry brings it", async () => {
+    mockChart.mockRejectedValueOnce(new Error("offline"));
+    const { findByText, findByRole, getByRole, queryByText } = render(ChartPage);
+    expect(await findByText("Couldn't load the verb chart.")).toBeTruthy();
+    expect(queryByText("No verb chart for this language.")).toBeNull();
+    mockChart.mockResolvedValue(chart);
+    await fireEvent.click(getByRole("button", { name: "Retry" }));
+    expect(await findByRole("heading", { level: 1 })).toBeTruthy();
   });
 });

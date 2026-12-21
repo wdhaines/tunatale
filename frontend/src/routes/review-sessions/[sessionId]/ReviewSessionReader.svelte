@@ -98,13 +98,16 @@
 	// and a failure must leave the reader working. An empty list simply means
 	// the run stops at the end of this session.
 	let siblingSessions: SessionOrderable[] = $state([]);
-	onMount(async () => {
+	let siblingsState = $state<'loading' | 'loaded' | 'failed'>('loading');
+	async function loadSiblings() {
 		try {
 			siblingSessions = await api.listReviewSessions();
+			siblingsState = 'loaded';
 		} catch {
-			// Non-critical: no successor is the same outcome as an unknown one.
+			siblingsState = 'failed';
 		}
-	});
+	}
+	onMount(loadSiblings);
 
 	// The session equivalent of the lesson page's next-day hand-off. A session
 	// has no day, so date order is the ordering — see nextReviewSession.ts.
@@ -119,6 +122,7 @@
 	async function onSequenceEnd() {
 		try {
 			siblingSessions = await api.listReviewSessions();
+			siblingsState = 'loaded';
 		} catch (err) {
 			mediaTrace(`handoff:map-failed err=${String(err)}`);
 		}
@@ -167,20 +171,22 @@
 	);
 
 
-	onMount(async () => {
+	async function loadTranscript() {
 		// Client-side, not in `load`: the transcript runs the lemmatizer and can
 		// take seconds on a cold backend. The lesson page does the same, for the
 		// same reason — the shell renders at once and the words arrive after.
+		transcriptLoading = true;
 		const lands = reading.beginRead();
 		try {
 			const t = await api.getTranscript(data.session.id);
 			if (lands()) transcript = t;
 		} catch {
-			// No transcript to show; a later re-read may still bring one.
+			// The reader says so where the words would have been, with a retry.
 		} finally {
 			transcriptLoading = false;
 		}
-	});
+	}
+	onMount(loadTranscript);
 
 	// NOT appended to the onMount above — that one awaits the transcript first
 	// and can take seconds on a cold backend, and the render indicator must not
@@ -418,6 +424,7 @@
 		{reading}
 		bind:controller={playbackController}
 		{onSequenceEnd}
+		onRetryTranscript={loadTranscript}
 	>
 		{#snippet headerAbove()}
 			<!-- Back link and date share ONE row. Each was ~17px on its own line and
@@ -434,6 +441,10 @@
 				prev={neighbours.prev ? { href: `/review-sessions/${neighbours.prev.id}`, label: formatSessionDate(neighbours.prev.session_date) } : null}
 				next={neighbours.next ? { href: `/review-sessions/${neighbours.next.id}`, label: formatSessionDate(neighbours.next.session_date) } : null}
 				ariaLabel={t('reviewSessions.sessionNavAria')}
+				pending={siblingsState === 'loading'}
+				failed={siblingsState === 'failed'
+					? { message: t('lessonPager.sessionsFailed'), onretry: loadSiblings }
+					: null}
 			/>
 		{/snippet}
 		{#snippet header()}
@@ -444,11 +455,16 @@
 				{/if}
 			</div>
 		{/snippet}
-		{#snippet headerBelow()}
+		{#snippet headerBelow({ saysFailure })}
 			<!-- The reused figure rides the stats line instead of owning one. As its
 			     own paragraph it cost ~17px of a phone's first screen to carry a
 			     single number; the full phrasing survives in the tooltip. -->
-			<MasteryLine {transcript} loading={transcriptLoading} extra={coverageSegment} />
+			<MasteryLine
+				{transcript}
+				loading={transcriptLoading}
+				onretry={saysFailure ? loadTranscript : null}
+				extra={coverageSegment}
+			/>
 		{/snippet}
 		{#snippet actions({ recallInline })}
 			<ListenActions

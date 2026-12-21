@@ -52,6 +52,8 @@
 		audio: LessonAudio | null;
 		transcript: TranscriptData | null;
 		transcriptLoading: boolean;
+		/** Asks for the transcript again. With none and nothing loading, it failed. */
+		onRetryTranscript: () => unknown;
 		reading: ReturnType<typeof createReadingActions>;
 		/** Sticky offset, so the card sits directly below the global nav. */
 		navHeight?: number;
@@ -68,7 +70,7 @@
 		/** Column one of the title row; the toggle takes column two. */
 		header: Snippet;
 		/** Full-width band BELOW the title row: mastery, coverage, status. */
-		headerBelow?: Snippet;
+		headerBelow?: Snippet<[{ saysFailure: boolean }]>;
 		/** Shown in place of the player when there is no audio yet. */
 		noAudio?: Snippet;
 		/** The action row at the foot of the sticky card. */
@@ -87,6 +89,7 @@
 		audio,
 		transcript,
 		transcriptLoading,
+		onRetryTranscript,
 		reading,
 		navHeight = 0,
 		controller = $bindable(null),
@@ -222,7 +225,7 @@
 		{/if}
 		<!-- On Read with tabs, what the header measured moves into the Outline tab. -->
 		{#if headerBelow && !tabbed}
-			<div class="header-band">{@render headerBelow()}</div>
+			<div class="header-band">{@render headerBelow({ saysFailure: mode !== 'read' })}</div>
 		{/if}
 	</div>
 	{#if tabbed && tab}
@@ -268,6 +271,7 @@
 		{#if tab.kind === 'outline'}
 			<ReadOutline
 				{tabs}
+				{transcriptLoading}
 				keyPhraseCount={transcript ? transcript.key_phrases.length : null}
 				dialogueLineCount={transcript ? transcript.dialogue_lines.length : null}
 				ruleDrill={content.drill ?? null}
@@ -286,10 +290,8 @@
 				part={tab.kind === 'key_phrases' ? 'key_phrases' : 'dialogue'}
 				{...reading.transcriptProps}
 			/>
-		{:else if transcriptLoading}
-			<TranscriptPlaceholder lesson={content} />
 		{:else}
-			<p class="muted">{t('lessonReader.noTranscript')}</p>
+			<TranscriptPlaceholder lesson={content} failed={!transcriptLoading} onretry={onRetryTranscript} />
 		{/if}
 	</div>
 {:else if drillOnly && content.drill}
@@ -300,10 +302,8 @@
 	<section class="card">
 		{#if transcript}
 			<Transcript {transcript} lesson={content} {controller} {...reading.transcriptProps} />
-		{:else if transcriptLoading}
-			<TranscriptPlaceholder lesson={content} />
 		{:else}
-			<p class="muted">{t('lessonReader.noTranscript')}</p>
+			<TranscriptPlaceholder lesson={content} failed={!transcriptLoading} onretry={onRetryTranscript} />
 		{/if}
 	</section>
 	{#if content.drill}
@@ -362,9 +362,6 @@
 		   toggle to sit immediately after the title area as a direct child of this
 		   grid, from a 2026-07-31 incident where it got orphaned onto its own row.
 		   Six pixels does not buy a shared-layout rewrite. */
-	}
-	.muted {
-		color: var(--color-muted);
 	}
 	/* One row of tabs; on a phone a long lesson's tabs scroll inside the row
 	   rather than widen the page. */

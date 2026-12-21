@@ -317,28 +317,25 @@ describe("/c/[curriculumId]/l/[lessonId] page", () => {
       expect(mockGetTranscript).toHaveBeenCalledWith("l1");
     });
 
-    it("shows 'No transcript available.' when the fetch resolves null", async () => {
+    it("a transcript that comes back empty is a failure to load, not an empty lesson", async () => {
       mockGetTranscript.mockResolvedValue(null as never);
-      const { findByText } = render(Page, {
+      const { findAllByText } = render(Page, {
         props: { data: { curriculum, lesson, audio, transcript: null } },
       });
-      expect(await findByText("No transcript available.")).toBeTruthy();
+      expect(await findAllByText("Couldn't load the word marks.")).toHaveLength(1);
     });
 
-    it("shows an error when the transcript fetch fails", async () => {
-      mockGetTranscript.mockRejectedValue(new Error("transcript boom"));
-      const { findByText } = render(Page, {
+    it("says once that the marks failed, and Retry brings them", async () => {
+      openLessonsAt({ mode: "read", tab: "key_phrases" });
+      mockGetTranscript.mockRejectedValueOnce(new Error("transcript boom"));
+      const { findAllByText, findByText, getByRole, queryByText } = render(Page, {
         props: { data: { curriculum, lesson, audio, transcript: null } },
       });
-      expect(await findByText("transcript boom")).toBeTruthy();
-    });
-
-    it("stringifies a non-Error transcript fetch failure", async () => {
-      mockGetTranscript.mockRejectedValue("plain transcript error");
-      const { findByText } = render(Page, {
-        props: { data: { curriculum, lesson, audio, transcript: null } },
-      });
-      expect(await findByText("plain transcript error")).toBeTruthy();
+      expect(await findAllByText("Couldn't load the word marks.")).toHaveLength(1);
+      mockGetTranscript.mockResolvedValue(transcript);
+      await fireEvent.click(getByRole("button", { name: "Retry" }));
+      expect(await findByText("a coffee please")).toBeTruthy();
+      expect(queryByText("Couldn't load the word marks.")).toBeNull();
     });
 
     it("ignores a stale transcript response after navigating to another lesson", async () => {

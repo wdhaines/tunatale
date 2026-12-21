@@ -1,5 +1,8 @@
 <script lang="ts">
 	/** The Reference tab's index: the active language's supplemental pages. */
+	import LoadError from '#lib/components/LoadError.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
+	import { languageStore } from '#lib/stores/language.svelte.js';
 	import { referenceStore } from '#lib/stores/reference.svelte.js';
 	import { t } from '#lib/i18n/i18n.svelte.js';
 </script>
@@ -8,8 +11,18 @@
 
 <main class="reference">
 	<h1>{t('reference.title')}</h1>
+	{#if referenceStore.status === 'failed'}
+		<LoadError
+			message={t('reference.failed')}
+			onretry={() => referenceStore.refresh(languageStore.code)}
+		/>
+	{/if}
 	{#if referenceStore.pages.length === 0}
-		<p class="empty">{t('reference.none')}</p>
+		{#if referenceStore.status === 'loading'}
+			<div class="pages"><Skeleton width="100%" height="3.2rem" /></div>
+		{:else if referenceStore.status === 'loaded'}
+			<p class="empty">{t('reference.none')}</p>
+		{/if}
 	{:else}
 		<ul class="pages">
 			{#each referenceStore.pages as p (p.id)}

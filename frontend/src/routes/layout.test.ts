@@ -14,6 +14,7 @@ vi.mock("$app/state", () => ({
       return { pathname: nav.pathname };
     },
   },
+  navigating: { to: null },
 }));
 
 const mockGoto = vi.fn();
@@ -317,13 +318,19 @@ describe("root +layout.svelte", () => {
     expect(await findByText("4")).toBeTruthy();
   });
 
-  it("renders no badge when fetchQueueStats rejects", async () => {
+  it("holds the badge's place while the counts load, without a number", async () => {
+    mockFetchQueueStats.mockReturnValue(new Promise(() => {}));
+    const { container } = renderLayout();
+    expect(container.querySelector(".review-badge")!.textContent).not.toMatch(/\d/);
+  });
+
+  it("marks the counts unknown when fetchQueueStats rejects", async () => {
     mockFetchQueueStats.mockRejectedValue(new Error("offline"));
     const { container } = renderLayout();
-    // Let the rejected fetch settle.
-    await waitFor(() => expect(mockFetchQueueStats).toHaveBeenCalled());
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(container.querySelector(".review-badge")).toBeNull();
+    await waitFor(() =>
+      expect(container.querySelector(".review-badge")!.textContent).toContain("?"),
+    );
+    expect(container.querySelector(".review-badge")!.textContent).not.toMatch(/\d/);
   });
 
   it("refetches stats on window focus", async () => {

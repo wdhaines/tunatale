@@ -390,7 +390,9 @@ export const en = {
   "plannerChat.send": "Send",
 
   // LessonReader.svelte
-  "lessonReader.noTranscript": "No transcript available.",
+  "lessonReader.transcriptFailed": "Couldn't load the word marks.",
+  "lessonPager.failed": "Couldn't load the next lesson.",
+  "lessonPager.sessionsFailed": "Couldn't load the next session.",
 
   // masteryBands.ts
   // One label for both the "none" (no card) and "new" (never studied) bands —
@@ -439,8 +441,8 @@ export const en = {
   "cards.colDue": "due",
   "cards.colReps": "reps",
   "cards.colActions": "actions",
-  "cards.loading": "Loading…",
   "cards.noItemsFound": "No items found.",
+  "cards.failed": "Couldn't load your cards.",
   "cards.save": "Save",
   "cards.cancel": "Cancel",
   "cards.changeImageTitle": "Change image",
@@ -509,7 +511,6 @@ export const en = {
   "home.cefrLabel": "CEFR Level",
   "home.starting": "Starting…",
   "home.startPlanning": "Start planning",
-  "home.loading": "Loading…",
   "home.noCurricula": "No curricula yet.",
   "home.noCurriculaHint": "Use “+ New curriculum” above to generate your first one.",
   "home.daysListened": "{listened} of {total} days listened",
@@ -528,6 +529,10 @@ export const en = {
     "No review words are saved in this browser for this language. Copy the prompt again, then import your story.",
   "home.rsBlurb":
     "Built from the words you are closest to forgetting, across everything you have learned — not from any one curriculum.",
+  "home.curriculaFailed": "Couldn't load your curricula.",
+  "home.lessonsFailed": "Couldn't load your lessons.",
+  "home.titlesFailed": "Couldn't load the lesson titles.",
+  "home.sessionsFailed": "Couldn't load your review sessions.",
   "home.noReviewSessions": "No review sessions yet.",
   "home.reusedOf": "reused {used} of {total}",
   "home.wordsForgetting": "words you were forgetting",
@@ -537,7 +542,7 @@ export const en = {
   // review/+page.svelte
   "review.pageTitle": "Review",
   "review.fsrsDefaults": " · FSRS: defaults",
-  "review.loading": "Loading…",
+  "review.failed": "Couldn't load your reviews.",
   "review.doneForToday": "Done for today",
   "review.reviewedCount": "Reviewed: {count}",
   "review.home": "Home",
@@ -547,6 +552,8 @@ export const en = {
   "review.cardDetails": "Card details ↗",
 
   // routes/+layout.svelte
+  "loadError.retry": "Retry",
+  "layout.countsFailed": "Couldn't load your review counts.",
   "layout.navReview": "Review",
   "layout.navLessons": "Lessons",
   "layout.navCards": "Cards",
@@ -686,6 +693,8 @@ export const en = {
   "curriculum.backToLessons": "Lessons",
   "curriculum.dayCount": { one: "{count} day", other: "{count} days" },
   "curriculum.planLink": "Plan next days",
+  "curriculum.outlineFailed": "Couldn't load what each lesson holds.",
+  "curriculum.dueFailed": "Couldn't load the card counts.",
   "curriculum.progressFailed": "Couldn't load your listening progress, so Next up is hidden.",
   "curriculum.blockProgress": "{done} of {total}",
   "curriculum.nextUp": "Next up",
@@ -721,8 +730,9 @@ export const en = {
   // reference/ — the Reference tab and the verb chart (tunatale-h0q3.47)
   "reference.title": "Reference",
   "reference.none": "No reference pages for this language yet.",
+  "reference.failed": "Couldn't load the reference pages.",
+  "reference.chartFailed": "Couldn't load the verb chart.",
   "reference.noChart": "No verb chart for this language.",
-  "reference.loading": "Loading…",
   "reference.howToRead": "How to read the chart",
   "reference.jumpTo": "Jump to a trigger",
   "reference.showLiterary": "Show literary and archaic forms",
@@ -746,7 +756,6 @@ export const en = {
   "gradePage.rangeValue": "{count} d",
   "gradePage.rangeLess": "One day less",
   "gradePage.rangeMore": "One day more",
-  "gradePage.loading": "Loading…",
   "gradePage.empty": "Nothing due in this range.",
   "gradePage.later": "{count} more due later. Widen the range to see them.",
   "gradePage.held": {
@@ -781,6 +790,8 @@ export const en = {
   "gradePage.newCards": { one: "{count} new card", other: "{count} new cards" },
   "gradePage.save": "Save · {grades} · {cards}",
   "gradePage.saving": "Saving…",
+  "gradePage.failed": "Couldn't load your cards.",
+  "gradePage.saveUnknown": "Save",
   "gradePage.saved": "Saved",
   "gradePage.savedGraded": "{count} graded",
   "gradePage.savedStudied": "counted as studied",

@@ -3,6 +3,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api, type DayOutline } from '#lib/api.js';
+	import LoadError from '#lib/components/LoadError.svelte';
 	import DayPicker from '#lib/components/DayPicker.svelte';
 	import NextUp from '#lib/components/NextUp.svelte';
 	import LlmActivityLog from '#lib/components/LlmActivityLog.svelte';
@@ -22,6 +23,12 @@
 	let progressState = $state<'loading' | 'loaded' | 'failed'>('loading');
 	let dueCounts: Map<string, number> = $state(new Map());
 	let outlines: Map<number, DayOutline> = $state(new Map());
+	let dueState = $state<'loading' | 'loaded' | 'failed'>('loading');
+	let outlineState = $state<'loading' | 'loaded' | 'failed'>('loading');
+	const known = $derived(progressState === 'loaded' && listenedStore.loaded());
+	const progressPending = $derived(
+		progressState === 'loading' || !(listenedStore.loaded() || listenedStore.failed())
+	);
 	let manualStoryDay: number | null = $state(null);
 
 	const isManual = $derived((data.curriculum.generation_mode ?? 'auto') === 'manual');
@@ -70,8 +77,12 @@
 		} catch {
 			progressState = 'failed';
 		}
-		void refreshDueCounts();
-		void refreshOutlines();
+		await refreshDueCounts();
+	}
+
+	/** The listens as well: the message covers both, so its Retry does too. */
+	async function retryProgress() {
+		await Promise.all([refreshProgress(), listenedStore.refresh()]);
 	}
 
 	// What each row opens to (tunatale-cs3p). A failure leaves rows closed-only.
@@ -79,17 +90,26 @@
 		try {
 			const days = await api.getCurriculumOutline(data.curriculum.id);
 			outlines = new Map(days.map(d => [d.day, d]));
-		} catch { /* non-critical: no outlines */ }
+			outlineState = 'loaded';
+		} catch {
+			outlineState = 'failed';
+		}
 	}
 
 	// Each lesson's badge counts what its Grade page shows at the range the
 	// learner last chose there (tunatale-5i1p.3).
 	async function refreshDueCounts() {
 		const ids = [...progress.values()];
-		if (ids.length === 0) return;
+		if (ids.length === 0) {
+			dueState = 'loaded';
+			return;
+		}
 		try {
 			dueCounts = new Map(Object.entries(await api.getDueCounts(ids, gradeRangePref.value)));
-		} catch { /* non-critical: no badges */ }
+			dueState = 'loaded';
+		} catch {
+			dueState = 'failed';
+		}
 	}
 
 	onMount(async () => {
@@ -97,6 +117,7 @@
 		// doesn't sit empty while the pipeline is idle. (The budget chip itself
 		// moved into Lesson tools, tunatale-cs3p.)
 		rateLimitStore.ensureFresh();
+		void refreshOutlines();
 		await refreshProgress();
 		pipelineStore.start(data.curriculum.id);
 	});
@@ -155,13 +176,20 @@
 		<NextUp
 			curriculum={data.curriculum}
 			{progress}
-			ready={progressState === 'loaded' && listenedStore.loaded()}
+			ready={known}
+			pending={progressPending}
 			onSelectDay={handleSelectDay}
 		/>
 		{#if progressState === 'failed' || listenedStore.failed()}
-			<p class="error" role="alert">{t('curriculum.progressFailed')}</p>
+			<LoadError message={t('curriculum.progressFailed')} onretry={retryProgress} />
 		{/if}
-		<DayPicker curriculum={data.curriculum} onSelectDay={handleSelectDay} {progress} {dueCounts} {outlines} pipelineStates={pipelineStates} />
+		<DayPicker curriculum={data.curriculum} onSelectDay={handleSelectDay} {progress} {dueCounts} {outlines} pipelineStates={pipelineStates} {known} duePending={dueState === 'loading'} outlinesPending={outlineState === 'loading'} />
+		{#if dueState === 'failed'}
+			<LoadError message={t('curriculum.dueFailed')} onretry={refreshDueCounts} />
+		{/if}
+		{#if outlineState === 'failed'}
+			<LoadError message={t('curriculum.outlineFailed')} onretry={refreshOutlines} />
+		{/if}
 		{#if manualStoryDay != null}
 			<ManualStoryPanel
 				copyPrompt={async () => {
@@ -180,6 +208,7 @@
 					// cards are untouched, and there is no renumbering.
 					await api.deleteCurriculumDay(data.curriculum.id, manualStoryDay!);
 					manualStoryDay = null;
+					void refreshOutlines();
 					refreshProgress();
 				}}
 			/>

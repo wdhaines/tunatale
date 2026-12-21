@@ -7,8 +7,8 @@
  * Playwright (lesson-header-layout.spec.ts); jsdom has no layout, so these
  * tests pin only WHAT renders in each state.
  */
-import { describe, it, expect } from "vitest";
-import { render } from "@testing-library/svelte";
+import { describe, it, expect, vi } from "vitest";
+import { fireEvent, render } from "@testing-library/svelte";
 import MasteryLine from "./MasteryLine.svelte";
 import { makeWordToken } from "../../test/factories";
 import type { TranscriptData } from "#lib/api.js";
@@ -24,7 +24,7 @@ function transcript(): TranscriptData {
 }
 
 describe("MasteryLine", () => {
-  it("reserves its space with a hidden placeholder while loading", () => {
+  it("reserves its space with a shimmering placeholder while loading", () => {
     const { container } = render(MasteryLine, { props: { transcript: null, loading: true } });
     const placeholder = container.querySelector(".mastery-placeholder");
     expect(placeholder).not.toBeNull();
@@ -34,15 +34,23 @@ describe("MasteryLine", () => {
     expect(placeholder!.querySelectorAll(".mastery-sides .side-label")).toHaveLength(2);
   });
 
-  it("renders nothing when not loading and there is no transcript (a failed load leaves no gap)", () => {
+  it("keeps the space, blank, when the load failed and something else says so", () => {
     const { container } = render(MasteryLine, { props: { transcript: null, loading: false } });
-    expect(container.querySelector(".mastery-placeholder")).toBeNull();
-    expect(container.querySelector(".mastery-line")).toBeNull();
+    expect(container.querySelector(".mastery-placeholder.blank")).not.toBeNull();
+    expect(container.querySelector("[role=alert]")).toBeNull();
   });
 
-  it("loading defaults to false for callers that do not pass it", () => {
-    const { container } = render(MasteryLine, { props: { transcript: null } });
-    expect(container.querySelector(".mastery-placeholder")).toBeNull();
+  it("says the failure itself where it is the only one to, with a retry", async () => {
+    const onretry = vi.fn();
+    const { container, getByRole } = render(MasteryLine, {
+      props: { transcript: null, loading: false, onretry },
+    });
+    expect(getByRole("alert").textContent).toContain("Couldn't load the word marks.");
+    // One first line, not two: the message stands in it, and the bars stay held.
+    expect(container.querySelectorAll(".mastery-line")).toHaveLength(1);
+    expect(container.querySelectorAll(".mastery-sides .side-label")).toHaveLength(2);
+    await fireEvent.click(getByRole("button", { name: "Retry" }));
+    expect(onretry).toHaveBeenCalledOnce();
   });
 
   it("shows the real line, not the placeholder, once the transcript is there", () => {

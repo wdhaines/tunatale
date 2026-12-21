@@ -7,15 +7,23 @@
 	 * next hard right — so the markup and its rules exist once.
 	 *
 	 * Nothing is rendered when both neighbours are null: an empty `<nav>` still
-	 * costs a band and its gap in the reader's header.
+	 * costs a band and its gap in the reader's header. While they are being
+	 * looked up the band is held (tunatale-xnv9.12), so the player under it does
+	 * not drop a line as a thumb comes down.
 	 */
+	import LoadError from './LoadError.svelte';
+	import Skeleton from './Skeleton.svelte';
+
 	interface Props {
 		prev: { href: string; label: string } | null;
 		next: { href: string; label: string } | null;
 		ariaLabel: string;
+		pending?: boolean;
+		/** Said in the band's place when the neighbours could not be loaded. */
+		failed?: { message: string; onretry: () => unknown } | null;
 	}
 
-	let { prev, next, ariaLabel }: Props = $props();
+	let { prev, next, ariaLabel, pending = false, failed = null }: Props = $props();
 </script>
 
 {#if prev || next}
@@ -27,6 +35,13 @@
 			<a class="pager-link pager-next" href={next.href}>{next.label} →</a>
 		{/if}
 	</nav>
+{:else if pending}
+	<div class="pager-band" data-testid="pager-pending">
+		<span class="pager-link"><Skeleton width="4rem" /></span>
+		<span class="pager-link pager-next"><Skeleton width="4rem" /></span>
+	</div>
+{:else if failed}
+	<LoadError message={failed.message} onretry={failed.onretry} />
 {/if}
 
 <style>

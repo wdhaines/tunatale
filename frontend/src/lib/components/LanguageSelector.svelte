@@ -43,6 +43,11 @@
 			{/each}
 		</select>
 	</span>
+{:else if languageStore.pendingCode}
+	<!-- The pill before its choices land, so the gear beside it does not slide. -->
+	<span class="language-pill" data-testid="language-pending"
+		><span class="language-code">{languageStore.pendingCode.toUpperCase()}</span></span
+	>
 {/if}
 
 <style>

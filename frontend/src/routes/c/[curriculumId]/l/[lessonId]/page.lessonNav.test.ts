@@ -5,7 +5,7 @@
  * See page-test-helpers.ts for the shared #lib/api / pipeline mock factories.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, waitFor } from "@testing-library/svelte";
+import { fireEvent, render, waitFor } from "@testing-library/svelte";
 
 const mockGoto = vi.fn();
 vi.mock("$app/navigation", () => ({ goto: (...args: unknown[]) => mockGoto(...args) }));
@@ -514,10 +514,10 @@ describe("prev/next lesson links in the player header", () => {
     expect(container.querySelector(".pager-band")).toBeNull();
   });
 
-  it("shows no error and no nav links when getCurriculumProgress rejects", async () => {
+  it("a failed getCurriculumProgress costs only the day links, and Retry brings them", async () => {
     mockGetProgress.mockRejectedValue(new Error("progress fetch failed"));
 
-    const { findByText, queryByText, container } = render(Page, {
+    const { findByText, getByRole, queryByText, container } = render(Page, {
       props: { data: { curriculum, lesson, audio, transcript: null } },
     });
 
@@ -529,6 +529,13 @@ describe("prev/next lesson links in the player header", () => {
     });
     expect(container.querySelector(".pager-band")).toBeNull();
     expect(queryByText("progress fetch failed")).toBeNull();
+    expect(await findByText("Couldn't load the next lesson.")).toBeTruthy();
+    mockGetProgress.mockResolvedValue([
+      { day: 1, lesson_id: "l1" },
+      { day: 2, lesson_id: "l2" },
+    ] as never);
+    await fireEvent.click(getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(container.querySelector(".pager-link")).toBeTruthy());
   });
 
   it("keeps the Read/Listen toggle level with the title, below the day pager", async () => {

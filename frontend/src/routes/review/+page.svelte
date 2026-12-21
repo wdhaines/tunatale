@@ -4,6 +4,8 @@
 	import { api } from '#lib/api.js';
 	import QueueStatsWidget from '#lib/components/QueueStatsWidget.svelte';
 	import type { ReviewQueueItem } from '#lib/api.js';
+	import LoadError from '#lib/components/LoadError.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import DrillCard from '#lib/components/DrillCard.svelte';
 	import { queueStatsStore } from '#lib/stores/queueStats.svelte.js';
 	import { syncStore } from '#lib/stores/sync.svelte.js';
@@ -14,7 +16,11 @@
 
 	let queue: QueueItem[] = $state([]);
 	let loading = $state(true);
+	// A grade that was not saved, in the server's words; `loadFailed` is the queue itself.
 	let error = $state('');
+	let loadFailed = $state(false);
+	/** The queue has been read once: a retry before that is still the deck opening. */
+	let opened = false;
 	let reviewed = $state(0);
 	let stats = $state<QueueStats | null>(null);
 
@@ -23,7 +29,7 @@
 	// (cutoff-aware ready/pending split, sibling burying, newSpread). The user
 	// always sees queue[0]; we never mutate the queue locally between fetches.
 	let current = $derived(queue[0]);
-	let done = $derived(!loading && !error && queue.length === 0);
+	let done = $derived(!loading && !error && !loadFailed && queue.length === 0);
 
 	async function refreshFromServer(sessionStart = false) {
 		try {
@@ -35,8 +41,11 @@
 			// Share with the nav badge so it tracks every grade live, not just on focus.
 			queueStatsStore.set(queueStats);
 			queue = queueData.queue.map(item => ({ item, direction: item.direction }));
-		} catch (e) {
-			error = e instanceof Error ? e.message : String(e);
+			error = '';
+			loadFailed = false;
+			opened = true;
+		} catch {
+			loadFailed = true;
 		}
 	}
 
@@ -98,6 +107,9 @@
 <main>
 	<h1>{t('review.pageTitle')}</h1>
 
+	{#if loading && !stats}
+		<p class="stats"><Skeleton width="5rem" /></p>
+	{/if}
 	{#if stats}
 		<p class="stats">
 			<QueueStatsWidget {stats} currentState={current?.item?.state} />
@@ -114,9 +126,19 @@
 
 
 	{#if loading}
-		<p>{t('review.loading')}</p>
-	{:else if error}
-		<p class="error">{error}</p>
+		<!-- The card's place: badges, picture, word, Show. -->
+		<div class="card-meta">
+			<p class="badge"><Skeleton width="3rem" /></p>
+			<p class="badge"><Skeleton width="3rem" /></p>
+			<span class="cards-link"><Skeleton width="7rem" /></span>
+		</div>
+		<section class="card-section place" aria-busy="true">
+			<Skeleton width="100%" height="min(32dvh, 16rem)" />
+			<p class="place-word"><Skeleton width="9rem" /></p>
+			<Skeleton width="100%" height="44px" />
+		</section>
+	{:else if loadFailed || error}
+		<LoadError message={error || t('review.failed')} onretry={() => refreshFromServer(!opened)} />
 	{:else if done}
 		<section class="done">
 			<h2>{t('review.doneForToday')}</h2>
@@ -167,6 +189,14 @@
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-lg);
 		box-shadow: var(--shadow-sm);
+	}
+	.card-section.place {
+		padding: 0.75rem;
+	}
+	.place-word {
+		margin: 1rem 0;
+		text-align: center;
+		font-size: 1.5rem;
 	}
 	/* DrillCard docks its action bar (Show, or the four grades) to the bottom of
 	   the viewport below 640px, taking it out of flow — see the matching block in
@@ -221,9 +251,6 @@
 	.cards-link:hover {
 		color: var(--color-primary);
 		text-decoration: underline;
-	}
-	.error {
-		color: var(--color-danger);
 	}
 	.stats {
 		color: var(--color-muted);

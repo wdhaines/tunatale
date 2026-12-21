@@ -26,6 +26,8 @@
 	} from '#lib/grading/grade.js';
 	import GradeButtons from './GradeButtons.svelte';
 	import SentenceLineEditor from './SentenceLineEditor.svelte';
+	import LoadError from './LoadError.svelte';
+	import Skeleton from './Skeleton.svelte';
 	import BackLink from './BackLink.svelte';
 	import {
 		countOn,
@@ -53,6 +55,8 @@
 	let plan = $state<GradePlan | null>(null);
 	let transcript = $state<TranscriptData | null>(null);
 	let error = $state('');
+	/** The plan for the range on screen: a chip's new range is `loading` over the old rows. */
+	let planState = $state<'loading' | 'loaded' | 'failed'>('loading');
 	let notice = $state('');
 	let saving = $state(false);
 
@@ -71,6 +75,7 @@
 	const now = new Date();
 
 	async function load(r: GradeRange) {
+		planState = 'loading';
 		try {
 			const next = await api.getGradePlan(contentId, r);
 			// A slower response for a range since replaced must not win.
@@ -81,11 +86,14 @@
 			for (const line of next.suggestions.sentences) {
 				stages[line.line_key] ??= initStage(line, offers.get(line.line_key));
 			}
-			error = '';
-		} catch (e) {
-			error = e instanceof Error ? e.message : String(e);
+			planState = 'loaded';
+		} catch {
+			if (r === range) planState = 'failed';
 		}
 	}
+	// A tab's count, once there is a plan to count: "0" before that is a claim.
+	const known = $derived(plan !== null && planState !== 'failed');
+	const tabCount = (n: number) => (known ? n : '…');
 
 	onMount(() => {
 		void load(range);
@@ -103,11 +111,12 @@
 		void load(r);
 	}
 
-	const understandRows = $derived(plan?.cards.filter((c) => c.direction === 'recognition') ?? []);
+	const cards = $derived(plan?.cards ?? []);
+	const understandRows = $derived(cards.filter((c) => c.direction === 'recognition'));
 	// One row per sentence and its cue (tunatale-o1ta): the rest wait for another day.
 	const say = $derived(
 		oneRowPerSentence(
-			plan?.cards.filter((c) => c.direction === 'production') ?? [],
+			cards.filter((c) => c.direction === 'production'),
 			transcript,
 			plan?.line_spellings
 		)
@@ -181,7 +190,7 @@
 
 	// ── Save ──
 	const cardGrades = $derived(
-		(plan?.cards ?? []).flatMap((c) => {
+		cards.flatMap((c) => {
 			const rating = grades[gradeKey(c)];
 			return rating ? [{ item_id: c.item_id, direction: c.direction, rating }] : [];
 		})
@@ -194,7 +203,7 @@
 	);
 	// Every Save is a study pass (owner, 2026-12-06, tunatale-h0q3.72), so one with nothing
 	// graded still counts the lesson studied, once a day (tunatale-u3th).
-	const canSave = $derived(plan !== null && !saving);
+	const canSave = $derived(known && !saving);
 	// Today's study already counted: a Save today records no more (tunatale-u3th), so the line
 	// stops promising one (review 12-10 F1, tunatale-zkgh). The day is the backend's learner day.
 	const studiedKey = $derived(plan?.studied_today ? 'gradePage.studiedToday' : 'gradePage.studiedAgain');
@@ -280,14 +289,14 @@
 	</header>
 
 	<div class="tabs" role="tablist">
-		<button role="tab" aria-selected={tab === 'understand'} onclick={() => (tab = 'understand')}
-			>{t('gradePage.tabUnderstand', { count: understandRows.length })}</button
+		<button role="tab" aria-selected={tab === 'understand'} data-widest={t('gradePage.tabUnderstand', { count: '00' })} onclick={() => (tab = 'understand')}
+			><span>{t('gradePage.tabUnderstand', { count: tabCount(understandRows.length) })}</span></button
 		>
-		<button role="tab" aria-selected={tab === 'say'} onclick={() => (tab = 'say')}
-			>{t('gradePage.tabSay', { count: sayRows.length })}</button
+		<button role="tab" aria-selected={tab === 'say'} data-widest={t('gradePage.tabSay', { count: '00' })} onclick={() => (tab = 'say')}
+			><span>{t('gradePage.tabSay', { count: tabCount(sayRows.length) })}</span></button
 		>
-		<button role="tab" aria-selected={tab === 'new'} onclick={() => (tab = 'new')}
-			>{t('gradePage.tabNew', { count: newOn })}</button
+		<button role="tab" aria-selected={tab === 'new'} data-widest={t('gradePage.tabNew', { count: '00' })} onclick={() => (tab = 'new')}
+			><span>{t('gradePage.tabNew', { count: tabCount(newOn) })}</span></button
 		>
 	</div>
 
@@ -318,9 +327,20 @@
 
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 
-	<div class="body">
-		{#if plan === null}
-			{#if !error}<p class="muted">{t('gradePage.loading')}</p>{/if}
+	<div class="body" class:updating={planState === 'loading' && plan !== null} aria-busy={planState === 'loading'}>
+		{#if planState === 'failed'}
+			<LoadError message={t('gradePage.failed')} onretry={() => load(range)} />
+		{:else if plan === null}
+			{#each { length: 4 } as _, i (i)}
+				<div class="row">
+					<div class="row-main">
+						<span class="word"><Skeleton width="7rem" /></span>
+						<span class="gloss"><Skeleton width="5rem" /></span>
+					</div>
+					<span class="due"><Skeleton width="3.5rem" /></span>
+					<div class="row-grades"><Skeleton width="100%" height="40px" /></div>
+				</div>
+			{/each}
 		{:else if tab === 'new'}
 			{#if suggestions.length === 0 && sentences.length === 0}
 				<p class="muted">{t('gradePage.newNone')}</p>
@@ -490,7 +510,10 @@
 		{#if plan?.studied}
 			<p class="hint">{t(studiedKey, { count: plan.listen_count, date: lastStudied })}</p>
 		{/if}
-		<button class="save" disabled={!canSave} onclick={saveAll}>{saving ? t('gradePage.saving') : saveLabel}</button>
+		{#if !plan}
+			<p class="hint">{#if planState === 'loading'}<Skeleton width="12rem" />{:else}&nbsp;{/if}</p>
+		{/if}
+		<button class="save" disabled={!canSave} onclick={saveAll}>{saving ? t('gradePage.saving') : known ? saveLabel : t('gradePage.saveUnknown')}</button>
 	</footer>
 </div>
 
@@ -502,6 +525,18 @@
 		max-width: 40rem;
 		margin: 0 auto;
 		padding: 0 0.75rem 1rem;
+	}
+	/* On a phone Save stays at the bottom of the screen however short the list,
+	   so it does not jump as the rows land (tunatale-xnv9.12). */
+	@media (max-width: 640px) {
+		.grade-page {
+			box-sizing: border-box;
+			min-height: calc(100dvh - var(--tt-safe-top, 0px));
+			padding-bottom: 0;
+		}
+		.foot {
+			margin-top: auto;
+		}
 	}
 	/* Layout A (owner, 2026-11-21): the way back on its own line, then the lesson
 	   as the heading with "Grade" a small label above it. */
@@ -545,6 +580,21 @@
 		background: none;
 		color: var(--color-muted);
 		cursor: pointer;
+		display: grid;
+		align-content: center;
+	}
+	/* The label as it is with a two-digit count, unseen: the tab takes the lines
+	   that needs, so neither the "…" nor the count landing changes its height. */
+	.tabs button::before {
+		content: attr(data-widest);
+		visibility: hidden;
+	}
+	.tabs button::before,
+	.tabs button span {
+		grid-area: 1 / 1;
+	}
+	.tabs button span {
+		align-self: center;
 	}
 	.tabs button[aria-selected='true'] {
 		color: var(--color-primary);
@@ -598,6 +648,10 @@
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-lg);
 		padding: 0.25rem 0.75rem;
+	}
+	/* A new range is on its way: these are still the last one's rows. */
+	.body.updating {
+		opacity: 0.55;
 	}
 	.row {
 		display: grid;
