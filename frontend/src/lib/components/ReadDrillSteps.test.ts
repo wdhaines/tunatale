@@ -110,6 +110,26 @@ describe("ReadDrillSteps: the sentence the learner starts from (tunatale-3rhp)",
     expect(ctrl.playCue).toHaveBeenLastCalledWith("affix_drill", start);
   });
 
+  it("alone lights up while it plays: it is an item of its own", () => {
+    const own = cue(8, "start_sentence", "Nia ko dinhi.", 1);
+    const learners = { prompt: cue(9, "prompt", "sila", 2), answer: null };
+    const lit = (current: Cue) => {
+      const { container, unmount } = render(ReadDrillSteps, {
+        props: {
+          drill: { ...withExample, start: own, steps: [learners] },
+          controller: controller(current),
+        },
+      });
+      const classes = [...container.querySelectorAll(".steps li.current")].map((li) =>
+        li.querySelector(".cue")!.textContent!.trim(),
+      );
+      unmount();
+      return classes;
+    };
+    expect(lit(own)).toEqual(["Start from"]);
+    expect(lit(learners.prompt)).toEqual(["sila"]);
+  });
+
   it("has no play button without a player, and no row without the sentence", () => {
     const shown = render(ReadDrillSteps, {
       props: { drill: { ...withExample, start }, controller: null },

@@ -208,8 +208,10 @@ def _refs(section: Section) -> list[int | None]:
     return [cue.ref.get("target_index") for cue in build_cue_manifest(lesson, timing, rate=1000)]
 
 
-def test_t4_the_whole_opening_is_one_item_and_the_first_real_cue_opens_the_next():
-    assert _refs(_drill_section(_story(_ppd3()))) == [None, *[0] * 12, 1, 1, 2, 2]
+def test_t4_the_opening_is_one_item_and_the_start_sentence_opens_the_next():
+    """Back during the learner's first cue lands on the start sentence, a second Back on the
+    drill's start (owner 2026-12-21, tunatale-3rhp): 55 s back answered nothing."""
+    assert _refs(_drill_section(_story(_ppd3()))) == [None, *[0] * 11, 1, 2, 2, 3, 3]
 
 
 def test_t4_a_transformation_opening_is_one_item_too():
@@ -218,7 +220,7 @@ def test_t4_a_transformation_opening_is_one_item_too():
 
 def test_t4_the_second_drill_starts_its_own_opening_item():
     refs = _refs(_drill_section(_story(_ppd7(), _ppd3())))
-    assert refs[11:] == [*[3] * 12, 4, 4, 5, 5]
+    assert refs[11:] == [*[3] * 11, 4, 5, 5, 6, 6]
 
 
 # --- T5: the pauses -----------------------------------------------------------
