@@ -48,6 +48,8 @@
 	// the line, under the grid.
 	const blankOnly = $derived(item.paradigm != null && /^\{\{c1::[^}]*\}\}$/.test(item.source_sentence ?? ''));
 	let inFlight = $state(false);
+	/** The grade being saved, shown on its button until it lands. */
+	let pressed: Rating | null = $state(null);
 	let audioEl: HTMLAudioElement | undefined = $state();
 	let wordAudioEl: HTMLAudioElement | undefined = $state();
 
@@ -67,11 +69,13 @@
 	async function rate(r: Rating) {
 		if (inFlight) return;
 		inFlight = true;
+		pressed = r;
 		try {
 			const elapsed = Math.min(60000, Math.round(performance.now() - startedAt));
 			await onRate(r, elapsed);
 		} finally {
 			inFlight = false;
+			pressed = null;
 		}
 	}
 
@@ -334,7 +338,7 @@
 		</div>
 		{/if}
 		<div class="ratings">
-			<GradeButtons variant="card" onRate={rate} />
+			<GradeButtons variant="card" onRate={rate} busy={pressed} />
 		</div>
 	{:else}
 		<div class="actions">

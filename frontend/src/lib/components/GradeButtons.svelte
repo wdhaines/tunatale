@@ -25,8 +25,11 @@
 		/** `row` only: the grade chosen so far, null for none. */
 		selected?: GradeRating | null;
 		disabled?: boolean;
+		/** The grade being saved: its button shows a spinner and all four wait (tunatale-xnv9.8,
+		 * owner 2026-12-21: a stop of a few seconds on the box read as a tap that missed). */
+		busy?: GradeRating | null;
 	}
-	let { onRate, variant = 'card', selected = null, disabled = false }: Props = $props();
+	let { onRate, variant = 'card', selected = null, disabled = false, busy = null }: Props = $props();
 	const pressable = $derived(variant === 'row');
 </script>
 
@@ -35,14 +38,45 @@
 		<button
 			type="button"
 			class="grade-btn btn-{rating}"
+			class:waiting={busy !== null && busy !== rating}
 			aria-pressed={pressable ? selected === rating : undefined}
-			{disabled}
-			onclick={() => onRate(rating)}>{t(`grade.${rating}`)}</button
+			aria-busy={busy === rating ? 'true' : undefined}
+			disabled={disabled || busy !== null}
+			onclick={() => onRate(rating)}
+			>{#if busy === rating}<span class="grade-spinner" aria-hidden="true"></span>{/if}{t(`grade.${rating}`)}</button
 		>
 	{/each}
 </span>
 
 <style>
+	/* ── while a grade is saved: the tapped button spins, the others fade ── */
+	.grade-btn.waiting {
+		opacity: 0.45;
+	}
+	.grade-btn[aria-busy='true'] {
+		cursor: progress;
+	}
+	.grade-spinner {
+		display: inline-block;
+		width: 0.9em;
+		height: 0.9em;
+		margin-right: 0.45em;
+		vertical-align: -0.1em;
+		border: 2px solid currentColor;
+		border-right-color: transparent;
+		border-radius: 50%;
+		animation: grade-spin 0.8s linear infinite;
+	}
+	@keyframes grade-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.grade-spinner {
+			animation-duration: 2.4s;
+		}
+	}
 	/* ── card: the review card's pills ── */
 	.grade-card {
 		display: contents;
