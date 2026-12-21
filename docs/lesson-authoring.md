@@ -359,6 +359,9 @@ this feature doesn't touch.
 so a story imported into a curriculum day of a language with affix patterns (Cebuano)
 ends on the same closing affix drill a generated one does: it is appended at publish by
 `CurriculumDayTarget.prepare`, not by the import path (walkthrough §6.8, §6.12).
+`"closing_drill": false` in the story keeps it off, on import and on every rebuild. Wolff's
+lessons say so from Lesson 4 on: his Pattern Practices drill the verbs (owner, 2026-12-21,
+tunatale-h0q3.122).
 
 ## Workflows this unlocks
 

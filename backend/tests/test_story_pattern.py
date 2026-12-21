@@ -309,6 +309,21 @@ def test_the_drill_is_built_from_the_roots_the_story_used():
     assert lesson.kind == "thematic"
 
 
+@pytest.mark.parametrize(("said", "drilled"), [(None, True), (True, True), (False, False)])
+def test_a_story_that_says_it_wants_no_closing_drill_gets_none(said, drilled):
+    """A Wolff lesson: the book's own Pattern Practices drill the verbs (owner, 2026-12-21, tunatale-h0q3.122)."""
+    curriculum = _curriculum([_day(1)])
+    lesson = _story_lesson("An Evening Wake", _WAKE)
+    if said is not None:
+        lesson.generation_metadata["story"] = {"closing_drill": said}
+    sections_before = len(lesson.sections)
+
+    add_day_drill(lesson, get_language("ceb"), curriculum, 1, srs_db=None, lemmatizer=None, owner=True)
+
+    assert ("affix_drill" in lesson.generation_metadata) is drilled
+    assert len(lesson.sections) == sections_before + drilled
+
+
 def _answers(lesson) -> list[str]:
     return [p.text for p in lesson.sections[-1].phrases if p.role == "answer"]
 
