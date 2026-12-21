@@ -61,15 +61,21 @@ def test_apply_backs_up_then_fills_and_never_overwrites(db_path, capsys):
     assert _extras(db_path, "xyzzy") == ()
 
 
-def test_refuses_a_db_whose_cards_come_from_anki(db_path, capsys):
-    # There the pull owns extras and would wipe or fight these writes; the
-    # owner's cards get the layers through Anki (backfill_dictionary_fields).
+def test_a_card_linked_to_anki_is_never_touched_and_the_rest_are(db_path, capsys):
+    # Its note owns the extras, through the pull; a card not pushed yet has no note,
+    # and nothing else brings it a dictionary change (tunatale-3a69).
     db = SRSDatabase(str(db_path))
     db.set_anki_ids(db.get_collocation("maayo").guid, 123, {})
+    db.add_collocation(_unit("usa", "one", extras=(BackField("Spelling", "stale", "headword"),)), "ceb")
+    db.set_anki_ids(db.get_collocation("usa").guid, 124, {})
     db.close()
-    assert main(["--db", str(db_path), "--language", "ceb", "--apply"]) == 1
-    assert "linked to Anki" in capsys.readouterr().err
-    assert _extras(db_path, "maayo") == ()
+    assert main(["--db", str(db_path), "--language", "ceb", "--apply", "--refresh"]) == 0
+    out = capsys.readouterr().out
+    assert "2 linked to Anki left alone" in out
+    assert _extras(db_path, "maayo") == ()  # linked: not filled
+    assert _extras(db_path, "usa") == (BackField("Spelling", "stale", "headword"),)  # linked: not refreshed
+    assert _extras(db_path, "tulo") == dictionary_extras("ceb", "tulo", "three")  # unlinked: refreshed
+    assert _extras(db_path, "tan-aw")[1:] == dictionary_extras("ceb", "tan-aw", "to look")  # unlinked: filled
 
 
 def test_refuses_a_language_without_a_dictionary(db_path, capsys):

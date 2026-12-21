@@ -164,4 +164,6 @@ def test_public_method_count_pinned() -> None:
     #  keys and builds only the cards it serves — xnv9.6)
     # +list_media_by_sha256, list_word_tts_since, replace_media_file (hearing the takes the
     #  box could not check, and swapping a bad one on every card that plays it — tunatale-bcrf)
-    assert count == 188
+    # +refresh_dictionary_also (the mint gives the row today's dictionary line, so the push after
+    #  it can't write a stale one back — 3a69)
+    assert count == 189

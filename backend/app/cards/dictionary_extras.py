@@ -9,9 +9,40 @@ itself, through the same profile, so a card shows the same thing either way
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from app.cards.field_map import get_profile
+from app.cards.vocab_notetype import ALSO_FIELD
 from app.languages import dictionary_note_fields, get_vocab_notetype
 from app.models.syntactic_unit import BackField
+
+_ALSO_SEP = "; "
+
+
+def also_line(extras: tuple[BackField, ...]) -> str | None:
+    """The card's Also line from its extras (the line under the word), or None when it has none."""
+    return next((f.html for f in extras if f.label == ALSO_FIELD), None)
+
+
+def also_keeping_same_meaning(given: str, current: str) -> str:
+    """*given* (the dictionary's Also line, maybe empty) with the same-meaning parts of *current* after it.
+
+    The Also line holds two things: the dictionary's short-form line and the pairing TT
+    writes (``also: áwto``, tunatale-fau0.2). The dictionary never writes ``also: ``, so
+    everything else in *current* is an older answer of the dictionary's (tunatale-fau0.6).
+    """
+    parts = given.split(_ALSO_SEP) if given else []
+    kept = [p for p in current.split(_ALSO_SEP) if p.startswith("also: ") and p not in parts]
+    return _ALSO_SEP.join([*parts, *kept])
+
+
+def set_also(extras: tuple[BackField, ...], line: str) -> tuple[BackField, ...]:
+    """*extras* with *line* as the Also line, in the place it has; no Also line when *line* is empty."""
+    if not line:
+        return tuple(f for f in extras if f.label != ALSO_FIELD)
+    if also_line(extras) is None:
+        return (*extras, BackField(ALSO_FIELD, line, "headword"))
+    return tuple(replace(f, html=line) if f.label == ALSO_FIELD else f for f in extras)
 
 
 def dictionary_extras(code: str, word: str, english: str, disambig: str = "") -> tuple[BackField, ...]:

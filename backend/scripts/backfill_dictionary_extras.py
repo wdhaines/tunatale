@@ -1,4 +1,4 @@
-"""Give a learner's TT deck, which has no Anki, its dictionary layers (tunatale-h0q3.2).
+"""Give the TT cards that have no Anki note their dictionary layers (tunatale-h0q3.2).
 
 The owner's Cebuano cards get Wolff's spelling and layers through Anki
 (``app.plugins.anki_sync.backfill_dictionary_fields``). A learner with no Anki
@@ -11,7 +11,8 @@ would make.
   differently are replaced. Other extras on a card are always kept, ahead of the layers,
   and so is a same-meaning line ("also: áwto", tunatale-fau0.2) on the Also layer, which
   the dictionary does not give (tunatale-hzkt).
-- Refuses a DB with any card linked to Anki: there the pull owns extras.
+- Never touches a card linked to Anki: there the pull owns extras. In a linked DB that leaves
+  the cards not pushed yet, which nothing else brings a dictionary change (tunatale-3a69).
 
 Run on the live side with the live instance's env (see docs/deployment.md):
     .venv/bin/python scripts/backfill_dictionary_extras.py --db data/users/2/tunatale_ceb.db --language ceb [--apply]
@@ -25,12 +26,10 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from app.cards.dictionary_extras import dictionary_extras
+from app.cards.dictionary_extras import also_keeping_same_meaning, also_line, dictionary_extras, set_also
 from app.cards.field_map import get_profile
-from app.cards.vocab_notetype import ALSO_FIELD
 from app.languages import get_vocab_notetype
 from app.srs.database import SRSDatabase
-from app.srs.db_collocations import _with_also_line
 
 
 def _backup(path: Path) -> Path:
@@ -44,16 +43,8 @@ def _backup(path: Path) -> Path:
     return dest
 
 
-def _same_meaning_lines(extras) -> list[str]:
-    """The "also: ..." parts of *extras*' Also line: the same-meaning pairing, never a dictionary layer."""
-    also = next((f.html for f in extras if f.label == ALSO_FIELD), "")
-    return [part for part in also.split("; ") if part.startswith("also: ")]
-
-
 def _keeping_same_meaning(layers, extras):
-    for line in _same_meaning_lines(extras):
-        layers = _with_also_line(layers, line)
-    return layers
+    return set_also(layers, also_keeping_same_meaning(also_line(layers) or "", also_line(extras) or ""))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -76,11 +67,8 @@ def main(argv: list[str] | None = None) -> int:
     db = SRSDatabase(str(args.db))
     try:
         rows = db.list_vocab_for_extras(args.language)
-        if any(r.anki_note_id is not None for r in rows):
-            print(
-                f"{args.db} has cards linked to Anki: their layers come through Anki, not this script", file=sys.stderr
-            )
-            return 1
+        linked = sum(r.anki_note_id is not None for r in rows)
+        rows = [r for r in rows if r.anki_note_id is None]
         labels = {spec.label for spec in get_profile(vocab.name, args.language).back_fields}
         plan, refresh, misses, already = [], [], [], 0
         for row in rows:
@@ -104,6 +92,7 @@ def main(argv: list[str] | None = None) -> int:
     tag, verb = ("[DONE]", "filled") if args.apply else ("[DRY RUN]", "would fill")
     print(
         f"{tag} {args.db}: {verb} {len(plan)} cards; refreshed {len(refresh)}; {already} already have them; "
+        f"{linked} linked to Anki left alone; "
         f"{len(misses)} not settled by the dictionary:"
     )
     for row in misses:
