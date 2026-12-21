@@ -59,10 +59,11 @@ beforeEach(() => {
 });
 
 describe("review/+page.svelte", () => {
-  it("shows loading state initially", () => {
+  it("holds the card's place while the queue loads, and does not say done", () => {
     mockFetchReviewQueue.mockReturnValue(new Promise(() => {}));
     const { container } = render(ReviewPage);
-    expect(container.textContent).toContain("Loading");
+    expect(container.querySelector(".card-section[aria-busy='true'] .sk")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/Done for today|\d/);
   });
 
   it("sets the document title", () => {
@@ -224,16 +225,15 @@ describe("review/+page.svelte", () => {
     expect(await findByText(/Done for today/)).toBeTruthy();
   });
 
-  it("shows error when fetch rejects", async () => {
-    mockFetchReviewQueue.mockRejectedValue(new Error("Network error"));
-    const { findByText } = render(ReviewPage);
-    expect(await findByText("Network error")).toBeTruthy();
-  });
-
-  it("shows a non-Error fetch rejection as text", async () => {
-    mockFetchReviewQueue.mockRejectedValue("fetch string error");
-    const { findByText } = render(ReviewPage);
-    expect(await findByText("fetch string error")).toBeTruthy();
+  it("says the queue failed; Retry opens the deck again and shows it", async () => {
+    mockFetchReviewQueue.mockRejectedValueOnce(new Error("Network error"));
+    const { findByText, getByRole, queryByRole } = render(ReviewPage);
+    expect(await findByText("Couldn't load your reviews.")).toBeTruthy();
+    await fireEvent.click(getByRole("button", { name: "Retry" }));
+    expect(await findByText(/Done for today/)).toBeTruthy();
+    expect(queryByRole("alert")).toBeNull();
+    // The deck never opened, so the retry is still the opening (it advances the cutoff).
+    expect(mockFetchReviewQueue).toHaveBeenLastCalledWith({ sessionStart: true });
   });
 
   it("shows error and stays on card when submitDrill rejects", async () => {

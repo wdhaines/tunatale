@@ -4759,25 +4759,6 @@
     }
    ]
   },
-  "lessonReader.noTranscript": {
-   "text": "Walang teksto.",
-   "words": [
-    {
-     "form": "Walang",
-     "lemma": "wala",
-     "source": "dictionary",
-     "ref": "wiktionary: wala",
-     "gloss": "nothing; to not exist; there is no"
-    },
-    {
-     "form": "teksto",
-     "lemma": "teksto",
-     "source": "dictionary",
-     "ref": "wiktionary: teksto",
-     "gloss": "text (a written passage)"
-    }
-   ]
-  },
   "masteryBands.bandNew": {
    "text": "Bago",
    "words": [
@@ -5516,17 +5497,6 @@
      "source": "dictionary",
      "ref": "wiktionary: gumawa",
      "gloss": "to make; to manufacture"
-    }
-   ]
-  },
-  "cards.loading": {
-   "text": "Nilo-load…",
-   "words": [
-    {
-     "form": "Nilo-load",
-     "lemma": "load",
-     "source": "loan",
-     "gates": false
     }
    ]
   },
@@ -6699,17 +6669,6 @@
     }
    ]
   },
-  "home.loading": {
-   "text": "Nilo-load…",
-   "words": [
-    {
-     "form": "Nilo-load",
-     "lemma": "load",
-     "source": "loan",
-     "gates": false
-    }
-   ]
-  },
   "home.noCurricula": {
    "text": "Wala pang kurikulum.",
    "words": [
@@ -7650,17 +7609,6 @@
      "source": "dictionary",
      "ref": "wiktionary: balik-aral",
      "gloss": "restudy; review"
-    }
-   ]
-  },
-  "review.loading": {
-   "text": "Nilo-load…",
-   "words": [
-    {
-     "form": "Nilo-load",
-     "lemma": "load",
-     "source": "loan",
-     "gates": false
     }
    ]
   },
@@ -10167,17 +10115,6 @@
     }
    ]
   },
-  "reference.loading": {
-   "text": "Nilo-load…",
-   "words": [
-    {
-     "form": "Nilo-load",
-     "lemma": "load",
-     "source": "loan",
-     "gates": false
-    }
-   ]
-  },
   "gradePage.title": {
    "text": "Markahan",
    "words": [
@@ -10287,17 +10224,6 @@
      "lemma": "lahat",
      "source": "anki",
      "ref": "exporting-all-decks"
-    }
-   ]
-  },
-  "gradePage.loading": {
-   "text": "Nilo-load…",
-   "words": [
-    {
-     "form": "Nilo-load",
-     "lemma": "load",
-     "source": "loan",
-     "gates": false
     }
    ]
   },

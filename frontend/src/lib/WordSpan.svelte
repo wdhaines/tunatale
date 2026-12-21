@@ -198,7 +198,7 @@
 			? revealed && tooltipActions?.onProductionGrade
 				? {
 						onRate: (rating: GradeRating) =>
-							void tooltipActions.onProductionGrade!(word, rating)
+							tooltipActions.onProductionGrade!(word, rating)
 					}
 				: null
 			: !undoable && onWordClick && ratable

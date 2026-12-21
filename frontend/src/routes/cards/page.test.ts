@@ -477,13 +477,59 @@ describe("cards/+page.svelte", () => {
     expect(await findByText("plain delete error")).toBeTruthy();
   });
 
-  it("shows error.message when listSRSItems rejects with an Error instance", async () => {
-    // Covers the truthy branch of `e instanceof Error ? e.message : String(e)` in loadItems.
-    mockList.mockRejectedValue(new Error("list failed (Error instance)"));
+  it("holds the list's place at first: no total, no 'none found'", () => {
+    mockList.mockReturnValue(new Promise(() => {}));
+    const { container } = render(CardsPage);
+    expect(container.querySelectorAll(".table-wrap .row:not(.header) .sk").length).toBeGreaterThan(
+      8,
+    );
+    expect(container.textContent).not.toMatch(/0 total|No items found/);
+  });
 
+  it("says the list failed, and Retry brings it", async () => {
+    mockList.mockRejectedValue(new Error("list failed"));
+    const { findByText, getByRole, queryByRole } = render(CardsPage);
+    expect(await findByText("Couldn't load your cards.")).toBeTruthy();
+    mockList.mockResolvedValue({ items: [makeSRSItemDetail({ id: 3, text: "miza" })], total: 1 });
+    await fireEvent.click(getByRole("button", { name: "Retry" }));
+    expect(await findByText("miza")).toBeTruthy();
+    expect(queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps the rows on screen, dimmed, while a new sort loads", async () => {
+    mockList.mockResolvedValue({ items: [makeSRSItemDetail({ id: 3, text: "miza" })], total: 1 });
+    const { findByText, getByText, getByRole, container } = render(CardsPage);
+    await findByText("miza");
+    mockList.mockReturnValue(new Promise(() => {}));
+    await fireEvent.click(getByRole("button", { name: /^reps/i }));
+    await waitFor(() => expect(container.querySelector(".table-wrap.updating")).toBeTruthy());
+    expect(getByText("miza")).toBeTruthy();
+  });
+
+  it("ignores the failure of a request since replaced", async () => {
+    mockList.mockResolvedValue({ items: [makeSRSItemDetail({ id: 3, text: "miza" })], total: 1 });
+    const { findByText, getByRole, queryByRole } = render(CardsPage);
+    await findByText("miza");
+    let failList!: (e: Error) => void;
+    let failStats!: (e: Error) => void;
+    mockList.mockReturnValueOnce(new Promise((_, reject) => (failList = reject)));
+    vi.mocked(api.fetchQueueStats).mockReturnValueOnce(
+      new Promise((_, reject) => (failStats = reject)),
+    );
+    await fireEvent.click(getByRole("button", { name: /^reps/i }));
+    await fireEvent.click(getByRole("button", { name: /^due/i }));
+    failList(new Error("late"));
+    failStats(new Error("late"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(queryByRole("alert")).toBeNull();
+  });
+
+  it("says so when only the counts failed", async () => {
+    mockList.mockResolvedValue({ items: [], total: 0 });
+    vi.mocked(api.fetchQueueStats).mockRejectedValue(new Error("offline"));
     const { findByText } = render(CardsPage);
-
-    expect(await findByText("list failed (Error instance)")).toBeTruthy();
+    expect(await findByText("Couldn't load the card counts.")).toBeTruthy();
+    expect(await findByText(/No items found/)).toBeTruthy();
   });
 
   it("shows error.message when saveEdit rejects with an Error instance", async () => {
@@ -714,12 +760,6 @@ describe("cards/+page.svelte", () => {
     await fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
 
     expect(await findByText("bulk string error")).toBeTruthy();
-  });
-
-  it("shows stringified error when listSRSItems throws a non-Error", async () => {
-    mockList.mockRejectedValue("network failure string");
-    const { findByText } = render(CardsPage);
-    expect(await findByText("network failure string")).toBeTruthy();
   });
 
   it("clicking header checkbox when all items are selected deselects all", async () => {

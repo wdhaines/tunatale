@@ -56,7 +56,7 @@
 		// own row above `.tt-actions`. A due/read-ahead word grades its own card; a
 		// revealed blur-as-cloze word grades PRODUCTION (bd tunatale-dvdm.5). Present
 		// replaces the single grade button; the rating row is not part of `.tt-actions`.
-		ratings?: { onRate: (rating: GradeRating) => void } | null;
+		ratings?: { onRate: (rating: GradeRating) => unknown } | null;
 		// "Words…" — the touch path into a phrase's individual words (what
 		// Alt+hover does on desktop). Only collocation popovers pass this.
 		onDrillIn?: (() => void) | null;
@@ -95,6 +95,18 @@
 		masterySides = null,
 		status = null
 	}: Props = $props();
+
+	// The grade being saved: its button spins and the four wait, as on the Review
+	// card (tunatale-xnv9.12). A slow save used to look like a tap that missed.
+	let rating = $state<GradeRating | null>(null);
+	async function rate(next: GradeRating) {
+		rating = next;
+		try {
+			await ratings!.onRate(next);
+		} finally {
+			rating = null;
+		}
+	}
 
 	let open = $state(false);
 	let wrapEl = $state<HTMLElement | null>(null);
@@ -494,7 +506,7 @@
 			{#if word?.production_request === 'asked' && actions?.onRequestProduction}<span class="tt-production-asked">{t('tooltip.productionAsked')}</span>{/if}
 			{#if status}<span class="tt-status" class:tt-status-failed={status.failed} role="status">{status.text}</span>{/if}
 			{#if ratings}
-				<GradeButtons variant="popover" onRate={ratings.onRate} />
+				<GradeButtons variant="popover" onRate={rate} busy={rating} />
 			{/if}
 			{#if showGrade || showDrillIn || showRequestProduction || (!collapsed && (showStartPhrase || showCloze || showCreateInflection || showCreateSense || showUnignore || showUnignoreCardless || showIgnore || showIgnoreCardless || showMarkKnown || showUnmarkKnown || showResetNew)) || collapsed}
 				<span class="tt-actions" class:tt-actions-grid={actionCount > 3}>

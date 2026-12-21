@@ -8,6 +8,8 @@
 	import { page } from '$app/state';
 	import SyncButton from '#lib/components/SyncButton.svelte';
 	import LanguageSelector from '#lib/components/LanguageSelector.svelte';
+	import NavProgress from '#lib/components/NavProgress.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import QueueStatsWidget from '#lib/components/QueueStatsWidget.svelte';
 	import { languageStore } from '#lib/stores/language.svelte.js';
 	import { syncStore } from '#lib/stores/sync.svelte.js';
@@ -18,7 +20,7 @@
 	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import { referenceStore } from '#lib/stores/reference.svelte.js';
 	import { authStore } from '#lib/stores/auth.svelte.js';
-	import { setParkedHandler, setUnauthorizedHandler } from '#lib/api.js';
+	import { LANGUAGE_STORAGE_KEY, setParkedHandler, setUnauthorizedHandler } from '#lib/api.js';
 	import { parkedStore } from '#lib/stores/parked.svelte.js';
 	import LlmHealthBanner from '#lib/components/LlmHealthBanner.svelte';
 	import PresetChangeBanner from '#lib/components/PresetChangeBanner.svelte';
@@ -39,8 +41,9 @@
 	// The review counts live in the nav (Anki-style) so they're visible from every
 	// page. They come from a shared store so a grade on /review updates the nav
 	// badge live (not just on the next focus). /queue-stats reads Anki's collection
-	// live, so we also refresh on focus and after a sync. Failures degrade silently
-	// — the badge just doesn't render.
+	// live, so we also refresh on focus and after a sync. Until they land the
+	// badge's place is held, and with none to show after a failure it reads "?"
+	// (tunatale-xnv9.12): a missing badge looked like nothing to review.
 	let healthTimer: ReturnType<typeof setInterval> | undefined;
 
 	let stopTouchTrace: (() => void) | null = null;
@@ -70,6 +73,9 @@
 		// login page should be themed like the rest of the app.
 		themeStore.init();
 		prefetchPrefStore.init();
+		referenceStore.recall();
+		// app.html's bar covers the wait before this layout first draws.
+		document.getElementById('boot-bar')?.remove();
 
 		// Touch/click tracing to the durable client log, off unless asked for.
 		// ⚠️ The URL switch is the POINT, not a convenience: this exists to debug
@@ -164,6 +170,7 @@
 		languageStore.init();
 		queueStatsStore.refresh();
 		llmHealthStore.refresh();
+		listensFor = localStorage.getItem(LANGUAGE_STORAGE_KEY) ?? '';
 		listenedStore.hydrate();
 		if (healthTimer === undefined) healthTimer = setInterval(() => llmHealthStore.refresh(), 60000);
 	}
@@ -188,13 +195,33 @@
 	// Re-hydrate the listened store when the active language changes so
 	// has()/count() reflect the new language's server state.
 	let prevLangCode = '';
+	// The language the first hydrate asked under. The code landing a moment later
+	// is usually that same one, and asking again would throw the page's known
+	// listens back to "loading" just after they arrived (tunatale-xnv9.12).
+	let listensFor = '';
 	$effect(() => {
 		const current = languageStore.code;
 		if (current && current !== prevLangCode) {
 			prevLangCode = current;
-			listenedStore.refresh();
+			if (current !== listensFor) listenedStore.refresh();
+			listensFor = current;
 			// The Reference tab shows only for a language that has pages.
-			referenceStore.refresh();
+			referenceStore.refresh(current);
+		}
+	});
+
+	// The badge's width on this device last time, so the held place is the size of
+	// the counts and the links beside it stay put when they land.
+	const BADGE_WIDTH_KEY = 'tt-review-badge-width';
+	let badgeEl: HTMLElement | undefined = $state();
+	let badgeWidth = $state('4rem');
+	onMount(() => {
+		badgeWidth = localStorage.getItem(BADGE_WIDTH_KEY) ?? badgeWidth;
+	});
+	$effect(() => {
+		void queueStatsStore.stats;
+		if (badgeEl?.offsetWidth) {
+			localStorage.setItem(BADGE_WIDTH_KEY, `${badgeEl.getBoundingClientRect().width}px`);
 		}
 	});
 
@@ -239,8 +266,20 @@
 	<div class="nav-links">
 		<span class="review-group">
 			<a href="/review" class="nav-link" class:active={onReview}>{t('layout.navReview')}</a>
-			{#if queueStatsStore.stats && languageStore.syncAvailable}
-				<span class="review-badge"><QueueStatsWidget stats={queueStatsStore.stats} /></span>
+			{#if languageStore.syncAvailable}
+				{#if queueStatsStore.stats}
+					<span class="review-badge" bind:this={badgeEl}><QueueStatsWidget stats={queueStatsStore.stats} /></span>
+				{:else if queueStatsStore.failed}
+					<span
+						class="review-badge failed"
+						style:width={badgeWidth}
+						role="img"
+						aria-label={t('layout.countsFailed')}
+						title={t('layout.countsFailed')}>?</span
+					>
+				{:else}
+					<span class="review-badge pending" style:width={badgeWidth}><Skeleton width="100%" /></span>
+				{/if}
 			{/if}
 		</span>
 		<a href="/" class="nav-link" class:active={onLessons}>{t('layout.navLessons')}</a>
@@ -261,6 +300,7 @@
 		<LanguageSelector />
 		<SyncButton syncAvailable={languageStore.syncAvailable} />
 	</div>
+	<NavProgress />
 </nav>
 {/if}
 
@@ -405,6 +445,20 @@
 		   pixel of this row counts (tunatale-f37j). */
 		word-spacing: -0.15em;
 	}
+	.review-badge.failed,
+	.review-badge.pending {
+		box-sizing: border-box;
+		display: inline-block;
+		text-align: center;
+	}
+	.review-badge.failed {
+		color: var(--color-danger);
+		font-weight: 700;
+	}
+	.review-badge.pending {
+		padding: 0;
+		background: none;
+	}
 	.review-badge :global(.separator) {
 		margin: 0;
 	}
@@ -458,6 +512,10 @@
 		--color-border: #e1d6c0;
 		--color-highlight: #fbeac6;
 
+		/* Placeholder shimmer (Skeleton.svelte) */
+		--skeleton: #e3dac7;
+		--skeleton-glint: #f0e9da;
+
 		/* Shape & depth */
 		--radius-sm: 8px;
 		--radius: 12px;
@@ -507,6 +565,8 @@
 		--color-muted: #9faaa9;
 		--color-border: #2b4856;
 		--color-highlight: #43391e;
+		--skeleton: #2c4b59;
+		--skeleton-glint: #3a5d6c;
 
 		--shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px rgba(0, 0, 0, 0.25);
 		--shadow: 0 6px 22px rgba(0, 0, 0, 0.45);

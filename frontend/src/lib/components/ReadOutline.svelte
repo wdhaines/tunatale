@@ -3,6 +3,7 @@
 	import type { LessonDrill } from '#lib/api.js';
 	import { shownText } from '#lib/playback/sectionLine.js';
 	import type { ReadTab } from '#lib/reading/readTabs.js';
+	import Skeleton from './Skeleton.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.js';
 
 	/**
@@ -16,15 +17,16 @@
 	 */
 	interface Props {
 		tabs: ReadTab[];
-		/** Both counts are null while the transcript loads: not known yet. */
+		transcriptLoading?: boolean;
+		/** Both counts are null until the transcript lands: not known yet. */
 		keyPhraseCount: number | null;
 		dialogueLineCount: number | null;
 		ruleDrill: LessonDrill | null;
 		onopen: (tab: ReadTab) => void;
-		below?: Snippet;
+		below?: Snippet<[{ saysFailure: boolean }]>;
 	}
 
-	let { tabs, keyPhraseCount, dialogueLineCount, ruleDrill, onopen, below }: Props = $props();
+	let { tabs, transcriptLoading = false, keyPhraseCount, dialogueLineCount, ruleDrill, onopen, below }: Props = $props();
 
 	const parts = $derived(tabs.filter((tab) => tab.kind !== 'outline'));
 </script>
@@ -53,6 +55,9 @@
 					{:else if tab.kind === 'drill'}
 						<!-- a Drill tab exists only for a lesson with a rule-built drill -->
 						<span class="note">{t('readOutline.ruleDrill', { count: ruleDrill!.roots.length })}</span>
+					{:else}
+						<!-- A count the transcript brings: its line is held either way. -->
+						<span class="note">{#if transcriptLoading}<Skeleton width="6rem" />{:else}&nbsp;{/if}</span>
 					{/if}
 				{/if}
 			</button>
@@ -60,7 +65,7 @@
 	{/each}
 </ul>
 {#if below}
-	<div class="below">{@render below()}</div>
+	<div class="below">{@render below({ saysFailure: true })}</div>
 {/if}
 
 <style>

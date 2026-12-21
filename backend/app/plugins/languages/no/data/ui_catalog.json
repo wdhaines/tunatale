@@ -1083,17 +1083,6 @@
     }
    ]
   },
-  "review.loading": {
-   "text": "Laster…",
-   "words": [
-    {
-     "form": "Laster",
-     "lemma": "laste",
-     "source": "mediawiki",
-     "ref": "search-loader"
-    }
-   ]
-  },
   "review.doneForToday": {
    "text": "Ferdig for i dag",
    "words": [
@@ -1767,17 +1756,6 @@
      "lemma": "all",
      "source": "anki",
      "ref": "exporting-all-decks"
-    }
-   ]
-  },
-  "gradePage.loading": {
-   "text": "Laster…",
-   "words": [
-    {
-     "form": "Laster",
-     "lemma": "laste",
-     "source": "mediawiki",
-     "ref": "search-loader"
     }
    ]
   },
@@ -3946,29 +3924,6 @@
      "lemma": "dialog",
      "source": "dictionary",
      "ref": "bokmålsordboka: dialog"
-    }
-   ]
-  },
-  "lessonReader.noTranscript": {
-   "text": "Ingen tekst tilgjengelig.",
-   "words": [
-    {
-     "form": "Ingen",
-     "lemma": "ingen",
-     "source": "anki",
-     "ref": "browsing-no-flag"
-    },
-    {
-     "form": "tekst",
-     "lemma": "tekst",
-     "source": "anki",
-     "ref": "notetypes-text-field"
-    },
-    {
-     "form": "tilgjengelig",
-     "lemma": "tilgjengelig",
-     "source": "anki",
-     "ref": "errors-no-updates-available"
     }
    ]
   },
@@ -6356,17 +6311,6 @@
     }
    ]
   },
-  "cards.loading": {
-   "text": "Laster…",
-   "words": [
-    {
-     "form": "Laster",
-     "lemma": "laste",
-     "source": "mediawiki",
-     "ref": "search-loader"
-    }
-   ]
-  },
   "cards.noItemsFound": {
    "text": "Fant ingen kort.",
    "words": [
@@ -7428,17 +7372,6 @@
      "lemma": "planlegge",
      "source": "dictionary",
      "ref": "bokmålsordboka: planlegge"
-    }
-   ]
-  },
-  "home.loading": {
-   "text": "Laster…",
-   "words": [
-    {
-     "form": "Laster",
-     "lemma": "laste",
-     "source": "mediawiki",
-     "ref": "search-loader"
     }
    ]
   },
@@ -9706,17 +9639,6 @@
      "lemma": "språk",
      "source": "mediawiki",
      "ref": "pagelang-unchanged-language"
-    }
-   ]
-  },
-  "reference.loading": {
-   "text": "Laster…",
-   "words": [
-    {
-     "form": "Laster",
-     "lemma": "laste",
-     "source": "mediawiki",
-     "ref": "search-loader"
     }
    ]
   },

@@ -6092,32 +6092,6 @@
    ],
    "drafted": "opus-2026-12-07"
   },
-  "lessonReader.noTranscript": {
-   "text": "Walay teksto.",
-   "words": [
-    {
-     "form": "Walay",
-     "lemma": "wala",
-     "source": "wolff",
-     "entry": "walà",
-     "label": "walà",
-     "sense": null,
-     "gloss": "no, not",
-     "form_note": "an inflected form of the word an earlier pass cited; the inflection is Opus-drafted"
-    },
-    {
-     "form": "teksto",
-     "lemma": "teksto",
-     "source": "cabonce",
-     "ref": {
-      "pdf_page": 1005,
-      "headword": "text",
-      "quote": "teksto"
-     }
-    }
-   ],
-   "drafted": "opus-2026-12-07"
-  },
   "wordSpan.hiddenWord": {
    "text": "Tinagong pulong, atol na isulti — kablita aron ipakita",
    "words": [
@@ -10315,23 +10289,6 @@
    ],
    "drafted": "opus-2026-12-07"
   },
-  "cards.loading": {
-   "text": "Nagkarga…",
-   "words": [
-    {
-     "form": "Nagkarga",
-     "lemma": "karga",
-     "source": "cabonce",
-     "ref": {
-      "pdf_page": 594,
-      "headword": "load",
-      "quote": "karga"
-     },
-     "form_note": "Cabonce load v.t. '-karga'; loading data is the English sense carried over"
-    }
-   ],
-   "drafted": "opus-2026-12-07"
-  },
   "cards.noItemsFound": {
    "text": "Walay nakit-an.",
    "words": [
@@ -11952,23 +11909,6 @@
    ],
    "drafted": "opus-2026-12-07"
   },
-  "home.loading": {
-   "text": "Nagkarga…",
-   "words": [
-    {
-     "form": "Nagkarga",
-     "lemma": "karga",
-     "source": "cabonce",
-     "ref": {
-      "pdf_page": 594,
-      "headword": "load",
-      "quote": "karga"
-     },
-     "form_note": "Cabonce load v.t. '-karga'; loading data is the English sense carried over"
-    }
-   ],
-   "drafted": "opus-2026-12-07"
-  },
   "home.noCurricula": {
    "text": "Wala pay kurikulum.",
    "words": [
@@ -13256,23 +13196,6 @@
      "sense": null,
      "gloss": "rehearsal",
      "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'rehearsal'"
-    }
-   ],
-   "drafted": "opus-2026-12-07"
-  },
-  "review.loading": {
-   "text": "Nagkarga…",
-   "words": [
-    {
-     "form": "Nagkarga",
-     "lemma": "karga",
-     "source": "cabonce",
-     "ref": {
-      "pdf_page": 594,
-      "headword": "load",
-      "quote": "karga"
-     },
-     "form_note": "Cabonce load v.t. '-karga'; loading data is the English sense carried over"
     }
    ],
    "drafted": "opus-2026-12-07"
@@ -15723,23 +15646,6 @@
    ],
    "drafted": "opus-2026-12-07"
   },
-  "reference.loading": {
-   "text": "Nagkarga…",
-   "words": [
-    {
-     "form": "Nagkarga",
-     "lemma": "karga",
-     "source": "cabonce",
-     "ref": {
-      "pdf_page": 594,
-      "headword": "load",
-      "quote": "karga"
-     },
-     "form_note": "Cabonce load v.t. '-karga'; loading data is the English sense carried over"
-    }
-   ],
-   "drafted": "opus-2026-12-07"
-  },
   "reference.howToRead": {
    "text": "Unsaon pagbasa ang tsart",
    "words": [
@@ -16228,23 +16134,6 @@
      "label": "dúgang",
      "sense": null,
      "gloss": "add to s.t., increase in amount"
-    }
-   ],
-   "drafted": "opus-2026-12-07"
-  },
-  "gradePage.loading": {
-   "text": "Nagkarga…",
-   "words": [
-    {
-     "form": "Nagkarga",
-     "lemma": "karga",
-     "source": "cabonce",
-     "ref": {
-      "pdf_page": 594,
-      "headword": "load",
-      "quote": "karga"
-     },
-     "form_note": "Cabonce load v.t. '-karga'; loading data is the English sense carried over"
     }
    ],
    "drafted": "opus-2026-12-07"

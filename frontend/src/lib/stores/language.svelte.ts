@@ -13,7 +13,27 @@ import {
 } from "#lib/i18n/i18n.svelte.js";
 import { refreshSwitched } from "#lib/i18n/switchedLabels.svelte.js";
 
+// What the header last knew about this deployment, so its first paint has the
+// right pieces in it (tunatale-xnv9.12): how many languages there are to choose
+// between, and whether there is an Anki sync.
+const CHROME_KEY = "tt-language-chrome";
+interface Chrome {
+  choices: number;
+  sync: boolean;
+}
+function rememberedChrome(): Chrome {
+  const unknown = { choices: 0, sync: true };
+  try {
+    return { ...unknown, ...JSON.parse(localStorage.getItem(CHROME_KEY) ?? "{}") };
+  } catch {
+    return unknown;
+  }
+}
+
 function createLanguageStore() {
+  // Whether /api/languages has answered, either way.
+  let settled = $state<boolean>(false);
+  let pendingCode = $state<string>("");
   let code = $state<string>("");
   let options = $state<LanguageOption[]>([]);
   // Whether the backend's anki_sync plugin is available (Stage 4 capability
@@ -50,6 +70,9 @@ function createLanguageStore() {
 
   async function init(): Promise<void> {
     const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    const chrome = rememberedChrome();
+    pendingCode = chrome.choices > 1 ? (stored ?? "") : "";
+    syncAvailable = chrome.sync;
     try {
       const resp = await api.getLanguages();
       options = resp.languages;
@@ -59,9 +82,15 @@ function createLanguageStore() {
       code = stored && codes.includes(stored) ? stored : resp.active;
       localStorage.setItem(LANGUAGE_STORAGE_KEY, code);
       syncAvailable = resp.sync_available ?? true;
+      settled = true;
+      localStorage.setItem(
+        CHROME_KEY,
+        JSON.stringify({ choices: options.length, sync: syncAvailable } satisfies Chrome),
+      );
     } catch {
       // Backend unreachable — fall back to the stored choice (or empty → default).
       code = stored ?? "";
+      settled = true;
       return;
     }
     await loadCatalog();
@@ -76,6 +105,13 @@ function createLanguageStore() {
     },
     get name(): string {
       return options.find((l) => l.code === code)?.name ?? "";
+    },
+    get settled(): boolean {
+      return settled;
+    },
+    /** The stored code while the languages load, on a device that has had a choice of them. */
+    get pendingCode(): string {
+      return settled ? "" : pendingCode;
     },
     get syncAvailable(): boolean {
       return syncAvailable;

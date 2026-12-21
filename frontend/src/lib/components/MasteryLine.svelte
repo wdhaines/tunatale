@@ -2,6 +2,8 @@
 	import type { TranscriptData } from '#lib/api.js';
 	import { lessonMastery } from '#lib/mastery.js';
 	import type { MasteryResult, SideResult } from '#lib/mastery.js';
+	import LoadError from './LoadError.svelte';
+	import Skeleton from './Skeleton.svelte';
 	import Tooltip from './Tooltip.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.js';
 
@@ -26,14 +28,18 @@
 	let {
 		transcript,
 		loading = false,
+		onretry = null,
 		extra = null
 	}: {
 		transcript: TranscriptData | null;
-		/** While true and there is no transcript yet, render an invisible
-		 *  placeholder of the same markup, so the line's arrival does not shove
-		 *  the player below it ~45px mid-tap (tunatale-9k7j: a tap aimed at
-		 *  Repeat landed on Play). A failed load passes false: no gap left. */
+		/** With no transcript the line is held by a placeholder of the same
+		 *  markup, so neither its arrival nor a failure moves the player below it
+		 *  ~45px mid-tap (tunatale-9k7j: a tap aimed at Repeat landed on Play).
+		 *  It shimmers while loading (tunatale-xnv9.12). */
 		loading?: boolean;
+		/** Set where nothing else on screen says the transcript failed (Listen,
+		 *  the Outline tab): the line says it, with this retry. Else it is blank. */
+		onretry?: (() => unknown) | null;
 		/** `tooltip` is REQUIRED: the on-line text has to be terse enough not to
 		 *  wrap, so the full phrasing has nowhere else to live. An optional one
 		 *  produced a branch nothing ever took. */
@@ -93,9 +99,14 @@
 	}
 </script>
 
-{#if !transcript && loading}
-	<div class="mastery-placeholder" aria-hidden="true">
-		<p class="mastery-line"><span class="mastery-segment">{t('masteryLine.segment.known', { count: 0 })}</span></p>
+{#if !transcript}
+	{#if !loading && onretry}
+		<div class="mastery-line failed"><LoadError message={t('lessonReader.transcriptFailed')} {onretry} /></div>
+	{/if}
+	<div class="mastery-placeholder" class:blank={!loading} aria-hidden="true">
+		{#if loading || !onretry}
+			<p class="mastery-line"><Skeleton width="12rem" /></p>
+		{/if}
 		<div class="mastery-sides">
 			{#each placeholderSides() as label (label)}
 				<span class="side-label">{label}</span>
@@ -126,12 +137,20 @@
 	   space; it also keeps the placeholder out of the accessibility tree. */
 	.mastery-placeholder {
 		display: contents;
+	}
+	.mastery-placeholder.blank {
 		visibility: hidden;
 	}
 	.mastery-line {
 		color: var(--color-muted);
 		font-size: 0.82rem;
 		margin: 0;
+	}
+	/* One line tall whatever is in it: the retry's tap area overhangs. */
+	.mastery-line.failed {
+		display: flex;
+		align-items: center;
+		height: 1lh;
 	}
 	.mastery-segment {
 		cursor: default;

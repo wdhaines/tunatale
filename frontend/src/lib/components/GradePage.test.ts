@@ -156,10 +156,37 @@ describe("GradePage — loading and the range", () => {
     expect(view.getByText("4 more due later. Widen the range to see them.")).toBeTruthy();
   });
 
-  it("shows a load failure", async () => {
+  it("holds four rows and counts nothing until the plan lands", () => {
+    getPlan.mockReturnValue(new Promise(() => {}));
+    const view = renderPage();
+    expect(view.container.querySelectorAll(".body .row .sk").length).toBeGreaterThan(4);
+    expect(view.container.querySelector(".tabs")!.textContent).not.toMatch(/\d/);
+    const save = view.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+  });
+
+  it("says the plan failed, and Retry brings it", async () => {
     getPlan.mockRejectedValueOnce(new Error("boom"));
     const view = renderPage();
-    expect(await view.findByText("boom")).toBeTruthy();
+    expect(await view.findByText("Couldn't load your cards.")).toBeTruthy();
+    expect(view.container.querySelector(".tabs")!.textContent).not.toMatch(/\d/);
+    await fireEvent.click(view.getByRole("button", { name: "Retry" }));
+    expect(await view.findByText("búntag")).toBeTruthy();
+    expect(view.queryByRole("alert")).toBeNull();
+  });
+
+  it("dims the old range's rows while a new range loads; a failure of a range since left is ignored", async () => {
+    const view = await ready();
+    let fail!: (e: Error) => void;
+    getPlan.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    await fireEvent.click(view.getByRole("button", { name: "now" }));
+    expect(view.container.querySelector(".body.updating")).toBeTruthy();
+    getPlan.mockResolvedValue(plan());
+    await fireEvent.click(view.getByRole("button", { name: "all" }));
+    await waitFor(() => expect(view.container.querySelector(".body.updating")).toBeNull());
+    fail(new Error("late"));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(view.queryByRole("alert")).toBeNull();
   });
 
   it("a transcript failure only costs Say it its line context", async () => {
@@ -890,9 +917,8 @@ describe("GradePage — Save", () => {
   });
 
   it("shows a failure that is not an Error as text", async () => {
-    getPlan.mockRejectedValueOnce("offline");
     const view = renderPage();
-    expect(await view.findByText("offline")).toBeTruthy();
+    await view.findByText("búntag");
     save.mockRejectedValueOnce("refused");
     getPlan.mockResolvedValue(plan());
     await fireEvent.click(view.getByRole("button", { name: "now" }));

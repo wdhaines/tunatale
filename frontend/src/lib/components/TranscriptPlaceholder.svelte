@@ -1,12 +1,16 @@
 <script lang="ts">
 	import type { ReadableLesson } from '#lib/api.js';
 	import { buildScenes } from '#lib/transcriptScenes.js';
+	import LoadError from './LoadError.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.js';
 
 	interface Props {
 		lesson: ReadableLesson;
+		/** The word states could not be loaded: the text stays readable, undimmed. */
+		failed?: boolean;
+		onretry: () => unknown;
 	}
-	let { lesson }: Props = $props();
+	let { lesson, failed = false, onretry }: Props = $props();
 
 	// Build scene structure from the lesson (with empty dialogueLines — no word
 	// tokens yet) so the placeholder shows scene headers + per-line dialogue
@@ -14,11 +18,15 @@
 	const scenes = $derived(buildScenes(lesson, []));
 </script>
 
-<div class="placeholder" aria-busy="true">
-	<p class="placeholder-hint">
-		<span class="spinner" aria-hidden="true"></span>
-		{t('transcriptPlaceholder.preparing')}
-	</p>
+<div class="placeholder" class:failed aria-busy={!failed}>
+	{#if failed}
+		<LoadError message={t('lessonReader.transcriptFailed')} {onretry} />
+	{:else}
+		<p class="placeholder-hint">
+			<span class="spinner" aria-hidden="true"></span>
+			{t('transcriptPlaceholder.preparing')}
+		</p>
+	{/if}
 
 	{#if lesson.key_phrases.length > 0}
 		<div class="placeholder-section">
@@ -58,6 +66,9 @@
 		/* Dimmed to signal this is a preview being enhanced; word coloring and
 		   click-to-grade appear once the enriched transcript loads. */
 		opacity: 0.65;
+	}
+	.placeholder.failed {
+		opacity: 1;
 	}
 	.placeholder-hint {
 		display: flex;

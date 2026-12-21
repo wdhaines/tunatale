@@ -138,7 +138,7 @@ describe("DayPicker", () => {
     resolveClick();
   });
 
-  it("shows … on the loading button", async () => {
+  it("marks the tapped day busy and keeps its title", async () => {
     let resolveClick!: () => void;
     const slowSelect = new Promise<void>((r) => {
       resolveClick = r;
@@ -149,8 +149,33 @@ describe("DayPicker", () => {
     const buttons = getAllByRole("button") as HTMLButtonElement[];
 
     await fireEvent.click(buttons[0]);
-    expect(buttons[0].textContent).toContain("…");
+    expect(buttons[0].getAttribute("aria-busy")).toBe("true");
+    expect(buttons[0].textContent).toContain("Title 1");
+    expect(buttons[1].hasAttribute("aria-busy")).toBe(false);
     resolveClick();
+  });
+
+  it("draws neither a not-generated dot nor a count while nothing is known", () => {
+    const grouped = {
+      ...curriculum,
+      days: curriculum.days.map((d) => ({ ...d, group: "l1", group_title: "Lesson 1" })),
+    };
+    const { container, getByTestId } = render(DayPicker, {
+      props: {
+        curriculum: grouped,
+        onSelectDay: vi.fn(),
+        progress: new Map([[1, "lesson-1"]]),
+        known: false,
+        duePending: true,
+        outlinesPending: true,
+      },
+    });
+    expect(container.querySelector(".state-empty")).toBeNull();
+    expect(container.querySelector(".block-progress")!.textContent).not.toMatch(/\d/);
+    // Day 1 has a lesson, so its badge has a place; day 2 has none to count.
+    expect(getByTestId("day-1").querySelectorAll(":scope > .sk")).toHaveLength(2);
+    expect(getByTestId("day-2").querySelectorAll(":scope > .sk")).toHaveLength(1);
+    expect(getByTestId("day-2").querySelector("small .sk")).toBeTruthy();
   });
 
   it("renders empty state (outlined) for days with no progress", () => {
@@ -326,7 +351,7 @@ describe("DayPicker", () => {
       expect(getByTestId("day-1").textContent).toContain("2 drills");
       expect(getByTestId("day-2").textContent).toContain("Key phrases, Dialogue");
       // Day 3 has no lesson yet: nothing to say, and nothing to open.
-      expect(getByTestId("day-3").querySelector("small")).toBeNull();
+      expect(getByTestId("day-3").querySelector("small")!.textContent!.trim()).toBe("");
     });
 
     it("opens a practice row to each drill's model sentence and step count, without opening the lesson", async () => {

@@ -17,7 +17,7 @@
  * route existed. With the theme gone, coherence is the only constraint left.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, fireEvent } from "@testing-library/svelte";
+import { render, fireEvent, waitFor } from "@testing-library/svelte";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -491,11 +491,14 @@ describe("the reader", () => {
     expect(container.querySelector(".transcript")?.textContent?.trim()).not.toBe("");
   });
 
-  it("says so plainly when the transcript cannot be had", async () => {
-    mockSessionTranscript.mockRejectedValue(new Error("backend down"));
-    const { findByText } = render(Page, { props: { data: data() } });
+  it("says so plainly when the transcript cannot be had, and Retry brings it", async () => {
+    mockSessionTranscript.mockRejectedValueOnce(new Error("backend down"));
+    const { findAllByText, getAllByRole, queryByText } = render(Page, { props: { data: data() } });
 
-    expect(await findByText(/no transcript available/i)).toBeTruthy();
+    // Once: the words' own place says it, so the line above stays blank.
+    expect(await findAllByText("Couldn't load the word marks.")).toHaveLength(1);
+    await fireEvent.click(getAllByRole("button", { name: "Retry" })[0]);
+    await waitFor(() => expect(queryByText("Couldn't load the word marks.")).toBeNull());
   });
 
   it("says which forgotten words it managed to use", async () => {

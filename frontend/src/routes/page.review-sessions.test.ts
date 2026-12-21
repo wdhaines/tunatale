@@ -26,6 +26,7 @@ vi.mock("#lib/api.js", () => ({
     listCurricula: vi.fn(),
     startPlan: vi.fn(),
     getCurriculumProgress: vi.fn(),
+    getCurriculum: vi.fn().mockResolvedValue({ days: [] }),
     deleteCurriculum: vi.fn(),
     listReviewSessions: vi.fn(),
     createReviewSession: vi.fn(),
@@ -175,10 +176,15 @@ describe("the review-session list", () => {
       { id: "x", topic: "coffee", created_at: "2026-01-01 00:00:00" },
     ]);
     mockListSessions.mockRejectedValue(new Error("backend down"));
-    const { findByText } = render(Page);
+    const { findByText, getByRole, queryByText } = render(Page);
 
     expect(await findByText("coffee")).toBeTruthy();
-    expect(await findByText(/no review sessions yet/i)).toBeTruthy();
+    expect(await findByText("Couldn't load your review sessions.")).toBeTruthy();
+    // A failure is not an empty list.
+    expect(queryByText(/no review sessions yet/i)).toBeNull();
+    mockListSessions.mockResolvedValue([session()]);
+    await fireEvent.click(getByRole("button", { name: "Retry" }));
+    expect(await findByText("A Missed Train")).toBeTruthy();
   });
 
   it("each row is a link to that session", async () => {

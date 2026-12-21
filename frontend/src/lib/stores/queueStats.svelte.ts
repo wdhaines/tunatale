@@ -11,18 +11,26 @@ import type { QueueStats } from "#lib/api.js";
  */
 function createQueueStatsStore() {
   let stats = $state<QueueStats | null>(null);
+  let failed = $state(false);
   return {
     get stats() {
       return stats;
     },
+    /** The latest refresh failed. With no `stats` either, the counts are unknown. */
+    get failed() {
+      return failed;
+    },
     set(next: QueueStats | null) {
       stats = next;
+      failed = false;
     },
     async refresh() {
       try {
         stats = await api.fetchQueueStats();
+        failed = false;
       } catch {
-        // Keep last-known (or none) — the badge is non-critical chrome.
+        // Keep the last-known counts; with none, the badge says it does not know.
+        failed = true;
       }
     },
   };

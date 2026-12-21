@@ -1098,17 +1098,6 @@
     }
    ]
   },
-  "review.loading": {
-   "text": "Nalaganje…",
-   "words": [
-    {
-     "form": "Nalaganje",
-     "lemma": "nalaganje",
-     "source": "mediawiki",
-     "ref": "search-loader"
-    }
-   ]
-  },
   "review.doneForToday": {
    "text": "Za danes končano",
    "words": [
@@ -1813,17 +1802,6 @@
      "lemma": "ves",
      "source": "anki",
      "ref": "statistics-range-all-time"
-    }
-   ]
-  },
-  "gradePage.loading": {
-   "text": "Nalaganje…",
-   "words": [
-    {
-     "form": "Nalaganje",
-     "lemma": "nalaganje",
-     "source": "mediawiki",
-     "ref": "search-loader"
     }
    ]
   },
@@ -5463,36 +5441,6 @@
     }
    ]
   },
-  "lessonReader.noTranscript": {
-   "text": "Besedilo ni na voljo.",
-   "words": [
-    {
-     "form": "Besedilo",
-     "lemma": "besedilo",
-     "source": "anki",
-     "ref": "notetypes-text-field"
-    },
-    {
-     "form": "ni",
-     "lemma": "biti",
-     "source": "dictionary",
-     "ref": "sskj2: biti"
-    },
-    {
-     "form": "na",
-     "lemma": "na",
-     "source": "dictionary",
-     "ref": "sskj2: na",
-     "gates": false
-    },
-    {
-     "form": "voljo",
-     "lemma": "volja",
-     "source": "dictionary",
-     "ref": "sskj2: volja"
-    }
-   ]
-  },
   "readingActions.confirmResetWord": {
    "text": "Beseda bo pozabljena, tudi v Ankiju, in naučena znova od začetka. Želite nadaljevati?",
    "words": [
@@ -5876,17 +5824,6 @@
      "lemma": "dejanje",
      "source": "mediawiki",
      "ref": "actions"
-    }
-   ]
-  },
-  "cards.loading": {
-   "text": "Nalaganje…",
-   "words": [
-    {
-     "form": "Nalaganje",
-     "lemma": "nalaganje",
-     "source": "mediawiki",
-     "ref": "search-loader"
     }
    ]
   },
@@ -6954,17 +6891,6 @@
      "lemma": "načrtovanje",
      "source": "dictionary",
      "ref": "sskj2: načrtovanje"
-    }
-   ]
-  },
-  "home.loading": {
-   "text": "Nalaganje…",
-   "words": [
-    {
-     "form": "Nalaganje",
-     "lemma": "nalaganje",
-     "source": "mediawiki",
-     "ref": "search-loader"
     }
    ]
   },
@@ -9243,17 +9169,6 @@
      "lemma": "spregatev",
      "source": "dictionary",
      "ref": "sskj2: spregatev"
-    }
-   ]
-  },
-  "reference.loading": {
-   "text": "Nalaganje…",
-   "words": [
-    {
-     "form": "Nalaganje",
-     "lemma": "nalaganje",
-     "source": "mediawiki",
-     "ref": "search-loader"
     }
    ]
   },

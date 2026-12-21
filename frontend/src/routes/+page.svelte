@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '#lib/api.js';
+	import LoadError from '#lib/components/LoadError.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import CardList from '#lib/components/CardList.svelte';
 	import type { CardRow } from '#lib/components/CardList.svelte';
 	import ReviewSessionCards from '#lib/components/ReviewSessionCards.svelte';
@@ -32,8 +34,14 @@
 	}
 
 	let curricula: Array<{ id: string; topic: string; created_at: string }> = $state([]);
-	let listLoading = $state(true);
-	let listError = $state('');
+	// What each request has come to (tunatale-xnv9.12): unknown is drawn as a
+	// placeholder and a failure as a failure, never as "none yet".
+	type Load = 'loading' | 'loaded' | 'failed';
+	let listLoad = $state<Load>('loading');
+	let sessionsLoad = $state<Load>('loading');
+	let progressLoad = $state<Load>('loading');
+	let titlesLoad = $state<Load>('loading');
+	const listensKnown = $derived(listenedStore.loaded() || listenedStore.failed());
 	let showForm = $state(false);
 
 	// ── Review sessions ────────────────────────────────────────────────────
@@ -81,6 +89,14 @@
 	const lead = $derived(
 		leadCurriculum(curricula, daysById, (id) => listenedStore.lastListenedAt(id))
 	);
+	// Which one leads turns on the progress and the listens when there is more than
+	// one, so until both are in it has a place and no name.
+	const leadKnown = $derived(
+		listLoad === 'loaded' &&
+			(curricula.length < 2 || (progressLoad !== 'loading' && listensKnown))
+	);
+	// The rows and the bar need both as well: the listens decide which rows show.
+	const rowsKnown = $derived(leadKnown && progressLoad !== 'loading' && listensKnown);
 	// Every other curriculum drops to a one-line list below the lead. Identity,
 	// not `lead?.id`: when there is no lead the list is empty anyway.
 	const others = $derived(curricula.filter((c) => c !== lead));
@@ -111,58 +127,64 @@
 		}
 	}
 
-	onMount(async () => {
+	async function loadCurricula() {
+		listLoad = 'loading';
 		try {
 			curricula = await api.listCurricula();
-		} catch (e) {
-			listError = e instanceof Error ? e.message : String(e);
-		} finally {
-			listLoading = false;
+			listLoad = 'loaded';
+		} catch {
+			listLoad = 'failed';
+			return;
 		}
+		await Promise.all([loadProgress(), loadTitles()]);
+	}
 
+	// A failed session list must not take the curricula down with it: they are
+	// independent surfaces that happen to share a page.
+	async function loadSessions() {
+		sessionsLoad = 'loading';
 		try {
 			sessions = await api.listReviewSessions();
+			sessionsLoad = 'loaded';
 		} catch {
-			// A failed session list must not take the curricula down with it —
-			// they are independent surfaces that happen to share a page.
-			sessions = [];
+			sessionsLoad = 'failed';
 		}
+	}
 
-		const entries = await Promise.all(
-			curricula.map(async (c) => {
-				try {
-					const days = await api.getCurriculumProgress(c.id);
-					return [c.id, days] as const;
-				} catch {
-					return [c.id, null] as const;
-				}
-			})
+	/** One answer per curriculum, null where it failed. */
+	async function perCurriculum<T>(ask: (id: string) => Promise<T>) {
+		return Promise.all(
+			curricula.map(async (c) => [c.id, await ask(c.id).catch(() => null)] as const)
 		);
-		const next: Record<string, Array<{ day: number; position: number; lesson_id: string }>> = {};
-		for (const [id, days] of entries) {
-			if (days) next[id] = days;
-		}
+	}
+
+	async function loadProgress() {
+		progressLoad = 'loading';
+		const entries = await perCurriculum((id) => api.getCurriculumProgress(id));
+		const next: typeof daysById = {};
+		for (const [id, days] of entries) if (days) next[id] = days;
 		daysById = next;
+		progressLoad = entries.some(([, days]) => days === null) ? 'failed' : 'loaded';
+	}
 
-		// Titles come from each curriculum's own GET. `overview` carries the day
-		// list with its titles; keyed by day so a deleted day leaves the titles
-		// beside it intact. A failure leaves this curriculum title-less, and the
-		// rows fall back to "Day N" — a row still has to be reachable.
-		const titleEntries = await Promise.all(
-			curricula.map(async (c) => {
-				try {
-					const summary = await api.getCurriculum(c.id);
-					return [c.id, summary.days] as const;
-				} catch {
-					return [c.id, null] as const;
-				}
-			})
-		);
-		const titles: Record<string, Record<number, string>> = {};
-		for (const [id, days] of titleEntries) {
-			if (days) titles[id] = Object.fromEntries(days.map((d) => [d.day, d.title]));
+	// Titles come from each curriculum's own GET. `overview` carries the day
+	// list with its titles; keyed by day so a deleted day leaves the titles
+	// beside it intact. A failure leaves the rows as "Day N" — a row still has
+	// to be reachable — and says so.
+	async function loadTitles() {
+		titlesLoad = 'loading';
+		const entries = await perCurriculum((id) => api.getCurriculum(id));
+		const next: typeof titlesById = {};
+		for (const [id, summary] of entries) {
+			if (summary) next[id] = Object.fromEntries(summary.days.map((d) => [d.day, d.title]));
 		}
-		titlesById = titles;
+		titlesById = next;
+		titlesLoad = entries.some(([, summary]) => summary === null) ? 'failed' : 'loaded';
+	}
+
+	onMount(() => {
+		void loadCurricula();
+		void loadSessions();
 	});
 
 	/**
@@ -258,12 +280,23 @@
 		).map((lesson): CardRow => {
 			const label = t('home.dayN', { position: lesson.position });
 			const title = (titlesById[c.id] ?? {})[lesson.day];
+			const waiting = title === undefined && titlesLoad === 'loading';
 			const note = !listenedStore.loaded()
 				? ''
 				: lesson.next
 					? t('home.upNext')
 					: t('home.listened');
 			const emphasis = listenedStore.loaded() && lesson.next;
+			if (waiting) {
+				return {
+					id: lesson.lesson_id,
+					href: `/c/${c.id}/l/${lesson.lesson_id}`,
+					title: null,
+					meta: label,
+					note,
+					emphasis
+				};
+			}
 			return title === undefined
 				? {
 						id: lesson.lesson_id,
@@ -291,7 +324,9 @@
 	<header class="page-head">
 		<div>
 			<h1>{t('home.pageTitle')}</h1>
-			<p class="tagline">{tagline}</p>
+			<p class="tagline">
+				{#if languageStore.settled}{tagline}{:else}<Skeleton width="16rem" />{/if}
+			</p>
 		</div>
 		<button class="new-btn" onclick={() => (showForm = !showForm)} aria-expanded={showForm}>
 			{showForm ? t('home.cancel') : t('home.newCurriculum')}
@@ -327,20 +362,25 @@
 		</section>
 	{/if}
 
-	{#if listLoading}
-		<p class="muted">{t('home.loading')}</p>
-	{:else if listError}
-		<p class="error">{listError}</p>
-	{:else if !lead}
+	{#if listLoad === 'failed'}
+		<LoadError message={t('home.curriculaFailed')} onretry={loadCurricula} />
+	{:else if listLoad === 'loaded' && !lead}
 		<div class="empty card">
 			<p class="muted">{t('home.noCurricula')}</p>
 			<p class="muted small">{t('home.noCurriculaHint')}</p>
 		</div>
 	{:else}
-		{@const p = progressById[lead.id]}
-		<div class="curric-head" data-testid="lead-curriculum">
-			<a class="curric-topic" href="/c/{lead.id}">{lead.topic}</a>
-			{#if p}
+		{@const shown = leadKnown ? lead : null}
+		{@const p = rowsKnown && shown ? progressById[shown.id] : undefined}
+		<div class="curric-head" data-testid="lead-curriculum" aria-busy={!shown}>
+			{#if shown}
+				<a class="curric-topic" href="/c/{shown.id}">{shown.topic}</a>
+			{:else}
+				<span class="curric-topic"><Skeleton width="10rem" /></span>
+			{/if}
+			{#if !rowsKnown}
+				<span class="progress-line"><Skeleton width="9rem" /></span>
+			{:else if p}
 				<span class="progress-line"
 					>{p.allListened
 						? t('home.allListened', { count: p.totalDays })
@@ -348,20 +388,36 @@
 				>
 			{/if}
 		</div>
-		{#if p}
+		{#if !rowsKnown}
+			<div class="lead-bar bar-place"><Skeleton width="100%" height="6px" /></div>
+		{:else if p}
 			<div class="progress-bar lead-bar">
 				<div class="progress-fill" style="width: {p.percent}%"></div>
 			</div>
 		{/if}
 		{#if listenedStore.failed()}
-			<p class="error" role="alert">{t('home.listensFailed')}</p>
+			<LoadError message={t('home.listensFailed')} onretry={() => listenedStore.refresh()} />
 		{/if}
-		<CardList rows={lessonRowsFor(lead)} testid="recent-lesson-row" />
-		<a class="all-link" href="/c/{lead.id}">{t('home.allLessons')} →</a>
+		{#if progressLoad === 'failed'}
+			<LoadError message={t('home.lessonsFailed')} onretry={loadProgress} />
+		{/if}
+		{#if titlesLoad === 'failed'}
+			<LoadError message={t('home.titlesFailed')} onretry={loadTitles} />
+		{/if}
+		<CardList
+			rows={rowsKnown && shown ? lessonRowsFor(shown) : []}
+			pending={rowsKnown ? 0 : RECENT_COUNT}
+			testid="recent-lesson-row"
+		/>
+		{#if shown}
+			<a class="all-link" href="/c/{shown.id}">{t('home.allLessons')} →</a>
+		{:else}
+			<span class="all-link"><Skeleton width="6rem" /></span>
+		{/if}
 		{#if others.length > 0}
 			<h2 class="other-head">{t('home.otherCurricula')}</h2>
 			<ul class="other-list">
-				{#each others as c (c.id)}
+				{#each leadKnown ? others : [] as c (c.id)}
 					{@const p = progressById[c.id]}
 					<li data-testid="other-curriculum-row">
 						<a href="/c/{c.id}">{c.topic}</a>
@@ -375,6 +431,11 @@
 						{/if}
 					</li>
 				{/each}
+				{#if !leadKnown}
+					{#each others as c (c.id)}
+						<li data-testid="other-curriculum-row-pending"><Skeleton width="50%" /></li>
+					{/each}
+				{/if}
 			</ul>
 		{/if}
 	{/if}
@@ -428,8 +489,15 @@
 			</ul>
 		{/if}
 
+		{#if sessionsLoad === 'failed'}
+			<LoadError message={t('home.sessionsFailed')} onretry={loadSessions} />
+		{/if}
 		{#if sessions.length === 0}
-			<p class="muted small">{t('home.noReviewSessions')}</p>
+			{#if sessionsLoad === 'loading'}
+				<ReviewSessionCards sessions={[]} pending={RECENT_COUNT} />
+			{:else if sessionsLoad === 'loaded'}
+				<p class="muted small">{t('home.noReviewSessions')}</p>
+			{/if}
 		{:else}
 			<ReviewSessionCards sessions={recentSessions} />
 			<!-- The index is the counterpart of a curriculum's day page, and the
@@ -602,6 +670,11 @@
 		border-radius: var(--radius-pill);
 		background: var(--color-surface-2);
 		overflow: hidden;
+	}
+	/* A block, so the inline placeholder in it adds no line height. */
+	.bar-place {
+		display: flex;
+		height: 6px;
 	}
 	.progress-fill {
 		height: 100%;

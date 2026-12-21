@@ -11,7 +11,6 @@
 	import LessonPlayer from '#lib/components/LessonPlayer.svelte';
 	import type { PlaybackController } from '#lib/playback/playbackController.svelte.js';
 	import Transcript from '#lib/components/Transcript.svelte';
-	import TranscriptPlaceholder from '#lib/components/TranscriptPlaceholder.svelte';
 	import { syncStore } from '#lib/stores/sync.svelte.js';
 	import { queueStatsStore } from '#lib/stores/queueStats.svelte.js';
 	import { createReadingActions } from '#lib/reading/readingActions.svelte.js';
@@ -105,14 +104,18 @@
 	// deliberate: prev/next navigation stays inside one curriculum, so the map
 	// does not need to refetch per lesson.
 	let dayLessons: DayProgress[] = $state([]);
-	onMount(async () => {
+	let pagerState = $state<'loading' | 'loaded' | 'failed'>('loading');
+	async function loadPager() {
 		try {
 			dayLessons = await api.getCurriculumProgress(data.curriculum.id);
+			pagerState = 'loaded';
 		} catch {
-			// Non-critical chrome: a failed side fetch must never blank the lesson
-			// over the nav links, so leave dayLessons empty and do NOT set `error`.
+			// A failed side fetch must never blank the lesson over the nav links, so
+			// it says so in the pager's own band and does NOT set `error`.
+			pagerState = 'failed';
 		}
-	});
+	}
+	onMount(loadPager);
 
 	// Order by position (the plan's display order), not array order and not by
 	// `day` — day is the stable key and goes gappy when days are deleted.
@@ -141,6 +144,7 @@
 	async function onSequenceEnd() {
 		try {
 			dayLessons = await api.getCurriculumProgress(data.curriculum.id);
+			pagerState = 'loaded';
 		} catch (err) {
 			mediaTrace(`handoff:map-failed err=${String(err)}`);
 		}
@@ -179,22 +183,22 @@
 		// take many seconds on a cold backend. That latency means a lesson→lesson
 		// navigation can outrun the fetch — drop responses for a lesson we've left,
 		// or lesson A's late transcript would clobber lesson B's.
-		const lessonId = data.lesson.id;
 		transcript = null;
-		transcriptLoading = true;
 		error = '';
-		const lands = reading.beginRead();
-		api.getTranscript(lessonId)
-			.then((t) => {
-				if (data.lesson.id === lessonId && lands()) transcript = t;
-			})
-			.catch((e) => {
-				if (data.lesson.id === lessonId) error = e instanceof Error ? e.message : String(e);
-			})
-			.finally(() => {
-				if (data.lesson.id === lessonId) transcriptLoading = false;
-			});
+		void loadTranscript();
 	});
+
+	// A failure leaves no transcript, which the reader says where the words would
+	// have been, with a retry (tunatale-xnv9.12).
+	async function loadTranscript() {
+		const lessonId = data.lesson.id;
+		transcriptLoading = true;
+		const lands = reading.beginRead();
+		const t = await api.getTranscript(lessonId).catch(() => null);
+		if (data.lesson.id !== lessonId) return;
+		if (t && lands()) transcript = t;
+		transcriptLoading = false;
+	}
 
 	async function handleRenderAudio() {
 		// Rendering takes tens of seconds (full-lesson TTS); the user may navigate
@@ -485,6 +489,7 @@
 		{navHeight}
 		bind:controller={playbackController}
 		{onSequenceEnd}
+		onRetryTranscript={loadTranscript}
 		sideKey={data.lesson.id}
 	>
 		{#snippet headerAbove()}
@@ -496,6 +501,10 @@
 					prev={prevLesson ? { href: `/c/${data.curriculum.id}/l/${prevLesson.lesson_id}`, label: t('lessonPager.day', { position: prevLesson.position }) } : null}
 					next={nextLesson ? { href: `/c/${data.curriculum.id}/l/${nextLesson.lesson_id}`, label: t('lessonPager.day', { position: nextLesson.position }) } : null}
 					ariaLabel={t('lessonPage.lessonNavAria')}
+					pending={pagerState === 'loading' && data.curriculum.days.length > 1}
+					failed={pagerState === 'failed'
+						? { message: t('lessonPager.failed'), onretry: loadPager }
+						: null}
 				/>
 		{/snippet}
 		{#snippet header()}
@@ -509,13 +518,13 @@
 					{/if}
 				</div>
 		{/snippet}
-		{#snippet headerBelow()}
+		{#snippet headerBelow({ saysFailure })}
 				<!-- Stats read as lesson metadata under the title rather than a third
 				     stacked line in the action row — same information, no extra row. -->
 				<!-- Counted from the transcript's words, and a grammar lesson has
 				     no transcript: the line would report on nothing. -->
 				{#if !isDrillOnly(data.lesson) && !isRoleOnly(data.lesson)}
-					<MasteryLine {transcript} loading={transcriptLoading} />
+					<MasteryLine {transcript} loading={transcriptLoading} onretry={saysFailure ? loadTranscript : null} />
 				{/if}
 		{/snippet}
 		{#snippet noAudio()}

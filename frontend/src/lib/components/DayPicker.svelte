@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { CurriculumSummary, DayOutline } from '#lib/api.js';
 	import { listenedStore } from '#lib/stores/listened.svelte.js';
+	import Skeleton from './Skeleton.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.js';
 	import { SvelteSet } from 'svelte/reactivity';
 
@@ -13,6 +14,11 @@
 		dueCounts?: Map<string, number>;
 		/** Per day key, what its lesson holds; a day without one has no lesson yet. */
 		outlines?: Map<number, DayOutline>;
+		/** Which days have a lesson, and which were listened to, is known. Until it
+		 *  is, a dot or an "0 of 6" would be a claim (tunatale-xnv9.12). */
+		known?: boolean;
+		duePending?: boolean;
+		outlinesPending?: boolean;
 	}
 
 	let {
@@ -21,7 +27,10 @@
 		progress = new Map(),
 		pipelineStates = new Map(),
 		dueCounts = new Map(),
-		outlines = new Map()
+		outlines = new Map(),
+		known = true,
+		duePending = false,
+		outlinesPending = false
 	}: Props = $props();
 
 	function dueCount(day: number): number {
@@ -37,7 +46,8 @@
 		else openDays.add(day);
 	}
 
-	function dayState(day: number): 'empty' | 'generated' | 'listened' {
+	function dayState(day: number): 'unknown' | 'empty' | 'generated' | 'listened' {
+		if (!known) return 'unknown';
 		const lessonId = progress.get(day);
 		if (!lessonId) return 'empty';
 		if (listenedStore.has(lessonId)) return 'listened';
@@ -117,7 +127,9 @@
 		{#if block.group}
 			<h3 class="block-head">
 				<span>{block.title}</span>
-				<span class="block-progress">{t('curriculum.blockProgress', { done, total: block.days.length })}</span>
+				<span class="block-progress"
+					>{#if known}{t('curriculum.blockProgress', { done, total: block.days.length })}{:else}<Skeleton width="3rem" />{/if}</span
+				>
 			</h3>
 			<div class="bar" aria-hidden="true"><i style="width: {Math.round((done / block.days.length) * 100)}%"></i></div>
 		{/if}
@@ -135,12 +147,21 @@
 						class:danger={pClass === 'danger'}
 						data-testid="day-{d.day}"
 						onclick={() => handleClick(d.day)}
+						aria-busy={loadingDay === d.day ? 'true' : undefined}
 						disabled={loadingDay !== null}
 					>
-						<span class="dot" aria-hidden={state !== 'listened'}>{state === 'listened' ? '✓' : ''}</span>
+						{#if state === 'unknown'}
+							<Skeleton width="1.15rem" height="1.15rem" round />
+						{:else}
+							<span class="dot" aria-hidden={state !== 'listened'}>{state === 'listened' ? '✓' : ''}</span>
+						{/if}
 						<span class="t">
-							<b>{loadingDay === d.day ? '…' : d.title}</b>
-							{#if outline}<small>{summary(outline)}</small>{/if}
+							<b>{d.title}</b>
+							<!-- Always one line tall, so a row keeps its height whether its
+							     outline is on its way, here, failed, or not made yet. -->
+							<small
+								>{#if outline}{summary(outline)}{:else if outlinesPending}<Skeleton width="10rem" />{:else}&nbsp;{/if}</small
+							>
 						</span>
 						{#if loadingDay !== d.day && dueCount(d.day) > 0}
 							<span
@@ -148,6 +169,8 @@
 								data-testid="due-badge"
 								aria-label={t('curriculum.dueBadge', { count: dueCount(d.day) })}>{dueCount(d.day)}</span
 							>
+						{:else if duePending && progress.has(d.day)}
+							<Skeleton width="1.6rem" />
 						{/if}
 					</button>
 					{#if outline}
@@ -224,7 +247,8 @@
 	}
 	.row {
 		display: grid;
-		grid-template-columns: 1fr auto;
+		/* The toggle's column is held from the start: it arrives with the outline. */
+		grid-template-columns: 1fr 2.75rem;
 		align-items: center;
 		border-top: 1px solid var(--color-border);
 	}
@@ -237,7 +261,7 @@
 	}
 	.day-btn {
 		display: grid;
-		grid-template-columns: 1.25rem 1fr auto;
+		grid-template-columns: 1.25rem 1fr minmax(1.6rem, auto);
 		gap: 0.65rem;
 		align-items: center;
 		min-width: 0;
@@ -292,6 +316,23 @@
 	.day-btn.pulse .dot {
 		animation: pulse 1.2s ease-in-out infinite;
 	}
+	/* The tapped day while its lesson is looked up: its title stays, its dot spins. */
+	.day-btn[aria-busy='true'] {
+		opacity: 1;
+		cursor: progress;
+	}
+	.day-btn[aria-busy='true'] .dot {
+		background: none;
+		border-style: solid;
+		border-color: var(--color-primary);
+		border-right-color: transparent;
+		animation: day-spin 0.8s linear infinite;
+	}
+	@keyframes day-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
 	@keyframes pulse {
 		0%, 100% { opacity: 1; }
 		50% { opacity: 0.3; }
@@ -309,8 +350,8 @@
 	}
 	.toggle {
 		align-self: stretch;
-		min-width: 2.75rem;
-		padding: 0 0.9rem;
+		width: 100%;
+		padding: 0;
 		border: none;
 		background: none;
 		color: var(--color-muted);
