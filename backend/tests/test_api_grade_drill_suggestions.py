@@ -23,8 +23,11 @@ from httpx import ASGITransport, AsyncClient
 import app.api.srs as srs_mod
 from app.main import app
 from app.models.lesson import Lesson, Phrase, Section, SectionType
+from app.models.srs_item import Direction, Rating
+from app.models.syntactic_unit import SyntacticUnit
 from app.srs.database import SRSDatabase
 from app.srs.drill_card import drill_card
+from app.srs.fsrs import schedule
 from app.srs.lesson_cards import lesson_cards
 from app.storage.store import ContentStore
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
@@ -203,6 +206,20 @@ class TestDrillCardsChargeTheBudget:
         assert sum(w["will_create"] for w in plan["suggestions"]["words"]) == 5
         assert _drills(plan) == [(k, i < 2) for i, k in enumerate(EXPECTED_KEYS)]
         assert plan["suggestions"]["sentence_budget"] == 0
+
+    async def test_words_added_and_reviewed_today_leave_the_rest_of_the_day(self, srs_db):
+        """Three words added and first reviewed today take three of seven slots, not six (tunatale-h0q3.115)."""
+        db = _install(srs_db, cap=7)
+        for text in ("sol", "vind", "regn"):
+            unit = SyntacticUnit(text=text, translation=f"{text} (en)", word_count=1, difficulty=1, source="user")
+            db.add_collocation(unit, language_code="no")
+            item = db.get_collocation(text)
+            graded = schedule(item, Rating.GOOD).directions[Direction.RECOGNITION]
+            db.update_direction(item.guid, Direction.RECOGNITION, graded)
+
+        plan = await _plan()
+
+        assert _drills(plan) == [(k, i < 4) for i, k in enumerate(EXPECTED_KEYS)]
 
     async def test_the_pattern_blanks_get_what_the_drill_cards_leave(self, srs_db):
         _install(srs_db, words=_WORDS, cap=12)

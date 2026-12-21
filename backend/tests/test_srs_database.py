@@ -4433,3 +4433,30 @@ class TestCountNewCreatedToday:
             )
             conn.commit()
         assert srs_db.count_new_created_today(date.today()) == 1
+
+    @pytest.mark.parametrize(
+        ("directions", "created", "introduced", "expected"),
+        [
+            # tunatale-h0q3.115: its other direction is still NEW, so it was charged by both counters.
+            (("recognition", "production"), "now", True, (1, 0)),
+            (("production",), "now", True, (1, 0)),  # guard: a one-direction card never was
+            (("recognition", "production"), "now", False, (0, 1)),  # guard: nobody has graded it
+            (("recognition", "production"), "-2 days", True, (1, 0)),  # guard: an older card introduced today
+        ],
+    )
+    def test_a_card_charges_the_day_once(self, srs_db, directions, created, introduced, expected):
+        """(introduced, created): the budget subtracts both, so a card may be in one of them only."""
+        srs_db.add_collocation(_unit("banka", "bank"), language_code="sl")
+        with srs_db._get_conn() as conn:
+            if len(directions) == 1:
+                conn.execute("DELETE FROM collocation_directions WHERE direction = 'recognition'")
+            if created != "now":
+                conn.execute("UPDATE collocations SET created_at = datetime('now', ?)", (created,))
+            if introduced:
+                conn.execute(
+                    "UPDATE collocation_directions SET state = 'learning', introduced_at = ? WHERE direction = ?",
+                    (datetime.now(UTC).isoformat(), directions[0]),
+                )
+            conn.commit()
+        today = anki_today()
+        assert (srs_db.count_new_introduced_today(today), srs_db.count_new_created_today(today)) == expected

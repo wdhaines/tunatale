@@ -224,7 +224,8 @@ class DbCountsMixin:
         by an earlier Save today that nobody has graded yet keep charging the
         budget, so a same-day second Save creates ~0 more. A card introduced the
         same day it was created drops out here and charges the budget via
-        ``count_new_introduced_today`` instead — never both.
+        ``count_new_introduced_today`` instead — never both, even while its other
+        direction is still NEW (tunatale-h0q3.115).
 
         ``collocations.created_at`` is stored in SQLite ``datetime('now')``
         format (UTC, space-separated); ``datetime(?)`` normalizes the ISO
@@ -240,8 +241,12 @@ class DbCountsMixin:
                 WHERE d.state = 'new'
                   AND c.created_at >= datetime(?)
                   AND c.created_at < datetime(?)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM collocation_directions i
+                      WHERE i.collocation_id = c.id AND i.introduced_at >= ? AND i.introduced_at < ?
+                  )
                 """,
-                (start_iso, end_iso),
+                (start_iso, end_iso, start_iso, end_iso),
             ).fetchone()
             return row[0] if row else 0
 
