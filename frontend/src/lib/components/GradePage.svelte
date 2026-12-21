@@ -580,6 +580,8 @@
 		background: none;
 		color: var(--color-muted);
 		cursor: pointer;
+		/* A tab's "…" must not take a second line that its count then gives back. */
+		white-space: nowrap;
 	}
 	.tabs button[aria-selected='true'] {
 		color: var(--color-primary);

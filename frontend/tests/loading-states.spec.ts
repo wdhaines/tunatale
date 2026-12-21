@@ -322,8 +322,20 @@ const PLAN = {
 	suggestions: { words: [], contrast: [], drills: [], sentences: [] },
 };
 
-test('grade: rows, tab counts and the Save bar wait for the plan in place', async ({ page }) => {
+// The second font is wider than this machine's own, as CI's and a phone set to
+// large text are: there "Understand · …" broke onto two lines and "· 5" did not.
+for (const font of ['the default font', 'Verdana'])
+test(`grade: rows, tab counts and the Save bar wait for the plan in place (${font})`, async ({ page }) => {
 	await quiet(page);
+	if (font === 'Verdana') {
+		await page.addInitScript(() =>
+			document.addEventListener('DOMContentLoaded', () => {
+				const style = document.createElement('style');
+				style.textContent = '* { font-family: Verdana, "DejaVu Sans" !important; }';
+				document.head.append(style);
+			}),
+		);
+	}
 	const plan = await hold(page, /\/grade-plan$/, PLAN);
 	await page.route((u) => /\/transcript$/.test(u.pathname), (r) => r.fulfill({ json: TRANSCRIPT }));
 	await page.goto('/grade/les-2?title=Here');
@@ -331,6 +343,8 @@ test('grade: rows, tab counts and the Save bar wait for the plan in place', asyn
 	const before = await spots(page, parts);
 	expect(await page.locator('.tabs').innerText()).not.toMatch(/0/);
 	expect(await page.locator('.save').innerText()).not.toMatch(/0/);
+	const tabs = await page.locator('.tabs').evaluate((el) => el.scrollWidth - el.clientWidth);
+	expect(tabs, 'the tabs fit the screen').toBeLessThanOrEqual(0);
 	await plan.release();
 	await expect(page.getByText('beseda1')).toBeVisible();
 	await expectStill(page, parts, before, 'the plan landed');
