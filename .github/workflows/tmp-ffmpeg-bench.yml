@@ -1,0 +1,45 @@
+# TEMPORARY (tunatale-xnv9.10): removed before review. Old (Debian trixie) against new on x86-64.
+name: tmp-ffmpeg-bench
+on:
+  push:
+    branches: [feat/xnv9-10-pinned-ffmpeg]
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: time docker build -q --target api -t tt-api .
+      - run: |
+          docker run --rm tt-api sh -c 'id -un; which -a ffmpeg; ffmpeg -version | head -1; ldd $(which ffmpeg)'
+          docker run --rm -i tt-api /app/.venv/bin/python - report < backend/scripts/compare_instances.py | jq -c .runtime
+          docker image ls tt-api
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: lscpu | grep 'Model name'
+      - run: |
+          cat > /tmp/bench.sh <<'B'
+          set -euo pipefail
+          apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg nasm espeak-ng python3 >/dev/null
+          start=$(date +%s); new="$(/src/build-ffmpeg.sh)/ffmpeg"; echo "cold build $(( $(date +%s) - start )) s"
+          old=/usr/bin/ffmpeg; $old -version | head -1; dpkg -l libopus0 libmp3lame0 | awk '/^ii/{print $2,$3}'; $new -version | head -1
+          espeak-ng -v en -s 130 -w /tmp/a.wav "The quick brown fox sat by the river and waited. How much is the fare to the city? Let us take a bus, because it will be hard to get a ride back from there. Follow me, there is a good place to swim."
+          $new -v error -y -stream_loop 59 -i /tmp/a.wav -ac 1 -ar 24000 -f f32le /tmp/l.f32
+          python3 - "$old" "$new" <<'P'
+          import resource,statistics as st,subprocess,sys,os
+          sides=dict(old=sys.argv[1],new=sys.argv[2]); t={(k,j):[] for k in sides for j in ("opus","mp3 decode")}
+          print("audio min",round(os.path.getsize("/tmp/l.f32")/4/24000/60,1))
+          def cpu(c):
+              a=resource.getrusage(resource.RUSAGE_CHILDREN); subprocess.run(c,check=True); b=resource.getrusage(resource.RUSAGE_CHILDREN); return b.ru_utime+b.ru_stime-a.ru_utime-a.ru_stime
+          raw=["-v","error","-y","-f","f32le","-ar","24000","-ac","1","-i","/tmp/l.f32"]
+          subprocess.run([sides["old"],*raw,"-b:a","128k","/tmp/l.mp3"],check=True)
+          for r in range(6):
+              for k in (list(sides) if r%2 else list(sides)[::-1]):
+                  t[k,"opus"].append(cpu([sides[k],*raw,"-c:a","libopus","-compression_level","5","-b:a","48k","-f","ogg",f"/tmp/{k}.ogg"]))
+                  t[k,"mp3 decode"].append(cpu([sides[k],"-v","error","-y","-i","/tmp/l.mp3","-ar","24000","-f","s16le","/dev/null"]))
+          for (k,j),v in t.items(): print(k,j,"CPU s median",round(st.median(v),2),"range",round(min(v),2),round(max(v),2))
+          for j in ("opus","mp3 decode"): print("new / old",j,round(st.median(t["new",j])/st.median(t["old",j]),3))
+          P
+          B
+          docker run --rm -v "$PWD:/src:ro" -v /tmp/bench.sh:/bench.sh buildpack-deps:trixie bash /bench.sh

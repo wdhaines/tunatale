@@ -130,6 +130,7 @@ build() {  # $1 = commit. Check out and build it in the instance's worktree, onc
   # also turns on Norwegian syllable slicing here, as it is on the dev server.
   (cd "$APP/backend" && uv sync -q --frozen --no-dev --no-group slovene --no-group norwegian \
     && .venv/bin/python -m app.build_data >/dev/null)
+  [ ! -x "$APP/build-ffmpeg.sh" ] || "$APP/build-ffmpeg.sh" >/dev/null  # compiles only when a pin moved
   (cd "$APP/frontend" && bun install --frozen-lockfile >/dev/null && bun run build >/dev/null)
   echo "$head" > "$RUN/built"
 }
@@ -147,7 +148,13 @@ instance_env() {
     [ -d "$APP/backend/app/plugins/languages/$code" ] || continue
     dburls="${dburls:+$dburls, }\"$code\": \"sqlite:///$DATA/tunatale_$code.db\""
   done
+  # The checkout's own pinned ffmpeg (tunatale-xnv9.10); a commit from before it has none.
+  local path="$PATH"
+  if [ -x "$APP/build-ffmpeg.sh" ]; then
+    path="$("$APP/build-ffmpeg.sh"):$PATH" || die "the pinned ffmpeg did not build ($APP/build-ffmpeg.sh)"
+  fi
   INSTANCE_ENV=(
+    PATH="$path"
     TT_HOME="$DATA/.tunatale" MEDIA_DIR="$DATA/media" AUDIO_DIR="$DATA/output/audio"
     DATABASE_URL="sqlite:///$DATA/tunatale_sl.db"
     DATABASE_URLS="{$dburls}"

@@ -182,7 +182,7 @@ def test_status_says_how_many_takes_the_box_could_not_check(box):
 
 
 def _report(parked: str) -> str:
-    runtime = {k: "1" for k in ("python", "sqlite", "openssl", "ffmpeg", "utc_offset")}
+    runtime = {k: "1" for k in ("python", "sqlite", "openssl", "ffmpeg", "libopus", "lame", "utc_offset")}
     return json.dumps({"runtime": runtime, "packages": {}, "settings": {"parked_languages": parked}})
 
 

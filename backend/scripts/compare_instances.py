@@ -61,23 +61,31 @@ DELIBERATE = {
     "tz": "the box's clock is UTC and needs it; the utc_offset line compares the result",
 }
 
-# Said, not faulted: Debian's ffmpeg on the box, Homebrew's on the laptop. Measured
-# 2026-12-19 on 80 card clips and 60 pictures, 7.1.6 against 9.1: the same speech in every
-# clip, up to 0.1 s of silence at its edges, the same picture hashes to 1 bit. (The box's
-# 5.1.9 before that was NOT equal: its silenceremove left up to 1.5 s more, or cut less.)
-DELIBERATE_RUNTIME = {"ffmpeg"}
-
 _PRIVATE = re.compile(r"key$|secret|password|email|username")
+
+
+def ffmpeg_versions() -> dict[str, str]:
+    """ffmpeg, libopus and LAME as ``build-ffmpeg.sh`` wrote them into the build's own version.
+
+    Another ffmpeg does not say which libraries it was linked with, so it is named as not the
+    pinned build, which is a difference by itself."""
+    import shutil
+    import subprocess
+
+    if not shutil.which("ffmpeg"):
+        return dict.fromkeys(("ffmpeg", "libopus", "lame"), "not installed")
+    said = subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True, check=True).stdout.split()[2]
+    pinned = re.fullmatch(r"(.+)-tunatale-opus(.+)-lame(.+)", said)
+    ffmpeg, libopus, lame = pinned.groups() if pinned else (said, *["not the pinned build"] * 2)
+    return {"ffmpeg": ffmpeg, "libopus": libopus, "lame": lame}
 
 
 def report() -> dict:
     """What this instance runs on. Imports live here: ``compare`` has none of them."""
     import importlib.metadata
     import platform
-    import shutil
     import sqlite3
     import ssl
-    import subprocess
     from datetime import datetime
 
     from app.config import settings
@@ -88,16 +96,12 @@ def report() -> dict:
     for name, value in values.items():
         if value and _PRIVATE.search(name):
             values[name] = "sha256:" + hashlib.sha256(str(value).encode()).hexdigest()[:12]
-    ffmpeg = "not installed"
-    if shutil.which("ffmpeg"):
-        said = subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True, check=True).stdout
-        ffmpeg = said.split()[2]
     return {
         "runtime": {
             "python": platform.python_version(),
             "sqlite": sqlite3.sqlite_version,
             "openssl": ssl.OPENSSL_VERSION.split()[1],
-            "ffmpeg": ffmpeg,
+            **ffmpeg_versions(),
             "utc_offset": str(datetime.now().astimezone().utcoffset()),
         },
         "packages": {d.metadata["Name"].lower(): d.version for d in importlib.metadata.distributions()},
@@ -111,7 +115,7 @@ def differences(laptop: dict, box: dict) -> list[str]:
     for part in ("runtime", "packages", "settings"):
         ours, theirs = laptop[part], box[part]
         for name in sorted(set(ours) | set(theirs)):
-            if name in DELIBERATE_RUNTIME or (name in ours and name in theirs and ours[name] == theirs[name]):
+            if name in ours and name in theirs and ours[name] == theirs[name]:
                 continue
             # The laptop carries the alignment group on purpose (switch.sh::build).
             if part == "packages" and name not in theirs:
@@ -130,7 +134,6 @@ def main(argv: list[str]) -> int:
         print(json.dumps(report()))
         return 0
     laptop, box = (json.loads(Path(p).read_text()) for p in argv[1:])
-    print(f"==> ffmpeg (differs on purpose): laptop {laptop['runtime']['ffmpeg']}, box {box['runtime']['ffmpeg']}")
     lines = differences(laptop, box)
     if not lines:
         print("==> the laptop and the box match: runtime, packages and settings")

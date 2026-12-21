@@ -4,6 +4,7 @@ import contextlib
 import json
 import os
 import sqlite3
+import subprocess
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
@@ -966,7 +967,21 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     )
 
 
+def _put_pinned_ffmpeg_first() -> None:
+    """A bare ``uv run pytest`` uses the build ``./test.sh`` does, if there is one (tunatale-xnv9.10).
+
+    It never compiles here: without a build the tests run on whatever ffmpeg the machine has,
+    and ``test_ffmpeg_pin.py`` says so."""
+    found = subprocess.run(
+        [Path(__file__).resolve().parents[2] / "build-ffmpeg.sh", "find"], capture_output=True, text=True, check=False
+    )
+    folder = found.stdout.strip()
+    if folder and folder not in os.environ["PATH"].split(os.pathsep):
+        os.environ["PATH"] = os.pathsep.join([folder, os.environ["PATH"]])
+
+
 def pytest_configure(config: pytest.Config) -> None:
+    _put_pinned_ffmpeg_first()
     if config.getoption("--cpu-budget") != "off":
         from tests._helpers.cpu_budget import CpuBudget
 

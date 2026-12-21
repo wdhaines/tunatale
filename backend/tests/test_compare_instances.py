@@ -25,7 +25,15 @@ BACKEND = SCRIPT.parents[1]
 
 def _report(**over) -> dict:
     base = {
-        "runtime": {"python": "3.14.10", "sqlite": "3.53.1", "openssl": "3.5.9", "ffmpeg": "9.1", "utc_offset": "-5"},
+        "runtime": {
+            "python": "3.14.10",
+            "sqlite": "3.53.1",
+            "openssl": "3.5.9",
+            "ffmpeg": "9.1",
+            "libopus": "1.6.1",
+            "lame": "4.0",
+            "utc_offset": "-5",
+        },
         "packages": {"fastapi": "1.0"},
         "settings": {"parked_languages": ["sl", "tl"], "groq_api_key": "sha256:aa"},
     }
@@ -42,14 +50,29 @@ def test_a_setting_only_one_side_has_set_is_named_with_both_values():
     assert '["sl", "tl"]' in line and "[]" in line
 
 
-@pytest.mark.parametrize("what", ["python", "sqlite", "openssl", "utc_offset"])
+@pytest.mark.parametrize("what", ["python", "sqlite", "openssl", "ffmpeg", "libopus", "lame", "utc_offset"])
 def test_a_runtime_that_differs_is_a_difference(what):
     [line] = ci.differences(_report(), _report(runtime={what: "other"}))
     assert what in line
 
 
-def test_ffmpeg_is_a_stated_difference_not_a_fault():
-    assert ci.differences(_report(), _report(runtime={"ffmpeg": "7.1"})) == []
+@pytest.mark.parametrize(
+    ("said", "versions"),
+    [
+        ("ffmpeg version 9.1-tunatale-opus1.6.1-lame4.0 Copyright (c)", ("9.1", "1.6.1", "4.0")),
+        (
+            "ffmpeg version 7.1.6-0+deb13u1 Copyright (c)",
+            ("7.1.6-0+deb13u1", "not the pinned build", "not the pinned build"),
+        ),
+    ],
+)
+def test_the_encoders_versions_are_read_from_the_builds_own_name(tmp_path, monkeypatch, said, versions):
+    """Another ffmpeg does not say what it was linked with, and then it is not the pinned one."""
+    fake = tmp_path / "ffmpeg"
+    fake.write_text(f"#!/bin/sh\necho '{said}'\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    assert tuple(ci.ffmpeg_versions().values()) == versions
 
 
 def test_a_shared_package_must_match_and_one_the_box_alone_has_is_named():
@@ -108,7 +131,7 @@ def test_the_report_reads_the_instance_and_never_prints_a_secret():
     assert "very-secret-value" not in text and "example.com" not in text
     assert got["settings"]["groq_api_key"].startswith("sha256:")
     assert got["runtime"]["python"] == ".".join(map(str, sys.version_info[:3]))
-    assert set(got["runtime"]) == {"python", "sqlite", "openssl", "ffmpeg", "utc_offset"}
+    assert set(got["runtime"]) == {"python", "sqlite", "openssl", "ffmpeg", "libopus", "lame", "utc_offset"}
     assert "fastapi" in got["packages"]
 
 

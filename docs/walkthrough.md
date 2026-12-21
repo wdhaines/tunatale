@@ -4712,6 +4712,7 @@ setup-ffmpeg
 .github/workflows:
 ci.yml
 deploy.yml
+tmp-ffmpeg-bench.yml
 ```
 
 Two details change how a red run is read. `anki-gates` runs at the rollover, so if it is red while `backend` is green, suspect product code first: only it has an oracle that can tell "TT and Anki disagree about the day" from "a fixture encodes a wall-clock assumption". For CI's `backend` (red while the local gate is green) and `backend-hostile-hour` the guidance is the opposite: suspect the fixture. And CI installs lean, which is the next section.
@@ -5125,7 +5126,9 @@ grep "^FROM\|^CMD\|^RUN .*build_data\|^COPY --link\|^RUN uv sync\|^USER" Dockerf
 
 ```output
 FROM oven/bun:1-alpine AS frontend-build
+FROM buildpack-deps:trixie AS ffmpeg-build
 FROM ghcr.io/astral-sh/uv:0.13.12-trixie AS api-base
+COPY --link --from=ffmpeg-build /out/ffmpeg /usr/local/bin/ffmpeg
 RUN uv sync --frozen --no-dev --no-group slovene --no-group norwegian --no-group alignment
 FROM api-base AS api-data
 RUN PYTHONHASHSEED=0 /app/.venv/bin/python -m app.build_data \
@@ -5137,10 +5140,11 @@ CMD ["/app/.venv/bin/python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.
 FROM caddy:2-alpine AS web
 ```
 
-Three design decisions in these files are worth knowing:
+Four design decisions in these files are worth knowing:
 
 - **One compose file for dev and the box.** A prod-only copy would drift from the dev copy silently, and the drift would surface as a production-only bug. `image:` is what the box pulls; `build:` is what a laptop uses. `TT_TAG` has no default (`${TT_TAG:?...}`, not `:-latest`), so a mistyped deploy fails closed instead of shipping whatever "latest" happens to be.
 - **The API image is lean.** `uv sync --no-dev --no-group slovene --no-group norwegian --no-group alignment` leaves out PyTorch, Stanza and Classla. Prod serves lemmas from a shipped table (`LEMMATIZER_TYPE=table`, §8), and `python -m app.build_data` runs at image build time (in its own stage, whose files are copied in as one layer that a deploy pulls again only when they change) so the lemma tables' SQLite indexes, the Norwegian NST lexicon and the compact Wolff lexicon exist before the container starts; `--check` then runs in a second process, so a build the app would not accept fails the image. That step exists because the lexicon was once missing from every image, and its absence silently re-enabled compound over-splitting (§3); `app.build_data --check` is the "a missing artifact must stop a start" form that `switch.sh` runs before the laptop instance listens.
+- **ffmpeg is the project's own build.** `build-ffmpeg.sh` compiles ffmpeg, libopus and LAME from pinned sources (version and sha256), and the laptop, the image and CI all run it. Homebrew moved the laptop's on any upgrade and Debian's was older, so lessons rendered on the box and on the laptop came out of different encoders. The stage copies in that one script, so its layer is reused until a pin moves.
 - **The healthcheck has a 90 s `start_period`**, measured, not guessed. On the e2-micro the app binds in about 18 s from a warm deploy but took about 70 s after a full VM reboot, when everything starts at once. A shorter window made a working box report `unhealthy`, which is the signal a deploy script or monitor acts on. The check itself is `curl -sf /api/health` (§12.8).
 
 `web` is intentionally *not* pinned to `linux/amd64` in compose: Caddy segfaults under the Mac's QEMU amd64 emulation. The amd64 guarantee for shipped artifacts belongs to the build workflow (§15.3), not the compose file.
