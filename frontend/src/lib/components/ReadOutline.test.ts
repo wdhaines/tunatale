@@ -18,6 +18,7 @@ describe("ReadOutline (tunatale-h0q3.82)", () => {
       model: { ...model, written },
       label: "x",
       examples: [],
+      start: null,
       steps: [],
     };
     const tabs: ReadTab[] = [{ id: "drill-1", kind: "story_drill", label: "Drill 1", drill }];
@@ -43,7 +44,15 @@ describe("ReadOutline (tunatale-h0q3.82)", () => {
       text: "Tubaga ang pangutana.",
       english: "Answer the question.",
     } as Cue;
-    const drill = { opener, note, model: null, label: opener.text, examples: [], steps: [] };
+    const drill = {
+      opener,
+      note,
+      model: null,
+      label: opener.text,
+      examples: [],
+      start: null,
+      steps: [],
+    };
     const tabs: ReadTab[] = [{ id: "drill-1", kind: "story_drill", label: "Drill 1", drill }];
     const { container } = render(ReadOutline, {
       props: {

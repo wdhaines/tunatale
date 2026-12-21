@@ -111,10 +111,12 @@ def test_t2_ppd_iii_opens_with_two_steps_done_and_goes_on_from_the_third():
         ("opening", "en", "Listen.", _N),
         ("shown_cue", "ceb", "ako", _C),
         ("shown_answer", "ceb", "Duna akoy amigo.", _C),
+        ("opening", "en", "Next", _N),
         ("shown_cue", "ceb", "si Perla", _C),
         ("shown_answer", "ceb", "Dunay amigo si Perla.", _C),
         ("instruction_note", "en", NOTE_III, _N),
         ("opening", "en", "Now you.", _N),
+        ("start_sentence", "ceb", "Dunay amigo si Perla.", _C),
         ("prompt", "ceb", "siya", _C),
         ("answer", "ceb", "Duna siyay amigo.", _C),
         ("prompt", "ceb", "si Lito", _C),
@@ -139,8 +141,22 @@ def test_t2_a_transformation_has_no_model_and_no_english_for_it():
 
 def test_t2_shown_with_no_note_goes_straight_to_now_you():
     rows = _rows(_drill_section(_story(_ppd3(instruction_note=None, shown=1))))
-    assert [r[0] for r in rows[5:9]] == ["shown_cue", "shown_answer", "opening", "prompt"]
+    assert [r[0] for r in rows[5:10]] == ["shown_cue", "shown_answer", "opening", "start_sentence", "prompt"]
     assert rows[7][2] == "Now you."
+
+
+def test_the_sentence_said_again_is_the_last_shown_answer_not_the_model():
+    """tunatale-3rhp: the steps are a chain, so the first cue changes the last answer heard."""
+    rows = _rows(_drill_section(_story(_ppd3(shown=3))))
+    said_again = [r[2] for r in rows if r[0] == "start_sentence"]
+    assert said_again == ["Duna siyay amigo."]  # not "Dunay amigo si Huwan.", the model
+
+
+def test_next_comes_between_the_shown_steps_and_nowhere_else():
+    """tunatale-3rhp: 'it wasn't that clear that those are examples in a row' (day 20 shows three)."""
+    rows = _rows(_drill_section(_story(_ppd3(shown=3), _ppd7())))
+    at = [i for i, r in enumerate(rows) if r[2] == "Next"]
+    assert [(rows[i - 1][0], rows[i][0], rows[i + 1][0]) for i in at] == [("shown_answer", "opening", "shown_cue")] * 2
 
 
 def test_t1_a_drill_without_shown_builds_as_it_always_has():
@@ -193,7 +209,7 @@ def _refs(section: Section) -> list[int | None]:
 
 
 def test_t4_the_whole_opening_is_one_item_and_the_first_real_cue_opens_the_next():
-    assert _refs(_drill_section(_story(_ppd3()))) == [None, *[0] * 10, 1, 1, 2, 2]
+    assert _refs(_drill_section(_story(_ppd3()))) == [None, *[0] * 12, 1, 1, 2, 2]
 
 
 def test_t4_a_transformation_opening_is_one_item_too():
@@ -202,14 +218,16 @@ def test_t4_a_transformation_opening_is_one_item_too():
 
 def test_t4_the_second_drill_starts_its_own_opening_item():
     refs = _refs(_drill_section(_story(_ppd7(), _ppd3())))
-    assert refs[11:] == [*[3] * 10, 4, 4, 5, 5]
+    assert refs[11:] == [*[3] * 12, 4, 4, 5, 5]
 
 
 # --- T5: the pauses -----------------------------------------------------------
 
 
-def _pause(role: str, code: str, seconds: float) -> int:
-    return NaturalPauseCalculator().get_phrase_pause(seconds, 3, SectionType.AFFIX_DRILL, code, role=role)
+def _pause(role: str, code: str, seconds: float, following: float | None = None) -> int:
+    return NaturalPauseCalculator().get_phrase_pause(
+        seconds, 3, SectionType.AFFIX_DRILL, code, role=role, next_duration_s=following
+    )
 
 
 @pytest.mark.parametrize(
@@ -217,9 +235,12 @@ def _pause(role: str, code: str, seconds: float) -> int:
     [
         ("narrator", "en", 1.6, 500),
         ("opening", "en", 0.6, 500),
-        ("shown_cue", "ceb", 1.6, 500),  # not the 2 s answer gap: nobody answers it
-        ("shown_answer", "ceb", 1.6, 1600),  # its own length, as a model's
-        ("shown_answer", "ceb", 0.4, 1000),  # at least 1 s
+        # tunatale-3rhp (owner 12-20: the worked steps "go by really fast"): a shown cue gets
+        # the think room a prompt gets, a shown answer its repeat room and then that room.
+        ("shown_cue", "ceb", 1.6, 2000),
+        ("shown_answer", "ceb", 1.6, 3600),
+        ("shown_answer", "ceb", 0.4, 3000),  # the repeat room is at least 1 s
+        ("start_sentence", "ceb", 1.6, 1600),  # room to say it back, no think room: the cue is next
         ("instruction_note", "en", 3.0, 500),
         # controls: the learner's own cue still waits for the answer
         ("prompt", "ceb", 1.6, 2000),
@@ -228,6 +249,35 @@ def _pause(role: str, code: str, seconds: float) -> int:
 )
 def test_t5_pauses(role, code, seconds, expected):
     assert _pause(role, code, seconds) == expected
+
+
+def test_a_shown_cue_waits_as_long_as_the_learners_own_cue_would():
+    assert _pause("shown_cue", "ceb", 0.5, 1.9) == _pause("prompt", "ceb", 0.5, 1.9) == 3900
+
+
+# Writes the section through the delivery encoder, a real ffmpeg (see test_t7 below).
+@pytest.mark.ffmpeg
+async def test_the_render_paces_a_shown_cue_by_the_answer_after_it(tmp_path, monkeypatch):
+    """The calculator knows the answer's length only if the renderer hands it over."""
+    paced: dict[str, bool] = {}
+    real = NaturalPauseCalculator.get_phrase_pause
+
+    def spy(self, *args, role="", next_duration_s=None, **kwargs):
+        paced[role] = next_duration_s is not None
+        return real(self, *args, role=role, next_duration_s=next_duration_s, **kwargs)
+
+    class _TTS:
+        async def synthesize(self, text, voice_id, output_path, **_):
+            output_path.write_bytes(_tone(1.0))
+
+        async def list_voices(self, language_code=None):
+            return []
+
+    monkeypatch.setattr(NaturalPauseCalculator, "get_phrase_pause", spy)
+    renderer = build_lesson_renderer(_TTS(), ["ceb"], settings)
+    await renderer.render_section(_drill_section(_story(_ppd3())), tmp_path / "s.wav", 0, "ceb")
+    assert {role for role, by_next in paced.items() if by_next} == {"shown_cue", "prompt"}
+    assert {"shown_answer", "start_sentence", "opening"} <= set(paced)
 
 
 # --- T6: the drill card -------------------------------------------------------

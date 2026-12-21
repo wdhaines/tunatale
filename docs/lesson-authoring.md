@@ -197,8 +197,10 @@ run play them unchanged — after the dialogue sections:
   does for the learner, as Wolff's informant does at the blackboard: at least 1,
   fewer than the steps. The drill then opens: instruction, model, its English
   (**`shown_english`**, a substitution drill only), "Listen.", the shown cues and
-  answers in the drill's voice, the note on what was just heard, "Now you.", and the
-  steps from the next one on. It goes on from there rather than starting again: each
+  answers in the drill's voice ("Next" between two of them, and room after each to
+  think and say it), the note on what was just heard, "Now you.", on a substitution
+  drill the last shown answer once more (the sentence the first cue changes,
+  tunatale-3rhp), and the steps from the next one on. It goes on from there rather than starting again: each
   step changes the one before it. `shown_english` is the model's English as the
   narrator says it, not `model_english`, which is the card's ("(near you)" and all).
   The shown steps stay on the drill card; Read lists them first, marked as examples.

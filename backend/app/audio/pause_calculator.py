@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from app.models.lesson import (
     DRILL_PROMPT_ROLE,
+    DRILL_SHOWN_ANSWER_ROLE,
     DRILL_SHOWN_CUE_ROLE,
     TAKE_ROLE_ANSWER,
     TAKE_ROLE_ANSWER_NEXT,
@@ -72,9 +73,11 @@ class NaturalPauseCalculator:
           the length of the answer that follows it (nothing, if nothing does).
         - Affix Drill + L2: audio-duration-based (1:1), floor 1 s.
         - Affix Drill + the narrator's other English, and an instruction in
-          any language (tunatale-h0q3.16): base 500 ms. So is a cue a drill
-          says for the learner before their turn (tunatale-h0q3.109); its
-          answer is a form, its own length, floor 1 s.
+          any language (tunatale-h0q3.16): base 500 ms.
+        - Affix Drill + a step done for the learner before their turn
+          (tunatale-h0q3.109): its cue waits as a prompt does, so the learner can
+          try it, and its answer gets its own length, floor 1 s, plus 2 s before
+          the next one (tunatale-3rhp).
 
         - Take a Role (tunatale-h0q3.12), by the line's role:
           a prompt (the line or English before the learner's), or on a names
@@ -96,13 +99,13 @@ class NaturalPauseCalculator:
         is_l2 = language_code != _ENGLISH_LANG
 
         if section_type == SectionType.AFFIX_DRILL:
-            if role == DRILL_PROMPT_ROLE:
+            if role in (DRILL_PROMPT_ROLE, DRILL_SHOWN_CUE_ROLE):
                 return _DRILL_THINK_MS + int((next_duration_s or 0.0) * 1000)
-            # The narrator's instruction is never a form to repeat, in any language,
-            # and a cue said for the learner (tunatale-h0q3.109) waits for nobody.
-            if is_l2 and role not in ("narrator", DRILL_SHOWN_CUE_ROLE):
-                return max(_DRILL_REPEAT_FLOOR_MS, int(audio_duration_s * 1000))
-            return _BASE_PHRASE_PAUSE_MS
+            # The narrator's instruction is never a form to repeat, in any language.
+            if not is_l2 or role == "narrator":
+                return _BASE_PHRASE_PAUSE_MS
+            said = max(_DRILL_REPEAT_FLOOR_MS, int(audio_duration_s * 1000))
+            return said + _DRILL_THINK_MS if role == DRILL_SHOWN_ANSWER_ROLE else said
 
         if section_type == SectionType.TAKE_ROLE:
             said = max(_DRILL_REPEAT_FLOOR_MS, int(audio_duration_s * 1000))

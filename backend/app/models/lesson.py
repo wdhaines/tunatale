@@ -94,12 +94,14 @@ INSTRUCTION_NOTE_ROLE = "instruction_note"
 
 # A drill that opens with its first steps done for the learner (tunatale-h0q3.109):
 # the narrator's English inside that opening (the model's English, "Listen.",
-# "Now you."), and the steps said for the learner, a cue and its answer. Not
-# ``prompt`` and ``answer``: nobody answers a shown cue, so no pause waits for it,
-# and the player counts the learner's steps by their prompts.
+# "Next", "Now you."), and the steps said for the learner, a cue and its answer. Not
+# ``prompt`` and ``answer``: the player counts the learner's steps by their prompts.
+# START_SENTENCE is the last shown answer said again after "Now you.", because the
+# learner's first cue changes that sentence (tunatale-3rhp).
 DRILL_OPENING_ROLE = "opening"
 DRILL_SHOWN_CUE_ROLE = "shown_cue"
 DRILL_SHOWN_ANSWER_ROLE = "shown_answer"
+DRILL_START_SENTENCE_ROLE = "start_sentence"
 INSTRUCTION_FOLLOWER_ROLES = frozenset({INSTRUCTION_ENGLISH_ROLE, INSTRUCTION_NOTE_ROLE, DRILL_OPENING_ROLE})
 
 # A word of the learner's language inside an English line, marked ``{may}``

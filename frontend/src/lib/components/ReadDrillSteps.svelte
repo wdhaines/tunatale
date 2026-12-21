@@ -11,7 +11,8 @@
 	 * for, so they follow the Captions setting like DrillForms' forms: blurred
 	 * while captions are blurred, each shown by a tap. The steps the drill does for
 	 * the learner come first, each marked as an example, its answer in plain sight:
-	 * the audio says it too (tunatale-h0q3.109).
+	 * the audio says it too (tunatale-h0q3.109). Then the sentence the learner's first
+	 * cue changes, said again after "Now you." (tunatale-3rhp).
 	 */
 	interface Props {
 		drill: StoryDrill;
@@ -63,6 +64,15 @@
 			{/if}
 		</li>
 	{/each}
+	{#if drill.start}
+		<li class="start">
+			<span class="cue"><span class="example-label">{t('readDrill.start')}</span></span>
+			{#if controller}
+				<button type="button" class="play" aria-label={t('readDrill.play')} onclick={() => play(drill.start!)}>▶</button>
+			{/if}
+			<span class="answer ceb">{shownText(drill.start)}</span>
+		</li>
+	{/if}
 	{#each drill.steps as step (step.prompt.index)}
 		{@const hidden = captionBlurPref.enabled && !shown.has(step.prompt.index)}
 		<li class:current={playing !== null && step.prompt.ref?.target_index === playing}>
