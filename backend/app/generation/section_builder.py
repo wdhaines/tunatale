@@ -20,6 +20,7 @@ from app.models.lesson import (
     DRILL_PROMPT_ROLE,
     DRILL_SHOWN_ANSWER_ROLE,
     DRILL_SHOWN_CUE_ROLE,
+    DRILL_START_SENTENCE_ROLE,
     INSTRUCTION_NOTE_ROLE,
     TAKE_ROLE_ANSWER,
     TAKE_ROLE_CONTEXT,
@@ -676,9 +677,12 @@ def build_story_drill_section(
     A drill with ``shown`` (tunatale-h0q3.109) does its first steps for the
     learner, the way Wolff's informant does at the blackboard: after the model,
     its English (``shown_english``) and "Listen.", the first ``shown`` cues and
-    answers in the drill's voice, then the note on what was just heard, then
-    "Now you." and the steps from the next one on. The drill goes on from there
-    rather than starting again, because each step changes the one before it.
+    answers in the drill's voice with "Next" between two of them, then the note on
+    what was just heard, then "Now you." and the steps from the next one on. The
+    drill goes on from there rather than starting again, because each step changes
+    the one before it. So a substitution drill says the last shown answer once more
+    after "Now you.": it is the sentence the first cue changes (tunatale-3rhp). A
+    transformation's cue is the whole sentence, so there is nothing to carry.
 
     Voices come from the drill or from the dialogue: the cue (and the model) is
     the drill's ``speaker``, else the dialogue's first character
@@ -709,10 +713,15 @@ def build_story_drill_section(
             if drill.get("shown_english"):
                 phrases.append(_english(drill["shown_english"], narrator_voice, DRILL_OPENING_ROLE))
             phrases.append(_english(DRILL_LISTEN, narrator_voice, DRILL_OPENING_ROLE))
-            for step in drill["steps"][:shown]:
+            for n, step in enumerate(drill["steps"][:shown]):
+                if n:
+                    phrases.append(_english(TAKE_ROLE_NEXT_TEXT, narrator_voice, DRILL_OPENING_ROLE))
                 phrases.extend(_step(step, voices, l2_code, (DRILL_SHOWN_CUE_ROLE, DRILL_SHOWN_ANSWER_ROLE)))
+            last_answer = phrases[-1]
             phrases.extend(notes)
             phrases.append(_english(DRILL_NOW_YOU, narrator_voice, DRILL_OPENING_ROLE))
+            if kind == "substitution":
+                phrases.append(replace(last_answer, role=DRILL_START_SENTENCE_ROLE))
         for step in drill["steps"][shown:]:
             phrases.extend(_step(step, voices, l2_code, (DRILL_PROMPT_ROLE, "answer")))
     return Section(section_type=SectionType.AFFIX_DRILL, phrases=phrases)

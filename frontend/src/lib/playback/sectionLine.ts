@@ -81,6 +81,8 @@ export interface StoryDrill {
   label: string;
   /** The first steps, done for the learner before their turn (tunatale-h0q3.109); none on most drills. */
   examples: StoryDrillStep[];
+  /** The last example's answer said again after "Now you.": the sentence the first cue changes (tunatale-3rhp). */
+  start: Cue | null;
   /** The steps the learner says. */
   steps: StoryDrillStep[];
 }
@@ -88,7 +90,7 @@ export interface StoryDrill {
 // What may follow a drill's one narrator instruction, always in English
 // (tunatale-h0q3.16): its translation, the once it is said in both languages,
 // the drill's grammar hint, and the English of an opening that shows the first
-// steps (its model's English, "Listen.", "Now you.", tunatale-h0q3.109).
+// steps (its model's English, "Listen.", "Next", "Now you.", tunatale-h0q3.109).
 const FOLLOWS_INSTRUCTION = new Set(["instruction_english", "instruction_note", "opening"]);
 
 /**
@@ -119,6 +121,7 @@ export function storyDrills(section: Cue[]): StoryDrill[] | null {
       model,
       label: shownText(model ?? section[at]),
       examples: pairs("shown_cue", "shown_answer"),
+      start: body.find((c) => c.role === "start_sentence") ?? null,
       steps: pairs("prompt", "answer"),
     };
   });

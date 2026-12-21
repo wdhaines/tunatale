@@ -139,6 +139,44 @@ function openingDrills(): Cue[] {
 const pairText = (steps: { prompt: Cue; answer: Cue | null }[]) =>
   steps.map((s) => [s.prompt.text, s.answer?.text ?? null]);
 
+// tunatale-3rhp: "Next" between the shown steps, and the last shown answer said again
+// after "Now you." as the sentence the learner's first cue changes.
+describe("the sentence a drill starts the learner from (tunatale-3rhp)", () => {
+  const cues = [
+    cue(0, 0, "narrator", "en", "Drill"),
+    cue(0, 1, "narrator", "en", "Say it with the new word."),
+    cue(0, 2, "model", "ceb", "Dunay amigo si Huwan."),
+    cue(0, 3, "opening", "en", "Listen."),
+    cue(0, 4, "shown_cue", "ceb", "ako"),
+    cue(0, 5, "shown_answer", "ceb", "Duna akoy amigo."),
+    cue(0, 6, "opening", "en", "Next"),
+    cue(0, 7, "shown_cue", "ceb", "si Perla"),
+    cue(0, 8, "shown_answer", "ceb", "Dunay amigo si Perla."),
+    cue(0, 9, "opening", "en", "Now you."),
+    cue(0, 10, "start_sentence", "ceb", "Dunay amigo si Perla."),
+    cue(0, 11, "prompt", "ceb", "siya"),
+    cue(0, 12, "answer", "ceb", "Duna siyay amigo."),
+  ];
+
+  it("is its own line, not another example or a step", () => {
+    const [drill] = storyDrills(cues)!;
+    expect(drill.start).toBe(cues[10]);
+    expect(pairText(drill.examples)).toEqual([
+      ["ako", "Duna akoy amigo."],
+      ["si Perla", "Dunay amigo si Perla."],
+    ]);
+    expect(pairText(drill.steps)).toEqual([["siya", "Duna siyay amigo."]]);
+  });
+
+  it("leaves the line Listen shows on the drill's model", () => {
+    expect(sectionLine(cues, cues[10], "Drill")).toBe("Drill 1 of 1 · Dunay amigo si Huwan.");
+  });
+
+  it("is null on a drill that says none, as every lesson joined before it (control)", () => {
+    expect(storyDrills(openingDrills())!.map((d) => d.start)).toEqual([null, null]);
+  });
+});
+
 describe("a drill that shows its first steps (tunatale-h0q3.109)", () => {
   it("keeps the steps done for the learner apart from the learner's own", () => {
     const [first, second] = storyDrills(openingDrills())!;

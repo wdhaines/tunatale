@@ -35,6 +35,7 @@ const drill: StoryDrill = {
   model,
   label: model.text,
   examples: [],
+  start: null,
   steps: [
     { prompt: p1, answer: a1 },
     { prompt: p2, answer: null },
@@ -85,6 +86,40 @@ describe("ReadDrillSteps: the steps shown first (tunatale-h0q3.109)", () => {
   it("a drill with no examples marks none (control)", () => {
     const { container } = render(ReadDrillSteps, { props: { drill, controller: null } });
     expect(container.querySelectorAll(".example")).toHaveLength(0);
+  });
+});
+
+describe("ReadDrillSteps: the sentence the learner starts from (tunatale-3rhp)", () => {
+  const start = cue(8, "start_sentence", "Nia ko dinhi.", 0);
+
+  it("stands between the examples and the learner's steps, in plain sight and playable", async () => {
+    const ctrl = controller();
+    const { container } = render(ReadDrillSteps, {
+      props: { drill: { ...withExample, start }, controller: ctrl },
+    });
+    const items = [...container.querySelectorAll(".steps li")];
+    expect(items.map((li) => li.className.replace(/\s*svelte-\S+/, ""))).toEqual([
+      "example",
+      "start",
+      "",
+      "",
+    ]);
+    expect(items[1].querySelector(".example-label")!.textContent).toBe("Start from");
+    expect(items[1].querySelector(".answer")!.textContent).toBe("Nia ko dinhi.");
+    await fireEvent.click(items[1].querySelector(".play")!);
+    expect(ctrl.playCue).toHaveBeenLastCalledWith("affix_drill", start);
+  });
+
+  it("has no play button without a player, and no row without the sentence", () => {
+    const shown = render(ReadDrillSteps, {
+      props: { drill: { ...withExample, start }, controller: null },
+    });
+    expect(shown.container.querySelector(".start .play")).toBeNull();
+    shown.unmount();
+    const { container } = render(ReadDrillSteps, {
+      props: { drill: withExample, controller: null },
+    });
+    expect(container.querySelector(".start")).toBeNull();
   });
 });
 
