@@ -10,7 +10,7 @@ import pytest
 
 from app.cards.media.pipeline import MediaResult
 from app.models.srs_item import Direction, SRSState
-from app.models.syntactic_unit import SyntacticUnit
+from app.models.syntactic_unit import BackField, SyntacticUnit
 from app.plugins.anki_sync.sync import (
     AnkiSync,
     CardRecord,
@@ -2576,6 +2576,56 @@ class TestSyncCreateNewCebuanoDictionary:
             language_code="ceb",
         ).sync_create_new(deck_name=_CEB_DECK, model_name="Cebuano Vocabulary")
         assert _ceb_note_fields(conn)["Also"] == line
+
+    @pytest.mark.parametrize(
+        ("text", "gloss", "minted_with", "line"),
+        [
+            # A dictionary fix after the TT card was added reaches the note (tunatale-3a69).
+            ("dili", "no; not", "short form: x", "short form: dì"),
+            # ... and the same-meaning partner, which the dictionary never gives, stays.
+            ("dili", "no; not", "short form: x; also: wala", "short form: dì; also: wala"),
+            ("dili", "no; not", "also: wala", "short form: dì; also: wala"),
+            # The dictionary gives this word no line: TT's own stays, a stale dictionary part goes.
+            ("maayo", "good", "also: nindot", "also: nindot"),
+            ("maayo", "good", "short form: x; also: nindot", "also: nindot"),
+            ("maayo", "good", "short form: x", ""),
+            # The dictionary knows nothing of the word: the card's line is all there is.
+            ("xyzzy", "nothing at all", "short form: x", "short form: x"),
+        ],
+    )
+    @pytest.mark.parametrize("flagged", [False, True])
+    async def test_the_note_gets_todays_dictionary_line_not_the_one_the_card_was_added_with(
+        self, text, gloss, minted_with, line, flagged
+    ):
+        """*flagged*: a partner minted before the note exists leaves the row ``also``-dirty, so the push right
+        after the mint writes TT's own line. It must not put the stale one back."""
+        db = _make_db()
+        db.add_collocation(
+            SyntacticUnit(text=text, translation=gloss, word_count=1, difficulty=1, source="corpus"), "ceb"
+        )
+        row = db.list_vocab_for_extras("ceb")[0]
+        others = tuple(f for f in row.extras if f.label != "Also")
+        db.set_extras(row.id, (*others, BackField("Also", minted_with, "headword")))
+        if flagged:
+            with db._get_conn() as conn_:
+                conn_.execute("UPDATE collocations SET dirty_fields = 'also' WHERE id = ?", (row.id,))
+                db._commit(conn_)
+        conn = _make_cebuano_collection_conn()
+        sync = AnkiSync(
+            _anki_col_crt=col_crt_of(conn),
+            db=db,
+            _reader=FakeReader(),
+            _writer=OfflineWriter(conn),
+            language_code="ceb",
+        )
+        await sync.sync_create_new(deck_name=_CEB_DECK, model_name="Cebuano Vocabulary")
+        assert _ceb_note_fields(conn)["Also"] == line
+        sync.sync_push()
+        assert _ceb_note_fields(conn)["Also"] == line
+        # TT's card says the same before the next pull.
+        extras = db.get_collocation_by_id(row.id)[1].syntactic_unit.extras
+        assert [f.html for f in extras if f.label == "Also"] == ([line] if line else [])
+        assert tuple(f for f in extras if f.label != "Also") == others
 
     async def test_a_note_with_no_short_form_leaves_the_field_empty(self):
         db = _make_db()

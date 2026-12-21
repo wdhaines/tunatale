@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 from app.audio.cloze_tts import synthesize_cloze_audios
 from app.cards.cloze_prestage import cloze_cache_key
 from app.cards.cloze_source import ClozeChoice, choose_cloze_sentence
+from app.cards.dictionary_extras import also_line
 from app.cards.drawn_picture import drawn_picture
 from app.cards.media.audio_prestage import mint_audio_mode
 from app.cards.media.vocab_media import audio_filename as _audio_filename
@@ -115,11 +116,6 @@ PRODUCTION_SCAN_LIMIT = 200
 #: 7.2%, Norwegian 99.4% before its migration — so this is a wide gap, not a
 #: tuned knob. See ``AnkiSync.warn_if_recognition_only_deck``.
 RECOGNITION_ONLY_WARN_SHARE = 0.5
-
-
-def _also_line(extras) -> str | None:
-    """The card's Also line from its extras (the line under the word), or None when it has none."""
-    return next((f.html for f in extras if f.label == ALSO_FIELD), None)
 
 
 def _anki_moved(ds: DirectionState, anki_state: dict | None) -> bool:
@@ -1714,7 +1710,7 @@ class AnkiSync:
                 if "also" in dirty_set and "also" in by_role:
                     # A same-meaning partner was minted after this note (tunatale-fau0.2):
                     # the line under the word names it.
-                    fields[by_role["also"]] = _also_line(item.syntactic_unit.extras) or ""
+                    fields[by_role["also"]] = also_line(item.syntactic_unit.extras) or ""
                 if "image" in dirty_set and "image" in by_role:
                     # A TT-side image swap or removal. Write the Anki note's Image
                     # field so the media-refresh collapse (which runs LATER in
@@ -2723,12 +2719,17 @@ class AnkiSync:
             # A language with a dictionary adds its layers (Cebuano: Wolff,
             # tunatale-h0q3.2). Fields the notetype lacks are dropped by
             # create_note, so this is safe before the notetype is migrated.
-            # The card's own Also line wins over the dictionary's: it carries what TT
-            # added at creation, such as a same-meaning partner (tunatale-fau0.2).
-            also_line = _also_line(item.syntactic_unit.extras)
+            # The Also line has two authors: the dictionary's part is today's, not the one
+            # the card was added with, and a same-meaning partner TT put there stays
+            # (tunatale-fau0.2). The row is corrected too, because a partner minted before
+            # this note leaves it flagged ``also``, and the push right after this phase
+            # writes the row's line (tunatale-3a69). With no dictionary answer at all, the
+            # card's own line is all there is.
+            given = dictionary_note_fields(self._language_code, word, english, item.syntactic_unit.disambig_key or "")
+            extras = self._db.refresh_dictionary_also(coll_id, given.get(ALSO_FIELD, "")) if given else None
             fields = {
-                **dictionary_note_fields(self._language_code, word, english, item.syntactic_unit.disambig_key or ""),
-                **({ALSO_FIELD: also_line} if also_line is not None else {}),
+                **given,
+                ALSO_FIELD: also_line(item.syntactic_unit.extras if extras is None else extras) or "",
                 mint_l2_field: word,
                 "English": english,
                 "Audio": audio_tag,

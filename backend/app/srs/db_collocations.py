@@ -10,7 +10,7 @@ import re
 import sqlite3
 from typing import NamedTuple
 
-from app.cards.dictionary_extras import dictionary_extras
+from app.cards.dictionary_extras import also_keeping_same_meaning, also_line, dictionary_extras, set_also
 from app.cards.pronoun_picture import second_sense_starts_suspended
 from app.cards.vocab_notetype import ALSO_FIELD
 from app.common.guid import compute_guid
@@ -311,6 +311,23 @@ class DbCollocationsMixin:
             )
             self._commit(conn)
         return True
+
+    def refresh_dictionary_also(self, row_id: int, given: str) -> tuple[BackField, ...]:
+        """Make the dictionary's part of the card's Also line *given*, keeping any same-meaning part; returns the extras.
+
+        No push flag: the mint calls this as it writes the note itself (tunatale-3a69).
+        """
+        with self._get_conn() as conn:
+            row = conn.execute("SELECT extras FROM collocations WHERE id = ?", (row_id,)).fetchone()
+            extras = deserialize_extras(row["extras"])
+            updated = set_also(extras, also_keeping_same_meaning(given, also_line(extras) or ""))
+            if updated != extras:
+                conn.execute(
+                    "UPDATE collocations SET extras = ?, updated_at = datetime('now') WHERE id = ?",
+                    (serialize_extras(updated), row_id),
+                )
+                self._commit(conn)
+        return updated
 
     def record_same_meaning(self, row_id: int, shown_on_id: int) -> int | None:
         """Record that card *row_id* means what card *shown_on_id* means, and give the pair ONE production card.

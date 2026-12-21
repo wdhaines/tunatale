@@ -31,6 +31,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app.cards.dictionary_extras import also_keeping_same_meaning
 from app.cards.vocab_notetype import ALSO_FIELD, DICTIONARY_FIELDS, VocabNotetype
 from app.config import settings
 from app.languages import dictionary_note_fields, get_vocab_notetype
@@ -38,18 +39,6 @@ from app.plugins.anki_sync.safety import safe_open
 from app.plugins.anki_sync.sqlite_reader import extract_l2, extract_translation
 
 _FIELD_SEP = "\x1f"
-_ALSO_SEP = "; "
-
-
-def _keeping_same_meaning(given: str, current: str) -> str:
-    """*given* (the dictionary's Also line) with the same-meaning pairing parts of *current* after it.
-
-    The Also field holds two things: the dictionary's short-form line and the
-    pairing ``apply_same_answer`` writes (``also: áwto``). The dictionary never
-    writes ``also: ``, so a refresh replaces only its own part (tunatale-fau0.6).
-    """
-    kept = [p for p in current.split(_ALSO_SEP) if p.startswith("also: ") and p not in given.split(_ALSO_SEP)]
-    return _ALSO_SEP.join([given, *kept])
 
 
 @dataclass(frozen=True)
@@ -108,7 +97,7 @@ def plan_backfill(conn: sqlite3.Connection, vocab: VocabNotetype, language_code:
             plan.misses.append(Miss(nid, word, english))
             continue
         if found.get(ALSO_FIELD):
-            found[ALSO_FIELD] = _keeping_same_meaning(found[ALSO_FIELD], by_name.get(ALSO_FIELD, ""))
+            found[ALSO_FIELD] = also_keeping_same_meaning(found[ALSO_FIELD], by_name.get(ALSO_FIELD, ""))
         fill = {
             k: v
             for k, v in found.items()

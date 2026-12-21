@@ -100,7 +100,9 @@ async function openLesson(page: import("@playwright/test").Page, cid: string) {
 	// (tunatale-cs3p slice 3), and a lesson's first open is Read.
 	await page.getByRole("button", { name: "Listen", exact: true }).click();
 	const card = page.locator(".player-card");
-	await expect(card.locator(".mastery-line")).toBeVisible({ timeout: 10000 });
+	// The loaded line, not its skeleton: that is a .mastery-line too, and one swapped
+	// out between the wait and boundingBox() measures as null.
+	await expect(card.locator(".mastery-line .mastery-segment").first()).toBeVisible({ timeout: 10000 });
 	return card;
 }
 
