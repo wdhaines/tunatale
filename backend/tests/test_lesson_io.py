@@ -10,6 +10,7 @@ import copy
 import pytest
 
 from app.generation.story import build_lesson_from_story
+from app.languages import get_language
 from app.models.curriculum import Curriculum, CurriculumDay
 from app.storage.lesson_io import (
     export_lesson,
@@ -422,3 +423,16 @@ class TestRoundTrip:
         lesson_id, _ = import_lesson(store, file, language)
 
         assert export_lesson(store, lesson_id)["story"] == file["story"]
+
+
+@pytest.mark.parametrize("value", [None, 0, "no", []])
+def test_closing_drill_is_true_or_false(value):
+    with pytest.raises(ValueError, match="closing_drill must be true or false"):
+        validate_story(_story() | {"closing_drill": value})
+    validate_story(_story() | {"closing_drill": False})
+
+
+def test_an_imported_story_keeps_its_word_on_the_closing_drill(store):
+    """It has to reach the lesson, or every later rebuild would add the drill back."""
+    lesson = build_lesson_from_story(_story() | {"closing_drill": False}, language=get_language("no"))
+    assert lesson.generation_metadata["story"]["closing_drill"] is False

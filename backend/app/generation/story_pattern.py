@@ -144,6 +144,8 @@ def add_closing_drill(
     lesson that already recorded this drill, and a grammar lesson, which is one.
     A story that authored its own drills already has the lesson's one
     AFFIX_DRILL section: this drill's phrases join it, after the authored ones.
+    A story with ``closing_drill: false`` gets none: a course lesson whose book
+    drills its verbs itself (Wolff; tunatale-h0q3.122).
 
     Up to :data:`NEW` more roots are asked for and not modelled. Each is one
     the learner understands, whose forms mean what the root means
@@ -175,6 +177,8 @@ def add_closing_drill(
     """
     cells = pattern.halves[half] if half is not None else ()
     if lesson.kind != "thematic" or "affix_drill" in lesson.generation_metadata:
+        return
+    if (lesson.generation_metadata.get("story") or {}).get("closing_drill") is False:
         return
     story = list(dict.fromkeys(lesson_lines(lesson)))
     first_said: dict[str, int] = {}

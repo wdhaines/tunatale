@@ -298,6 +298,8 @@ def validate_story(story: object, language: Language | None = None) -> None:
 
     for i, drill in enumerate(drills):
         validate_drill(drill, f"drills[{i}]")
+    if not isinstance(story.get("closing_drill", True), bool):
+        raise ValueError("closing_drill must be true or false when present")
     if "instructions_l2" in story:
         _validate_instructions_l2(story, scenes, drills, language)
     exercises = story.get("exercises", [])
