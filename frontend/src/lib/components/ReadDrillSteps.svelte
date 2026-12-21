@@ -65,7 +65,7 @@
 		</li>
 	{/each}
 	{#if drill.start}
-		<li class="start">
+		<li class="start" class:current={playing !== null && drill.start.ref?.target_index === playing}>
 			<span class="cue"><span class="example-label">{t('readDrill.start')}</span></span>
 			{#if controller}
 				<button type="button" class="play" aria-label={t('readDrill.play')} onclick={() => play(drill.start!)}>▶</button>

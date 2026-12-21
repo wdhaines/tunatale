@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from app.generation.section_builder import key_phrase_groups
 from app.models.lesson import (
     DRILL_PROMPT_ROLE,
+    DRILL_START_SENTENCE_ROLE,
     INSTRUCTION_FOLLOWER_ROLES,
     TAKE_ROLE_CONTEXT,
     TAKE_ROLE_NAME,
@@ -143,6 +144,10 @@ def _build_drill_refs(lesson: Lesson, timing: list[CueTiming], section_idx: int)
     opens on an English title, so a form never comes before the first item;
     ``max`` only keeps a malformed section's index from going negative.
 
+    The sentence said again after "Now you." opens its own item too, so Back
+    during the learner's first cue lands on the sentence that cue changes, not
+    on the start of the drill (owner 2026-12-21, tunatale-3rhp).
+
     The narrator's instruction may itself be in the target language, and its
     English or a hint may follow it (tunatale-h0q3.16). The three are one block
     with one ref, opened or not by what comes after the block.
@@ -165,7 +170,7 @@ def _build_drill_refs(lesson: Lesson, timing: list[CueTiming], section_idx: int)
         if phrase.role in INSTRUCTION_FOLLOWER_ROLES:
             pass  # the block's: the ref its instruction has
         elif _is_form(phrase, l2_code):
-            if phrase.role == DRILL_PROMPT_ROLE:
+            if phrase.role in (DRILL_PROMPT_ROLE, DRILL_START_SENTENCE_ROLE):
                 item_n += 1
             ref = {"kind": "drill", "target_index": max(item_n, 0)}
         elif _opens_on_a_form(section, timing, i, l2_code):
