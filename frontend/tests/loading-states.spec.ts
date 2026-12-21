@@ -324,8 +324,9 @@ const PLAN = {
 
 // The second font is wider than this machine's own, as CI's and a phone set to
 // large text are: there "Understand · …" broke onto two lines and "· 5" did not.
-for (const font of ['the default font', 'Verdana'])
-test(`grade: rows, tab counts and the Save bar wait for the plan in place (${font})`, async ({ page }) => {
+for (const [font, width] of [['the default font', 412], ['Verdana', 412], ['Verdana', 320]] as const)
+test(`grade: rows, tab counts and the Save bar wait for the plan in place (${font}, ${width}px)`, async ({ page }) => {
+	await page.setViewportSize({ width, height: 900 });
 	await quiet(page);
 	if (font === 'Verdana') {
 		await page.addInitScript(() =>
@@ -340,6 +341,9 @@ test(`grade: rows, tab counts and the Save bar wait for the plan in place (${fon
 	await page.route((u) => /\/transcript$/.test(u.pathname), (r) => r.fulfill({ json: TRANSCRIPT }));
 	await page.goto('/grade/les-2?title=Here');
 	const parts = { 'the tabs': '.tabs', 'the first row': '.body .row', 'the save button': '.save' };
+	// The header has its own journey; on a device's first visit its pill arrives late.
+	await expect(page.locator('.global-nav').getByRole('combobox')).toBeVisible();
+	await expect(page.locator('.review-badge.pending')).toHaveCount(0);
 	const before = await spots(page, parts);
 	expect(await page.locator('.tabs').innerText()).not.toMatch(/0/);
 	expect(await page.locator('.save').innerText()).not.toMatch(/0/);

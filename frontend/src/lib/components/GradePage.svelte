@@ -289,14 +289,14 @@
 	</header>
 
 	<div class="tabs" role="tablist">
-		<button role="tab" aria-selected={tab === 'understand'} onclick={() => (tab = 'understand')}
-			>{t('gradePage.tabUnderstand', { count: tabCount(understandRows.length) })}</button
+		<button role="tab" aria-selected={tab === 'understand'} data-widest={t('gradePage.tabUnderstand', { count: '00' })} onclick={() => (tab = 'understand')}
+			><span>{t('gradePage.tabUnderstand', { count: tabCount(understandRows.length) })}</span></button
 		>
-		<button role="tab" aria-selected={tab === 'say'} onclick={() => (tab = 'say')}
-			>{t('gradePage.tabSay', { count: tabCount(sayRows.length) })}</button
+		<button role="tab" aria-selected={tab === 'say'} data-widest={t('gradePage.tabSay', { count: '00' })} onclick={() => (tab = 'say')}
+			><span>{t('gradePage.tabSay', { count: tabCount(sayRows.length) })}</span></button
 		>
-		<button role="tab" aria-selected={tab === 'new'} onclick={() => (tab = 'new')}
-			>{t('gradePage.tabNew', { count: tabCount(newOn) })}</button
+		<button role="tab" aria-selected={tab === 'new'} data-widest={t('gradePage.tabNew', { count: '00' })} onclick={() => (tab = 'new')}
+			><span>{t('gradePage.tabNew', { count: tabCount(newOn) })}</span></button
 		>
 	</div>
 
@@ -580,8 +580,21 @@
 		background: none;
 		color: var(--color-muted);
 		cursor: pointer;
-		/* A tab's "…" must not take a second line that its count then gives back. */
-		white-space: nowrap;
+		display: grid;
+		align-content: center;
+	}
+	/* The label as it is with a two-digit count, unseen: the tab takes the lines
+	   that needs, so neither the "…" nor the count landing changes its height. */
+	.tabs button::before {
+		content: attr(data-widest);
+		visibility: hidden;
+	}
+	.tabs button::before,
+	.tabs button span {
+		grid-area: 1 / 1;
+	}
+	.tabs button span {
+		align-self: center;
 	}
 	.tabs button[aria-selected='true'] {
 		color: var(--color-primary);
