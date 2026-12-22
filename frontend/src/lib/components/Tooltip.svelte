@@ -344,7 +344,8 @@
 	});
 
 	const dueLabel = $derived.by(() => {
-		if (word == null) return null;
+		// A use no card holds has nothing that could be due (tunatale-iiwm.19).
+		if (word == null || word.active_state === 'card_free') return null;
 		if (word.is_due) return t('tooltip.due');
 		const when = word.due_in_days;
 		return when == null

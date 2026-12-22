@@ -134,6 +134,7 @@ from app.srs.transcript import (
     choose_lemma_card,
     course_readings,
     extract_transcript,
+    lesson_line_senses,
     line_readings,
     phrase_span_keys,
     resolve_via_inflection_index,
@@ -1182,20 +1183,29 @@ def _analyze_lesson_words(lesson, db, indexes: _DeckIndexes | None = None) -> _L
     phrase_index, exact_form = (indexes or _DeckIndexes(db)).phrases(lemmatizer, lesson.language_code)
     # A course word's host and markers, from the book's build-up rows: the reader reads them the same way.
     course = course_readings(lesson_story(lesson))
-    for phrase in natural_speed.phrases:
-        if phrase.language_code != lesson.language_code:
-            continue
+    phrases = [p for p in natural_speed.phrases if p.language_code == lesson.language_code]
+    for phrase, senses in zip(phrases, lesson_line_senses(lesson, [p.text for p in phrases]), strict=True):
         surfaces = tokenize(phrase.text)
-        readings = line_readings(surfaces, phrase.text, lemmatizer, lesson.language_code, course, db, model_version)
+        readings = line_readings(
+            surfaces, phrase.text, lemmatizer, lesson.language_code, course, db, model_version, senses
+        )
         analysis = analyze_sentence_cached(db, lemmatizer, phrase.text, lesson.language_code, model_version)
-        for surface, lemma, ta in zip(surfaces, readings.lemmas, align_analyses(surfaces, analysis), strict=True):
+        for surface, lemma, ta in zip(
+            readings.card_surfaces, readings.lemmas, align_analyses(surfaces, analysis), strict=True
+        ):
             if ta is not None:
                 words.upos.setdefault(lemma, {}).setdefault(surface.casefold(), ta.upos)
         # Spans first: a phrase card's key is the lemmatizer's, not the lesson's own reading (tunatale-h08n).
         spans = match_spans(phrase_span_keys(surfaces, readings.span_lemmas, exact_form), phrase_index)
         previous_surface = ""
-        for surface, lemma, markers, (span_id, _) in zip(
-            surfaces, readings.lemmas, readings.markers, spans, strict=True
+        for surface, lemma, markers, card_surface, card_free, (span_id, _) in zip(
+            surfaces,
+            readings.lemmas,
+            readings.markers,
+            readings.card_surfaces,
+            readings.card_free,
+            spans,
+            strict=True,
         ):
             # Inside a phrase card the word is part of the phrase, not a use of
             # its own card: `gang` in "med en gang" (at once) is not the card
@@ -1213,6 +1223,10 @@ def _analyze_lesson_words(lesson, db, indexes: _DeckIndexes | None = None) -> _L
                 previous_surface = surface
                 continue
             previous_surface = surface
+            # A use no card holds (ka in 'sa ka Doktor Fernandez') is no use of its spelling's
+            # card, and never a new one (tunatale-iiwm.19).
+            if card_free:
+                continue
             words.occurrences[lemma] += 1
             # A joined word's marker (kog: ko + og) is counted once per use, and nothing
             # else: no sentence, surface or spelling, so a marker used only joined is never
@@ -1221,8 +1235,8 @@ def _analyze_lesson_words(lesson, db, indexes: _DeckIndexes | None = None) -> _L
                 words.occurrences[marker] += 1
             if lemma not in words.first_sentence:
                 words.first_sentence[lemma] = phrase.text
-                words.first_surface[lemma] = surface
-            words.surfaces.setdefault(lemma, set()).add(surface)
+                words.first_surface[lemma] = card_surface
+            words.surfaces.setdefault(lemma, set()).add(card_surface)
     return words
 
 

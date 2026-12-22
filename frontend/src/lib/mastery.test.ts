@@ -81,6 +81,18 @@ describe("lessonMastery", () => {
     expect(result.pct).toBe(0.5);
   });
 
+  it("a use no card holds is left out, and does not hide a later use that has one", () => {
+    // Cebuano ka: "sa ka Doktor" (no card), then ka 'you' (tunatale-iiwm.19).
+    const result = lessonMastery(
+      makeTranscript([
+        { lemma: "ka", active_state: "card_free", progress: null },
+        { lemma: "ka", active_state: "known", progress: 1, recognition_state: "known" },
+      ]),
+    )!;
+    expect(result.pct).toBe(1);
+    expect(result.counts).toMatchObject({ new: 0, known: 1 });
+  });
+
   it("ignored words are excluded from numerator and denominator", () => {
     const t = makeTranscript([
       {
