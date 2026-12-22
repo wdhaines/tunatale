@@ -9,6 +9,7 @@ import time
 from collections.abc import Callable
 
 from app.audio.render_service import render_lesson_audio
+from app.generation.course_level import day_level
 from app.generation.grammar_lesson import build_grammar_lesson, find_pattern, plan_grammar_lesson
 from app.generation.publishing import CurriculumDayTarget, publish_lesson
 from app.generation.render_progress import RenderProgress
@@ -384,7 +385,7 @@ class LessonPipeline:
                     curriculum_day=curriculum_day,
                     language=language,
                     strategy=ContentStrategy[record["strategy"]],
-                    cefr_level=curriculum.cefr_level,
+                    cefr_level=day_level(curriculum, curriculum_day, store=store, srs_db=srs_db).level,
                     srs_db=srs_db,
                     review_pressure=curriculum.review_pressure(),
                     content_store=store,

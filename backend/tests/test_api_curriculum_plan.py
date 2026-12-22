@@ -66,7 +66,7 @@ class StubPlanner:
     error: str | None = None
     calls: list[dict] = field(default_factory=list)
 
-    async def turn(self, *, curriculum, user_message, batch_size, learner_snapshot, language):
+    async def turn(self, *, curriculum, user_message, batch_size, learner_snapshot, language, cefr_level=None):
         self.calls.append(
             {
                 "curriculum": curriculum,
@@ -89,7 +89,7 @@ class LLMErrorPlanner:
     calls: list[dict] = field(default_factory=list)
     quota: bool = False
 
-    async def turn(self, *, curriculum, user_message, batch_size, learner_snapshot, language):
+    async def turn(self, *, curriculum, user_message, batch_size, learner_snapshot, language, cefr_level=None):
         self.calls.append({"user_message": user_message})
         if self.quota:
             raise LLMQuotaExceededError(self.message)

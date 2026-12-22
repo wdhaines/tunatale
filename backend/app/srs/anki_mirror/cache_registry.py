@@ -68,7 +68,7 @@ class CacheKeySpec:
 
 
 REGISTRY: Final[dict[str, CacheKeySpec]] = {
-    # TT_STATE keys (3 total)
+    # TT_STATE keys (4 total)
     "last_unbury_day": CacheKeySpec(
         name="last_unbury_day",
         source=CacheSource.TT_STATE,
@@ -91,6 +91,12 @@ REGISTRY: Final[dict[str, CacheKeySpec]] = {
     # (detected_at_ms, dismissed_at_ms) are alert bookkeeping, not an Anki day.
     "last_preset_change": CacheKeySpec(
         name="last_preset_change",
+        source=CacheSource.TT_STATE,
+    ),
+    # The learner's own CEFR level for this language (generation/course_level.py,
+    # tunatale-ny9k). A setting, not a cache: nothing ages or clears it but the learner.
+    "cefr_level_override": CacheKeySpec(
+        name="cefr_level_override",
         source=CacheSource.TT_STATE,
     ),
     # TT_SESSION keys (2 total)

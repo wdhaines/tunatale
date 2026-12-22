@@ -296,7 +296,7 @@ class ContentStore:
         timestamps and ``ORDER BY created_at DESC`` alone has nothing to order
         them by — SQLite then returns insertion order, i.e. OLDEST first, the
         exact reverse of what every caller reads this for.
-        ``review_sessions.py::_latest_cefr_level`` takes ``rows[0]`` and pitched
+        ``course_level.py::learner_level`` takes the first, and pitched
         a review session at the older plan's level because of it. Found 2026-09-12
         when a prompt-token trim removed the padding that made its regression
         test vacuous. ``rowid`` ascends with insertion, so DESC breaks the tie

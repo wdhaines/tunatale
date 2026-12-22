@@ -479,6 +479,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/cefr-level": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Cefr Level
+     * @description The active language's level now, and where it came from.
+     */
+    get: operations["get_cefr_level_api_cefr_level_get"];
+    /**
+     * Set Cefr Level
+     * @description Set the level for the active language, or clear it (``null``) to follow the course again.
+     */
+    put: operations["set_cefr_level_api_cefr_level_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/client-log": {
     parameters: {
       query?: never;
@@ -3259,6 +3283,21 @@ export interface components {
       };
     };
     /**
+     * EffectiveLevelResponse
+     * @description The CEFR level in use and its source (``generation.course_level.EffectiveLevel``).
+     */
+    EffectiveLevelResponse: {
+      /** Label */
+      label: string;
+      /** Level */
+      level: string;
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: "override" | "course" | "plan";
+    };
+    /**
      * FailedTakeResponse
      * @description A take the checks failed, and whether a new one took its place.
      */
@@ -3326,6 +3365,7 @@ export interface components {
       cefr_level: string;
       /** Days */
       days: components["schemas"]["CurriculumDayWithPosition"][];
+      effective_level: components["schemas"]["EffectiveLevelResponse"];
       /** Generation Mode */
       generation_mode: string;
       /** Id */
@@ -5274,6 +5314,14 @@ export interface components {
       ord: number;
     };
     /**
+     * SetCefrLevelRequest
+     * @description Body of PUT /api/cefr-level: the learner's level, or null to follow the course again.
+     */
+    SetCefrLevelRequest: {
+      /** Override */
+      override: ("A1" | "A2" | "B1" | "B2") | null;
+    };
+    /**
      * SetClozeSentenceRequest
      * @description Body of PUT /api/srs/items/{item_id}/cloze/sentence.
      *
@@ -6551,6 +6599,59 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["AuthStatusResponse"];
+        };
+      };
+    };
+  };
+  get_cefr_level_api_cefr_level_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EffectiveLevelResponse"];
+        };
+      };
+    };
+  };
+  set_cefr_level_api_cefr_level_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetCefrLevelRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EffectiveLevelResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

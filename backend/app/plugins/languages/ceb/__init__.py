@@ -5,7 +5,7 @@ from pathlib import Path
 
 from app.cards.field_map import BackFieldSpec, NotetypeProfile
 from app.cards.vocab_notetype import ALSO_FIELD, CEBUANO_VOCAB
-from app.languages import BuiltPayload, LanguageConfig, read_same_meaning, read_spelling_pairs, register
+from app.languages import BuiltPayload, CourseStep, LanguageConfig, read_same_meaning, read_spelling_pairs, register
 from app.models.language import NARRATOR_VOICE, Language
 from app.plugins.languages.ceb.a1_morphology import CEBUANO_A1_MORPHOLOGY
 from app.plugins.languages.ceb.contractions import RIVALS
@@ -48,6 +48,12 @@ _CEFR_DESCRIPTIONS = {
         "pa-, the accidental -an/-i, and nga before a clause after verbs of saying or knowing (niingon siya nga ...)"
     ),
     "B2": "Complex sentences, nuanced register and a variety of styles, idiomatic expressions",
+}
+
+# The same ranges by lesson (tunatale-ny9k): the ``group`` of a Wolff plan day -> its level. Part
+# Two (B2) is left out: we do not have the book, so how its lessons are numbered is not known.
+_WOLFF_STEPS = {
+    f"wolff-{n}": CourseStep("A1" if n <= 5 else "A2" if n <= 9 else "B1", f"Wolff {n}") for n in range(1, 16)
 }
 
 
@@ -341,6 +347,7 @@ register(
         # orchestrator-drafted and not yet native-checked (tunatale-u8nz.9).
         style_notes=_style_notes,
         cefr_descriptions=_CEFR_DESCRIPTIONS,
+        course_steps=_WOLFF_STEPS,
         function_words_path=_DATA / "function_words.json",
         numbers_path=_DATA / "numbers.json",
         spatial_path=_DATA / "spatial.json",

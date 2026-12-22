@@ -21,6 +21,7 @@ from app.api.models import (
 )
 from app.audio.model_pin import import_gemini_model
 from app.config import settings
+from app.generation.course_level import day_level
 from app.generation.glossing import ensure_dialogue_glosses
 from app.generation.json_parsing import parse_json_object
 from app.generation.key_phrase_repeats import drop_taught_key_phrases
@@ -89,7 +90,7 @@ async def generate_story(body: GenerateStoryRequest, request: Request):
             curriculum_day=curriculum_day,
             language=language,
             strategy=strategy,
-            cefr_level=curriculum.cefr_level,
+            cefr_level=day_level(curriculum, curriculum_day, store=store, srs_db=request.state.srs_db).level,
             srs_db=request.state.srs_db,
             review_pressure=curriculum.review_pressure(body.review_pressure),
             content_store=store,
@@ -292,7 +293,7 @@ async def get_story_prompt(
         days[0],
         language,
         ContentStrategy[strategy],
-        curriculum.cefr_level,
+        day_level(curriculum, days[0], store=store, srs_db=request.state.srs_db).level,
         srs_db=request.state.srs_db,
         review_pressure=curriculum.review_pressure(review_pressure),
         content_store=store,

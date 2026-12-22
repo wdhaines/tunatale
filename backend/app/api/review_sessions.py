@@ -71,6 +71,7 @@ from app.api.models import (
     SectionSelection,
 )
 from app.audio.render_service import render_lesson_audio
+from app.generation.course_level import learner_level
 from app.generation.glossing import ensure_dialogue_glosses
 from app.generation.ids import mint_id
 from app.generation.json_parsing import parse_json_object
@@ -88,8 +89,6 @@ _logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/review-sessions", tags=["review-sessions"])
 
-_FALLBACK_CEFR_LEVEL = "A2"
-
 # The refusal the learner reads when nothing is due. Lifted verbatim from the
 # lesson-page handler deleted in e17a6ba (recorded on bd tunatale-q2np) rather
 # than rewritten: "no vocabulary is due" is the part that tells them this is a
@@ -97,27 +96,10 @@ _FALLBACK_CEFR_LEVEL = "A2"
 _NOTHING_DUE = "Nothing to review right now — no vocabulary is due in this language today"
 
 
-def _latest_cefr_level(store) -> str:
-    """The level a new review session should be pitched at.
-
-    A session belongs to no curriculum, so it has no level of its own. Taking it
-    from the learner's most recent plan in this language is the answer the user
-    chose over a per-language setting and over a picker on the button, with the
-    downside stated: a session inherits a level from a plan it has nothing to do
-    with.
-
-    ⚠️ THE FALLBACK IS NOT AN EDGE CASE. A learner with no curricula at all must
-    still be able to make a review session — that independence is the whole point
-    of the surface — so "no plans yet" resolves to the same default
-    ``GenerateStoryRequest`` has always used, not to an error.
-
-    ``list_curricula`` is newest-first, and the store is already scoped to the
-    request's language.
-    """
-    rows = store.list_curricula()
-    if not rows:
-        return _FALLBACK_CEFR_LEVEL
-    return store.get_curriculum(rows[0]["id"]).cefr_level
+def _session_level(request: Request) -> str:
+    """The level a review session is pitched at: the learner's own, since a session belongs to no plan."""
+    state = request.state
+    return learner_level(state.language.code, store=state.content_store, srs_db=getattr(state, "srs_db", None)).level
 
 
 async def _generate_and_store(
@@ -147,7 +129,7 @@ async def _generate_and_store(
     srs_db = getattr(request.state, "srs_db", None)
 
     try:
-        lesson = await generator.generate_review_session(language, _latest_cefr_level(store), srs_db=srs_db)
+        lesson = await generator.generate_review_session(language, _session_level(request), srs_db=srs_db)
     except NoReviewVocabularyError as e:
         # 409, and with the learner's wording rather than the exception's. This is
         # the ONLY refusal that gets reworded, so the neighbouring 502 still reads
@@ -225,12 +207,11 @@ async def get_review_session_draft_prompt(request: Request):
     Selection happens HERE, once, and the chosen words are returned so the import
     can be told them rather than guessing.
     """
-    store = request.state.content_store
     srs_db = getattr(request.state, "srs_db", None)
     try:
         prompts = build_review_session_prompts(
             request.state.language,
-            _latest_cefr_level(store),
+            _session_level(request),
             srs_db=srs_db,
         )
     except NoReviewVocabularyError as e:
@@ -423,7 +404,7 @@ async def get_review_session_prompt(session_id: str, request: Request):
 
     prompts = build_review_session_prompts(
         request.state.language,
-        _latest_cefr_level(store),
+        _session_level(request),
         review_words=row["review_requested"] or (),
     )
 

@@ -1379,6 +1379,20 @@ class ProposedBatch(BaseModel):
     days: list[CurriculumDayWithPosition]
 
 
+class EffectiveLevelResponse(BaseModel):
+    """The CEFR level in use and its source (``generation.course_level.EffectiveLevel``)."""
+
+    level: str
+    source: Literal["override", "course", "plan"]
+    label: str
+
+
+class SetCefrLevelRequest(BaseModel):
+    """Body of PUT /api/cefr-level: the learner's level, or null to follow the course again."""
+
+    override: Literal["A1", "A2", "B1", "B2"] | None
+
+
 class GetCurriculumResponse(BaseModel):
     """Response of GET /api/curriculum/{curriculum_id}."""
 
@@ -1386,6 +1400,7 @@ class GetCurriculumResponse(BaseModel):
     topic: str
     language_code: str
     cefr_level: str
+    effective_level: EffectiveLevelResponse
     days: list[CurriculumDayWithPosition]
     proposed: ProposedBatch | None
     generation_mode: str

@@ -14,6 +14,7 @@
 	import { rateLimitStore } from '#lib/stores/rateLimit.svelte.js';
 	import type { PageData } from './$types';
 	import { t } from '#lib/i18n/i18n.svelte.js';
+	import { levelText } from '#lib/cefrLevel.js';
 
 	let { data }: { data: PageData } = $props();
 
@@ -29,6 +30,12 @@
 		initial.days.length > 0
 			? [{ role: 'event', content: t('plan.daysCommittedSoFar', { count: initial.days.length }) }]
 			: [];
+
+	// A plan that follows no course is at the level it was started at, so there is no source to name.
+	const level = $derived.by(() => {
+		const effective = data.curriculum.effective_level;
+		return effective && effective.source !== 'plan' ? levelText(effective) : data.curriculum.cefr_level;
+	});
 
 	let messages: ChatMessage[] = $state(initialMessages);
 	let proposed: ProposedBatch | null = $state(initial.proposed);
@@ -232,7 +239,7 @@
 		<header class="plan-head">
 			<h2>{data.curriculum.topic}</h2>
 			<p class="meta">
-				{data.curriculum.cefr_level} · {t('plan.committedDays', { count: committedCount })}
+				{level} · {t('plan.committedDays', { count: committedCount })}
 			</p>
 			<div class="head-controls">
 				<RateLimitWidget />
