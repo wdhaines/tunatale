@@ -8,10 +8,11 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import type { CurriculumDialogue } from '#lib/api.js';
-	import { t, type MessageKey } from '#lib/i18n/i18n.svelte.js';
+	import { t } from '#lib/i18n/i18n.svelte.js';
 	import { nameOf, splitTitle, type Familiarity, type RunPlace } from '#lib/playback/dialogueRun.js';
 	import { dialogueRun } from '#lib/stores/dialogueRun.svelte.js';
 	import { dialoguePasses, handsFreePassesPref, handsFreePref } from '#lib/stores/handsFreePref.svelte.js';
+	import FamiliarityChoices, { answerLabel } from './FamiliarityChoices.svelte';
 	import LoadError from './LoadError.svelte';
 	import Skeleton from './Skeleton.svelte';
 
@@ -19,13 +20,6 @@
 		curriculumId: string;
 	}
 	let { curriculumId }: Props = $props();
-
-	const ANSWERS: { value: Familiarity; label: MessageKey; often: MessageKey }[] = [
-		{ value: 'learning', label: 'dialogueRun.learning', often: 'dialogueRun.learningOften' },
-		{ value: 'well', label: 'dialogueRun.well', often: 'dialogueRun.wellOften' },
-		{ value: 'by_heart', label: 'dialogueRun.byHeart', often: 'dialogueRun.byHeartOften' }
-	];
-	const answerLabel = (f: Familiarity) => t(ANSWERS.find((a) => a.value === f)!.label);
 
 	let loading = $state<'loading' | 'loaded' | 'failed'>('loading');
 	let open = $state(false);
@@ -149,15 +143,8 @@
 					>{answerLabel(d.familiarity)} <span aria-hidden="true">▾</span></button>
 				</div>
 				{#if choosing === d.day}
-					<div class="choices" role="group" aria-label={t('dialogueRun.question')}>
-						{#each ANSWERS as a (a.value)}
-							<button
-								type="button"
-								class:on={d.familiarity === a.value}
-								aria-pressed={d.familiarity === a.value}
-								onclick={() => answer(d.day, a.value)}
-							>{t(a.label)}<small>{t(a.often)}</small></button>
-						{/each}
+					<div class="choosing">
+						<FamiliarityChoices value={d.familiarity} onanswer={(f) => answer(d.day, f)} />
 					</div>
 				{/if}
 				{#if saveFailed === d.day}
@@ -292,35 +279,8 @@
 		font-weight: 600;
 		white-space: nowrap;
 	}
-	.choices {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
+	.choosing {
 		margin: 0 1rem 0.7rem;
-		border: 1px solid var(--color-border);
-		border-radius: 12px;
-		overflow: hidden;
-	}
-	.choices button {
-		min-height: 44px;
-		padding: 0.5rem 0.2rem;
-		border: 0;
-		border-left: 1px solid var(--color-border);
-		border-radius: 0;
-		background: var(--color-surface);
-		color: var(--color-text);
-		font-size: 0.86rem;
-		font-weight: 600;
-		line-height: 1.2;
-	}
-	.choices button:first-child {
-		border-left: 0;
-	}
-	.choices small {
-		font-size: 0.72rem;
-	}
-	.choices .on {
-		background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
-		color: var(--color-primary);
 	}
 	.save-failed {
 		margin: 0;

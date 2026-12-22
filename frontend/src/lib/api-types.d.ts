@@ -3419,6 +3419,21 @@ export interface components {
       text: string;
     };
     /**
+     * GradePlanDialogue
+     * @description The dialogue a Grade page asks about: where its answer is stored, and the answer (tunatale-h0q3.121).
+     */
+    GradePlanDialogue: {
+      /** Curriculum Id */
+      curriculum_id: string;
+      /** Day */
+      day: number;
+      /**
+       * Familiarity
+       * @enum {string}
+       */
+      familiarity: "learning" | "well" | "by_heart";
+    };
+    /**
      * GradePlanLater
      * @description How many of the lesson's directions fall past the range, per direction.
      */
@@ -3435,6 +3450,7 @@ export interface components {
     GradePlanResponse: {
       /** Cards */
       cards: components["schemas"]["GradePlanCard"][];
+      dialogue: components["schemas"]["GradePlanDialogue"] | null;
       /** Last Studied At */
       last_studied_at: string | null;
       later: components["schemas"]["GradePlanLater"];

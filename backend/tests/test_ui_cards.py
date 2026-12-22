@@ -25,6 +25,7 @@ from app.srs.ui_cards import PER_DAY, UI_SOURCE, UI_TAG, UiCard, load_ui_cards, 
 from app.srs.ui_switch import CardKey, label_gates
 from tests._helpers.anki_sync_create_new import FakeReader, _make_dual_collection_conn
 from tests._helpers.col_crt import col_crt_of
+from tests.test_ui_switch import FORMS_WITH_CARDS
 
 LANG = "ceb"
 DAY = date(2026, 12, 7)
@@ -51,16 +52,17 @@ def _serve_order(day: list[UiCard]) -> list[UiCard]:
 
 
 class TestUiCardsData:
-    def test_the_plan_is_133_new_notes_and_8_moves(self):
+    def test_the_plan_is_146_new_notes_and_8_moves(self):
         """27 new notes on 12-05, pass 4's six, pass 5's 62, pass 6's three, pass 7's 26 and pass 8's nine (tunatale-xqqz.8/.10, owner 12-07).
 
         Review 12-07 (tunatale-hc0x): pass 7's dautan became a move of the base list's daotan (R1), and
         galamiton 'device' got the row the owner's "add all 9" gives a cardless gate (R5). The review of
         PR #527 found pass 5's limpiyo the same case as dautan: a move of the base list's limpyo (N1).
         gradePage.held (tunatale-oj7x, 2026-12-11) adds hulat 'wait', the one word it gates on with no card.
+        The 13 changed forms the labels showed on 12-22 (tunatale-pep4) get a card each.
         """
         cards = _cards()
-        assert sum(c.planned == "new" for c in cards) == 133
+        assert sum(c.planned == "new" for c in cards) == 146
         assert sorted(c.text for c in cards if c.planned == "queued") == [
             "daotan",
             "limpyo",
@@ -87,6 +89,17 @@ class TestUiCardsData:
         for day in _days(_cards()):
             kinds = [c.planned for c in day]
             assert kinds == sorted(kinds, key=lambda k: k != "new"), kinds
+
+    def test_the_form_cards_come_next_not_last(self):
+        """tunatale-pep4: 48 rows were out on 12-22. The forms' labels went back to English, so their
+        cards follow at once (five days), not after the 93 rows still waiting (a month)."""
+        texts = [c.text for c in _cards()]
+        assert texts[47] == "gihapon"
+        days = [set(texts[i : i + PER_DAY]) for i in range(48, 63, PER_DAY)]
+        assert {"nahibal-an", "niini", "nakit-an"} == days[0]
+        assert set().union(*days) >= FORMS_WITH_CARDS
+        for pair in ({"gradohan", "gigradohan"}, {"makit-i", "nakit-an"}):
+            assert all(len(pair & day) < 2 for day in days), pair
 
     def test_every_card_gates_a_label_that_stays(self):
         catalog = json.loads(get_ui_catalog_path(LANG).read_text(encoding="utf-8"))
@@ -182,6 +195,14 @@ class TestRelease:
         assert found[("sa dili pa", "")] == [_id(db, "sa dili pa")]
         assert found[("basa", "read")] == [_id(db, "basa", "read")]
         assert found[("basa", "")] == [_id(db, "basa")]
+
+    def test_a_form_card_is_keyed_by_the_form(self):
+        """tunatale-pep4: its lemma is its own spelling, so it never answers for the root's card."""
+        db = _db()
+        form = UiCard("nahibal-an", "", "known, found out", "verb", "new")
+        release_ui_cards(db, [form], language_code=LANG, today=DAY)
+        found = db.ui_word_cards([("nahibal-an", ""), ("hibalo", "")])
+        assert found == {("nahibal-an", ""): [_id(db, "nahibal-an")], ("hibalo", ""): []}
 
     def test_a_sense_card_starts_with_its_understand_side_live(self):
         """ocv3 suspends a second sense's recognition; that would keep Read English forever."""

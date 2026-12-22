@@ -2320,6 +2320,14 @@ class GradeSuggestions(BaseModel):
     budget: GradeBudget
 
 
+class GradePlanDialogue(BaseModel):
+    """The dialogue a Grade page asks about: where its answer is stored, and the answer (tunatale-h0q3.121)."""
+
+    curriculum_id: str
+    day: int
+    familiarity: Familiarity
+
+
 class GradePlanResponse(BaseModel):
     """Response of GET /api/srs/content/{id}/grade-plan."""
 
@@ -2335,6 +2343,8 @@ class GradePlanResponse(BaseModel):
     # Directions of the lesson's cards that exist and are still NEW: card
     # reviews introduce them, Grade does not.
     waiting_new: int
+    # None for a lesson with no dialogue, and for a review session.
+    dialogue: GradePlanDialogue | None
     suggestions: GradeSuggestions
     # A lesson line (as the transcript has it) -> the text its sentence card shows,
     # for the Say it list to draw the card's spelling (tunatale-sdhu).

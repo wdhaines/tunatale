@@ -62,6 +62,7 @@ from app.api.srs import (
     drill_view_dict,
 )
 from app.llm.translate import generate_word_gloss
+from app.models.lesson import has_dialogue_pass
 from app.models.srs_item import Direction, DirectionState, SRSItem, SRSState
 from app.srs import sentence_mining
 from app.srs.affix_drill_card import affix_card_key
@@ -250,6 +251,7 @@ async def get_grade_plan(
         "cards": rows,
         "later": later,
         "waiting_new": waiting_new,
+        "dialogue": _dialogue(db, request.state.content_store, lesson, content_id),
         "suggestions": {
             "words": [
                 {"key": c["lemma"], "text": c["text"], "gloss": c["translation"], "will_create": c["will_create"]}
@@ -267,6 +269,20 @@ async def get_grade_plan(
         },
         "line_spellings": _line_spellings(db, lesson),
     }
+
+
+def _dialogue(db, store, lesson, content_id: str) -> dict | None:
+    """The dialogue *content_id* is, with the learner's answer; ``None`` for a drill lesson or a review session.
+
+    The answer belongs to the course day, so a corrected lesson shows the one given
+    before the correction (``PUT /api/curriculum/{id}/dialogues/{day}`` stores it).
+    """
+    days = store.days_of_lessons([content_id]) if has_dialogue_pass(lesson) else []
+    if not days:
+        return None
+    ((curriculum_id, day),) = days
+    answer = db.dialogue_familiarity(curriculum_id).get(day, "learning")
+    return {"curriculum_id": curriculum_id, "day": day, "familiarity": answer}
 
 
 def _line_spellings(db, lesson) -> dict[str, str]:

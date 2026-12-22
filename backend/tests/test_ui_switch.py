@@ -22,6 +22,23 @@ from app.srs.ui_switch import CardKey, label_gates, switched_keys, switches_at_o
 
 LANG = "ceb"
 
+# Owner 12-22: the 13 changed forms on screen that day, and no others.
+FORMS_WITH_CARDS = {
+    "adlawa",
+    "gigradohan",
+    "gisulti",
+    "gradohan",
+    "kaduha",
+    "liksiyona",
+    "makit-i",
+    "mogawas",
+    "nagbalik",
+    "nagtrabaho",
+    "nahibal-an",
+    "nakit-an",
+    "niini",
+}
+
 
 def _card(db: SRSDatabase, text: str, *, disambig: str = "", translation: str = "", lemma: str | None = None) -> int:
     unit = SyntacticUnit(
@@ -84,6 +101,7 @@ PROGRESS = {
         _word("sumbanan", "sumbanan"),
     ],
 }
+KNOWN_LABEL = {"text": "Nahibal-an", "words": [_word("Nahibal-an", "hibalo", form_card="nahibal-an")]}
 READ = {"text": "Basa", "words": [_word("Basa", "basa", disambig_key="read")]}
 
 
@@ -111,6 +129,14 @@ class TestLabelGates:
     def test_a_word_cited_twice_gates_once(self):
         twice = {"text": "Bag-o ug bag-o", "words": [_word("Bag-o", "bag-o"), _word("bag-o", "bag-o")]}
         assert label_gates(twice) == [CardKey("bag-o")]
+
+    def test_a_form_with_a_card_of_its_own_gates_on_that_card(self):
+        """tunatale-pep4 (owner 12-19): the root's card is not enough for a form nothing taught."""
+        assert label_gates(KNOWN_LABEL) == [CardKey("nahibal-an")]
+
+    def test_a_form_with_no_card_keeps_the_roots_gate(self):
+        """Owner 12-22: form cards for the listed forms only."""
+        assert label_gates({"text": "Gihatag", "words": [_word("Gihatag", "hatag")]}) == [CardKey("hatag")]
 
     def test_lemmas_are_casefolded(self):
         assert label_gates({"text": "X", "words": [_word("Bag-o", "Bag-o")]}) == [CardKey("bag-o")]
@@ -168,6 +194,28 @@ class TestSwitchLine:
         )
         db.add_collocation(unit, language_code=LANG)
         assert _switched(db, {"common.ok": SIGE}) == set()
+
+
+class TestFormCards:
+    """tunatale-pep4: "Nahibal-an" waited only on hibalo, and switched before anything taught the form."""
+
+    def test_the_root_no_longer_switches_it_even_when_latched(self, db):
+        """No data step: the root's latch stays, and the label stops reading it."""
+        root = {"text": "Hibalo", "words": [_word("Hibalo", "hibalo")]}
+        _recognition(db, _card(db, "hibalo", lemma="hibalo"), SRSState.REVIEW, 30.0)
+        assert _switched(db, {"x.root": root, "tooltip.known": KNOWN_LABEL}) == {"x.root"}
+
+    def test_the_forms_own_card_switches_it_at_the_line(self, db):
+        row = _card(db, "nahibal-an", lemma="nahibal-an")
+        _recognition(db, row, SRSState.REVIEW, 6.99)
+        assert _switched(db, {"tooltip.known": KNOWN_LABEL}) == set()
+        _recognition(db, row, SRSState.REVIEW, 7.0)
+        assert _switched(db, {"tooltip.known": KNOWN_LABEL}) == {"tooltip.known"}
+
+    def test_the_forms_card_never_answers_for_the_root(self, db):
+        root = {"text": "Hibalo", "words": [_word("Hibalo", "hibalo")]}
+        _recognition(db, _card(db, "nahibal-an", lemma="nahibal-an"), SRSState.REVIEW, 30.0)
+        assert _switched(db, {"x.root": root}) == set()
 
 
 class TestFunctionWords:
@@ -484,6 +532,39 @@ class TestCebuanoCatalog:
         assert CardKey("human") not in keys
         # The pronoun ka (Sigurado ka?) still gates; only the numeral linker does not.
         assert CardKey("ka") in keys
+
+    def test_every_use_of_a_form_with_a_card_waits_on_that_card(self):
+        """tunatale-pep4: a new label that uses one of the listed forms must name its card, linker or not
+        (niining, nakit-ang), and no label may name a form card the list does not bring in."""
+        import json
+
+        from app.languages import get_ui_cards_path, get_ui_catalog_path
+        from app.srs.ui_cards import load_ui_cards
+
+        listed = {c.text for c in load_ui_cards(get_ui_cards_path("ceb")) if not c.disambig}
+        words = [
+            (key, word)
+            for key, entry in json.loads(get_ui_catalog_path("ceb").read_text(encoding="utf-8"))["messages"].items()
+            for word in entry["words"]
+        ]
+        forms = {word["form_card"] for _, word in words if "form_card" in word}
+        assert forms == FORMS_WITH_CARDS
+        assert forms <= listed
+        for key, word in words:
+            form = word["form"].casefold()
+            bare = next((b for b in (form, form.removesuffix("ng"), form.removesuffix("y")) if b in forms), None)
+            assert word.get("form_card") == bare, f"{key}: {word['form']}"
+
+    def test_the_shipped_known_label_waits_on_its_form(self, db):
+        import json
+
+        from app.languages import get_ui_catalog_path
+
+        catalog = json.loads(get_ui_catalog_path("ceb").read_text(encoding="utf-8"))
+        _recognition(db, _card(db, "hibalo", lemma="hibalo"), SRSState.REVIEW, 30.0)
+        assert "tooltip.known" not in switched_keys(db, catalog)
+        _recognition(db, _card(db, "nahibal-an", lemma="nahibal-an"), SRSState.REVIEW, 8.0)
+        assert "tooltip.known" in switched_keys(db, catalog)
 
 
 @pytest.fixture
