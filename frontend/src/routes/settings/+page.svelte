@@ -102,7 +102,7 @@
 			{#each THEME_OPTIONS as option (option.value)}
 				<button
 					type="button"
-					class="segment"
+					class="segment tap"
 					class:active={themeStore.pref === option.value}
 					aria-pressed={themeStore.pref === option.value}
 					onclick={() => themeStore.set(option.value)}
@@ -162,7 +162,7 @@
 					{#each SOURCES as option (option.value)}
 						<button
 							type="button"
-							class="segment"
+							class="segment tap"
 							class:active={source === option.value}
 							aria-pressed={source === option.value}
 							onclick={() => chooseSource(option.value)}>{t(option.label)}</button

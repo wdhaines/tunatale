@@ -66,14 +66,14 @@
 	<div class="tools">
 		<!-- Twice, because the target differs: the grid's trigger cell on a desktop, the
 		     card heading on a phone, and an anchor into a display:none box scrolls nowhere. -->
-		<nav class="jump wide" aria-label={t('reference.jumpTo')}>
+		<nav class="jump wide tap-row" aria-label={t('reference.jumpTo')}>
 			{#each chart.groups as group (group.id)}
-				<a class="jump-link g-{group.id}" href="#group-{group.id}">{group.label}</a>
+				<a class="jump-link g-{group.id} tap" href="#group-{group.id}">{group.label}</a>
 			{/each}
 		</nav>
-		<nav class="jump narrow" aria-label={t('reference.jumpTo')}>
+		<nav class="jump narrow tap-row" aria-label={t('reference.jumpTo')}>
 			{#each chart.groups as group (group.id)}
-				<a class="jump-link g-{group.id}" href="#card-group-{group.id}">{group.label}</a>
+				<a class="jump-link g-{group.id} tap" href="#card-group-{group.id}">{group.label}</a>
 			{/each}
 		</nav>
 		<label class="lit-toggle">

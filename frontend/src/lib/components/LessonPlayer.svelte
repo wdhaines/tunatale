@@ -831,25 +831,25 @@
 	{#if trackMode && !drillOnly && !roleOnly && (phaseRow || !compact)}
 		<div class="phase-row">
 			<button
-				class="phase-btn"
+				class="phase-btn tap"
 				class:active={phase === 'key_phrases'}
 				onclick={() => onPhaseClick('key_phrases')}
 			>{t('lessonPlayer.keyPhrases')}</button>
 			<button
-				class="phase-btn"
+				class="phase-btn tap"
 				class:active={phase === 'dialogue'}
 				onclick={() => onPhaseClick('dialogue')}
 			>{t('lessonPlayer.dialogue')}</button>
 			{#if hasDrill}
 				<button
-					class="phase-btn"
+					class="phase-btn tap"
 					class:active={phase === 'drill'}
 					onclick={() => onPhaseClick('drill')}
 				>{t('lessonPlayer.drill')}</button>
 			{/if}
 			{#if hasRole}
 				<button
-					class="phase-btn"
+					class="phase-btn tap"
 					class:active={phase === 'role'}
 					onclick={() => onPhaseClick('role')}
 				>{t('lessonPlayer.role')}</button>
@@ -917,14 +917,14 @@
 			<!-- Icon-only step buttons, Repeat keeps its word: five labelled buttons
 			     overflow a 412px Android screen (measured, tunatale-0w2w). The
 			     aria-label carries the name the text used to. -->
-			<button class="ctrl-btn small icon-only" onclick={() => ctrl.restartSection()} title={t('lessonPlayer.restartSection')} aria-label={t('lessonPlayer.restartSection')}>
+			<button class="ctrl-btn small icon-only tap" onclick={() => ctrl.restartSection()} title={t('lessonPlayer.restartSection')} aria-label={t('lessonPlayer.restartSection')}>
 				<svg viewBox="0 0 16 16" width="1em" height="1em" style="vertical-align:middle" aria-hidden="true"><rect x="2" y="2" width="2" height="12" rx="1" fill="currentColor"/><polygon points="14,2 6,8 14,14" fill="currentColor"/></svg>
 			</button>
-			<button class="ctrl-btn small icon-only" onclick={() => ctrl.prevCue()} title={t('lessonPlayer.previousSentence')} aria-label={t('lessonPlayer.previousSentence')}>
+			<button class="ctrl-btn small icon-only tap" onclick={() => ctrl.prevCue()} title={t('lessonPlayer.previousSentence')} aria-label={t('lessonPlayer.previousSentence')}>
 				<svg viewBox="0 0 16 16" width="1em" height="1em" style="vertical-align:middle" aria-hidden="true"><polygon points="12,2 4,8 12,14" fill="currentColor"/></svg>
 			</button>
 			<button
-				class="ctrl-btn small"
+				class="ctrl-btn small tap"
 				class:active={ctrl.repeatLatched}
 				aria-pressed={ctrl.repeatLatched}
 				onclick={() => ctrl.toggleRepeatLatch()}
@@ -933,11 +933,11 @@
 				{t('lessonPlayer.repeat')}
 				<svg viewBox="0 0 16 16" width="1em" height="1em" style="vertical-align:middle"><path d="M4 8a4 4 0 0 1 7.5-2L10 8h3V4l-1 1a5 5 0 0 0-9 3h1zm8 0a4 4 0 0 1-7.5 2L6 8H3v4l1-1a5 5 0 0 0 9-3h-1z" fill="currentColor"/></svg>
 			</button>
-			<button class="ctrl-btn small icon-only" onclick={() => ctrl.nextCue()} title={t('lessonPlayer.nextSentence')} aria-label={t('lessonPlayer.nextSentence')}>
+			<button class="ctrl-btn small icon-only tap" onclick={() => ctrl.nextCue()} title={t('lessonPlayer.nextSentence')} aria-label={t('lessonPlayer.nextSentence')}>
 				<svg viewBox="0 0 16 16" width="1em" height="1em" style="vertical-align:middle" aria-hidden="true"><polygon points="4,2 12,8 4,14" fill="currentColor"/></svg>
 			</button>
 			<button
-				class="ctrl-btn small icon-only"
+				class="ctrl-btn small icon-only tap"
 				onclick={() => ctrl.nextSectionAction()}
 				title={t('lessonPlayer.nextSection')}
 				aria-label={t('lessonPlayer.nextSection')}
@@ -1374,6 +1374,14 @@
 	.scrubber {
 		width: 100%;
 		cursor: pointer;
+	}
+	/* A taller thing to grab on a phone, in the place the thin one had (tunatale-kmln). */
+	@media (pointer: coarse) {
+		.scrubber {
+			position: relative; /* over the time labels it now reaches */
+			height: 2.25rem;
+			margin-block: calc((1rem - 2.25rem) / 2 + 2px); /* 2px: the browser's own */
+		}
 	}
 	.time-labels {
 		display: flex;

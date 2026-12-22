@@ -29,10 +29,10 @@
 {#if prev || next}
 	<nav class="pager-band" aria-label={ariaLabel}>
 		{#if prev}
-			<a class="pager-link" href={prev.href}>← {prev.label}</a>
+			<a class="pager-link tap" href={prev.href}>← {prev.label}</a>
 		{/if}
 		{#if next}
-			<a class="pager-link pager-next" href={next.href}>{next.label} →</a>
+			<a class="pager-link pager-next tap" href={next.href}>{next.label} →</a>
 		{/if}
 	</nav>
 {:else if pending}

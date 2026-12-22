@@ -215,10 +215,10 @@
 				}}
 			/>
 		{/if}
-		<a class="plan-link" href="/c/{data.curriculum.id}/plan">{t('curriculum.planLink')} →</a>
+		<a class="plan-link tap" href="/c/{data.curriculum.id}/plan">{t('curriculum.planLink')} →</a>
 		<button
 			type="button"
-			class="delete-btn"
+			class="delete-btn tap"
 			class:confirming={confirmingDelete}
 			aria-label={confirmingDelete
 				? t('curriculum.confirmDeleteTopic', { topic: data.curriculum.topic })

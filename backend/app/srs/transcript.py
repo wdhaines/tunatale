@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import NamedTuple
 
 from app.cards.cloze_source import parse_inflection_forms
@@ -34,6 +34,7 @@ from app.models.lesson import (
 )
 from app.models.srs_item import Direction, DirectionState, SRSItem, SRSState
 from app.models.syntactic_unit import deserialize_extras
+from app.srs.anki_mirror.queue_engine import _learning_ripe
 from app.srs.anki_mirror.rollover import anki_today
 from app.srs.collocation_matcher import match_spans
 from app.srs.database import SRSDatabase
@@ -138,16 +139,16 @@ class WordToken:
     produce_progress: float | None = None
     # The blur-as-cloze reader's own direction lookup (bd tunatale-dvdm.3): the
     # word's OWN card has a PRODUCTION direction that is a due review-ramp card
-    # (learning/review/relearning, due today — `_is_due`). Production-NEW never
+    # (learning/review/relearning, due now — `_DueClock.is_due`). Production-NEW never
     # qualifies: the reader never introduces a production card. Independent of
     # `resolve_active_direction` on purpose — the reader stays recognition-based
     # and this flag does not move `is_due`. The frontend blurs on it only when
     # the "practise production" setting is on.
     production_due: bool = False
-    # Days past due over the ACTIVE direction's stability (_overdue_ratio);
+    # Days past due over the ACTIVE direction's stability (_DueClock.overdue_ratio);
     # None unless is_due. The reader's heavier-bold for overdue words.
     overdue_ratio: float | None = None
-    # Whole days until the ACTIVE direction is due (_due_in_days); None when it is due or
+    # Whole days until the ACTIVE direction is due (_DueClock.due_in_days); None when it is due or
     # not on the review ramp. The popover's "Not Due · in 8d" (tunatale-v7c4.1).
     due_in_days: int | None = None
     # The reader's *Make a production card* (tunatale-dvdm.4): "offer" when the
@@ -439,7 +440,7 @@ def _is_reviewable(ds: DirectionState) -> bool:
 
     Matches the review queue's non-reviewable set (database._NON_REVIEWABLE_STATES):
     NEW is gated by the daily cap; SUSPENDED/KNOWN are off the ramp; BURIED is
-    sibling-deferred for the day. This is the due-independent half of _is_due.
+    sibling-deferred for the day. This is the due-independent half of _DueClock.is_due.
     """
     return ds.state not in _NON_REVIEWABLE_STATES
 
@@ -453,33 +454,53 @@ def _is_read_reviewable(ds: DirectionState) -> bool:
     return ds.state not in _READ_AHEAD_TERMINAL_STATES
 
 
-def _is_due(ds: DirectionState, today: date) -> bool:
-    """True when the direction state is actionable (not new/known/suspended/buried) and due."""
-    # A buried card has due_at.date() == today but is NOT due — don't bold it.
-    if not _is_reviewable(ds):
-        return False
-    return ds.due_at.date() <= today
+class _DueClock:
+    """Which directions are due for the reader, on Anki day *today* at the instant *now*.
 
-
-def _overdue_ratio(ds: DirectionState, today: date) -> float | None:
-    """How far past due a due direction is, in multiples of its stability.
-
-    The reader extends a due word's bold by this (bd tunatale-yh47.3: >= 1x its
-    stability reads heavier, >= 3x heaviest). Stability does not decay while a
-    deck sits unused, so a long-dormant word keeps its band; this ratio is what
-    says it has not been checked in time. None when not due or when there is no
-    measured memory to divide by. Days are the same day rule ``_is_due`` uses.
+    A review card is due on a day. A (re)learning step is due as the queue has it
+    (``queue_engine._learning_ripe``): at its instant, or on its date when it is a step of a
+    day or more (``db.day_level_directions``). By date alone, a step of ten minutes taken
+    after 19:00 in New York was due "in 1d", its UTC date (tunatale-v7c4.6).
     """
-    if not _is_due(ds, today) or ds.stability <= 0:
-        return None
-    return (today - ds.due_at.date()).days / ds.stability
 
+    def __init__(self, db: SRSDatabase, today: date, now: datetime) -> None:
+        self._db, self._today, self._now = db, today, now
+        self._day_level: dict[int, set[tuple[int, Direction]]] = {}
 
-def _due_in_days(ds: DirectionState, today: date) -> int | None:
-    """Whole days until a direction on the review ramp is due; None when it is due or off the ramp."""
-    if not _is_reviewable(ds) or _is_due(ds, today):
-        return None
-    return (ds.due_at.date() - today).days
+    def _is_instant(self, card_id: int, ds: DirectionState) -> bool:
+        """Whether the due is a moment, not a day: a (re)learning step shorter than a day."""
+        if ds.state not in (SRSState.LEARNING, SRSState.RELEARNING):
+            return False
+        if card_id not in self._day_level:
+            self._day_level[card_id] = self._db.day_level_directions([card_id])
+        return (card_id, ds.direction) not in self._day_level[card_id]
+
+    def is_due(self, card_id: int, ds: DirectionState) -> bool:
+        """True when the direction state is actionable (not new/known/suspended/buried) and due."""
+        # A buried card has due_at.date() == today but is NOT due — don't bold it.
+        if not _is_reviewable(ds):
+            return False
+        return _learning_ripe(ds, self._now, self._today, day_level=not self._is_instant(card_id, ds))
+
+    def overdue_ratio(self, card_id: int, ds: DirectionState) -> float | None:
+        """How far past due a due direction is, in multiples of its stability.
+
+        The reader extends a due word's bold by this (bd tunatale-yh47.3: >= 1x its
+        stability reads heavier, >= 3x heaviest). Stability does not decay while a
+        deck sits unused, so a long-dormant word keeps its band; this ratio is what
+        says it has not been checked in time. None when not due or when there is no
+        measured memory to divide by. Never below 0: an evening step that has come
+        due has tomorrow's UTC date.
+        """
+        if not self.is_due(card_id, ds) or ds.stability <= 0:
+            return None
+        return max(0, (self._today - ds.due_at.date()).days) / ds.stability
+
+    def due_in_days(self, card_id: int, ds: DirectionState) -> int | None:
+        """Whole days until a direction on the review ramp is due; None when it is due, off the ramp, or due today."""
+        if not _is_reviewable(ds) or self.is_due(card_id, ds) or self._is_instant(card_id, ds):
+            return None
+        return (ds.due_at.date() - self._today).days
 
 
 def _inflection_feature_for(
@@ -742,6 +763,7 @@ def extract_transcript(
     db: SRSDatabase,
     lemmatizer: Lemmatizer,
     today: date | None = None,
+    now: datetime | None = None,
 ) -> TranscriptData:
     """Extract transcript data from a lesson with current SRS states.
 
@@ -751,11 +773,12 @@ def extract_transcript(
     progress, inflectable, inflection_feature).
     """
     if today is None:
-        # Anki-day rollover, not local midnight — feeds _is_due's `due_at.date()
+        # Anki-day rollover, not local midnight — feeds _DueClock's `due_at.date()
         # <= today` comparison. date.today() would bold a card as due up to a
         # day early in the [midnight, 4 AM) local window (the documented
         # is_due bolding divergence).
         today = anki_today()
+    clock = _DueClock(db, today, now or datetime.now(UTC))
 
     natural_speed = next(
         (s for s in lesson.sections if s.section_type == SectionType.NATURAL_SPEED),
@@ -976,9 +999,9 @@ def extract_transcript(
                     active_direction_str = active_dir.value
                     active_ds = item.directions[active_dir]
                     active_state_val = active_ds.state.value
-                    is_due_flag = _is_due(active_ds, today)
-                    overdue_ratio_val = _overdue_ratio(active_ds, today)
-                    due_in_days_val = _due_in_days(active_ds, today)
+                    is_due_flag = clock.is_due(resolved_item_id, active_ds)
+                    overdue_ratio_val = clock.overdue_ratio(resolved_item_id, active_ds)
+                    due_in_days_val = clock.due_in_days(resolved_item_id, active_ds)
                     # Twin rails (bd tunatale-yh47): per-direction mastery bands.
                     # A word resolved to an exact-surface inflection cloze reads
                     # its PRODUCTION from the cloze itself, but its UNDERSTAND
@@ -1007,7 +1030,7 @@ def extract_transcript(
                     else:
                         rail_rec = item.directions.get(Direction.RECOGNITION)
                         rail_prod = item.directions.get(Direction.PRODUCTION)
-                    production_due_flag = rail_prod is not None and _is_due(rail_prod, today)
+                    production_due_flag = rail_prod is not None and clock.is_due(resolved_item_id, rail_prod)
                     understand_band = direction_band(rail_rec)
                     produce_band = direction_band(rail_prod)
                     understand_stability = band_stability(understand_band, rail_rec)
@@ -1020,7 +1043,7 @@ def extract_transcript(
                     rec_ds = item.directions.get(Direction.RECOGNITION)
                     recognition_reviewable_flag = rec_ds is not None and _is_read_reviewable(rec_ds)
                     recognition_state_val = rec_ds.state.value if rec_ds is not None else None
-                    recognition_is_due_flag = _is_due(rec_ds, today) if rec_ds is not None else False
+                    recognition_is_due_flag = clock.is_due(resolved_item_id, rec_ds) if rec_ds is not None else False
                     # A due card is never "known": the preview applies the same
                     # guard (it defers only "ahead" cards), and the mastery
                     # line's due bucket relies on the two being exclusive. Under
@@ -1142,7 +1165,7 @@ def extract_transcript(
                         coll_item.syntactic_unit.text,
                         coll_item.syntactic_unit.translation or None,
                         compute_mastery_progress(coll_item.directions.values()),
-                        coll_active_ds is not None and _is_due(coll_active_ds, today),
+                        coll_active_ds is not None and clock.is_due(span_id, coll_active_ds),
                         direction_band(coll_item.directions.get(Direction.RECOGNITION)),
                         direction_band(coll_item.directions.get(Direction.PRODUCTION)),
                     )

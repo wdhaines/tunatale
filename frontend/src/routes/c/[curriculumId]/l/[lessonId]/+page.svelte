@@ -562,7 +562,7 @@
 		sideKey={data.lesson.id}
 	>
 		{#snippet headerAbove()}
-				<a class="breadcrumb" href="/c/{data.curriculum.id}">← {data.curriculum.topic}</a>
+				<a class="breadcrumb tap" href="/c/{data.curriculum.id}">← {data.curriculum.topic}</a>
 				<!-- Day pager: its own full-width band directly under the curriculum link,
 				     prev hard left and next hard right, so it reads as one axis of travel
 				     rather than two links fighting the breadcrumb for the same corner. -->
@@ -626,7 +626,7 @@
 	<!-- Rare actions live folded away: downloads for offline use, regeneration
 	     as the destructive-ish last resort. -->
 	<details class="card tools-card">
-		<summary>{t('lessonPage.lessonTools')}</summary>
+		<summary class="tap">{t('lessonPage.lessonTools')}</summary>
 		<AudioDownloads {audio} />
 		{#if audio}
 			<!-- Keyed on the lesson: in-page navigation must not carry this

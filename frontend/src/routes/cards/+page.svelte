@@ -307,11 +307,12 @@
 		<div class="controls">
 			<input
 				type="search"
+				class="tap-field"
 				placeholder={t('cards.searchPlaceholder')}
 				bind:value={search}
 				oninput={onSearchInput}
 			/>
-			<select bind:value={stateFilter} onchange={() => { page = 0; }}>
+			<select class="tap-field" bind:value={stateFilter} onchange={() => { page = 0; }}>
 				<option value="">{t('cards.allStates')}</option>
 				<option value="new">{t('cards.stateNew')}</option>
 				<option value="learning">{t('cards.stateLearning')}</option>
@@ -336,9 +337,9 @@
 
 	<div class="table-wrap" class:updating={loading && loaded} aria-busy={loading}>
 		<div class="row header">
-			<span class="col-check">
+			<label class="col-check tap">
 				<input type="checkbox" checked={selected.size === items.length && items.length > 0} onchange={toggleSelectAll} />
-			</span>
+			</label>
 			<span class="col-img"></span>
 			<span class="col-text"><button class="sort-btn" onclick={() => setSort('text')}>{t('cards.colText')}{sortIndicator('text')}</button></span>
 			<span class="col-trans"><button class="sort-btn" onclick={() => setSort('translation')}>{t('cards.colTranslation')}{sortIndicator('translation')}</button></span>
@@ -383,9 +384,9 @@
 					</div>
 				{:else}
 					<div class="row" class:focused={item.id === focusId} data-item-id={item.id}>
-						<span class="col-check">
+						<label class="col-check tap">
 							<input type="checkbox" checked={selected.has(item.id)} onchange={() => toggleSelect(item.id)} />
-						</span>
+						</label>
 						<span class="col-img">
 							{#if item.image_url}
 								<button class="thumb-btn" onclick={() => { closeMenu(); imageEditItem = item; }} title={t('cards.changeImageTitle')}>

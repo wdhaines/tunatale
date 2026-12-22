@@ -68,6 +68,7 @@
 		gap: 0.75rem;
 	}
 	.curric-card {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: 0.6rem;
@@ -85,6 +86,14 @@
 		gap: 0.25rem;
 		text-decoration: none;
 		color: var(--color-text);
+	}
+	/* The whole card is the link, its note and padding too (tunatale-kmln). The link
+	   keeps its own words, so a screen reader hears the title and not the card. */
+	a.card-link::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
 	}
 	.topic {
 		font-size: 1.05rem;

@@ -18,7 +18,7 @@
 </script>
 
 <div class="listen-actions" class:with-recall={recallInline}>
-	{#if gradeHref}<a class="grade-link" href={gradeHref}>{t('gradePage.open')}</a>{/if}
+	{#if gradeHref}<a class="grade-link tap" href={gradeHref}>{t('gradePage.open')}</a>{/if}
 	<!-- The Recall chip sits right beside the Grade pill, at its height
 	     (tests/reader-chips-layout.spec.ts). -->
 	{#if recallInline}<ReaderChips inline />{/if}
