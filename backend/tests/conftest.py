@@ -208,6 +208,9 @@ def _settings_overrides(monkeypatch, tmp_path):
     # sentence rewrite — so an unpinned default writes mp3s into the real
     # backend/media during a test run.
     monkeypatch.setattr("app.audio.cloze_tts._MEDIA_DIR", tt_media)
+    # And the setting they all start from: the take recheck reads it at call time. Its tests name clips by
+    # their bytes, so two xdist workers shared one file in backend/media, and one's unlink failed the other.
+    monkeypatch.setattr(settings, "media_dir", tt_media)
     # Non-empty so _resolve_sync_password short-circuits and tests never shell out to
     # the real macOS Keychain. Tests of the Keychain path override this to "". The
     # gated --run-peer-sync integration test provides a real throwaway password via

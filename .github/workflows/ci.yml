@@ -121,7 +121,8 @@ jobs:
         # The cap keeps a hung mirror from eating the job's 20 min and reading as
         # a broken build (tunatale-ouk.2). Size it to the COLD path (a changed pin
         # or a new runner OS: three downloads and a compile), never to a warm hit.
-        timeout-minutes: 6
+        # The cold path took 4 min on one runner and over 6 on another (2026-12-22).
+        timeout-minutes: 12
         uses: ./.github/actions/setup-ffmpeg
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2  # exact: astral-sh stopped publishing floating major tags after v7 (no v8/v9/v10 alias exists)

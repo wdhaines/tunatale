@@ -209,6 +209,12 @@ def test_normalizing_a_clip_no_one_recorded_changes_nothing(tmp_path):
     assert not (settings.tts_cache_dir / "unchecked").exists()
 
 
+def test_no_test_shares_the_apps_media_folder(tmp_path):
+    """These tests name a clip by its bytes, so two xdist workers wrote and removed one file in backend/media
+    (gate of 2026-12-22: a take read as gone). Each test has its own folder."""
+    assert settings.media_dir.is_relative_to(tmp_path)
+
+
 # --- hearing them --------------------------------------------------------------
 
 
