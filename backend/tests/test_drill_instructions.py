@@ -1,14 +1,17 @@
-"""Drill instructions in the learner's language (tunatale-h0q3.16).
+"""Drill instructions in the learner's language (tunatale-h0q3.16, tunatale-sph6).
 
 Design and oracle table: .beads-tasks/briefs/design-h0q3.16-cebuano-instructions-2026-12.md § 6.
-The narrator's three drill lines and the take-a-role line are said in English in
-the first three lessons that say them, in both languages in the next, and in
-Cebuano alone after that. A lesson file opts in; nothing else changes.
+The narrator's three drill lines and the take-a-role line are said in English until the
+learner knows the line's words, the rule the screens' labels follow (``srs/ui_switch.py``),
+and in Cebuano alone after that (owner, 2026-12-21). It is asked when a lesson is made. A
+lesson file opts in; nothing else changes.
 """
 
 from __future__ import annotations
 
 import json
+import re
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -22,6 +25,10 @@ from app.languages import _CONFIGS, get_drill_instructions_path, get_language
 from app.main import app
 from app.models.curriculum import Curriculum, CurriculumDay
 from app.models.lesson import Lesson, Phrase, Section, SectionType
+from app.models.srs_item import Direction, DirectionState, SRSState
+from app.models.syntactic_unit import SyntacticUnit
+from app.srs.database import SRSDatabase
+from app.srs.ui_switch import CardKey, label_gates
 from app.storage.lesson_io import validate_story
 from app.storage.store import ContentStore
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
@@ -33,6 +40,12 @@ _CURRICULUM = "c1"
 
 NEW_WORD = ("Gamita ang bag-ong pulong.", "Say it with the new word.")
 ANSWER = ("Tubaga ang pangutana.", "Answer the question.")
+# The words each line waits on. ``ang``, ``ba``, ``o``, ``dili`` and ``si`` never gate, as on the screens.
+NEW_WORD_WORDS = ("gamit", "bag-o", "pulong")
+ANSWER_WORDS = ("tubag", "pangutana")
+TRUE_FALSE_WORDS = ("paminaw", "husto")
+ROLE_WORDS = ("ikaw",)
+EVERY_WORD = (*NEW_WORD_WORDS, *ANSWER_WORDS, *TRUE_FALSE_WORDS, *ROLE_WORDS)
 TRUE_FALSE = ("Paminaw. Husto ba o dili husto?", "Listen to each sentence. Is it true or false?")
 # The note that replaced "A short word like ko goes right after dili.", which names two Cebuano
 # words in English and is refused at import since tunatale-h0q3.109.
@@ -115,17 +128,40 @@ def store():
         yield s
 
 
-def _lesson(store: ContentStore, day: int, story: dict) -> Lesson:
-    """*story* built and switched for *day*, as a writer of that day's lesson does."""
+@pytest.fixture
+def deck():
+    with SRSDatabase(":memory:") as db:
+        yield db
+
+
+def _learn(db: SRSDatabase, *words: str, stability: float = 7.0, state: SRSState = SRSState.REVIEW) -> None:
+    """Each word's card, its Understand side at *stability* days: 7 is where the screens switch."""
+    now = datetime.now(UTC)
+    for word in words:
+        unit = SyntacticUnit(text=word, translation=f"t-{word}", word_count=1, difficulty=1, source="test")
+        db.add_collocation(unit, language_code="ceb")
+        with db._get_conn() as conn:
+            row = conn.execute("SELECT id FROM collocations WHERE text = ?", (word,)).fetchone()
+        db.update_direction_by_id(
+            int(row["id"]),
+            Direction.RECOGNITION,
+            DirectionState(
+                direction=Direction.RECOGNITION,
+                state=state,
+                due_at=now + timedelta(days=2),
+                last_review=now - timedelta(days=1),
+                stability=stability,
+                difficulty=5.0,
+                reps=3,
+            ),
+        )
+
+
+def _lesson(db: SRSDatabase | None, story: dict) -> Lesson:
+    """*story* built and switched, as a writer of a day's lesson does."""
     validate_story(story, _CEB)
     lesson = build_lesson_from_story(story, _CEB)
-    switch_instructions(lesson, _CEB, _CURRICULUM, day, store=store)
-    return lesson
-
-
-def _save(store: ContentStore, day: int, story: dict, tag: str = "") -> Lesson:
-    lesson = _lesson(store, day, story)
-    store.save_lesson(f"l{day}{tag}", _CURRICULUM, day, lesson)
+    switch_instructions(lesson, _CEB, srs_db=db)
     return lesson
 
 
@@ -135,7 +171,7 @@ def _section(lesson: Lesson, kind: SectionType = SectionType.AFFIX_DRILL) -> Sec
 
 def _narration(section: Section) -> list[tuple[str, str, str, str]]:
     """Every line that is not a form, a prompt or an answer, after the title."""
-    roles = ("narrator", "instruction_english", "instruction_note")
+    roles = ("narrator", "instruction_note")
     return [(p.role, p.language_code, p.text, p.voice_id) for p in section.phrases[1:] if p.role in roles]
 
 
@@ -162,6 +198,23 @@ def test_the_lines_and_their_sources():
     assert all(line["sources"] for line in data["lines"].values())
 
 
+def test_the_words_each_line_waits_on():
+    lines = json.loads(get_drill_instructions_path("ceb").read_text(encoding="utf-8"))["lines"]
+    assert {key: tuple(label_gates(line)) for key, line in lines.items()} == {
+        "new_word": tuple(map(CardKey, NEW_WORD_WORDS)),
+        "answer": tuple(map(CardKey, ANSWER_WORDS)),
+        "true_false": tuple(map(CardKey, TRUE_FALSE_WORDS)),
+        "take_role": tuple(map(CardKey, ROLE_WORDS)),
+    }
+
+
+def test_every_word_of_a_line_is_cited():
+    """A word left out of the list would switch the line without being asked about."""
+    lines = json.loads(get_drill_instructions_path("ceb").read_text(encoding="utf-8"))["lines"]
+    for line in lines.values():
+        assert [w["form"] for w in line["words"]] == re.findall(r"[\w-]+", line["text"])
+
+
 @pytest.mark.parametrize("code", ["no", "sl", "tl"])
 def test_i12_a_language_with_no_table_refuses_an_opted_in_story(code):
     assert get_drill_instructions_path(code) is None
@@ -171,7 +224,7 @@ def test_i12_a_language_with_no_table_refuses_an_opted_in_story(code):
         validate_story(story, language)
 
 
-# --- I6: which lines count ----------------------------------------------------
+# --- I6: which line a text is --------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -187,127 +240,113 @@ def test_i12_a_language_with_no_table_refuses_an_opted_in_story(code):
         ("Listen to each sentence. Is it true or false?", "true_false"),
         ("Listen and repeat.", None),
         ("Say it with wala.", None),
-        ("Take Perla's part. Say her lines.", "take_role"),
-        ("Take the part of the man on the street. Say his line.", "take_role"),
+        ("Take Perla's part. Say her lines.", None),
         ("Take a Role", None),
     ],
 )
-def test_i6_older_combined_lines_count(text, key):
+def test_i6_older_combined_lines_are_known(text, key):
     assert english_line(text, instruction_lines(_CEB)) == key
 
 
-# --- I2, I3: the stage --------------------------------------------------------
-
 _OLD = _story(_substitution(instruction="Say it with the new word; the y joins the last."), opted=False)
 
-
-@pytest.mark.parametrize("earlier", [0, 1, 2])
-def test_i2_fewer_than_three_english_lessons_stay_english(store, earlier):
-    for day in range(1, earlier + 1):
-        _save(store, day, _OLD)
-    lesson = _lesson(store, 4, _story(_substitution()))
-    assert _narration(_section(lesson)) == [_en(NEW_WORD[1])]
-    assert lesson.generation_metadata["instructions"] == {}
+# --- the switch: does the learner know the line's words? (tunatale-sph6) ------
 
 
-def test_i2_three_english_lessons_then_both_then_cebuano_alone(store):
-    for day in (1, 2, 3):
-        _save(store, day, _OLD)
-    both = _save(store, 4, _story(_substitution()))
-    alone = _save(store, 5, _story(_substitution()))
-    assert _narration(_section(both)) == [_ceb(NEW_WORD[0]), _en(NEW_WORD[1], "instruction_english")]
-    assert _narration(_section(alone)) == [_ceb(NEW_WORD[0])]
-    for lesson in (both, alone):
-        assert lesson.generation_metadata["instructions"] == {NEW_WORD[0]: NEW_WORD[1]}
+@pytest.mark.parametrize(
+    ("drill", "words", "said"),
+    [
+        (_substitution(), NEW_WORD_WORDS, NEW_WORD),
+        (_question(), ANSWER_WORDS, ANSWER),
+        (_true_false(), TRUE_FALSE_WORDS, TRUE_FALSE),
+    ],
+)
+class TestSwitch:
+    def test_english_while_the_words_are_unknown(self, deck, drill, words, said):
+        lesson = _lesson(deck, _story(drill))
+        assert _narration(_section(lesson)) == [_en(said[1])]
+        assert lesson.generation_metadata["instructions"] == {}
+
+    def test_cebuano_alone_once_all_are_known(self, deck, drill, words, said):
+        _learn(deck, *words)
+        lesson = _lesson(deck, _story(drill))
+        assert _narration(_section(lesson)) == [_ceb(said[0])]
+        assert lesson.generation_metadata["instructions"] == {said[0]: said[1]}
+
+    def test_one_word_short_stays_english(self, deck, drill, words, said):
+        """Each word holds the line back by itself: no card, or one below the screens' line."""
+        for missing in words:
+            with SRSDatabase(":memory:") as db:
+                _learn(db, *(w for w in words if w != missing))
+                assert _narration(_section(_lesson(db, _story(drill)))) == [_en(said[1])], missing
+                _learn(db, missing, stability=6.99)
+                assert _narration(_section(_lesson(db, _story(drill)))) == [_en(said[1])], missing
 
 
-def test_i2_each_line_has_its_own_count(store):
-    for day in (1, 2, 3):
-        _save(store, day, _OLD)
-    lesson = _lesson(store, 4, _story(_substitution(), _question(), _true_false()))
-    assert _narration(_section(lesson)) == [
-        _ceb(NEW_WORD[0]),
-        _en(NEW_WORD[1], "instruction_english"),
-        _en(ANSWER[1]),
-        _en(TRUE_FALSE[1]),
-    ]
+def test_a_lapse_does_not_bring_the_english_back(deck):
+    """The screens' latch: a word that got there counts until its card is reset."""
+    _learn(deck, *ANSWER_WORDS)
+    _lesson(deck, _story(_question()))
+    with deck._get_conn() as conn:
+        conn.execute("UPDATE collocation_directions SET stability = 0.5 WHERE direction = 'recognition'")
+    assert _narration(_section(_lesson(deck, _story(_question())))) == [_ceb(ANSWER[0])]
+    with deck._get_conn() as conn:
+        conn.execute("UPDATE collocation_directions SET state = 'new' WHERE direction = 'recognition'")
+    assert _narration(_section(_lesson(deck, _story(_question())))) == [_en(ANSWER[1])]
 
 
-def test_i3_making_the_both_day_again_gives_both_again(store):
-    for day in (1, 2, 3):
-        _save(store, day, _OLD)
-    first = _save(store, 4, _story(_substitution()))
-    _save(store, 5, _story(_substitution()))
-    again = _lesson(store, 4, _story(_substitution()))
-    assert again.sections == first.sections
+def test_each_line_waits_for_its_own_words(deck):
+    _learn(deck, *NEW_WORD_WORDS)
+    lesson = _lesson(deck, _story(_substitution(), _question(), _true_false(), _substitution()))
+    assert _narration(_section(lesson)) == [_ceb(NEW_WORD[0]), _en(ANSWER[1]), _en(TRUE_FALSE[1]), _ceb(NEW_WORD[0])]
 
 
-def test_i3_a_superseded_lesson_and_a_later_day_count_for_nothing(store):
-    for day in (1, 2, 3, 6):
-        _save(store, day, _OLD)
-    _save(store, 3, _story(_question(), opted=False), tag="-again")  # day 3 no longer says new_word
-    lesson = _lesson(store, 4, _story(_substitution()))
-    assert _narration(_section(lesson)) == [_en(NEW_WORD[1])]
-
-
-def test_i4_the_second_drill_of_a_both_lesson_is_cebuano_alone(store):
-    for day in (1, 2, 3):
-        _save(store, day, _OLD)
-    lesson = _lesson(store, 4, _story(_substitution(), _substitution()))
-    assert _narration(_section(lesson)) == [
-        _ceb(NEW_WORD[0]),
-        _en(NEW_WORD[1], "instruction_english"),
-        _ceb(NEW_WORD[0]),
-    ]
+def test_an_opted_in_lesson_needs_the_learners_deck():
+    with pytest.raises(ValueError, match="instructions_l2: .* deck"):
+        _lesson(None, _story(_question()))
 
 
 # --- what a drill's line is ---------------------------------------------------
 
 
-def _past(store: ContentStore) -> None:
-    """Three lessons that say every drill line in English, one in both: Cebuano alone from day 5."""
-    everything = (_substitution(instruction=NEW_WORD[1]), _question(), _true_false())
-    for day in (1, 2, 3):
-        _save(store, day, _story(*everything, opted=False, take_role=True))
-    _save(store, 4, _story(*everything, take_role=True))
+@pytest.fixture
+def knows(deck):
+    """A deck in which every line's words are known."""
+    _learn(deck, *EVERY_WORD)
+    return deck
 
 
-def test_change_the_sentence_is_retired_in_an_opted_in_lesson(store):
-    _past(store)
-    lesson = _lesson(store, 5, _story(_substitution(instruction="Change the sentence.")))
+def test_change_the_sentence_is_retired_in_an_opted_in_lesson(knows):
+    lesson = _lesson(knows, _story(_substitution(instruction="Change the sentence.")))
     assert _narration(_section(lesson)) == [_ceb(NEW_WORD[0])]
 
 
-def test_a_transformation_may_say_a_table_line(store):
-    _past(store)
-    lesson = _lesson(store, 5, _story(_transformation("Say it with the new word.")))
+def test_a_transformation_may_say_a_table_line(knows):
+    lesson = _lesson(knows, _story(_transformation("Say it with the new word.")))
     assert _narration(_section(lesson)) == [_ceb(NEW_WORD[0])]
 
 
-def test_i11_a_one_off_line_stays_english(store):
-    _past(store)
+def test_i11_a_one_off_line_stays_english(knows):
     story = _story(_transformation("Put the owner first."), _question(instruction_note=HINT))
-    lesson = _lesson(store, 5, story)
-    assert _narration(_section(lesson)) == [
+    assert _narration(_section(_lesson(knows, story))) == [
         _en("Put the owner first."),
         _ceb(ANSWER[0]),
         _en(HINT, "instruction_note"),
     ]
 
 
-def test_a_lesson_that_does_not_opt_in_is_left_alone(store):
-    _past(store)
+def test_a_lesson_that_does_not_opt_in_is_left_alone(knows):
     story = _story(_substitution(), _question(), opted=False, take_role=True)
-    lesson = _lesson(store, 5, story)
+    lesson = _lesson(knows, story)
     assert lesson == build_lesson_from_story(story, _CEB)
     assert "instructions" not in lesson.generation_metadata
 
 
-@pytest.mark.parametrize("day", [1, 4, 5])
+@pytest.mark.parametrize("known", [(), EVERY_WORD])
 @pytest.mark.parametrize("note", [{}, {"instruction_note": HINT}])
-def test_i7_a_drill_opens_on_one_narrator_line_at_every_stage(store, day, note):
-    _past(store)
-    lesson = _lesson(store, day, _story(_substitution(**note), _question(**note)))
+def test_i7_a_drill_opens_on_one_narrator_line_either_way(deck, known, note):
+    _learn(deck, *known)
+    lesson = _lesson(deck, _story(_substitution(**note), _question(**note)))
     section = _section(lesson)
     assert sum(p.role == "narrator" for p in section.phrases) == 1 + 2  # the title, then one per drill
     assert [p.text for p in section.phrases if p.role == "instruction_note"] == [HINT] * (2 if note else 0)
@@ -337,20 +376,13 @@ def _label_at(section: Section) -> int:
     return next(i for i, p in enumerate(section.phrases) if p.text == "At the door")
 
 
-def test_take_a_role_says_both_on_every_track_then_cebuano_alone(store):
-    for day in (1, 2, 3):
-        _save(store, day, _story(opted=False, take_role=True))
+def test_take_a_role_switches_on_every_track(deck):
     perla, driver = "Take Perla's part. Say her lines.", "Take the driver's part. Say his line."
-    english = _lesson(store, 2, _story(take_role=True))
-    both = _save(store, 4, _story(take_role=True))
-    alone = _lesson(store, 5, _story(take_role=True))
+    english = _lesson(deck, _story(take_role=True))
+    _learn(deck, *ROLE_WORDS)
+    alone = _lesson(deck, _story(take_role=True))
 
     assert _openings(english) == [[_en(perla)]] * 4 + [[_en(driver)]] * 4
-    assert (
-        _openings(both)
-        == [[_ceb("Ikaw si Perla."), _en(perla, "instruction_english")]] * 4
-        + [[_ceb("Ikaw ang drayber."), _en(driver, "instruction_english")]] * 4
-    )
     assert _openings(alone) == [[_ceb("Ikaw si Perla.")]] * 4 + [[_ceb("Ikaw ang drayber.")]] * 4
     assert alone.generation_metadata["instructions"] == {"Ikaw si Perla.": perla, "Ikaw ang drayber.": driver}
 
@@ -373,19 +405,18 @@ def _phrases(*rows: tuple[str, str]) -> Section:
 
 _TITLE = ("narrator", "en")
 _SAID = ("narrator", "ceb")
-_ENGLISH = ("instruction_english", "en")
 _NOTE = ("instruction_note", "en")
 _MODEL, _PROMPT, _ANSWER = ("model", "ceb"), ("prompt", "ceb"), ("answer", "ceb")
 
 
 def test_i8_an_instruction_and_what_follows_it_are_one_block():
-    section = _phrases(_TITLE, _SAID, _ENGLISH, _NOTE, _MODEL, _PROMPT, _ANSWER, _SAID, _PROMPT, _ANSWER)
-    assert _refs(section) == [None, 0, 0, 0, 0, 1, 1, None, 2, 2]
+    section = _phrases(_TITLE, _SAID, _NOTE, _MODEL, _PROMPT, _ANSWER, _SAID, _PROMPT, _ANSWER)
+    assert _refs(section) == [None, 0, 0, 0, 1, 1, None, 2, 2]
 
 
 def test_i8_a_block_before_a_prompt_is_narration_whole():
-    section = _phrases(_TITLE, _SAID, _ENGLISH, _NOTE, _PROMPT, _ANSWER, _SAID, _NOTE, _MODEL, _PROMPT, _ANSWER)
-    assert _refs(section) == [None, None, None, None, 0, 0, 1, 1, 1, 2, 2]
+    section = _phrases(_TITLE, _SAID, _NOTE, _PROMPT, _ANSWER, _SAID, _NOTE, _MODEL, _PROMPT, _ANSWER)
+    assert _refs(section) == [None, None, None, 0, 0, 1, 1, 1, 2, 2]
 
 
 def test_i8_an_english_instruction_with_a_hint_is_the_same_block():
@@ -394,8 +425,8 @@ def test_i8_an_english_instruction_with_a_hint_is_the_same_block():
 
 
 def test_i8_a_take_a_role_opening_is_narration():
-    phrases = _phrases(_TITLE, _SAID, _ENGLISH, _TITLE, _PROMPT, _ANSWER).phrases
-    assert _refs(Section(SectionType.TAKE_ROLE, phrases)) == [None, None, None, None, 0, 0]
+    phrases = _phrases(_TITLE, _SAID, _TITLE, _PROMPT, _ANSWER).phrases
+    assert _refs(Section(SectionType.TAKE_ROLE, phrases)) == [None, None, None, 0, 0]
 
 
 # --- I9: the pauses -----------------------------------------------------------
@@ -409,7 +440,6 @@ def _pause(role: str, code: str, seconds: float, kind: SectionType = SectionType
     ("role", "code", "seconds", "expected"),
     [
         ("narrator", "ceb", 1.6, 500),
-        ("instruction_english", "en", 1.6, 500),
         ("instruction_note", "en", 3.0, 500),
         ("model", "ceb", 1.6, 1600),
         ("model", "ceb", 0.4, 1000),
@@ -468,20 +498,21 @@ def test_the_combined_line_is_still_allowed_without_opting_in():
 # --- the writers --------------------------------------------------------------
 
 
-def test_publishing_a_day_switches_its_instructions(store):
-    _past(store)
+def test_publishing_a_day_switches_its_instructions(store, knows):
     lesson = build_lesson_from_story(_story(_question()), _CEB)
     target = CurriculumDayTarget(store, "ceb", _CURRICULUM, 5, pipeline=None, user_id=None)
-    target.prepare(lesson, srs_db=None, lemmatizer=None)
+    target.prepare(lesson, srs_db=knows, lemmatizer=None)
     assert _narration(_section(lesson))[0] == _ceb(ANSWER[0])
 
 
-def test_rebuilding_a_stored_day_switches_its_instructions(store):
+def test_rebuilding_a_stored_day_switches_its_instructions(store, deck):
+    """Made in English before the words were known; made again after, it says them."""
     from scripts.rebuild_lessons_from_story import rebuild
 
-    _past(store)
-    stored = _save(store, 5, _story(_question()))
-    rebuilt = rebuild(store, stored, 5, _CURRICULUM, _CEB, srs_db=None, owner=True)
+    stored = _lesson(deck, _story(_question()))
+    store.save_lesson("l5", _CURRICULUM, 5, stored)
+    _learn(deck, *ANSWER_WORDS)
+    rebuilt = rebuild(store, stored, 5, _CURRICULUM, _CEB, srs_db=deck, owner=True)
     assert _narration(_section(rebuilt))[0] == _ceb(ANSWER[0])
     assert rebuilt.generation_metadata["instructions"] == {ANSWER[0]: ANSWER[1]}
 

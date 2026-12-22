@@ -45,7 +45,6 @@ const CAPTION_KINDS: Record<string, CaptionKind> = {
   your_turn: "your-turn",
   next: "direction",
   narrator: "direction",
-  instruction_english: "direction",
   instruction_note: "direction",
 };
 
@@ -88,10 +87,10 @@ export interface StoryDrill {
 }
 
 // What may follow a drill's one narrator instruction, always in English
-// (tunatale-h0q3.16): its translation, the once it is said in both languages,
-// the drill's grammar hint, and the English of an opening that shows the first
-// steps (its model's English, "Listen.", "Next", "Now you.", tunatale-h0q3.109).
-const FOLLOWS_INSTRUCTION = new Set(["instruction_english", "instruction_note", "opening"]);
+// (tunatale-h0q3.16): the drill's grammar hint, and the English of an opening that
+// shows the first steps (its model's English, "Listen.", "Next", "Now you.",
+// tunatale-h0q3.109).
+const FOLLOWS_INSTRUCTION = new Set(["instruction_note", "opening"]);
 
 /**
  * The drills in ONE section's cues, in order, or null when the section is not a

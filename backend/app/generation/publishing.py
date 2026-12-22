@@ -161,7 +161,7 @@ class CurriculumDayTarget:
         decides which whole lines the drill may end on.
 
         Then the narrator's instructions, in the learner's language when the
-        lesson opts in and the earlier days have said them enough in English.
+        lesson opts in and the learner knows the words.
         """
         add_day_drill(
             lesson,
@@ -174,9 +174,7 @@ class CurriculumDayTarget:
             owner=self._user_id is None,
         )
         # After the drill, so the lesson's drill section is whole.
-        switch_instructions(
-            lesson, get_language(self._language_code), self._curriculum_id, self._day, store=self._store
-        )
+        switch_instructions(lesson, get_language(self._language_code), srs_db=srs_db)
 
     def taught_prefixes(self, srs_db) -> frozenset[str]:
         return taught_prefixes(self._language_code, srs_db=srs_db, store=self._store, owner=self._user_id is None)

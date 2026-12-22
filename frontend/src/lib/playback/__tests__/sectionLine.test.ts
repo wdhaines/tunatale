@@ -57,7 +57,7 @@ function storyDrill(section = 0): Cue[] {
   ];
 }
 
-// tunatale-h0q3.16: the instruction in Cebuano, its English (once) and the
+// tunatale-h0q3.16: the instruction in Cebuano and the
 // grammar hint, as the backend lays them out and the audio route serves them.
 const SAID = "Tubaga ang pangutana.";
 const ENGLISH = "Answer the question.";
@@ -65,14 +65,13 @@ function switchedDrill(): Cue[] {
   return [
     cue(0, 0, "narrator", "en", "Drill"),
     { ...cue(0, 1, "narrator", "ceb", "Gamita ang bag-ong pulong."), english: "Say it with it." },
-    cue(0, 2, "instruction_english", "en", "Say it with it."),
-    cue(0, 3, "instruction_note", "en", "A short word moves up."),
-    cue(0, 4, "model", "ceb", "Nia siya dinhi."),
-    cue(0, 5, "prompt", "ceb", "ako"),
-    cue(0, 6, "answer", "ceb", "Nia ko dinhi."),
-    { ...cue(0, 7, "narrator", "ceb", SAID), english: ENGLISH },
-    cue(0, 8, "prompt", "ceb", "Kinsa ang dinhi?"),
-    cue(0, 9, "answer", "ceb", "Si Inting."),
+    cue(0, 2, "instruction_note", "en", "A short word moves up."),
+    cue(0, 3, "model", "ceb", "Nia siya dinhi."),
+    cue(0, 4, "prompt", "ceb", "ako"),
+    cue(0, 5, "answer", "ceb", "Nia ko dinhi."),
+    { ...cue(0, 6, "narrator", "ceb", SAID), english: ENGLISH },
+    cue(0, 7, "prompt", "ceb", "Kinsa ang dinhi?"),
+    cue(0, 8, "answer", "ceb", "Si Inting."),
   ];
 }
 
@@ -80,15 +79,15 @@ describe("instructions in the lesson's language (tunatale-h0q3.16)", () => {
   it("makes the same drills: one per instruction, with its model, hint and steps", () => {
     const cues = switchedDrill();
     const drills = storyDrills(cues)!;
-    expect(drills.map((d) => d.opener)).toEqual([cues[1], cues[7]]);
-    expect(drills.map((d) => d.model)).toEqual([cues[4], null]);
+    expect(drills.map((d) => d.opener)).toEqual([cues[1], cues[6]]);
+    expect(drills.map((d) => d.model)).toEqual([cues[3], null]);
     expect(drills.map((d) => d.note)).toEqual(["A short word moves up.", ""]);
     expect(drills.map((d) => d.steps.length)).toEqual([1, 1]);
   });
 
   it("names the drill by the instruction said, from its first line to its last", () => {
     const cues = switchedDrill();
-    for (const at of [7, 8, 9])
+    for (const at of [6, 7, 8])
       expect(sectionLine(cues, cues[at], "Drill")).toBe(`Drill 2 of 2 · ${SAID}`);
     expect(sectionLine(cues, cues[2], "Drill")).toBe("Drill 1 of 2 · Nia siya dinhi.");
   });
@@ -102,8 +101,8 @@ describe("instructions in the lesson's language (tunatale-h0q3.16)", () => {
     expect(englishFor("Ikaw si Perla.")).toBe("Take Perla's part. Say her lines.");
   });
 
-  it("captions an instruction's English and a hint as directions on a take-a-role track", () => {
-    for (const role of ["narrator", "instruction_english", "instruction_note"])
+  it("captions an instruction and a hint as directions on a take-a-role track", () => {
+    for (const role of ["narrator", "instruction_note"])
       expect(captionKind(cue(0, 1, role, "en", "x", "take_role"))).toBe("direction");
   });
 });

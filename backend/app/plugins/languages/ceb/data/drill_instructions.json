@@ -4,6 +4,12 @@
   "new_word": {
    "english": "Say it with the new word.",
    "text": "Gamita ang bag-ong pulong.",
+   "words": [
+    {"form": "Gamita", "lemma": "gamit"},
+    {"form": "ang", "lemma": "ang", "gates": false},
+    {"form": "bag-ong", "lemma": "bag-o"},
+    {"form": "pulong", "lemma": "pulong"}
+   ],
    "gloss": "Use the new word.",
    "sources": [
     "Wolff, Beginning Cebuano: 'Gamita ang ...' directs the exercises of Lesson 6 ex. II A, Lesson 7 ex. III and V, Lesson 11 ex. I",
@@ -14,6 +20,11 @@
   "answer": {
    "english": "Answer the question.",
    "text": "Tubaga ang pangutana.",
+   "words": [
+    {"form": "Tubaga", "lemma": "tubag"},
+    {"form": "ang", "lemma": "ang", "gates": false},
+    {"form": "pangutana", "lemma": "pangutana"}
+   ],
    "gloss": "Answer the question.",
    "sources": [
     "Bunye & Yap 1971 p. 655, classroom expressions, item 11, word for word",
@@ -25,6 +36,14 @@
    "english": "Listen to each sentence. Is it true or false?",
    "also": ["True or false?"],
    "text": "Paminaw. Husto ba o dili husto?",
+   "words": [
+    {"form": "Paminaw", "lemma": "paminaw"},
+    {"form": "Husto", "lemma": "husto"},
+    {"form": "ba", "lemma": "ba", "gates": false},
+    {"form": "o", "lemma": "o", "gates": false},
+    {"form": "dili", "lemma": "dili", "gates": false},
+    {"form": "husto", "lemma": "husto"}
+   ],
    "gloss": "Listen. Is it right or not right?",
    "sources": [
     "Bunye & Yap 1971 p. 653, item 4: 'Paminaw'; p. 674: 'husto ba o sayop ba'",
@@ -34,6 +53,11 @@
   "take_role": {
    "english": "Take Perla's part. Say her lines.",
    "text": "Ikaw si Perla.",
+   "words": [
+    {"form": "Ikaw", "lemma": "ikaw"},
+    {"form": "si", "lemma": "si", "gates": false},
+    {"form": "Perla", "lemma": "perla", "source": "name", "gates": false}
+   ],
    "gloss": "You are Perla. (A lesson file writes its own, one per character: 'Ikaw ang drayber.')",
    "sources": ["Bunye & Yap 1971 Lesson 5: 'Kinsa ako? Ikaw si Juan.' and 'Ikaw ang doktor.'"]
   }

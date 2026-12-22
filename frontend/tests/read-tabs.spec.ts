@@ -54,19 +54,18 @@ const CUES = [
 	cue("answer", "Ibilin ko kanang akong amigo dinhi.", 4),
 ];
 
-// tunatale-h0q3.16: two drills as an opted-in lesson serves them. Drill 1 says
-// its Cebuano and then its English, with a hint and a model; drill 2 is past
-// that, and its instruction (no model after it) is narration, like the title.
+// tunatale-h0q3.16: two drills as an opted-in lesson serves them. Drill 1 has
+// a hint and a model; drill 2 has neither, so its instruction is narration, like
+// the title.
 at = 0;
 const SWITCHED = [
 	cue("narrator", "Drill", null, "en"),
 	{ ...cue("narrator", "Gamita ang bag-ong pulong.", 0), english: "Say it with the new word." }, // 0:02
-	cue("instruction_english", "Say it with the new word.", 0, "en"),
 	cue("instruction_note", "A short word like ko goes right after dili.", 0, "en"),
 	cue("model", "Dili ko moadto.", 0),
 	cue("prompt", "siya", 1),
 	cue("answer", "Dili siya moadto.", 1),
-	{ ...cue("narrator", "Tubaga ang pangutana.", null), english: "Answer the question." }, // 0:14
+	{ ...cue("narrator", "Tubaga ang pangutana.", null), english: "Answer the question." }, // 0:12
 	cue("prompt", "Kinsa ang dinhi?", 2),
 	cue("answer", "Si Inting.", 2),
 ];
@@ -242,7 +241,7 @@ test("a drill whose instruction is said in Cebuano: as many tabs, the hint under
 	const clock = page.locator(".time-labels span").first();
 	await expect(page.locator(".time-labels span").nth(1)).toHaveText(`0:${SECONDS}`, { timeout: 15000 });
 	await second.tap();
-	await expect(clock).toHaveText("0:14");
+	await expect(clock).toHaveText("0:12");
 	await page.getByRole("tab", { name: "Drill 1" }).tap();
 	await expect(clock).toHaveText("0:02");
 	await expect(page.locator(".hint")).toHaveText("A short word like ko goes right after dili.");
