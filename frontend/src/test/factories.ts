@@ -217,7 +217,14 @@ export function makeGradePlan(overrides: Partial<GradePlan> = {}): GradePlan {
     cards: [],
     later: { recognition: 0, production: 0 },
     waiting_new: 0,
-    suggestions: { words: [], contrast: [], drills: [], sentences: [], sentence_budget: 0 },
+    suggestions: {
+      words: [],
+      contrast: [],
+      drills: [],
+      sentences: [],
+      sentence_budget: 0,
+      budget: { cap: 7, left: 7, used_by: [] },
+    },
     line_spellings: {},
     ...overrides,
   };
@@ -239,6 +246,34 @@ export const NO_EXERCISE = {
 };
 
 type ItemDrill = NonNullable<GradePlanCard["drill"]>;
+
+type DrillSuggestion = GradePlan["suggestions"]["drills"][number];
+
+/** A drill card a Save would mint, at its first step (tunatale-h0q3.116): a substitution unless overridden. */
+export function makeDrillSuggestion({
+  drill,
+  ...overrides
+}: Partial<Omit<DrillSuggestion, "drill">> & { drill?: Partial<ItemDrill> } = {}): DrillSuggestion {
+  return {
+    key: "sent:test-01:drill-1",
+    instruction: "",
+    will_create: true,
+    turned_off: false,
+    ...overrides,
+    drill: {
+      kind: "substitution",
+      step: 1,
+      of: 16,
+      cue: "hun",
+      answer: "Hun er her.",
+      english: "She is here.",
+      before: "Han er her.",
+      before_cue: null,
+      ...NO_EXERCISE,
+      ...drill,
+    },
+  };
+}
 
 /** A choice step (tunatale-h0q3.83): a fill-in with two blanks, a picture and who speaks.
  * Invented Norwegian; the strings are opaque to the screens. */

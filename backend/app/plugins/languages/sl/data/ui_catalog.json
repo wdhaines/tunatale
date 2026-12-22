@@ -1849,24 +1849,6 @@
     }
    ]
   },
-  "gradePage.overBudget": {
-   "text": "Nad omejitvijo",
-   "words": [
-    {
-     "form": "Nad",
-     "lemma": "nad",
-     "source": "dictionary",
-     "ref": "sskj2: nad",
-     "gates": false
-    },
-    {
-     "form": "omejitvijo",
-     "lemma": "omejitev",
-     "source": "dictionary",
-     "ref": "sskj2: omejitev"
-    }
-   ]
-  },
   "gradePage.grades": {
    "text": {
     "one": "{count} ocena",

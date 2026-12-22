@@ -1810,24 +1810,6 @@
     }
    ]
   },
-  "gradePage.overBudget": {
-   "text": "Over budsjett",
-   "words": [
-    {
-     "form": "Over",
-     "lemma": "over",
-     "source": "dictionary",
-     "ref": "bokmålsordboka: over",
-     "gates": false
-    },
-    {
-     "form": "budsjett",
-     "lemma": "budsjett",
-     "source": "dictionary",
-     "ref": "bokmålsordboka: budsjett"
-    }
-   ]
-  },
   "gradePage.grades": {
    "text": {
     "one": "{count} vurdering",

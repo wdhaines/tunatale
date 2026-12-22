@@ -100,7 +100,7 @@ from app.srs.anki_mirror.queue_stats import (
 from app.srs.anki_mirror.rollover import anki_day_bounds_utc_dt, anki_today, due_at_rollover_utc
 from app.srs.collocation_matcher import match_spans
 from app.srs.contrast_card import paradigm
-from app.srs.drill_card import DrillCard, drill_card, is_drill_key
+from app.srs.drill_card import DrillCard, DrillView, drill_card, is_drill_key
 from app.srs.feedback import rating_from_input
 from app.srs.focus_card import FocusCard, focus
 from app.srs.fsrs import Rating, build_revlog_row, schedule
@@ -228,7 +228,11 @@ def _drill_dict(unit: SyntacticUnit, db, row_id: int) -> dict | None:
     card = drill_card(unit)
     if card is None:
         return None
-    view = card.view(db.count_steps_passed(row_id))
+    return drill_view_dict(card.view(db.count_steps_passed(row_id)))
+
+
+def drill_view_dict(view: DrillView) -> dict:
+    """An ``ItemDrill``: what the Say it rows and the drill suggestions both draw (tunatale-h0q3.116)."""
     return {
         "kind": view.kind,
         "step": view.step + 1,
@@ -1776,6 +1780,9 @@ class _ListenPlan(NamedTuple):
     offered: list
     word_cards: dict[int, SRSItem]
     phrase_cards: dict[int, SRSItem]
+    #: The day's new-card cap, and what was left of it before this lesson took any.
+    new_cap: int
+    intro_budget: int
     # How many of the lesson's suggested sentence blanks (its pattern's forms, design § 8) the day's
     # budget still reaches, after the pool and the contrast cards: Grade turns that many on.
     sentence_budget: int = 0
@@ -2080,6 +2087,8 @@ def _build_listen_plan(
         offered=offered,
         word_cards=word_cards,
         phrase_cards=phrase_cards,
+        new_cap=new_cap,
+        intro_budget=intro_budget,
         sentence_budget=max(
             0,
             _budget_after_pool(intro_budget, new_state_rows, live_new, live_creates) - sum(live for _, live in offered),

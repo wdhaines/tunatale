@@ -773,7 +773,42 @@ export const en = {
   "gradePage.newNone": "Nothing new to add from this lesson.",
   "gradePage.add": "Add ✓",
   "gradePage.off": "Off",
-  "gradePage.overBudget": "Over budget",
+  "gradePage.notToday": "Not today",
+  // What a drill card asks, when its lesson has no line of its own (tunatale-h0q3.116).
+  "gradePage.taskSubstitution": "Say it with the new word.",
+  "gradePage.taskTransformation": "Change the sentence.",
+  "gradePage.taskTrueFalse": "True or false?",
+  "gradePage.taskChoice": "Fill the gap.",
+  "gradePage.taskQuestion": "Answer the question.",
+  "gradePage.steps": { one: "{count} step", other: "{count} steps" },
+  "gradePage.showWaiting": {
+    one: "Show the {count} that waits",
+    other: "Show the {count} that wait",
+  },
+  // The first line of a page with nothing to grade.
+  "gradePage.nothingNewCards": "Nothing to grade yet. This lesson's new cards:",
+  "gradePage.nothingAddMore": "Nothing to grade yet. Cards you can still add:",
+  "gradePage.nothingWaiting": {
+    one: "Nothing to grade yet. {count} card from this lesson starts in Review.",
+    other: "Nothing to grade yet. {count} cards from this lesson start in Review.",
+  },
+  "gradePage.nothingAtAll": "Nothing to grade on this lesson.",
+  // Why some cards wait: the day's new-card budget, and what used it.
+  "gradePage.budgetUsedUp": {
+    one: "Today's {count} new card is used up.",
+    other: "Today's {count} new cards are used up.",
+  },
+  "gradePage.budgetSplit": "{fit}, {wait}.",
+  "gradePage.budgetFit": { one: "{count} fits today", other: "{count} fit today" },
+  "gradePage.budgetWait": { one: "{count} waits", other: "{count} wait" },
+  "gradePage.budgetMore": "Save this lesson again another day to add more. Tap one to add it now.",
+  "gradePage.usedByLesson": "{count} from {title}",
+  "gradePage.usedByLabels": {
+    one: "{count} word for the app's labels",
+    other: "{count} words for the app's labels",
+  },
+  "gradePage.usedByReview": "{count} started in Review",
+  "gradePage.usedByOther": "{count} other",
   "gradePage.waitingNew": {
     one: "{count} card from this lesson is still new; card reviews introduce it.",
     other: "{count} cards from this lesson are still new; card reviews introduce them.",
@@ -790,6 +825,8 @@ export const en = {
   "gradePage.grades": { one: "{count} grade", other: "{count} grades" },
   "gradePage.newCards": { one: "{count} new card", other: "{count} new cards" },
   "gradePage.save": "Save · {grades} · {cards}",
+  "gradePage.saveCards": "Save · {cards}",
+  "gradePage.markStudied": "Mark as studied",
   "gradePage.saving": "Saving…",
   "gradePage.failed": "Couldn't load your cards.",
   "gradePage.saveUnknown": "Save",

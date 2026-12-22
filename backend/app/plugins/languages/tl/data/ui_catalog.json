@@ -10493,33 +10493,6 @@
     }
    ]
   },
-  "gradePage.overBudget": {
-   "text": "Lampas sa badyet",
-   "words": [
-    {
-     "form": "Lampas",
-     "lemma": "lampas",
-     "source": "dictionary",
-     "ref": "wiktionary: lampas",
-     "gloss": "gone past; past; exceeded; surpassed"
-    },
-    {
-     "form": "sa",
-     "lemma": "sa",
-     "source": "dictionary",
-     "ref": "wiktionary: sa",
-     "gloss": "marks oblique participant/s within a clause that are not otherwise focused using the case marker \"ang.\" This includes:",
-     "gates": false
-    },
-    {
-     "form": "badyet",
-     "lemma": "badyet",
-     "source": "dictionary",
-     "ref": "wiktionary: badyet",
-     "gloss": "budget"
-    }
-   ]
-  },
   "gradePage.waitingNew": {
    "text": {
     "one": "{count} kard mula sa aralin na ito ang bago pa; ipapakilala ito ng mga balik-aral ng kard.",

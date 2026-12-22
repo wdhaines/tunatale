@@ -454,6 +454,20 @@ class ContentStore:
             ).fetchall()
         return [{"day": row["day"], "lesson_id": row["lesson_id"]} for row in rows]
 
+    def current_titles_by_card_set(self, card_sets: set[str]) -> dict[str, str]:
+        """``{card set: title}`` of the newest lesson whose card list has that ``set``; a set no lesson has is left out."""
+        if not card_sets:
+            return {}
+        placeholders = ",".join("?" * len(card_sets))
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                "SELECT json_extract(data_json, '$.generation_metadata.story.cards.set') AS card_set,"
+                " json_extract(data_json, '$.title') AS title"
+                f" FROM lessons WHERE card_set IN ({placeholders}) ORDER BY created_at, rowid",
+                sorted(card_sets),
+            ).fetchall()
+        return {r["card_set"]: r["title"] for r in rows}
+
     def lesson_ids_newest_first(self) -> list[str]:
         """Every lesson's id, newest first, without reading the lessons themselves."""
         with self._get_conn() as conn:

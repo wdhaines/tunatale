@@ -566,11 +566,12 @@ def _sl_cards() -> list[UiCard]:
 
 
 class TestSloveneList:
-    def test_the_plan_is_95_new_cards_and_no_moves(self):
+    def test_the_plan_is_94_new_cards_and_no_moves(self):
         """96 until tunatale-xnv9.12 (2026-12-21) drew the loading lines as placeholders: no screen says
-        Nalaganje any more, so its row gated nothing."""
+        Nalaganje any more, so its row gated nothing. 95 until tunatale-h0q3.116 (2026-12-21) retired "Over
+        budget", the one label that said omejitev."""
         cards = _sl_cards()
-        assert len(cards) == 95
+        assert len(cards) == 94
         assert all(c.planned == "new" for c in cards)
         assert len({c.key for c in cards}) == len(cards)
         assert {"tudi", "vaja", "stavek", "zapasti", "spregatev"} <= {c.text for c in cards}

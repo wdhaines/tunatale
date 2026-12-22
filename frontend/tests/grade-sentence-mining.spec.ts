@@ -93,14 +93,14 @@ test('grade: a word tapped in New cards › Sentences becomes a new card of its 
 	const studied = await (await request.get(planUrl)).json();
 
 	await page.goto(`/grade/${lessonId}`);
-	await page.getByRole('tab', { name: /New cards/ }).click();
+	// Nothing of this lesson can be graded yet, so its new cards are the whole page (tunatale-h0q3.116).
+	await expect(page.getByText('Nothing to grade yet. Cards you can still add:')).toBeVisible();
 	const line = page.locator('[data-line-key="sent:e2e-mine:2"]');
 	await expect(line.getByText('2 cards')).toBeVisible({ timeout: 10000 });
 
 	await line.getByRole('button', { name: 'Prosim', exact: true }).click();
 	await expect(line.getByText('Prosim+ please')).toBeVisible();
-	await expect(page.getByRole('tab', { name: 'New cards · 1' })).toBeVisible();
-	await page.getByRole('button', { name: /^Save/ }).click();
+	await page.getByRole('button', { name: 'Save · 1 new card' }).click();
 
 	await expect(page.getByRole('status')).toContainText('1 new card');
 	await expect(line.getByText('3 cards')).toBeVisible();

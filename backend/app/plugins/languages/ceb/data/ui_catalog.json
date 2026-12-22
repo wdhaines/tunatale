@@ -16682,18 +16682,529 @@
    ],
    "drafted": "opus-2026-12-07"
   },
-  "gradePage.overBudget": {
-   "text": "Sobra sa badyet",
+  "gradePage.notToday": {
+   "text": "Dili karon",
    "words": [
     {
-     "form": "Sobra",
-     "lemma": "sobra",
+     "form": "Dili",
+     "lemma": "dili",
      "source": "wolff",
-     "entry": "subra",
-     "label": "subra",
+     "entry": "dílì",
+     "label": "dílì",
+     "sense": "1",
+     "gloss": "no, not",
+     "gates": false
+    },
+    {
+     "form": "karon",
+     "lemma": "karon",
+     "source": "wolff",
+     "entry": "karun",
+     "label": "karun",
+     "sense": "1",
+     "gloss": "this time now"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.taskSubstitution": {
+   "text": "Gamita ang bag-ong pulong.",
+   "words": [
+    {
+     "form": "Gamita",
+     "lemma": "gamit",
+     "source": "wolff",
+     "entry": "gámit",
+     "label": "gámit",
+     "sense": "1",
+     "gloss": "use",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.116; the drill narrator's own line (drill_instructions: 'Gamita ang bag-ong pulong.')"
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "bag-ong",
+     "lemma": "bag-o",
+     "source": "wolff",
+     "entry": "bag-u",
+     "label": "bag-u",
+     "sense": "1",
+     "gloss": "new",
+     "form_note": "-ng: the short form of nga {3} after vowels, n, ʔ (Wolff: 'Plawtang kawáyan')"
+    },
+    {
+     "form": "pulong",
+     "lemma": "pulong",
+     "source": "wolff",
+     "entry": "púlung",
+     "label": "púlung",
+     "sense": "1",
+     "gloss": "word"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.taskTransformation": {
+   "text": "Usba ang tudling.",
+   "words": [
+    {
+     "form": "Usba",
+     "lemma": "usab",
+     "source": "wolff",
+     "entry": "usab",
+     "label": "usab",
+     "sense": "3",
+     "gloss": "change, substitute with s.t. else",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.116; -a imperative; 'change' as in the catalog's nausab",
+     "disambig_key": "change"
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "tudling",
+     "lemma": "tudling",
+     "source": "wolff",
+     "entry": "tudling",
+     "label": "tudling",
      "sense": null,
-     "gloss": "in excess, too many, too much",
-     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'excess'"
+     "gloss": "sentence"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.taskTrueFalse": {
+   "text": "Husto ba o dili husto?",
+   "words": [
+    {
+     "form": "Husto",
+     "lemma": "husto",
+     "source": "wolff",
+     "entry": "hustu",
+     "label": "hustu",
+     "sense": "4",
+     "gloss": "right, correct",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.116; Wolff heads his true-false exercises hustu / dili hustu"
+    },
+    {
+     "form": "ba",
+     "lemma": "ba",
+     "source": "wolff",
+     "entry": "ba",
+     "label": "ba",
+     "sense": "1",
+     "gloss": "",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.116; question particle",
+     "gates": false
+    },
+    {
+     "form": "o",
+     "lemma": "o",
+     "source": "wolff",
+     "entry": "u_1",
+     "label": "u",
+     "sense": null,
+     "gloss": "or",
+     "gates": false
+    },
+    {
+     "form": "dili",
+     "lemma": "dili",
+     "source": "wolff",
+     "entry": "dílì",
+     "label": "dílì",
+     "sense": "1",
+     "gloss": "no, not",
+     "gates": false
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.taskChoice": {
+   "text": "Pili-a ang pulong.",
+   "words": [
+    {
+     "form": "Pili-a",
+     "lemma": "pili",
+     "source": "wolff",
+     "entry": "pílì",
+     "label": "pílì",
+     "sense": "1",
+     "gloss": "choose, pick a choice",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.116; -a imperative; the exercise lists its choices"
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "pulong",
+     "lemma": "pulong",
+     "source": "wolff",
+     "entry": "púlung",
+     "label": "púlung",
+     "sense": "1",
+     "gloss": "word"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.taskQuestion": {
+   "text": "Tubaga ang pangutana.",
+   "words": [
+    {
+     "form": "Tubaga",
+     "lemma": "tubag",
+     "source": "wolff",
+     "entry": "tubag",
+     "label": "tubag",
+     "sense": "1",
+     "gloss": "answer",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.116; the drill narrator's own line (Bunye & Yap 1971 p. 655 item 11)"
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "pangutana",
+     "lemma": "pangutana",
+     "source": "wolff",
+     "entry": "kutána",
+     "label": "paN-",
+     "sense": null,
+     "gloss": "question, asking"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.steps": {
+   "text": {
+    "one": "{count} ka lakang",
+    "other": "{count} ka lakang"
+   },
+   "words": [
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun",
+     "gates": false
+    },
+    {
+     "form": "lakang",
+     "lemma": "lakang",
+     "source": "wolff",
+     "entry": "lákang",
+     "label": "lákang",
+     "sense": null,
+     "gloss": "step, stride",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'step, stride'"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.showWaiting": {
+   "text": {
+    "one": "Ipakita ang {count} nga naghulat",
+    "other": "Ipakita ang {count} nga naghulat"
+   },
+   "words": [
+    {
+     "form": "Ipakita",
+     "lemma": "pakita",
+     "source": "wolff",
+     "entry": "kítà",
+     "label": "pa-",
+     "sense": null,
+     "gloss": "show, let one see",
+     "form_note": "i- imperative: the sense's class [A; b5c] includes c, the conveyance passive; attested verbatim in Wolff's example 'Ipakítà sa búhat ang gúgma mo', Show your love by deeds"
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "nga",
+     "lemma": "nga",
+     "source": "wolff",
+     "entry": "nga",
+     "label": "nga",
+     "sense": "3",
+     "gloss": "between members of a two-headed endocentric construction",
+     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ",
+     "gates": false
+    },
+    {
+     "form": "naghulat",
+     "lemma": "hulat",
+     "source": "wolff",
+     "entry": "hulat",
+     "label": "hulat",
+     "sense": "1",
+     "gloss": "wait",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.116; nag-, going on now"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.nothingNewCards": {
+   "text": "Wala pay gradohan. Mga bag-ong kard niining liksiyona:",
+   "words": [
+    {
+     "form": "Wala",
+     "lemma": "wala",
+     "source": "wolff",
+     "entry": "walà",
+     "label": "walà",
+     "sense": null,
+     "gloss": "no, not"
+    },
+    {
+     "form": "pay",
+     "lemma": "pa",
+     "source": "wolff",
+     "entry": "pa_1",
+     "label": "pa",
+     "sense": "1b1",
+     "gloss": "not yet",
+     "form_note": "wala pay = walà pa + -y",
+     "gates": false
+    },
+    {
+     "form": "gradohan",
+     "lemma": "grado",
+     "source": "wolff",
+     "entry": "grádu",
+     "label": "grádu",
+     "sense": "1",
+     "gloss": "rating, grade",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'grade'"
+    },
+    {
+     "form": "Mga",
+     "lemma": "mga",
+     "source": "wolff",
+     "entry": "manga",
+     "label": "manga",
+     "sense": null,
+     "gloss": "optionally placed preceding a noun or adjective to indicate",
+     "form_note": "Wolff: manga is 'always written mga'",
+     "gates": false
+    },
+    {
+     "form": "bag-ong",
+     "lemma": "bag-o",
+     "source": "wolff",
+     "entry": "bag-u",
+     "label": "bag-u",
+     "sense": "1",
+     "gloss": "new",
+     "form_note": "-ng: the short form of nga {3} after vowels, n, ʔ (Wolff: 'Plawtang kawáyan')"
+    },
+    {
+     "form": "kard",
+     "lemma": "kard",
+     "source": "wolff",
+     "entry": "kard",
+     "label": "kard",
+     "sense": "2",
+     "gloss": "in set phrases",
+     "form_note": "the English loan 'card'; Wolff lists its uses (report card, greeting cards, post card, 'list s.t. on a card') and no flashcard sense, so this is the loan's general meaning, decided by Opus xhigh 2026-12-03, not put to the owner (memory feedback_ground_translations_in_sources)"
+    },
+    {
+     "form": "niining",
+     "lemma": "kini",
+     "source": "wolff",
+     "entry": "kini_1",
+     "label": "kini",
+     "sense": "1",
+     "gloss": "this (near speaker and person spoken to)",
+     "form_note": "niini, the dative of kini ('in this'; Wolff lists niíni as its own headword), + -ng linker"
+    },
+    {
+     "form": "liksiyona",
+     "lemma": "liksiyon",
+     "source": "wolff",
+     "entry": "liksiyun",
+     "label": "liksiyun",
+     "sense": "1",
+     "gloss": "lesson in school",
+     "form_note": "an inflected form of the word an earlier pass cited; the inflection is Opus-drafted"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.nothingAddMore": {
+   "text": "Wala pay gradohan. Mga kard nga madugang pa:",
+   "words": [
+    {
+     "form": "Wala",
+     "lemma": "wala",
+     "source": "wolff",
+     "entry": "walà",
+     "label": "walà",
+     "sense": null,
+     "gloss": "no, not"
+    },
+    {
+     "form": "pay",
+     "lemma": "pa",
+     "source": "wolff",
+     "entry": "pa_1",
+     "label": "pa",
+     "sense": "1b1",
+     "gloss": "not yet",
+     "form_note": "wala pay = walà pa + -y",
+     "gates": false
+    },
+    {
+     "form": "gradohan",
+     "lemma": "grado",
+     "source": "wolff",
+     "entry": "grádu",
+     "label": "grádu",
+     "sense": "1",
+     "gloss": "rating, grade",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'grade'"
+    },
+    {
+     "form": "Mga",
+     "lemma": "mga",
+     "source": "wolff",
+     "entry": "manga",
+     "label": "manga",
+     "sense": null,
+     "gloss": "optionally placed preceding a noun or adjective to indicate",
+     "form_note": "Wolff: manga is 'always written mga'",
+     "gates": false
+    },
+    {
+     "form": "kard",
+     "lemma": "kard",
+     "source": "wolff",
+     "entry": "kard",
+     "label": "kard",
+     "sense": "2",
+     "gloss": "in set phrases",
+     "form_note": "the English loan 'card'; Wolff lists its uses (report card, greeting cards, post card, 'list s.t. on a card') and no flashcard sense, so this is the loan's general meaning, decided by Opus xhigh 2026-12-03, not put to the owner (memory feedback_ground_translations_in_sources)"
+    },
+    {
+     "form": "nga",
+     "lemma": "nga",
+     "source": "wolff",
+     "entry": "nga",
+     "label": "nga",
+     "sense": "3",
+     "gloss": "between members of a two-headed endocentric construction",
+     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ",
+     "gates": false
+    },
+    {
+     "form": "madugang",
+     "lemma": "dugang",
+     "source": "wolff",
+     "entry": "dúgang",
+     "label": "dúgang",
+     "sense": null,
+     "gloss": "add to s.t., increase in amount",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.116; ma-, can be"
+    },
+    {
+     "form": "pa",
+     "lemma": "pa",
+     "source": "wolff",
+     "entry": "pa_1",
+     "label": "pa",
+     "sense": "1",
+     "gloss": "still, yet",
+     "form_note": "adjective + pa, 'still [so]' (Wolff pa 1 'still, yet')",
+     "gates": false
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.nothingWaiting": {
+   "text": {
+    "one": "Wala pay gradohan. Magsugod sa Repaso ang {count} ka kard niining liksiyona.",
+    "other": "Wala pay gradohan. Magsugod sa Repaso ang {count} ka kard niining liksiyona."
+   },
+   "words": [
+    {
+     "form": "Wala",
+     "lemma": "wala",
+     "source": "wolff",
+     "entry": "walà",
+     "label": "walà",
+     "sense": null,
+     "gloss": "no, not"
+    },
+    {
+     "form": "pay",
+     "lemma": "pa",
+     "source": "wolff",
+     "entry": "pa_1",
+     "label": "pa",
+     "sense": "1b1",
+     "gloss": "not yet",
+     "form_note": "wala pay = walà pa + -y",
+     "gates": false
+    },
+    {
+     "form": "gradohan",
+     "lemma": "grado",
+     "source": "wolff",
+     "entry": "grádu",
+     "label": "grádu",
+     "sense": "1",
+     "gloss": "rating, grade",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'grade'"
+    },
+    {
+     "form": "Magsugod",
+     "lemma": "sugod",
+     "source": "wolff",
+     "entry": "súgud",
+     "label": "súgud",
+     "sense": null,
+     "gloss": "start, begin s.t.; begin doing s.t.",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.116; mag-, will"
     },
     {
      "form": "sa",
@@ -16706,16 +17217,650 @@
      "gates": false
     },
     {
-     "form": "badyet",
-     "lemma": "badyet",
+     "form": "Repaso",
+     "lemma": "repaso",
      "source": "wolff",
-     "entry": "badyit_1",
-     "label": "badyit",
+     "entry": "ripásu",
+     "label": "ripásu",
      "sense": null,
-     "gloss": "budget"
+     "gloss": "rehearsal",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'rehearsal'"
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun",
+     "gates": false
+    },
+    {
+     "form": "kard",
+     "lemma": "kard",
+     "source": "wolff",
+     "entry": "kard",
+     "label": "kard",
+     "sense": "2",
+     "gloss": "in set phrases",
+     "form_note": "the English loan 'card'; Wolff lists its uses (report card, greeting cards, post card, 'list s.t. on a card') and no flashcard sense, so this is the loan's general meaning, decided by Opus xhigh 2026-12-03, not put to the owner (memory feedback_ground_translations_in_sources)"
+    },
+    {
+     "form": "niining",
+     "lemma": "kini",
+     "source": "wolff",
+     "entry": "kini_1",
+     "label": "kini",
+     "sense": "1",
+     "gloss": "this (near speaker and person spoken to)",
+     "form_note": "niini, the dative of kini ('in this'; Wolff lists niíni as its own headword), + -ng linker"
+    },
+    {
+     "form": "liksiyona",
+     "lemma": "liksiyon",
+     "source": "wolff",
+     "entry": "liksiyun",
+     "label": "liksiyun",
+     "sense": "1",
+     "gloss": "lesson in school",
+     "form_note": "an inflected form of the word an earlier pass cited; the inflection is Opus-drafted"
     }
    ],
-   "drafted": "opus-2026-12-07"
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.nothingAtAll": {
+   "text": "Walay gradohan niining liksiyona.",
+   "words": [
+    {
+     "form": "Walay",
+     "lemma": "wala",
+     "source": "wolff",
+     "entry": "walà",
+     "label": "walà",
+     "sense": null,
+     "gloss": "no, not",
+     "form_note": "an inflected form of the word an earlier pass cited; the inflection is Opus-drafted"
+    },
+    {
+     "form": "gradohan",
+     "lemma": "grado",
+     "source": "wolff",
+     "entry": "grádu",
+     "label": "grádu",
+     "sense": "1",
+     "gloss": "rating, grade",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'grade'"
+    },
+    {
+     "form": "niining",
+     "lemma": "kini",
+     "source": "wolff",
+     "entry": "kini_1",
+     "label": "kini",
+     "sense": "1",
+     "gloss": "this (near speaker and person spoken to)",
+     "form_note": "niini, the dative of kini ('in this'; Wolff lists niíni as its own headword), + -ng linker"
+    },
+    {
+     "form": "liksiyona",
+     "lemma": "liksiyon",
+     "source": "wolff",
+     "entry": "liksiyun",
+     "label": "liksiyun",
+     "sense": "1",
+     "gloss": "lesson in school",
+     "form_note": "an inflected form of the word an earlier pass cited; the inflection is Opus-drafted"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.budgetUsedUp": {
+   "text": {
+    "one": "Nahurot na ang {count} ka bag-ong kard karong adlawa.",
+    "other": "Nahurot na ang {count} ka bag-ong kard karong adlawa."
+   },
+   "words": [
+    {
+     "form": "Nahurot",
+     "lemma": "hurot",
+     "source": "wolff",
+     "entry": "hurut",
+     "label": "hurut",
+     "sense": "1",
+     "gloss": "consume, use up all of s.t.",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.116; na-, came to be used up"
+    },
+    {
+     "form": "na",
+     "lemma": "na",
+     "source": "wolff",
+     "entry": "na_1",
+     "label": "na",
+     "sense": "1",
+     "gloss": "now [so-and-so] is the case by now",
+     "gates": false
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun",
+     "gates": false
+    },
+    {
+     "form": "bag-ong",
+     "lemma": "bag-o",
+     "source": "wolff",
+     "entry": "bag-u",
+     "label": "bag-u",
+     "sense": "1",
+     "gloss": "new",
+     "form_note": "-ng: the short form of nga {3} after vowels, n, ʔ (Wolff: 'Plawtang kawáyan')"
+    },
+    {
+     "form": "kard",
+     "lemma": "kard",
+     "source": "wolff",
+     "entry": "kard",
+     "label": "kard",
+     "sense": "2",
+     "gloss": "in set phrases",
+     "form_note": "the English loan 'card'; Wolff lists its uses (report card, greeting cards, post card, 'list s.t. on a card') and no flashcard sense, so this is the loan's general meaning, decided by Opus xhigh 2026-12-03, not put to the owner (memory feedback_ground_translations_in_sources)"
+    },
+    {
+     "form": "karong",
+     "lemma": "karon",
+     "source": "wolff",
+     "entry": "karun",
+     "label": "karun",
+     "sense": "1",
+     "gloss": "this time now",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'now'"
+    },
+    {
+     "form": "adlawa",
+     "lemma": "adlaw",
+     "source": "wolff",
+     "entry": "adlaw",
+     "label": "adlaw",
+     "sense": "2",
+     "gloss": "day",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'day'"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.budgetFit": {
+   "text": {
+    "one": "{count} ang igo karong adlawa",
+    "other": "{count} ang igo karong adlawa"
+   },
+   "words": [
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "igo",
+     "lemma": "igo",
+     "source": "wolff",
+     "entry": "ígù",
+     "label": "ígù",
+     "sense": "1",
+     "gloss": "enough, big enough",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.116; 'the ones there is room for'"
+    },
+    {
+     "form": "karong",
+     "lemma": "karon",
+     "source": "wolff",
+     "entry": "karun",
+     "label": "karun",
+     "sense": "1",
+     "gloss": "this time now",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'now'"
+    },
+    {
+     "form": "adlawa",
+     "lemma": "adlaw",
+     "source": "wolff",
+     "entry": "adlaw",
+     "label": "adlaw",
+     "sense": "2",
+     "gloss": "day",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'day'"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.budgetWait": {
+   "text": {
+    "one": "{count} ang naghulat",
+    "other": "{count} ang naghulat"
+   },
+   "words": [
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "naghulat",
+     "lemma": "hulat",
+     "source": "wolff",
+     "entry": "hulat",
+     "label": "hulat",
+     "sense": "1",
+     "gloss": "wait",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.116; nag-, going on now"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.budgetMore": {
+   "text": "Tipigi pag-usab kining liksiyona sa laing adlaw aron makadugang. Kablita ang usa aron idugang karon.",
+   "words": [
+    {
+     "form": "Tipigi",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
+    },
+    {
+     "form": "pag-usab",
+     "lemma": "usab",
+     "source": "wolff",
+     "entry": "usab",
+     "label": "usab",
+     "sense": "1",
+     "gloss": "do s.t. again",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'again'"
+    },
+    {
+     "form": "kining",
+     "lemma": "kini",
+     "source": "wolff",
+     "entry": "kini_1",
+     "label": "kini",
+     "sense": "1",
+     "gloss": "this (near speaker and person spoken to)",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'this'"
+    },
+    {
+     "form": "liksiyona",
+     "lemma": "liksiyon",
+     "source": "wolff",
+     "entry": "liksiyun",
+     "label": "liksiyun",
+     "sense": "1",
+     "gloss": "lesson in school",
+     "form_note": "an inflected form of the word an earlier pass cited; the inflection is Opus-drafted"
+    },
+    {
+     "form": "sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations",
+     "gates": false
+    },
+    {
+     "form": "laing",
+     "lemma": "lain",
+     "source": "wolff",
+     "entry": "láin",
+     "label": "láin",
+     "sense": "1",
+     "gloss": "different, another",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'different'"
+    },
+    {
+     "form": "adlaw",
+     "lemma": "adlaw",
+     "source": "wolff",
+     "entry": "adlaw",
+     "label": "adlaw",
+     "sense": "2",
+     "gloss": "day"
+    },
+    {
+     "form": "aron",
+     "lemma": "aron",
+     "source": "wolff",
+     "entry": "arun_1",
+     "label": "arun",
+     "sense": null,
+     "gloss": "in order to"
+    },
+    {
+     "form": "makadugang",
+     "lemma": "dugang",
+     "source": "wolff",
+     "entry": "dúgang",
+     "label": "dúgang",
+     "sense": null,
+     "gloss": "add to s.t., increase in amount",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.116; maka-, be able to"
+    },
+    {
+     "form": "Kablita",
+     "lemma": "kablit",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 997,
+      "headword": "tap",
+      "quote": "kablit"
+     },
+     "form_note": "Cabonce tap: 'touch lightly with the finger, -kablit'"
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "usa",
+     "lemma": "usa",
+     "source": "wolff",
+     "entry": "usa_1",
+     "label": "usa",
+     "sense": null,
+     "gloss": "one",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'one'"
+    },
+    {
+     "form": "idugang",
+     "lemma": "dugang",
+     "source": "wolff",
+     "entry": "dúgang",
+     "label": "dúgang",
+     "sense": null,
+     "gloss": "add to s.t., increase in amount",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'add'"
+    },
+    {
+     "form": "karon",
+     "lemma": "karon",
+     "source": "wolff",
+     "entry": "karun",
+     "label": "karun",
+     "sense": "1",
+     "gloss": "this time now"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.usedByLesson": {
+   "text": "{count} gikan sa {title}",
+   "words": [
+    {
+     "form": "gikan",
+     "lemma": "gikan",
+     "source": "wolff",
+     "entry": "gíkan",
+     "label": "gíkan",
+     "sense": "1",
+     "gloss": "from [such-and-such] a place",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'from'"
+    },
+    {
+     "form": "sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations",
+     "gates": false
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.usedByLabels": {
+   "text": {
+    "one": "{count} ka pulong para sa mga labil sa app",
+    "other": "{count} ka pulong para sa mga labil sa app"
+   },
+   "words": [
+    {
+     "form": "ka",
+     "lemma": "ka",
+     "source": "wolff",
+     "entry": "ka_2",
+     "label": "ka",
+     "sense": "1",
+     "gloss": "linker between numeral and noun",
+     "gates": false
+    },
+    {
+     "form": "pulong",
+     "lemma": "pulong",
+     "source": "wolff",
+     "entry": "púlung",
+     "label": "púlung",
+     "sense": "1",
+     "gloss": "word"
+    },
+    {
+     "form": "para",
+     "lemma": "para",
+     "source": "wolff",
+     "entry": "pára_1",
+     "label": "pára",
+     "sense": null,
+     "gloss": "for",
+     "gates": false
+    },
+    {
+     "form": "sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations",
+     "gates": false
+    },
+    {
+     "form": "mga",
+     "lemma": "mga",
+     "source": "wolff",
+     "entry": "manga",
+     "label": "manga",
+     "sense": null,
+     "gloss": "optionally placed preceding a noun or adjective to indicate",
+     "form_note": "Wolff: manga is 'always written mga'",
+     "gates": false
+    },
+    {
+     "form": "labil",
+     "lemma": "labil",
+     "source": "wolff",
+     "entry": "lábil",
+     "label": "lábil",
+     "sense": null,
+     "gloss": "label, a mark put on s.t. for identification",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.116; the spelling its card has"
+    },
+    {
+     "form": "app",
+     "lemma": "app",
+     "source": "loan",
+     "gates": false
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.usedByReview": {
+   "text": "{count} ang gisugdan sa Repaso",
+   "words": [
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "gisugdan",
+     "lemma": "sugod",
+     "source": "wolff",
+     "entry": "súgud",
+     "label": "súgud",
+     "sense": null,
+     "gloss": "start, begin s.t.; begin doing s.t.",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.116; gi- -an; the u drops (Wolff: sugdan)"
+    },
+    {
+     "form": "sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations",
+     "gates": false
+    },
+    {
+     "form": "Repaso",
+     "lemma": "repaso",
+     "source": "wolff",
+     "entry": "ripásu",
+     "label": "ripásu",
+     "sense": null,
+     "gloss": "rehearsal",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'rehearsal'"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.usedByOther": {
+   "text": "{count} ang uban",
+   "words": [
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "uban",
+     "lemma": "uban",
+     "source": "wolff",
+     "entry": "uban",
+     "label": "uban",
+     "sense": "2",
+     "gloss": "the other ones, additional ones",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'other'"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.saveCards": {
+   "text": "Tipigi · {cards}",
+   "words": [
+    {
+     "form": "Tipigi",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.markStudied": {
+   "text": "Markahi nga natun-an",
+   "words": [
+    {
+     "form": "Markahi",
+     "lemma": "marka",
+     "source": "wolff",
+     "entry": "marka",
+     "label": "marka",
+     "sense": "1",
+     "gloss": "put a mark on",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.116; -i imperative"
+    },
+    {
+     "form": "nga",
+     "lemma": "nga",
+     "source": "wolff",
+     "entry": "nga",
+     "label": "nga",
+     "sense": "3",
+     "gloss": "between members of a two-headed endocentric construction",
+     "form_note": "full form after a consonant (Wolff: 'Nindut nga sinínà'); -ng only after vowels, n, ʔ",
+     "gates": false
+    },
+    {
+     "form": "natun-an",
+     "lemma": "tuon",
+     "source": "wolff",
+     "entry": "tuun_1",
+     "label": "tuun",
+     "sense": "2",
+     "gloss": "study",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'study'"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
   },
   "gradePage.waitingNew": {
    "text": {
