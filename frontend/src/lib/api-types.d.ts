@@ -2017,6 +2017,68 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/srs/items/{item_id}/image/band": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Picture Band
+     * @description The line under the card's picture, and the lines its dictionary examples give as they stand.
+     */
+    get: operations["get_picture_band_api_srs_items__item_id__image_band_get"];
+    /** Put Picture Band */
+    put: operations["put_picture_band_api_srs_items__item_id__image_band_put"];
+    post?: never;
+    /** Delete Picture Band */
+    delete: operations["delete_picture_band_api_srs_items__item_id__image_band_delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/srs/items/{item_id}/image/band/adapt": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Adapt Picture Band
+     * @description The card's examples shortened, or reworded to say the base form. One model call, on the learner's tap.
+     */
+    post: operations["adapt_picture_band_api_srs_items__item_id__image_band_adapt_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/srs/items/{item_id}/image/band/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Preview Picture Band
+     * @description The file a save would write, or what is wrong with the line. Writes nothing.
+     */
+    post: operations["preview_picture_band_api_srs_items__item_id__image_band_preview_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/srs/items/{item_id}/image/candidates": {
     parameters: {
       query?: never;
@@ -4357,6 +4419,46 @@ export interface components {
       tt_push_pull_exit: number | null;
     };
     /**
+     * PictureBandLine
+     * @description A line that can go under a card's picture, its word blanked as ``___``.
+     */
+    PictureBandLine: {
+      /** English */
+      english: string;
+      /** Line */
+      line: string;
+    };
+    /**
+     * PictureBandLines
+     * @description Response of POST /items/{id}/image/band/adapt.
+     */
+    PictureBandLines: {
+      /** Suggestions */
+      suggestions: components["schemas"]["PictureBandLine"][];
+    };
+    /**
+     * PictureBandPreview
+     * @description The picture as the card front would show it, or what stops the line; one of the two is null.
+     */
+    PictureBandPreview: {
+      /** Problem */
+      problem: string | null;
+      /** Svg */
+      svg: string | null;
+    };
+    /**
+     * PictureBandResponse
+     * @description Response of GET /items/{id}/image/band (tunatale-fau0.7).
+     */
+    PictureBandResponse: {
+      /** Adaptable */
+      adaptable: boolean;
+      /** Line */
+      line: string | null;
+      /** Suggestions */
+      suggestions: components["schemas"]["PictureBandLine"][];
+    };
+    /**
      * PipelineDayStatus
      * @description One element of PipelineStatusResponse.days (``LessonPipeline.status_for``).
      */
@@ -5883,6 +5985,11 @@ export interface components {
       id: string;
       /** Label */
       label: string;
+    };
+    /** _BandBody */
+    _BandBody: {
+      /** Line */
+      line: string;
     };
     /** _DrawBody */
     _DrawBody: {
@@ -8732,6 +8839,169 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ImageItemResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_picture_band_api_srs_items__item_id__image_band_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PictureBandResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  put_picture_band_api_srs_items__item_id__image_band_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["_BandBody"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ImageItemResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_picture_band_api_srs_items__item_id__image_band_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ImageItemResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  adapt_picture_band_api_srs_items__item_id__image_band_adapt_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PictureBandLines"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  preview_picture_band_api_srs_items__item_id__image_band_preview_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["_BandBody"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PictureBandPreview"];
         };
       };
       /** @description Validation Error */

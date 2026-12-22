@@ -19,6 +19,25 @@ class DbMediaMixin:
             ).fetchone()
         return row["filename"] if row is not None else None
 
+    def get_picture_band(self, collocation_id: int) -> tuple[str, str | None] | None:
+        """``(the picture's own file, the line drawn under it or None)``, or None for a card with no picture."""
+        with self._get_conn() as conn:
+            row = conn.execute(
+                "SELECT COALESCE(base_filename, filename) AS base, band FROM media "
+                "WHERE collocation_id = ? AND kind = 'image' ORDER BY id DESC LIMIT 1",
+                (collocation_id,),
+            ).fetchone()
+        return (row["base"], row["band"]) if row is not None else None
+
+    def set_picture_band(self, media_id: int, *, band: str, base_filename: str, base_sha256: str) -> None:
+        """Record on a banded picture's row its line and the picture it was drawn on."""
+        with self._get_conn() as conn:
+            conn.execute(
+                "UPDATE media SET band = ?, base_filename = ?, base_sha256 = ? WHERE id = ?",
+                (band, base_filename, base_sha256, media_id),
+            )
+            self._commit(conn)
+
     def get_image_written_at(self, collocation_id: int) -> str | None:
         """When a collocation's current image row was written (UTC, SQLite's
         ``datetime('now')`` form), or None. Every swap, by hand or by a repair,
@@ -280,12 +299,15 @@ class DbMediaMixin:
         the prompt admits more than one right answer and marks a right answer
         wrong — the same shape as the underdetermined cloze of tunatale-keb0.
 
+        A photo with a sentence band under it is still that photo (tunatale-fau0.7):
+        the band helps the card that has it, not a second one showing it bare.
+
         ``exclude_collocation_id`` keeps a card's own image from reading as a
         collision when it is re-stored.
         """
         with self._get_conn() as conn:
             row = conn.execute(
-                "SELECT collocation_id FROM media WHERE kind = 'image' AND sha256 = ? "
+                "SELECT collocation_id FROM media WHERE kind = 'image' AND COALESCE(base_sha256, sha256) = ? "
                 "AND collocation_id IS NOT NULL AND collocation_id != ? LIMIT 1",
                 (sha256, exclude_collocation_id),
             ).fetchone()
@@ -296,12 +318,13 @@ class DbMediaMixin:
 
         The near-copy half of ``image_digest_owner`` (tunatale-iiwm.15), read by
         ``vocab_media.image_owner``. A NULL fingerprint has not been computed yet;
-        ``''`` is a file that could not be read.
+        ``''`` is a file that could not be read. A banded drawing is named, and so
+        fingerprinted, by the file it was drawn on.
         """
         with self._get_conn() as conn:
             rows = conn.execute(
-                "SELECT id, collocation_id, filename, fingerprint FROM media WHERE kind = 'image' "
-                "AND filename LIKE 'lgk\\_%' ESCAPE '\\' AND collocation_id IS NOT NULL AND collocation_id != ? "
+                "SELECT id, collocation_id, COALESCE(base_filename, filename) AS filename, fingerprint "
+                "FROM media WHERE kind = 'image' AND COALESCE(base_filename, filename) LIKE 'lgk\\_%' ESCAPE '\\' AND collocation_id IS NOT NULL AND collocation_id != ? "
                 "ORDER BY id",
                 (exclude_collocation_id,),
             ).fetchall()

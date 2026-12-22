@@ -1226,6 +1226,35 @@ class ImageSharedWith(BaseModel):
     text: str
 
 
+class PictureBandLine(BaseModel):
+    """A line that can go under a card's picture, its word blanked as ``___``."""
+
+    line: str
+    english: str
+
+
+class PictureBandLines(BaseModel):
+    """Response of POST /items/{id}/image/band/adapt."""
+
+    suggestions: list[PictureBandLine]
+
+
+class PictureBandResponse(PictureBandLines):
+    """Response of GET /items/{id}/image/band (tunatale-fau0.7)."""
+
+    #: The line under the picture now; null when it has none.
+    line: str | None
+    #: Whether the card has a dictionary example the model could shorten or reword.
+    adaptable: bool
+
+
+class PictureBandPreview(BaseModel):
+    """The picture as the card front would show it, or what stops the line; one of the two is null."""
+
+    svg: str | None
+    problem: str | None
+
+
 class ImageItemResponse(BaseModel):
     """Response of the three SRS image endpoints."""
 

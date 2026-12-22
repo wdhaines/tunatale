@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "recorded_at": "2026-12-22T14:41:02.592886+00:00",
+  "calls": [
+    {
+      "prompt_hash": "sha256:a4e551a296f17e6e",
+      "prompt_preview": "Language: Norwegian Word: passe Meaning: care, look after 1. Hun passer barnet =",
+      "max_tokens": 1500,
+      "response": "[\n  {\n    \"example\": 1,\n    \"sentence\": \"Kan du passe barnet?\",\n    \"english\": \"Can you care for the child?\"\n  },\n  {\n    \"example\": 2,\n    \"sentence\": \"Vil du passe hunden?\",\n    \"english\": \"Will you look after the dog?\"\n  }\n]",
+      "provider": "groq"
+    }
+  ]
+}

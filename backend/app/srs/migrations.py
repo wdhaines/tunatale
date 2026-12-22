@@ -19,7 +19,7 @@ from app.storage.db_backup import snapshot_before_migration
 
 _logger = logging.getLogger(__name__)
 
-CURRENT_VERSION = 60
+CURRENT_VERSION = 61
 
 
 class SchemaTooNewError(RuntimeError):
@@ -1704,6 +1704,21 @@ def migrate_v59_to_v60(conn: sqlite3.Connection) -> None:
     _set_version(conn, 60)
 
 
+def migrate_v60_to_v61(conn: sqlite3.Connection) -> None:
+    """Add ``media.band``, ``base_filename`` and ``base_sha256``: a sentence band drawn into a picture (tunatale-fau0.7).
+
+    A banded picture is a file of its own, the photo with the line under it. The
+    row keeps the line and the photo's own file and digest: to redraw or take off
+    the band, and so that the photo still counts as shown on this card
+    (``image_digest_owner``). NULL on every row with no band. TT-only: Anki holds
+    the finished file.
+    """
+    for column in ("band", "base_filename", "base_sha256"):
+        if not _column_exists(conn, "media", column):
+            conn.execute(f"ALTER TABLE media ADD COLUMN {column} TEXT")
+    _set_version(conn, 61)
+
+
 def migrate_v43_to_v44(conn: sqlite3.Connection) -> None:
     """Record that a word's image search came back empty (``image_unavailable_at``).
 
@@ -1794,6 +1809,7 @@ _MIGRATIONS = {
     57: migrate_v57_to_v58,
     58: migrate_v58_to_v59,
     59: migrate_v59_to_v60,
+    60: migrate_v60_to_v61,
 }
 
 

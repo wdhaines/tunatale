@@ -14,13 +14,30 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel
 
-from app.api.models import ImageCandidatesResponse, ImageItemResponse, LangeekCandidatesResponse
+from app.api import app_state
+from app.api.models import (
+    ImageCandidatesResponse,
+    ImageItemResponse,
+    LangeekCandidatesResponse,
+    PictureBandLines,
+    PictureBandPreview,
+    PictureBandResponse,
+)
+from app.cards.banded_picture import banded_svg
 from app.cards.media import pixabay as _pixabay_mod
 from app.cards.media.langeek import langeek_term, search_langeek
 from app.cards.media.pixabay import PixabaySearch
 from app.cards.media.query_llm import IMAGE_QUERY_MODEL_VERSION
-from app.cards.media.vocab_media import _drop_image_rows, replace_item_image
+from app.cards.media.vocab_media import (
+    _drop_image_rows,
+    put_band,
+    read_picture,
+    replace_item_image,
+    take_off_band,
+)
+from app.cards.picture_band import adapt_examples, band_lines, card_examples, check_line
 from app.config import settings
+from app.languages import card_surface_variants, get_language
 
 logger = logging.getLogger(__name__)
 
@@ -101,7 +118,10 @@ def _store_picture(db, coll_id: int, item, image_bytes: bytes, ext: str, *, same
     owner = db.image_digest_owner(hashlib.sha256(image_bytes).hexdigest(), exclude_collocation_id=coll_id)
     if owner is not None and not same_meaning:
         raise HTTPException(status_code=409, detail={"code": "picture_shown", "shared_with": _card_ref(db, owner)})
-    replace_item_image(db, coll_id, item.syntactic_unit.translation, image_bytes, ext, source=source)
+    band = db.get_picture_band(coll_id)
+    filename = replace_item_image(db, coll_id, item.syntactic_unit.translation, image_bytes, ext, source=source)
+    if band is not None and band[1] is not None:
+        put_band(db, coll_id, filename, band[1])  # the line is the word's, so it moves to the new picture
     suspended = db.record_same_meaning(coll_id, owner) if owner is not None else None
     return _item_response(db, coll_id, item, shared_with=owner, suspended=suspended)
 
@@ -275,4 +295,102 @@ async def delete_image(
     _drop_image_rows(db, coll_id, "image")
     db.add_dirty_field_by_id(coll_id, "image")
 
+    return _item_response(db, coll_id, item)
+
+
+# -- the sentence band under a picture (tunatale-fau0.7) ------------------------
+
+
+class _BandBody(BaseModel):
+    line: str
+
+
+def _words(item, lang: str) -> list[str]:
+    """Every spelling of the card's word: a line may print none, and blanks one."""
+    text = item.syntactic_unit.text
+    return list(dict.fromkeys([text, *card_surface_variants(lang, text)]))
+
+
+def _band_base(db, coll_id: int) -> str:
+    """The file of the card's own picture, under any band. 409 when there is none to draw on."""
+    band = db.get_picture_band(coll_id)
+    if band is None:
+        raise HTTPException(status_code=409, detail="The card has no picture")
+    return band[0]
+
+
+def _missing_picture(filename: str) -> HTTPException:
+    return HTTPException(status_code=409, detail=f"The picture file {filename} is missing")
+
+
+@router.get("/items/{item_id}/image/band", response_model=PictureBandResponse)
+async def get_picture_band(item_id: int, request: Request):
+    """The line under the card's picture, and the lines its dictionary examples give as they stand."""
+    db = request.state.srs_db
+    coll_id, item, lang = _resolve_item(db, item_id)
+    examples = card_examples(item.syntactic_unit.extras)
+    band = db.get_picture_band(coll_id)
+    return {
+        "line": band[1] if band is not None else None,
+        "suggestions": [b._asdict() for b in band_lines(_words(item, lang), examples)],
+        "adaptable": bool(examples),
+    }
+
+
+@router.post("/items/{item_id}/image/band/adapt", response_model=PictureBandLines)
+async def adapt_picture_band(item_id: int, request: Request):
+    """The card's examples shortened, or reworded to say the base form. One model call, on the learner's tap."""
+    coll_id, item, lang = _resolve_item(request.state.srs_db, item_id)
+    llm = app_state.llm(request)
+    if llm is None:
+        raise HTTPException(status_code=503, detail="No language model is configured")
+    unit = item.syntactic_unit
+    lines = await adapt_examples(
+        _words(item, lang), unit.translation, get_language(lang).name, card_examples(unit.extras), llm
+    )
+    return {"suggestions": [b._asdict() for b in lines]}
+
+
+@router.post("/items/{item_id}/image/band/preview", response_model=PictureBandPreview)
+async def preview_picture_band(item_id: int, body: _BandBody, request: Request):
+    """The file a save would write, or what is wrong with the line. Writes nothing."""
+    db = request.state.srs_db
+    coll_id, item, lang = _resolve_item(db, item_id)
+    base = _band_base(db, coll_id)
+    line = body.line.strip()
+    problem = check_line(line, _words(item, lang))
+    if problem is not None:
+        return {"svg": None, "problem": problem}
+    try:
+        return {"svg": banded_svg(read_picture(base), base, line).decode(), "problem": None}
+    except FileNotFoundError as exc:
+        raise _missing_picture(base) from exc
+
+
+@router.put("/items/{item_id}/image/band", response_model=ImageItemResponse)
+async def put_picture_band(item_id: int, body: _BandBody, request: Request):
+    db = request.state.srs_db
+    coll_id, item, lang = _resolve_item(db, item_id)
+    base = _band_base(db, coll_id)
+    line = body.line.strip()
+    problem = check_line(line, _words(item, lang))
+    if problem is not None:
+        raise HTTPException(status_code=422, detail=problem)
+    try:
+        put_band(db, coll_id, base, line)
+    except FileNotFoundError as exc:
+        raise _missing_picture(base) from exc
+    return _item_response(db, coll_id, item)
+
+
+@router.delete("/items/{item_id}/image/band", response_model=ImageItemResponse)
+async def delete_picture_band(item_id: int, request: Request):
+    db = request.state.srs_db
+    coll_id, item, _lang = _resolve_item(db, item_id)
+    band = db.get_picture_band(coll_id)
+    if band is not None and band[1] is not None:
+        try:
+            take_off_band(db, coll_id, band[0])
+        except FileNotFoundError as exc:
+            raise _missing_picture(band[0]) from exc
     return _item_response(db, coll_id, item)

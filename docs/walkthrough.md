@@ -1314,7 +1314,7 @@ print(CallSite.compose('prestage', 'cloze_judge'))
 ```
 
 ```output
-['glossing', 'lemma_resolve', 'media_choose', 'media_query', 'media_sense', 'media_terms', 'planner', 'regloss', 'srs_translate', 'story', 'translate_term', 'word_gloss']
+['glossing', 'lemma_resolve', 'media_choose', 'media_query', 'media_sense', 'media_terms', 'picture_band', 'planner', 'regloss', 'srs_translate', 'story', 'translate_term', 'word_gloss']
 ['api', 'prestage'] ['cloze_generate', 'cloze_judge', 'cloze_translate']
 prestage.cloze_judge
 ```
@@ -3277,7 +3277,7 @@ for n in range(43, 50):
 ```
 
 ```output
-22:CURRENT_VERSION = 60
+22:CURRENT_VERSION = 61
 migrate_v43_to_v44: Record that a word's image search came back empty (``image_unavailable_at``).
 migrate_v44_to_v45: LLM-written cloze sentences, cached per word (``cloze_sentence_cache``).
 migrate_v45_to_v46: Delete media rows whose collocation no longer exists.
@@ -3674,7 +3674,7 @@ sed -n '/^    if forvo_enabled is None:/,/audio_status = "disabled"/p' backend/a
         result.audio_status = "disabled"
 ```
 
-**Images** come from LanGeek first, then Pixabay. LanGeek's picture dictionary (`langeek.py`, `e3b2d8a`) draws one illustration per word *sense*, which is the shape a vocab card wants, where Pixabay is a stock-photo search that is poor at abstract words: in the 2026-10-27 shared-photo repair, 117 of 124 glosses had an illustrated LanGeek sense. There is no documented API; the site's own JSON endpoint is a prefix search, so only the entry spelled exactly as the term is used, requests are throttled to one a second process-wide, and a word with several illustrated senses is chosen among by a model call (`media_sense` call site). The lookup word is the gloss's base form with its punctuation dropped (`085813a`: "knew" has no entry, "know" has two). Files start `lgk_` so they can be found again if LanGeek's terms change, and `settings.langeek_api_url` empty turns the source off without a request, which is how the test suite stays off the network. It is tried before the `""` skip sentinel below, because the abstract words that skip a photo are the ones LanGeek draws. The picture editor on `/cards` lists LanGeek's illustrated senses above Pixabay's hits (`GET /api/srs/items/{id}/image/langeek[?q=]`).
+**Images** come from LanGeek first, then Pixabay. LanGeek's picture dictionary (`langeek.py`, `e3b2d8a`) draws one illustration per word *sense*, which is the shape a vocab card wants, where Pixabay is a stock-photo search that is poor at abstract words: in the 2026-10-27 shared-photo repair, 117 of 124 glosses had an illustrated LanGeek sense. There is no documented API; the site's own JSON endpoint is a prefix search, so only the entry spelled exactly as the term is used, requests are throttled to one a second process-wide, and a word with several illustrated senses is chosen among by a model call (`media_sense` call site). The lookup word is the gloss's base form with its punctuation dropped (`085813a`: "knew" has no entry, "know" has two). Files start `lgk_` so they can be found again if LanGeek's terms change, and `settings.langeek_api_url` empty turns the source off without a request, which is how the test suite stays off the network. It is tried before the `""` skip sentinel below, because the abstract words that skip a photo are the ones LanGeek draws. The picture editor on `/cards` lists LanGeek's illustrated senses above Pixabay's hits (`GET /api/srs/items/{id}/image/langeek[?q=]`). It can also put a **sentence band** under any card's picture (`picture_band.py`, `banded_picture.py`): one line with the word blanked, for a picture another word could claim. The line comes from the card's own dictionary examples, as they stand or reworded by the model on a tap, or is typed. The band is drawn into a new SVG that embeds the photo, so Anki shows the same front with no new field, and `media.band`/`base_filename`/`base_sha256` keep the line and the photo for editing it, taking it off, and the shared-photo guard.
 
 Otherwise images come from Pixabay (`pixabay.py`). The pipeline asks an LLM for a short sense-disambiguated query (`query_llm.py`, version-stamped `img-query-v2` and cached, so the same word is never paid for twice), searches, and filters out any URL already in the run's `used_image_urls` set. A search with no overlap with the query gets one retry with a simplified query. Among the survivors an LLM picks the best hit (`choose_llm.py`) and falls back to tag-overlap scoring if it declines. Search results are cached for 24 hours and the hand-curated English-to-query table is data (`cards/media/data/image_query_map.json`), not a module. `image_query == ""` is the documented skip sentinel for a word that should have no photo at all, and it is what a drawn picture (§11.4) passes so that no LLM call or Pixabay search is spent.
 
@@ -4001,7 +4001,7 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
 ```
 
 ```output
-119 operations
+124 operations
  11  (untagged)
   5  admin
   3  anki
@@ -4015,7 +4015,7 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
  15  review-sessions
  37  srs
   3  srs-audio
-  5  srs-images
+ 10  srs-images
 ```
 
 Cards, queue and grading (the `srs` and `srs-images` tags). Both routers share the `/api/srs` prefix; the image routes (`backend/app/api/srs_images.py`) carry their own tag.
@@ -4068,6 +4068,9 @@ for (t, p), ms in sorted(rows.items()): print(f\"{'/'.join(ms):<12}{p.replace('/
  POST        /translate
  POST        /translate-missing
  PUT/DELETE  /items/{item_id}/image
+ GET/PUT/DELETE/items/{item_id}/image/band
+ POST        /items/{item_id}/image/band/adapt
+ POST        /items/{item_id}/image/band/preview
  GET         /items/{item_id}/image/candidates
  GET         /items/{item_id}/image/langeek
  PUT         /items/{item_id}/image/upload
@@ -5003,6 +5006,7 @@ TestLangeekSenseOracle__test_the_card_lands_where_the_owner_accepts[okning].json
 TestLangeekSenseOracle__test_the_card_lands_where_the_owner_accepts[press].json
 TestLangeekSenseOracle__test_the_card_lands_where_the_owner_accepts[skifte].json
 TestLangeekSenseOracle__test_the_card_lands_where_the_owner_accepts[ta].json
+TestPictureBandModel__test_inflected_examples_become_base_form_lines.json
 TestPlannerLLM__test_norwegian_context_regression.json
 TestPlannerLLM__test_two_turn_scenario.json
 e2e.json

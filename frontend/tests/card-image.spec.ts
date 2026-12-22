@@ -46,6 +46,42 @@ test.describe('card image upload', () => {
 		await resetSRSItems(request);
 	});
 
+	test('a sentence band goes under the picture, and comes off again (tunatale-fau0.7)', async ({ page, request }) => {
+		test.skip(!(await backendAvailable(request)), 'Backend not available');
+		await resetSRSItems(request);
+		const itemText = 'testband-' + Date.now();
+		await seedSRSItems(request, [{ text: itemText, translation: 'band test' }]);
+
+		await page.goto('/cards');
+		const row = page.locator('.row').filter({ hasText: itemText });
+		const modal = page.getByRole('dialog', { name: 'Edit image' });
+		const open = async () => {
+			await row.getByRole('button', { name: new RegExp(`^Actions for ${itemText}`) }).click();
+			await row.getByRole('menuitem', { name: 'Change image…' }).click();
+			await expect(modal).toBeVisible();
+		};
+		await open();
+		await modal.locator('input[type="file"]').setInputFiles(path.join(__dirname, 'fixtures', 'sample.png'));
+		await expect(modal).not.toBeVisible();
+
+		await open();
+		const line = modal.getByLabel('Line under the picture');
+		await line.fill('No blank here.');
+		await expect(modal.getByText(/exactly one ___/)).toBeVisible();
+		await line.fill('To je ___.');
+		await expect(modal.getByAltText('The card front with this line')).toBeVisible();
+		await modal.getByRole('button', { name: 'Save line' }).click();
+		await expect(modal).not.toBeVisible();
+		await expect(row.locator('.col-img img')).toHaveAttribute('src', /\/band_.*\.svg$/);
+
+		await open();
+		await expect(line).toHaveValue('To je ___.');
+		await modal.getByRole('button', { name: 'Remove line' }).click();
+		await expect(modal).not.toBeVisible();
+		await expect(row.locator('.col-img img')).toHaveAttribute('src', /\/img_.*\.png$/);
+		await resetSRSItems(request);
+	});
+
 	test('remove image from card', async ({ page, request, backendURL }) => {
 		test.skip(!(await backendAvailable(request)), 'Backend not available');
 		await resetSRSItems(request);

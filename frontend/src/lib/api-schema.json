@@ -3783,6 +3783,109 @@
         "title": "PeerSyncResponse",
         "type": "object"
       },
+      "PictureBandLine": {
+        "description": "A line that can go under a card's picture, its word blanked as ``___``.",
+        "properties": {
+          "english": {
+            "title": "English",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "english"
+        ],
+        "title": "PictureBandLine",
+        "type": "object"
+      },
+      "PictureBandLines": {
+        "description": "Response of POST /items/{id}/image/band/adapt.",
+        "properties": {
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/PictureBandLine"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "suggestions"
+        ],
+        "title": "PictureBandLines",
+        "type": "object"
+      },
+      "PictureBandPreview": {
+        "description": "The picture as the card front would show it, or what stops the line; one of the two is null.",
+        "properties": {
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "svg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Svg"
+          }
+        },
+        "required": [
+          "svg",
+          "problem"
+        ],
+        "title": "PictureBandPreview",
+        "type": "object"
+      },
+      "PictureBandResponse": {
+        "description": "Response of GET /items/{id}/image/band (tunatale-fau0.7).",
+        "properties": {
+          "adaptable": {
+            "title": "Adaptable",
+            "type": "boolean"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/PictureBandLine"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "suggestions",
+          "line",
+          "adaptable"
+        ],
+        "title": "PictureBandResponse",
+        "type": "object"
+      },
       "PipelineDayStatus": {
         "description": "One element of PipelineStatusResponse.days (``LessonPipeline.status_for``).",
         "properties": {
@@ -7571,6 +7674,19 @@
           "hint"
         ],
         "title": "VerbChartVerbType",
+        "type": "object"
+      },
+      "_BandBody": {
+        "properties": {
+          "line": {
+            "title": "Line",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line"
+        ],
+        "title": "_BandBody",
         "type": "object"
       },
       "_DrawBody": {
@@ -11598,6 +11714,235 @@
           }
         },
         "summary": "Put Image From Url",
+        "tags": [
+          "srs-images"
+        ]
+      }
+    },
+    "/api/srs/items/{item_id}/image/band": {
+      "delete": {
+        "operationId": "delete_picture_band_api_srs_items__item_id__image_band_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Picture Band",
+        "tags": [
+          "srs-images"
+        ]
+      },
+      "get": {
+        "description": "The line under the card's picture, and the lines its dictionary examples give as they stand.",
+        "operationId": "get_picture_band_api_srs_items__item_id__image_band_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureBandResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Picture Band",
+        "tags": [
+          "srs-images"
+        ]
+      },
+      "put": {
+        "operationId": "put_picture_band_api_srs_items__item_id__image_band_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/_BandBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Picture Band",
+        "tags": [
+          "srs-images"
+        ]
+      }
+    },
+    "/api/srs/items/{item_id}/image/band/adapt": {
+      "post": {
+        "description": "The card's examples shortened, or reworded to say the base form. One model call, on the learner's tap.",
+        "operationId": "adapt_picture_band_api_srs_items__item_id__image_band_adapt_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureBandLines"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Adapt Picture Band",
+        "tags": [
+          "srs-images"
+        ]
+      }
+    },
+    "/api/srs/items/{item_id}/image/band/preview": {
+      "post": {
+        "description": "The file a save would write, or what is wrong with the line. Writes nothing.",
+        "operationId": "preview_picture_band_api_srs_items__item_id__image_band_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/_BandBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureBandPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Picture Band",
         "tags": [
           "srs-images"
         ]

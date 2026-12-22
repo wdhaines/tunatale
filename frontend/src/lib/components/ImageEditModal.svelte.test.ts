@@ -12,6 +12,7 @@ vi.mock("#lib/api.js", () => ({
     setItemImageFromUrl: vi.fn(),
     uploadItemImage: vi.fn(),
     removeItemImage: vi.fn(),
+    getPictureBand: vi.fn().mockResolvedValue({ line: null, suggestions: [], adaptable: false }),
   },
 }));
 
@@ -67,6 +68,19 @@ describe("ImageEditModal", () => {
       props: { item, onclose: vi.fn(), onupdated: vi.fn() },
     });
     expect(getByAltText("banka")).toBeTruthy();
+  });
+
+  it("offers a sentence band only where there is a picture to put it under", () => {
+    const props = { onclose: vi.fn(), onupdated: vi.fn() };
+    const withPicture = render(ImageEditModal, {
+      props: { ...props, item: makeSRSItemDetail({ image_url: "/api/media/banka.jpg" }) },
+    });
+    expect(withPicture.queryByLabelText("Line under the picture")).toBeTruthy();
+    withPicture.unmount();
+    const without = render(ImageEditModal, {
+      props: { ...props, item: makeSRSItemDetail({ image_url: null }) },
+    });
+    expect(without.queryByLabelText("Line under the picture")).toBeNull();
   });
 
   it("shows 'No image' when item.image_url is null", () => {

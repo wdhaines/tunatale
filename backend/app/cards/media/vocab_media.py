@@ -31,6 +31,7 @@ from typing import Any, NamedTuple
 
 import anyio
 
+from app.cards.banded_picture import banded_filename, banded_svg
 from app.cards.drawn_picture import drawn_picture
 from app.config import settings
 
@@ -104,7 +105,7 @@ def record_media_file(db: Any, coll_id: int, kind: str, filename: str) -> None:
     store_tt_media(db, coll_id, kind, filename, (_MEDIA_DIR / filename).read_bytes())
 
 
-def store_tt_media(db: Any, coll_id: int, kind: str, filename: str, data: bytes) -> None:
+def store_tt_media(db: Any, coll_id: int, kind: str, filename: str, data: bytes) -> int:
     """Write media bytes to TT's canonical media dir and record the media row.
 
     The single place vocab/word media lands in TunaTale, used by both the
@@ -112,7 +113,7 @@ def store_tt_media(db: Any, coll_id: int, kind: str, filename: str, data: bytes)
     alias). Served by the frontend at ``/api/srs/media/{filename}``.
     """
     write_media_file(filename, data)
-    db.add_media(
+    return db.add_media(
         coll_id,
         kind,
         filename,
@@ -133,6 +134,29 @@ def replace_item_image(db: Any, coll_id: int, english: str, data: bytes, ext: st
     store_tt_media(db, coll_id, "image", filename, data)
     db.add_dirty_field_by_id(coll_id, "image")
     return filename
+
+
+def read_picture(filename: str) -> bytes:
+    """A stored picture's bytes. Raises ``FileNotFoundError``."""
+    return (_MEDIA_DIR / filename).read_bytes()
+
+
+def put_band(db: Any, coll_id: int, base_filename: str, line: str) -> None:
+    """Show *line* under the card's picture *base_filename*: a new file, its row, and the push (tunatale-fau0.7)."""
+    picture = read_picture(base_filename)
+    svg = banded_svg(picture, base_filename, line)
+    _drop_image_rows(db, coll_id, "image")
+    row = store_tt_media(db, coll_id, "image", banded_filename(base_filename, svg), svg)
+    db.set_picture_band(row, band=line, base_filename=base_filename, base_sha256=hashlib.sha256(picture).hexdigest())
+    db.add_dirty_field_by_id(coll_id, "image")
+
+
+def take_off_band(db: Any, coll_id: int, base_filename: str) -> None:
+    """Show the card's picture as it was before its band."""
+    picture = read_picture(base_filename)
+    _drop_image_rows(db, coll_id, "image")
+    store_tt_media(db, coll_id, "image", base_filename, picture)
+    db.add_dirty_field_by_id(coll_id, "image")
 
 
 def is_langeek(media: Any) -> bool:

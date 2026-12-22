@@ -66,7 +66,8 @@ def plan_redraws(db: Any, language_code: str) -> list[Redraw]:
         picture = drawn_picture(unit.text, language_code, unit.translation, disambig)
         if picture is None:
             continue
-        current = db.get_image_filename(coll_id)
+        band = db.get_picture_band(coll_id)
+        current = band[0] if band is not None else None  # the drawing itself, under any sentence band (fau0.7)
         if current == picture.filename:
             continue
         # A card with NO image is only FILLED for the families the user decided

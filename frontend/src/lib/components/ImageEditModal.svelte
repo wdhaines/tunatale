@@ -3,6 +3,7 @@
 	import type { SRSItemDetail, ImageCandidate, ImageItemResponse, LangeekCandidatesResponse } from '#lib/api.js';
 	import { api } from '#lib/api.js';
 	import { t } from '#lib/i18n/i18n.svelte.js';
+	import PictureBand from './PictureBand.svelte';
 
 	let { item, onclose, onupdated }: {
 		item: SRSItemDetail;
@@ -252,6 +253,10 @@
 				<p class="muted">{t('imageEditModal.noImage')}</p>
 			{/if}
 		</section>
+
+		{#if item.image_url}
+			<PictureBand {item} onsaved={onupdated} />
+		{/if}
 
 		{#if langeekFailed || (langeek && langeek.status !== 'disabled')}
 		<section class="langeek-section">
