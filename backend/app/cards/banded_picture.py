@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import mimetypes
+import re
 
 from app.cards.sentence_band import _H, _W, FRAME_BAND, frame_band
 
@@ -28,6 +29,14 @@ def banded_svg(picture: bytes, filename: str, frame: str) -> bytes:
         f'href="data:{mime};base64,{base64.b64encode(picture).decode()}"/>'
         f"{band}</svg>"
     ).encode()
+
+
+_BANDED = re.compile(r"band_.+_[0-9a-f]{8}\.svg")
+
+
+def is_banded(filename: str) -> bool:
+    """Whether *filename* is one ``banded_filename`` gives."""
+    return _BANDED.fullmatch(filename) is not None
 
 
 def banded_filename(base_filename: str, svg: bytes) -> str:

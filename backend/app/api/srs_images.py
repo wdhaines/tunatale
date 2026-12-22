@@ -23,7 +23,7 @@ from app.api.models import (
     PictureBandPreview,
     PictureBandResponse,
 )
-from app.cards.banded_picture import banded_svg
+from app.cards.banded_picture import banded_svg, is_banded
 from app.cards.media import pixabay as _pixabay_mod
 from app.cards.media.langeek import langeek_term, search_langeek
 from app.cards.media.pixabay import PixabaySearch
@@ -316,6 +316,13 @@ def _band_base(db, coll_id: int) -> str:
     band = db.get_picture_band(coll_id)
     if band is None:
         raise HTTPException(status_code=409, detail="The card has no picture")
+    if is_banded(band[0]):
+        # A TT database restored from before the band: Anki handed the banded file back, and
+        # the photo under it is not known. A second line would be drawn below the first.
+        raise HTTPException(
+            status_code=409,
+            detail="The picture already has a line that TunaTale did not keep a record of. Choose a new picture first.",
+        )
     return band[0]
 
 

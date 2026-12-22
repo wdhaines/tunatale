@@ -29,6 +29,14 @@ class DbMediaMixin:
             ).fetchone()
         return (row["base"], row["band"]) if row is not None else None
 
+    def list_image_pending_ids(self) -> set[int]:
+        """Cards whose picture was edited here and not pushed to Anki yet."""
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                "SELECT id FROM collocations WHERE ',' || dirty_fields || ',' LIKE '%,image,%'"
+            ).fetchall()
+        return {row["id"] for row in rows}
+
     def set_picture_band(self, media_id: int, *, band: str, base_filename: str, base_sha256: str) -> None:
         """Record on a banded picture's row its line and the picture it was drawn on."""
         with self._get_conn() as conn:

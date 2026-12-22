@@ -36,7 +36,8 @@
 			saved = band.line;
 			suggestions = band.suggestions;
 			adaptable = band.adaptable;
-			line = band.line ?? '';
+			// A slow answer must not replace what the learner has typed or picked since.
+			if (asked === 0) line = band.line ?? '';
 		} catch (e) {
 			error = message(e);
 		}
@@ -46,6 +47,7 @@
 	function changed(delay = PREVIEW_DELAY_MS) {
 		clearTimeout(timer);
 		preview = null;
+		error = null;
 		const mine = ++asked;
 		if (!line.trim()) return;
 		timer = setTimeout(async () => {

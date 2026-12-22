@@ -1106,6 +1106,45 @@ class TestRefreshMediaFromConn:
             "MEDIA_REFRESH done new=0 updated=0 unchanged=0 collapsed=0",
         ]
 
+    @pytest.mark.parametrize(("dirty", "shows"), [("image", "new.jpg"), ("translation", "old.jpg")])
+    def test_a_picture_saved_after_the_push_outlives_the_refresh(self, tmp_path, dirty, shows):
+        """The note still names the old picture until the next push (review of #646, F7)."""
+        from app.models.srs_item import Direction
+        from app.models.syntactic_unit import SyntacticUnit
+        from app.plugins.anki_sync.import_seed import refresh_media_from_conn
+        from app.srs.database import SRSDatabase
+        from tests._helpers.anki_sync_create_new import _make_dual_collection_conn
+
+        conn = _make_dual_collection_conn()
+        conn.execute(
+            "INSERT INTO notes (id, guid, mid, mod, usn, tags, flds, sfld, csum, flags, data) VALUES "
+            "(9001, 'guid-1', 1000001, 0, 0, '', 'banka\x1fbank\x1f\x1f<img src=\"old.jpg\">\x1f', 'banka', 0, 0, '')"
+        )
+        conn.execute(
+            "INSERT INTO cards (id, nid, did, ord, mod, usn, type, queue, due, ivl, factor, reps, lapses, data) "
+            "VALUES (90010, 9001, 12345, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '')"
+        )
+        (tmp_path / "old.jpg").write_bytes(b"old")
+        with SRSDatabase(":memory:") as db:
+            db.add_collocation(SyntacticUnit(text="banka", translation="bank", word_count=1, difficulty=1, source="x"))
+            item = db.get_collocation("banka")
+            coll_id = db.get_collocation_id_by_guid(item.guid)
+            db.set_anki_ids(item.guid, 9001, {Direction.RECOGNITION: 90010})
+            db.add_media(
+                coll_id,
+                kind="image",
+                filename="new.jpg",
+                path="new.jpg",
+                anki_filename="new.jpg",
+                sha256="0" * 64,
+                size_bytes=3,
+            )
+            db.set_dirty_fields(item.guid, dirty)
+            refresh_media_from_conn(
+                conn, deck_name="0. Slovene", anki_media_path=tmp_path, media_dir=tmp_path / "tt", db=db
+            )
+            assert db.get_image_filename(coll_id) == shows
+
     def test_linked_notes_returns_media_counts(self):
         """refresh_media_from_conn processes linked notes and returns media dict."""
         from pathlib import Path

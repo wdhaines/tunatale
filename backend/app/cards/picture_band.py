@@ -32,6 +32,9 @@ _ITALIC = re.compile(r"<br>\s*<i>([^<>]+)</i>([^<>]+)")
 _PAIRED = re.compile(r'<div class="wolff-ceb">(.+?)</div>\s*<div class="wolff-en">(.+?)</div>', re.DOTALL)
 #: Wolff's stress marks. The tilde stays: ñ is a letter.
 _STRESS = {"\u0300", "\u0301", "\u0302"}
+#: Wolff's next entry, run on after an example's English: "Turn to the right. wala ug — see wala."
+#: It starts in lower case or with a bracket; an abbreviation (S.o., P.C., lit.) or a trailing-off ... ends no sentence.
+_NEXT_ENTRY = re.compile(r"(?<=[.?!])(?<!\blit\.)(?<!\betc\.)(?<!\b[A-Za-z]\.)(?<!\.\.)\s+(?=[a-z\[]).*")
 _SENTENCE_END = re.compile(r"(?<=[.?!])\s+")
 #: At most this many examples go to the model: one card's own, so the prompt stays short.
 _MAX_EXAMPLES = 6
@@ -61,7 +64,7 @@ def card_examples(extras: Sequence[BackField]) -> list[ExampleSentence]:
             found += [ExampleSentence(_text(a), _text(b)) for a, b in _QUOTED.findall(extra.html)]
         elif extra.label in ("Details", "Verb"):
             pairs = _ITALIC.findall(extra.html) + _PAIRED.findall(extra.html)
-            found += [ExampleSentence(_unstressed(_text(a)), _text(b)) for a, b in pairs]
+            found += [ExampleSentence(_unstressed(_text(a)), _NEXT_ENTRY.sub("", _text(b))) for a, b in pairs]
     return found
 
 
@@ -72,6 +75,8 @@ def _uses(word: str, text: str) -> list[re.Match[str]]:
 def check_line(line: str, words: Sequence[str]) -> str | None:
     """What stops *line* from being a band for a card spelled *words*, or ``None``."""
     drawn = line.replace(FRAME_BLANK, "", 1)
+    if not all(c.isprintable() or unicodedata.category(c) == "Zs" for c in line):
+        return "The line holds a character that cannot be drawn."  # pasted: it would break the picture file
     try:
         _frame_text(line)
     except ValueError:
@@ -88,7 +93,9 @@ def band_lines(words: Sequence[str], examples: Sequence[ExampleSentence]) -> lis
     """The lines *examples* give as they stand: the whole example, else one sentence of it, that says the word once."""
     lines: list[BandLine] = []
     for example in examples:
-        for text in dict.fromkeys([example.l2, *_SENTENCE_END.split(example.l2)]):
+        said, meant = _SENTENCE_END.split(example.l2), _SENTENCE_END.split(example.gloss)
+        english = dict(zip(said, meant, strict=True)) if len(said) == len(meant) else {}
+        for text in dict.fromkeys([example.l2, *said]):
             use = next((uses[0] for word in words if len(uses := _uses(word, text)) == 1), None)
             if use is None:
                 continue
@@ -97,7 +104,7 @@ def band_lines(words: Sequence[str], examples: Sequence[ExampleSentence]) -> lis
                 line += "."  # the deck's fields often leave the full stop after the English
             if check_line(line, words) is None:
                 if line not in [b.line for b in lines]:
-                    lines.append(BandLine(line, example.gloss))
+                    lines.append(BandLine(line, english.get(text, example.gloss)))
                 break
     return lines
 

@@ -18,7 +18,7 @@ from httpx import ASGITransport, AsyncClient
 from app.cards.banded_picture import banded_svg
 from app.cards.media import vocab_media
 from app.cards.picture_band import adapt_examples, band_lines, card_examples, check_line
-from app.cards.picture_redraw import plan_redraws
+from app.cards.picture_redraw import apply_redraws, plan_redraws
 from app.cards.spatial_picture import spatial_picture
 from app.languages import get_language
 from app.llm.call_sites import CallSite
@@ -87,6 +87,8 @@ class TestThePicture:
         assert f"data:image/jpeg;base64,{base64.b64encode(PHOTO).decode()}" in svg
         assert "Vi har en ____ for dette." in svg
         assert 'height="256"' in svg
+        # Black ink: with no ground of its own the line vanishes on a dark theme.
+        assert '<rect x="0" y="0" width="260" height="256" fill="#ffffff"/>' in svg
 
     def test_a_drawn_picture_and_an_unknown_ending(self):
         assert "data:image/svg+xml;base64," in banded_svg(b"<svg/>", "a.svg", LINE).decode()
@@ -154,6 +156,7 @@ class TestPutAndRemove:
             ("Vi har en ganske god ___ for dette nå.", "at most 26"),
             ("En ordning er en ___.", "ordning"),
             ("___", "words around"),
+            ("En\x0b ny ___.", "cannot be drawn"),
         ],
     )
     async def test_a_line_that_cannot_be_a_band_is_refused(self, db, line, says):
@@ -162,6 +165,31 @@ class TestPutAndRemove:
         assert r.status_code == 422
         assert says in r.json()["detail"]
         assert db.get_picture_band(cid) == ("lgk_ordning_aaaa1111.jpg", None)
+
+    async def test_no_spelling_of_the_word_may_stand_in_the_line(self, db):
+        cid = _card(db, "mot, imot", "against")
+        r = await _call("PUT", f"{cid}/image/band", json={"line": "Han er ___, ikke imot."})
+        assert r.status_code == 422
+        assert "imot" in r.json()["detail"]
+
+    async def test_a_band_tt_has_no_record_of_is_never_drawn_on(self, db, media_dir):
+        """A TT database restored from before the band: the picture that comes back from Anki already carries a line."""
+        cid = _card(db)
+        vocab_media.put_band(db, cid, "lgk_ordning_aaaa1111.jpg", LINE)
+        name = db.get_image_filename(cid)
+        svg = (media_dir / name).read_bytes()
+        vocab_media._drop_image_rows(db, cid, "image")
+        vocab_media.store_tt_media(db, cid, "image", name, svg)
+        for method, path in (("PUT", "image/band"), ("POST", "image/band/preview")):
+            r = await _call(method, f"{cid}/{path}", json={"line": "En ny ___."})
+            assert r.status_code == 409
+            assert "already has a line" in r.json()["detail"]
+        assert db.get_image_filename(cid) == name
+
+    async def test_a_photo_that_only_starts_with_band_can_be_drawn_on(self, db):
+        cid = _card(db, image=None)
+        vocab_media.store_tt_media(db, cid, "image", "band_rock.jpg", PHOTO)
+        assert (await _call("PUT", f"{cid}/image/band", json={"line": LINE})).status_code == 200
 
     async def test_a_card_with_no_picture_has_nothing_to_band(self, db):
         cid = _card(db, image=None)
@@ -211,6 +239,13 @@ class TestOtherReadersOfThePicture:
         await _call("PUT", f"{cid}/image/band", json={"line": "Se ___!"})
         assert plan_redraws(db, "no") == []
 
+    async def test_a_redraw_keeps_the_line(self, db):
+        picture = spatial_picture("opp", "no", "up")
+        cid = _card(db, "opp", "up")
+        await _call("PUT", f"{cid}/image/band", json={"line": "Se ___!"})
+        apply_redraws(db, plan_redraws(db, "no"), "no")
+        assert db.get_picture_band(cid) == (picture.filename, "Se ___!")
+
 
 class TestLines:
     def test_examples_come_from_each_field_a_deck_uses(self):
@@ -240,7 +275,28 @@ class TestLines:
         examples = card_examples(
             (BackField("Examples", "Er du ikke sulten i dag? Jo, det er jeg. (<i>Yes.</i>)", "details"),)
         )
-        assert [b.line for b in band_lines(["jo"], examples)] == ["___, det er jeg."]
+        # Two sentences, one English one: which half it is cannot be told, so all of it stands.
+        assert band_lines(["jo"], examples) == [("___, det er jeg.", "Yes.")]
+
+    def test_one_sentence_brings_its_own_english(self):
+        raw = "Abli ang bintana. Sirhi palihog. (<i>The window is open. Please close it.</i>)"
+        examples = card_examples((BackField("Examples", raw, "details"),))
+        assert band_lines(["abli"], examples) == [("___ ang bintana.", "The window is open.")]
+        assert band_lines(["palihog"], examples) == [("Sirhi ___.", "Please close it.")]
+
+    @pytest.mark.parametrize(
+        ("after", "english"),
+        [
+            ("Turn to the right. wala ug \u2014 see wala.", "Turn to the right."),
+            ("You may have it. [so-and-so] ug \u2014 do it.", "You may have it."),
+            ("Whipped (lit. only the tongue escaped).", "Whipped (lit. only the tongue escaped)."),
+            ("S.o. was looking for the P.C. again, etc. and so on.",) * 2,
+            ("This and that ... there\u2019s no end to it.",) * 2,
+        ],
+    )
+    def test_wolffs_next_entry_is_no_part_of_the_english(self, after, english):
+        (example,) = card_examples((BackField("Details", f"<li>a<br><i>Sa tuo</i> {after}</li>", "details"),))
+        assert example.gloss == english
 
     def test_an_inflected_or_repeated_word_is_no_line(self):
         raw = "Hun passer barnet (<i>a</i>)<br>Passe og passe (<i>b</i>)"
@@ -352,6 +408,47 @@ class TestSync:
         _refresh_media_for_collocation(anki, [f'<img src="{name}">'], cid, media_dir, db, results)
         assert db.get_image_filename(cid) == name
         assert db.get_picture_band(cid) == ("lgk_ordning_aaaa1111.jpg", LINE)
+
+    def test_the_line_outlives_a_sync_that_cannot_find_its_file(self, db, media_dir, tmp_path_factory):
+        """A media sync that failed leaves the note naming a file not in the folder yet: the row, and its line, stay."""
+        cid = _card(db)
+        vocab_media.put_band(db, cid, "lgk_ordning_aaaa1111.jpg", LINE)
+        name = db.get_image_filename(cid)
+        anki = tmp_path_factory.mktemp("anki_media")
+        results = {"new_media": 0, "updated_media": 0, "unchanged_media": 0, "collapsed_media": 0}
+        _refresh_media_for_collocation(anki, [f'<img src="{name}">'], cid, media_dir, db, results)
+        assert db.get_picture_band(cid) == ("lgk_ordning_aaaa1111.jpg", LINE)
+        assert results["collapsed_media"] == 0
+
+    @pytest.mark.parametrize("theirs", ["file", "inline", "none"])
+    def test_a_picture_edit_not_yet_pushed_is_left_alone(self, db, media_dir, tmp_path_factory, theirs):
+        """Saved after this sync's push: the note still shows the old picture, and the next push brings the new one."""
+        cid = _card(db)
+        vocab_media.put_band(db, cid, "lgk_ordning_aaaa1111.jpg", LINE)
+        anki = tmp_path_factory.mktemp("anki_media")
+        (anki / "old.jpg").write_bytes(OTHER)
+        (anki / "said.mp3").write_bytes(b"ID3")
+        field = {
+            "file": '<img src="old.jpg">',
+            "inline": f'<img src="data:image/jpeg;base64,{base64.b64encode(OTHER).decode()}">',
+            "none": "",
+        }[theirs]
+        results = {"new_media": 0, "updated_media": 0, "unchanged_media": 0, "collapsed_media": 0}
+        fields = [field, "[sound:said.mp3]"]
+        _refresh_media_for_collocation(anki, fields, cid, media_dir, db, results, image_pending=True)
+        assert db.get_picture_band(cid) == ("lgk_ordning_aaaa1111.jpg", LINE)
+        assert db.get_audio_filename(cid) == "said.mp3"  # only the picture waits
+        assert results["new_media"] == 1
+        _refresh_media_for_collocation(anki, fields, cid, media_dir, db, results)
+        assert db.get_picture_band(cid) != ("lgk_ordning_aaaa1111.jpg", LINE)  # control: without the flag Anki wins
+
+    def test_only_cards_with_an_image_flag_count_as_pending(self, db):
+        pictured, worded, clean = (_card(db, w, image=None) for w in ("ordning", "hund", "katt"))
+        db.add_dirty_field_by_id(pictured, "translation")
+        db.add_dirty_field_by_id(pictured, "image")
+        db.add_dirty_field_by_id(worded, "translation")
+        assert db.list_image_pending_ids() == {pictured}
+        assert clean not in db.list_image_pending_ids()
 
     async def test_taking_off_a_band_whose_photo_is_gone_is_said(self, db, media_dir):
         cid = _card(db)

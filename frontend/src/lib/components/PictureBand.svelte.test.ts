@@ -106,6 +106,27 @@ describe("PictureBand", () => {
     await waitFor(() => expect(r.onsaved).toHaveBeenCalledOnce());
   });
 
+  it("keeps a line typed before the card's own line arrives", async () => {
+    let answer: (b: { line: string; suggestions: never[]; adaptable: boolean }) => void = () => {};
+    mocked.getPictureBand.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const r = open();
+    await type(r, "En dristig ___.");
+    answer({ line: LINE, suggestions: [], adaptable: false });
+    // The rest of the answer is used: this card has a line to remove.
+    await waitFor(() => expect(button(r, "Remove line")).toBeTruthy());
+    expect(input(r).value).toBe("En dristig ___.");
+  });
+
+  it("drops an old failure once the line changes", async () => {
+    mocked.previewPictureBand.mockRejectedValueOnce(new Error("Failed to fetch"));
+    const r = open();
+    await type(r, "En ___.");
+    await r.findByRole("alert");
+    await type(r, "En ny ___.");
+    expect(r.queryByRole("alert")).toBeNull();
+    expect(await r.findByAltText("The card front with this line")).toBeTruthy();
+  });
+
   it("adds the shortened examples to the list, each line once", async () => {
     mocked.adaptPictureBand.mockResolvedValue({
       suggestions: [SUGGESTION, { line: "En ny ___.", english: "A new system." }],
