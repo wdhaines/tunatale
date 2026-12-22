@@ -5,7 +5,10 @@ declare global {
     // interface Error {}
     // interface Locals {}
     // interface PageData {}
-    // interface PageState {}
+    interface PageState {
+      /** The verb chart is open over the page, at this place (VerbChartOverlay.svelte). */
+      chart?: import("#lib/verbChartLink.js").ChartPlace;
+    }
     // interface Platform {}
   }
 }
