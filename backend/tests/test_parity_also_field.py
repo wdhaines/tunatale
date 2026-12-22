@@ -34,6 +34,7 @@ from app.cards.vocab_notetype import (
     SPELLING_BLOCK,
     build_notetype_config,
     create_vocab_notetype,
+    mark_same_front,
 )
 from app.plugins.anki_sync.add_also_field import add_also_field
 from app.srs.anki_mirror.protobuf_wire import find_len_field
@@ -130,3 +131,27 @@ def test_anki_accepts_the_three_notetypes_and_renders_the_line_under_the_word(
     # Cebuano: the same line as before the rename, from the renamed field.
     assert [shown("dì", 0, "question", "short form: dilì"), shown("dì", 1, "question", "short form: dilì")] == [1, 0]
     assert shown("dì", 1, "answer", "short form: dilì") == 1
+
+
+def test_anki_draws_the_moved_line_on_the_backs_and_a_marked_one_on_the_front(
+    synthetic_collection: SyntheticCollection,
+) -> None:
+    """tunatale-dqsl, in real Anki: what each side holds, and in which block (the CSS sizes them)."""
+    marked = mark_same_front("short for kitá")
+    synthetic_collection.add_notetype(
+        CEB_MID, CEBUANO_VOCAB.name, CEBUANO_VOCAB.field_names, templates=_templates_of(CEBUANO_VOCAB)
+    )
+    for nid, word, line in ((500, "dì", "short form: dilì"), (600, "ta", marked)):
+        synthetic_collection.add_note(nid, f"g-{nid}", [word, "x", "", "<img src=x.png>", *[""] * 8, line], CEB_MID)
+        synthetic_collection.add_card(nid, nid, ord=0)
+        synthetic_collection.add_card(nid + 1, nid, ord=1)
+    synthetic_collection.save()
+    raw = run_oracle(synthetic_collection.path, [{"op": "check_database"}, {"op": "render_cards"}]).raw()
+    assert raw["check_database_0"]["ok"], raw["check_database_0"]["report"]
+    cards = raw["render_cards_1"]
+    front, back, both = '<div class="also-front">', '<div class="also also-back">', '<div class="also">'
+    for word, line in (("dì", "short form: dilì"), ("ta", marked)):
+        assert front + line in cards[f"{word}/0"]["question"]
+        assert back + line in cards[f"{word}/0"]["answer"]
+        assert line not in cards[f"{word}/1"]["question"]
+        assert both + line in cards[f"{word}/1"]["answer"]

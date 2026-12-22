@@ -61,6 +61,7 @@ from app.cards.field_map import upos_for_disambig
 from app.cards.media.langeek import base_forms
 from app.cards.pronoun_picture import load_senses, merged_card, pronoun_gloss, second_sense_for
 from app.cards.spatial_picture import spatial_gloss
+from app.cards.vocab_notetype import ALSO_FIELD
 from app.common.guid import compute_guid
 from app.config import settings
 from app.generation.grammar_lesson import contrast_cards
@@ -81,7 +82,7 @@ from app.llm.cloze_quality import ClozeVerdict, generate_cloze_sentence, judge_c
 from app.llm.translate import generate_word_gloss, translate_term
 from app.models.lesson import KeyPhraseInfo, lesson_story, project_key_phrases, story_people
 from app.models.srs_item import Direction, DirectionState, SRSItem, SRSState
-from app.models.syntactic_unit import SyntacticUnit
+from app.models.syntactic_unit import BackField, SyntacticUnit
 from app.srs.affix_drill_card import mint_affix_drill_card
 from app.srs.anki_mirror.queue_engine import assemble_review_queue
 from app.srs.anki_mirror.queue_stats import (
@@ -299,6 +300,11 @@ def _due_day_level(
     return (row_id, direction) in day_level
 
 
+def _tier(extra: BackField, same_front: bool) -> str:
+    """Where *extra* renders. The Also line waits for the answer, except on a card whose front another shares."""
+    return "answer" if extra.label == ALSO_FIELD and not same_front else extra.tier
+
+
 def _item_to_dict(
     row_id: int,
     item: SRSItem,
@@ -307,6 +313,7 @@ def _item_to_dict(
     audio_url: str | None = None,
     ambiguous_surfaces: set[str] | None = None,
     homograph_surfaces: set[str] | None = None,
+    same_front_ids: frozenset[int] | set[int] = frozenset(),
     *,
     db,
     prefetched: _QueuePrefetch | None = None,
@@ -374,7 +381,11 @@ def _item_to_dict(
         # The verb forms gain links into the chart as they are served (tunatale-h0q3.47);
         # the stored fields, which are the Anki note's, keep none.
         "extras": [
-            {"label": e.label, "html": chart_card_html(language_code, e.html), "tier": e.tier}
+            {
+                "label": e.label,
+                "html": chart_card_html(language_code, e.html),
+                "tier": _tier(e, row_id in same_front_ids),
+            }
             for e in item.syntactic_unit.extras
         ],
         # Part of speech, shown ONLY when the surface is ambiguous across POS
@@ -3331,6 +3342,7 @@ def _queue_item_to_dict(
     db,
     ambiguous_surfaces: set[str] | None = None,
     homograph_surfaces: set[str] | None = None,
+    same_front_ids: frozenset[int] | set[int] = frozenset(),
     *,
     prefetched: _QueuePrefetch | None = None,
 ) -> dict:
@@ -3348,7 +3360,16 @@ def _queue_item_to_dict(
         audio_url = f"/api/srs/media/{aud}" if aud else None
         word_audio_url = None
     base = _item_to_dict(
-        row_id, item, lang, image_url, audio_url, ambiguous_surfaces, homograph_surfaces, db=db, prefetched=prefetched
+        row_id,
+        item,
+        lang,
+        image_url,
+        audio_url,
+        ambiguous_surfaces,
+        homograph_surfaces,
+        same_front_ids,
+        db=db,
+        prefetched=prefetched,
     )
     base["direction"] = direction.value
     base["word_audio_url"] = word_audio_url
@@ -3545,15 +3566,25 @@ async def get_review_queue(
         # Computed once per language present in the queue, then passed per item.
         ambiguous_by_lang: dict[str, set[str]] = {}
         homographs_by_lang: dict[str, set[str]] = {}
+        same_fronts_by_lang: dict[str, set[int]] = {}
         for _rid, _item, qlang, _dir in ordered:
             if qlang not in ambiguous_by_lang:
                 ambiguous_by_lang[qlang] = db.get_ambiguous_surfaces(qlang)
                 homographs_by_lang[qlang] = db.get_homograph_surfaces(qlang)
+                same_fronts_by_lang[qlang] = db.get_same_front_ids(qlang)
         prefetched = _QueuePrefetch(db, list({rid for rid, _it, _ql, _qd in ordered}))
         return {
             "queue": [
                 _queue_item_to_dict(
-                    rid, it, qlang, qdir, db, ambiguous_by_lang[qlang], homographs_by_lang[qlang], prefetched=prefetched
+                    rid,
+                    it,
+                    qlang,
+                    qdir,
+                    db,
+                    ambiguous_by_lang[qlang],
+                    homographs_by_lang[qlang],
+                    same_fronts_by_lang[qlang],
+                    prefetched=prefetched,
                 )
                 for rid, it, qlang, qdir in ordered
             ]

@@ -43,6 +43,37 @@ ALSO_FIELD = "Also"
 #: Under the word (and its spelling), only when the note has the line.
 ALSO_BLOCK = '{{#Also}}<div class="also">{{Also}}</div>{{/Also}}'
 
+#: The recognition front's copy (tunatale-dqsl, owner 2026-12-21): the line gives the answer
+#: away there (an easier synonym, the other form), so the front shows only a MARKED line,
+#: one whose card would otherwise have the same front as another. A template cannot ask about
+#: another card, so the mark is in the field (``mark_same_front``; the sync keeps it) and the
+#: CSS hides the rest. It fails closed: an unmarked line has no size.
+ALSO_FRONT_BLOCK = '{{#Also}}<div class="also-front">{{Also}}</div>{{/Also}}'
+
+#: The recognition back's copy where the back repeats the front: a marked line is already there.
+ALSO_BACK_BLOCK = '{{#Also}}<div class="also also-back">{{Also}}</div>{{/Also}}'
+
+ALSO_FRONT_CSS = (
+    ".also-front { font-size: 0; }\n"
+    ".also-front .same-front { font-size: 16px; color: #555; }\n"
+    ".also-back .same-front { display: none; }\n"
+)
+
+_SAME_FRONT_OPEN, _SAME_FRONT_CLOSE = '<span class="same-front">', "</span>"
+
+
+def mark_same_front(line: str) -> str:
+    """The Also field's text for a card that needs its line on the front."""
+    return f"{_SAME_FRONT_OPEN}{line}{_SAME_FRONT_CLOSE}"
+
+
+def unmark_same_front(html: str) -> str:
+    """The Also line itself, without the mark; any other text comes back unchanged."""
+    if html.startswith(_SAME_FRONT_OPEN) and html.endswith(_SAME_FRONT_CLOSE):
+        return html[len(_SAME_FRONT_OPEN) : -len(_SAME_FRONT_CLOSE)]
+    return html
+
+
 ALSO_CSS = ".also { font-size: 16px; color: #555; margin-top: 2px; }\n"
 
 #: Cebuano's name for the field before tunatale-fau0.1, with the block and CSS rule
@@ -199,13 +230,24 @@ def with_dictionary(vocab: VocabNotetype, qfmt: str, afmt: str, *, recognition: 
     side = qfmt if recognition else afmt
     if side.count(word) != 1:
         raise ValueError(f"template does not write the word as {word!r} exactly once — refusing to guess its layout")
-    side = side.replace(word, word + SPELLING_BLOCK + (ALSO_BLOCK if vocab.also else ""))
+    also = (ALSO_FRONT_BLOCK if recognition else ALSO_BLOCK) if vocab.also else ""
+    side = side.replace(word, word + SPELLING_BLOCK + also)
     if recognition:
-        return side, afmt + DICTIONARY_BLOCK
+        return side, (with_also_on_the_back(afmt) if vocab.also else afmt) + DICTIONARY_BLOCK
     return qfmt, side + DICTIONARY_BLOCK
 
 
-def with_also(vocab: VocabNotetype, side: str) -> str:
+def with_also_on_the_back(afmt: str) -> str:
+    """A TT recognition back with the Also line under the answer. Raises unless it writes the answer exactly once."""
+    answer = '<div class="english">{{English}}</div>'
+    if afmt.count(answer) != 1:
+        raise ValueError(
+            f"template does not write the answer as {answer!r} exactly once — refusing to guess its layout"
+        )
+    return afmt.replace(answer, answer + ALSO_BACK_BLOCK)
+
+
+def with_also(vocab: VocabNotetype, side: str, block: str = ALSO_BLOCK) -> str:
     """*side* with the Also line right after the word, for a notetype with no dictionary layers.
 
     Raises ``ValueError`` unless the side writes the word exactly once, as ``with_dictionary`` does.
@@ -213,7 +255,7 @@ def with_also(vocab: VocabNotetype, side: str) -> str:
     word = vocab.word_div
     if side.count(word) != 1:
         raise ValueError(f"template does not write the word as {word!r} exactly once — refusing to guess its layout")
-    return side.replace(word, word + ALSO_BLOCK)
+    return side.replace(word, word + block)
 
 
 # ── Protobuf config builders (minimal, integrity-check-safe) ──────────────
@@ -260,7 +302,11 @@ def create_vocab_notetype(conn, vocab: VocabNotetype, mid: int, now_ts: int) -> 
     ``col.mod`` bump (a notetype insert is a schema change — see
     ``.claude/rules/anki-sync.md``). Rows carry ``usn = -1``.
     """
-    css = _css(vocab.l2_css_class) + (DICTIONARY_CSS if vocab.dictionary else "") + (ALSO_CSS if vocab.also else "")
+    css = (
+        _css(vocab.l2_css_class)
+        + (DICTIONARY_CSS if vocab.dictionary else "")
+        + (ALSO_CSS + ALSO_FRONT_CSS if vocab.also else "")
+    )
     conn.execute(
         "INSERT INTO notetypes (id, name, mtime_secs, usn, config) VALUES (?, ?, ?, -1, ?)",
         (mid, vocab.name, now_ts, build_notetype_config(css)),
@@ -278,10 +324,10 @@ def create_vocab_notetype(conn, vocab: VocabNotetype, mid: int, now_ts: int) -> 
         if vocab.dictionary:
             qfmt, afmt = with_dictionary(vocab, qfmt, afmt, recognition=ord_ == 0)
         elif vocab.also:
-            # The word is on the recognition front (its back repeats it through
-            # {{FrontSide}}) and the production back; the production front is the picture.
+            # Under the answer on the recognition back, and under the word on the
+            # production back. The recognition front shows only a marked line.
             if ord_ == 0:
-                qfmt = with_also(vocab, qfmt)
+                qfmt, afmt = with_also(vocab, qfmt, ALSO_FRONT_BLOCK), with_also_on_the_back(afmt)
             else:
                 afmt = with_also(vocab, afmt)
         conn.execute(

@@ -1105,31 +1105,34 @@ describe("DrillCard", () => {
       });
     });
 
-    describe("the Also line (tunatale-fau0.1)", () => {
-      // The extras exactly as the review route serves them after a pull
-      // (backend/tests/test_also_field_reaches_the_card.py).
-      const sen = makeSRSItemDetail({
-        text: "sen",
-        translation: "late",
-        card_type: "vocab",
-        image_url: null,
-        extras: [{ label: "Also", html: "also: sein", tier: "headword" }],
-      });
+    describe("the Also line (tunatale-fau0.1, moved to the back by tunatale-dqsl)", () => {
+      // The tiers exactly as the review route serves them (backend/tests/test_same_fronts.py).
+      const card = (over: Partial<Parameters<typeof makeSRSItemDetail>[0]> = {}) =>
+        makeSRSItemDetail({
+          text: "sen",
+          translation: "late",
+          card_type: "vocab",
+          image_url: null,
+          extras: [{ label: "Also", html: "also: sein", tier: "answer" }],
+          ...over,
+        });
 
-      it("sits under a Norwegian word on the recognition front", () => {
-        const { container } = render(DrillCard, {
-          item: sen,
+      it("is not on the recognition front, and is under the answer on its back", async () => {
+        const { findByRole, container } = render(DrillCard, {
+          item: card(),
           direction: "recognition",
           onRate: vi.fn(),
         });
-        const word = container.querySelector(".prompt .main-text");
-        expect(word?.textContent).toBe("sen");
-        expect(word?.nextElementSibling?.textContent).toBe("also: sein");
+        expect(container.textContent).not.toContain("also: sein");
+        await fireEvent.click(await findByRole("button", { name: "Show" }));
+        const answer = container.querySelector(".answer .answer-text.english");
+        expect(answer?.nextElementSibling?.textContent).toBe("also: sein");
+        expect(container.textContent?.split("also: sein")).toHaveLength(2);
       });
 
-      it("is hidden on the production front, which must not give the word away, and under the word on its back", async () => {
+      it("is hidden on the production front, and under the word on its back", async () => {
         const { findByRole, container } = render(DrillCard, {
-          item: sen,
+          item: card(),
           direction: "production",
           onRate: vi.fn().mockResolvedValue(undefined),
         });
@@ -1139,26 +1142,35 @@ describe("DrillCard", () => {
         expect(word?.nextElementSibling?.textContent).toBe("also: sein");
       });
 
-      it("keeps Cebuano's short-form line under the spelling, as before the rename", () => {
-        const item = makeSRSItemDetail({
-          text: "di",
-          translation: "not",
-          card_type: "vocab",
-          image_url: null,
-          extras: [
-            { label: "Spelling", html: "dì", tier: "headword" },
-            { label: "Also", html: "short form: dilì", tier: "headword" },
-          ],
-        });
+      it("leaves the spelling on the front", () => {
         const { container } = render(DrillCard, {
-          item,
+          item: card({
+            text: "di",
+            extras: [
+              { label: "Spelling", html: "dì", tier: "headword" },
+              { label: "Also", html: "short form: dilì", tier: "answer" },
+            ],
+          }),
           direction: "recognition",
           onRate: vi.fn(),
         });
-        const lines = [...container.querySelectorAll(".prompt .headword-extra")].map(
-          (e) => e.textContent,
-        );
-        expect(lines).toEqual(["dì", "short form: dilì"]);
+        const lines = [...container.querySelectorAll(".prompt .headword-extra")];
+        expect(lines.map((e) => e.textContent)).toEqual(["dì"]);
+      });
+
+      it("stays on the front, once, where it tells two cards apart", async () => {
+        const { findByRole, container } = render(DrillCard, {
+          item: card({
+            text: "ta",
+            extras: [{ label: "Also", html: "short for kitá", tier: "headword" }],
+          }),
+          direction: "recognition",
+          onRate: vi.fn(),
+        });
+        const word = container.querySelector(".prompt .main-text");
+        expect(word?.nextElementSibling?.textContent).toBe("short for kitá");
+        await fireEvent.click(await findByRole("button", { name: "Show" }));
+        expect(container.textContent?.split("short for kitá")).toHaveLength(2);
       });
     });
 

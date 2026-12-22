@@ -15,7 +15,7 @@ from contextlib import closing, suppress
 from pathlib import Path
 from typing import NamedTuple
 
-from app.cards.field_map import get_profile
+from app.cards.field_map import get_profile, profiles_carrying
 from app.cards.sentence_notetype import NAME as SENTENCE_NOTETYPE
 from app.cards.vocab_notetype import ALSO_FIELD
 from app.common.guid import compute_guid
@@ -348,6 +348,33 @@ class OfflineWriter:
             "also": ALSO_FIELD,
         }
         return {role: name for role, name in wanted.items() if name in field_names}
+
+    def also_fronts(self, language_code: str) -> list[tuple[int, tuple[str, ...], str]]:
+        """``(note id, what its recognition front prints, its Also field)`` for each note asked about.
+
+        Every note of a notetype whose profile reads the Also line, with a recognition card
+        that is not suspended.
+        """
+        out = []
+        for name, profile in profiles_carrying(ALSO_FIELD).items():
+            if get_profile(name, language_code) != profile:
+                continue  # another language's notetype
+            row = None
+            with suppress(sqlite3.OperationalError):  # no notetypes table (legacy test collections)
+                row = self._conn.execute("SELECT id FROM notetypes WHERE name = ?", (name,)).fetchone()
+            names = self._field_names_for_mid(row[0]) if row else []
+            if ALSO_FIELD not in names:
+                continue  # not in this collection, or from before the field
+            printed = [names.index(f) for f in (profile.l2, "Spelling", "Word class") if f in names]
+            for note_id, flds in self._conn.execute(
+                "SELECT n.id, n.flds FROM notes n JOIN cards c ON c.nid = n.id"
+                " WHERE n.mid = ? AND c.ord = ? AND c.queue != -1 ORDER BY n.id",
+                (row[0], profile.recognition_ord),
+            ).fetchall():
+                values = flds.split(_FIELD_SEP)
+                front = (name, *(values[i].strip().casefold() for i in printed))
+                out.append((note_id, front, values[names.index(ALSO_FIELD)]))
+        return out
 
     def update_note_fields(self, note_id: int, fields: dict[str, str], *, language_code: str) -> bool:
         """Write *fields* into *note_id*. Returns whether anything was written.

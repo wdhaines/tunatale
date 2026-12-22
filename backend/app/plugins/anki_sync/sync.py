@@ -401,6 +401,11 @@ async def run_full_sync(
     with _phase(timings, "rotate_drills"):
         sync.rotate_drill_notes(dry_run=dry_run)
 
+    # The Also line stays on a front another live card shares (tunatale-dqsl). AFTER the
+    # push, which writes the line plain; from state, so it follows a partner either way.
+    with _phase(timings, "same_fronts"):
+        sync.mark_same_fronts(dry_run=dry_run)
+
     # Just-in-time production mint: a paced batch of words whose recognition card
     # has graduated get their production counterpart (tunatale-qf6.2). AFTER the
     # pull on purpose — that is what brings in graduations made in Anki since the

@@ -75,6 +75,7 @@ class TestRunFullSync:
         sync.sync_push = MagicMock(side_effect=lambda **kw: (calls.append("push"), PushReport())[1])
         sync.sync_pull = MagicMock(side_effect=lambda **kw: (calls.append("pull"), PullReport())[1])
         sync.rotate_drill_notes = MagicMock(side_effect=lambda **kw: (calls.append("rotate_drills"), 0)[1])
+        sync.mark_same_fronts = MagicMock(side_effect=lambda **kw: (calls.append("same_fronts"), 0)[1])
 
         async def _promote(**kwargs):
             calls.append("promote")
@@ -160,6 +161,7 @@ class TestRunFullSync:
             "push",
             "pull",
             "rotate_drills",
+            "same_fronts",
             "promote",
         ]
         # The soak heartbeat is the real file the phase writes, not a mock marker.
@@ -227,8 +229,10 @@ class TestRunFullSync:
             "push",
             "pull",
             "rotate_drills",
+            "same_fronts",
             "promote",
         ]
+        sync.mark_same_fronts.assert_called_once_with(dry_run=True)
         sync.rotate_drill_notes.assert_called_once_with(dry_run=True)  # S7: rotation honours dry_run
         sync.release_ui_cards.assert_called_once_with(dry_run=True)  # the UI-cards release honours dry_run
         sync.release_waiting_drills.assert_called_once_with(dry_run=True)  # so does the drill cards' (h0q3.117)
@@ -358,6 +362,7 @@ class TestRunFullSync:
             "push",
             "pull",
             "rotate_drills",
+            "same_fronts",
             "promote",
         ]
         # The phase ran: the image is now in TT's media dir with the right bytes.
@@ -407,6 +412,7 @@ class TestRunFullSync:
             "push",
             "pull",
             "rotate_drills",
+            "same_fronts",
             "promote",
         ]
         assert list(tt_media.iterdir()) == []
@@ -457,6 +463,7 @@ class TestRunFullSync:
             "push",
             "pull",
             "rotate_drills",
+            "same_fronts",
             "promote",
         ]
         assert list(tt_media.iterdir()) == []
@@ -1395,6 +1402,7 @@ class TestReconcileTiming:
             "push",
             "pull",
             "rotate_drills",
+            "same_fronts",
             "promote",
         ):
             assert phase in timings, f"phase {phase!r} is untimed"

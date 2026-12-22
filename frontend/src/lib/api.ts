@@ -591,7 +591,8 @@ export interface BackField {
   // Handbook spelling); "summary" → always visible on the answer; "details" →
   // collapsed disclosure; "deep" → its own nested disclosure (the verbose
   // dictionary entry).
-  tier: "headword" | "summary" | "details" | "deep";
+  // "answer" → under the word on a production back, under the answer on a recognition back.
+  tier: "headword" | "answer" | "summary" | "details" | "deep";
 }
 
 export interface SRSItemsPage {

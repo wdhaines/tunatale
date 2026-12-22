@@ -28,6 +28,7 @@ from app.cards.vocab_notetype import (
     create_vocab_notetype,
 )
 from app.plugins.anki_sync.add_also_field import add_also_field, also_targets, run
+from app.plugins.anki_sync.move_also_line import move_also_line
 from app.srs.anki_mirror.protobuf_wire import find_len_field
 
 CEB_MID = 1790361065576
@@ -203,6 +204,7 @@ class TestAddAlsoField:
         """The oracle is create_vocab_notetype: a migrated notetype renders as a new one would."""
         conn = _make_conn()
         add_also_field(conn, now_ms=NOW_MS)
+        move_also_line(conn, now_ms=NOW_MS)  # the line's later move to the back (tunatale-dqsl)
         for mid, vocab in ((CEB_MID, CEBUANO_VOCAB), (NO_MID, NORWEGIAN_VOCAB)):
             fresh = _fresh(vocab)
             assert _names(conn, mid) == _names(fresh, 1)
@@ -292,6 +294,7 @@ class TestAddAlsoField:
             NORWEGIAN_VOCAB.name: "absent",
             FREQ_NAME: "absent",
         }
+        move_also_line(conn, now_ms=NOW_MS)
         fresh = _fresh(CEBUANO_VOCAB)
         assert (_names(conn, CEB_MID), _templates(conn, CEB_MID)) == (_names(fresh, 1), _templates(fresh, 1))
 

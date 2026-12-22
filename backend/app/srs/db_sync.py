@@ -11,7 +11,9 @@ import logging
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, NamedTuple
 
+from app.cards.field_map import upos_for_disambig
 from app.models.srs_item import Direction, DirectionState, SRSItem
+from app.models.syntactic_unit import deserialize_extras
 from app.srs.db_base import _DIR_COLUMNS, FLAG_CARD_DATA_SQL, delete_collocation_rows, direction_state_from_row
 from app.srs.lesson_cards import COURSE_SOURCE
 
@@ -242,6 +244,38 @@ class DbSyncMixin:
             surface = row["text"].casefold()
             counts[surface] = counts.get(surface, 0) + 1
         return {surface for surface, count in counts.items() if count >= 2}
+
+    def get_same_front_ids(self, language_code: str) -> set[int]:
+        """The vocab cards whose recognition front another live card shares (tunatale-dqsl).
+
+        What a front prints: the word, its article, its spelling and its word class. A
+        suspended or known recognition side asks nothing, so it does not count. These cards
+        keep their Also line on the front; on every other it waits for the answer.
+        """
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                """
+                SELECT c.id, c.text, c.article, c.extras, c.disambig_key FROM collocations c
+                JOIN collocation_directions d ON d.collocation_id = c.id AND d.direction = 'recognition'
+                WHERE c.language_code = ? AND c.card_type = 'vocab' AND d.state NOT IN ('suspended', 'known')
+                """,
+                (language_code,),
+            ).fetchall()
+        by_word: dict[str, list] = {}
+        for row in rows:
+            by_word.setdefault(row["text"].casefold(), []).append(row)
+        same: set[int] = set()
+        for cards in by_word.values():
+            if len(cards) < 2:
+                continue
+            fronts: dict[tuple, list[int]] = {}
+            for row in cards:
+                spelling = next((e.html for e in deserialize_extras(row["extras"]) if e.label == "Spelling"), "")
+                key = row["disambig_key"] or ""
+                word_class = key if upos_for_disambig(key) is not None else ""
+                fronts.setdefault((row["article"] or "", spelling, word_class), []).append(row["id"])
+            same.update(i for ids in fronts.values() if len(ids) > 1 for i in ids)
+        return same
 
     def set_anki_ids(
         self,

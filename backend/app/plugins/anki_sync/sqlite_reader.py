@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from app.cards.field_map import direction_for_ord, get_profile
+from app.cards.vocab_notetype import ALSO_FIELD, unmark_same_front
 from app.config import ANKI_ROLLOVER_HOUR
 from app.models.srs_item import Direction, DirectionState, SRSState
 from app.models.syntactic_unit import BackField
@@ -762,6 +763,8 @@ def extract_back_fields(note: AnkiNote, language_code: str | None) -> tuple[Back
     result: list[BackField] = []
     for spec in profile.back_fields:
         html = sanitize_back_html(by_name.get(spec.field_name, ""))
+        if spec.field_name == ALSO_FIELD:
+            html = unmark_same_front(html)  # the mark is for Anki's template, not part of the line
         if html:
             result.append(BackField(label=spec.label, html=html, tier=spec.tier))
     return tuple(result)
