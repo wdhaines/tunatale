@@ -74,7 +74,7 @@ def _insert(
 
 class TestMigrations:
     def test_current_version(self):
-        assert CURRENT_VERSION == 59
+        assert CURRENT_VERSION == 60
 
     def test_migrates_v42_to_v43_adds_base_collocation_id(self, tmp_path):
         """The link that stops a cloze-covered word reading as two words.
@@ -2370,7 +2370,7 @@ class TestMigrateV37ToV38:
     """Tests for v37→v38 (lesson_listens table + index)."""
 
     def test_current_version_bumped(self):
-        assert CURRENT_VERSION == 59
+        assert CURRENT_VERSION == 60
 
     def test_v37_to_v38_creates_lesson_listens_table_and_index(self):
         from app.srs.migrations import migrate_v37_to_v38
@@ -2440,7 +2440,7 @@ class TestMigrateV38ToV39:
     """Tests for v38→v39 (lesson_reviews table + index)."""
 
     def test_current_version_bumped(self):
-        assert CURRENT_VERSION == 59
+        assert CURRENT_VERSION == 60
 
     def test_v38_to_v39_creates_lesson_reviews_table_and_index(self):
         from app.srs.migrations import migrate_v38_to_v39
@@ -3229,3 +3229,42 @@ class TestMigrateV58ToV59:
         )
         migrate_v58_to_v59(conn)
         assert conn.execute("SELECT COUNT(*) FROM same_meaning_pairs").fetchone()[0] == 1
+
+
+class TestMigrateV59ToV60:
+    """v59→v60 adds ``dialogue_familiarity``: how well the learner knows each dialogue (tunatale-h0q3.119)."""
+
+    def _at_v59(self):
+        from app.srs.migrations import _MIGRATIONS
+
+        conn = _make_v1_conn()
+        _insert(conn, "banka")
+        while (version := conn.execute("PRAGMA user_version").fetchone()[0]) < 59:
+            _MIGRATIONS[version](conn)
+        conn.commit()
+        return conn
+
+    def _tables(self, conn) -> set[str]:
+        return {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+
+    def test_adds_the_table_and_keeps_the_rows(self):
+        from app.srs.migrations import migrate_v59_to_v60
+
+        conn = self._at_v59()
+        assert "dialogue_familiarity" not in self._tables(conn)
+        migrate_v59_to_v60(conn)
+        assert "dialogue_familiarity" in self._tables(conn)
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 60
+        assert conn.execute("SELECT COUNT(*) FROM collocations").fetchone()[0] == 1
+
+    def test_idempotent(self):
+        from app.srs.migrations import migrate_v59_to_v60
+
+        conn = self._at_v59()
+        migrate_v59_to_v60(conn)
+        conn.execute(
+            "INSERT INTO dialogue_familiarity (curriculum_id, day, familiarity, updated_at) "
+            "VALUES ('c', 1, 'well', '2026-12-21T00:00:00+00:00')"
+        )
+        migrate_v59_to_v60(conn)
+        assert conn.execute("SELECT COUNT(*) FROM dialogue_familiarity").fetchone()[0] == 1

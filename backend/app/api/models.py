@@ -1396,6 +1396,41 @@ class CurriculumDayOutline(BaseModel):
     drills: list[DrillOutline]
 
 
+Familiarity = Literal["learning", "well", "by_heart"]
+
+
+class DialogueSeconds(BaseModel):
+    """How long each pass of a dialogue plays; null where the lesson has no such pass."""
+
+    natural: float | None
+    enunciated: float | None
+    english: float | None
+
+
+class CurriculumDialogue(BaseModel):
+    """One element of the response of GET /api/curriculum/{curriculum_id}/dialogues."""
+
+    day: int
+    lesson_id: str
+    title: str
+    learned: bool
+    familiarity: Familiarity
+    seconds: DialogueSeconds
+
+
+class DialogueFamiliarityRequest(BaseModel):
+    """Body of PUT /api/curriculum/{curriculum_id}/dialogues/{day}."""
+
+    familiarity: Familiarity
+
+
+class DialogueFamiliarityResponse(BaseModel):
+    """Response of PUT /api/curriculum/{curriculum_id}/dialogues/{day}: the answer as stored."""
+
+    day: int
+    familiarity: Familiarity
+
+
 class CurriculumSourceDay(BaseModel):
     """One element of CurriculumSourceResponse.days.
 

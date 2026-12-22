@@ -69,6 +69,7 @@ async function quiet(page: Page) {
 	await answer(new RegExp(`/api/curriculum/${CID}$`), CURRICULUM);
 	await answer(new RegExp(`/api/curriculum/${CID}/progress$`), PROGRESS);
 	await answer(new RegExp(`/api/curriculum/${CID}/outline$`), OUTLINE);
+	await answer(new RegExp(`/api/curriculum/${CID}/dialogues$`), []);
 	await answer(/\/api\/srs\/due-counts$/, DUE);
 	await answer(/\/api\/curriculum$/, [{ id: CID, topic: CURRICULUM.topic, created_at: '2026-12-01 00:00:00' }]);
 	await answer(/\/api\/review-sessions$/, SESSIONS);

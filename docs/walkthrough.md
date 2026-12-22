@@ -2862,7 +2862,7 @@ with SRSDatabase(':memory:') as db:
 
 ```output
 MRO: SRSDatabase > DbCollocationsMixin > DbDirectionsMixin > DbQueueMixin > DbCountsMixin > DbRevlogMixin > DbSyncMixin > DbMediaMixin > DbKvCacheMixin > DbHistogramMixin > DbLemmaCacheMixin > DbListensMixin > DbIgnoredLemmasMixin > DbSentenceMarksMixin > DbAudioReportsMixin > DbSyncConflictsMixin > DbUiLatchMixin > SRSDatabaseBase
-tables: anki_state_cache, audio_reports, cloze_sentence_cache, collocation_directions, collocation_tags, collocations, ignored_lemmas, image_query_cache, lemma_analysis_cache, lesson_listens, media, production_requests, same_meaning_pairs, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
+tables: anki_state_cache, audio_reports, cloze_sentence_cache, collocation_directions, collocation_tags, collocations, dialogue_familiarity, ignored_lemmas, image_query_cache, lemma_analysis_cache, lesson_listens, media, production_requests, same_meaning_pairs, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
 ```
 
 The package boundary matters more than the mixin split. `app/srs/anki_mirror/__init__.py` states it outright: if the "mirror Anki" strategy were ever dropped, that package and the `test_parity_*` goldens would go together. Each of its modules has exactly one import path (`app.srs.anki_mirror.<name>`); the older `app.srs.*` aliases were deleted so a second path cannot grow back unnoticed.
@@ -3277,7 +3277,7 @@ for n in range(43, 50):
 ```
 
 ```output
-22:CURRENT_VERSION = 59
+22:CURRENT_VERSION = 60
 migrate_v43_to_v44: Record that a word's image search came back empty (``image_unavailable_at``).
 migrate_v44_to_v45: LLM-written cloze sentences, cached per word (``cloze_sentence_cache``).
 migrate_v45_to_v46: Delete media rows whose collocation no longer exists.
@@ -3880,7 +3880,7 @@ print('RESET   :', ', '.join(sorted(u.TRANSFORM_TABLES)))
 ```
 
 ```output
-CLEARED : audio_files, audio_reports, curricula, lesson_listens, lessons, production_requests, review_sessions, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
+CLEARED : audio_files, audio_reports, curricula, dialogue_familiarity, lesson_listens, lessons, production_requests, review_sessions, sentence_card_marks, sync_conflicts, tt_revlog, ui_card_release, ui_word_latch, violations
 KEPT    : cloze_sentence_cache, collocation_tags, ignored_lemmas, image_query_cache, lemma_analysis_cache, media, same_meaning_pairs, sqlite_sequence
 RESET   : anki_state_cache, collocation_directions, collocations
 ```
@@ -3998,13 +3998,13 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
 ```
 
 ```output
-117 operations
+119 operations
  11  (untagged)
   5  admin
   3  anki
   6  audio
   1  client-log
- 17  curriculum
+ 19  curriculum
   6  generation
   4  llm
   1  media-trace
@@ -4093,6 +4093,8 @@ curr POST        /c/plan
 curr GET/DELETE  /c/{curriculum_id}
 curr DELETE      /c/{curriculum_id}/days/{day}
 curr GET         /c/{curriculum_id}/days/{day}/lesson
+curr GET         /c/{curriculum_id}/dialogues
+curr PUT         /c/{curriculum_id}/dialogues/{day}
 curr POST        /c/{curriculum_id}/generation-mode
 curr GET         /c/{curriculum_id}/outline
 curr POST        /c/{curriculum_id}/plan/commit
@@ -4401,7 +4403,7 @@ The auth store has three states for "does this deployment need a login": on, off
 Everything under `frontend/src/lib/stores/` is a Svelte 5 rune store. Two families:
 
 - **Server-backed state** polled or hydrated through `api`: `listened.svelte.ts` (which lessons have been listened to, backed by `GET /api/srs/listens`; it also migrates the pre-server localStorage keys once), `queueStats`, `pipeline` (polls the generation pipeline every 2 s while active, 10 s otherwise, with a generation counter so a stale poll cannot write after `stop()`), `llmActivity`, `llmHealth`, `rateLimit`, `language`, `auth`, `parked`, `sync`.
-- **Per-device preferences**, all built on `localPref.svelte.ts::createLocalPref`: hands-free mode, player collapsed, English-order mode, caption blur, wifi prefetch, the reader's two chips (English and Recall), each lesson's own Read/Listen side and Read tab (`lessonSidePref`, curriculum page slice 3), and the Role tab's speaker-names chip (`takeRoleNamesPref`).
+- **Per-device preferences**, all built on `localPref.svelte.ts::createLocalPref`: hands-free mode, player collapsed, English-order mode, caption blur, wifi prefetch, the reader's two chips (English and Recall), each lesson's own Read/Listen side and Read tab (`lessonSidePref`, curriculum page slice 3), the Role tab's speaker-names chip (`takeRoleNamesPref`), and each course's dialogues-only run (`dialogueRun`).
 
 ```bash
 cd frontend/src/lib && sed -n '/^export function createLocalPref/,/^}/p' stores/localPref.svelte.ts | head -30; ls stores | grep -c Pref
@@ -4530,6 +4532,7 @@ Every English variant is the single "EN" step, so the Section ▶ button from an
 - A run completes at the end of the last pass the lesson actually has (passes are found over the sections present, because `selectTrack` is a no-op on a missing section and a blind `idx + 1` would loop one track forever).
 - `onHandsFreeEnd` reports the fact and stops; what comes next is the *page's* question. The lesson page's `onSequenceEnd` re-reads the curriculum progress map (a failed mount fetch or a newly generated day would otherwise end the run as if this were the last day), arms a one-shot baton in `sessionStorage` through `handsFreePref.armHandoff()`, and navigates to the next day; the arriving page consumes the baton and starts playing at Key Phrases. Review sessions use `reading/nextReviewSession.ts::nextSessionAfter`, which orders by date with an id tiebreak so a run cannot bounce between two sessions sharing a day.
 - Repeat loops the lesson only on the *automatic* end of a run, and the 0.9x/0.8x enunciation speed applies only on `slow_*` tracks.
+- **A dialogues-only run** (tunatale-h0q3.119, .120) is the same machinery with a shorter sequence. The course page's "Listen to the dialogues" card (`DialogueRunCard.svelte`) asks how well the learner knows each learned dialogue, and `playback/dialogueRun.ts` turns the answers into rounds: Still learning plays every round, Know it well one round in three, By heart rests, and the first dialogue not yet learned ends each round. In a run `setDialogueRun` keeps the controller to the natural, enunciated and English passes, and the lesson page's `onDialogueEnd` goes to the run's next dialogue instead of the next day. The place in the run and the last list of dialogues live on the device (`stores/dialogueRun.svelte.ts`), so a failed or slow list does not end a run, but the next lesson's page still needs the network (tunatale-h0q3.124); the answers live in the learner's database (`dialogue_familiarity`, keyed by day, never synced). Opening any other lesson, or the course page, ends the run and keeps its place.
 - Hands-free mode lives in a store, not on the controller, because the controller is per-lesson and is destroyed by the very navigation hands-free performs. The baton is separate from the setting on purpose: merely opening a lesson with hands-free left on must not start playing at you.
 
 **Car and headset controls.** Lock-screen and steering-wheel buttons arrive as Media Session actions, registered in the controller with `setActionHandler`. The mapping is the same with hands-free on or off: next/previous track step by sentence (grouping cues by their shared ref so a sentence is one stop), seek-forward goes to the next *pass*, and seek-backward goes to the previous pass (restarting the first pass when there is none behind it).
@@ -5045,7 +5048,7 @@ ls frontend/tests/*.spec.ts | xargs -n1 basename | tr '\n' ' '; echo; grep -n "W
 ```
 
 ```output
-admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts global-nav-layout.spec.ts grade-drill-suggestions.spec.ts grade-line-parts.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts label-reveal.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts loading-states.spec.ts make-production-card.spec.ts offline-audio.spec.ts phrase-drag.spec.ts picture-same-meaning.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-add-word.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts take-a-role.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts 
+admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts dialogue-run.spec.ts global-nav-layout.spec.ts grade-drill-suggestions.spec.ts grade-line-parts.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts label-reveal.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts loading-states.spec.ts make-production-card.spec.ts offline-audio.spec.ts phrase-drag.spec.ts picture-same-meaning.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-add-word.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts take-a-role.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts 
 export const WORKER_COUNT = Number(process.env.E2E_WORKERS ?? 2);
 	const port = 8001 + 2 * i;
 	const frontendPort = 5174 + i;

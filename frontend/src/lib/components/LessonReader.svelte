@@ -71,6 +71,10 @@
 		header: Snippet;
 		/** Full-width band BELOW the title row: mastery, coverage, status. */
 		headerBelow?: Snippet<[{ saysFailure: boolean }]>;
+		/** This lesson is playing in a dialogues-only run (tunatale-h0q3.120). */
+		inDialogueRun?: boolean;
+		/** Listen's line above the player, saying so. */
+		runLine?: Snippet;
 		/** Shown in place of the player when there is no audio yet. */
 		noAudio?: Snippet;
 		/** The action row at the foot of the sticky card. */
@@ -97,6 +101,8 @@
 		headerAbove,
 		header,
 		headerBelow,
+		inDialogueRun = false,
+		runLine,
 		noAudio,
 		actions,
 		sideKey = null
@@ -242,6 +248,9 @@
 			{/each}
 		</div>
 	{/if}
+	{#if runLine && mode === 'listen'}
+		{@render runLine()}
+	{/if}
 	{#if audio}
 		{#key audio.audio_id}
 			<!-- ONE persistent player across modes: only `compact` flips on
@@ -252,6 +261,7 @@
 				phaseRow={!tabbed}
 				lessonTitle={title}
 				bind:controller
+				{inDialogueRun}
 				{onSequenceEnd}
 			/>
 		{/key}

@@ -7,7 +7,7 @@
 	import type { CacheStorageLike } from '#lib/sw/audio-cache.js';
 	import { prefetchPrefStore } from '#lib/stores/prefetchPref.svelte.js';
 	import { lessonPlayerPref, pillsForSection } from '#lib/stores/lessonPlayerPref.svelte.js';
-	import { handsFreePassesPref, handsFreePref, lessonPasses } from '#lib/stores/handsFreePref.svelte.js';
+	import { dialoguePasses, handsFreePassesPref, handsFreePref, lessonPasses, PASS_SECTION } from '#lib/stores/handsFreePref.svelte.js';
 	import type { HandsFreeMode, HandsFreePass } from '#lib/stores/handsFreePref.svelte.js';
 	import { playerCollapsedPref } from '#lib/stores/playerCollapsedPref.svelte.js';
 	import type { EnglishMode } from '#lib/stores/lessonPlayerPref.svelte.js';
@@ -42,6 +42,8 @@
 		 * last item and on any page with no successor.
 		 */
 		onSequenceEnd?: () => void | Promise<unknown>;
+		/** Listen plays the dialogue passes alone (tunatale-h0q3.120). */
+		inDialogueRun?: boolean;
 	}
 
 	let {
@@ -50,7 +52,8 @@
 		phaseRow = true,
 		lessonTitle = '',
 		controller = $bindable(null),
-		onSequenceEnd
+		onSequenceEnd,
+		inDialogueRun = false
 	}: Props = $props();
 
 	// audio/lessonTitle are fixed for the life of an instance — the page recreates
@@ -449,13 +452,21 @@
 
 	// The device's choice as this lesson reads it: Take a Role is offered only
 	// where the lesson has it, and "at least one on" counts this lesson's passes.
-	const lessonPassList = lessonPasses(hasRole, roleOnly);
-	const passes = $derived(handsFreePassesPref.forLesson(lessonPassList));
+	// In a dialogues-only run they are the dialogue's alone: a device that kept only
+	// Take a Role on would otherwise leave the run nothing to play.
+	const inRun = $derived(inDialogueRun && !compact);
+	const passList: readonly HandsFreePass[] = $derived(
+		inRun ? dialoguePasses((p) => sectionTypes.has(PASS_SECTION[p])) : lessonPasses(hasRole, roleOnly)
+	);
+	const passes = $derived(handsFreePassesPref.forLesson(passList));
 
 	// The controller reads the set only when it advances, so a change never
 	// interrupts the pass that is playing.
 	$effect(() => {
 		ctrl.setSkippedPasses(passes.skippedSections);
+	});
+	$effect(() => {
+		ctrl.setDialogueRun(inRun);
 	});
 
 	let handsFreeChipTitle = $derived(
@@ -744,8 +755,12 @@
 			// Listen: Read suspends hands-free (the user, 2026-10-07), so a
 			// hand-off arriving there is used up and starts nothing.
 			const handedOff = handsFreePref.consumeHandoff();
-			if (handsFreePref.enabled) {
-				applyHandsFreeMode(handsFreePref.mode);
+			if (handsFreePref.enabled) applyHandsFreeMode(handsFreePref.mode);
+			if (inRun && (handedOff || ctrl.resumeSection === null)) {
+				// A run opens a dialogue at its first dialogue pass, never at the key
+				// phrases or the saved selection. A reload keeps its place, below.
+				ctrl.restartSequence(handedOff && handsFreePref.enabled);
+			} else if (handsFreePref.enabled) {
 				if (!compact) {
 					if (handedOff) {
 						// Arrived because the previous item's sequence finished: start
@@ -1049,7 +1064,7 @@
 					bind:this={passesPopover}
 				>
 					<div class="passes-title">{t('lessonPlayer.handsFree.passesTitle')}</div>
-					{#each lessonPassList as pass (pass)}
+					{#each passList as pass (pass)}
 						<label class="passes-row">
 							<input
 								type="checkbox"
@@ -1060,7 +1075,9 @@
 							{t(PASS_LABELS[pass])}
 						</label>
 					{/each}
-					<p class="passes-note">{t('lessonPlayer.handsFree.passesAlways')}</p>
+					{#if !inRun}
+						<p class="passes-note">{t('lessonPlayer.handsFree.passesAlways')}</p>
+					{/if}
 					{#if passes.onlyOneOn}
 						<p class="passes-note">{t('lessonPlayer.handsFree.passesOneOn')}</p>
 					{/if}

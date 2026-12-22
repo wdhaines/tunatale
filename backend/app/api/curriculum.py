@@ -4,6 +4,7 @@ prefix, so they live on this router rather than a second one)."""
 
 from __future__ import annotations
 
+import json
 from dataclasses import asdict
 from pathlib import Path
 
@@ -13,11 +14,14 @@ from app.api import app_state
 from app.api._serializers import serialize_lesson
 from app.api.models import (
     CurriculumDayOutline,
+    CurriculumDialogue,
     CurriculumProgressEntry,
     CurriculumSourceResponse,
     CurriculumSummary,
     DeleteCurriculumResponse,
     DeleteDayResponse,
+    DialogueFamiliarityRequest,
+    DialogueFamiliarityResponse,
     GenerationModeRequest,
     GetCurriculumResponse,
     ImportCurriculumPlanResponse,
@@ -42,7 +46,7 @@ from app.api.models import (
 )
 from app.generation.planner import CurriculumPlanner, PlannerError, build_turn_prompt, parse_turn
 from app.models.curriculum import Curriculum, CurriculumDay
-from app.models.lesson import lesson_outline
+from app.models.lesson import DIALOGUE_PASSES, has_dialogue_pass, lesson_outline
 from app.srs.planner_snapshot import build_learner_snapshot
 from app.storage.plan_io import export_plan, get_planner_state, import_plan, mint_curriculum_id
 from app.storage.user_dbs import pipeline_user_id
@@ -362,6 +366,72 @@ async def get_curriculum_outline(curriculum_id: str, request: Request):
     return out
 
 
+def _dialogue_seconds(audio_rows: list[dict]) -> dict[str, float | None] | None:
+    """How long each dialogue pass plays, or None for a lesson the player has no pass of to play.
+
+    The player switches between recordings only when every section has its cues
+    (``LessonPlayer.svelte::hasSectionCues``); short of that it plays the old
+    full-lesson file, which has no passes.
+    """
+    sections = [r for r in audio_rows if r["section_index"] is not None]
+    cues = {r["section_type"]: json.loads(r["cues_json"] or "[]") for r in sections}
+    if not all(cues.values()):
+        return None
+    seconds = {
+        name: cues[kind.value][-1]["end_ms"] / 1000 if kind.value in cues else None
+        for name, kind in DIALOGUE_PASSES.items()
+    }
+    return seconds if any(s is not None for s in seconds.values()) else None
+
+
+@router.get("/{curriculum_id}/dialogues", response_model=list[CurriculumDialogue], tags=["curriculum"])
+async def get_curriculum_dialogues(curriculum_id: str, request: Request):
+    """The dialogues a run can play, in course order, each with the learner's answer (tunatale-h0q3.119).
+
+    A dialogue is learned once ANY version of its day has a study: a corrected
+    lesson gets a new id. One without audio is left out, because its page mounts
+    no player and a run would stop there in silence. Separate from ``/progress``
+    for the reason ``/outline`` is: it reads lesson bodies.
+    """
+    store = request.state.content_store
+    db = request.state.srs_db
+    curriculum = _get_curriculum_or_404(store, curriculum_id)
+    lesson_ids = {entry["day"]: entry["lesson_id"] for entry in store.get_lesson_days(curriculum_id)}
+    learned = set(store.days_of_lessons([entry["lesson_id"] for entry in db.get_listened_lessons()]))
+    answers = db.dialogue_familiarity(curriculum_id)
+    out = []
+    for day in curriculum.ordered_days():
+        lesson_id = lesson_ids.get(day.day)
+        seconds = _dialogue_seconds(store.list_audio_files_for_lesson(lesson_id)) if lesson_id else None
+        if seconds is None:
+            continue
+        out.append(
+            {
+                "day": day.day,
+                "lesson_id": lesson_id,
+                "title": store.get_lesson(lesson_id).title,
+                "learned": (curriculum_id, day.day) in learned,
+                "familiarity": answers.get(day.day, "learning"),
+                "seconds": seconds,
+            }
+        )
+    return out
+
+
+@router.put(
+    "/{curriculum_id}/dialogues/{day}", status_code=200, response_model=DialogueFamiliarityResponse, tags=["curriculum"]
+)
+async def set_dialogue_familiarity(curriculum_id: str, day: int, body: DialogueFamiliarityRequest, request: Request):
+    """Store how well the learner knows one dialogue. Records no study: that is Grade's Save."""
+    store = request.state.content_store
+    _get_curriculum_or_404(store, curriculum_id)
+    latest = store.get_latest_lesson_by_day(curriculum_id, day)
+    if latest is None or not has_dialogue_pass(latest[1]):
+        raise HTTPException(status_code=404, detail=f"No dialogue on day {day}")
+    request.state.srs_db.set_dialogue_familiarity(curriculum_id, day, body.familiarity)
+    return {"day": day, "familiarity": body.familiarity}
+
+
 @router.get("/{curriculum_id}/source", status_code=200, response_model=CurriculumSourceResponse, tags=["curriculum"])
 async def get_curriculum_source(curriculum_id: str, request: Request):
     store = request.state.content_store
@@ -380,6 +450,7 @@ async def delete_curriculum(curriculum_id: str, request: Request):
     # Unlink as well as delete the rows — same split (and same leak) as delete_day.
     for file_path in orphaned:
         Path(file_path).unlink(missing_ok=True)
+    request.state.srs_db.clear_dialogue_familiarity(curriculum_id)
     return {"deleted": curriculum_id}
 
 
@@ -402,6 +473,8 @@ async def delete_day(curriculum_id: str, day: int, request: Request):
     # gone is the outcome we want, not an error worth 500-ing the request over.
     for file_path in store.delete_lessons_for_day(curriculum_id, day):
         Path(file_path).unlink(missing_ok=True)
+    # A later day may take the number, and would open with this dialogue's answer.
+    request.state.srs_db.clear_dialogue_familiarity(curriculum_id, day)
 
     state = get_planner_state(curriculum)
     state["chat"].append({"role": "event", "content": f"Deleted day {position}."})

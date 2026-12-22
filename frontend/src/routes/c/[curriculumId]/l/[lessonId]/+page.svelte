@@ -1,13 +1,17 @@
 <script lang="ts">
 	import { gradeHref } from '#lib/grading/grade.js';
 	import Banner from '#lib/components/Banner.svelte';
-	import { onMount, untrack } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { goto, refreshAll } from '$app/navigation';
 	import { api } from '#lib/api.js';
 	import type { LessonAudio, TranscriptData, PeerSyncResult, DayProgress } from '#lib/api.js';
 	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import { handsFreePref } from '#lib/stores/handsFreePref.svelte.js';
 	import { mediaTrace } from '#lib/mediaTrace.js';
+	import type { RunPlace } from '#lib/playback/dialogueRun.js';
+	import { dialogueRun } from '#lib/stores/dialogueRun.svelte.js';
+	import { lessonSidePref } from '#lib/stores/lessonSidePref.svelte.js';
+	import DialogueRunLine from '#lib/components/DialogueRunLine.svelte';
 	import LessonPlayer from '#lib/components/LessonPlayer.svelte';
 	import type { PlaybackController } from '#lib/playback/playbackController.svelte.js';
 	import Transcript from '#lib/components/Transcript.svelte';
@@ -128,6 +132,62 @@
 			: null
 	);
 
+	// --- A dialogues-only run (tunatale-h0q3.120) ---
+	// This lesson's place in the run, when the run is what opened it; any other
+	// lesson ends the run. Asked once per lesson and before the player mounts,
+	// which opens differently in a run. Held here rather than read off the store:
+	// the store moves on to the next dialogue while this page is still up.
+	let runPlace = $state<RunPlace | null>(null);
+	$effect.pre(() => {
+		const course = data.curriculum.id;
+		const day = data.lesson.day;
+		void data.lesson.id;
+		untrack(() => {
+			runPlace = dialogueRun.arrive(course, day);
+		});
+	});
+
+	// A hand-off waits for the server before it navigates. Ask for this before the
+	// wait and call it after: false when the learner has gone somewhere else
+	// meanwhile, which the hand-off must not undo.
+	let destroyed = false;
+	onDestroy(() => (destroyed = true));
+	function stayedHere(): () => boolean {
+		const lessonId = data.lesson.id;
+		return () => !destroyed && data.lesson.id === lessonId;
+	}
+
+	async function onDialogueEnd(from: RunPlace) {
+		const here = stayedHere();
+		const course = data.curriculum.id;
+		await dialogueRun.refresh(course);
+		// Play everything, tapped during the wait, has taken this lesson out of the run.
+		if (!here() || runPlace !== from) {
+			mediaTrace(`handoff:left run round=${from.round} day=${from.day}`);
+			return;
+		}
+		const next = dialogueRun.advance(course, from);
+		if (!next) {
+			mediaTrace(`handoff:none run round=${from.round} day=${from.day}`);
+			return;
+		}
+		const to = next.dialogue.lesson_id;
+		mediaTrace(`handoff:goto to=${to} run round=${next.place.round} day=${next.place.day}`);
+		if (to === data.lesson.id) {
+			// The only dialogue there is: going to the page you are on remounts nothing.
+			runPlace = next.place;
+			playbackController?.restartSequence();
+			return;
+		}
+		handsFreePref.armHandoff();
+		await goto(`/c/${course}/l/${to}`);
+	}
+
+	function playEverything() {
+		dialogueRun.stop();
+		runPlace = null;
+	}
+
 	// A hands-free run that has played all of its passes carries on into the
 	// next day, so a drive does not end at a lesson boundary. The baton is what
 	// tells the arriving page to open at Key Phrases and start playing; without
@@ -142,11 +202,19 @@
 	// nothing. A failed re-read keeps whatever mount had. Every outcome is written
 	// to the on-device trace, because on a drive nobody sees the screen.
 	async function onSequenceEnd() {
+		// Read is not part of a run: its Section ▶ goes on to the next lesson, as ever.
+		if (runPlace && lessonSidePref.get(data.lesson.id).mode === 'listen') return onDialogueEnd(runPlace);
+		const here = stayedHere();
+		const day = data.lesson.day;
 		try {
 			dayLessons = await api.getCurriculumProgress(data.curriculum.id);
 			pagerState = 'loaded';
 		} catch (err) {
 			mediaTrace(`handoff:map-failed err=${String(err)}`);
+		}
+		if (!here()) {
+			mediaTrace(`handoff:left day=${day}`);
+			return;
 		}
 		const next = nextLesson;
 		if (!next) {
@@ -490,6 +558,7 @@
 		bind:controller={playbackController}
 		{onSequenceEnd}
 		onRetryTranscript={loadTranscript}
+		inDialogueRun={runPlace !== null}
 		sideKey={data.lesson.id}
 	>
 		{#snippet headerAbove()}
@@ -526,6 +595,15 @@
 				{#if !isDrillOnly(data.lesson) && !isRoleOnly(data.lesson)}
 					<MasteryLine {transcript} loading={transcriptLoading} onretry={saysFailure ? loadTranscript : null} />
 				{/if}
+		{/snippet}
+		{#snippet runLine()}
+			{#if runPlace}
+				<DialogueRunLine
+					curriculumId={data.curriculum.id}
+					place={runPlace}
+					onPlayEverything={playEverything}
+				/>
+			{/if}
 		{/snippet}
 		{#snippet noAudio()}
 				<div class="render-row">
