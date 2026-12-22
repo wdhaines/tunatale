@@ -11,11 +11,11 @@ import logging
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, NamedTuple
 
-from app.cards.dictionary_extras import extras_for_new_meaning
 from app.cards.field_map import upos_for_disambig
 from app.models.srs_item import Direction, DirectionState, SRSItem
 from app.models.syntactic_unit import deserialize_extras, serialize_extras
 from app.srs.db_base import _DIR_COLUMNS, FLAG_CARD_DATA_SQL, delete_collocation_rows, direction_state_from_row
+from app.srs.db_collocations import extras_paired_again
 from app.srs.lesson_cards import COURSE_SOURCE
 
 
@@ -761,12 +761,14 @@ class DbSyncMixin:
         (tunatale-v7c4.3). Returns whether it wrote.
 
         A vocab card's dictionary layers were picked by the meaning it had, so they
-        are picked again by this one, in the same write (tunatale-v7c4.5). Not on a
-        card linked to Anki: there the pull owns the extras.
+        are picked again by this one, in the same write (tunatale-v7c4.5), and so is
+        its same-meaning partner (:func:`extras_paired_again`). Not on a card linked
+        to Anki: there the pull owns the extras.
         """
         with self._get_conn() as conn:
             row = conn.execute(
-                "SELECT text, language_code, disambig_key, card_type, anki_note_id, extras, translation, dirty_fields "
+                "SELECT id, text, lemma, language_code, disambig_key, card_type, anki_note_id, extras, translation, "
+                "dirty_fields "
                 "FROM collocations WHERE guid = ?",
                 (guid,),
             ).fetchone()
@@ -776,15 +778,7 @@ class DbSyncMixin:
             existing.add("translation")
             extras = row["extras"]
             if row["card_type"] == "vocab" and row["anki_note_id"] is None:
-                extras = serialize_extras(
-                    extras_for_new_meaning(
-                        row["language_code"],
-                        row["text"],
-                        translation,
-                        row["disambig_key"] or "",
-                        deserialize_extras(extras),
-                    )
-                )
+                extras = serialize_extras(extras_paired_again(conn, row, translation))
             conn.execute(
                 "UPDATE collocations SET translation = ?, extras = ?, dirty_fields = ?, "
                 "updated_at = datetime('now') WHERE guid = ?",

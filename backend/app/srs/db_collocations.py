@@ -10,7 +10,13 @@ import re
 import sqlite3
 from typing import NamedTuple
 
-from app.cards.dictionary_extras import also_keeping_same_meaning, also_line, dictionary_extras, set_also
+from app.cards.dictionary_extras import (
+    also_keeping_same_meaning,
+    also_line,
+    dictionary_extras,
+    extras_for_new_meaning,
+    set_also,
+)
 from app.cards.pronoun_picture import second_sense_starts_suspended
 from app.cards.vocab_notetype import ALSO_FIELD
 from app.common.guid import compute_guid
@@ -87,39 +93,151 @@ def _recorded_partners(conn, language_code: str, word: str) -> tuple[str, ...]:
     return tuple(sorted(r["partner"] for r in rows))
 
 
-def _live_same_meaning_partner(conn, language_code: str, unit: SyntacticUnit) -> sqlite3.Row | None:
-    """The card a new *unit* shares its one meaning with, or None when that is not certain.
+def _table_words(text: str, lemma: str | None) -> list[str]:
+    """The words a card is looked up by in the same-meaning table: its front and its lemma."""
+    return list(dict.fromkeys(w for w in (text.strip().casefold(), (lemma or "").casefold()) if w))
+
+
+def _partner_cards(conn, language_code: str, partner: str) -> list[sqlite3.Row]:
+    """The vocab cards of the listed word *partner*, by front or lemma, whose production card is live."""
+    return conn.execute(
+        """
+        SELECT c.id, c.text, c.extras, c.translation, c.disambig_key FROM collocations c
+        JOIN collocation_directions d ON d.collocation_id = c.id AND d.direction = 'production'
+        WHERE c.language_code = ? AND (lower(c.text) = ? OR c.lemma = ?) AND c.card_type = 'vocab'
+          AND d.state != 'suspended'
+        ORDER BY c.id
+        """,
+        (language_code, partner, partner),
+    ).fetchall()
+
+
+def _live_same_meaning_partner(
+    conn,
+    language_code: str,
+    *,
+    text: str,
+    lemma: str | None,
+    translation: str,
+    disambig_key: str,
+    own_id: int | None = None,
+) -> sqlite3.Row | None:
+    """The card that a card shares its one meaning with, or None when that is not certain.
 
     A listed partner's card qualifies when its production card is live (not
     suspended), it is keyed by no sense, and its translation shares a content word
-    with *unit*'s. A false pairing suspends a real production card, a missed one
+    with *translation*. A false pairing suspends a real production card, a missed one
     costs a duplicate, so anything less certain is no pairing (review F1, 12-02):
     Cebuano ``dayon`` is also "come in, go ahead", which ``gilayon`` is not.
 
     The table is read by the card's text and its lemma, and partners are matched
     on both, because the listen fronts a Norwegian verb ``å synes`` (lemma
-    ``synes``) and the table lists ``synes`` (review F2).
+    ``synes``) and the table lists ``synes`` (review F2). *own_id* is the card
+    itself once it is stored: its text and lemma can be two listed words.
     """
-    if unit.disambig_key:
+    if disambig_key:
         return None
-    words = dict.fromkeys(w for w in (unit.text.strip().casefold(), (unit.lemma or "").casefold()) if w)
-    for word in words:
+    for word in _table_words(text, lemma):
         listed = same_meaning_partners(language_code, word) + _recorded_partners(conn, language_code, word)
         for partner in dict.fromkeys(listed):
-            rows = conn.execute(
-                """
-                SELECT c.id, c.text, c.extras, c.translation, c.disambig_key FROM collocations c
-                JOIN collocation_directions d ON d.collocation_id = c.id AND d.direction = 'production'
-                WHERE c.language_code = ? AND (lower(c.text) = ? OR c.lemma = ?) AND c.card_type = 'vocab'
-                  AND d.state != 'suspended'
-                ORDER BY c.id
-                """,
-                (language_code, partner, partner),
-            ).fetchall()
-            for row in rows:
-                if not row["disambig_key"] and sense_overlap(unit.translation, row["translation"])[0] > 0:
+            for row in _partner_cards(conn, language_code, partner):
+                if (
+                    row["id"] != own_id
+                    and not row["disambig_key"]
+                    and sense_overlap(translation, row["translation"])[0] > 0
+                ):
                     return row
     return None
+
+
+def _write_also(conn, row_id: int, extras: tuple[BackField, ...]) -> None:
+    """Store *extras* on a card whose Also line changed, flagged so the next push writes it.
+
+    Flagged even before its note exists (review F4): the run's create_new may mint it
+    from an older snapshot, and the push after it clears the flag once linked. A row
+    that never gets a note keeps it, and nothing reads it.
+    """
+    conn.execute(
+        "UPDATE collocations SET extras = ?, updated_at = datetime('now'), "
+        f"dirty_fields = {_FLAG_ALSO_SQL} WHERE id = ?",
+        (serialize_extras(extras), row_id),
+    )
+
+
+def _name_each_other(conn, partner: sqlite3.Row, text: str, extras: tuple[BackField, ...]) -> tuple[BackField, ...]:
+    """Write ``also: <text>`` on *partner*; returns *extras* with ``also: <partner>``, for the caller to store."""
+    partner_extras = deserialize_extras(partner["extras"])
+    extras = _with_also_line(extras, f"also: {spelled_form(partner['text'], partner_extras)}")
+    _write_also(conn, partner["id"], _with_also_line(partner_extras, f"also: {spelled_form(text, extras)}"))
+    return extras
+
+
+def _unpair(conn, card: sqlite3.Row, extras: tuple[BackField, ...]) -> tuple[BackField, ...] | None:
+    """Take back the pair the insert made for *card*: the line on its partner, and the one in the returned extras.
+
+    None when there is no such pair. It shows as each card naming the other. A pair
+    the learner recorded in the picture editor is their own word and is not taken back.
+    """
+    recorded = {
+        p for w in _table_words(card["text"], card["lemma"]) for p in _recorded_partners(conn, card["language_code"], w)
+    }
+    mine = f"also: {spelled_form(card['text'], extras)}"
+    for word in _table_words(card["text"], card["lemma"]):
+        for listed in same_meaning_partners(card["language_code"], word):
+            if listed in recorded:
+                continue
+            for partner in _partner_cards(conn, card["language_code"], listed):
+                partner_extras = deserialize_extras(partner["extras"])
+                without_mine = _without_also_line(partner_extras, mine)
+                without_theirs = _without_also_line(extras, f"also: {spelled_form(partner['text'], partner_extras)}")
+                if without_mine != partner_extras and without_theirs != extras:
+                    _write_also(conn, partner["id"], without_mine)
+                    return without_theirs
+    return None
+
+
+def extras_paired_again(conn, card: sqlite3.Row, translation: str) -> tuple[BackField, ...]:
+    """*card*'s extras once its meaning is *translation*: layers, then same-meaning partner (tunatale-nzld).
+
+    The insert picked both by the meaning the card had then. So the pair it made is
+    taken back, and a partner is looked for again by this meaning. That leaves the
+    production direction as the insert leaves it: suspended and dirty with a partner,
+    new without. A production card that was seen, or suspended for another reason,
+    keeps its state and its lines. Writes the partner and the direction; the caller
+    stores the extras. Only for a vocab card with no Anki note.
+    """
+    code, disambig = card["language_code"], card["disambig_key"] or ""
+    extras = deserialize_extras(card["extras"])
+    production = conn.execute(
+        "SELECT state, reps FROM collocation_directions WHERE collocation_id = ? AND direction = 'production'",
+        (card["id"],),
+    ).fetchone()
+    unseen = production is not None and not production["reps"]
+    look = unseen and production["state"] == SRSState.NEW.value
+    if unseen and production["state"] == SRSState.SUSPENDED.value:
+        unpaired = _unpair(conn, card, extras)
+        if unpaired is not None:
+            extras, look = unpaired, True
+    extras = extras_for_new_meaning(code, card["text"], translation, disambig, extras)
+    if not look:
+        return extras
+    partner = _live_same_meaning_partner(
+        conn,
+        code,
+        text=card["text"],
+        lemma=card["lemma"],
+        translation=translation,
+        disambig_key=disambig,
+        own_id=card["id"],
+    )
+    state, dirty = (SRSState.NEW, 0) if partner is None else (SRSState.SUSPENDED, 1)
+    if state.value != production["state"]:
+        conn.execute(
+            "UPDATE collocation_directions SET state = ?, dirty_fsrs = ? "
+            "WHERE collocation_id = ? AND direction = 'production'",
+            (state.value, dirty, card["id"]),
+        )
+    return extras if partner is None else _name_each_other(conn, partner, card["text"], extras)
 
 
 class ExtrasRow(NamedTuple):
@@ -194,19 +312,17 @@ class DbCollocationsMixin:
                     extras = dictionary_extras(language_code, unit.text, unit.translation, disambig)
                 # A same-meaning word whose partner has a live production card (tunatale-fau0.2):
                 # both notes name the other, and this one's production starts suspended below.
-                partner = _live_same_meaning_partner(conn, language_code, unit) if unit.card_type == "vocab" else None
-                if partner is not None:
-                    partner_extras = deserialize_extras(partner["extras"])
-                    extras = _with_also_line(extras, f"also: {spelled_form(partner['text'], partner_extras)}")
-                    partner_extras = _with_also_line(partner_extras, f"also: {spelled_form(unit.text, extras)}")
-                    # Flagged even before its note exists (review F4): the run's create_new
-                    # may mint it from an older snapshot, and the push after it clears the flag
-                    # once linked. A row that never gets a note keeps it, and nothing reads it.
-                    conn.execute(
-                        "UPDATE collocations SET extras = ?, updated_at = datetime('now'), "
-                        f"dirty_fields = {_FLAG_ALSO_SQL} WHERE id = ?",
-                        (serialize_extras(partner_extras), partner["id"]),
+                if unit.card_type == "vocab":
+                    partner = _live_same_meaning_partner(
+                        conn,
+                        language_code,
+                        text=unit.text,
+                        lemma=unit.lemma,
+                        translation=unit.translation,
+                        disambig_key=disambig,
                     )
+                if partner is not None:
+                    extras = _name_each_other(conn, partner, unit.text, extras)
                 conn.execute(
                     """
                     INSERT INTO collocations

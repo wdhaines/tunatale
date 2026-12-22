@@ -177,6 +177,15 @@ class TestTheLateWrite:
         rest = [f for f in self._extras(db, "balay") if f.label != "Also"]
         assert rest == [f for f in dictionary_extras("ceb", "balay", "house") if f.label != "Also"] != []
 
+    def test_the_layers_are_the_keyed_senses(self):
+        """``ta`` is short for nátò in one sense and for kitá in another; the key says which."""
+        db = SRSDatabase(":memory:")
+        gloss = "our (including you); by us"
+        guid = self._add(db, "ta", "lesson gloss", disambig_key="genitive")
+        db.set_translation_dirty(guid, gloss)
+        keyed = dictionary_extras("ceb", "ta", gloss, "genitive")
+        assert self._extras(db, "ta") == keyed != dictionary_extras("ceb", "ta", gloss)
+
     def test_an_extra_that_is_not_a_layer_survives(self):
         db = SRSDatabase(":memory:")
         mine = BackField("Mnemonic", "from the learner", "summary")
