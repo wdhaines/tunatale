@@ -65,6 +65,7 @@ class TestRunFullSync:
         sync.warn_if_recognition_only_deck = MagicMock(side_effect=lambda: (calls.append("recognition_only"), 0.0)[1])
         sync.detect_and_reset_orphans = MagicMock(side_effect=lambda: calls.append("orphans"))
         sync.release_ui_cards = MagicMock(side_effect=lambda **kw: calls.append("ui_cards"))
+        sync.release_waiting_drills = MagicMock(side_effect=lambda **kw: calls.append("waiting_drills"))
 
         async def _create(**kwargs):
             calls.append("create")
@@ -154,6 +155,7 @@ class TestRunFullSync:
             "recognition_only",
             "orphans",
             "ui_cards",
+            "waiting_drills",
             "create",
             "push",
             "pull",
@@ -220,6 +222,7 @@ class TestRunFullSync:
             "recognition_only",
             "orphans",
             "ui_cards",
+            "waiting_drills",
             "create",
             "push",
             "pull",
@@ -228,6 +231,7 @@ class TestRunFullSync:
         ]
         sync.rotate_drill_notes.assert_called_once_with(dry_run=True)  # S7: rotation honours dry_run
         sync.release_ui_cards.assert_called_once_with(dry_run=True)  # the UI-cards release honours dry_run
+        sync.release_waiting_drills.assert_called_once_with(dry_run=True)  # so does the drill cards' (h0q3.117)
         # dry_run writes no soak artifact at all.
         assert not soak_log.exists()
         assert refreshed == []
@@ -349,6 +353,7 @@ class TestRunFullSync:
             "recognition_only",
             "orphans",
             "ui_cards",
+            "waiting_drills",
             "create",
             "push",
             "pull",
@@ -397,6 +402,7 @@ class TestRunFullSync:
             "recognition_only",
             "orphans",
             "ui_cards",
+            "waiting_drills",
             "create",
             "push",
             "pull",
@@ -446,6 +452,7 @@ class TestRunFullSync:
             "recognition_only",
             "orphans",
             "ui_cards",
+            "waiting_drills",
             "create",
             "push",
             "pull",

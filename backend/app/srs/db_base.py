@@ -18,6 +18,7 @@ from app.models.srs_item import Direction, DirectionState, SRSItem, SRSState
 from app.models.syntactic_unit import SyntacticUnit, deserialize_extras
 from app.srs.anki_mirror.rollover import anki_day_bounds_utc
 from app.srs.direction_fields import DIRECTION_FIELDS
+from app.srs.drill_card import is_drill_key
 from app.srs.migrations import migrate
 
 
@@ -183,8 +184,17 @@ def delete_collocation_rows(conn: sqlite3.Connection, row_ids: list[int]) -> Non
     A cloze whose word is going away keeps its row, its note and its history and
     loses only ``base_collocation_id``, which has no ON DELETE action and so
     would refuse the delete. Nothing is flagged dirty: the link is TT-local.
+
+    A lesson's drill card leaves its not-wanted mark (tunatale-h0q3.117): the sync
+    adds a studied lesson's missing drill cards, so one deleted without a mark would
+    be back the next morning. Grade shows it Off, and turning it on clears the mark.
     """
     placeholders = ",".join("?" * len(row_ids))
+    keys = conn.execute(f"SELECT disambig_key FROM collocations WHERE id IN ({placeholders})", row_ids).fetchall()
+    conn.executemany(
+        "INSERT OR IGNORE INTO sentence_card_marks (card_key) VALUES (?)",
+        [(key,) for (key,) in keys if is_drill_key(key or "")],
+    )
     conn.execute(
         f"UPDATE collocations SET base_collocation_id = NULL WHERE base_collocation_id IN ({placeholders})", row_ids
     )
@@ -304,6 +314,11 @@ class SRSDatabaseBase:
             self._conn = None
             with self._file_conn() as conn:
                 self._init_schema(conn)
+
+    @property
+    def path(self) -> str | None:
+        """The database file, or ``None`` for an in-memory one."""
+        return self._path
 
     def _init_schema(self, conn: sqlite3.Connection) -> None:
         conn.execute(_CREATE_COLLOCATIONS_V0)

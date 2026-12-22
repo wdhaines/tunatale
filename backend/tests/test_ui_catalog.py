@@ -264,12 +264,13 @@ class TestCitations:
         (his course heads its examples with it): 473 keys, 1618 words.
         The loading words and "No transcript available." left with the Loading… lines (tunatale-xnv9.12, 2026-12-21): 467 keys, 1611 words.
         The drill rows and the budget note of the Grade page (tunatale-h0q3.116, 2026-12-21): 22 drafted keys for
-        gradePage.overBudget, every word cited to Wolff but the loan app: 488 keys."""
+        gradePage.overBudget, every word cited to Wolff but the loan app: 488 keys.
+        How the waiting drill cards come (tunatale-h0q3.117, 2026-12-21): 4 drafted keys, all cited to Wolff: 492 keys."""
         cat = _load("ceb")
         assert cat["locale"] == "ceb"
-        assert len(cat["messages"]) == 488  # +lessonPager.day (12-16), +sentenceLine.part, +readDrill.example (12-17)
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1711
-        assert sum(bool(e.get("drafted")) for e in cat["messages"].values()) == 383
+        assert len(cat["messages"]) == 492  # +lessonPager.day (12-16), +sentenceLine.part, +readDrill.example (12-17)
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1752
+        assert sum(bool(e.get("drafted")) for e in cat["messages"].values()) == 387
 
     def test_the_described_speakers_say_what_wolffs_dialogues_say(self):
         """h0q3.101: the titles are Wolff's own (Drayber, Doktor, Mister); the person's name never gates,

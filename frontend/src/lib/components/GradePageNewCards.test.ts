@@ -20,6 +20,7 @@ vi.mock("#lib/stores/queueStats.svelte.js", () => ({ queueStatsStore: { refresh:
 
 import { api } from "#lib/api.js";
 import type { GradePlan } from "#lib/api.js";
+import { languageStore } from "#lib/stores/language.svelte.js";
 import GradePage from "./GradePage.svelte";
 
 type Suggestions = GradePlan["suggestions"];
@@ -205,10 +206,10 @@ describe("S3: the day's budget is spent", () => {
     await show({ drills, budget });
     expect(note()).toBe(
       "Today's 7 new cards are used up. 4 from Where Is He, 3 words for the app's labels, 2 started in Review, " +
-        "1 other. Save this lesson again another day to add more. Tap one to add it now.",
+        "1 other. These come on their own, a few a day. Tap one to add it now.",
     );
     const buttons = drillRows().map((r) => within(r as HTMLElement).getByRole("button"));
-    expect(buttons.map((b) => b.textContent)).toEqual(Array(6).fill("Not today"));
+    expect(buttons.map((b) => b.textContent)).toEqual(Array(6).fill("Later"));
     expect(saveButton().textContent).toBe("Mark as studied");
     // The button says it, so the line does not.
     expect(document.body.textContent).not.toContain("Saving marks this lesson studied.");
@@ -226,7 +227,7 @@ describe("S3: the day's budget is spent", () => {
   it("leaves the names out when nothing is on record", async () => {
     await show({ drills: many(2, 0), budget: { cap: 1, left: 0, used_by: [] } });
     expect(note()).toBe(
-      "Today's 1 new card is used up. Save this lesson again another day to add more. Tap one to add it now.",
+      "Today's 1 new card is used up. These come on their own, a few a day. Tap one to add it now.",
     );
   });
 });
@@ -234,7 +235,9 @@ describe("S3: the day's budget is spent", () => {
 describe("S4: some fit and the rest fold", () => {
   it("shows what fits, and the fold opens the rest in place", async () => {
     const view = await show({ drills: [...many(6, 6), ...many(12, 1, "drill-2")] });
-    expect(note()).toMatch(/^7 fit today, 11 wait\. Save this lesson again/);
+    expect(note()).toMatch(
+      /^7 fit today, 11 wait\. The rest come on their own, a few a day\. Tap one/,
+    );
     expect(drillRows()).toHaveLength(7);
     const headings = () => view.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     const both = ["Answer the question. 6 cards", "Answer the question. 12 cards"];
@@ -295,9 +298,37 @@ describe("S7: words and drill cards both past the budget, with cards to grade", 
     );
     expect(note()).toBeUndefined(); // the other tabs say nothing of it
     await fireEvent.click(view.getByRole("tab", { name: /New cards/ }));
-    expect(note()).toMatch(/^1 fits today, 7 wait\. 1 word for the app's labels\./);
+    expect(note()).toBe(
+      "1 fits today, 7 wait. 1 word for the app's labels. " +
+        "The drill cards come on their own, a few a day. The words wait for your next Save here.",
+    );
+    expect(view.getAllByRole("button", { name: "Not today" })).toHaveLength(2); // the words
     expect(view.getByRole("button", { name: "Show the 5 that wait" })).toBeTruthy();
     expect(drillRows()).toHaveLength(0);
     expect(document.querySelectorAll(".add-row")).toHaveLength(3);
+  });
+});
+
+// tunatale-h0q3.117: the sync brings a waiting drill card; nothing brings a word but another Save.
+describe("How the waiting cards get added", () => {
+  const SAVE_AGAIN = /Save this lesson again another day to add more\. Tap one to add it now\.$/;
+  const waitButtons = () =>
+    [...document.querySelectorAll("button.toggle")].map((b) => b.textContent);
+
+  it("words alone wait for a Save", async () => {
+    await show({ words: [word("bil", false)] });
+    expect(note()).toMatch(SAVE_AGAIN);
+    expect(waitButtons()).toEqual(["Not today"]);
+  });
+
+  it("with no sync, drill cards wait for a Save too", async () => {
+    const available = vi.spyOn(languageStore, "syncAvailable", "get").mockReturnValue(false);
+    try {
+      await show({ drills: many(2, 0) });
+      expect(note()).toMatch(SAVE_AGAIN);
+      expect(waitButtons()).toEqual(["Not today", "Not today"]);
+    } finally {
+      available.mockRestore();
+    }
   });
 });

@@ -1,7 +1,7 @@
 import { rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, expect } from "./fixtures";
-import { BACKEND, CANNED_STORY, backendAvailable, resetSRSItems, textContrast } from "./helpers";
+import { BACKEND, CANNED_STORY, backendAvailable, cardSet, resetSRSItems, textContrast } from "./helpers";
 
 // Core journey (test-tiers.md door 1): a lesson's drill card, minted by the
 // real listen route and served by the real review queue, reviewed on the real
@@ -77,7 +77,7 @@ test("review: a drill card shows its step and cue, then its answer", async ({ pa
   const story = {
     title: "Drills",
     drills: [SUBSTITUTION],
-    cards: { set: "e2e-drill", items: [{ kind: "drill", drill: 1, role: "male-1" }] },
+    cards: { set: cardSet("e2e-drill"), items: [{ kind: "drill", drill: 1, role: "male-1" }] },
   };
   const imp = await request.post(`${BACKEND}/api/story/import`, {
     data: { curriculum_id: curriculumId, day: 1, story },
@@ -515,7 +515,7 @@ async function importExercises(
     drills: [SUBSTITUTION],
     exercises: EXERCISES,
     cards: {
-      set: "e2e-ex",
+      set: cardSet("e2e-ex"),
       items: EXERCISES.map((_, i) => ({ kind: "exercise", exercise: i + 1, role: "female-1" })),
     },
   };

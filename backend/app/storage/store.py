@@ -391,6 +391,13 @@ class ContentStore:
             return None
         return dict(row)
 
+    def days_of_lessons(self, lesson_ids: list[str]) -> list[tuple[str, int]]:
+        """Each ``(curriculum_id, day)`` *lesson_ids* are versions of, once, in their order; an id no lesson has is left out."""
+        with self._get_conn() as conn:
+            rows = conn.execute("SELECT id, curriculum_id, day FROM lessons").fetchall()
+        day_of = {r["id"]: (r["curriculum_id"], r["day"]) for r in rows}
+        return list(dict.fromkeys(day_of[lesson_id] for lesson_id in lesson_ids if lesson_id in day_of))
+
     def get_latest_lesson_by_day(self, curriculum_id: str, day: int) -> tuple[str, Lesson] | None:
         """Return the most recent (lesson_id, Lesson) for a given curriculum day, or None."""
         with self._get_conn() as conn:

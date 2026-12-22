@@ -653,7 +653,9 @@ class TestMintRoutes:
         assert resp.status_code == 200
         assert _keys(db) == EXPECTED_KEYS
 
-    async def test_m2_a_studied_days_import_mints_the_exercises(self):
+    async def test_m2_a_studied_days_import_leaves_the_exercises_to_the_sync(self):
+        """They wait, as its drills do: the sync's ``waiting_drills`` phase brings them (tunatale-h0q3.117)."""
+        from app.srs.lesson_card_mint import drill_suggestions
         from tests.test_lesson_card_mint import TestImportMints
 
         db = TestImportMints._setup(None)
@@ -663,7 +665,10 @@ class TestMintRoutes:
         async with _client() as c:
             resp = await c.post("/api/story/import", json={"curriculum_id": "c1", "day": 2, "story": story})
         assert resp.status_code == 201, resp.text
-        assert _keys(db) == EXPECTED_KEYS
+        assert _keys(db) == []
+        assert [(card.unit.disambig_key, off) for card, off in drill_suggestions(db, story)] == [
+            (key, False) for key in EXPECTED_KEYS
+        ]
 
 
 class TestGradePlan:

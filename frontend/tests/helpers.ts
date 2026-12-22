@@ -44,6 +44,12 @@ export async function resetSRSItems(request: APIRequestContext): Promise<void> {
 }
 
 /**
+ * A card set's name for one run. Deleting a drill card marks it not wanted (tunatale-h0q3.117) and
+ * `resetSRSItems` deletes cards, not marks, so a set reused by the next run would have its drill cards Off.
+ */
+export const cardSet = (name: string): string => `${name}-${Date.now()}`;
+
+/**
  * Byte-identical copy of what POST /api/curriculum/generate produces for
  * topic="ordering coffee" with the Slovene cassettes — must stay byte-identical
  * so the e2e.json story cassette hash keeps hitting.

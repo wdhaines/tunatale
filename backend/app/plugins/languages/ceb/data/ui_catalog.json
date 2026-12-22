@@ -16707,6 +16707,22 @@
    ],
    "drafted": "opus-2026-12-21"
   },
+  "gradePage.drillLater": {
+   "text": "Unya",
+   "words": [
+    {
+     "form": "Unya",
+     "lemma": "unya",
+     "source": "wolff",
+     "entry": "unyà",
+     "label": "unyà",
+     "sense": "1",
+     "gloss": "at a later time",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'later'"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
   "gradePage.taskSubstitution": {
    "text": "Gamita ang bag-ong pulong.",
    "words": [
@@ -17632,6 +17648,420 @@
      "label": "karun",
      "sense": "1",
      "gloss": "this time now"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.restCome": {
+   "text": "Moabot ra ang uban, pipila matag adlaw. Kablita ang usa aron idugang karon.",
+   "words": [
+    {
+     "form": "Moabot",
+     "lemma": "abot",
+     "source": "wolff",
+     "entry": "abut",
+     "label": "abut",
+     "sense": "1",
+     "gloss": "arrive, reach a place",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.117; mo- future, Wolff's class [A]"
+    },
+    {
+     "form": "ra",
+     "lemma": "ra",
+     "source": "wolff",
+     "entry": "ra",
+     "label": "ra",
+     "sense": "1",
+     "gloss": "only [predicate] and nothing else",
+     "gates": false,
+     "form_note": "'of itself, with nothing more done' (Wolff ra 1a, 'did it himself')"
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "uban",
+     "lemma": "uban",
+     "source": "wolff",
+     "entry": "uban",
+     "label": "uban",
+     "sense": "2",
+     "gloss": "the other ones, additional ones",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'other'"
+    },
+    {
+     "form": "pipila",
+     "lemma": "pila",
+     "source": "wolff",
+     "entry": "pila",
+     "label": "pila",
+     "sense": "2",
+     "gloss": "= pipila",
+     "form_note": "'a few', Wolff's cross-reference from pila"
+    },
+    {
+     "form": "matag",
+     "lemma": "matag",
+     "source": "wolff",
+     "entry": "matag",
+     "label": "matag",
+     "sense": null,
+     "gloss": "every",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'every'"
+    },
+    {
+     "form": "adlaw",
+     "lemma": "adlaw",
+     "source": "wolff",
+     "entry": "adlaw",
+     "label": "adlaw",
+     "sense": "2",
+     "gloss": "day"
+    },
+    {
+     "form": "Kablita",
+     "lemma": "kablit",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 997,
+      "headword": "tap",
+      "quote": "kablit"
+     },
+     "form_note": "Cabonce tap: 'touch lightly with the finger, -kablit'"
+    },
+    {
+     "form": "usa",
+     "lemma": "usa",
+     "source": "wolff",
+     "entry": "usa_1",
+     "label": "usa",
+     "sense": null,
+     "gloss": "one",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'one'"
+    },
+    {
+     "form": "aron",
+     "lemma": "aron",
+     "source": "wolff",
+     "entry": "arun_1",
+     "label": "arun",
+     "sense": null,
+     "gloss": "in order to"
+    },
+    {
+     "form": "idugang",
+     "lemma": "dugang",
+     "source": "wolff",
+     "entry": "dúgang",
+     "label": "dúgang",
+     "sense": null,
+     "gloss": "add to s.t., increase in amount",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'add'"
+    },
+    {
+     "form": "karon",
+     "lemma": "karon",
+     "source": "wolff",
+     "entry": "karun",
+     "label": "karun",
+     "sense": "1",
+     "gloss": "this time now"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.theseCome": {
+   "text": "Moabot ra kini, pipila matag adlaw. Kablita ang usa aron idugang karon.",
+   "words": [
+    {
+     "form": "Moabot",
+     "lemma": "abot",
+     "source": "wolff",
+     "entry": "abut",
+     "label": "abut",
+     "sense": "1",
+     "gloss": "arrive, reach a place",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.117; mo- future, Wolff's class [A]"
+    },
+    {
+     "form": "ra",
+     "lemma": "ra",
+     "source": "wolff",
+     "entry": "ra",
+     "label": "ra",
+     "sense": "1",
+     "gloss": "only [predicate] and nothing else",
+     "gates": false,
+     "form_note": "'of itself, with nothing more done' (Wolff ra 1a, 'did it himself')"
+    },
+    {
+     "form": "kini",
+     "lemma": "kini",
+     "source": "wolff",
+     "entry": "kini_1",
+     "label": "kini",
+     "sense": "1",
+     "gloss": "this (near speaker and person spoken to)",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'this'"
+    },
+    {
+     "form": "pipila",
+     "lemma": "pila",
+     "source": "wolff",
+     "entry": "pila",
+     "label": "pila",
+     "sense": "2",
+     "gloss": "= pipila",
+     "form_note": "'a few', Wolff's cross-reference from pila"
+    },
+    {
+     "form": "matag",
+     "lemma": "matag",
+     "source": "wolff",
+     "entry": "matag",
+     "label": "matag",
+     "sense": null,
+     "gloss": "every",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'every'"
+    },
+    {
+     "form": "adlaw",
+     "lemma": "adlaw",
+     "source": "wolff",
+     "entry": "adlaw",
+     "label": "adlaw",
+     "sense": "2",
+     "gloss": "day"
+    },
+    {
+     "form": "Kablita",
+     "lemma": "kablit",
+     "source": "cabonce",
+     "ref": {
+      "pdf_page": 997,
+      "headword": "tap",
+      "quote": "kablit"
+     },
+     "form_note": "Cabonce tap: 'touch lightly with the finger, -kablit'"
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "usa",
+     "lemma": "usa",
+     "source": "wolff",
+     "entry": "usa_1",
+     "label": "usa",
+     "sense": null,
+     "gloss": "one",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'one'"
+    },
+    {
+     "form": "aron",
+     "lemma": "aron",
+     "source": "wolff",
+     "entry": "arun_1",
+     "label": "arun",
+     "sense": null,
+     "gloss": "in order to"
+    },
+    {
+     "form": "idugang",
+     "lemma": "dugang",
+     "source": "wolff",
+     "entry": "dúgang",
+     "label": "dúgang",
+     "sense": null,
+     "gloss": "add to s.t., increase in amount",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'add'"
+    },
+    {
+     "form": "karon",
+     "lemma": "karon",
+     "source": "wolff",
+     "entry": "karun",
+     "label": "karun",
+     "sense": "1",
+     "gloss": "this time now"
+    }
+   ],
+   "drafted": "opus-2026-12-21"
+  },
+  "gradePage.drillsCome": {
+   "text": "Moabot ra ang mga kard sa bansay, pipila matag adlaw. Ang mga pulong maghulat sa sunod nimong pagtipig dinhi.",
+   "words": [
+    {
+     "form": "Moabot",
+     "lemma": "abot",
+     "source": "wolff",
+     "entry": "abut",
+     "label": "abut",
+     "sense": "1",
+     "gloss": "arrive, reach a place",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.117; mo- future, Wolff's class [A]"
+    },
+    {
+     "form": "ra",
+     "lemma": "ra",
+     "source": "wolff",
+     "entry": "ra",
+     "label": "ra",
+     "sense": "1",
+     "gloss": "only [predicate] and nothing else",
+     "gates": false,
+     "form_note": "'of itself, with nothing more done' (Wolff ra 1a, 'did it himself')"
+    },
+    {
+     "form": "ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "mga",
+     "lemma": "mga",
+     "source": "wolff",
+     "entry": "manga",
+     "label": "manga",
+     "sense": null,
+     "gloss": "optionally placed preceding a noun or adjective to indicate",
+     "form_note": "Wolff: manga is 'always written mga'",
+     "gates": false
+    },
+    {
+     "form": "kard",
+     "lemma": "kard",
+     "source": "wolff",
+     "entry": "kard",
+     "label": "kard",
+     "sense": "2",
+     "gloss": "in set phrases",
+     "form_note": "the English loan 'card'; Wolff lists its uses (report card, greeting cards, post card, 'list s.t. on a card') and no flashcard sense, so this is the loan's general meaning, decided by Opus xhigh 2026-12-03, not put to the owner (memory feedback_ground_translations_in_sources)"
+    },
+    {
+     "form": "sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations",
+     "gates": false
+    },
+    {
+     "form": "bansay",
+     "lemma": "bansay",
+     "source": "wolff",
+     "entry": "bansay",
+     "label": "bansay",
+     "sense": "2",
+     "gloss": "practice, rehearse",
+     "form_note": "TT's drill is a practice section; Wolff's verb sense 'practice, rehearse'"
+    },
+    {
+     "form": "pipila",
+     "lemma": "pila",
+     "source": "wolff",
+     "entry": "pila",
+     "label": "pila",
+     "sense": "2",
+     "gloss": "= pipila",
+     "form_note": "'a few', Wolff's cross-reference from pila"
+    },
+    {
+     "form": "matag",
+     "lemma": "matag",
+     "source": "wolff",
+     "entry": "matag",
+     "label": "matag",
+     "sense": null,
+     "gloss": "every",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'every'"
+    },
+    {
+     "form": "adlaw",
+     "lemma": "adlaw",
+     "source": "wolff",
+     "entry": "adlaw",
+     "label": "adlaw",
+     "sense": "2",
+     "gloss": "day"
+    },
+    {
+     "form": "pulong",
+     "lemma": "pulong",
+     "source": "wolff",
+     "entry": "púlung",
+     "label": "púlung",
+     "sense": "1",
+     "gloss": "word"
+    },
+    {
+     "form": "maghulat",
+     "lemma": "hulat",
+     "source": "wolff",
+     "entry": "hulat",
+     "label": "hulat",
+     "sense": "1",
+     "gloss": "wait",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'wait'; mag- future/volitional, Wolff's class [A]"
+    },
+    {
+     "form": "sunod",
+     "lemma": "sunod",
+     "source": "wolff",
+     "entry": "sunud",
+     "label": "sunud",
+     "sense": "1",
+     "gloss": "the next, the one following"
+    },
+    {
+     "form": "nimong",
+     "lemma": "nimo",
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "nímu",
+     "sense": "1",
+     "gloss": "gen. form"
+    },
+    {
+     "form": "pagtipig",
+     "lemma": "tipig",
+     "source": "wolff",
+     "entry": "tápig",
+     "label": "tápig",
+     "sense": "3",
+     "gloss": "hold for safekeeping",
+     "form_note": "Wolff: típig = tápig v1, 2, 3"
+    },
+    {
+     "form": "dinhi",
+     "lemma": "dinhi",
+     "source": "wolff",
+     "entry": "dinhi",
+     "label": "dinhi",
+     "sense": "1",
+     "gloss": "here (near speaker and hearer)",
+     "form_note": "Opus-drafted wording for tunatale-h0q3.117"
     }
    ],
    "drafted": "opus-2026-12-21"

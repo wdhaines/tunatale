@@ -33,6 +33,7 @@ from app.languages import (
     card_surface_variants,
     cloze_answer_spelling,
     dictionary_note_fields,
+    get_language,
     get_tts_voice,
     get_ui_cards_path,
     get_vocab_notetype,
@@ -91,6 +92,8 @@ from app.srs.note_assembly import NO_ANSWER_TAKE, drill_note_parts, line_note_pa
 from app.srs.sentence_card import is_sentence_key, sentence_card
 from app.srs.sentence_note import PICTURE_MEDIA, cloze_numbers_in, cloze_ords
 from app.srs.ui_cards import UI_SOURCE, UI_TAG, UiCard, UiRelease, load_ui_cards, release_ui_cards
+from app.srs.waiting_drills import DrillRelease, release_waiting_drills
+from app.storage.store import ContentStore
 
 # Logger name pinned to "app.anki.sync": BURY_TRACE assertions in
 # tests/test_anki_sync_pull.py (caplog.at_level(..., logger="app.anki.sync"))
@@ -2365,6 +2368,30 @@ class AnkiSync:
         _log.warning(
             "UI_CARDS added=%d moved=%d present=%d", len(release.added), len(release.moved), len(release.present)
         )
+        return release
+
+    def release_waiting_drills(self, *, dry_run: bool = False) -> DrillRelease:
+        """Bring in today's few waiting drill cards (tunatale-h0q3.117); a phase of its own, BEFORE the mint.
+
+        ``app.srs.waiting_drills`` decides and writes TT's side, sound included, so
+        ``sync_create_new`` makes each note whole in this same sync. The lessons are
+        in the deck's own database file; an in-memory deck has none beside it.
+        """
+        # Deferred: lives in app.plugins.anki_sync.sync so it reads the patched _MEDIA_DIR.
+        from app.plugins.anki_sync import sync as sync_mod
+
+        if self._db.path is None:
+            return DrillRelease()
+        release = release_waiting_drills(
+            self._db,
+            ContentStore(self._db.path),
+            today=anki_today(),
+            voice_map=get_language(self._language_code).tts_voice_map,
+            cache_dir=settings.tts_cache_dir,
+            media_dir=sync_mod._MEDIA_DIR,
+            dry_run=dry_run,
+        )
+        _log.warning("WAITING_DRILLS added=%d waiting=%d dry_run=%s", len(release.added), release.waiting, dry_run)
         return release
 
     async def sync_create_new(

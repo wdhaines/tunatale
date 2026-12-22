@@ -13,6 +13,7 @@
 	import { formatLocale, messageLocale, t } from '#lib/i18n/i18n.svelte.js';
 	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import { queueStatsStore } from '#lib/stores/queueStats.svelte.js';
+	import { languageStore } from '#lib/stores/language.svelte.js';
 	import { gradeRangePref } from '#lib/stores/gradeRangePref.svelte.js';
 	import {
 		dueTag,
@@ -24,7 +25,7 @@
 		stepRange,
 		type GradeRange
 	} from '#lib/grading/grade.js';
-	import { budgetNote, isDrill, suggestionsOf, waits, type Suggestion } from '#lib/grading/newCards.js';
+	import { budgetNote, isDrill, suggestionsOf, waitLabel, waits, type Suggestion } from '#lib/grading/newCards.js';
 	import DrillOffers from './DrillOffers.svelte';
 	import GradeButtons from './GradeButtons.svelte';
 	import SentenceLineEditor from './SentenceLineEditor.svelte';
@@ -144,7 +145,7 @@
 	// ── New cards ──
 	const suggestions = $derived(plan ? suggestionsOf(plan.suggestions) : []);
 	const drills = $derived(suggestions.filter(isDrill));
-	const budget = $derived(plan ? budgetNote(suggestions, plan.suggestions.budget) : null);
+	const budget = $derived(plan ? budgetNote(suggestions, plan.suggestions.budget, languageStore.syncAvailable) : null);
 	const sugKey = (s: Suggestion) => `${s.kind}:${s.key}`;
 	// On by default when it fits the day's budget, off past it (owner: new cards on by default).
 	const isOn = (s: Suggestion) => s.fits !== Boolean(flipped[sugKey(s)]);
@@ -270,7 +271,7 @@
 
 {#snippet addToggle(s: Suggestion)}
 	<button class="toggle" aria-pressed={isOn(s)} onclick={() => toggle(s)}
-		>{isOn(s) ? t('gradePage.add') : waits(s) ? t('gradePage.notToday') : t('gradePage.off')}</button
+		>{isOn(s) ? t('gradePage.add') : waits(s) ? waitLabel(s, languageStore.syncAvailable) : t('gradePage.off')}</button
 	>
 {/snippet}
 
@@ -332,7 +333,7 @@
 		<div class="budget" role="note">
 			<strong>{budget.lead}</strong>
 			{#if budget.used}<span>{budget.used}</span>{/if}
-			<span>{t('gradePage.budgetMore')}</span>
+			<span>{budget.more}</span>
 		</div>
 	{/if}
 

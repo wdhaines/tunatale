@@ -527,6 +527,12 @@ def resolve_daily_new_cap(db: SRSDatabase) -> tuple[int, str]:
     return (_DEFAULT_NEW_PER_DAY, "default")
 
 
+def new_card_budget_left(db: SRSDatabase, today: date) -> int:
+    """How many of *today*'s new cards are not used yet: the cap less what was introduced or created today."""
+    cap, _ = resolve_daily_new_cap(db)
+    return max(0, cap - db.count_new_introduced_today(today) - db.count_new_created_today(today))
+
+
 def resolve_new_spread(db: SRSDatabase) -> tuple[int, str]:
     """Return (new_spread, source) where source is 'cache' or 'default'.
 
