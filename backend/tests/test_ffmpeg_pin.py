@@ -99,6 +99,13 @@ def test_a_finished_build_is_found_again_without_a_download_until_the_script_cha
     assert (tmp_path / "bin/curl.log").exists(), "a changed script must build again"
 
 
+@pytest.mark.parametrize("path", ["build-ffmpeg.sh", ".github/actions/setup-ffmpeg/action.yml"])
+def test_no_pipe_ends_before_its_input_does(path):
+    """`ffmpeg -encoders | grep -q` stops reading at the match; under pipefail the broken pipe
+    then failed a good build on Linux, and passed on the Mac by timing (2026-12-21)."""
+    assert not re.search(r"\|\s*(grep\s+-\w*q|head\b)", _code(path))
+
+
 def test_the_image_takes_the_build_and_not_debians():
     code = _code("Dockerfile")
     assert "build-ffmpeg.sh" in code

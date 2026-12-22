@@ -124,12 +124,16 @@ step ffmpeg-configure ./configure --prefix="$prefix" --pkg-config="$work/pkg-con
 step ffmpeg-make make -j "$jobs"
 step ffmpeg-install make install
 
-"$prefix/bin/ffmpeg" -hide_banner -encoders 2>/dev/null | grep -q libopus || die "the build has no libopus encoder"
-"$prefix/bin/ffmpeg" -hide_banner -encoders 2>/dev/null | grep -q libmp3lame || die "the build has no LAME encoder"
+# Read whole before searching: `| grep -q` closes the pipe at the first match, and under
+# pipefail ffmpeg's broken pipe then read as "no such encoder" (Linux, 2026-12-21).
+encoders="$("$prefix/bin/ffmpeg" -hide_banner -encoders 2>/dev/null)"
+for encoder in libopus libmp3lame; do
+  [[ "$encoders" == *" $encoder "* ]] || die "the build has no $encoder encoder"
+done
 mkdir -p "$home/$key"
 rm -rf "$bin"
 mkdir "$work/bin"
 cp "$prefix/bin/ffmpeg" "$work/bin/ffmpeg"
 mv "$work/bin" "$bin"   # a half-finished build is never found
-say "built $("$bin/ffmpeg" -version | head -1)"
+say "built $("$bin/ffmpeg" -version | sed -n 1p)"
 echo "$bin"

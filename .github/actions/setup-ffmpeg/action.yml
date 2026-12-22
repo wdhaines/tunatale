@@ -50,5 +50,5 @@ runs:
         echo "$folder" >> "$GITHUB_PATH"
         # conftest.py asks the script where the build is
         echo "TT_FFMPEG_HOME=$TT_FFMPEG_HOME" >> "$GITHUB_ENV"
-        "$folder/ffmpeg" -version | head -1
+        "$folder/ffmpeg" -version | sed -n 1p
         echo "cache hit: ${{ steps.cache.outputs.cache-hit || 'false' }}"
