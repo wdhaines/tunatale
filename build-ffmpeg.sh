@@ -36,7 +36,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 home="${TT_FFMPEG_HOME:-$HOME/.local/share/tunatale/ffmpeg}"
 key="$(sha "$here/$(basename "${BASH_SOURCE[0]}")" | cut -c1-12)-$(uname -s)-$(uname -m)"
 bin="$home/$key/bin"
-if [ -x "$bin/ffmpeg" ]; then echo "$bin"; exit 0; fi
+if [ -x "$bin/ffmpeg" ] && [ -x "$bin/ffprobe" ]; then echo "$bin"; exit 0; fi
 [ "${1:-}" != find ] || exit 1
 
 case "$(uname -m)" in x86_64) command -v nasm >/dev/null || die "nasm is needed on x86-64 (apt-get install nasm)" ;; esac
@@ -118,7 +118,7 @@ cd "$work/ffmpeg"
 # need a new build. --disable-autodetect keeps out whatever else the machine has installed.
 step ffmpeg-configure ./configure --prefix="$prefix" --pkg-config="$work/pkg-config" \
   --disable-autodetect --disable-shared --enable-static --disable-doc --disable-debug --disable-network \
-  --disable-ffplay --disable-ffprobe --enable-zlib --enable-libopus --enable-libmp3lame \
+  --disable-ffplay --enable-zlib --enable-libopus --enable-libmp3lame \
   --extra-cflags="-I$prefix/include" --extra-ldflags="-L$prefix/lib" --extra-libs="-lm" \
   --extra-version="tunatale-opus$OPUS_VERSION-lame$LAME_VERSION"
 step ffmpeg-make make -j "$jobs"
@@ -133,7 +133,7 @@ done
 mkdir -p "$home/$key"
 rm -rf "$bin"
 mkdir "$work/bin"
-cp "$prefix/bin/ffmpeg" "$work/bin/ffmpeg"
+cp "$prefix/bin/ffmpeg" "$prefix/bin/ffprobe" "$work/bin/"  # the restore drill reads lengths with ffprobe
 mv "$work/bin" "$bin"   # a half-finished build is never found
 say "built $("$bin/ffmpeg" -version | sed -n 1p)"
 echo "$bin"

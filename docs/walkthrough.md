@@ -4712,7 +4712,6 @@ setup-ffmpeg
 .github/workflows:
 ci.yml
 deploy.yml
-tmp-ffmpeg-bench.yml
 ```
 
 Two details change how a red run is read. `anki-gates` runs at the rollover, so if it is red while `backend` is green, suspect product code first: only it has an oracle that can tell "TT and Anki disagree about the day" from "a fixture encodes a wall-clock assumption". For CI's `backend` (red while the local gate is green) and `backend-hostile-hour` the guidance is the opposite: suspect the fixture. And CI installs lean, which is the next section.

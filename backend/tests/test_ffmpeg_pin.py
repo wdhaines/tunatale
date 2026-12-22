@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -38,6 +39,8 @@ def test_every_source_is_an_exact_version_with_its_sha256():
 def test_this_environment_runs_the_pinned_build():
     """Red here means: ./build-ffmpeg.sh (conftest.py then puts it first on PATH)."""
     assert ci.ffmpeg_versions() == {"ffmpeg": PINS["FFMPEG"], "libopus": PINS["OPUS"], "lame": PINS["LAME"]}
+    # Homebrew's filled in for a build that had none, and only CI noticed (2026-12-21).
+    assert shutil.which("ffprobe") == str(Path(shutil.which("ffmpeg")).with_name("ffprobe"))
 
 
 @pytest.mark.ffmpeg
@@ -89,8 +92,9 @@ def test_a_finished_build_is_found_again_without_a_download_until_the_script_cha
     ).stdout.split()
     built = tmp_path / "home" / "-".join(key) / "bin"
     built.mkdir(parents=True)
-    (built / "ffmpeg").write_text("#!/bin/sh\n")
-    (built / "ffmpeg").chmod(0o755)
+    for name in ("ffmpeg", "ffprobe"):
+        (built / name).write_text("#!/bin/sh\n")
+        (built / name).chmod(0o755)
     done = subprocess.run([script], env=env, capture_output=True, text=True)
     assert (done.returncode, done.stdout.strip()) == (0, str(built))
     assert not (tmp_path / "bin/curl.log").exists()
