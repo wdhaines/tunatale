@@ -1,11 +1,13 @@
 /**
  * Tests for Tooltip.svelte — interactive hover popover.
  */
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, fireEvent, waitFor } from "@testing-library/svelte";
 import { tick, createRawSnippet } from "svelte";
 import Tooltip from "./Tooltip.svelte";
 import TooltipTest from "./TooltipTest.svelte";
+import { registerCatalog, setLocale, setSwitched, type MessageKey } from "#lib/i18n/i18n.svelte.js";
+import { startLabelReveal } from "#lib/i18n/labelReveal.js";
 import { makeWordToken } from "../../test/factories";
 
 describe("Tooltip", () => {
@@ -1626,5 +1628,83 @@ describe("Tooltip", () => {
       expect(onCloze).toHaveBeenCalledTimes(1);
       expect(wrap.classList.contains("open")).toBe(false);
     });
+  });
+});
+
+// tunatale-v7c4.2: the word has its own long-press (it opens the popover), so a press on
+// it shows no English; the labels inside the popover do, like every other label.
+describe("long-press on a switched label inside the popover", () => {
+  const KNOWN = "tooltip.known" as MessageKey;
+  const DUE = "tooltip.due" as MessageKey;
+  let stop: () => void;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    registerCatalog("ceb", { [KNOWN]: "Nahibal-an", [DUE]: "Atol na" });
+    setLocale("ceb");
+    setSwitched(new Set([KNOWN, DUE]));
+    stop = startLabelReveal();
+  });
+  afterEach(() => {
+    stop();
+    vi.useRealTimers();
+    setSwitched(new Set());
+    setLocale("en");
+  });
+
+  const bubble = () => document.querySelector("[data-label-reveal]")?.textContent ?? null;
+  async function hold(el: Element) {
+    await fireEvent.pointerDown(el);
+    vi.advanceTimersByTime(450);
+    await tick();
+  }
+  async function release(el: Element) {
+    await fireEvent.pointerUp(el);
+    await fireEvent.click(el);
+  }
+
+  async function open(childText = "balay") {
+    const onSetState = vi.fn().mockResolvedValue(undefined);
+    const word = makeWordToken({
+      srs_item_id: 1,
+      active_state: "learning",
+      is_due: true,
+      known_marked: false,
+    });
+    const r = render(TooltipTest, {
+      props: { translation: "house", word, childText, actions: { onSetState } },
+    });
+    const child = r.container.querySelector(".tt-wrap > span")!;
+    expect(child.textContent).toBe(childText);
+    await hold(child);
+    const onWord = bubble();
+    await release(child);
+    expect(r.container.querySelector(".tt-wrap.open")).toBeTruthy();
+    return { ...r, onSetState, onWord };
+  }
+
+  it("shows a button's English, and does not press it; a tap then does", async () => {
+    const { getByText, onSetState } = await open();
+    const known = getByText("Nahibal-an");
+    await hold(known);
+    expect(bubble()).toBe("Known");
+    await release(known);
+    expect(bubble()).toBeNull();
+    expect(onSetState).not.toHaveBeenCalled();
+    await fireEvent.pointerDown(known);
+    await release(known);
+    expect(onSetState).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the English of a line that is no button", async () => {
+    const { getByText } = await open();
+    await hold(getByText("Atol na"));
+    expect(bubble()).toBe("Due");
+  });
+
+  it("leaves the word's own press alone, even when the word reads like a label", async () => {
+    const { onWord } = await open("Atol na");
+    expect(onWord).toBeNull();
+    expect(bubble()).toBeNull();
   });
 });

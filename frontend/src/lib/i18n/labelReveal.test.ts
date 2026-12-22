@@ -49,6 +49,18 @@ describe("label reveal", () => {
     expect(englishFor("Lisod")).toBeUndefined();
   });
 
+  it("puts a label inside a label in English too", () => {
+    const OUTER = "masteryBands.understand" as MessageKey;
+    registerCatalog("ceb", { [GOOD]: "Maayo", [OUTER]: "Sabot: {label}" });
+    setSwitched(new Set([GOOD, OUTER]));
+    t(OUTER, { label: t(GOOD) });
+    expect(englishFor("Sabot: Maayo")).toBe("Understand: Good");
+    t(OUTER, { label: `${t(GOOD)} · 3` }); // as masteryBands.sideLabel joins two
+    expect(englishFor("Sabot: Maayo · 3")).toBe("Understand: Good · 3");
+    t(OUTER, { label: "balay" });
+    expect(englishFor("Sabot: balay")).toBe("Understand: balay");
+  });
+
   it("a long-press shows the English while held, then the click is swallowed", () => {
     press(button, "pointerdown");
     vi.advanceTimersByTime(449);
@@ -138,6 +150,19 @@ describe("label reveal", () => {
     press(button, "pointerdown");
     vi.advanceTimersByTime(450);
     expect(bubble()).toBeNull();
+  });
+
+  it("a part of it that hands its labels back reveals them", () => {
+    const owner = document.createElement("span");
+    owner.dataset.ownLongPress = "";
+    const inner = document.createElement("span");
+    inner.dataset.revealLabels = "";
+    inner.append(button);
+    owner.append(inner);
+    document.body.append(owner);
+    press(button, "pointerdown");
+    vi.advanceTimersByTime(450);
+    expect(bubble()?.textContent).toBe("Good");
   });
 
   it("a right button never reveals", () => {

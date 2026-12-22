@@ -315,6 +315,53 @@ test.describe("word popover (coarse pointer)", () => {
 	});
 
 	/**
+	 * bd tunatale-v7c4.2 — a switched label inside the popover shows its English
+	 * while held, and the button under the finger does nothing. The bubble must be
+	 * PAINTED above the popover, which only the engine can say.
+	 */
+	test("v7c4.2: holding a switched button shows its English and changes no card", async ({
+		page,
+		request,
+	}) => {
+		test.skip(!(await backendAvailable(request)), "Backend not available");
+		const { curriculumId } = await seed(request);
+		const messages = { "tooltip.known": "Nahibal-an", "tooltip.more": "Uban pa…" };
+		await page.route("**/api/ui-catalog", (route) =>
+			route.fulfill({ json: { locale: "ceb", messages } }),
+		);
+		await page.route("**/api/ui-catalog/switched", (route) =>
+			route.fulfill({ json: { keys: Object.keys(messages) } }),
+		);
+		const changed: string[] = [];
+		page.on("request", (r) => {
+			if (r.method() !== "GET" && r.url().includes("/api/srs/items/")) changed.push(r.url());
+		});
+		await openRead(page, curriculumId);
+		expect(await longPress(page, 0)).toBe(true);
+		const tip = page.locator(".tt:visible");
+		const more = tip.getByRole("button", { name: "Uban pa…" });
+		if (await more.count()) await more.tap();
+
+		const known = tip.getByRole("button", { name: "Nahibal-an", exact: true });
+		const box = (await known.boundingBox())!;
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		await page.mouse.down();
+		const bubble = page.locator("[data-label-reveal]");
+		await expect(bubble).toHaveText("Known");
+		const onTop = await bubble.evaluate((el) => {
+			el.style.pointerEvents = "auto"; // so the hit test can see it
+			const r = el.getBoundingClientRect();
+			return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el;
+		});
+		expect(onTop, "the bubble is painted under the popover").toBe(true);
+		if (process.env.TT_SHOT) await page.screenshot({ path: process.env.TT_SHOT });
+		await page.mouse.up();
+		await expect(bubble).toHaveCount(0);
+		await expect(known).toBeVisible();
+		expect(changed).toEqual([]);
+	});
+
+	/**
 	 * bd tunatale-dvdm.5 — a revealed production cloze offers the review queue's
 	 * four ratings. Since bd tunatale-8jgb they render in their OWN `.grade-popover`
 	 * row (`flex-wrap: nowrap`, above `.tt-actions`), so they can never wrap into

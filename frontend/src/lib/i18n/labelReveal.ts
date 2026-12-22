@@ -7,7 +7,8 @@
 // each target-language string it returns with its English, and a press finds
 // its label by the pressed element's text. An element that owns its own
 // long-press (a word's Tooltip, the hands-free chip) carries
-// data-own-long-press and is left alone.
+// data-own-long-press and is left alone, except for a part of it that carries
+// data-reveal-labels (the word's popover, tunatale-v7c4.2).
 
 const LONG_PRESS_MS = 450;
 const MOVE_CANCEL_PX = 10;
@@ -35,9 +36,21 @@ export function englishFor(shown: string): string | undefined {
   return english.get(normalize(shown));
 }
 
+/** A label's parameter in English: a switched label, or several joined by " · ". */
+export function englishParam(value: string): string {
+  return (
+    englishFor(value) ??
+    value
+      .split(" · ")
+      .map((part) => englishFor(part) ?? part)
+      .join(" · ")
+  );
+}
+
 function labelAt(target: EventTarget | null): { el: Element; en: string } | null {
   let el = target instanceof Element ? target : null;
-  if (el?.closest("[data-own-long-press]")) return null;
+  const nearest = el?.closest("[data-own-long-press], [data-reveal-labels]");
+  if (nearest?.hasAttribute("data-own-long-press")) return null;
   for (let depth = 0; el && el !== document.body && depth < MAX_DEPTH; depth++) {
     const en = englishFor(el.textContent ?? "");
     if (en !== undefined) return { el, en };

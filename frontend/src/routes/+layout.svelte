@@ -602,6 +602,8 @@
 		transform: translate(-50%, calc(-100% - 6px));
 		background: #111827;
 		color: #f9fafb;
+		/* A word's popover is the same dark: without an edge the bubble is lost on it. */
+		border: 1px solid #9ca3af;
 		padding: 4px 8px;
 		border-radius: 4px;
 		font-size: 13px;
