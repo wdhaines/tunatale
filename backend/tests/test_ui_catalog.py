@@ -262,12 +262,14 @@ class TestCitations:
         sentenceLine.part (tunatale-tegj.28, 2026-12-17), drafted, both words cited to Wolff: 472 keys, 1617 words.
         readDrill.example (tunatale-h0q3.109, 2026-12-17), drafted, Pananglitan cited to Wolff's sanglit paN-
         (his course heads its examples with it): 473 keys, 1618 words.
-        The loading words and "No transcript available." left with the Loading… lines (tunatale-xnv9.12, 2026-12-21): 467 keys, 1611 words."""
+        The loading words and "No transcript available." left with the Loading… lines (tunatale-xnv9.12, 2026-12-21): 467 keys, 1611 words.
+        The drill rows and the budget note of the Grade page (tunatale-h0q3.116, 2026-12-21): 22 drafted keys for
+        gradePage.overBudget, every word cited to Wolff but the loan app: 488 keys."""
         cat = _load("ceb")
         assert cat["locale"] == "ceb"
-        assert len(cat["messages"]) == 467  # +lessonPager.day (12-16), +sentenceLine.part, +readDrill.example (12-17)
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1611
-        assert sum(bool(e.get("drafted")) for e in cat["messages"].values()) == 362
+        assert len(cat["messages"]) == 488  # +lessonPager.day (12-16), +sentenceLine.part, +readDrill.example (12-17)
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1711
+        assert sum(bool(e.get("drafted")) for e in cat["messages"].values()) == 383
 
     def test_the_described_speakers_say_what_wolffs_dialogues_say(self):
         """h0q3.101: the titles are Wolff's own (Drayber, Doktor, Mister); the person's name never gates,
@@ -304,11 +306,12 @@ class TestCitations:
         The second pass (tunatale-aam8.2, 2026-12-09, design-aam8.2-nb-ui-catalog-2026-12-tools) adds the 277
         keys Cebuano carries that Norwegian did not, less the ones left English (below), and cards.stateKnown,
         new in en.ts so the Cards rows name their state: 422 keys, 1380 words.
-        The loading words and "No transcript available." left with the Loading… lines (tunatale-xnv9.12, 2026-12-21): 417 keys, 1373 words."""
+        The loading words and "No transcript available." left with the Loading… lines (tunatale-xnv9.12, 2026-12-21): 417 keys, 1373 words. gradePage.overBudget retired
+        (tunatale-h0q3.116): 416 keys, 1371 words."""
         cat = _load("no")
         assert cat["locale"] == "nb"
-        assert len(cat["messages"]) == 417  # +lessonPager.day (12-16)
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1373
+        assert len(cat["messages"]) == 416  # +lessonPager.day (12-16)
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1371
         assert cat["messages"]["grade.again"]["text"] == "Igjen"
         assert cat["messages"]["cards.suspend"]["text"] == "Deaktiver"
 
@@ -360,11 +363,12 @@ class TestCitations:
         review.backToLesson retired with Mark as Listened (tunatale-5i1p.16): 143 and 244.
         The second pass (tunatale-aam8.3, 2026-12-09, design-aam8.3-sl-ui-catalog-2026-12-tools) adds the 278
         keys Norwegian carries that Slovene did not: 421 keys, 1367 words.
-        The loading words and "No transcript available." left with the Loading… lines (tunatale-xnv9.12, 2026-12-21): 416 keys, 1359 words."""
+        The loading words and "No transcript available." left with the Loading… lines (tunatale-xnv9.12, 2026-12-21): 416 keys, 1359 words. gradePage.overBudget retired
+        (tunatale-h0q3.116): 415 keys, 1357 words."""
         cat = _load("sl")
         assert cat["locale"] == "sl"
-        assert len(cat["messages"]) == 416  # +lessonPager.day (12-16)
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1359
+        assert len(cat["messages"]) == 415  # +lessonPager.day (12-16)
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1357
         assert cat["messages"]["grade.again"]["text"] == "Znova"
         assert cat["messages"]["cards.suspend"]["text"] == "Odloži"  # Anki sl's Suspend
 
@@ -381,11 +385,12 @@ class TestCitations:
     def test_the_tagalog_catalog_is_the_reviewed_draft(self):
         """tunatale-aam8.4, 2026-12-09 (design-aam8.4-tl-ui-catalog-2026-12-tools): Slovene's 421 keys, drafted in
         standard Tagalog and cited word by word to Anki tl, MediaWiki tl or Wiktionary: 1428 words.
-        The loading words and "No transcript available." left with the Loading… lines (tunatale-xnv9.12, 2026-12-21): 416 keys, 1422 words."""
+        The loading words and "No transcript available." left with the Loading… lines (tunatale-xnv9.12, 2026-12-21): 416 keys, 1422 words. gradePage.overBudget retired
+        (tunatale-h0q3.116): 415 keys, 1419 words."""
         cat = _load("tl")
         assert cat["locale"] == "tl"
-        assert len(cat["messages"]) == 416  # +lessonPager.day (12-16)
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1422
+        assert len(cat["messages"]) == 415  # +lessonPager.day (12-16)
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1419
         assert cat["messages"]["grade.again"]["text"] == "Ulit"
         assert cat["messages"]["cards.reset"]["text"] == "Limutin"  # Anki tl's Reset Card: Limutin ang Card
 

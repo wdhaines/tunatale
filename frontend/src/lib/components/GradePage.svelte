@@ -24,6 +24,8 @@
 		stepRange,
 		type GradeRange
 	} from '#lib/grading/grade.js';
+	import { budgetNote, isDrill, suggestionsOf, waits, type Suggestion } from '#lib/grading/newCards.js';
+	import DrillOffers from './DrillOffers.svelte';
 	import GradeButtons from './GradeButtons.svelte';
 	import SentenceLineEditor from './SentenceLineEditor.svelte';
 	import LoadError from './LoadError.svelte';
@@ -140,32 +142,9 @@
 	}
 
 	// ── New cards ──
-	// wasOff: a drill card turned off on an earlier Save (tunatale-5i1p.17), shown Off, not Over budget.
-	type Suggestion = {
-		kind: 'word' | 'contrast' | 'drill';
-		key: string;
-		text: string;
-		gloss: string;
-		fits: boolean;
-		wasOff?: boolean;
-	};
-	const suggestions = $derived.by((): Suggestion[] => {
-		const s = plan?.suggestions;
-		if (!s) return [];
-		return [
-			...s.words.map((w) => ({ kind: 'word' as const, key: w.key, text: w.text, gloss: w.gloss, fits: w.will_create })),
-			...s.contrast.map((c) => ({ kind: 'contrast' as const, key: c.form, text: c.form, gloss: c.english, fits: c.will_create })),
-			// The lesson's drill cards (tunatale-5i1p.12): minted by this Save unless turned off.
-			...s.drills.map((d) => ({
-				kind: 'drill' as const,
-				key: d.key,
-				text: d.text,
-				gloss: d.gloss,
-				fits: d.will_create,
-				wasOff: d.turned_off
-			}))
-		];
-	});
+	const suggestions = $derived(plan ? suggestionsOf(plan.suggestions) : []);
+	const drills = $derived(suggestions.filter(isDrill));
+	const budget = $derived(plan ? budgetNote(suggestions, plan.suggestions.budget) : null);
 	const sugKey = (s: Suggestion) => `${s.kind}:${s.key}`;
 	// On by default when it fits the day's budget, off past it (owner: new cards on by default).
 	const isOn = (s: Suggestion) => s.fits !== Boolean(flipped[sugKey(s)]);
@@ -195,12 +174,24 @@
 			return rating ? [{ item_id: c.item_id, direction: c.direction, rating }] : [];
 		})
 	);
-	const saveLabel = $derived(
-		t('gradePage.save', {
-			grades: t('gradePage.grades', { count: cardGrades.length }),
-			cards: t('gradePage.newCards', { count: newOn })
-		})
+	// Nothing of this lesson can be graded, in any range: no tabs and no range, only what Save adds
+	// (owner, 2026-12-21, tunatale-h0q3.116).
+	const nothingToGrade = $derived(
+		plan !== null && plan.cards.length === 0 && plan.later.recognition + plan.later.production === 0
 	);
+	const nothingToAdd = $derived(suggestions.length === 0 && sentences.length === 0);
+	const firstLine = $derived.by(() => {
+		if (!nothingToAdd) return plan?.studied ? t('gradePage.nothingAddMore') : t('gradePage.nothingNewCards');
+		const count = plan?.waiting_new ?? 0;
+		return count > 0 ? t('gradePage.nothingWaiting', { count }) : t('gradePage.nothingAtAll');
+	});
+	const marksStudied = $derived(nothingToGrade && newOn === 0 && !plan?.studied);
+	const saveLabel = $derived.by(() => {
+		const cardsOn = t('gradePage.newCards', { count: newOn });
+		if (marksStudied) return t('gradePage.markStudied');
+		if (nothingToGrade) return newOn > 0 ? t('gradePage.saveCards', { cards: cardsOn }) : t('gradePage.saveUnknown');
+		return t('gradePage.save', { grades: t('gradePage.grades', { count: cardGrades.length }), cards: cardsOn });
+	});
 	// Every Save is a study pass (owner, 2026-12-06, tunatale-h0q3.72), so one with nothing
 	// graded still counts the lesson studied, once a day (tunatale-u3th).
 	const canSave = $derived(known && !saving);
@@ -277,6 +268,12 @@
 	const rows = $derived(tab === 'understand' ? understandRows : sayRows);
 </script>
 
+{#snippet addToggle(s: Suggestion)}
+	<button class="toggle" aria-pressed={isOn(s)} onclick={() => toggle(s)}
+		>{isOn(s) ? t('gradePage.add') : waits(s) ? t('gradePage.notToday') : t('gradePage.off')}</button
+	>
+{/snippet}
+
 <div class="grade-page">
 	<header class="top">
 		<BackLink href={backHref} label={t('gradePage.back')} />
@@ -288,6 +285,9 @@
 		{/if}
 	</header>
 
+	{#if nothingToGrade}
+		<p class="first">{firstLine}</p>
+	{:else}
 	<div class="tabs" role="tablist">
 		<button role="tab" aria-selected={tab === 'understand'} data-widest={t('gradePage.tabUnderstand', { count: '00' })} onclick={() => (tab = 'understand')}
 			><span>{t('gradePage.tabUnderstand', { count: tabCount(understandRows.length) })}</span></button
@@ -299,8 +299,9 @@
 			><span>{t('gradePage.tabNew', { count: tabCount(newOn) })}</span></button
 		>
 	</div>
+	{/if}
 
-	{#if tab !== 'new'}
+	{#if tab !== 'new' && !nothingToGrade}
 		<div class="range" role="group" aria-label={t('gradePage.rangeLabel')}>
 			<span class="range-label">{t('gradePage.due')}</span>
 			{#each RANGE_PRESETS as preset (preset)}
@@ -327,6 +328,15 @@
 
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 
+	{#if budget && (nothingToGrade || tab === 'new')}
+		<div class="budget" role="note">
+			<strong>{budget.lead}</strong>
+			{#if budget.used}<span>{budget.used}</span>{/if}
+			<span>{t('gradePage.budgetMore')}</span>
+		</div>
+	{/if}
+
+	{#if !(nothingToGrade && nothingToAdd && planState !== 'failed')}
 	<div class="body" class:updating={planState === 'loading' && plan !== null} aria-busy={planState === 'loading'}>
 		{#if planState === 'failed'}
 			<LoadError message={t('gradePage.failed')} onretry={() => load(range)} />
@@ -341,12 +351,12 @@
 					<div class="row-grades"><Skeleton width="100%" height="40px" /></div>
 				</div>
 			{/each}
-		{:else if tab === 'new'}
-			{#if suggestions.length === 0 && sentences.length === 0}
+		{:else if nothingToGrade || tab === 'new'}
+			{#if nothingToAdd}
 				<p class="muted">{t('gradePage.newNone')}</p>
 			{/if}
-			{#each [['word', 'gradePage.newWords'], ['contrast', 'gradePage.newContrast'], ['drill', 'gradePage.newDrills']] as const as [kind, heading] (kind)}
-				{@const group = suggestions.filter((s) => s.kind === kind)}
+			{#each [['word', 'gradePage.newWords'], ['contrast', 'gradePage.newContrast']] as const as [kind, heading] (kind)}
+				{@const group = suggestions.filter((s) => !isDrill(s)).filter((s) => s.kind === kind)}
 				{#if group.length > 0}
 					<section class="group">
 						<h2>{t(heading)}</h2>
@@ -356,14 +366,19 @@
 									<span class="word">{s.text}</span>
 									<span class="gloss">{s.gloss}</span>
 								</div>
-								<button class="toggle" aria-pressed={isOn(s)} onclick={() => toggle(s)}
-									>{isOn(s) ? t('gradePage.add') : s.fits || s.wasOff ? t('gradePage.off') : t('gradePage.overBudget')}</button
-								>
+								{@render addToggle(s)}
 							</div>
 						{/each}
 					</section>
 				{/if}
 			{/each}
+			{#if drills.length > 0}
+				<section class="group">
+					<!-- Alone on the simple screen, the first line is their heading. -->
+					{#if !nothingToGrade || suggestions.length > drills.length}<h2>{t('gradePage.newDrills')}</h2>{/if}
+					<DrillOffers {drills} someFit={suggestions.some((s) => s.fits)} toggle={addToggle} />
+				</section>
+			{/if}
 			{#if sentences.length > 0}
 				<section class="group sentences">
 					<div class="group-head">
@@ -395,7 +410,7 @@
 					{/if}
 				</section>
 			{/if}
-			{#if plan.waiting_new > 0}
+			{#if plan.waiting_new > 0 && !nothingToGrade}
 				<p class="muted">{t('gradePage.waitingNew', { count: plan.waiting_new })}</p>
 			{/if}
 		{:else}
@@ -500,11 +515,12 @@
 			{/if}
 		{/if}
 	</div>
+	{/if}
 
 	<footer class="foot">
 		{#if notice}<p class="notice" role="status">{notice}</p>{/if}
 		{#if notMade}<p class="not-made" role="alert">{notMade}</p>{/if}
-		{#if plan && !plan.studied}
+		{#if plan && !plan.studied && !marksStudied}
 			<p class="hint">{t('gradePage.firstSaveStudies')}</p>
 		{/if}
 		{#if plan?.studied}
@@ -809,6 +825,21 @@
 		padding: 0.1rem 0;
 		text-align: left;
 		cursor: pointer;
+	}
+	.first {
+		margin: 0;
+		font-size: 0.95rem;
+	}
+	/* Why some cards wait: the day's new cards, and what used them. */
+	.budget {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		padding: 0.6rem 0.75rem;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+		background: var(--color-surface-2);
+		font-size: 0.85rem;
 	}
 	.group h2 {
 		font-size: 0.85rem;

@@ -29,6 +29,8 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
+import re
+from collections import Counter
 from typing import Annotated
 
 import anyio
@@ -57,6 +59,7 @@ from app.api.srs import (
     _record_study_pass,
     _review_is_due,
     _schedule_listen_media,
+    drill_view_dict,
 )
 from app.llm.translate import generate_word_gloss
 from app.models.srs_item import Direction, DirectionState, SRSItem, SRSState
@@ -74,9 +77,10 @@ from app.srs.anki_mirror.rollover import anki_today
 from app.srs.db_collocations import spelled_form
 from app.srs.drill_card import DrillCard, drill_card, is_drill_key
 from app.srs.lesson_card_mint import drill_suggestions, lesson_card_rows
-from app.srs.lesson_cards import LessonCard, lesson_cards
+from app.srs.lesson_cards import COURSE_SOURCE, LessonCard, lesson_cards
 from app.srs.sentence_card import SENTENCE_KEY_PREFIX, SentenceCard, sentence_card
 from app.srs.sentence_lines import line_set, sentence_lines
+from app.srs.ui_cards import UI_SOURCE
 
 router = APIRouter(prefix="/api/srs", tags=["srs"])
 
@@ -252,9 +256,14 @@ async def get_grade_plan(
                 for c in plan.creates
             ],
             "contrast": plan.affix_cards,
-            "drills": [_drill_suggestion(card, live, off) for card, live, off in drills],
+            "drills": [_drill_suggestion(lesson, card, live, off) for card, live, off in drills],
             "sentences": [_line_dict(line) for line in sentence_lines(db, lesson, content_id)],
             "sentence_budget": max(0, plan.sentence_budget - sum(live for _, live, _ in drills)),
+            "budget": {
+                "cap": plan.new_cap,
+                "left": plan.intro_budget,
+                "used_by": _budget_used_by(db, request.state.content_store),
+            },
         },
         "line_spellings": _line_spellings(db, lesson),
     }
@@ -278,13 +287,39 @@ def _line_spellings(db, lesson) -> dict[str, str]:
     return {line: next(iter(texts)) for line, texts in shown.items() if len(texts) == 1}
 
 
-def _drill_suggestion(card: LessonCard, live: bool, off: bool) -> dict:
-    """A drill suggestion as the card opens: its first step's answer and English."""
-    view = drill_card(card.unit).view(0)
+#: The bracket a lesson title ends with, which places it in its course: "Where Is He (Wolff 1, part 1)".
+_TITLE_BRACKET = re.compile(r"\s*\([^()]*\)$")
+
+
+def _budget_used_by(db, store) -> list[dict]:
+    """Who took today's new cards, largest first (``GradeBudgetUse``); the counts add up to what the budget was charged."""
+    rows = db.list_new_cards_charged_today(anki_today())
+    titles = store.current_titles_by_card_set(
+        {card_set for made_today, source, card_set in rows if made_today and source == COURSE_SOURCE and card_set}
+    )
+    counts: Counter[tuple[str, str | None]] = Counter()
+    for made_today, source, card_set in rows:
+        if not made_today:
+            counts["review", None] += 1
+        elif source == UI_SOURCE:
+            counts["labels", None] += 1
+        elif source == COURSE_SOURCE and card_set in titles:
+            counts["lesson", _TITLE_BRACKET.sub("", titles[card_set])] += 1
+        else:
+            counts["other", None] += 1
+    return [{"kind": kind, "title": title, "count": n} for (kind, title), n in counts.most_common()]
+
+
+def _drill_suggestion(lesson, card: LessonCard, live: bool, off: bool) -> dict:
+    """A drill suggestion as the card opens: its first step, under the lesson's instruction for it."""
+    drill = drill_card(card.unit)
+    story = lesson.generation_metadata["story"]
+    authored = story["exercises" if drill.exercise else "drills"][drill.drill - 1]
     return {
         "key": card.unit.disambig_key,
-        "text": view.answer,
-        "gloss": view.english,
+        "drill": drill_view_dict(drill.view(0)),
+        # The braces mark a word for the narrator's voice (tunatale-h0q3.109); the page shows it plain.
+        "instruction": re.sub(r"[{}]", "", authored.get("instruction") or ""),
         "will_create": live,
         "turned_off": off,
     }

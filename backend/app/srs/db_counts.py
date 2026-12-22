@@ -250,6 +250,32 @@ class DbCountsMixin:
             ).fetchone()
             return row[0] if row else 0
 
+    def list_new_cards_charged_today(self, today: date) -> list[tuple[bool, str, str | None]]:
+        """``(made today, source, source_lesson_id)`` for each card that charged today's new-card budget.
+
+        One row per collocation, in either of ``count_new_introduced_today`` and
+        ``count_new_created_today``: the row count is their sum (tunatale-h0q3.116).
+        """
+        start_iso, end_iso = _anki_day_bounds_utc(today)
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                """
+                SELECT c.created_at >= datetime(:start) AND c.created_at < datetime(:end) AS made_today,
+                       c.source, c.source_lesson_id
+                FROM collocations c
+                WHERE EXISTS (
+                      SELECT 1 FROM collocation_directions d
+                      WHERE d.collocation_id = c.id AND d.introduced_at >= :start AND d.introduced_at < :end
+                  )
+                  OR (made_today AND EXISTS (
+                      SELECT 1 FROM collocation_directions d WHERE d.collocation_id = c.id AND d.state = 'new'
+                  ))
+                ORDER BY c.id
+                """,
+                {"start": start_iso, "end": end_iso},
+            ).fetchall()
+        return [(bool(r["made_today"]), r["source"], r["source_lesson_id"]) for r in rows]
+
     def count_reviews_completed_today(self, today: date) -> int:
         """Count today's review answers, mirroring Anki's per-deck ``review_today``.
 

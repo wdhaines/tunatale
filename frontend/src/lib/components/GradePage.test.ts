@@ -8,6 +8,7 @@ import { fireEvent, render, waitFor, within } from "@testing-library/svelte";
 import {
   NO_EXERCISE,
   makeChoiceDrill,
+  makeDrillSuggestion,
   makeGradePlan,
   makeGradePlanCard,
   makeQuestionDrill,
@@ -36,6 +37,7 @@ const getPlan = vi.mocked(api.getGradePlan);
 const save = vi.mocked(api.saveGrades);
 const getTranscript = vi.mocked(api.getTranscript);
 
+const noUse = { cap: 7, left: 7, used_by: [] };
 const today = new Date().toISOString();
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
 
@@ -198,7 +200,7 @@ describe("GradePage — loading and the range", () => {
   });
 
   it("an empty range says so", async () => {
-    getPlan.mockResolvedValue(plan({ cards: [], later: { recognition: 0, production: 0 } }));
+    getPlan.mockResolvedValue(plan({ cards: [], later: { recognition: 1, production: 0 } }));
     const view = renderPage();
     expect(await view.findByText("Nothing due in this range.")).toBeTruthy();
   });
@@ -573,6 +575,8 @@ describe("GradePage — New cards", () => {
     contrast: [{ form: "miadto", root: "adto", english: "went", model: [], will_create: true }],
     drills: [],
     sentences: [],
+    sentence_budget: 0,
+    budget: noUse,
   };
 
   it("lists suggestions on when they fit the budget, off past it", async () => {
@@ -582,7 +586,7 @@ describe("GradePage — New cards", () => {
     const toggle = (text: string) => within(rowOf(text)).getByRole("button");
     expect(toggle("lang").getAttribute("aria-pressed")).toBe("true");
     expect(toggle("kùán").getAttribute("aria-pressed")).toBe("false");
-    expect(toggle("kùán").textContent).toBe("Over budget");
+    expect(toggle("kùán").textContent).toBe("Not today");
     expect(toggle("miadto").getAttribute("aria-pressed")).toBe("true");
     expect(view.queryByRole("group", { name: "Due range" })).toBeNull();
   });
@@ -615,29 +619,17 @@ describe("GradePage — New cards", () => {
     words: [],
     contrast: [],
     drills: [
-      {
-        key: "sent:w1p2:ex-1",
-        text: "Nía kamí dínhi.",
-        gloss: "We're here.",
-        will_create: true,
-        turned_off: false,
-      },
-      {
-        key: "sent:w1p2:ex-2",
-        text: "Túa siyá.",
-        gloss: "He's there.",
-        will_create: true,
-        turned_off: false,
-      },
-      {
+      makeDrillSuggestion({ key: "sent:w1p2:ex-1", drill: { answer: "Nía kamí dínhi." } }),
+      makeDrillSuggestion({ key: "sent:w1p2:ex-2", drill: { answer: "Túa siyá." } }),
+      makeDrillSuggestion({
         key: "sent:w1p2:ex-3",
-        text: "Ánhi ka.",
-        gloss: "Come here.",
         will_create: false,
-        turned_off: false,
-      },
+        drill: { answer: "Ánhi ka." },
+      }),
     ],
     sentences: [],
+    sentence_budget: 0,
+    budget: noUse,
   };
 
   it("lists the lesson's drill cards before the first Save, and counts them on the tab and the button", async () => {
@@ -645,8 +637,7 @@ describe("GradePage — New cards", () => {
     const view = await ready();
     await fireEvent.click(view.getByRole("tab", { name: "New cards · 2" }));
     expect(view.getByRole("heading", { name: "Drill cards" })).toBeTruthy();
-    expect(within(rowOf("Nía kamí dínhi.")).getByText("We're here.")).toBeTruthy();
-    expect(within(rowOf("Ánhi ka.")).getByRole("button").textContent).toBe("Over budget");
+    expect(within(rowOf("Ánhi ka.")).getByRole("button").textContent).toBe("Not today");
     expect(view.getByRole("button", { name: "Save · 0 grades · 2 new cards" })).toBeTruthy();
   });
 
@@ -674,13 +665,12 @@ describe("GradePage — New cards", () => {
     const back = {
       ...drills,
       drills: [
-        {
+        makeDrillSuggestion({
           key: "sent:w1p2:ex-4",
-          text: "Dínhi ra.",
-          gloss: "Just here.",
           will_create: false,
           turned_off: true,
-        },
+          drill: { answer: "Dínhi ra." },
+        }),
       ],
     };
     getPlan.mockResolvedValue(plan({ studied: true, listen_count: 1, suggestions: back }));
@@ -986,7 +976,14 @@ describe("GradePage — New cards › Sentences (tunatale-h0q3.67)", () => {
     plan({
       studied: true,
       listen_count: 1,
-      suggestions: { words: [], contrast: [], drills: [], sentences, sentence_budget: 0 },
+      suggestions: {
+        words: [],
+        contrast: [],
+        drills: [],
+        sentences,
+        sentence_budget: 0,
+        budget: noUse,
+      },
       ...over,
     });
   const openNew = async () => {
@@ -1020,7 +1017,14 @@ describe("GradePage — New cards › Sentences (tunatale-h0q3.67)", () => {
     plan({
       studied: true,
       listen_count: 1,
-      suggestions: { words: [], contrast: [], drills: [], sentences, sentence_budget: budget },
+      suggestions: {
+        words: [],
+        contrast: [],
+        drills: [],
+        sentences,
+        sentence_budget: budget,
+        budget: noUse,
+      },
     });
 
   it("the suggestions the day's budget reaches start on, the rest wait as dashed hints", async () => {

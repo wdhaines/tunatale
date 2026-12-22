@@ -2186,8 +2186,8 @@ class GradeDrillSuggestion(BaseModel):
     """A drill card of the lesson's list the Save would mint (tunatale-5i1p.12): an exercise or a drill."""
 
     key: str  # the card's key: what `declined` / `over_cap` name
-    text: str  # the answer the card opens on
-    gloss: str  # its English
+    drill: ItemDrill  # the card at its first step, as a Say it row draws it
+    instruction: str  # what the lesson says the drill asks; "" when it says nothing
     # False past the day's new-card budget: minted only when named in `over_cap`.
     will_create: bool
     # Turned off on an earlier Save (a not-wanted mark): shown off, never will_create, and
@@ -2251,6 +2251,27 @@ class SentenceLinesResponse(BaseModel):
     lines: list[SentenceLine]
 
 
+class GradeBudgetUse(BaseModel):
+    """Some of today's new cards, by where they came from (tunatale-h0q3.116). Each card is in one kind.
+
+    ``labels``: words the app's own labels use. ``lesson``: another lesson's (or this one's) card
+    list, named by ``title``. ``review``: cards made on an earlier day and started today. ``other``: the rest.
+    """
+
+    kind: Literal["labels", "lesson", "review", "other"]
+    title: str | None  # the lesson's, without its bracket; None for every other kind
+    count: int
+
+
+class GradeBudget(BaseModel):
+    """The day's new-card budget as this lesson finds it. ``used_by`` can add up to more than ``cap``:
+    a lesson's sentence cards are minted outside the budget."""
+
+    cap: int
+    left: int
+    used_by: list[GradeBudgetUse]  # largest first
+
+
 class GradeSuggestions(BaseModel):
     words: list[GradeWordSuggestion]
     contrast: list[AffixCardPreview]
@@ -2260,6 +2281,7 @@ class GradeSuggestions(BaseModel):
     # How many suggested blanks the day's new-card budget reaches, in story order, after the word
     # creations, the contrast cards and the drill cards (owner, 2026-11-22: as word suggestions are).
     sentence_budget: int
+    budget: GradeBudget
 
 
 class GradePlanResponse(BaseModel):

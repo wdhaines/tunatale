@@ -52,10 +52,10 @@ brati		read	verb	new
 gumb		button, control	noun	new
 ocena		grade	noun	new
 viden		visible	adj	new
-omejitev		limit, budget	noun	new
 priročnik		reference, handbook	noun	new
 skriti		hide	verb	new
 angleščina		English	noun	new
+suspendiran		suspended	adj	new
 shranjevanje		saving	noun	new
 končan		done, finished	adj	new
 vaja		drill, exercise	noun	new
@@ -100,7 +100,6 @@ predelan		studied, gone through	adj	new
 zamuda		delay, lateness	noun	new
 tvorjenje		production	noun	new
 zakriti		cover, hide	verb	new
-suspendiran		suspended	adj	new
 izgovorjen		pronounced	adj	new
 podnapis		caption, subtitle	noun	new
 izklopljen		off, turned off	adj	new

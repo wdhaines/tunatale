@@ -26,6 +26,8 @@
 # and 29 reordered to keep their serve order mixed.
 # gradePage.held (tunatale-oj7x, 2026-12-11): hulat 'wait', the one word its label gates on with no card
 # (not in base625 or above); appended, filling the short last day.
+# The Grade page's drill rows and budget note (tunatale-h0q3.116, 2026-12-21): 'Over budget' went, and with it
+# sobra and badyet, neither released yet; hurot and husto, the words the new labels gate on, take their places.
 text	disambig_key	english	category	planned
 usab		again	adv	new
 human	finished, done	finished, done	adj	new
@@ -82,7 +84,7 @@ busa		so, therefore	adv	new
 kahimtang		situation, state	noun	new
 kaniadto		formerly, before	adv	new
 labaw		more than, over	verb	new
-sobra		too much, excess	adj	new
+hurot		used up	adj	new
 sugyot		suggest	verb	new
 tago		hide	verb	new
 sayop		mistake	noun	new
@@ -147,7 +149,7 @@ pananglit		for example	adv	new
 sesyon		session	noun	new
 abante		forward	adv	new
 pinulongan		language	noun	new
-badyet		budget	noun	new
+husto		right, correct	adj	new
 kablit		tap, touch lightly	verb	new
 karakter		character (in a story)	noun	new
 teksto		text	noun	new

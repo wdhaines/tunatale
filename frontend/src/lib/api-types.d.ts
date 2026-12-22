@@ -3225,6 +3225,37 @@ export interface components {
       user_prompt: string;
     };
     /**
+     * GradeBudget
+     * @description The day's new-card budget as this lesson finds it. ``used_by`` can add up to more than ``cap``:
+     *     a lesson's sentence cards are minted outside the budget.
+     */
+    GradeBudget: {
+      /** Cap */
+      cap: number;
+      /** Left */
+      left: number;
+      /** Used By */
+      used_by: components["schemas"]["GradeBudgetUse"][];
+    };
+    /**
+     * GradeBudgetUse
+     * @description Some of today's new cards, by where they came from (tunatale-h0q3.116). Each card is in one kind.
+     *
+     *     ``labels``: words the app's own labels use. ``lesson``: another lesson's (or this one's) card
+     *     list, named by ``title``. ``review``: cards made on an earlier day and started today. ``other``: the rest.
+     */
+    GradeBudgetUse: {
+      /** Count */
+      count: number;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "labels" | "lesson" | "review" | "other";
+      /** Title */
+      title: string | null;
+    };
+    /**
      * GradeCue
      * @description A sentence card's cue: the line before it, as its Anki front shows it.
      */
@@ -3239,12 +3270,11 @@ export interface components {
      * @description A drill card of the lesson's list the Save would mint (tunatale-5i1p.12): an exercise or a drill.
      */
     GradeDrillSuggestion: {
-      /** Gloss */
-      gloss: string;
+      drill: components["schemas"]["ItemDrill"];
+      /** Instruction */
+      instruction: string;
       /** Key */
       key: string;
-      /** Text */
-      text: string;
       /** Turned Off */
       turned_off: boolean;
       /** Will Create */
@@ -3378,6 +3408,7 @@ export interface components {
     };
     /** GradeSuggestions */
     GradeSuggestions: {
+      budget: components["schemas"]["GradeBudget"];
       /** Contrast */
       contrast: components["schemas"]["AffixCardPreview"][];
       /** Drills */

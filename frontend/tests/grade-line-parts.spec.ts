@@ -100,7 +100,8 @@ test('grade: a line listed in two parts is two rows, each naming its part', asyn
 	expect(first.ok(), await first.text()).toBe(true);
 
 	await page.goto(`/grade/${lessonId}`);
-	await page.getByRole('tab', { name: /New cards/ }).click();
+	// Nothing of this lesson can be graded yet, so its new cards are the whole page (tunatale-h0q3.116).
+	await expect(page.getByText('Nothing to grade yet. Cards you can still add:')).toBeVisible();
 	const part1 = page.locator('[data-line-key="sent:e2e-parts:2.1"]');
 	const part2 = page.locator('[data-line-key="sent:e2e-parts:2.2"]');
 	await expect(part1.getByText('part 1 of 2')).toBeVisible({ timeout: 10000 });

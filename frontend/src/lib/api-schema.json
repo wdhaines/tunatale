@@ -1453,6 +1453,70 @@
         "title": "GetStoryPromptResponse",
         "type": "object"
       },
+      "GradeBudget": {
+        "description": "The day's new-card budget as this lesson finds it. ``used_by`` can add up to more than ``cap``:\na lesson's sentence cards are minted outside the budget.",
+        "properties": {
+          "cap": {
+            "title": "Cap",
+            "type": "integer"
+          },
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "used_by": {
+            "items": {
+              "$ref": "#/components/schemas/GradeBudgetUse"
+            },
+            "title": "Used By",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cap",
+          "left",
+          "used_by"
+        ],
+        "title": "GradeBudget",
+        "type": "object"
+      },
+      "GradeBudgetUse": {
+        "description": "Some of today's new cards, by where they came from (tunatale-h0q3.116). Each card is in one kind.\n\n``labels``: words the app's own labels use. ``lesson``: another lesson's (or this one's) card\nlist, named by ``title``. ``review``: cards made on an earlier day and started today. ``other``: the rest.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "labels",
+              "lesson",
+              "review",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "count"
+        ],
+        "title": "GradeBudgetUse",
+        "type": "object"
+      },
       "GradeCue": {
         "description": "A sentence card's cue: the line before it, as its Anki front shows it.",
         "properties": {
@@ -1475,16 +1539,15 @@
       "GradeDrillSuggestion": {
         "description": "A drill card of the lesson's list the Save would mint (tunatale-5i1p.12): an exercise or a drill.",
         "properties": {
-          "gloss": {
-            "title": "Gloss",
+          "drill": {
+            "$ref": "#/components/schemas/ItemDrill"
+          },
+          "instruction": {
+            "title": "Instruction",
             "type": "string"
           },
           "key": {
             "title": "Key",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
             "type": "string"
           },
           "turned_off": {
@@ -1498,8 +1561,8 @@
         },
         "required": [
           "key",
-          "text",
-          "gloss",
+          "drill",
+          "instruction",
           "will_create",
           "turned_off"
         ],
@@ -1798,6 +1861,9 @@
       },
       "GradeSuggestions": {
         "properties": {
+          "budget": {
+            "$ref": "#/components/schemas/GradeBudget"
+          },
           "contrast": {
             "items": {
               "$ref": "#/components/schemas/AffixCardPreview"
@@ -1836,7 +1902,8 @@
           "contrast",
           "drills",
           "sentences",
-          "sentence_budget"
+          "sentence_budget",
+          "budget"
         ],
         "title": "GradeSuggestions",
         "type": "object"
