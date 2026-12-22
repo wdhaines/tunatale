@@ -115,7 +115,8 @@ describe("moving on", () => {
   it("goes by a fresh list, and remembers the place", async () => {
     dialogueRun.start("c", { round: 0, day: 1 });
     list.mockResolvedValue([dialogue(1), dialogue(2, { lesson_id: "l2-corrected" })]);
-    const next = await dialogueRun.advance("c", { round: 0, day: 1 });
+    await dialogueRun.refresh("c");
+    const next = dialogueRun.advance("c", { round: 0, day: 1 });
     expect(next).toMatchObject({
       place: { round: 0, day: 2 },
       dialogue: { lesson_id: "l2-corrected" },
@@ -126,7 +127,8 @@ describe("moving on", () => {
   it("goes by the stored list with no network, and the trace says so", async () => {
     dialogueRun.start("c", { round: 0, day: 1 });
     list.mockRejectedValue(new Error("offline"));
-    expect((await dialogueRun.advance("c", { round: 0, day: 1 }))?.dialogue.lesson_id).toBe("l2");
+    await dialogueRun.refresh("c");
+    expect(dialogueRun.advance("c", { round: 0, day: 1 })?.dialogue.lesson_id).toBe("l2");
     expect(trace().some((l) => l.endsWith("handoff:dialogues-failed err=Error: offline"))).toBe(
       true,
     );
@@ -136,14 +138,16 @@ describe("moving on", () => {
     vi.useFakeTimers();
     dialogueRun.start("c", { round: 0, day: 1 });
     list.mockReturnValue(new Promise(() => {}));
-    const next = dialogueRun.advance("c", { round: 0, day: 1 });
+    const refreshed = dialogueRun.refresh("c");
     await vi.advanceTimersByTimeAsync(REFRESH_MS);
-    expect((await next)?.place).toEqual({ round: 0, day: 2 });
+    await refreshed;
+    expect(dialogueRun.advance("c", { round: 0, day: 1 })?.place).toEqual({ round: 0, day: 2 });
   });
 
   it("is over when everything rests", async () => {
     list.mockResolvedValue([dialogue(1, { familiarity: "by_heart" })]);
-    expect(await dialogueRun.advance("c", { round: 0, day: 1 })).toBeNull();
+    await dialogueRun.refresh("c");
+    expect(dialogueRun.advance("c", { round: 0, day: 1 })).toBeNull();
   });
 
   it("plays resting ones too when it was started with Play them all", async () => {
@@ -155,6 +159,6 @@ describe("moving on", () => {
     await dialogueRun.load("c");
     expect(dialogueRun.resume("c")).toBeNull();
     dialogueRun.start("c", dialogueRun.resume("c", true)!, true);
-    expect((await dialogueRun.advance("c", { round: 0, day: 1 }))?.place.day).toBe(2);
+    expect(dialogueRun.advance("c", { round: 0, day: 1 })?.place.day).toBe(2);
   });
 });

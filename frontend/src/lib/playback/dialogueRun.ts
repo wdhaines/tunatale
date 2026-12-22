@@ -1,7 +1,8 @@
 /**
  * Which dialogue plays next in a dialogues-only run (tunatale-h0q3.119; design
  * design-dialogue-runs-2026-12-21.md § 3). Pure, and on the device rather than
- * the server, because a hand-off must work in a car with no network.
+ * the server, so that a failed or slow list does not end a run in a car. The page
+ * a hand-off opens still needs the network (tunatale-h0q3.124).
  *
  * A round plays the learned dialogues in course order, each as often as the
  * learner's answer says, and then the first one not yet learned.
@@ -103,4 +104,14 @@ export function resumePlace(
 export function splitTitle(title: string): { name: string; detail: string } {
   const m = /^(.*\S)\s*\(([^()]*)\)\s*$/.exec(title);
   return m ? { name: m[1], detail: m[2] } : { name: title, detail: "" };
+}
+
+/** What a line that names one dialogue calls it: without its bracket, unless another has the same name. */
+export function nameOf(
+  dialogues: readonly Pick<CurriculumDialogue, "day" | "title">[],
+  day: number,
+): string {
+  const { title } = dialogues.find((d) => d.day === day)!;
+  const { name } = splitTitle(title);
+  return dialogues.some((d) => d.day !== day && splitTitle(d.title).name === name) ? title : name;
 }

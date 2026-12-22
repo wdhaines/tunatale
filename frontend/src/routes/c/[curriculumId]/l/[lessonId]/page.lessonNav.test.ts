@@ -187,6 +187,39 @@ describe("hands-free carries on into the next day", () => {
     }
   });
 
+  it("leaves a lesson opened by hand while the map is re-read alone", async () => {
+    seedOnLastPass();
+    localStorage.setItem("mediaTrace", "on");
+    const days = [d(1, 1, "lid-1"), d(2, 2, "lid-2"), d(3, 3, "lid-3")];
+    let answer!: () => void;
+    mockGetProgress
+      .mockResolvedValueOnce(days)
+      .mockReturnValue(new Promise((r) => (answer = () => r(days))));
+    const cap = captureAudio();
+    try {
+      const { rerender } = render(Page, {
+        props: { data: { curriculum, lesson, audio: trackAudio, transcript: null } },
+      });
+      await waitFor(() => expect(cap.els.length).toBeGreaterThan(0));
+      cap.els[0].dispatchEvent(new Event("ended"));
+      await waitFor(() => expect(mockGetProgress).toHaveBeenCalledTimes(2));
+      const other = { ...lesson, id: "lid-2", day: 2 };
+      await rerender({ data: { curriculum, lesson: other, audio: trackAudio, transcript: null } });
+      answer();
+      await waitFor(() =>
+        expect(
+          (JSON.parse(localStorage.getItem("mediaTraceLog") ?? "[]") as string[]).some((l) =>
+            l.endsWith(" handoff:left day=1"),
+          ),
+        ).toBe(true),
+      );
+      expect(mockGoto).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem("handsFreeHandoff")).toBeNull();
+    } finally {
+      cap.restore();
+    }
+  });
+
   // tunatale-yoj4: the day map is fetched once on mount, and a failed fetch
   // left it empty — so the run ended with nowhere to go and said nothing. The
   // map is re-read when the run ends, which is the only moment it matters.

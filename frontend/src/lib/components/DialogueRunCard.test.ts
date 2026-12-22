@@ -65,6 +65,11 @@ describe("closed", () => {
     expect(screen.getByText("Starts at Visiting Mr. Abaya")).toBeTruthy();
   });
 
+  it("says which of two dialogues with one name it starts at", async () => {
+    await mount([d(1, "Visiting (Wolff 2, part 1)"), d(2, "Visiting (Wolff 2, part 2)")]);
+    expect(screen.getByText("Starts at Visiting (Wolff 2, part 1)")).toBeTruthy();
+  });
+
   it("S1 counts only the passes this device plays", async () => {
     localStorage.setItem("handsFreePassesOff", "enunciated,english,role");
     handsFreePassesPref.init();

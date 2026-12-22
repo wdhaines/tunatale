@@ -48,6 +48,15 @@ describe("the line", () => {
     const { line } = await mount(COURSE, 0, 1);
     expect(line()).toEqual(["Dialogues", "Next: Taking Leave"]);
   });
+  it("keeps the bracket of a name two dialogues share", async () => {
+    const parts = ["Visiting (Wolff 2, part 1)", "Visiting (Wolff 2, part 2)"];
+    const { line } = await mount(
+      parts.map((title, i) => d(i + 1, title, "learning")),
+      0,
+      1,
+    );
+    expect(line()).toEqual(["Dialogues · 1 of 2", "Next: Visiting (Wolff 2, part 2)"]);
+  });
   it("names nothing next when everything rests", async () => {
     const { line } = await mount([COURSE[0]], 0, 1);
     expect(line()).toEqual(["Dialogues", null]);

@@ -170,8 +170,15 @@ async function mount(run: { round: number; day: number } | null, dialogues: Curr
   cap.restore();
   const el = cap.els[0];
   const playing = () => el.src.split("/").pop();
+  const play = () => el.dispatchEvent(new Event("play"));
   const endPass = () => el.dispatchEvent(new Event("ended"));
-  return { ...r, playing, endPass, line: () => r.container.querySelector(".run b")?.textContent };
+  return {
+    ...r,
+    playing,
+    play,
+    endPass,
+    line: () => r.container.querySelector(".run b")?.textContent,
+  };
 }
 const endAll = (m: { endPass: () => void }) => [1, 2, 3].forEach(() => m.endPass());
 
@@ -239,6 +246,85 @@ describe("a dialogues-only run", () => {
     const m = await mount({ round: 0, day: 3 }, [dialogue(1), dialogue(3)]);
     expect(m.line()).toBeUndefined();
     expect(dialogueRun.get("cid-1")).toMatchObject({ active: false, day: 3 });
+  });
+
+  // Review F3: the learner can move on while the hand-off waits for the list (up to 5 s).
+  describe("moved on while the hand-off waits", () => {
+    async function waiting() {
+      const m = await mount({ round: 0, day: 1 }, [dialogue(1), dialogue(3)]);
+      let answer!: () => void;
+      const list = new Promise<CurriculumDialogue[]>((r) => {
+        answer = () => r([dialogue(1), dialogue(3)]);
+      });
+      mockDialogues.mockReturnValue(list);
+      endAll(m);
+      const left = () =>
+        waitFor(() =>
+          expect(traceLines().some((l) => l.endsWith(" handoff:left run round=0 day=1"))).toBe(
+            true,
+          ),
+        );
+      return { ...m, answer, left };
+    }
+
+    it("another lesson opened by hand stays open", async () => {
+      const m = await waiting();
+      await m.rerender({
+        data: {
+          curriculum,
+          lesson: { ...here, id: "lid-9", day: 9 },
+          audio: trackAudio,
+          transcript: null,
+        },
+      });
+      m.answer();
+      await m.left();
+      expect(mockGoto).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem("handsFreeHandoff")).toBeNull();
+      expect(dialogueRun.get("cid-1")).toMatchObject({ active: false, day: 1 });
+    });
+
+    it("Play everything ends the run for good", async () => {
+      const m = await waiting();
+      await fireEvent.click(screen.getByRole("button", { name: "Play everything" }));
+      m.answer();
+      await m.left();
+      expect(mockGoto).not.toHaveBeenCalled();
+    });
+
+    it("a page left for good opens nothing", async () => {
+      const m = await waiting();
+      m.unmount();
+      m.answer();
+      await m.left();
+      expect(mockGoto).not.toHaveBeenCalled();
+    });
+  });
+
+  // The player keeps its silent sound playing until the page's promise settles, so the
+  // phone does not drop the media session between lessons (tunatale-74yt).
+  it.each([
+    ["the run's next dialogue", { round: 0, day: 1 }, "/c/cid-1/l/lid-3", 3],
+    ["the next day", null, "/c/cid-1/l/drill", 4],
+  ] as const)("keeps the sound alive until %s is up", async (_name, run, to, passes) => {
+    mockGetProgress.mockResolvedValue([
+      { day: 1, position: 1, lesson_id: "lid-1" },
+      { day: 2, position: 2, lesson_id: "drill" },
+    ]);
+    let arrived!: () => void;
+    mockGoto.mockReturnValueOnce(new Promise<void>((r) => (arrived = r)));
+    const pause = vi.mocked(HTMLMediaElement.prototype.pause);
+    const silent = () =>
+      pause.mock.contexts.filter((el) => (el as HTMLAudioElement).src.startsWith("blob:")).length;
+    const m = await mount(run, [dialogue(1), dialogue(3)]);
+    m.play(); // the silent sound starts with the player
+    for (let i = 0; i < passes; i++) m.endPass();
+    await waitFor(() => expect(mockGoto).toHaveBeenCalledWith(to));
+    pause.mockClear();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(silent()).toBe(0);
+    arrived();
+    await waitFor(() => expect(silent()).toBe(1));
   });
 
   it("Read shows no line, and its Section ▶ goes on to the next day", async () => {

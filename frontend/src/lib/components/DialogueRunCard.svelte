@@ -9,7 +9,7 @@
 	import { goto } from '$app/navigation';
 	import type { CurriculumDialogue } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/i18n.svelte.js';
-	import { splitTitle, type Familiarity, type RunPlace } from '#lib/playback/dialogueRun.js';
+	import { nameOf, splitTitle, type Familiarity, type RunPlace } from '#lib/playback/dialogueRun.js';
 	import { dialogueRun } from '#lib/stores/dialogueRun.svelte.js';
 	import { dialoguePasses, handsFreePassesPref, handsFreePref } from '#lib/stores/handsFreePref.svelte.js';
 	import LoadError from './LoadError.svelte';
@@ -108,7 +108,7 @@
 	<section class="dialogues" aria-label={t('dialogueRun.title')}>
 		<div class="head">
 			{#if place}
-				{@const start = splitTitle(byDay(place.day).title).name}
+				{@const start = nameOf(dialogues, place.day)}
 				<span class="text">
 					<b>{t('dialogueRun.title')}</b>
 					<small>{roundLine(place)}</small>

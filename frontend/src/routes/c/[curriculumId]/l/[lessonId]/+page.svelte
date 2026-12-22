@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { gradeHref } from '#lib/grading/grade.js';
 	import Banner from '#lib/components/Banner.svelte';
-	import { onMount, untrack } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { goto, refreshAll } from '$app/navigation';
 	import { api } from '#lib/api.js';
 	import type { LessonAudio, TranscriptData, PeerSyncResult, DayProgress } from '#lib/api.js';
@@ -147,8 +147,26 @@
 		});
 	});
 
+	// A hand-off waits for the server before it navigates. Ask for this before the
+	// wait and call it after: false when the learner has gone somewhere else
+	// meanwhile, which the hand-off must not undo.
+	let destroyed = false;
+	onDestroy(() => (destroyed = true));
+	function stayedHere(): () => boolean {
+		const lessonId = data.lesson.id;
+		return () => !destroyed && data.lesson.id === lessonId;
+	}
+
 	async function onDialogueEnd(from: RunPlace) {
-		const next = await dialogueRun.advance(data.curriculum.id, from);
+		const here = stayedHere();
+		const course = data.curriculum.id;
+		await dialogueRun.refresh(course);
+		// Play everything, tapped during the wait, has taken this lesson out of the run.
+		if (!here() || runPlace !== from) {
+			mediaTrace(`handoff:left run round=${from.round} day=${from.day}`);
+			return;
+		}
+		const next = dialogueRun.advance(course, from);
 		if (!next) {
 			mediaTrace(`handoff:none run round=${from.round} day=${from.day}`);
 			return;
@@ -162,7 +180,7 @@
 			return;
 		}
 		handsFreePref.armHandoff();
-		await goto(`/c/${data.curriculum.id}/l/${to}`);
+		await goto(`/c/${course}/l/${to}`);
 	}
 
 	function playEverything() {
@@ -186,11 +204,17 @@
 	async function onSequenceEnd() {
 		// Read is not part of a run: its Section ▶ goes on to the next lesson, as ever.
 		if (runPlace && lessonSidePref.get(data.lesson.id).mode === 'listen') return onDialogueEnd(runPlace);
+		const here = stayedHere();
+		const day = data.lesson.day;
 		try {
 			dayLessons = await api.getCurriculumProgress(data.curriculum.id);
 			pagerState = 'loaded';
 		} catch (err) {
 			mediaTrace(`handoff:map-failed err=${String(err)}`);
+		}
+		if (!here()) {
+			mediaTrace(`handoff:left day=${day}`);
+			return;
 		}
 		const next = nextLesson;
 		if (!next) {

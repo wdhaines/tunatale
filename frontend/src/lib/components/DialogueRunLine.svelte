@@ -5,7 +5,7 @@
 	 * everything.
 	 */
 	import { t } from '#lib/i18n/i18n.svelte.js';
-	import { splitTitle, type RunPlace } from '#lib/playback/dialogueRun.js';
+	import { nameOf, type RunPlace } from '#lib/playback/dialogueRun.js';
 	import { dialogueRun } from '#lib/stores/dialogueRun.svelte.js';
 
 	interface Props {
@@ -19,9 +19,7 @@
 	// 0: a dialogue outside its round, such as a resting one started by hand.
 	const n = $derived(round?.round === place.round ? round.days.indexOf(place.day) + 1 : 0);
 	const next = $derived(dialogueRun.next(curriculumId, place));
-	const nextTitle = $derived(
-		next && splitTitle(dialogueRun.get(curriculumId).dialogues.find((d) => d.day === next.day)!.title).name
-	);
+	const nextTitle = $derived(next && nameOf(dialogueRun.get(curriculumId).dialogues, next.day));
 </script>
 
 <div class="run">

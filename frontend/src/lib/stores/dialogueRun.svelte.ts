@@ -13,8 +13,9 @@ import { createLocalPref } from "./localPref.svelte";
 
 // A dialogues-only run, per course and per device (tunatale-h0q3.119, .120): the
 // round and dialogue it stopped on, and the last list of dialogues the server
-// sent. All of it is on the device because the next dialogue has to be found in
-// a car with no network. The rules are playback/dialogueRun.ts.
+// sent. All of it is on the device so that the next dialogue is found when the
+// server does not answer. Its page still needs the network: the device does not
+// keep it yet (tunatale-h0q3.124). The rules are playback/dialogueRun.ts.
 
 export interface DialogueRun {
   /** The run is on: true from its ▶ until another lesson, or the course page, is opened. */
@@ -142,11 +143,8 @@ export const dialogueRun = {
     return nextPlace(run.dialogues, place, options(run));
   },
 
-  /** The run moves on from *place*: the dialogue it goes to, or null when nothing is left to play. */
-  async advance(
-    course: string,
-    place: RunPlace,
-  ): Promise<{ place: RunPlace; dialogue: CurriculumDialogue } | null> {
+  /** Before a hand-off: ask for a fresh list, and go by the stored one when none comes in time. */
+  async refresh(course: string): Promise<void> {
     let timer!: ReturnType<typeof setTimeout>;
     const late = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new Error("no answer in time")), REFRESH_MS);
@@ -159,6 +157,13 @@ export const dialogueRun = {
     } finally {
       clearTimeout(timer);
     }
+  },
+
+  /** The run moves on from *place*: the dialogue it goes to, or null when nothing is left to play. */
+  advance(
+    course: string,
+    place: RunPlace,
+  ): { place: RunPlace; dialogue: CurriculumDialogue } | null {
     const next = this.next(course, place);
     if (!next) return null;
     patch(course, next);
