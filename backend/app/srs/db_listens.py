@@ -100,3 +100,33 @@ class DbListensMixin:
         with self._get_conn() as conn:
             rows = conn.execute("SELECT lesson_id, listened_at FROM lesson_listens ORDER BY listened_at, id").fetchall()
         return [(r["lesson_id"], r["listened_at"]) for r in rows]
+
+    # ── How well the learner knows each dialogue (tunatale-h0q3.119) ──────
+
+    def dialogue_familiarity(self, curriculum_id: str) -> dict[int, str]:
+        """``{day: answer}`` for the days of *curriculum_id* the learner has answered for."""
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                "SELECT day, familiarity FROM dialogue_familiarity WHERE curriculum_id = ?", (curriculum_id,)
+            ).fetchall()
+        return {r["day"]: r["familiarity"] for r in rows}
+
+    def set_dialogue_familiarity(self, curriculum_id: str, day: int, familiarity: str) -> None:
+        """Store the learner's answer for one day, over any earlier one."""
+        with self._get_conn() as conn:
+            conn.execute(
+                "INSERT INTO dialogue_familiarity (curriculum_id, day, familiarity, updated_at) VALUES (?, ?, ?, ?)"
+                " ON CONFLICT (curriculum_id, day) DO UPDATE"
+                " SET familiarity = excluded.familiarity, updated_at = excluded.updated_at",
+                (curriculum_id, day, familiarity, datetime.now(UTC).isoformat()),
+            )
+            self._commit(conn)
+
+    def clear_dialogue_familiarity(self, curriculum_id: str, day: int | None = None) -> None:
+        """Drop one day's answer, or with no *day* the whole course's."""
+        with self._get_conn() as conn:
+            conn.execute(
+                "DELETE FROM dialogue_familiarity WHERE curriculum_id = ? AND (? IS NULL OR day = ?)",
+                (curriculum_id, day, day),
+            )
+            self._commit(conn)

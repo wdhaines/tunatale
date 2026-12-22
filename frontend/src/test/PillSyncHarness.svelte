@@ -12,12 +12,14 @@
 		audio,
 		onController,
 		onSequenceEnd,
-		compact = false
+		compact = false,
+		inDialogueRun = false
 	}: {
 		audio: LessonAudio;
 		onController: (c: PlaybackController) => void;
 		onSequenceEnd?: () => void;
 		compact?: boolean;
+		inDialogueRun?: boolean;
 	} = $props();
 	let controller = $state<PlaybackController | null>(null);
 
@@ -26,4 +28,4 @@
 	});
 </script>
 
-<LessonPlayer {audio} bind:controller {onSequenceEnd} {compact} />
+<LessonPlayer {audio} bind:controller {onSequenceEnd} {compact} {inDialogueRun} />

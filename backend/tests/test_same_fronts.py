@@ -168,3 +168,27 @@ class TestReviewCard:
                 (SRSState.SUSPENDED.value, Direction.RECOGNITION.value),
             )
         assert db.get_same_front_ids("ceb") == set()
+
+    async def test_a_known_partner_does_not_count(self, api_app_state):
+        db = api_app_state
+        _add(db, "ta", "we", ("Also", WE))
+        _add(db, "ta", "our", ("Also", OUR))
+        assert len(db.get_same_front_ids("ceb")) == 2  # control
+        with db._get_conn() as conn:
+            conn.execute(
+                "UPDATE collocation_directions SET state = ? WHERE direction = ? AND collocation_id ="
+                " (SELECT id FROM collocations WHERE translation = 'our')",
+                (SRSState.KNOWN.value, Direction.RECOGNITION.value),
+            )
+        assert db.get_same_front_ids("ceb") == set()
+
+    @pytest.mark.parametrize(("article", "shared"), [("en", 0), ("et", 2)])
+    async def test_the_article_tells_two_cards_apart(self, api_app_state, article, shared):
+        """Norwegian greie and vis: "en" and "et" are printed on the front."""
+        db = api_app_state
+        _add(db, "vis", "way", ("Also", "also: måte"))
+        _add(db, "vis", "manner", ("Also", "also: sett"))
+        with db._get_conn() as conn:
+            conn.execute("UPDATE collocations SET article = 'et' WHERE translation = 'way'")
+            conn.execute("UPDATE collocations SET article = ? WHERE translation = 'manner'", (article,))
+        assert len(db.get_same_front_ids("ceb")) == shared

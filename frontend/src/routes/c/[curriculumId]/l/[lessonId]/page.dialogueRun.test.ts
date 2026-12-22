@@ -1,0 +1,342 @@
+/**
+ * The lesson page in a dialogues-only run (tunatale-h0q3.120): where a finished
+ * dialogue hands off to, and what ends the run.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+
+const mockGoto = vi.fn();
+vi.mock("$app/navigation", () => ({ goto: (...args: unknown[]) => mockGoto(...args) }));
+
+vi.mock("#lib/api.js", async () => {
+  const { createApiMock } = await import("./page-test-helpers");
+  return { api: { ...createApiMock(), getCurriculumDialogues: vi.fn() } };
+});
+
+vi.mock("#lib/stores/pipeline.svelte.js", async () => {
+  const { createPipelineMock } = await import("./page-test-helpers");
+  return { pipelineStore: createPipelineMock() };
+});
+
+import { api } from "#lib/api.js";
+import type { CurriculumDialogue, TranscriptData } from "#lib/api.js";
+import { listenedStore } from "#lib/stores/listened.svelte.js";
+import { dialogueRun } from "#lib/stores/dialogueRun.svelte.js";
+import { syncStore } from "#lib/stores/sync.svelte.js";
+import { lessonModePref } from "#lib/stores/lessonModePref.svelte.js";
+import { pipelineStore } from "#lib/stores/pipeline.svelte.js";
+import Page from "./+page.svelte";
+import {
+  curriculum,
+  lesson,
+  stubViewport,
+  openLessonsOnDialogue,
+  openLessonsAt,
+} from "./page-test-helpers";
+
+const mockGetProgress = vi.mocked(api.getCurriculumProgress);
+const mockDialogues = vi.mocked(api.getCurriculumDialogues);
+const mockGetTranscript = vi.mocked(api.getTranscript);
+
+beforeEach(() => {
+  openLessonsOnDialogue();
+  vi.clearAllMocks();
+  localStorage.clear();
+  sessionStorage.clear();
+  stubViewport(false); // desktop default → Read, unless a test overrides
+  lessonModePref.set("read"); // reset the singleton's in-memory state
+  localStorage.clear(); // ...without leaving the persisted override set() just wrote
+  syncStore.notify(null);
+  // Reset the shared pipeline mock's status between tests: it's a plain object,
+  // not cleared by vi.clearAllMocks(), and a leaked (esp. failed) record would
+  // bleed into the ungated regenStatus / follow-effect of an unrelated test.
+  (pipelineStore as unknown as { status: unknown }).status = null;
+  // Real listenedStore: clear entries + hydration latch so each test starts
+  // "never listened" and hydrate()/seedListened() are free to re-fetch.
+  listenedStore.reset();
+  // When load supplies no transcript the component fetches it on mount. Default
+  // to a pending promise so null-transcript renders sit in the loading state
+  // without injecting content; tests that care override this.
+  mockGetTranscript.mockReturnValue(new Promise<TranscriptData>(() => {}));
+});
+
+const dialogue = (day: number, over: Partial<CurriculumDialogue> = {}): CurriculumDialogue => ({
+  day,
+  lesson_id: `lid-${day}`,
+  title: `Dialogue ${day}`,
+  learned: true,
+  familiarity: "learning",
+  seconds: { natural: 1, enunciated: 1, english: 1 },
+  ...over,
+});
+
+// A track-mode lesson: every section carries its own cue manifest, which is what
+// turns on the phase/enunciation model and with it hands-free. The default
+// `audio` fixture has no sections at all, so the player would render none of it.
+function sectionCue(sectionIndex: number, sectionType: string) {
+  return {
+    index: 0,
+    start_ms: 0,
+    end_ms: 800,
+    section_index: sectionIndex,
+    section_type: sectionType,
+    phrase_index: 0,
+    role: "speaker",
+    language_code: "sl",
+    text: "Dober dan",
+    ref: { kind: "line" as const, target_index: 0 },
+  };
+}
+
+const trackAudio = {
+  audio_id: "a1",
+  lesson_id: "l1",
+  sections: [
+    {
+      audio_id: "s0",
+      section_index: 0,
+      section_type: "key_phrases",
+      title: "Key Phrases",
+      cues: [sectionCue(0, "key_phrases")],
+    },
+    {
+      audio_id: "s1",
+      section_index: 1,
+      section_type: "natural_speed",
+      title: "Natural Speed",
+      cues: [sectionCue(1, "natural_speed")],
+    },
+    {
+      audio_id: "s2",
+      section_index: 2,
+      section_type: "slow_speed",
+      title: "Slow Speed",
+      cues: [sectionCue(2, "slow_speed")],
+    },
+    {
+      audio_id: "s3",
+      section_index: 3,
+      section_type: "translated",
+      title: "Translated",
+      cues: [sectionCue(3, "translated")],
+    },
+    {
+      audio_id: "s4",
+      section_index: 4,
+      section_type: "slow_translated",
+      title: "Slow Translated",
+      cues: [sectionCue(4, "slow_translated")],
+    },
+  ],
+  cues: [sectionCue(1, "natural_speed")],
+};
+
+// Records the element the controller builds with `new Audio()`, which is never
+// in the document and so cannot be reached by query.
+function captureAudio(): { els: HTMLAudioElement[]; restore: () => void } {
+  const els: HTMLAudioElement[] = [];
+  const Orig = globalThis.Audio;
+  class Recording extends Orig {
+    constructor(src?: string) {
+      super(src);
+      els.push(this);
+    }
+  }
+  globalThis.Audio = Recording as unknown as typeof Audio;
+  return {
+    els,
+    restore: () => {
+      globalThis.Audio = Orig;
+    },
+  };
+}
+
+// Lesson "lid-1" is day 1 of the course, open on Listen.
+const here = { ...lesson, id: "lid-1" };
+const traceLines = () => JSON.parse(localStorage.getItem("mediaTraceLog") ?? "[]") as string[];
+
+async function mount(run: { round: number; day: number } | null, dialogues: CurriculumDialogue[]) {
+  localStorage.setItem("mediaTrace", "on");
+  localStorage.setItem("handsFree", "on");
+  mockDialogues.mockResolvedValue(dialogues);
+  dialogueRun.reset();
+  await dialogueRun.load("cid-1");
+  if (run) dialogueRun.start("cid-1", run);
+  const cap = captureAudio();
+  const r = render(Page, {
+    props: { data: { curriculum, lesson: here, audio: trackAudio, transcript: null } },
+  });
+  await waitFor(() => expect(cap.els.length).toBeGreaterThan(0));
+  cap.restore();
+  const el = cap.els[0];
+  const playing = () => el.src.split("/").pop();
+  const play = () => el.dispatchEvent(new Event("play"));
+  const endPass = () => el.dispatchEvent(new Event("ended"));
+  return {
+    ...r,
+    playing,
+    play,
+    endPass,
+    line: () => r.container.querySelector(".run b")?.textContent,
+  };
+}
+const endAll = (m: { endPass: () => void }) => [1, 2, 3].forEach(() => m.endPass());
+
+describe("a dialogues-only run", () => {
+  beforeEach(() => openLessonsAt({ mode: "listen", tab: "outline" }));
+
+  it("hands off to the run's next dialogue, not to the next day", async () => {
+    mockGetProgress.mockResolvedValue([{ day: 2, position: 2, lesson_id: "drill" }]);
+    const m = await mount({ round: 0, day: 1 }, [dialogue(1), dialogue(3)]);
+    expect(m.line()).toBe("Dialogues · 1 of 2");
+    expect(m.playing()).toBe("s1");
+    endAll(m);
+    await waitFor(() => expect(mockGoto).toHaveBeenCalledWith("/c/cid-1/l/lid-3"));
+    expect(sessionStorage.getItem("handsFreeHandoff")).toBe("1");
+    expect(dialogueRun.get("cid-1")).toMatchObject({ active: true, round: 0, day: 3 });
+    expect(traceLines().some((l) => l.endsWith(" handoff:goto to=lid-3 run round=0 day=3"))).toBe(
+      true,
+    );
+    // Still this dialogue's line until the next page is up.
+    expect(m.line()).toBe("Dialogues · 1 of 2");
+  });
+
+  it("S5 the only dialogue plays again in place", async () => {
+    const m = await mount({ round: 0, day: 1 }, [dialogue(1)]);
+    endAll(m);
+    expect(m.playing()).toBe("s3");
+    await waitFor(() => expect(m.playing()).toBe("s1"));
+    expect(mockGoto).not.toHaveBeenCalled();
+    expect(dialogueRun.get("cid-1").round).toBe(1);
+    endAll(m);
+    await waitFor(() => expect(dialogueRun.get("cid-1").round).toBe(2));
+  });
+
+  it("a dialogue corrected while it played is opened anew", async () => {
+    const m = await mount({ round: 0, day: 1 }, [dialogue(1)]);
+    mockDialogues.mockResolvedValue([dialogue(1, { lesson_id: "corrected" })]);
+    endAll(m);
+    await waitFor(() => expect(mockGoto).toHaveBeenCalledWith("/c/cid-1/l/corrected"));
+  });
+
+  it("stops, and the trace says so, when nothing is left to play", async () => {
+    const m = await mount({ round: 0, day: 1 }, [dialogue(1, { familiarity: "by_heart" })]);
+    endAll(m);
+    await waitFor(() =>
+      expect(traceLines().some((l) => l.endsWith(" handoff:none run round=0 day=1"))).toBe(true),
+    );
+    expect(mockGoto).not.toHaveBeenCalled();
+  });
+
+  it("S7 Play everything ends it, and what plays goes on to the next day", async () => {
+    mockGetProgress.mockResolvedValue([
+      { day: 1, position: 1, lesson_id: "lid-1" },
+      { day: 2, position: 2, lesson_id: "drill" },
+    ]);
+    const m = await mount({ round: 0, day: 1 }, [dialogue(1), dialogue(3)]);
+    await fireEvent.click(screen.getByRole("button", { name: "Play everything" }));
+    expect(m.line()).toBeUndefined();
+    expect(m.playing()).toBe("s1");
+    expect(dialogueRun.get("cid-1").active).toBe(false);
+    endAll(m);
+    await waitFor(() => expect(mockGoto).toHaveBeenCalledWith("/c/cid-1/l/drill"));
+  });
+
+  it("S7 a lesson opened by hand is not in it, and ends it", async () => {
+    const m = await mount({ round: 0, day: 3 }, [dialogue(1), dialogue(3)]);
+    expect(m.line()).toBeUndefined();
+    expect(dialogueRun.get("cid-1")).toMatchObject({ active: false, day: 3 });
+  });
+
+  // Review F3: the learner can move on while the hand-off waits for the list (up to 5 s).
+  describe("moved on while the hand-off waits", () => {
+    async function waiting() {
+      const m = await mount({ round: 0, day: 1 }, [dialogue(1), dialogue(3)]);
+      let answer!: () => void;
+      const list = new Promise<CurriculumDialogue[]>((r) => {
+        answer = () => r([dialogue(1), dialogue(3)]);
+      });
+      mockDialogues.mockReturnValue(list);
+      endAll(m);
+      const left = () =>
+        waitFor(() =>
+          expect(traceLines().some((l) => l.endsWith(" handoff:left run round=0 day=1"))).toBe(
+            true,
+          ),
+        );
+      return { ...m, answer, left };
+    }
+
+    it("another lesson opened by hand stays open", async () => {
+      const m = await waiting();
+      await m.rerender({
+        data: {
+          curriculum,
+          lesson: { ...here, id: "lid-9", day: 9 },
+          audio: trackAudio,
+          transcript: null,
+        },
+      });
+      m.answer();
+      await m.left();
+      expect(mockGoto).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem("handsFreeHandoff")).toBeNull();
+      expect(dialogueRun.get("cid-1")).toMatchObject({ active: false, day: 1 });
+    });
+
+    it("Play everything ends the run for good", async () => {
+      const m = await waiting();
+      await fireEvent.click(screen.getByRole("button", { name: "Play everything" }));
+      m.answer();
+      await m.left();
+      expect(mockGoto).not.toHaveBeenCalled();
+    });
+
+    it("a page left for good opens nothing", async () => {
+      const m = await waiting();
+      m.unmount();
+      m.answer();
+      await m.left();
+      expect(mockGoto).not.toHaveBeenCalled();
+    });
+  });
+
+  // The player keeps its silent sound playing until the page's promise settles, so the
+  // phone does not drop the media session between lessons (tunatale-74yt).
+  it.each([
+    ["the run's next dialogue", { round: 0, day: 1 }, "/c/cid-1/l/lid-3", 3],
+    ["the next day", null, "/c/cid-1/l/drill", 4],
+  ] as const)("keeps the sound alive until %s is up", async (_name, run, to, passes) => {
+    mockGetProgress.mockResolvedValue([
+      { day: 1, position: 1, lesson_id: "lid-1" },
+      { day: 2, position: 2, lesson_id: "drill" },
+    ]);
+    let arrived!: () => void;
+    mockGoto.mockReturnValueOnce(new Promise<void>((r) => (arrived = r)));
+    const pause = vi.mocked(HTMLMediaElement.prototype.pause);
+    const silent = () =>
+      pause.mock.contexts.filter((el) => (el as HTMLAudioElement).src.startsWith("blob:")).length;
+    const m = await mount(run, [dialogue(1), dialogue(3)]);
+    m.play(); // the silent sound starts with the player
+    for (let i = 0; i < passes; i++) m.endPass();
+    await waitFor(() => expect(mockGoto).toHaveBeenCalledWith(to));
+    pause.mockClear();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(silent()).toBe(0);
+    arrived();
+    await waitFor(() => expect(silent()).toBe(1));
+  });
+
+  it("Read shows no line, and its Section ▶ goes on to the next day", async () => {
+    openLessonsAt({ mode: "read", tab: "dialogue" });
+    mockGetProgress.mockResolvedValue([
+      { day: 1, position: 1, lesson_id: "lid-1" },
+      { day: 2, position: 2, lesson_id: "drill" },
+    ]);
+    const m = await mount({ round: 0, day: 1 }, [dialogue(1), dialogue(3)]);
+    expect(m.line()).toBeUndefined();
+    const skip = screen.getByRole("button", { name: "Next section" });
+    for (let i = 0; i < 4; i++) await fireEvent.click(skip);
+    await waitFor(() => expect(mockGoto).toHaveBeenCalledWith("/c/cid-1/l/drill"));
+  });
+});

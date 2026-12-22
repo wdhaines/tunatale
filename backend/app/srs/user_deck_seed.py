@@ -59,6 +59,7 @@ CLEAR_TABLES = frozenset(
     {
         "tt_revlog",
         "lesson_listens",
+        "dialogue_familiarity",  # how well the source learner knows each dialogue (h0q3.119)
         "sentence_card_marks",
         "audio_reports",  # the owner's labels on their own takes; a new learner starts with none
         "ui_word_latch",  # which words reached the UI switch line; a new learner has studied none

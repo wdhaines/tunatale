@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from app.cards.vocab_notetype import CEBUANO_VOCAB, create_vocab_notetype
+from app.cards.vocab_notetype import CEBUANO_VOCAB, create_vocab_notetype, mark_same_front
 from app.languages import dictionary_note_fields
 from app.plugins.anki_sync.backfill_dictionary_fields import apply_backfill, plan_backfill, run
 
@@ -251,6 +251,17 @@ class TestRefresh:
         # A second refresh finds nothing to do on the Also field.
         again = plan_backfill(conn, CEBUANO_VOCAB, "ceb", refresh=True)
         assert all("Also" not in u.fields for u in again.updates if u.note_id == 10)
+
+    def test_refresh_reads_the_line_inside_the_same_front_mark(self):
+        """The mark the sync gives a shared front (tunatale-dqsl) is not a difference to write back."""
+        conn = _make_conn()
+        given = dictionary_note_fields("ceb", "dili", "not")["Also"]
+        _note(conn, 10, Cebuano="dili", English="not", Also=mark_same_front(given))
+        _note(conn, 11, Cebuano="dili", English="not", Also="short form: stale")
+        plan = plan_backfill(conn, CEBUANO_VOCAB, "ceb", refresh=True)
+        written = {u.note_id: u.fields.get("Also") for u in plan.updates}
+        assert written[11] == given  # control: a line that differs is rewritten
+        assert written.get(10) is None
 
     def test_refresh_leaves_a_pairing_alone_when_the_dictionary_gives_no_also(self):
         """A word the dictionary settles with no short form keeps its pairing as it is: the

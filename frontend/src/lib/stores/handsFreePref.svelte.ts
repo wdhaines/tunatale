@@ -99,12 +99,15 @@ export const HANDS_FREE_PASSES: readonly HandsFreePass[] = [
 
 // The controller's track for each pass. Enunciated is the one slow_speed track
 // at every Speed level; English is the EN step, whichever variant plays there.
-const PASS_SECTION = {
+export const PASS_SECTION = {
   natural: "natural_speed",
   enunciated: "slow_speed",
   english: "translated",
   role: "take_role",
 } as const satisfies Record<HandsFreePass, SectionType>;
+
+export type DialoguePass = Exclude<HandsFreePass, "role">;
+const DIALOGUE_PASSES: readonly DialoguePass[] = ["natural", "enunciated", "english"];
 
 const passesPref = createLocalPref<readonly HandsFreePass[]>("handsFreePassesOff", {
   parse: (raw) => {
@@ -123,6 +126,11 @@ const passesPref = createLocalPref<readonly HandsFreePass[]>("handsFreePassesOff
 export function lessonPasses(hasRole: boolean, roleOnly = false): readonly HandsFreePass[] {
   if (roleOnly) return ["role"];
   return hasRole ? HANDS_FREE_PASSES : HANDS_FREE_PASSES.filter((p) => p !== "role");
+}
+
+/** The passes a dialogues-only run plays: those of the three *has* says the lesson has (tunatale-h0q3.120). */
+export function dialoguePasses(has: (pass: DialoguePass) => boolean): readonly DialoguePass[] {
+  return DIALOGUE_PASSES.filter(has);
 }
 
 /** The device's pass choice as one lesson reads it: only the passes that lesson has. */

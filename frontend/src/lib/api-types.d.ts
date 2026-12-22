@@ -613,6 +613,51 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/curriculum/{curriculum_id}/dialogues": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Curriculum Dialogues
+     * @description The dialogues a run can play, in course order, each with the learner's answer (tunatale-h0q3.119).
+     *
+     *     A dialogue is learned once ANY version of its day has a study: a corrected
+     *     lesson gets a new id. One without audio is left out, because its page mounts
+     *     no player and a run would stop there in silence. Separate from ``/progress``
+     *     for the reason ``/outline`` is: it reads lesson bodies.
+     */
+    get: operations["get_curriculum_dialogues_api_curriculum__curriculum_id__dialogues_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/curriculum/{curriculum_id}/dialogues/{day}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Set Dialogue Familiarity
+     * @description Store how well the learner knows one dialogue. Records no study: that is Grade's Save.
+     */
+    put: operations["set_dialogue_familiarity_api_curriculum__curriculum_id__dialogues__day__put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/curriculum/{curriculum_id}/generation-mode": {
     parameters: {
       query?: never;
@@ -2878,6 +2923,26 @@ export interface components {
       title: string;
     };
     /**
+     * CurriculumDialogue
+     * @description One element of the response of GET /api/curriculum/{curriculum_id}/dialogues.
+     */
+    CurriculumDialogue: {
+      /** Day */
+      day: number;
+      /**
+       * Familiarity
+       * @enum {string}
+       */
+      familiarity: "learning" | "well" | "by_heart";
+      /** Learned */
+      learned: boolean;
+      /** Lesson Id */
+      lesson_id: string;
+      seconds: components["schemas"]["DialogueSeconds"];
+      /** Title */
+      title: string;
+    };
+    /**
      * CurriculumProgressEntry
      * @description One element of the response of GET /api/curriculum/{curriculum_id}/progress.
      */
@@ -2985,6 +3050,42 @@ export interface components {
       deleted: string;
       /** Files Removed */
       files_removed: number;
+    };
+    /**
+     * DialogueFamiliarityRequest
+     * @description Body of PUT /api/curriculum/{curriculum_id}/dialogues/{day}.
+     */
+    DialogueFamiliarityRequest: {
+      /**
+       * Familiarity
+       * @enum {string}
+       */
+      familiarity: "learning" | "well" | "by_heart";
+    };
+    /**
+     * DialogueFamiliarityResponse
+     * @description Response of PUT /api/curriculum/{curriculum_id}/dialogues/{day}: the answer as stored.
+     */
+    DialogueFamiliarityResponse: {
+      /** Day */
+      day: number;
+      /**
+       * Familiarity
+       * @enum {string}
+       */
+      familiarity: "learning" | "well" | "by_heart";
+    };
+    /**
+     * DialogueSeconds
+     * @description How long each pass of a dialogue plays; null where the lesson has no such pass.
+     */
+    DialogueSeconds: {
+      /** English */
+      english: number | null;
+      /** Enunciated */
+      enunciated: number | null;
+      /** Natural */
+      natural: number | null;
     };
     /**
      * DirectionStateResponse
@@ -6561,6 +6662,73 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["LessonResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_curriculum_dialogues_api_curriculum__curriculum_id__dialogues_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        curriculum_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CurriculumDialogue"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  set_dialogue_familiarity_api_curriculum__curriculum_id__dialogues__day__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        curriculum_id: string;
+        day: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DialogueFamiliarityRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DialogueFamiliarityResponse"];
         };
       };
       /** @description Validation Error */

@@ -48,6 +48,11 @@ export const SKIPPABLE_PASSES = [
   "take_role",
 ] as const satisfies readonly SectionType[];
 
+// What a dialogues-only run plays of a lesson (tunatale-h0q3.120). Its own list,
+// not more SKIPPABLE_PASSES: key phrases and the drill always play in the full
+// sequence, and only a run steps over them.
+const DIALOGUE_RUN_PASSES: readonly SectionType[] = ["natural_speed", "slow_speed", "translated"];
+
 const SEQUENCE_STEP: ReadonlyMap<string, number> = new Map([
   ["key_phrases", 0],
   ["natural_speed", 1],
@@ -131,6 +136,17 @@ export interface PlaybackController {
    */
   setSkippedPasses(passes: readonly SectionType[]): void;
   setRepeatLesson(v: boolean): void;
+  /**
+   * In a dialogues-only run the sequence is the lesson's dialogue passes alone.
+   * Like setSkippedPasses it is read when the controller advances: what is
+   * playing goes on, and a part picked by hand still plays.
+   */
+  setDialogueRun(v: boolean): void;
+  /**
+   * Go to the start of the sequence's first pass, dropping any saved place, and
+   * play it unless *play* is false. No-op when the lesson has no pass to play.
+   */
+  restartSequence(play?: boolean): void;
   destroy(): void;
 }
 
@@ -353,6 +369,7 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   };
   // Plain, not $state: nothing renders from it, it is only read on an advance.
   let skippedPasses: ReadonlySet<SectionType> = new Set();
+  let dialogueRun = false;
   // Repeat lesson: where a hands-free run would complete, loop back to this
   // lesson's first pass instead (see the `ended` listener). Inert while
   // hands-free is off.
@@ -1255,6 +1272,7 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   // A skipped pass picked by hand still plays (selectTrack does not ask); only
   // the sequence's own moves step over it.
   function passIsPlayable(t: SectionType): boolean {
+    if (dialogueRun && !DIALOGUE_RUN_PASSES.includes(t)) return false;
     return !skippedPasses.has(t) && audioSections.some((s) => s.section_type === t);
   }
 
@@ -1415,6 +1433,18 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     },
     setRepeatLesson(v: boolean) {
       repeatLesson = v;
+    },
+    setDialogueRun(v: boolean) {
+      dialogueRun = v;
+    },
+    restartSequence(play = true) {
+      const first = HANDS_FREE_SEQUENCE.find(passIsPlayable);
+      if (first === undefined) return;
+      // A dialogue heard last round saved its place at the end of a pass:
+      // applied here, it would end the dialogue as it starts.
+      pendingResume = null;
+      selectTrack(first, null, true);
+      if (play) startPlay("restart");
     },
     setRoleTrack(role: string | null, englishCue: boolean, names = false) {
       roleTrack = { role, englishCue, names };

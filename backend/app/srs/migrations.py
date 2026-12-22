@@ -19,7 +19,7 @@ from app.storage.db_backup import snapshot_before_migration
 
 _logger = logging.getLogger(__name__)
 
-CURRENT_VERSION = 59
+CURRENT_VERSION = 60
 
 
 class SchemaTooNewError(RuntimeError):
@@ -1687,6 +1687,23 @@ def migrate_v58_to_v59(conn: sqlite3.Connection) -> None:
     _set_version(conn, 59)
 
 
+def migrate_v59_to_v60(conn: sqlite3.Connection) -> None:
+    """Add ``dialogue_familiarity``: how well the learner says they know each dialogue (tunatale-h0q3.119).
+
+    A dialogues-only run plays a dialogue every round, one round in three, or
+    not at all by this answer (owner, 2026-12-21). Keyed by day, not lesson id,
+    so a corrected lesson keeps it. TT-only: never synced, and no card, grade or
+    queue reads it.
+    """
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS dialogue_familiarity ("
+        "curriculum_id TEXT NOT NULL, day INTEGER NOT NULL, "
+        "familiarity TEXT NOT NULL CHECK(familiarity IN ('learning','well','by_heart')), "
+        "updated_at TEXT NOT NULL, PRIMARY KEY (curriculum_id, day))"
+    )
+    _set_version(conn, 60)
+
+
 def migrate_v43_to_v44(conn: sqlite3.Connection) -> None:
     """Record that a word's image search came back empty (``image_unavailable_at``).
 
@@ -1776,6 +1793,7 @@ _MIGRATIONS = {
     56: migrate_v56_to_v57,
     57: migrate_v57_to_v58,
     58: migrate_v58_to_v59,
+    59: migrate_v59_to_v60,
 }
 
 
