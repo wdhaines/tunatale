@@ -266,6 +266,13 @@ class ShortFormPair:
     long_key: str = ""
 
 
+class CourseStep(NamedTuple):
+    """One lesson of a course: the CEFR level it is taught at, and its name on screen."""
+
+    level: str
+    label: str
+
+
 @dataclass
 class LanguageConfig:
     """Per-language wiring.
@@ -469,6 +476,10 @@ class LanguageConfig:
     # describes the levels by tense. A language whose verbs mark something else (Cebuano: reality
     # status and trigger) says so here, or the model argues with the instruction.
     cefr_descriptions: Mapping[str, str] | None = None
+    # The lessons of the course this language's plans follow, in course order: the plan day's
+    # ``group`` -> its CEFR level and name (tunatale-ny9k). Empty = no course, so a plan keeps
+    # the level it was started at (``generation.course_level``).
+    course_steps: Mapping[str, CourseStep] = field(default_factory=dict)
     # Path to the per-language function-word JSON config, or ``None`` when the
     # language has no curated function-word policy.
     function_words_path: Path | None = None
@@ -1300,6 +1311,11 @@ def format_vocab_headword(lemma: str, upos: str | None, code: str) -> str:
 def get_cefr_descriptions(code: str) -> Mapping[str, str] | None:
     """The language's own CEFR level descriptions, or None for the default table (or an unknown code)."""
     return _facet(code, "cefr_descriptions", None)
+
+
+def get_course_steps(code: str) -> Mapping[str, CourseStep]:
+    """The language's course lessons by plan-day group, in course order; empty when it has no course."""
+    return _facet(code, "course_steps", {})
 
 
 def get_style_notes(code: str) -> str:

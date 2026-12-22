@@ -102,6 +102,20 @@ describe("/c/[curriculumId]/plan page", () => {
     expect(container.querySelector('a[href="/c/trip-1"]')).toBeTruthy();
   });
 
+  it("names the course lesson the level came from, or the learner's own choice", () => {
+    const at = (effective_level: CurriculumSummary["effective_level"]) =>
+      render(Page, { props: { data: { curriculum: makeCurriculum({ effective_level }) } } });
+    expect(
+      at({ level: "B1", source: "course", label: "Wolff 10" }).getByText(
+        /^B1 \(auto: Wolff 10\) ·/,
+      ),
+    ).toBeTruthy();
+    expect(
+      at({ level: "B2", source: "override", label: "" }).getByText(/^B2 \(your override\) ·/),
+    ).toBeTruthy();
+    expect(at({ level: "A2", source: "plan", label: "" }).getByText(/^A2 ·/)).toBeTruthy();
+  });
+
   it("shows a context event line when days are already committed", () => {
     const { getByText } = render(Page, {
       props: { data: { curriculum: makeCurriculum({ days: [day(1), day(2)] }) } },

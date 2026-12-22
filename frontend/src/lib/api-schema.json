@@ -1295,6 +1295,35 @@
         "title": "DueCountsResponse",
         "type": "object"
       },
+      "EffectiveLevelResponse": {
+        "description": "The CEFR level in use and its source (``generation.course_level.EffectiveLevel``).",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "override",
+              "course",
+              "plan"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "source",
+          "label"
+        ],
+        "title": "EffectiveLevelResponse",
+        "type": "object"
+      },
       "FailedTakeResponse": {
         "description": "A take the checks failed, and whether a new one took its place.",
         "properties": {
@@ -1452,6 +1481,9 @@
             "title": "Days",
             "type": "array"
           },
+          "effective_level": {
+            "$ref": "#/components/schemas/EffectiveLevelResponse"
+          },
           "generation_mode": {
             "title": "Generation Mode",
             "type": "string"
@@ -1488,6 +1520,7 @@
           "topic",
           "language_code",
           "cefr_level",
+          "effective_level",
           "days",
           "proposed",
           "generation_mode",
@@ -5881,6 +5914,33 @@
         "title": "SentenceNote",
         "type": "object"
       },
+      "SetCefrLevelRequest": {
+        "description": "Body of PUT /api/cefr-level: the learner's level, or null to follow the course again.",
+        "properties": {
+          "override": {
+            "anyOf": [
+              {
+                "enum": [
+                  "A1",
+                  "A2",
+                  "B1",
+                  "B2"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override"
+          }
+        },
+        "required": [
+          "override"
+        ],
+        "title": "SetCefrLevelRequest",
+        "type": "object"
+      },
       "SetClozeSentenceRequest": {
         "description": "Body of PUT /api/srs/items/{item_id}/cloze/sentence.\n\nEither form is accepted: a sentence already carrying ``{{c1::...}}`` (what\n``propose`` returns) or a plain one (what a human types into the edit box).\n``make_cloze_text`` is idempotent, so the server wraps the second and passes\nthe first through. A sentence the word does not occur in is a 422 \u2014 it would\nblank nothing, and Anki calls such a note an empty card.",
         "properties": {
@@ -8410,6 +8470,62 @@
           }
         },
         "summary": "Auth Status"
+      }
+    },
+    "/api/cefr-level": {
+      "get": {
+        "description": "The active language's level now, and where it came from.",
+        "operationId": "get_cefr_level_api_cefr_level_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectiveLevelResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Cefr Level"
+      },
+      "put": {
+        "description": "Set the level for the active language, or clear it (``null``) to follow the course again.",
+        "operationId": "set_cefr_level_api_cefr_level_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCefrLevelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectiveLevelResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Cefr Level"
       }
     },
     "/api/client-log": {

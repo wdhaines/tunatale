@@ -190,11 +190,17 @@ export interface CurriculumSummary {
   topic: string;
   language_code: string;
   cefr_level: string;
+  /** The level in use and its source. Absent only from a copy cached before it existed. */
+  effective_level?: EffectiveLevel;
   days: DayPlan[];
   proposed: ProposedBatch | null;
   generation_mode?: "auto" | "manual";
   review_pressure?: ReviewPressure;
 }
+
+/** The CEFR level in use, and whether the learner, the course or the plan set it (tunatale-ny9k). */
+export type EffectiveLevel = components["schemas"]["EffectiveLevelResponse"];
+export type CefrLevel = NonNullable<components["schemas"]["SetCefrLevelRequest"]["override"]>;
 
 /** POST /generate and /plan return a day COUNT, not day objects. */
 export interface CurriculumCreated {
@@ -1680,6 +1686,19 @@ export class TunaTaleAPI {
   }
 
   /** Send the phone's media-button log to the server; returns how many lines it kept. */
+  async getCefrLevel(): Promise<EffectiveLevel> {
+    return this.request("/api/cefr-level");
+  }
+
+  /** Set the active language's level; `null` follows the course again. */
+  async setCefrLevel(override: CefrLevel | null): Promise<EffectiveLevel> {
+    return this.request("/api/cefr-level", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ override }),
+    });
+  }
+
   async sendMediaTrace(source: string, lines: string[]): Promise<number> {
     const body = await this.request<components["schemas"]["MediaTraceResponse"]>(
       "/api/media-trace",

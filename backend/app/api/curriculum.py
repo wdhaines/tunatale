@@ -44,6 +44,7 @@ from app.api.models import (
     StartPlanResponse,
     StatusResponse,
 )
+from app.generation.course_level import plan_level
 from app.generation.planner import CurriculumPlanner, PlannerError, build_turn_prompt, parse_turn
 from app.models.curriculum import Curriculum, CurriculumDay
 from app.models.lesson import DIALOGUE_PASSES, has_dialogue_pass, lesson_outline
@@ -61,7 +62,7 @@ router = APIRouter(prefix="/api/curriculum")
 def _turn_inputs(curriculum_id: str, request: Request) -> tuple:
     """Assemble the common inputs for ``plan_turn`` and the prompt export endpoint.
 
-    Returns ``(store, curriculum, planner, snapshot, language)``.
+    Returns ``(store, curriculum, planner, snapshot, language, cefr_level)``.
 
     Shared helper so the exported prompt can never drift from what the Groq
     path sends — both handlers call this and pass the result to
@@ -72,7 +73,8 @@ def _turn_inputs(curriculum_id: str, request: Request) -> tuple:
     planner: CurriculumPlanner = request.app.state.curriculum_planner
     snapshot = build_learner_snapshot(request.state.srs_db)
     language = request.state.language
-    return store, curriculum, planner, snapshot, language
+    level = plan_level(curriculum, store=store, srs_db=request.state.srs_db).level
+    return store, curriculum, planner, snapshot, language, level
 
 
 @router.post("/import", status_code=201, response_model=ImportCurriculumPlanResponse, tags=["curriculum"])
@@ -124,7 +126,7 @@ async def start_plan(body: StartPlanRequest, request: Request):
 @router.post("/{curriculum_id}/plan/turn", status_code=200, response_model=PlanTurnResponse, tags=["curriculum"])
 async def plan_turn(curriculum_id: str, body: PlanTurnRequest, request: Request):
     """One planner chat turn: snapshot → LLM / pasted response → append chat, set/replace proposed."""
-    store, curriculum, planner, snapshot, language = _turn_inputs(curriculum_id, request)
+    store, curriculum, planner, snapshot, language, cefr_level = _turn_inputs(curriculum_id, request)
 
     try:
         if body.pasted_response is not None:
@@ -148,6 +150,7 @@ async def plan_turn(curriculum_id: str, body: PlanTurnRequest, request: Request)
                 batch_size=body.batch_size,
                 learner_snapshot=snapshot,
                 language=language,
+                cefr_level=cefr_level,
             )
     except PlannerError as e:
         # Nothing is persisted for a failed turn — the user retries.
@@ -177,13 +180,14 @@ async def plan_turn_prompt(curriculum_id: str, body: PlanTurnRequest, request: R
     The system and user prompts returned are byte-identical to what the
     Groq path would send for the same inputs.  Persists nothing.
     """
-    _, curriculum, _planner, snapshot, language = _turn_inputs(curriculum_id, request)
+    _, curriculum, _planner, snapshot, language, cefr_level = _turn_inputs(curriculum_id, request)
     system_prompt, user_prompt = build_turn_prompt(
         curriculum=curriculum,
         user_message=body.message,
         batch_size=body.batch_size,
         learner_snapshot=snapshot,
         language=language,
+        cefr_level=cefr_level,
     )
     return {"system_prompt": system_prompt, "user_prompt": user_prompt}
 
@@ -325,6 +329,7 @@ async def get_curriculum(curriculum_id: str, request: Request):
         "topic": curriculum.topic,
         "language_code": curriculum.language_code,
         "cefr_level": curriculum.cefr_level,
+        "effective_level": plan_level(curriculum, store=store, srs_db=request.state.srs_db)._asdict(),
         "days": days,
         "proposed": proposed,
         "generation_mode": curriculum.metadata.get("generation_mode", "auto"),

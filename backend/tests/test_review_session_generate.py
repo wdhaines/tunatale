@@ -289,7 +289,7 @@ class TestTheLevel:
         curriculum won and the assertion could not fail. It was hiding a real
         bug — both curricula save inside one second, ``created_at`` has second
         granularity, and ``list_curricula``'s ``ORDER BY created_at DESC`` had
-        no tie-break, so ``_latest_cefr_level`` read the OLDER plan and pitched
+        no tie-break, so the level lookup read the OLDER plan and pitched
         the session at A1. Asserting A1's absence is what makes this discriminate.
         """
         stored.save_curriculum(

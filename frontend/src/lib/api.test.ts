@@ -2841,6 +2841,20 @@ describe("image methods", () => {
     expect(id).toBe(41);
   });
 
+  it("getCefrLevel reads the level, and setCefrLevel PUTs the learner's own or null", async () => {
+    const level = { level: "B1", source: "override", label: "" };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk(level)));
+    const calls = (fetch as ReturnType<typeof vi.fn>).mock.calls as [string, RequestInit][];
+    expect(await api.getCefrLevel()).toEqual(level);
+    expect(await api.setCefrLevel("B1")).toEqual(level);
+    await api.setCefrLevel(null);
+    expect(calls.map(([url]) => url)).toEqual(Array(3).fill(`${BASE}/api/cefr-level`));
+    expect(calls.slice(1).map(([, init]) => [init.method, init.body])).toEqual([
+      ["PUT", '{"override":"B1"}'],
+      ["PUT", '{"override":null}'],
+    ]);
+  });
+
   it("sendMediaTrace POSTs the source and the lines, and returns how many were kept", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk({ accepted: 2 })));
 

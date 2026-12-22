@@ -13,13 +13,14 @@ class TestRegistryStructure:
 
     def test_registry_key_count(self):
         """Every cache key is registered (the count lives here, not in the name)."""
-        assert len(REGISTRY) == 23
+        assert len(REGISTRY) == 24
 
     def test_registry_keys_sorted(self):
         """Registry keys (for visual clarity in diffs)."""
         expected_keys = {
             "bury_new",
             "bury_review",
+            "cefr_level_override",
             "col_crt",
             "daily_new_cap",
             "daily_review_cap",
@@ -55,9 +56,9 @@ class TestRegistryStructure:
         assert tt_session_count == 2
 
     def test_tt_state_keys_count(self):
-        """3 keys have source TT_STATE."""
+        """4 keys have source TT_STATE."""
         tt_state_count = sum(1 for spec in REGISTRY.values() if spec.source == CacheSource.TT_STATE)
-        assert tt_state_count == 3
+        assert tt_state_count == 4
 
     def test_day_scoped_keys(self):
         """3 keys are day_scoped: last_unbury_day, learning_cutoff, session_main_queue."""

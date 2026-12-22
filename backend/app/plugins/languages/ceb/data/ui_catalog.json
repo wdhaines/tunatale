@@ -20155,6 +20155,198 @@
     }
    ],
    "drafted": "opus-2026-12-07"
+  },
+  "level.fromCourse": {
+   "text": "{level} (awtomatiko: {label})",
+   "words": [
+    {
+     "form": "awtomatiko",
+     "lemma": "awtomatiko",
+     "source": "loan",
+     "gates": false
+    }
+   ],
+   "drafted": "opus-2026-12-22"
+  },
+  "level.fromOverride": {
+   "text": "{level} (imong napili)",
+   "words": [
+    {
+     "form": "imong",
+     "lemma": "imo",
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "ímu",
+     "sense": "1",
+     "gloss": "preposed gen.",
+     "form_note": "ímu + linker -ng"
+    },
+    {
+     "form": "napili",
+     "lemma": "pili",
+     "source": "wolff",
+     "entry": "pílì",
+     "label": "pílì",
+     "sense": "1",
+     "gloss": "choose, pick a choice",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'choose'"
+    }
+   ],
+   "drafted": "opus-2026-12-22"
+  },
+  "level.fromPlan": {
+   "text": "{level} (awtomatiko: imong bag-ong plano)",
+   "words": [
+    {
+     "form": "awtomatiko",
+     "lemma": "awtomatiko",
+     "source": "loan",
+     "gates": false
+    },
+    {
+     "form": "imong",
+     "lemma": "imo",
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "ímu",
+     "sense": "1",
+     "gloss": "preposed gen.",
+     "form_note": "ímu + linker -ng"
+    },
+    {
+     "form": "bag-ong",
+     "lemma": "bag-o",
+     "source": "wolff",
+     "entry": "bag-u",
+     "label": "bag-u",
+     "sense": "1",
+     "gloss": "new",
+     "form_note": "-ng: the short form of nga {3} after vowels, n, ʔ (Wolff: 'Plawtang kawáyan')"
+    },
+    {
+     "form": "plano",
+     "lemma": "plano",
+     "source": "wolff",
+     "entry": "plánu",
+     "label": "plánu",
+     "sense": "2",
+     "gloss": "plan, program of what one is going to do"
+    }
+   ],
+   "drafted": "opus-2026-12-22"
+  },
+  "settings.levelAuto": {
+   "text": "Awtomatiko",
+   "words": [
+    {
+     "form": "Awtomatiko",
+     "lemma": "awtomatiko",
+     "source": "loan",
+     "gates": false
+    }
+   ],
+   "drafted": "opus-2026-12-22"
+  },
+  "settings.levelDesc": {
+   "text": "Ang ang-ang sa mga bag-ong istorya. Ang awtomatiko gikan sa imong liksiyon.",
+   "words": [
+    {
+     "form": "Ang",
+     "lemma": "ang",
+     "source": "wolff",
+     "entry": "ang",
+     "label": "ang",
+     "sense": "1",
+     "gloss": "subject marker",
+     "gates": false
+    },
+    {
+     "form": "ang-ang",
+     "lemma": "ang-ang",
+     "source": "wolff",
+     "entry": "ang-ang",
+     "label": "ang-ang",
+     "sense": "2",
+     "gloss": "grade or year of a course"
+    },
+    {
+     "form": "sa",
+     "lemma": "sa",
+     "source": "wolff",
+     "entry": "sa_1",
+     "label": "sa",
+     "sense": null,
+     "gloss": "indicating grammatical relations",
+     "gates": false
+    },
+    {
+     "form": "mga",
+     "lemma": "mga",
+     "source": "wolff",
+     "entry": "manga",
+     "label": "manga",
+     "sense": null,
+     "gloss": "optionally placed preceding a noun or adjective to indicate",
+     "form_note": "Wolff: manga is 'always written mga'",
+     "gates": false
+    },
+    {
+     "form": "bag-ong",
+     "lemma": "bag-o",
+     "source": "wolff",
+     "entry": "bag-u",
+     "label": "bag-u",
+     "sense": "1",
+     "gloss": "new",
+     "form_note": "-ng: the short form of nga {3} after vowels, n, ʔ (Wolff: 'Plawtang kawáyan')"
+    },
+    {
+     "form": "istorya",
+     "lemma": "istorya",
+     "source": "wolff",
+     "entry": "isturya",
+     "label": "isturya",
+     "sense": "1",
+     "gloss": "tell a story",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'story'"
+    },
+    {
+     "form": "awtomatiko",
+     "lemma": "awtomatiko",
+     "source": "loan",
+     "gates": false
+    },
+    {
+     "form": "gikan",
+     "lemma": "gikan",
+     "source": "wolff",
+     "entry": "gíkan",
+     "label": "gíkan",
+     "sense": "1",
+     "gloss": "from [such-and-such] a place",
+     "form_note": "Opus-drafted wording; the word found by WolffLexicon.match on hint 'from'"
+    },
+    {
+     "form": "imong",
+     "lemma": "imo",
+     "source": "wolff",
+     "entry": "ikaw",
+     "label": "ímu",
+     "sense": "1",
+     "gloss": "preposed gen.",
+     "form_note": "ímu + linker -ng"
+    },
+    {
+     "form": "liksiyon",
+     "lemma": "liksiyon",
+     "source": "wolff",
+     "entry": "liksiyun",
+     "label": "liksiyun",
+     "sense": "1",
+     "gloss": "lesson in school"
+    }
+   ],
+   "drafted": "opus-2026-12-22"
   }
  }
 }

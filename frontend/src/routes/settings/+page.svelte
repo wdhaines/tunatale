@@ -10,6 +10,7 @@
 		mediaTraceSource,
 		setMediaTraceSource
 	} from '#lib/mediaTrace.js';
+	import LevelSetting from '#lib/components/LevelSetting.svelte';
 	import { api } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/i18n.svelte.js';
 
@@ -112,6 +113,8 @@
 			{/each}
 		</div>
 	</section>
+
+	<LevelSetting />
 
 	<section class="card setting">
 		<div class="setting-head">

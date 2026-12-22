@@ -226,7 +226,9 @@ class TestPipelineHappyPath:
         (review words drawn from the wrong deck — plausible output, no error).
         A same-language assertion would pass under the second.
         """
-        sl_sentinel, no_sentinel = object(), object()
+        from app.srs.database import SRSDatabase
+
+        sl_sentinel, no_sentinel = SRSDatabase(":memory:"), SRSDatabase(":memory:")
         pipeline._srs_dbs["sl"] = sl_sentinel
         pipeline._srs_dbs["no"] = no_sentinel
 

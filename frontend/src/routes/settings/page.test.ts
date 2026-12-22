@@ -15,6 +15,8 @@ vi.mock("#lib/api.js", () => ({
     login: vi.fn(),
     logout: vi.fn(),
     sendMediaTrace: vi.fn(),
+    getCefrLevel: vi.fn().mockResolvedValue({ level: "A2", source: "plan", label: "" }),
+    setCefrLevel: vi.fn(),
   },
   setUnauthorizedHandler: vi.fn(),
 }));

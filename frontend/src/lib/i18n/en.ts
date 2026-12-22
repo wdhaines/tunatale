@@ -483,6 +483,14 @@ export const en = {
   "settings.themeSystem": "System",
   "settings.themeLight": "Light",
   "settings.themeDark": "Dark",
+  "settings.levelDesc":
+    "New lessons and review sessions are written at this level. Auto follows the course lesson you have reached.",
+  "settings.levelAuto": "Auto",
+  "settings.levelFailed": "Couldn't reach the level setting: {error}",
+  // The level in use and where it came from: Settings and the plan page
+  "level.fromCourse": "{level} (auto: {label})",
+  "level.fromPlan": "{level} (auto: latest plan)",
+  "level.fromOverride": "{level} (your override)",
   "settings.downloads": "Downloads",
   "settings.downloadsDesc": "Cache lessons on wifi so they replay offline for free.",
   "settings.autoDownload": "Auto-download on wifi: ",

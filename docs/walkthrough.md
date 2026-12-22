@@ -500,7 +500,7 @@ print(textwrap.fill(', '.join(names), 100))
 ```
 
 ```output
-72 LanguageConfig fields:
+73 LanguageConfig fields:
 language, preprocessor_factory, deck_id, mint_deck_id, notetype_profiles, vocab_notetype, l2_scorer,
 lemmatizer_type, syllabifier_fn, morphology_profile, slow_word_fn, story_text_normalizer,
 definite_form_fn, lemma_plausible_fn, lemma_repair_fn, lemma_repair_rev, multiword_traps_fn,
@@ -508,13 +508,13 @@ variant_separator, spelling_key_fn, variant_pairs_fn, spelling_pairs_fn, same_me
 dictionary_fields_fn, short_form_pairs_fn, contraction_rivals_fn, dictionary_gloss_fn, parts_fn,
 cloze_parts_fn, joined_parts_fn, card_word_stress_fn, card_word_final_stop_fn, chart_link_fn,
 chart_card_html_fn, prefix_fn, preload_fn, infinitive_marker, verb_headword_fn, gender_articles,
-noun_gender_fn, style_notes, cefr_descriptions, function_words_path, numbers_path, spatial_path,
-pronouns_path, verb_chart_path, calendar_path, ui_catalog_path, drill_instructions_path,
-ui_cards_path, disambig_pos_keyed, breakdown_spans_fn, alignment, take_check, spelling_marks_fn,
-tts_spelling_fn, planner_example, wordfreq_lang, frequency_table_path, surface_frequency_path,
-english_line_refused, a1_morphology, lexicon_factory, phoneme_planner_factory,
-ipa_read_in_voice_locale, ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines,
-ipa_for_card_words, phrase_match_exact_form, lemma_table_path, built_data
+noun_gender_fn, style_notes, cefr_descriptions, course_steps, function_words_path, numbers_path,
+spatial_path, pronouns_path, verb_chart_path, calendar_path, ui_catalog_path,
+drill_instructions_path, ui_cards_path, disambig_pos_keyed, breakdown_spans_fn, alignment,
+take_check, spelling_marks_fn, tts_spelling_fn, planner_example, wordfreq_lang,
+frequency_table_path, surface_frequency_path, english_line_refused, a1_morphology, lexicon_factory,
+phoneme_planner_factory, ipa_read_in_voice_locale, ipa_for_drill_phrases, ipa_for_enunciated_lines,
+ipa_for_natural_lines, ipa_for_card_words, phrase_match_exact_form, lemma_table_path, built_data
 ```
 
 The nine fields added since the 2026-10-01 edition are all Cebuano's, and all are about a dictionary or a voice: `variant_pairs_fn` and `short_form_pairs_fn` (which spellings are one word, §3.9), `dictionary_fields_fn`, `dictionary_gloss_fn` and `parts_fn` (Wolff's dictionary on cards and in the reader, §3.9, §11.10), `take_check` (re-drawing a Gemini take that says a `t` as `p`, §7.3), and three IPA flags, `ipa_for_enunciated_lines`, `ipa_for_natural_lines` and `ipa_for_card_words`, that send a whole line or card word to the voice with its reading. Since then `spelling_marks_fn` (tunatale-tegj.5): a word's stress spelled as an accent for gemini-3.8, which reads no IPA (`ceb/marks.py`). And `joined_parts_fn` (tunatale-xz8x): how a marker joined to its host is written in the reader's parts line (`unsa + -y`, `ko + -g (og)`), moved out of core `transcript.py` so core keeps no Cebuano tails (`ceb/joined_parts.py`). And `contraction_rivals_fn` (tunatale-14b9): the contractions the take check already knew (`way` for `walay`), now read at import too, so a key phrase that only swaps a short form for its long one leaves Key Phrases rather than being taught as new (`generation/key_phrase_repeats.py`). And `lemma_repair_fn` with its `lemma_repair_rev` (tunatale-8h3z): Norwegian's repair of an imperative the lemma table clipped to a non-word (`spis` → `spi` becomes `spise`), applied by the table lemmatizer, whose cache key carries the revision (`no/morphology.py`).
@@ -551,8 +551,8 @@ ceb Cebuano    locale=ceb-PH  lemmatizer=table  style=True
       variant_separator, spelling_key_fn, variant_pairs_fn, spelling_pairs_fn, same_meaning_fn,
       dictionary_fields_fn, short_form_pairs_fn, contraction_rivals_fn, dictionary_gloss_fn, parts_fn,
       cloze_parts_fn, joined_parts_fn, card_word_stress_fn, card_word_final_stop_fn, chart_link_fn,
-      chart_card_html_fn, prefix_fn, preload_fn, cefr_descriptions, function_words_path, numbers_path,
-      spatial_path, pronouns_path, verb_chart_path, calendar_path, ui_catalog_path,
+      chart_card_html_fn, prefix_fn, preload_fn, cefr_descriptions, course_steps, function_words_path,
+      numbers_path, spatial_path, pronouns_path, verb_chart_path, calendar_path, ui_catalog_path,
       drill_instructions_path, ui_cards_path, take_check, spelling_marks_fn, tts_spelling_fn,
       frequency_table_path, surface_frequency_path, english_line_refused, a1_morphology,
       phoneme_planner_factory, ipa_for_drill_phrases, ipa_for_enunciated_lines, ipa_for_natural_lines,
@@ -1806,7 +1806,7 @@ grep -o '"state": "queued"\|\["state"\] = "[a-z]*"' backend/app/generation/pipel
 
 A **review session** is a lesson-shaped story with no theme, no curriculum and no day, built from the learner's most-decayed vocabulary across the whole language deck. It has its own router, `api/review_sessions.py` under `/api/review-sessions`, and the prefix is part of the decision: creating one under the curriculum-shaped `/api/story` would repeat the placement error that once put a "Review story" button beside Regenerate on a lesson, which replaced the lesson. Its reader, list and player are §13.
 
-- **Create** (`POST ""`, 201) takes no identifiers at all (`extra="forbid"`). `_generate_and_store` calls `StoryGenerator.generate_review_session`, which raises `NoReviewVocabularyError` (409, reworded for the learner as "Nothing to review right now...") before any LLM call when nothing is due. The CEFR level comes from the newest curriculum in the language (`_latest_cefr_level`), falling back to A2 when there are none, since a learner with no plans must still be able to review. Generation happens *before* any write, so a refusal on regenerate leaves the existing dialogue intact.
+- **Create** (`POST ""`, 201) takes no identifiers at all (`extra="forbid"`). `_generate_and_store` calls `StoryGenerator.generate_review_session`, which raises `NoReviewVocabularyError` (409, reworded for the learner as "Nothing to review right now...") before any LLM call when nothing is due. The CEFR level is the learner's (`course_level.py::learner_level`): their own setting for the language (`/api/cefr-level`), else the level of the furthest course lesson they have studied (the plugin's `course_steps`), else the newest curriculum's, falling back to A2 when there are none, since a learner with no plans must still be able to review. A lesson prompt takes its own day's course lesson instead (`day_level`), and a plan that follows no course keeps its stored level. Generation happens *before* any write, so a refusal on regenerate leaves the existing dialogue intact.
 - **Idempotency.** The create and paste routes are single-flighted on an `Idempotency-Key` header (`api/idempotency.py::once`; a header and not a body field because the body forbids extras and a browser's resend repeats headers). On 2026-09-19 the paste route was called twice with the same paste 75 seconds apart and each call minted an id and started a render on a box that could not afford one.
 - **Regenerate** (`POST /{id}/regenerate`) rewrites the dialogue in place, keeping id and date, and re-selects words: a session's claim is that it is about what has decayed *now*. **Prompt export** (`GET /{id}/prompt`) is the opposite: it is pinned to the session's stored `review_requested`, because the learner takes it to a chat and pastes it back, and coverage must be scored against the set that was asked for. The rule is "import paths pin, generation paths select". The same applies to curriculum days: `GET /api/story/prompt` records what it handed out in `curriculum.metadata["review_requests"][str(day)]` (a write on a GET, deliberately; the key is a string because metadata round-trips through JSON), and import measures against that.
 - **Manual mode at create time** (`GET /prompt`, `POST /import`) is stateless: no draft row is minted, and the pinned word list rides in the client between the two calls. These two routes must be declared above `/{session_id}`, because `GET /{session_id}` happily matches "prompt" and would answer a misleading 404; a test guards the order.
@@ -3018,10 +3018,11 @@ print('ANKI_CONFIG:', ', '.join(s.name for s in REGISTRY.values() if s.source.na
 ```
 
 ```output
-{'TT_STATE': 3, 'TT_SESSION': 2, 'ANKI_CONFIG': 18}
+{'TT_STATE': 4, 'TT_SESSION': 2, 'ANKI_CONFIG': 18}
 last_unbury_day       TT_STATE    day_scoped=True  logic_version=None
 last_grade_undo       TT_STATE    day_scoped=False logic_version=None
 last_preset_change    TT_STATE    day_scoped=False logic_version=None
+cefr_level_override   TT_STATE    day_scoped=False logic_version=None
 learning_cutoff       TT_SESSION  day_scoped=True  logic_version=None
 session_main_queue    TT_SESSION  day_scoped=True  logic_version=5
 ANKI_CONFIG: daily_new_cap, daily_review_cap, desired_retention, new_spread, new_card_sort_order, new_card_gather_priority, bury_new, bury_review, col_crt, fsrs_params, fsrs_preset_snapshot, learn_steps, relearn_steps, easy_days_percentages, load_balancer_enabled, new_cards_ignore_review_limit, fsrs_short_term_with_steps_enabled, maximum_review_interval
@@ -3949,24 +3950,25 @@ grep -n "^OWNER =\|^USER =\|include_router" backend/app/main.py
 ```
 
 ```output
-606:OWNER = [Depends(require_user), Depends(require_owner)]
-607:USER = [Depends(require_user)]
-608:app.include_router(curriculum.router, dependencies=USER)
-609:app.include_router(generation.router, dependencies=USER)
-610:app.include_router(srs.router, dependencies=[Depends(require_user)])
-611:app.include_router(srs_grade_api.router, dependencies=[Depends(require_user)])
-612:app.include_router(srs_images_api.router, dependencies=[Depends(require_user)])
-613:app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
-614:app.include_router(audio.router, dependencies=USER)
-615:app.include_router(reference.router, dependencies=USER)
-616:app.include_router(ui_catalog.router, dependencies=USER)
-617:app.include_router(review_sessions_api.router, dependencies=USER)
-619:    app.include_router(anki.router, dependencies=OWNER)
-620:app.include_router(admin.router, dependencies=OWNER)
-625:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
-627:app.include_router(media_trace_api.router, dependencies=[Depends(require_user)])
-628:app.include_router(llm_api.router, dependencies=USER)
-629:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
+607:OWNER = [Depends(require_user), Depends(require_owner)]
+608:USER = [Depends(require_user)]
+609:app.include_router(curriculum.router, dependencies=USER)
+610:app.include_router(generation.router, dependencies=USER)
+611:app.include_router(srs.router, dependencies=[Depends(require_user)])
+612:app.include_router(srs_grade_api.router, dependencies=[Depends(require_user)])
+613:app.include_router(srs_images_api.router, dependencies=[Depends(require_user)])
+614:app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
+615:app.include_router(audio.router, dependencies=USER)
+616:app.include_router(reference.router, dependencies=USER)
+617:app.include_router(ui_catalog.router, dependencies=USER)
+618:app.include_router(cefr_level_api.router, dependencies=USER)
+619:app.include_router(review_sessions_api.router, dependencies=USER)
+621:    app.include_router(anki.router, dependencies=OWNER)
+622:app.include_router(admin.router, dependencies=OWNER)
+627:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
+629:app.include_router(media_trace_api.router, dependencies=[Depends(require_user)])
+630:app.include_router(llm_api.router, dependencies=USER)
+631:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
 ```
 
 Three tiers result:
@@ -4001,8 +4003,8 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
 ```
 
 ```output
-124 operations
- 11  (untagged)
+126 operations
+ 13  (untagged)
   5  admin
   3  anki
   6  audio
@@ -4176,6 +4178,7 @@ client POST        /api/client-log
 (untag POST        /api/auth/logout
 (untag GET         /api/auth/me
 (untag GET         /api/auth/status
+(untag GET/PUT     /api/cefr-level
 (untag GET         /api/health
 (untag GET         /api/languages
 (untag GET         /api/reference

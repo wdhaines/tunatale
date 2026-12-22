@@ -48,13 +48,15 @@ def build_turn_prompt(
     batch_size: int,
     learner_snapshot: str,
     language: Language,
+    cefr_level: str | None = None,
 ) -> tuple[str, str]:
     """Build the system and user prompts for one planner turn.
 
     Pure function of its inputs — no LLM, no DB.  Returns
     ``(system_prompt, user_prompt)``. The system prompt is language-dependent:
     its worked example is resolved to a NON-target language (see
-    ``build_planner_system_prompt``).
+    ``build_planner_system_prompt``). *cefr_level* is the level the plan is at now
+    (``course_level.plan_level``); without it, the one the plan was started at.
     """
     start_day = max(d.day for d in curriculum.days) + 1 if curriculum.days else 1
 
@@ -64,7 +66,7 @@ def build_turn_prompt(
 
     user_prompt = build_planner_turn_prompt(
         topic=curriculum.topic,
-        cefr_level=curriculum.cefr_level,
+        cefr_level=cefr_level or curriculum.cefr_level,
         language_name=language.name,
         language_code=language.code,
         days=curriculum.days,
@@ -135,6 +137,7 @@ class CurriculumPlanner:
         batch_size: int,
         learner_snapshot: str,
         language: Language,
+        cefr_level: str | None = None,
     ) -> PlannerTurn:
         """Run one planner turn.
 
@@ -145,6 +148,7 @@ class CurriculumPlanner:
                 pure-chat turns).
             learner_snapshot: Pre-built vocabulary snapshot string.
             language: Target language configuration.
+            cefr_level: The level the plan is at now; its stored one when absent.
 
         Returns:
             A ``PlannerTurn`` with the LLM's reply and optionally a list of
@@ -160,6 +164,7 @@ class CurriculumPlanner:
             batch_size=batch_size,
             learner_snapshot=learner_snapshot,
             language=language,
+            cefr_level=cefr_level,
         )
 
         raw = await self._llm.complete(

@@ -572,6 +572,7 @@ async def _count_write_actions(request, call_next):
 
 from app.api import admin, anki, audio, curriculum, generation, reference, srs, ui_catalog  # noqa: E402
 from app.api import auth as auth_api  # noqa: E402
+from app.api import cefr_level as cefr_level_api  # noqa: E402
 from app.api import client_log as client_log_api  # noqa: E402
 from app.api import llm as llm_api  # noqa: E402
 from app.api import media_trace as media_trace_api  # noqa: E402
@@ -614,6 +615,7 @@ app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
 app.include_router(audio.router, dependencies=USER)
 app.include_router(reference.router, dependencies=USER)
 app.include_router(ui_catalog.router, dependencies=USER)
+app.include_router(cefr_level_api.router, dependencies=USER)
 app.include_router(review_sessions_api.router, dependencies=USER)
 if settings.sync_enabled and _anki_sync_importable():
     app.include_router(anki.router, dependencies=OWNER)
