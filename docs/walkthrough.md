@@ -170,6 +170,7 @@ The Sync button (`POST /api/anki/peer-sync`) brackets one reconcile between two 
 - **Pull leg.** Brings down what the learner did on their phone and desktop.
 - **Reconcile.** `run_full_sync` runs the one sequence of phases, in order:
   - bring in today's few UI-label cards, the words a language's labels need before they can switch to it (Cebuano; 3 a study day, `app/srs/ui_cards.py`);
+  - bring in up to 3 of the drill cards that studied lessons still wait on, inside what is left of the day's new-card budget (`app/srs/waiting_drills.py`);
   - mint TT-created cards into the language's deck;
   - push TT's grades as revlog rows;
   - pull Anki's scheduling verbatim;
@@ -3423,34 +3424,35 @@ sed -n '/^async def run_full_sync/,/^class NoMintNotetypeError/p' backend/app/pl
      3	recognition_only
      4	orphans
      5	ui_cards
-     6	create_new
-     7	push
-     8	pull
-     9	rotate_drills
-    10	promote
-    11	refresh_col_crt
-    12	refresh_daily_new_cap
-    13	refresh_daily_review_cap
-    14	refresh_desired_retention
-    15	refresh_fsrs_params
-    16	watch_fsrs_preset
-    17	refresh_fsrs_short_term_flag
-    18	refresh_maximum_review_interval
-    19	refresh_review_settings
-    20	refresh_learning_steps
-    21	refresh_load_balancer_enabled
-    22	refresh_new_cards_ignore_review_limit
-    23	refresh_easy_days
-    24	warn_if_multi_deck_preset
-    25	media_refresh
-    26	soak_log
+     6	waiting_drills
+     7	create_new
+     8	push
+     9	pull
+    10	rotate_drills
+    11	promote
+    12	refresh_col_crt
+    13	refresh_daily_new_cap
+    14	refresh_daily_review_cap
+    15	refresh_desired_retention
+    16	refresh_fsrs_params
+    17	watch_fsrs_preset
+    18	refresh_fsrs_short_term_flag
+    19	refresh_maximum_review_interval
+    20	refresh_review_settings
+    21	refresh_learning_steps
+    22	refresh_load_balancer_enabled
+    23	refresh_new_cards_ignore_review_limit
+    24	refresh_easy_days
+    25	warn_if_multi_deck_preset
+    26	media_refresh
+    27	soak_log
 ```
 
 Reading it as a story:
 
 - **`vocab_roster` before anything** is the one check that blocks: a vocab notetype in the collection missing a field TT declares (a schema migration not yet run, such as `add_also_field`) raises `VocabRosterError` naming it, because `create_note` would drop the field silently and the pull would heal its line off TT's rows (tunatale-fau0.1).
 - **Tripwires next** (`guid_collisions`, `recognition_only`). Both are read-only and both run on dry-runs. `warn_if_guid_collisions` logs `GUID_COLLISION` when two Anki notes share one `(text, disambig)` and therefore one TT guid; it keys on the disambig as well as the text because POS homonyms (Norwegian `løfte` noun and verb) are legitimately separate. `warn_if_recognition_only_deck` fires when over half a deck's notes sit on single-template notetypes, since every production-capable code path then degrades silently (the 2,990-word Norwegian gap that motivated §11.6).
-- **`orphans`** runs unconditionally, then **`create_new`** (TT-added collocations become Anki notes, minted into the language's mint deck), **`push`** (dirty FSRS state, field edits, one Anki revlog row per TT grade) and **`pull`** (Anki's state wins, see §10.5).
+- **`orphans`** runs unconditionally. **`ui_cards`** and **`waiting_drills`** then add the day's few label words and waiting drill cards as TT rows, before the mint so that each gets its note in the same sync. Next come **`create_new`** (TT-added collocations become Anki notes, minted into the language's mint deck), **`push`** (dirty FSRS state, field edits, one Anki revlog row per TT grade) and **`pull`** (Anki's state wins, see §10.5).
 - **`rotate_drills`** also runs after the pull on purpose. A drill card (one card per lesson drill, tunatale-5i1p.5) asks the step its answers have not passed yet (`passed mod steps`, `SRSDatabase.count_steps_passed`: a missed step comes back at its next review, tunatale-h0q3.73), and its "TT Sentence" note holds that step's fields. A review made in Anki reaches TT's log only in the pull, so this is the first moment the note can be written right. It compares each drill note's stored fields with what that step calls for and writes only a note that differs (`DRILL_ROTATED` per note), so a sync with nothing changed writes nothing, and a phone edit that put an old step back is repaired without any flag. It honours `dry_run`.
 - **`promote`** runs after the pull on purpose: the pull is what brings in graduations made in Anki since the last sync, so the trigger sees fresh state. It is covered in 11.6.
 - **The non-dry block.** Only on a real sync: `refresh_col_crt` and the deck-config refreshes (daily new and review caps, desired retention, FSRS parameters, short-term flag, maximum interval, review settings, learning steps, load balancer, easy days, the new-cards-ignore-review-limit flag), each a no-op when the config is absent. `watch_fsrs_preset` is placed straight after the FSRS parameters (§10.8). `media_refresh` copies pulled note media into TT's media table when the peer path supplies a media directory. `soak_log` writes the `SYNC_SOAK` heartbeat.

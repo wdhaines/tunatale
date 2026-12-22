@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures";
-import { BACKEND, backendAvailable, resetSRSItems } from "./helpers";
+import { BACKEND, backendAvailable, cardSet, resetSRSItems } from "./helpers";
 
 // tunatale-5i1p.12 (owner, 2026-12-05): a practice lesson's drill cards are New cards
 // suggestions on the Grade page: listed before the first Save, on by default, each
@@ -7,8 +7,8 @@ import { BACKEND, backendAvailable, resetSRSItems } from "./helpers";
 // read "0 new cards" and then made six.
 //
 // Real backend, real plan: an exercises-only lesson imported through the story
-// route, graded on the real Grade page. Nothing is declined here, so no not-wanted
-// mark outlives the run (resetSRSItems clears cards, not marks).
+// route, graded on the real Grade page. Its card set is this run's own: a deleted
+// drill card leaves a not-wanted mark (tunatale-h0q3.117).
 //
 // tunatale-h0q3.116 (owner, 2026-12-21): with nothing to grade there are no tabs; each
 // row says what its drill asks, and a saved lesson says where its cards went.
@@ -55,7 +55,7 @@ test("grade: a practice lesson's drill cards are listed, on, and counted before 
       drill("Han er der.", "Hun er der.", "She is there."),
     ],
     cards: {
-      set: "e2e-grade-drill",
+      set: cardSet("e2e-grade-drill"),
       items: [
         { kind: "drill", drill: 1, role: "male-1" },
         { kind: "drill", drill: 2, role: "male-1" },

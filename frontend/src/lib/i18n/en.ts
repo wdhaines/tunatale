@@ -774,6 +774,8 @@ export const en = {
   "gradePage.add": "Add ✓",
   "gradePage.off": "Off",
   "gradePage.notToday": "Not today",
+  // A waiting drill card: the sync brings it (tunatale-h0q3.117).
+  "gradePage.drillLater": "Later",
   // What a drill card asks, when its lesson has no line of its own (tunatale-h0q3.116).
   "gradePage.taskSubstitution": "Say it with the new word.",
   "gradePage.taskTransformation": "Change the sentence.",
@@ -802,6 +804,10 @@ export const en = {
   "gradePage.budgetFit": { one: "{count} fits today", other: "{count} fit today" },
   "gradePage.budgetWait": { one: "{count} waits", other: "{count} wait" },
   "gradePage.budgetMore": "Save this lesson again another day to add more. Tap one to add it now.",
+  "gradePage.restCome": "The rest come on their own, a few a day. Tap one to add it now.",
+  "gradePage.theseCome": "These come on their own, a few a day. Tap one to add it now.",
+  "gradePage.drillsCome":
+    "The drill cards come on their own, a few a day. The words wait for your next Save here.",
   "gradePage.usedByLesson": "{count} from {title}",
   "gradePage.usedByLabels": {
     one: "{count} word for the app's labels",

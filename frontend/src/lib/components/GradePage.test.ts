@@ -637,7 +637,7 @@ describe("GradePage — New cards", () => {
     const view = await ready();
     await fireEvent.click(view.getByRole("tab", { name: "New cards · 2" }));
     expect(view.getByRole("heading", { name: "Drill cards" })).toBeTruthy();
-    expect(within(rowOf("Ánhi ka.")).getByRole("button").textContent).toBe("Not today");
+    expect(within(rowOf("Ánhi ka.")).getByRole("button").textContent).toBe("Later");
     expect(view.getByRole("button", { name: "Save · 0 grades · 2 new cards" })).toBeTruthy();
   });
 

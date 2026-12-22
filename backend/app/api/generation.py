@@ -36,6 +36,7 @@ from app.models.strategy import ContentStrategy
 from app.srs.lesson_card_mint import (
     attach_lesson_card_audio,
     day_was_studied,
+    drill_suggestions,
     fill_deck_cue_context,
     lesson_card_rows,
     mint_lesson_cards,
@@ -218,7 +219,10 @@ async def import_story(body: ImportLessonRequest, request: Request):
     # import is a new lesson id, so the day's earlier listen is what counts.
     # Otherwise the cards wait for this lesson's own "I listened".
     if story.get("cards") and srs_db is not None and day_was_studied(srs_db, store, body.curriculum_id, body.day):
-        mint_lesson_cards(srs_db, request.state.language_code, story)
+        # Not the drill cards the deck lacks: they wait for the day's budget, and the sync's
+        # waiting_drills phase brings them a few a day (tunatale-h0q3.117).
+        waiting = frozenset(card.unit.disambig_key for card, _ in drill_suggestions(srs_db, story))
+        mint_lesson_cards(srs_db, request.state.language_code, story, skip=waiting)
         attach_lesson_card_audio(
             srs_db,
             lesson_card_rows(srs_db, story),

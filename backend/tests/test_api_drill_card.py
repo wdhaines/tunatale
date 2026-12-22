@@ -24,6 +24,7 @@ from app.storage.store import ContentStore
 from tests import test_lesson_card_mint as mint_tests
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
 from tests.test_lesson_card_list import _cards as _sentence_cards
+from tests.test_lesson_card_list import _story as _sentence_story
 from tests.test_lesson_drill_cards import EXPECTED_KEYS, _keys
 from tests.test_lesson_drill_cards import _story as _drill_story
 
@@ -224,7 +225,8 @@ class TestMintRoutes:
 
 
 class TestImportMintsDrills(mint_tests.TestImportMints):
-    """The import route's mint (a studied day) passes the story's drills too."""
+    """The import of a studied day leaves the drill cards the deck lacks to the sync's
+    ``waiting_drills`` phase (tunatale-h0q3.117, W8); one the deck has is corrected in place."""
 
     @staticmethod
     def _file() -> dict:
@@ -232,16 +234,29 @@ class TestImportMintsDrills(mint_tests.TestImportMints):
         story["key_phrases"] = [{"phrase": "Hei.", "translation": "Hi."}]
         return {"curriculum_id": "c1", "day": 2, "story": story}
 
+    @staticmethod
+    def _in_deck(db) -> None:
+        story = _drill_story()
+        mint_lesson_cards(db, "sl", {"cards": story["cards"], "drills": story["drills"]})
+        assert _keys(db) == EXPECTED_KEYS
+
     async def test_a_studied_day_mints_its_new_card_list_at_import(self):
+        """All but its drill cards: the list's sentence is made, its drill waits."""
         db = self._setup()
         db.record_listen("old-1")
+        story = _mixed_story() | {
+            "key_phrases": self._file()["story"]["key_phrases"],
+            "scenes": _sentence_story()["scenes"],
+        }
+        file = self._file() | {"story": story}
         async with _client() as c:
-            resp = await c.post("/api/story/import", json=self._file())
+            resp = await c.post("/api/story/import", json=file)
         assert resp.status_code == 201, resp.text
-        assert _keys(db) == EXPECTED_KEYS
+        assert _keys(db) == ["sent:test-01:1"]
 
     async def test_a_re_import_mints_nothing_twice(self):
         db = self._setup()
+        self._in_deck(db)
         db.record_listen("old-1")
         async with _client() as c:
             await c.post("/api/story/import", json=self._file())
@@ -250,6 +265,7 @@ class TestImportMintsDrills(mint_tests.TestImportMints):
 
     async def test_a_re_import_gives_a_minted_card_its_english_and_spelling_and_keeps_its_clips(self):
         db = self._setup()
+        self._in_deck(db)
         db.record_listen("old-1")
         later = self._file()
         drill = later["story"]["drills"][0]

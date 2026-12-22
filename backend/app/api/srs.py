@@ -88,6 +88,7 @@ from app.srs.anki_mirror.queue_stats import (
     advance_learning_cutoff,
     build_live_load_balancer,
     effective_review_budget,
+    new_card_budget_left,
     resolve_bury_new,
     resolve_col_crt,
     resolve_daily_new_cap,
@@ -2030,7 +2031,7 @@ def _build_listen_plan(
     # ── ONE budget and one ranking pool (F-2): NEW tracked cards and
     # creations compete on corpus frequency together ─────────────────────
     new_cap, _ = resolve_daily_new_cap(db)
-    intro_budget = max(0, new_cap - db.count_new_introduced_today(today) - db.count_new_created_today(today))
+    intro_budget = new_card_budget_left(db, today)
     live_new, _tail_new, ranked, live_creates = _allocate_intro_pool(
         new_state_rows, lemma_candidates, intro_budget, zipf=zipf, occurrences=words.occurrences
     )

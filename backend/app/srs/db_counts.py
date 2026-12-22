@@ -14,6 +14,7 @@ from app.srs.db_base import (
     _NON_REVIEWABLE_STATES,
     _anki_day_bounds_utc,
 )
+from app.srs.drill_card import is_drill_key
 
 #: Every direction with its card's sibling identity, ``sib``: the row's
 #: ``sibling_group`` when it has one (a lesson line's cards share one "TT Sentence"
@@ -215,6 +216,25 @@ class DbCountsMixin:
                 (start_iso, end_iso),
             ).fetchone()
             return row[0] if row else 0
+
+    def count_drill_cards_created_today(self, today: date) -> int:
+        """Lesson drill cards added in *today*'s Anki day, by a Save or by the sync (tunatale-h0q3.117)."""
+        start_iso, end_iso = _anki_day_bounds_utc(today)
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                "SELECT disambig_key FROM collocations WHERE created_at >= datetime(?) AND created_at < datetime(?)",
+                (start_iso, end_iso),
+            ).fetchall()
+        return sum(is_drill_key(r["disambig_key"] or "") for r in rows)
+
+    def has_unseen_drill_card(self) -> bool:
+        """Whether a drill card in the deck still waits for its first review, buried for today or not."""
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                "SELECT c.disambig_key FROM collocations c JOIN collocation_directions d ON d.collocation_id = c.id "
+                "WHERE d.reps = 0 AND d.state IN ('new', 'buried') AND c.disambig_key LIKE 'sent:%'"
+            ).fetchall()
+        return any(is_drill_key(r["disambig_key"]) for r in rows)
 
     def count_new_created_today(self, today: date) -> int:
         """Count distinct collocations created inside today's Anki-day window

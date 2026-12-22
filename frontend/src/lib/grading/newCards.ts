@@ -87,12 +87,31 @@ function usedBy(use: Plan["budget"]["used_by"][number]): string {
   }
 }
 
-/** Why some of *suggestions* wait: how many fit, and what used the day's new cards. Null when none waits. */
+/**
+ * What a card past the budget says on its button. The sync brings a waiting drill card on its own
+ * (tunatale-h0q3.117); with no sync, and for a word, only another Save does.
+ */
+export const waitLabel = (s: Suggestion, syncs: boolean): string =>
+  t(syncs && isDrill(s) ? "gradePage.drillLater" : "gradePage.notToday");
+
+/** How the *waiting* cards get added. */
+function comeLine(suggestions: Suggestion[], waiting: Suggestion[], syncs: boolean): string {
+  if (!syncs || !waiting.some(isDrill)) return t("gradePage.budgetMore");
+  if (!waiting.every(isDrill)) return t("gradePage.drillsCome");
+  return t(suggestions.some((s) => s.fits) ? "gradePage.restCome" : "gradePage.theseCome");
+}
+
+/**
+ * Why some of *suggestions* wait: how many fit, what used the day's new cards, and how the rest get added
+ * (*syncs*: the sync brings the drill cards). Null when none waits.
+ */
 export function budgetNote(
   suggestions: Suggestion[],
   budget: Plan["budget"],
-): { lead: string; used: string } | null {
-  const waiting = suggestions.filter(waits).length;
+  syncs: boolean,
+): { lead: string; used: string; more: string } | null {
+  const waitingCards = suggestions.filter(waits);
+  const waiting = waitingCards.length;
   if (waiting === 0) return null;
   const lead =
     budget.left === 0
@@ -102,5 +121,5 @@ export function budgetNote(
           wait: t("gradePage.budgetWait", { count: waiting }),
         });
   const used = budget.used_by.map(usedBy).join(", ");
-  return { lead, used: used && `${used}.` };
+  return { lead, used: used && `${used}.`, more: comeLine(suggestions, waitingCards, syncs) };
 }

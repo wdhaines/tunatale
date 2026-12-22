@@ -375,6 +375,11 @@ async def run_full_sync(
     with _phase(timings, "ui_cards"):
         sync.release_ui_cards(dry_run=dry_run)
 
+    # Then the drill cards a studied lesson still waits on (tunatale-h0q3.117), in what
+    # the UI words leave of the day. Also BEFORE the mint, and honours dry_run.
+    with _phase(timings, "waiting_drills"):
+        sync.release_waiting_drills(dry_run=dry_run)
+
     with _phase(timings, "create_new"):
         create_report = await sync.sync_create_new(
             # Minting may target a subdeck of the deck every other phase reads

@@ -7,12 +7,14 @@
 	 * only those rows (`POST .../grade`, where an absent row is untouched).
 	 * Design: .beads-tasks/briefs/design-grade-page-2026-11.md § The page.
 	 */
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { api } from '#lib/api.js';
-	import type { GradePlan, GradePlanCard, GradeRating, GradeResponse, TranscriptData } from '#lib/api.js';
+	import type { GradePlan, GradePlanCard, GradeRating, GradeResponse, PeerSyncResult, TranscriptData } from '#lib/api.js';
 	import { formatLocale, messageLocale, t } from '#lib/i18n/i18n.svelte.js';
 	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import { queueStatsStore } from '#lib/stores/queueStats.svelte.js';
+	import { syncStore } from '#lib/stores/sync.svelte.js';
+	import { languageStore } from '#lib/stores/language.svelte.js';
 	import { gradeRangePref } from '#lib/stores/gradeRangePref.svelte.js';
 	import {
 		dueTag,
@@ -24,7 +26,7 @@
 		stepRange,
 		type GradeRange
 	} from '#lib/grading/grade.js';
-	import { budgetNote, isDrill, suggestionsOf, waits, type Suggestion } from '#lib/grading/newCards.js';
+	import { budgetNote, isDrill, suggestionsOf, waitLabel, waits, type Suggestion } from '#lib/grading/newCards.js';
 	import DrillOffers from './DrillOffers.svelte';
 	import GradeButtons from './GradeButtons.svelte';
 	import SentenceLineEditor from './SentenceLineEditor.svelte';
@@ -82,7 +84,13 @@
 			const next = await api.getGradePlan(contentId, r);
 			// A slower response for a range since replaced must not win.
 			if (r !== range) return;
+			// What the learner chose stays chosen, though a sync can move a card across the budget.
+			const chosen = suggestions.filter((s) => flipped[sugKey(s)]).map((s) => [sugKey(s), isOn(s)] as const);
 			plan = next;
+			for (const [key, on] of chosen) {
+				const s = suggestions.find((x) => sugKey(x) === key);
+				flipped[key] = s !== undefined && s.fits !== on;
+			}
 			// The day's pattern forms the budget reaches start on (design § 8, owner 2026-11-22).
 			const offers = offeredSuggestions(next.suggestions.sentences, next.suggestions.sentence_budget);
 			for (const line of next.suggestions.sentences) {
@@ -105,6 +113,16 @@
 			(tr) => (transcript = tr),
 			() => {}
 		);
+	});
+
+	// A sync adds waiting drill cards and spends the day's budget (tunatale-h0q3.117): the plan on
+	// screen is stale. Only a result that lands while the page is open; the store outlives it.
+	let handledSync: PeerSyncResult | null = syncStore.lastResult;
+	$effect(() => {
+		const result = syncStore.lastResult;
+		if (result === null || result === handledSync) return;
+		handledSync = result;
+		untrack(() => void load(range));
 	});
 
 	function setRange(r: GradeRange) {
@@ -144,7 +162,7 @@
 	// ── New cards ──
 	const suggestions = $derived(plan ? suggestionsOf(plan.suggestions) : []);
 	const drills = $derived(suggestions.filter(isDrill));
-	const budget = $derived(plan ? budgetNote(suggestions, plan.suggestions.budget) : null);
+	const budget = $derived(plan ? budgetNote(suggestions, plan.suggestions.budget, languageStore.syncAvailable) : null);
 	const sugKey = (s: Suggestion) => `${s.kind}:${s.key}`;
 	// On by default when it fits the day's budget, off past it (owner: new cards on by default).
 	const isOn = (s: Suggestion) => s.fits !== Boolean(flipped[sugKey(s)]);
@@ -270,7 +288,7 @@
 
 {#snippet addToggle(s: Suggestion)}
 	<button class="toggle" aria-pressed={isOn(s)} onclick={() => toggle(s)}
-		>{isOn(s) ? t('gradePage.add') : waits(s) ? t('gradePage.notToday') : t('gradePage.off')}</button
+		>{isOn(s) ? t('gradePage.add') : waits(s) ? waitLabel(s, languageStore.syncAvailable) : t('gradePage.off')}</button
 	>
 {/snippet}
 
@@ -332,7 +350,7 @@
 		<div class="budget" role="note">
 			<strong>{budget.lead}</strong>
 			{#if budget.used}<span>{budget.used}</span>{/if}
-			<span>{t('gradePage.budgetMore')}</span>
+			<span>{budget.more}</span>
 		</div>
 	{/if}
 

@@ -167,4 +167,4 @@ def test_public_method_count_pinned() -> None:
     # +refresh_dictionary_also (the mint gives the row today's dictionary line, so the push after
     #  it can't write a stale one back — 3a69)
     # +list_new_cards_charged_today (who used the day's new cards, tunatale-h0q3.116)
-    assert count == 190
+    assert count == 192
