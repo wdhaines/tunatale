@@ -13,10 +13,10 @@
     "og": "a / some (object marker)",
     "si": "(name marker)"
   },
-  "_sense_lemmas": "Words that are several words, told apart by the sense a lesson line gives one use (tunatale-iiwm.19). Each maps the lemma whose card the use belongs to -> the words that name that sense. A sense naming none has no card: na 'well', ka in 'sa ka Doktor Fernandez' (___'s place) and after a number.",
+  "_sense_lemmas": "Words that are several words, told apart by the sense a lesson line gives one use (tunatale-iiwm.19). Each maps the lemma whose card the use belongs to -> the words that name that sense. The word a sense names first decides. The empty lemma holds the senses with no card: na 'well', ka in 'sa ka Doktor Fernandez' (___'s place) and after a number. An import refuses a sense named by none of these.",
   "sense_lemmas": {
-    "na": {"kana": ["that", "those"], "na": ["already", "now", "any more", "anymore"]},
-    "ka": {"ka": ["you"]}
+    "na": {"kana": ["that", "those"], "na": ["already", "now", "any more", "anymore", "no longer"], "": ["well"]},
+    "ka": {"ka": ["you"], "": ["linker", "___'s place"]}
   },
   "name_marker_short_forms": {
     "ni": "kini"

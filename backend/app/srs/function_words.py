@@ -88,19 +88,33 @@ def capitalised_short_forms(language_code: str) -> dict[str, str]:
 
 
 class SenseLemmas(dict[str, dict[str, tuple[str, ...]]]):
-    """``{word: {lemma: the words that name its sense}}`` for a language's many-in-one spellings."""
+    """``{word: {lemma: the words that name its sense}}`` for a language's many-in-one spellings.
+
+    The lemma ``""`` holds the senses that have no card.
+    """
+
+    def _named(self, word: str, sense: str) -> str | None:
+        """The lemma *sense* names, ``""`` included: the one whose word comes first in it. ``None`` when none does."""
+        text = sense.casefold()
+        found = [
+            (m.start(), lemma)
+            for lemma, names in self[word.casefold()].items()
+            for name in names
+            if (m := re.search(rf"\b{re.escape(name)}\b", text))
+        ]
+        return min(found)[1] if found else None
+
+    def names_sense(self, word: str, sense: str) -> bool:
+        """Whether the table knows *sense* as one of *word*'s, with a card or without."""
+        return self._named(word, sense) is not None
 
     def card_lemma(self, word: str, sense: str) -> str | None:
         """The lemma whose card a use of *word* meaning *sense* belongs to; ``None`` when no card holds it."""
-        text = sense.casefold()
-        for lemma, names in self[word.casefold()].items():
-            if any(re.search(rf"\b{re.escape(name)}\b", text) for name in names):
-                return lemma
-        return None
+        return self._named(word, sense) or None
 
     def lemmas(self, word: str) -> set[str]:
         """Every lemma *word* can be a use of."""
-        return set(self.get(word.casefold(), {}))
+        return set(self.get(word.casefold(), {})) - {""}
 
 
 @cache
