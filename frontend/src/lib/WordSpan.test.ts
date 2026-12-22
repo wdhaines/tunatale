@@ -550,6 +550,26 @@ describe("WordSpan", () => {
   });
 
   describe("twin rails (painted in the word's padding)", () => {
+    // tunatale-v7c4.1: one bar in both rails' place, so a cloze does not look half done.
+    it.each([
+      ["a produce-only cloze", { card_type: "cloze", understand_band: "none" }, true],
+      [
+        "an inflection cloze with a base card",
+        { card_type: "cloze", understand_band: "days" },
+        false,
+      ],
+      ["a word card", { card_type: "vocab", understand_band: "days" }, false],
+    ])("%s paints one rail: %s", (_name, fields, single) => {
+      const { container } = render(WordSpan, {
+        props: { word: makeWordToken({ srs_item_id: 1, produce_band: "weeks", ...fields }) },
+      });
+      const word = container.querySelector(".word") as HTMLElement;
+      expect(word.classList.contains("produce-only")).toBe(single);
+      expect(word.style.getPropertyValue("--rail-p-fill")).toBe("var(--band-weeks)");
+      const sides = [...container.querySelectorAll(".tt-side")].map((s) => s.textContent);
+      expect(sides.length).toBe(single ? 1 : 2);
+    });
+
     // Absent band fields are not "paint nothing" — they are "no card on either
     // side", which is a fact the reader shows, so they paint two dashed rails.
     it.each([

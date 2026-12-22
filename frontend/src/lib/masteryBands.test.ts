@@ -9,6 +9,7 @@ import {
   holdsLabel,
   sideLabel,
   masterySides,
+  isProduceOnly,
   isUnstarted,
   type MasteryBand,
 } from "./masteryBands";
@@ -249,11 +250,34 @@ describe("holdsLabel", () => {
       ).toEqual(["Understand: New", "Produce: Days · holds ~3 days"]);
     });
 
+    // tunatale-v7c4.1: ba, si and mga are clozes, which have no Understand card and never will.
+    it("a produce-only word has one line, not Understand: New", () => {
+      expect(
+        masterySides({
+          card_type: "cloze",
+          understand_band: "none",
+          produce_band: "weeks",
+          produce_stability: 10,
+        }),
+      ).toEqual(["Produce: Weeks · holds ~1 week"]);
+    });
+
     it("prototype pollution returns null", () => {
       expect(masterySides({ understand_band: "constructor", produce_band: "new" })).toBeNull();
       expect(masterySides({ understand_band: "months", produce_band: "__proto__" })).toBeNull();
     });
   });
+  describe("isProduceOnly", () => {
+    it.each([
+      ["a cloze with no Understand card", { card_type: "cloze", understand_band: "none" }, true],
+      ["a cloze whose base word has one", { card_type: "cloze", understand_band: "days" }, false],
+      ["a word card", { card_type: "vocab", understand_band: "none" }, false],
+      ["a word with no card", {}, false],
+    ])("%s", (_name, word, expected) => {
+      expect(isProduceOnly(word)).toBe(expected);
+    });
+  });
+
   describe("isUnstarted", () => {
     // The predicate behind the reader's blue: "nothing has been learned on
     // this side yet". Absent, "none" and "new" are one state to the learner.

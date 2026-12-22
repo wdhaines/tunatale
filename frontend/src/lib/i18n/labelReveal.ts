@@ -36,15 +36,21 @@ export function englishFor(shown: string): string | undefined {
   return english.get(normalize(shown));
 }
 
-/** A label's parameter in English: a switched label, or several joined by " · ". */
-export function englishParam(value: string): string {
-  return (
-    englishFor(value) ??
-    value
-      .split(" · ")
-      .map((part) => englishFor(part) ?? part)
-      .join(" · ")
-  );
+/** *shown* with every switched label in it in English: the whole of it, or parts joined by " · ". */
+export function englishParam(shown: string): string {
+  const whole = englishFor(shown);
+  if (whole !== undefined) return whole;
+  const parts = normalize(shown).split(" · ");
+  const out: string[] = [];
+  for (let i = 0; i < parts.length;) {
+    // The longest run first: a label may hold a dot of its own ("Sulti · 3").
+    let end = parts.length;
+    while (end > i + 1 && englishFor(parts.slice(i, end).join(" · ")) === undefined) end--;
+    const run = parts.slice(i, end).join(" · ");
+    out.push(englishFor(run) ?? run);
+    i = end;
+  }
+  return out.join(" · ");
 }
 
 function labelAt(target: EventTarget | null): { el: Element; en: string } | null {
@@ -52,8 +58,9 @@ function labelAt(target: EventTarget | null): { el: Element; en: string } | null
   const nearest = el?.closest("[data-own-long-press], [data-reveal-labels]");
   if (nearest?.hasAttribute("data-own-long-press")) return null;
   for (let depth = 0; el && el !== document.body && depth < MAX_DEPTH; depth++) {
-    const en = englishFor(el.textContent ?? "");
-    if (en !== undefined) return { el, en };
+    const shown = normalize(el.textContent ?? "");
+    const en = englishParam(shown);
+    if (en !== shown) return { el, en };
     el = el.parentElement;
   }
   return null;

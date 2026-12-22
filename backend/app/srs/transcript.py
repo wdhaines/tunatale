@@ -142,6 +142,9 @@ class WordToken:
     # Days past due over the ACTIVE direction's stability (_overdue_ratio);
     # None unless is_due. The reader's heavier-bold for overdue words.
     overdue_ratio: float | None = None
+    # Whole days until the ACTIVE direction is due (_due_in_days); None when it is due or
+    # not on the review ramp. The popover's "Not Due · in 8d" (tunatale-v7c4.1).
+    due_in_days: int | None = None
     # The reader's *Make a production card* (tunatale-dvdm.4): "offer" when the
     # word's dashed produce rail is one the sync's mint could serve once asked,
     # "asked" once asked and until the sync mints it, None otherwise.
@@ -418,6 +421,13 @@ def _overdue_ratio(ds: DirectionState, today: date) -> float | None:
     if not _is_due(ds, today) or ds.stability <= 0:
         return None
     return (today - ds.due_at.date()).days / ds.stability
+
+
+def _due_in_days(ds: DirectionState, today: date) -> int | None:
+    """Whole days until a direction on the review ramp is due; None when it is due or off the ramp."""
+    if not _is_reviewable(ds) or _is_due(ds, today):
+        return None
+    return (ds.due_at.date() - today).days
 
 
 def _inflection_feature_for(
@@ -883,6 +893,7 @@ def extract_transcript(
                 understand_progress: float | None = None
                 produce_progress: float | None = None
                 overdue_ratio_val: float | None = None
+                due_in_days_val: int | None = None
                 production_due_flag: bool = False
 
                 # Step 3b: Check card-less ignore list (inside the Step-3 unknown branch only)
@@ -902,6 +913,7 @@ def extract_transcript(
                     active_state_val = active_ds.state.value
                     is_due_flag = _is_due(active_ds, today)
                     overdue_ratio_val = _overdue_ratio(active_ds, today)
+                    due_in_days_val = _due_in_days(active_ds, today)
                     # Twin rails (bd tunatale-yh47): per-direction mastery bands.
                     # A word resolved to an exact-surface inflection cloze reads
                     # its PRODUCTION from the cloze itself, but its UNDERSTAND
@@ -1039,6 +1051,7 @@ def extract_transcript(
                         understand_progress=understand_progress,
                         produce_progress=produce_progress,
                         overdue_ratio=overdue_ratio_val,
+                        due_in_days=due_in_days_val,
                         production_request=None
                         if resolved_item_id not in production_requests
                         else ("asked" if production_requests[resolved_item_id] else "offer"),

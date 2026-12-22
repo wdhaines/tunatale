@@ -237,6 +237,7 @@ class TestTranscriptEndpoint:
             "understand_progress",
             "produce_progress",
             "overdue_ratio",
+            "due_in_days",
             "collocation_understand_band",
             "collocation_produce_band",
             "production_request",

@@ -2691,6 +2691,23 @@ class TestOverdueRatio:
         assert word.is_due is False
         assert word.overdue_ratio is None
 
+    def test_a_card_that_is_not_due_says_in_how_many_days(self):
+        """tunatale-v7c4.1: the popover names the day instead of a bare Not Due."""
+        assert self._word_due(date(2026, 6, 10), 5.0).due_in_days == 9
+
+    @pytest.mark.parametrize("due", [date(2026, 5, 22), date(2026, 6, 1)])
+    def test_a_due_card_has_no_days_to_go(self, due):
+        assert self._word_due(due, 5.0).due_in_days is None
+
+    def test_a_card_off_the_ramp_has_no_days_to_go(self):
+        self._word_due(date(2026, 6, 10), 5.0)
+        with self.db._get_conn() as conn:
+            conn.execute("UPDATE collocation_directions SET state = 'suspended'")
+            conn.commit()
+        lesson = _make_lesson([("female-1", "banka")])
+        data = extract_transcript(lesson, self.db, LowercaseLemmatizer(), today=self.today)
+        assert data.dialogue_lines[0].words[0].due_in_days is None
+
     def test_zero_stability_is_none(self):
         """No measured memory, no ratio — never a division by zero."""
         word = self._word_due(date(2026, 5, 22), 0.0)

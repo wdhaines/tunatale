@@ -446,6 +446,18 @@ describe("lessonMastery", () => {
     });
   });
 
+  it("a produce-only word counts on the Produce side alone", () => {
+    const word = { active_state: "review", progress: 0.5, produce_band: "weeks" };
+    const result = lessonMastery(
+      makeTranscript([
+        { ...word, lemma: "ba", card_type: "cloze", understand_band: "none" },
+        { ...word, lemma: "balay", card_type: "vocab", understand_band: "days" },
+      ]),
+    )!;
+    expect(result.sides.understand.bands).toEqual({ days: 1 });
+    expect(result.sides.produce.bands).toEqual({ weeks: 2 });
+  });
+
   describe("well-known words count as known", () => {
     // A card scheduled past the listen horizon is one the listen flow has stopped
     // asking about. Counting it as "review" made the metrics disagree with what

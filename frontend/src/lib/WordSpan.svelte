@@ -2,7 +2,7 @@
 	import type { GradeRating, WordToken } from './api';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import type { TooltipActions } from '#lib/components/Tooltip.svelte';
-	import { railPropsFor, isUnstarted, masterySides as masterySidesFn } from '#lib/masteryBands.js';
+	import { railPropsFor, isProduceOnly, isUnstarted, masterySides as masterySidesFn } from '#lib/masteryBands.js';
 	import { t } from '#lib/i18n/i18n.svelte.js';
 	import { wordGloss } from '#lib/wordGloss.js';
 
@@ -243,6 +243,7 @@
 		<span
 			class="word {colorClass}"
 			class:paint-rails={paintsRails}
+			class:produce-only={isProduceOnly(word)}
 			class:word-selected={selected}
 			class:word-due={word.is_due && !productionCloze}
 			class:word-overdue={!productionCloze && overdueRatio >= 1 && overdueRatio < 3}
@@ -387,5 +388,16 @@
 			left bottom 4px,
 			left bottom 0,
 			left bottom 0;
+	}
+	/* A produce-only card (tunatale-v7c4.1): one bar in the place of both rails, so
+	   it reads as whole and the line does not move. */
+	.word.paint-rails.produce-only {
+		background-image:
+			linear-gradient(var(--rail-p-fill, transparent), var(--rail-p-fill, transparent)),
+			var(--rail-p-track, var(--band-track, #e4e9e6));
+		background-size:
+			var(--rail-p-pct, 0%) 7px,
+			100% 7px;
+		background-position: left bottom 0;
 	}
 </style>

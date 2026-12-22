@@ -17,7 +17,7 @@
 		onDrillIn?: (() => void) | null;
 		onChildClick?: () => void;
 		masteryLabel?: string | null;
-		masterySides?: readonly [string, string] | null;
+		masterySides?: readonly string[] | null;
 	}
 	let {
 		translation,

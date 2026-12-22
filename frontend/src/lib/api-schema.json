@@ -6470,6 +6470,17 @@
             ],
             "title": "Collocation Understand Band"
           },
+          "due_in_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due In Days"
+          },
           "gloss": {
             "anyOf": [
               {
@@ -6723,6 +6734,7 @@
           "understand_progress",
           "produce_progress",
           "overdue_ratio",
+          "due_in_days",
           "collocation_understand_band",
           "collocation_produce_band"
         ],

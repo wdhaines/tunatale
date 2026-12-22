@@ -2688,7 +2688,7 @@ The `WordToken` fields fall into five groups:
 |---|---|---|
 | Identity | `surface`, `lemma`, `prefix_punct`, `suffix_punct`, `srs_item_id`, `translation`, `card_type` | display, and which card a click targets |
 | Lesson meaning | `gloss` (the lesson's in-context gloss, whatever the card says), `parts` (the word glossed by its parts, from the language's `parts_fn`, or a joined word's host and marker from its `joined_parts_fn`; Cebuano only, ranked by `gloss`) | the popover's first lines (§8.5, §8.11) |
-| Reader paint | `understand_band`, `produce_band`, `*_stability`, `*_progress`, `is_due`, `overdue_ratio`, `production_due` | rails, bold weight, blur-as-cloze (§13) |
+| Reader paint | `understand_band`, `produce_band`, `*_stability`, `*_progress`, `is_due`, `due_in_days`, `overdue_ratio`, `production_due` | rails, bold weight, blur-as-cloze (§13) |
 | Lesson roll-up | `recognition_state`, `recognition_is_due`, `well_known`, `progress` | the mastery line (§8.7) |
 | Click affordances | `active_direction`, `active_state`, `recognition_reviewable`, `inflectable`, `inflection_feature`, `known_marked` | what the popover offers (§8.8, §8.11) |
 
@@ -4576,7 +4576,7 @@ export function masterySides(bands: {
 ```
 
 - **Colour** is mastery hue from the word's progress; unknown, ignored and suspended words get fixed classes.
-- **Twin rails** under a word show per-direction strength (recognition and production) as a coloured, length-proportional fill, from the backend's band vocabulary (`mastery.py::direction_band`); a never-studied card, no card and an absent band are one "not started" state, because whether a row exists is not something the learner can act on.
+- **Twin rails** under a word show per-direction strength (recognition and production) as a coloured, length-proportional fill, from the backend's band vocabulary (`mastery.py::direction_band`); a never-studied card, no card and an absent band are one "not started" state, because whether a row exists is not something the learner can act on. A produce-only card (a cloze such as *ba*, `masteryBands.ts::isProduceOnly`) draws one bar in the place of both.
 - **Weight** marks what is due: a due recognition direction renders bold, and `WordToken.overdue_ratio` (computed backend-side relative to stability, since a 2-day memory a week late is lost while a 6-month one is fine) steps it to 800 at one stability overdue and 900 at three.
 - **The reader's chips** (`ReaderChips.svelte`) sit in the sticky card in Read, drawn like Listen's setting chips. English cycles Off, Idiomatic (the line translation), Literal (the per-word gloss), Both (`stores/readerEnglishPref.svelte.ts`); Recall is Blurred or Off. Both persist. With the player collapsed only Recall stays, on the action row beside the Grade pill. In Read the player itself always plays natural speed with no spoken English and ignores hands-free; the Listen choices are kept and apply again on switching back (`LessonPlayer.svelte`, `effectiveEnun` / `effectiveEnglish` / `syncEffectiveHandsFree`).
 - **Blur-as-cloze**: with the per-device Recall chip on Blurred (default off, `stores/readerProductionPref.svelte.ts`), a word whose *production* direction is due blurs instead of bolding. Tapping reveals it and grades nothing; only the popover's four ratings (Again / Hard / Good / Easy) write, and they grade production through the review queue's own endpoint. With Recall off the reader is exactly the recognition-only reader.
