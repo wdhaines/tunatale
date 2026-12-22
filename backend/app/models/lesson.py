@@ -237,6 +237,22 @@ def story_line_characters(story: dict) -> list[tuple[str, str | None]]:
     return lines
 
 
+def story_line_senses(story: dict) -> list[tuple[str, dict[int, str]]]:
+    """Each dialogue line the Natural Speed section keeps, as (text, its words' senses), in order (tunatale-iiwm.19).
+
+    ``senses`` is ``[[word position from 0, gloss], ...]``: what a word means in this
+    line, where that is not the one gloss the lesson gives its spelling. The same
+    lines as :func:`story_line_characters`.
+    """
+    return [
+        (line["text"], {int(position): gloss for position, gloss in line.get("senses") or []})
+        for scene in story.get("scenes") or []
+        if isinstance(scene, dict) and scene.get("label")
+        for line in scene.get("lines", [])
+        if isinstance(line, dict) and line.get("speaker") and line.get("text")
+    ]
+
+
 #: The dialogue gloss kinds a name carries: a person, and any other name (a place, a title, a brand).
 NAME_KINDS = frozenset({"name", "person"})
 

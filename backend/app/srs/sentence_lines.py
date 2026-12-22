@@ -39,6 +39,7 @@ from app.models.srs_item import Direction, SRSItem
 from app.srs.lesson_cards import COURSE_SOURCE, lesson_cards
 from app.srs.pattern_forms import FormReader, lesson_word_pattern
 from app.srs.sentence_card import Cue, Gloss, SentenceCard, sentence_card
+from app.srs.tokenizer import tokenize
 
 WORD = re.compile(r"\w+(?:['’-]\w+)*")
 
@@ -238,15 +239,32 @@ def _lesson_glosses(lesson: Lesson) -> dict[str, str]:
     return {word.casefold(): gloss for word, gloss in (lesson.generation_metadata.get("token_glosses") or {}).items()}
 
 
-def _word_glosses(text: str, glosses: dict[str, str]) -> tuple[Gloss, ...]:
-    """The lesson's gloss of each word of *text* it glosses, as written, in order, once each."""
+def _line_glosses(line: dict, glosses: dict[str, str]) -> tuple[Gloss, ...]:
+    """The gloss of each word of a scene line, as written, in order: the line's own sense of it
+    (``senses``, tunatale-iiwm.19), else the lesson's gloss of its spelling.
+
+    A spelling is listed once, unless its uses in this line differ ("Di na na mahangyo?"): then
+    once per use, so that :func:`own_gloss` can tell which use a blank is.
+    """
+    # ``senses`` counts words as ``tokenize`` does: the written pieces that hold more than punctuation.
+    pieces = [m for m in re.finditer(r"\S+", line["text"]) if tokenize(m.group())]
+    senses = {pieces[p].span(): gloss for p, gloss in line.get("senses") or [] if 0 <= p < len(pieces)}
+    uses: list[Gloss] = []
+    for m in WORD.finditer(line["text"]):
+        said = next((g for (start, end), g in senses.items() if start <= m.start() and m.end() <= end), None)
+        gloss = said or glosses.get(m.group().casefold())
+        if gloss is not None:
+            uses.append(Gloss(m.group(), gloss))
+    meanings: dict[str, set[str]] = {}
+    for use in uses:
+        meanings.setdefault(use.word.casefold(), set()).add(use.gloss)
     out: list[Gloss] = []
     seen: set[str] = set()
-    for m in WORD.finditer(text):
-        key = m.group().casefold()
-        if key in glosses and key not in seen:
+    for use in uses:
+        key = use.word.casefold()
+        if key not in seen or len(meanings[key]) > 1:
             seen.add(key)
-            out.append(Gloss(m.group(), glosses[key]))
+            out.append(use)
     return tuple(out)
 
 
@@ -262,7 +280,7 @@ def _scene_card(
             text=before["text"],
             spoken=before["text"],
             english=before["translation"],
-            glosses=_word_glosses(before["text"], glosses),
+            glosses=_line_glosses(before, glosses),
         )
     return SentenceCard(
         lesson_id=set_id,
@@ -271,7 +289,7 @@ def _scene_card(
         text=line["text"],
         spoken=line["text"],
         english=line["translation"],
-        glosses=_word_glosses(line["text"], glosses),
+        glosses=_line_glosses(line, glosses),
         cue=cue,
     )
 
@@ -292,9 +310,17 @@ def _reviewed(item: SRSItem) -> bool:
     return prod is not None and (prod.reps > 0 or prod.last_review is not None)
 
 
-def _own_gloss(card: SentenceCard, span: tuple[int, int]) -> str:
+def own_gloss(card: SentenceCard, span: tuple[int, int]) -> str:
+    """The line's own gloss of the word at *span* (case ignored), or "".
+
+    A card that lists the word once per use (:func:`_line_glosses`) gives this use's.
+    """
     word = card.text[span[0] : span[1]].casefold()
-    return next((g.gloss for g in card.glosses if g.word.casefold() == word), "")
+    listed = [g.gloss for g in card.glosses if g.word.casefold() == word]
+    uses = [m.start() for m in WORD.finditer(card.text) if m.group().casefold() == word]
+    if len(listed) == len(uses) and span[0] in uses:
+        return listed[uses.index(span[0])]
+    return listed[0] if listed else ""
 
 
 def read_line(db, listed: ListLine, marks: set[str]) -> SentenceLine:
@@ -317,7 +343,7 @@ def read_line(db, listed: ListLine, marks: set[str]) -> SentenceLine:
         return LineToken(start, end, part, OFF, "mine", False, _gloss(span))
 
     def _gloss(span):
-        return _own_gloss(card, span) if span else ""
+        return own_gloss(card, span) if span else ""
 
     tokens = []
     # A list blank spanning several words (live: "na lang") is one token over all of them.

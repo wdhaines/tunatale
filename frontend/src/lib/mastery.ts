@@ -77,6 +77,8 @@ export function lessonMastery(transcript: {
 
   for (const line of transcript.dialogue_lines) {
     for (const word of line.words) {
+      // A use no card holds (ka in "at ___'s place") can share its lemma with one that has: skip it unseen.
+      if (word.active_state === "card_free") continue;
       if (seen.has(word.lemma)) continue;
       seen.add(word.lemma);
       entries.push({

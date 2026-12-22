@@ -63,6 +63,29 @@ describe("WordSpan", () => {
       expect(getByRole("button", { name: "Start learning" })).toBeTruthy();
     });
 
+    it("offers a use no card holds nothing to start, rate or ignore, and paints it as a plain word", () => {
+      // Cebuano ka in "sa ka Doktor Fernandez" (tunatale-iiwm.19): the ka card is 'you'.
+      const { queryByRole, container } = render(WordSpan, {
+        props: {
+          word: makeWordToken({
+            surface: "ka",
+            lemma: "ka",
+            active_state: "card_free",
+            srs_item_id: null,
+            gloss: "___'s place",
+            translation: "___'s place",
+          }),
+          onWordClick: vi.fn(),
+          tooltipActions: { onIgnoreLemma: vi.fn(), onUnignoreLemma: vi.fn() } as never,
+        },
+      });
+      expect(queryByRole("button", { name: /start learning|again|good|ignore/i })).toBeNull();
+      expect(container.querySelector(".word-unstarted, .word-ignored")).toBeNull();
+      expect(container.textContent).toContain("___'s place");
+      expect(container.textContent).not.toContain("Understand");
+      expect(container.textContent).not.toContain("Not Due");
+    });
+
     it("shows ratings for a due tracked word", () => {
       const word = makeWordToken({ is_due: true, active_direction: "production", srs_item_id: 7 });
       const { getByText } = render(WordSpan, {

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from datetime import date
 from typing import NamedTuple
@@ -27,6 +28,7 @@ from app.models.lesson import (
     story_gloss_words,
     story_lemmas,
     story_line_characters,
+    story_line_senses,
     story_markers,
     story_parts,
 )
@@ -39,6 +41,7 @@ from app.srs.function_words import (
     is_a1_morphology_feature,
     is_clozes_only_verb,
     name_marker_short_forms,
+    sense_lemmas,
     ud_feats_to_tt_feature,
 )
 from app.srs.lemmatizer import (
@@ -53,6 +56,8 @@ from app.srs.lemmatizer import (
 from app.srs.mastery import band_stability, compute_mastery_progress, direction_band, is_well_known, side_progress
 from app.srs.sense_match import sense_overlap, shared_sense_card
 from app.srs.tokenizer import tokenize
+
+_log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -222,6 +227,29 @@ def course_readings(story: dict) -> CourseReadings:
     return CourseReadings(story_lemmas(story), story_markers(story))
 
 
+#: ``WordToken.srs_state`` for a use no card holds (ka in 'sa ka Doktor Fernandez'), whatever cards
+#: its spelling has: nothing to start, ignore or rate (tunatale-iiwm.19).
+CARD_FREE = "card_free"
+
+
+def lesson_line_senses(lesson: Lesson, texts: list[str]) -> list[dict[int, str]]:
+    """The senses the story gives the words of each of *texts*, the lesson's Natural Speed lines.
+
+    For the reader and the listen/Grade counts alike. A story that no longer matches
+    its lines gives none, so a sense never lands on the wrong word, and the log says so.
+    """
+    story_lines = story_line_senses(lesson_story(lesson))
+    if not any(senses for _, senses in story_lines):
+        return [{} for _ in texts]
+    if [text for text, _ in story_lines] != texts:
+        _log.warning("LINE_SENSES_UNREAD lesson=%r: its story and its lines differ", lesson.title)
+        return [{} for _ in texts]
+    for text, senses in story_lines:
+        if any(not 0 <= position < len(tokenize(text)) for position in senses):
+            _log.warning("LINE_SENSES_UNREAD lesson=%r line=%r: no word at a sense's position", lesson.title, text)
+    return [senses for _, senses in story_lines]
+
+
 class LineReadings(NamedTuple):
     """One line's words, as the reader and a listen both read them (tunatale-u8nz.37)."""
 
@@ -231,6 +259,13 @@ class LineReadings(NamedTuple):
     lemmas: list[str]
     #: The markers each word joined to its host (``kog``: ``("og",)``); ``()`` for every other word.
     markers: list[tuple[str, ...]]
+    #: What each word means in this line, where the line says; ``None`` for every other word.
+    senses: list[str | None]
+    #: The spelling to look each word's card up by: its own, or kana for na 'that'. A lookup
+    #: that misses falls back to the spelling, and na's card is 'already'.
+    card_surfaces: list[str]
+    #: Whether this use of the word has no card, whatever cards its spelling has.
+    card_free: list[bool]
 
 
 def line_readings(
@@ -241,6 +276,7 @@ def line_readings(
     course: CourseReadings,
     db: SRSDatabase | None = None,
     model_version: str = "",
+    senses: dict[int, str] | None = None,
 ) -> LineReadings:
     """THE reading of one line's words, for the reader and the listen/Grade counts alike.
 
@@ -248,19 +284,35 @@ def line_readings(
     ``build_phrase_index`` pattern). A word the course reads (a host, a name or a
     loan) takes the course's markers or none, never the table's: the table reads
     ``mang`` as man + nga where the book says man + ang, and the person Ting as ti + nga.
+
+    *senses* is the line's own (``lesson_line_senses``): it names the card a use of a
+    many-in-one spelling belongs to (``sense_lemmas``), na 'that' being kana.
     """
     analysed = analyze_surfaces_in_context(surfaces, text, lemmatizer, language_code, db, model_version)
     lemmas: list[str] = []
     markers: list[tuple[str, ...]] = []
-    for surface, (lemma, marker) in zip(surfaces, analysed, strict=True):
+    word_senses: list[str | None] = []
+    card_surfaces: list[str] = []
+    card_free: list[bool] = []
+    many = sense_lemmas(language_code)
+    for position, (surface, (lemma, marker)) in enumerate(zip(surfaces, analysed, strict=True)):
         key = surface.casefold()
-        if key in course.lemmas:
+        sense = (senses or {}).get(position)
+        # The card this use belongs to: another lemma's, the spelling's own (as read below), or none.
+        card = many.card_lemma(key, sense) if sense is not None and key in many else key
+        word_senses.append(sense)
+        card_free.append(card is None)
+        card_surfaces.append(surface if card in (None, key) else card)
+        if card is not None and card != key:
+            lemmas.append(card)
+            markers.append(())
+        elif key in course.lemmas:
             lemmas.append(course.lemmas[key])
             markers.append(course.markers.get(key, ()))
         else:
             lemmas.append(lemma)
             markers.append((marker,) if marker else ())
-    return LineReadings([lemma for lemma, _ in analysed], lemmas, markers)
+    return LineReadings([lemma for lemma, _ in analysed], lemmas, markers, word_senses, card_surfaces, card_free)
 
 
 def build_collocation_lemma_key(text: str, lemmatizer: Lemmatizer, language_code: str) -> str:
@@ -768,9 +820,13 @@ def extract_transcript(
             else [None] * len(l2_phrases)
         )
 
-        for phrase, character in zip(l2_phrases, characters, strict=True):
+        line_senses = lesson_line_senses(lesson, [p.text for p in l2_phrases])
+
+        for phrase, character, senses in zip(l2_phrases, characters, line_senses, strict=True):
             surfaces = tokenize(phrase.text)
-            readings = line_readings(surfaces, phrase.text, lemmatizer, lesson.language_code, course, db, model_version)
+            readings = line_readings(
+                surfaces, phrase.text, lemmatizer, lesson.language_code, course, db, model_version, senses
+            )
             # A phrase card's key is the lemmatizer's, not the lesson's own reading (tunatale-h08n).
             span_lemmas, lemmas = readings.span_lemmas, readings.lemmas
 
@@ -798,6 +854,9 @@ def extract_transcript(
                     # once, and ni's gloss is the marker's ('of'). Only kini's own
                     # gloss speaks for this reading.
                     gloss = gloss_map.get(lemma) or None
+                if readings.senses[i] is not None:
+                    # What the word means HERE beats every gloss of its spelling (tunatale-iiwm.19).
+                    gloss = readings.senses[i]
                 # Resolution order: 1) exact-surface inflection cloze, 2) base, 3) unknown
                 resolved_item: object = None
                 resolved_item_id: int | None = None
@@ -806,7 +865,7 @@ def extract_transcript(
                 # Step 1: Gather inflection clozes for this lemma
                 if lemma not in inflection_cache:
                     inflection_cache[lemma] = list(db.get_inflection_clozes_for_lemma(lemma))
-                inflection_clozes = inflection_cache[lemma]
+                inflection_clozes = [] if readings.card_free[i] else inflection_cache[lemma]
 
                 # Step 1a: Try exact-surface inflection cloze
                 inflection_match: tuple[int, object] | None = None
@@ -830,17 +889,21 @@ def extract_transcript(
                     # ('ferskt' under 'fersk', consulted LAST so a form that is
                     # another card's headword still resolves to that card).
                     # Clozes-only verbs (e.g. biti) have no base card — None.
-                    result = _resolve_base_card(
-                        db,
-                        surface,
-                        lemma,
-                        base_cache,
-                        surface_base_cache,
-                        variant_index,
-                        inflection_index,
-                        lesson.language_code,
-                        token_upos,
-                        gloss or "",
+                    result = (
+                        None
+                        if readings.card_free[i]
+                        else _resolve_base_card(
+                            db,
+                            readings.card_surfaces[i],
+                            lemma,
+                            base_cache,
+                            surface_base_cache,
+                            variant_index,
+                            inflection_index,
+                            lesson.language_code,
+                            token_upos,
+                            gloss or "",
+                        )
                     )
                     if result is not None:
                         item_id, item = result
@@ -897,7 +960,9 @@ def extract_transcript(
                 production_due_flag: bool = False
 
                 # Step 3b: Check card-less ignore list (inside the Step-3 unknown branch only)
-                if resolved_item is None and lemma.lower() in ignored_lemmas:
+                if readings.card_free[i]:
+                    srs_state = active_state_val = CARD_FREE
+                elif resolved_item is None and lemma.lower() in ignored_lemmas:
                     srs_state = "ignored"
                     active_state_val = "ignored"
                     progress_val = None
@@ -925,7 +990,7 @@ def extract_transcript(
                     if inflection_match is not None:
                         base_result = _resolve_base_card(
                             db,
-                            surface,
+                            readings.card_surfaces[i],
                             lemma,
                             base_cache,
                             surface_base_cache,

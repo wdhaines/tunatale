@@ -30,7 +30,9 @@ from app.models.lesson import (
     project_key_phrases,
     story_scenes,
 )
+from app.srs.function_words import sense_lemmas
 from app.srs.lesson_cards import validate_cards, validate_exercises
+from app.srs.tokenizer import tokenize
 from app.storage.store import ContentStore
 
 
@@ -151,6 +153,43 @@ def _validate_english_line(text: str, path: str, language: Language | None, name
         raise ValueError(f"{path} says {word!r} unmarked, which the English voice reads as English: {advice}")
 
 
+def _validate_senses(line: dict, path: str, language: Language | None) -> None:
+    """``senses``: what words of this line mean in it, as ``[[word position from 0, gloss], ...]`` (tunatale-iiwm.19).
+
+    The reader, Grade and every badge asked for with this lesson read it, so a bad
+    one breaks them all. With a *language*, a spelling that is several words
+    (``sense_lemmas``) must be given a sense its table knows: one it does not know
+    would drop the use's card without a word. And a line that says any sense says
+    one for each such word, which also catches a position that is one word off.
+    """
+    senses = line["senses"]
+    if not isinstance(senses, list):
+        raise ValueError(f"{path} must be a list of [word position, gloss] pairs")
+    words = tokenize(line["text"])
+    given: dict[int, str] = {}
+    for entry in senses:
+        match entry:
+            case [int(position), str(gloss)] if not isinstance(position, bool) and gloss.strip():
+                pass
+            case _:
+                raise ValueError(f"{path}: {entry!r} is not a [word position, gloss] pair")
+        if not 0 <= position < len(words):
+            raise ValueError(f"{path}: {line['text']!r} has no word {position} (counted from 0)")
+        if position in given:
+            raise ValueError(f"{path} gives word {position} twice")
+        given[position] = gloss
+    if language is None or not given:
+        return
+    many = sense_lemmas(language.code)
+    for position, word in enumerate(words):
+        if word.casefold() not in many:
+            continue
+        if position not in given:
+            raise ValueError(f"{path} gives no sense to {word!r}, word {position}: it is several words in one spelling")
+        if not many.names_sense(word, given[position]):
+            raise ValueError(f"{path}: {given[position]!r} is no sense of {word!r} that function_words.json knows")
+
+
 def _validate_shown(drill: dict, path: str) -> None:
     """``shown`` and ``shown_english`` (tunatale-h0q3.109): the steps said for the learner, and the model's English."""
     steps = len(drill["steps"])
@@ -251,6 +290,8 @@ def validate_story(story: object, language: Language | None = None) -> None:
             _require(line, f"{scenes_path}[{i}].lines[{j}]", ("speaker", "text", "translation"))
             if known is not None:
                 _require_known_speaker(line["speaker"], language)
+            if "senses" in line:
+                _validate_senses(line, f"{scenes_path}[{i}].lines[{j}].senses", language)
             if "character" in line or "take_role" in story:
                 _require(line, f"{scenes_path}[{i}].lines[{j}]", ("character",))
     if "take_role" in story:

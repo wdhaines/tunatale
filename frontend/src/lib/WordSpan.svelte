@@ -96,7 +96,9 @@
 	// the old `.paint-untracked` rule drew by hand. An ignored word is the one
 	// that paints nothing — it is already struck through in grey, and rails
 	// under it would describe a card the user has said they do not want.
-	const paintsRails = $derived(!hideRails && word.active_state !== 'ignored');
+	// A use no card holds (Cebuano ka in "at ___'s place") has nothing to rate, start or draw a rail for.
+	const cardFree = $derived(word.active_state === 'card_free');
+	const paintsRails = $derived(!hideRails && word.active_state !== 'ignored' && !cardFree);
 	const railProps = $derived.by(
 		() => (paintsRails ? railPropsFor(word) : null),
 	);
@@ -113,7 +115,7 @@
 	const colorClass = $derived(
 		word.active_state === 'suspended' || word.active_state === 'ignored'
 			? 'word-ignored'
-			: unstarted
+			: unstarted && !cardFree
 				? 'word-unstarted'
 				: ''
 	);
@@ -141,7 +143,7 @@
 	});
 
 	// Twin-rail "Understand: … / Produce: …" label for tracked words.
-	const masterySides = $derived(masteryLabel != null ? null : masterySidesFn(word));
+	const masterySides = $derived(masteryLabel != null || cardFree ? null : masterySidesFn(word));
 
 	// Undo cycle: when the page says THIS word holds the last (still-local)
 	// grade, the grade button flips to "Undo ↩" — even though the word is no

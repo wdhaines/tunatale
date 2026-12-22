@@ -40,7 +40,7 @@ from collections.abc import Collection
 from app.models.lesson import Lesson, SectionType
 from app.models.srs_item import DirectionState, SRSItem, SRSState
 from app.srs.lemmatizer import Lemmatizer, get_lemmatizer
-from app.srs.transcript import WordToken, extract_transcript
+from app.srs.transcript import CARD_FREE, WordToken, extract_transcript
 
 # The states that mean the learner understands a card. One definition for the
 # drill: the roots it may drill (``grammar_lesson._understood``) and the words
@@ -82,7 +82,7 @@ def _resting(srs_db, state: str | None, card_id: int | None) -> bool:
 def _has(word: WordToken, taught: Collection[str], srs_db) -> bool:
     return (
         word.srs_state in _UNDERSTOOD_VALUES
-        or word.srs_state == _IGNORED
+        or word.srs_state in (_IGNORED, CARD_FREE)
         or word.collocation_srs_state in _UNDERSTOOD_VALUES
         or fold(word.surface) in taught
         or _resting(srs_db, word.srs_state, word.srs_item_id)

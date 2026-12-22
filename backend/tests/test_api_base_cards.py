@@ -69,6 +69,25 @@ class TestCreateBaseCard:
         assert coll.directions[Direction.RECOGNITION].state == SRSState.NEW
         assert coll.directions[Direction.PRODUCTION].state == SRSState.NEW
 
+    async def test_na_that_starts_a_kana_word_card_not_a_cloze(self, api_app_state):
+        """tunatale-iiwm.19: the reader sends na 'that' as kana. The particle na is a function word; kana is not."""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            resp = await client.post(
+                "/api/srs/items/base",
+                json={
+                    "surface": "na",
+                    "lemma": "kana",
+                    "sentence": "Di na na mahangyo?",
+                    "language_code": "ceb",
+                    "translation": "that (just mentioned)",
+                },
+                headers={"X-TT-Language": "ceb"},
+            )
+        assert resp.status_code == 200
+        item = resp.json()["item"]
+        assert (item["text"], item["card_type"]) == ("kana", "vocab")
+        assert item["directions"]["recognition"] is not None
+
     async def test_verb_base_card_reglossed_to_bare_form(self, api_app_state, monkeypatch):
         """A verb → LLM re-glosses to the bare dictionary form (not the conjugation)."""
         _stub_verb(monkeypatch, "pokazem", "pokazati")

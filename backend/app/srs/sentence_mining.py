@@ -25,7 +25,7 @@ from app.models.lesson import Lesson
 from app.models.srs_item import SRSItem
 from app.srs.lesson_cards import LessonCard
 from app.srs.sentence_card import SentenceCard, sentence_card
-from app.srs.sentence_lines import ListLine, PatternForms, _reviewed, left_over_lines, list_lines, read_line
+from app.srs.sentence_lines import ListLine, PatternForms, _reviewed, left_over_lines, list_lines, own_gloss, read_line
 
 #: The line's takes, which every card of the line plays (``app.audio.sentence_card_audio``).
 _TAKE_KINDS = ("audio_tts_sentence", "audio_cue")
@@ -127,12 +127,6 @@ def plan_blank(
         if c.blank[0] < span[1] and span[0] < c.blank[1]:
             raise BlankOverlaps(f"{span} overlaps the blank {c.blank} of {line_key!r}")
     return BlankPlan(card, None)
-
-
-def own_gloss(card: SentenceCard, span: tuple[int, int]) -> str:
-    """The line's own gloss of the word at *span* (case ignored), or ""."""
-    word = card.text[span[0] : span[1]].casefold()
-    return next((g.gloss for g in card.glosses if g.word.casefold() == word), "")
 
 
 def add_blank(

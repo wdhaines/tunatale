@@ -87,6 +87,51 @@ def capitalised_short_forms(language_code: str) -> dict[str, str]:
     return dict(_load_short_forms(language_code, "capitalised_short_forms"))
 
 
+class SenseLemmas(dict[str, dict[str, tuple[str, ...]]]):
+    """``{word: {lemma: the words that name its sense}}`` for a language's many-in-one spellings.
+
+    The lemma ``""`` holds the senses that have no card.
+    """
+
+    def _named(self, word: str, sense: str) -> str | None:
+        """The lemma *sense* names, ``""`` included: the one whose word comes first in it. ``None`` when none does."""
+        text = sense.casefold()
+        found = [
+            (m.start(), lemma)
+            for lemma, names in self[word.casefold()].items()
+            for name in names
+            if (m := re.search(rf"\b{re.escape(name)}\b", text))
+        ]
+        return min(found)[1] if found else None
+
+    def names_sense(self, word: str, sense: str) -> bool:
+        """Whether the table knows *sense* as one of *word*'s, with a card or without."""
+        return self._named(word, sense) is not None
+
+    def card_lemma(self, word: str, sense: str) -> str | None:
+        """The lemma whose card a use of *word* meaning *sense* belongs to; ``None`` when no card holds it."""
+        return self._named(word, sense) or None
+
+    def lemmas(self, word: str) -> set[str]:
+        """Every lemma *word* can be a use of."""
+        return set(self.get(word.casefold(), {})) - {""}
+
+
+@cache
+def sense_lemmas(language_code: str) -> SenseLemmas:
+    """Spellings that are several words, told apart by the sense a lesson line gives a use (tunatale-iiwm.19).
+
+    Cebuano ``na`` is 'already' or short for ``kana`` 'that'; ``ka`` is 'you', or a
+    linker or "___'s place", which have no card. Read only for a use whose line says
+    its sense (``story_line_senses``). Empty for a language with no such word.
+    """
+    path = get_function_words_path(language_code)
+    if path is None or not path.exists():
+        return SenseLemmas()
+    data = json.loads(path.read_text(encoding="utf-8")).get("sense_lemmas", {})
+    return SenseLemmas({w: {lemma: tuple(names) for lemma, names in by.items()} for w, by in data.items()})
+
+
 def fixed_gloss(token: str, language_code: str) -> str | None:
     """Return the curated gloss for *token*, or ``None`` when it has none.
 
@@ -158,10 +203,13 @@ def is_function_word_for(
     # A marker that is also a long word's short form (Cebuano ni, kini's) is that
     # word's surface here, not evidence that the long word is a function word.
     short_of = name_marker_short_forms(language_code)
+    senses = sense_lemmas(language_code)
     return any(
         is_function_word(s, language_code, upos=upos_map.get(s.casefold()))
         for s in surfaces
         if short_of.get(s.casefold()) != lemma.casefold()
+        # Nor is na a sign that kana is one: here it is kana's own short form.
+        and lemma.casefold() not in senses.lemmas(s) - {s.casefold()}
     )
 
 
