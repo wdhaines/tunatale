@@ -11,6 +11,7 @@ import logging
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, NamedTuple
 
+from app.cards.dictionary_extras import also_line
 from app.cards.field_map import upos_for_disambig
 from app.models.srs_item import Direction, DirectionState, SRSItem
 from app.models.syntactic_unit import deserialize_extras, serialize_extras
@@ -763,7 +764,9 @@ class DbSyncMixin:
         A vocab card's dictionary layers were picked by the meaning it had, so they
         are picked again by this one, in the same write (tunatale-v7c4.5), and so is
         its same-meaning partner (:func:`extras_paired_again`). Not on a card linked
-        to Anki: there the pull owns the extras.
+        to Anki: there the pull owns the extras. A changed Also line is flagged too:
+        a sync may be minting the note from the old line right now, and the pull
+        would copy that back.
         """
         with self._get_conn() as conn:
             row = conn.execute(
@@ -778,7 +781,10 @@ class DbSyncMixin:
             existing.add("translation")
             extras = row["extras"]
             if row["card_type"] == "vocab" and row["anki_note_id"] is None:
-                extras = serialize_extras(extras_paired_again(conn, row, translation))
+                paired = extras_paired_again(conn, row, translation)
+                if also_line(paired) != also_line(deserialize_extras(extras)):
+                    existing.add("also")
+                extras = serialize_extras(paired)
             conn.execute(
                 "UPDATE collocations SET translation = ?, extras = ?, dirty_fields = ?, "
                 "updated_at = datetime('now') WHERE guid = ?",

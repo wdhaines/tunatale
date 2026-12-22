@@ -46,6 +46,12 @@ def _pairs(db: SRSDatabase, cid: int) -> list[str]:
     return [p for p in line.split("; ") if p.startswith("also: ")]
 
 
+def _sql(db: SRSDatabase, query: str, *args) -> None:
+    with db._get_conn() as conn:
+        conn.execute(query, args)
+        db._commit(conn)
+
+
 def _flags(db: SRSDatabase, cid: int) -> set[str]:
     return set(db.get_dirty_fields(db.get_collocation_by_id(cid)[1].guid).split(",")) - {""}
 
@@ -100,7 +106,7 @@ class TestTheLateMeaningMakesAPair:
             assert _production(late, b) == _production(at_insert, a)
         assert _production(late, b_new) == _PAIRED
         assert _flags(late, b_have) == {"also"}
-        assert _flags(late, b_new) == {"translation"}
+        assert _flags(late, b_new) == {"also", "translation"}  # a sync may be minting its note from the old line
 
     def test_a_verb_front_is_paired_by_its_lemma(self):
         db = SRSDatabase(":memory:")
@@ -126,6 +132,22 @@ class TestTheLateMeaningMakesAPair:
         _late(db, synes, "think")
         assert _production(db, synes)[0] == "learning"
         assert _pairs(db, synes) == _pairs(db, mene) == []
+
+    def test_a_card_keyed_by_a_sense_is_not_paired(self):
+        """One of several senses, so which one the table means is not certain; the same rule as at the insert."""
+        db = SRSDatabase(":memory:")
+        dayon, gilayon = _add(db, "dayon", "immediately"), _add(db, "gilayon", "zzz", disambig_key="sense2")
+        _late(db, gilayon, "immediately")
+        assert _production(db, gilayon) == _NOT_PAIRED
+        assert _pairs(db, gilayon) == _pairs(db, dayon) == []
+
+    def test_a_card_with_no_production_row_still_gets_its_meaning(self):
+        db = SRSDatabase(":memory:")
+        dayon, gilayon = _add(db, "dayon", "immediately"), _add(db, "gilayon", "zzz")
+        _sql(db, "DELETE FROM collocation_directions WHERE collocation_id = ? AND direction = 'production'", gilayon)
+        _late(db, gilayon, "immediately")
+        assert db.get_collocation_by_id(gilayon)[1].syntactic_unit.translation == "immediately"
+        assert _pairs(db, gilayon) == _pairs(db, dayon) == []
 
     def test_a_card_the_learner_suspended_is_left_alone(self):
         db = SRSDatabase(":memory:")
@@ -177,6 +199,57 @@ class TestTheStandInMadeAPair:
         assert (_pairs(db, gilayon), _pairs(db, dayon)) == before
         assert all(before)
 
+    def test_a_recorded_pair_of_verb_fronts_stays(self):
+        """The record holds the fronts ("å mene"), the table the words ("mene")."""
+        db = SRSDatabase(":memory:")
+        mene, synes = _add(db, "å mene", "say", "no", lemma="mene"), _add(db, "å synes", "say", "no", lemma="synes")
+        db.record_same_meaning(synes, mene)
+        _late(db, synes, "think")
+        assert _production(db, synes) == _PAIRED
+        assert (_pairs(db, synes), _pairs(db, mene)) == (["also: å mene"], ["also: å synes"])
+
+    def test_a_pair_recorded_by_its_bare_words_stays_for_verb_fronts(self):
+        """The record outlives the cards it was made on, so it can hold "mene" for a card fronted "å mene"."""
+        db = SRSDatabase(":memory:")
+        _sql(
+            db,
+            "INSERT INTO same_meaning_pairs (language_code, kept, other, recorded_at) "
+            "VALUES ('no', 'mene', 'synes', '2026-12-01')",
+        )
+        mene, synes = _add(db, "å mene", "say", "no", lemma="mene"), _add(db, "å synes", "say", "no", lemma="synes")
+        _late(db, synes, "think")
+        assert _production(db, synes) == _PAIRED
+        assert (_pairs(db, synes), _pairs(db, mene)) == (["also: å mene"], ["also: å synes"])
+
+    def test_a_false_pair_of_verb_fronts_is_undone(self):
+        db = SRSDatabase(":memory:")
+        mene, synes = _add(db, "å mene", "say", "no", lemma="mene"), _add(db, "å synes", "say", "no", lemma="synes")
+        assert _production(db, synes) == _PAIRED
+        _late(db, synes, "think")
+        assert _production(db, synes) == _NOT_PAIRED
+        assert _pairs(db, synes) == _pairs(db, mene) == []
+
+    def test_a_line_on_one_card_only_is_not_the_inserts_pair(self):
+        db = SRSDatabase(":memory:")
+        dayon, gilayon = _add(db, "dayon", "come in"), _add(db, "gilayon", "come in")
+        assert db.remove_also_line(dayon, _pairs(db, dayon)[0])
+        before = _pairs(db, gilayon)
+        _late(db, gilayon, "immediately")
+        assert _production(db, gilayon)[0] == "suspended"
+        assert _pairs(db, gilayon) == before != []
+
+    def test_a_production_card_with_reviews_keeps_its_state(self):
+        db = SRSDatabase(":memory:")
+        _add(db, "dayon", "come in")
+        gilayon = _add(db, "gilayon", "come in")
+        _sql(
+            db,
+            "UPDATE collocation_directions SET reps = 5 WHERE collocation_id = ? AND direction = 'production'",
+            gilayon,
+        )
+        _late(db, gilayon, "immediately")
+        assert _production(db, gilayon)[0] == "suspended"
+
     def test_a_production_card_the_learner_turned_on_again_stays_on(self):
         db = SRSDatabase(":memory:")
         _add(db, "dayon", "come in")
@@ -184,3 +257,25 @@ class TestTheStandInMadeAPair:
         db.set_suspended(gilayon, False, Direction.PRODUCTION)
         _late(db, gilayon, "immediately")
         assert _production(db, gilayon)[0] == "new"
+
+
+@pytest.mark.parametrize(
+    ("stand_in", "gloss", "before", "after"),
+    [("zzz", "immediately", True, False), ("immediately", "zzz", False, True)],
+)
+async def test_todays_frozen_queue_follows_the_late_pairing(api_app_state, stand_in, gloss, before, after):
+    db = api_app_state
+    _add(db, "dayon", "immediately")
+    gilayon = _add(db, "gilayon", stand_in)
+    db.set_suspended(gilayon, True, Direction.RECOGNITION)  # its sibling would hide the production card
+    db.set_anki_state_cache("daily_new_cap", "20")
+    db.set_anki_state_cache("daily_review_cap", "200")
+
+    async def served(**params) -> bool:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            resp = await client.get("/api/srs/review-queue", params={"language_code": "ceb", **params})
+        return (gilayon, "production") in {(i["id"], i["direction"]) for i in resp.json()["queue"]}
+
+    assert await served(session_start=1) is before
+    _late(db, gilayon, gloss)
+    assert await served() is after

@@ -187,6 +187,8 @@ def _unpair(conn, card: sqlite3.Row, extras: tuple[BackField, ...]) -> tuple[Bac
             if listed in recorded:
                 continue
             for partner in _partner_cards(conn, card["language_code"], listed):
+                if partner["text"].casefold() in recorded:  # the record holds the front: "å mene", listed as "mene"
+                    continue
                 partner_extras = deserialize_extras(partner["extras"])
                 without_mine = _without_also_line(partner_extras, mine)
                 without_theirs = _without_also_line(extras, f"also: {spelled_form(partner['text'], partner_extras)}")

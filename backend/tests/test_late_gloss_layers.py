@@ -201,6 +201,13 @@ class TestTheLateWrite:
         db.set_translation_dirty(guid, "zzz")
         assert self._extras(db, "tulo") == dictionary_extras("ceb", "tulo", "zzz")
 
+    def test_the_layers_follow_on_a_card_whose_production_is_suspended(self):
+        db = SRSDatabase(":memory:")
+        guid = self._add(db, "balay", "zzz")
+        db.set_suspended(db.get_collocation_id_by_guid(guid), True, Direction.PRODUCTION)
+        db.set_translation_dirty(guid, "house")
+        assert self._extras(db, "balay") == dictionary_extras("ceb", "balay", "house") != ()
+
     def test_a_card_linked_to_anki_is_left_to_the_pull(self):
         """The note's fields are what the pull reads back, so TT's own answer would only flicker."""
         db = SRSDatabase(":memory:")
