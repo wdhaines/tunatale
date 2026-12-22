@@ -1,5 +1,5 @@
 import { en } from "./en";
-import { recordSwitched } from "./labelReveal";
+import { englishParam, recordSwitched } from "./labelReveal";
 import { NEVER_SWITCH } from "./neverSwitch";
 
 export type MessageKey = keyof typeof en;
@@ -62,12 +62,19 @@ export function setTranslateObserver(fn: TranslateObserver | null): void {
   (globalThis as ObserverSlot)[OBSERVER] = fn;
 }
 
+/** *params* with any switched label among them in English ("Sabot: Mga semana"). */
+function inEnglish(params: Params): Params {
+  return Object.fromEntries(
+    Object.entries(params).map(([k, v]) => [k, typeof v === "string" ? englishParam(v) : v]),
+  );
+}
+
 export function t(key: MessageKey, params?: Params): string {
   const resolved = resolve(key);
   const out = resolved === undefined ? key : format(resolved.message, resolved.lang, params);
   // A target-language label remembers its English for the long-press reveal.
   if (resolved !== undefined && resolved.lang !== "en" && Object.hasOwn(en, key))
-    recordSwitched(out, format(en[key], "en", params));
+    recordSwitched(out, format(en[key], "en", params && inEnglish(params)));
   (globalThis as ObserverSlot)[OBSERVER]?.(key, out);
   return out;
 }

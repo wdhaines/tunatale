@@ -4613,7 +4613,7 @@ export function t(key: MessageKey, params?: Params): string {
   const out = resolved === undefined ? key : format(resolved.message, resolved.lang, params);
   // A target-language label remembers its English for the long-press reveal.
   if (resolved !== undefined && resolved.lang !== "en" && Object.hasOwn(en, key))
-    recordSwitched(out, format(en[key], "en", params));
+    recordSwitched(out, format(en[key], "en", params && inEnglish(params)));
   (globalThis as ObserverSlot)[OBSERVER]?.(key, out);
   return out;
 }

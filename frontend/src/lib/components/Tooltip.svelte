@@ -486,6 +486,7 @@
 			class="tt"
 			role="tooltip"
 			aria-hidden="false"
+			data-reveal-labels
 			bind:this={ttEl}
 			class:tt-below={flipBelow}
 			style:transform={`translateX(calc(-50% + ${shiftX}px))`}
