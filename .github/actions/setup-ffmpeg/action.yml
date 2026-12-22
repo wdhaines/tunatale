@@ -1,218 +1,54 @@
 name: Setup ffmpeg
 description: >
-  Install ffmpeg, reusing the Actions cache so the 94 MB dependency closure is
-  fetched from an Ubuntu mirror once rather than once per job instance.
+  Put the pinned ffmpeg (build-ffmpeg.sh: ffmpeg, libopus and LAME from pinned sources) on
+  PATH, compiling it only when the script or the runner's OS changed.
 
 runs:
   using: composite
   steps:
-    # ── Why this action exists ──────────────────────────────────────────────
-    # Measured on run 32185315294, per job instance:
+    # This action used to install Ubuntu's ffmpeg: a 94 MB dependency closure off a mirror
+    # that took 1m48s to 4m28s and at times hung (tunatale-ouk.1, .2, .5). The pinned build
+    # is one binary of about 20 MB in the Actions cache, so a warm run makes no request
+    # outside GitHub. ONLY the `backend` job uses it: the other jobs were each shown not to
+    # need ffmpeg (see the notes in ci.yml where their steps used to be).
     #
-    #   apt-get update      11.3 MB in 1s   (7.8-11.2 MB/s)
-    #   the install fetch   94.1 MB in 1m48s - 4m28s  (352-874 kB/s)
-    #
-    # So `apt-get update` was never the cost, despite tunatale-ouk.1 naming it
-    # as such — the cost is 94.1 MB of ffmpeg's DEPENDENCY CLOSURE dragged off
-    # an archive mirror at a rate that varies 2.5x between jobs in the same run.
-    # FIVE job instances installed ffmpeg when this was written (backend,
-    # backend-hostile-tz x2, backend-hostile-hour, e2e), moving ~470 MB per run.
-    #
-    # It is ONE now (the `backend` job), and the count is the thing to watch:
-    # the warm path makes
-    # zero network calls, so what is left is a 7-8s floor with a tail — measured
-    # across 8 runs x 4 jobs, at least one job took >=15s in 5 of them, spiking
-    # to 29s. Total CI is MAX(job), so that tail is the real cost and it
-    # compounds with the number of jobs exposed to it.
-    #   - hostile-tz went 2 -> 1 (tunatale-vnf.9, 2026-08-31)
-    #   - e2e dropped out entirely (2026-09-01): a broken-ffmpeg shim showed 51
-    #     of 52 specs never touch it, and the one that did only built a 3s
-    #     silent opus, now committed as a fixture.
-    #   - both hostile-timezone jobs dropped out (2026-09-01): they run
-    #     `pytest -m "not ffmpeg"`, deselecting the 10 modules that shell out to
-    #     the binary. They are --no-cov, so the 100% gate is unaffected.
-    # ONLY the `backend` job installs ffmpeg now, and it must: 51 tests across
-    # those 10 modules fail outright without it (test_reassemble_lesson 21,
-    # test_audio_slicer 11, test_rename_section_titles 5, test_restore_drill 4,
-    # and six smaller).
-    #
-    # The bytes are not really the problem; the MIRROR is. Anything that moves
-    # them over GitHub's own network instead wins, which is what the cache does.
-    # ⚠️ THE KEY IS COMPUTED IN A STEP, NOT INLINE, because ImageOS/ImageVersion
-    # are runner PROCESS env vars — the `env` context in a `${{ }}` expression
-    # only carries what a workflow `env:` block defined, so `${{ env.ImageVersion }}`
-    # would silently expand to empty and give every image the same key. bash sees
-    # the real values.
+    # ImageOS is a runner PROCESS variable, not in the `env` context, so the key is computed
+    # in a step. It is in the key because the binary links the OS's own libc and zlib. The
+    # image VERSION is not: a new image of one OS runs the same binary.
     - name: Compute the cache key
       id: key
       shell: bash
-      run: |
-        set -euo pipefail
-        # Why the IMAGE version and not the ffmpeg version: the original key
-        # carried no version at all, on the reasoning that "nobody knows the
-        # package version before asking apt" — which is true, and asking apt is
-        # exactly the network round trip this action exists to avoid. The image
-        # version answers a better question anyway. What is cached is the set of
-        # .debs MISSING FROM THIS RUNNER IMAGE, so the closure is only valid for
-        # the image it was computed on; when GitHub ships a new one, a cached
-        # closure can be incomplete. That was previously caught at runtime by the
-        # dpkg fallback below. Keying on it makes the same condition a clean cache
-        # miss instead.
-        #
-        # It also fixes an unintended side effect of moving to dpkg: apt used to
-        # re-resolve ffmpeg every run, so a mirror-side version bump was picked up
-        # for free. dpkg installs exactly the bytes it is handed, which pinned CI
-        # at whatever version was cached, indefinitely. Now it refreshes whenever
-        # the image does — roughly every week or two.
-        #
-        # ⚠️ THE COST, STATED SO IT IS NOT DISCOVERED THE HARD WAY: each image bump
-        # is one COLD run per job, i.e. renewed exposure to the apt mirror that
-        # tunatale-ouk.5 was about. That exposure is bounded by the step's 6-minute
-        # cap and self-heals on the next run. The trade is deliberate: a permanently
-        # pinned, possibly-stale closure was the alternative.
-        # ⚠️ ORDER IS LOAD-BEARING: the image version goes LAST so `prefix`
-        # below can match every image. Putting it in the middle (as v2 did) makes
-        # a prefix impossible and is what split the cache across the fleet.
-        # ⚠️ THE PREFIX STOPS AT THE OS: a closure never crosses a release. When
-        # ubuntu-latest moved to 26.04 (2026-11-01, PR 389), a prefix with no OS
-        # restored ubuntu24's .debs; dpkg half-installed them and left unmet
-        # dependencies that the apt fallback could not get past, so the job died
-        # the same way on a rerun.
-        echo "prefix=ffmpeg-apt-${RUNNER_OS}-${RUNNER_ARCH}-v3-${ImageOS:-noimage}-" >> "$GITHUB_OUTPUT"
-        echo "value=ffmpeg-apt-${RUNNER_OS}-${RUNNER_ARCH}-v3-${ImageOS:-noimage}-${ImageVersion:-noversion}" \
-          >> "$GITHUB_OUTPUT"
+      run: echo "os=${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS:-noimage}" >> "$GITHUB_OUTPUT"
 
-    - name: Restore the ffmpeg package cache
-      id: apt-cache
+    - name: Restore the pinned build
+      id: cache
       uses: actions/cache@v6
       with:
-        # ⚠️ ABSOLUTE, via github.workspace, and that is load-bearing. Every job
-        # here sets `defaults.run.working-directory: backend`, while
-        # actions/cache resolves a relative `path:` against the WORKSPACE ROOT.
-        # A relative path would therefore have apt writing .debs into
-        # backend/.ci-apt-cache while the cache saved an empty
-        # <workspace>/.ci-apt-cache — a permanent cache miss that looks
-        # exactly like a working cache, reporting a hit and re-downloading
-        # 94 MB every run. Composite-action steps inheriting the job's
-        # working-directory is ambiguous enough that it is not worth relying
-        # on in either direction; absolute paths make the question moot.
-        path: ${{ github.workspace }}/.ci-apt-cache
-        # Bump the trailing -vN in the step above to force a refetch by hand.
-        # The key now also carries the runner image, so it refreshes on its own —
-        # see that step for why the IMAGE version stands in for the package
-        # version, and what that costs.
-        key: ${{ steps.key.outputs.value }}
-        # ⚠️ WITHOUT THIS, KEYING ON THE IMAGE VERSION IS ACTIVELY HARMFUL.
-        # GitHub's runner fleet is NOT homogeneous: measured 2026-08-19 on run
-        # 32285662518, jobs in ONE run landed on two different images —
-        # backend/e2e/peer-sync on 20260810.271.1, hostile-hour/oracle-parity on
-        # 20260816.277.1. An exact-match-only key therefore gives every image its
-        # own cache, so whichever half is unseeded does a COLD install every run.
-        # That is not the "one cold run per image bump" the v2 comment predicted;
-        # it recurs continuously while a rollout is in flight, and it reddened
-        # main (run 32286105649: e2e and hostile-hour both died at 372s on the
-        # mirror).
-        #
-        # The prefix restores the newest cache from any image OF THIS OS while the exact key
-        # still misses, so actions/cache saves a fresh entry for this image. The
-        # result is warm on every run AND still refreshed per image — which is
-        # what v2 was trying to buy. A closure from a neighbouring image is
-        # almost always identical; when it is not, dpkg fails and the apt
-        # fallback below re-resolves it.
-        restore-keys: |
-          ${{ steps.key.outputs.prefix }}
+        # Absolute: the jobs set `working-directory: backend`, and actions/cache resolves a
+        # relative path against the workspace root.
+        path: ${{ github.workspace }}/.ci-ffmpeg
+        key: ffmpeg-pinned-${{ steps.key.outputs.os }}-${{ hashFiles('build-ffmpeg.sh') }}
 
-    - name: Install ffmpeg
+    # The only path that touches the apt mirror: a changed pin, or a new runner OS. nasm is
+    # 0.4 MB; the bounds are the ones a sick mirror needed (90cff2a).
+    - name: Install the assembler (cache miss only)
+      if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
-      env:
-        CACHE_DIR: ${{ github.workspace }}/.ci-apt-cache
-        CACHE_HIT: ${{ steps.apt-cache.outputs.cache-hit }}
       run: |
         set -euo pipefail
-        # apt needs `partial/` to exist inside its archive dir or it refuses to
-        # download at all — this is the step's one non-obvious requirement.
-        sudo mkdir -p "$CACHE_DIR/partial"
+        command -v nasm && exit 0
+        sudo apt-get update -o Acquire::Retries=3 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15
+        sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 nasm zlib1g-dev
 
-        # ── WARM PATH: no network at all (tunatale-ouk.5) ────────────────────
-        # A cache hit already holds the ENTIRE dependency closure as .debs — the
-        # hit-path logs have read `Need to get 0 B/62.8 MB of archives` since the
-        # cache landed, i.e. the install downloads nothing. The only reason the
-        # old code still contacted the mirror was `apt-get update`, needed solely
-        # so apt could map the name `ffmpeg` onto those filenames.
-        #
-        # dpkg needs no such mapping: it installs the files it is handed. So the
-        # warm path now issues zero network calls, which is what makes a sick
-        # mirror unable to affect it. That matters because bounding the
-        # CONNECTION (90cff2a) provably was not enough — a mirror that trickles
-        # bytes never trips an inactivity timeout, and on 2026-08-19 `update`
-        # hung ~370s on the package indices AFTER successfully failing over for
-        # InRelease. That run killed all five ffmpeg jobs at once.
-        installed_from_cache=false
-        # Deliberately NOT gated on cache-hit. With restore-keys, a prefix
-        # restore reports cache-hit=false even though the .debs are present, so
-        # requiring "true" would send a perfectly warm job down the mirror path.
-        # The .debs being on disk is the real precondition; if they are the wrong
-        # ones, dpkg fails and the fallback handles it.
-        if ls "$CACHE_DIR"/*.deb >/dev/null 2>&1; then
-          if sudo dpkg -i "$CACHE_DIR"/*.deb; then
-            installed_from_cache=true
-          else
-            # The closure is complete only for the runner image it was built on.
-            # If a newer image dropped something that used to be preinstalled,
-            # dpkg leaves packages unpacked-but-unconfigured; clear that before
-            # apt runs, or apt inherits the broken state and fails too.
-            sudo dpkg --configure -a || true
-            echo "::warning::cached .debs did not satisfy ffmpeg — falling back to the mirror"
-          fi
-        fi
-
-        # ── COLD PATH: the only path that touches the mirror ─────────────────
-        # Runs on a genuine miss (key bump, eviction, new runner image) and on a
-        # warm-path failure. It is deliberately unchanged, including the
-        # per-connection timeouts.
-        #
-        # ⚠️ Do NOT tighten the step's 6-minute cap onto this. It must stay wide
-        # enough for a MISS to pull 94.1 MB at the 352-874 kB/s this mirror has
-        # been measured serving (tunatale-ouk / 2dfa191), and the slowest
-        # SUCCESSFUL install measured to date is 208s against that 372s cap —
-        # only 1.8x headroom. A total bound sized to the warm path converts an
-        # intermittent failure into a deterministic one.
-        if [ "$installed_from_cache" != "true" ]; then
-          sudo apt-get update -o Acquire::Retries=3 \
-            -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15
-
-          # Dir::Cache::archives points apt at the cache dir, so whatever it
-          # downloads here is what actions/cache saves for the next run's warm
-          # path.
-          sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 \
-            -o Dir::Cache::archives="$CACHE_DIR" ffmpeg
-        fi
-
-        # Both paths converge here, and both are verified by the libopus check in
-        # the next step — there is no path that installs ffmpeg without proving
-        # it works.
-        echo "install_path=$([ "$installed_from_cache" = true ] && echo cache-dpkg || echo mirror-apt)" \
-          >> "$GITHUB_ENV"
-
-        # actions/cache saves as the runner user; apt wrote these as root.
-        sudo chown -R "$(id -u):$(id -g)" "$CACHE_DIR"
-        rm -rf "$CACHE_DIR/partial"   # never worth caching, and it is root-owned
-
-    - name: Report what this cost
+    - name: Build it if it is not cached, and put it on PATH
       shell: bash
       env:
-        CACHE_DIR: ${{ github.workspace }}/.ci-apt-cache
+        TT_FFMPEG_HOME: ${{ github.workspace }}/.ci-ffmpeg
       run: |
-        echo "cache hit: ${{ steps.apt-cache.outputs.cache-hit || 'false' }}"
-        # install_path=cache-dpkg means this job made ZERO requests to the apt
-        # mirror. That is the property tunatale-ouk.5 is about, and it is the one
-        # to grep for when asking whether the fix is actually in force — a green
-        # run alone proves nothing, because a healthy mirror looks identical.
-        echo "install path: ${install_path:-unknown}"
-        echo "cached .debs: $(ls "$CACHE_DIR"/*.deb 2>/dev/null | wc -l), $(du -sh "$CACHE_DIR" 2>/dev/null | cut -f1)"
-        ffmpeg -version | head -1
-        # libopus is what app/audio/transcode.py encodes with, and it is the
-        # codec most likely to arrive via Recommends rather than Depends. Fail
-        # HERE, with a legible message, rather than inside an audio test.
-        ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libopus \
-          || { echo "::error::ffmpeg has no libopus encoder — --no-install-recommends dropped it"; exit 1; }
+        set -euo pipefail
+        folder="$("$GITHUB_WORKSPACE/build-ffmpeg.sh")"
+        echo "$folder" >> "$GITHUB_PATH"
+        # conftest.py asks the script where the build is
+        echo "TT_FFMPEG_HOME=$TT_FFMPEG_HOME" >> "$GITHUB_ENV"
+        "$folder/ffmpeg" -version | sed -n 1p
+        echo "cache hit: ${{ steps.cache.outputs.cache-hit || 'false' }}"

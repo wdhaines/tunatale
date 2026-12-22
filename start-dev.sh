@@ -158,6 +158,10 @@ cleanup() {
 }
 trap cleanup INT TERM
 
+# The pinned ffmpeg, first on PATH (built once per pin; tunatale-xnv9.10).
+TT_FFMPEG_BIN="$(./build-ffmpeg.sh)" || { echo "ffmpeg: ./build-ffmpeg.sh failed"; exit 1; }
+export PATH="$TT_FFMPEG_BIN:$PATH"
+
 # Start backend in background
 echo "Starting backend API on https://localhost:8000..."
 cd backend

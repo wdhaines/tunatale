@@ -6,6 +6,14 @@ RUN bun install --frozen-lockfile
 COPY frontend/ ./
 RUN bun run build
 
+# ── Stage 1b: the pinned ffmpeg (tunatale-xnv9.10) ─────────────────────────────
+# Its own stage, copied from one file: the layer is reused until a pin or a flag moves.
+# Trixie's full image has the compiler and zlib; the binary needs only zlib and libc there.
+FROM buildpack-deps:trixie AS ffmpeg-build
+RUN apt-get update && apt-get install -y --no-install-recommends nasm && rm -rf /var/lib/apt/lists/*
+COPY build-ffmpeg.sh /src/
+RUN TT_FFMPEG_HOME=/opt/tt-ffmpeg /src/build-ffmpeg.sh && install -D /opt/tt-ffmpeg/*/bin/ffmpeg /out/ffmpeg
+
 # ── Stage 2: what the API image and its built data share ─────────────────────
 # Python is uv's own build, the one the laptop and CI run, at the version in
 # backend/.python-version; it carries its own SQLite and OpenSSL, so those match
@@ -15,10 +23,13 @@ FROM ghcr.io/astral-sh/uv:0.13.12-trixie AS api-base
 # Outside /root, so appuser can run it; and nothing else may stand in for it.
 ENV UV_PYTHON_INSTALL_DIR=/opt/python UV_PYTHON_PREFERENCE=only-managed
 
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg curl \
+RUN apt-get update && apt-get install -y --no-install-recommends curl zlib1g \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
+
+COPY --link --from=ffmpeg-build /out/ffmpeg /usr/local/bin/ffmpeg
+RUN ffmpeg -version
 
 COPY backend/.python-version ./
 RUN uv python install

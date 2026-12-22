@@ -673,10 +673,10 @@ write into the dev server's `~/.tunatale`.
 **The two must match, and say so when they don't.** A switch moves data, never
 settings, so a setting made on one side stays unset on the other (PARKED_LANGUAGES,
 tunatale-fc8f). `./switch.sh compare` asks each side's own interpreter for its Python,
-SQLite, OpenSSL, UTC offset, package versions and settings, and prints what differs; it
+SQLite, OpenSSL, ffmpeg, libopus, LAME, UTC offset, package versions and settings, and prints what differs; it
 exits 1 on a difference and 2 when a side could not be read. Every switch and every
 `deploy.sh` ends with it. Differences that are meant (paths, the sync handover, the
-alignment packages, ffmpeg) are listed with their reasons in
+alignment packages) are listed with their reasons in
 `scripts/compare_instances.py::DELIBERATE`; a new setting is compared until it is listed.
 Secrets are compared as hashes and never printed.
 
@@ -686,6 +686,15 @@ carries its SQLite and OpenSSL. To move, change that one line and pick a version
 `uv python list 3.14 --only-downloads` offers; the Dockerfile's uv must know it too.
 uv sometimes rebuilds one version with a newer SQLite; when `compare` shows only that, run
 `uv python install --reinstall <version>` on the laptop.
+
+**One ffmpeg,** built from pinned sources by `build-ffmpeg.sh` (tunatale-xnv9.10): ffmpeg,
+libopus and LAME, each with its version and sha256 in that file. `test.sh`, `start-dev.sh`,
+`switch.sh`, the image and CI all put that build first; Homebrew's and Debian's are not
+used. It compiles once per pin (about a minute on the laptop) into
+`~/.local/share/tunatale/ffmpeg`, which every checkout shares. The binary names all three
+versions in `ffmpeg -version`, and `compare` reports any difference. To move one, change its
+version and sha256 there, then compare clips, pictures and render time old against new. An
+old build's folder can be deleted once no checkout uses it.
 
 **Parking.** `to-laptop` writes `PARKED_AT=<laptop URL>` into prod's
 `backend/.env`; `to-prod` removes it. While it is set, every `/api/*` route

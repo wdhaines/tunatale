@@ -34,6 +34,11 @@ TT_SENTINEL="$TT_GIT_DIR/tt-test-pass"
 # Same worktree hazard as the sentinel above (tunatale-17a4, 2026-09-26).
 TT_COMMON_DIR="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "$ROOT/.git")"
 
+# The pinned ffmpeg, first on PATH for every group (tunatale-xnv9.10). Built once per pin,
+# about a minute; after that this only prints the folder.
+TT_FFMPEG_BIN="$("$ROOT/build-ffmpeg.sh")" || { echo "ffmpeg: ./build-ffmpeg.sh failed"; exit 1; }
+export PATH="$TT_FFMPEG_BIN:$PATH"
+
 # Each group's stdout is a capture file, so the tools would normally strip
 # color (no TTY). Force color from every toolchain (FORCE_COLOR for ruff/bun/
 # vitest/playwright/eslint, PY_COLORS for pytest) so the escape codes land in

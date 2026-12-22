@@ -104,7 +104,7 @@ frontend/tests/.auth/
 # new setup proves out. See docs/briefs/README.md. Do not author new content
 # there: gitignored means no history, one copy, no recovery path.
 docs/briefs/
-.ci-apt-cache
+.ci-ffmpeg
 
 # bd's local store. Ignored via .git/info/exclude on the original machine, but
 # that is local-only and does NOT travel with a clone — verified 2026-08-18 by
