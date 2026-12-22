@@ -167,6 +167,7 @@ def test_public_method_count_pinned() -> None:
     # +refresh_dictionary_also (the mint gives the row today's dictionary line, so the push after
     #  it can't write a stale one back — 3a69)
     # +list_new_cards_charged_today (who used the day's new cards, tunatale-h0q3.116)
+    # +get_same_front_ids (whose front another card shares, so its Also line stays there — dqsl)
     # +dialogue_familiarity, set_dialogue_familiarity, clear_dialogue_familiarity (how well the learner
     #  knows each dialogue, which decides how often a dialogues-only run plays it — h0q3.119)
-    assert count == 195
+    assert count == 196

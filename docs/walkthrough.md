@@ -3429,23 +3429,24 @@ sed -n '/^async def run_full_sync/,/^class NoMintNotetypeError/p' backend/app/pl
      8	push
      9	pull
     10	rotate_drills
-    11	promote
-    12	refresh_col_crt
-    13	refresh_daily_new_cap
-    14	refresh_daily_review_cap
-    15	refresh_desired_retention
-    16	refresh_fsrs_params
-    17	watch_fsrs_preset
-    18	refresh_fsrs_short_term_flag
-    19	refresh_maximum_review_interval
-    20	refresh_review_settings
-    21	refresh_learning_steps
-    22	refresh_load_balancer_enabled
-    23	refresh_new_cards_ignore_review_limit
-    24	refresh_easy_days
-    25	warn_if_multi_deck_preset
-    26	media_refresh
-    27	soak_log
+    11	same_fronts
+    12	promote
+    13	refresh_col_crt
+    14	refresh_daily_new_cap
+    15	refresh_daily_review_cap
+    16	refresh_desired_retention
+    17	refresh_fsrs_params
+    18	watch_fsrs_preset
+    19	refresh_fsrs_short_term_flag
+    20	refresh_maximum_review_interval
+    21	refresh_review_settings
+    22	refresh_learning_steps
+    23	refresh_load_balancer_enabled
+    24	refresh_new_cards_ignore_review_limit
+    25	refresh_easy_days
+    26	warn_if_multi_deck_preset
+    27	media_refresh
+    28	soak_log
 ```
 
 Reading it as a story:
@@ -3454,6 +3455,7 @@ Reading it as a story:
 - **Tripwires next** (`guid_collisions`, `recognition_only`). Both are read-only and both run on dry-runs. `warn_if_guid_collisions` logs `GUID_COLLISION` when two Anki notes share one `(text, disambig)` and therefore one TT guid; it keys on the disambig as well as the text because POS homonyms (Norwegian `løfte` noun and verb) are legitimately separate. `warn_if_recognition_only_deck` fires when over half a deck's notes sit on single-template notetypes, since every production-capable code path then degrades silently (the 2,990-word Norwegian gap that motivated §11.6).
 - **`orphans`** runs unconditionally. **`ui_cards`** and **`waiting_drills`** then add the day's few label words and waiting drill cards as TT rows, before the mint so that each gets its note in the same sync. Next come **`create_new`** (TT-added collocations become Anki notes, minted into the language's mint deck), **`push`** (dirty FSRS state, field edits, one Anki revlog row per TT grade) and **`pull`** (Anki's state wins, see §10.5).
 - **`rotate_drills`** also runs after the pull on purpose. A drill card (one card per lesson drill, tunatale-5i1p.5) asks the step its answers have not passed yet (`passed mod steps`, `SRSDatabase.count_steps_passed`: a missed step comes back at its next review, tunatale-h0q3.73), and its "TT Sentence" note holds that step's fields. A review made in Anki reaches TT's log only in the pull, so this is the first moment the note can be written right. It compares each drill note's stored fields with what that step calls for and writes only a note that differs (`DRILL_ROTATED` per note), so a sync with nothing changed writes nothing, and a phone edit that put an old step back is repaired without any flag. It honours `dry_run`.
+- **`same_fronts`** keeps the Also line (`also: sein`, `short form: dì`) on the recognition front only where it tells two cards apart (tunatale-dqsl, owner 2026-12-21). Everywhere else the line gives the answer away, so both apps show it on the back. An Anki template cannot ask about another card, so `mark_same_fronts` marks the field of each note whose front another live card shares, and the template's CSS shows only marked lines there. It works from state after the push, which writes the line plain; the reader takes the mark off, so TT never stores it. On the Review card the API does the same by tier (`SRSDatabase.get_same_front_ids`).
 - **`promote`** runs after the pull on purpose: the pull is what brings in graduations made in Anki since the last sync, so the trigger sees fresh state. It is covered in 11.6.
 - **The non-dry block.** Only on a real sync: `refresh_col_crt` and the deck-config refreshes (daily new and review caps, desired retention, FSRS parameters, short-term flag, maximum interval, review settings, learning steps, load balancer, easy days, the new-cards-ignore-review-limit flag), each a no-op when the config is absent. `watch_fsrs_preset` is placed straight after the FSRS parameters (§10.8). `media_refresh` copies pulled note media into TT's media table when the peer path supplies a media directory. `soak_log` writes the `SYNC_SOAK` heartbeat.
 
@@ -3589,6 +3591,7 @@ convert_pronoun_clozes.py
 import_seed.py
 merge_pair_cards.py
 migrate_number_clozes.py
+move_also_line.py
 normalize_usns.py
 note_graves.py
 production_card.py

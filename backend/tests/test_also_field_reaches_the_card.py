@@ -1,8 +1,8 @@
 """The Also line, from an Anki note to the Review card's payload (tunatale-fau0.1, oracle O4's backend half).
 
 A Norwegian note whose ``Also`` says ``also: sein`` must reach TT as a
-``headword``-tier extra, which ``DrillCard.svelte::underHeadword`` draws under the
-word on the recognition front and the production back (the component half is in
+extra the review route serves in the ``answer`` tier, which ``DrillCard.svelte`` draws on
+the two backs and never on the recognition front (tunatale-dqsl; the component half is in
 ``DrillCard.test.ts``, "the Also line"). The path is the real one: an on-disk
 collection, the real reader, the real pull, the real review route.
 
@@ -109,6 +109,6 @@ async def test_the_line_reaches_the_review_cards_payload(tmp_path, api_app_state
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         data = (await client.get("/api/srs/review-queue?session_start=1")).json()
     served = {q["text"]: q for q in data["queue"]}
-    assert {"label": "Also", "html": "also: trett", "tier": "headword"} in served["trøtt"]["extras"]
-    assert {"label": "Also", "html": "also: sein", "tier": "headword"} in served["sen"]["extras"]
+    assert {"label": "Also", "html": "also: trett", "tier": "answer"} in served["trøtt"]["extras"]
+    assert {"label": "Also", "html": "also: sein", "tier": "answer"} in served["sen"]["extras"]
     assert served["trøtt"]["article"] == "en"

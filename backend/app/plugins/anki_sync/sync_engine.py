@@ -26,7 +26,7 @@ from app.cards.media.vocab_media import image_no_other_card_holds as _image_no_o
 from app.cards.media.vocab_media import store_tt_media as _store_tt_media
 from app.cards.media.vocab_media import taken_by_another as _taken_by_another
 from app.cards.sentence_notetype import NAME as SENTENCE_NOTETYPE
-from app.cards.vocab_notetype import ALSO_FIELD
+from app.cards.vocab_notetype import ALSO_FIELD, mark_same_front, unmark_same_front
 from app.common.guid import compute_guid
 from app.config import settings
 from app.languages import (
@@ -2284,6 +2284,33 @@ class AnkiSync:
         for (guid, _item, _), anki_ord in zip(rows, anki_ords, strict=True):
             self._db.set_anki_ids(guid, note_id, {Direction.PRODUCTION: card_ids[anki_ord]})
         return created, linked, 0
+
+    def mark_same_fronts(self, dry_run: bool = False) -> int:
+        """Keep the Also line on the front of each card whose front another live card shares (tunatale-dqsl).
+
+        The recognition front hides the line, because it gives the answer away, unless the
+        field marks it (``vocab_notetype.mark_same_front``). Two notes share a front when
+        everything it prints is the same: the word, its spelling and its word class. A note
+        whose recognition card is suspended asks nothing, so it does not count.
+
+        From state, never from a flag, and after the push, which writes the line unmarked: a
+        partner minted or suspended today moves the older note's mark in the same sync, and
+        a sync with nothing changed writes nothing. Returns how many notes needed a write.
+        """
+        fronts: dict[tuple[str, ...], list[tuple[int, str]]] = {}
+        for note_id, front, line in self._writer.also_fronts(self._language_code):
+            fronts.setdefault(front, []).append((note_id, line))
+        changed = 0
+        for notes in fronts.values():
+            for note_id, held in notes:
+                line = unmark_same_front(held)
+                wanted = mark_same_front(line) if line and len(notes) > 1 else line
+                if wanted == held:
+                    continue
+                changed += 1
+                if not dry_run:
+                    self._writer.update_note_fields(note_id, {ALSO_FIELD: wanted}, language_code=self._language_code)
+        return changed
 
     def rotate_drill_notes(self, dry_run: bool = False) -> int:
         """Write each drill note the step its passed steps call for; return how many notes needed it (5i1p.5).

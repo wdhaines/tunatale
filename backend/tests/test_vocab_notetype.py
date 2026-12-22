@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import sqlite3
 
+import pytest
+
 from app.cards.vocab_notetype import (
+    CEBUANO_VOCAB,
     NORWEGIAN_VOCAB,
     SLOVENE_VOCAB,
     build_field_config,
@@ -127,13 +130,13 @@ def test_the_ceb_card_renderer_writes_exactly_the_notetypes_fields():
 
 
 def test_spelling_sits_under_the_word_on_the_recognition_front_and_the_production_back():
-    from app.cards.vocab_notetype import ALSO_BLOCK, CEBUANO_VOCAB, SPELLING_BLOCK
+    from app.cards.vocab_notetype import ALSO_FRONT_BLOCK, CEBUANO_VOCAB, SPELLING_BLOCK
 
     conn = _make_notetype_conn()
     create_vocab_notetype(conn, CEBUANO_VOCAB, mid=1, now_ts=1)
     (rq, ra), (pq, pa) = _templates(conn, 1)
     word = '<div class="cebuano">{{Cebuano}}</div>'
-    assert rq == "{{Audio}}" + word + SPELLING_BLOCK + ALSO_BLOCK
+    assert rq == "{{Audio}}" + word + SPELLING_BLOCK + ALSO_FRONT_BLOCK
     assert word + SPELLING_BLOCK in pa
     # The recognition back repeats its front through {{FrontSide}}, and the
     # production front is the picture: neither gets a second copy.
@@ -187,8 +190,6 @@ def test_dictionary_css_is_added_only_with_the_layers():
 
 
 def test_with_dictionary_refuses_a_template_without_exactly_one_word_div():
-    import pytest
-
     from app.cards.vocab_notetype import CEBUANO_VOCAB, with_dictionary
 
     with pytest.raises(ValueError, match="word"):
@@ -215,56 +216,53 @@ def test_only_a_notetype_that_asks_for_it_has_the_also_field():
         assert ALSO_FIELD not in vocab.field_names
 
 
-def test_the_short_form_line_sits_under_the_word_on_both_cards():
-    """On the recognition front, where it tells mo from mo, and the production back."""
-    from app.cards.vocab_notetype import ALSO_BLOCK, CEBUANO_VOCAB, SPELLING_BLOCK
+@pytest.mark.parametrize("vocab", [CEBUANO_VOCAB, NORWEGIAN_VOCAB], ids=lambda v: v.name)
+def test_the_also_line_is_on_the_backs_and_the_front_carries_only_the_marked_copy(vocab):
+    """On the front it gives the answer away (tunatale-dqsl, owner 2026-12-21)."""
+    from app.cards.vocab_notetype import ALSO_BACK_BLOCK, ALSO_BLOCK, ALSO_FRONT_BLOCK
 
-    assert "{{#Also}}" in ALSO_BLOCK and "{{/Also}}" in ALSO_BLOCK
     conn = _make_notetype_conn()
-    create_vocab_notetype(conn, CEBUANO_VOCAB, mid=1, now_ts=1)
+    create_vocab_notetype(conn, vocab, mid=1, now_ts=1)
     (rq, ra), (pq, pa) = _templates(conn, 1)
-    under_the_word = CEBUANO_VOCAB.word_div + SPELLING_BLOCK + ALSO_BLOCK
-    assert rq.count(under_the_word) == 1
-    assert pa.count(under_the_word) == 1
-    assert ALSO_BLOCK not in ra  # it repeats through {{FrontSide}}
-    assert ALSO_BLOCK not in pq  # the production front must not give the word away
+    assert (rq.count(ALSO_FRONT_BLOCK), rq.count("{{Also}}")) == (1, 1)
+    assert '<div class="english">{{English}}</div>' + ALSO_BACK_BLOCK in ra
+    assert ra.count("{{Also}}") == 1
+    assert (pa.count(ALSO_BLOCK), pa.count("{{Also}}")) == (1, 1)
+    assert "{{Also}}" not in pq  # the production front must not give the word away
+
+
+def test_the_mark_comes_off_as_it_went_on():
+    from app.cards.vocab_notetype import mark_same_front, unmark_same_front
+
+    assert mark_same_front("short for kitá") != "short for kitá"
+    for line in ("short for kitá", "", "a <b>b</b>"):
+        assert unmark_same_front(mark_same_front(line)) == line
+        assert unmark_same_front(line) == line
+
+
+def test_a_recognition_back_without_exactly_one_answer_is_refused():
+    from app.cards.vocab_notetype import with_also_on_the_back
+
+    with pytest.raises(ValueError, match="answer"):
+        with_also_on_the_back("{{FrontSide}}")
 
 
 def test_a_notetype_without_the_field_has_no_short_form_block_or_css():
     import dataclasses
 
-    from app.cards.vocab_notetype import ALSO_BLOCK, ALSO_CSS, CEBUANO_VOCAB
+    from app.cards.vocab_notetype import ALSO_CSS, ALSO_FRONT_CSS, CEBUANO_VOCAB
     from app.srs.anki_mirror.protobuf_wire import find_len_field
 
     conn = _make_notetype_conn()
     create_vocab_notetype(conn, dataclasses.replace(CEBUANO_VOCAB, also=False), mid=1, now_ts=1)
     create_vocab_notetype(conn, dataclasses.replace(CEBUANO_VOCAB, name="With"), mid=2, now_ts=1)
-    assert not any(ALSO_BLOCK in side for pair in _templates(conn, 1) for side in pair)
+    assert not any("{{Also}}" in side for pair in _templates(conn, 1) for side in pair)
     css = {r[0]: find_len_field(bytes(r[1]), 3).decode() for r in conn.execute("SELECT id, config FROM notetypes")}
     assert ALSO_CSS not in css[1]
-    assert css[2].endswith(ALSO_CSS)
-
-
-def test_a_plain_notetype_with_the_field_writes_the_line_right_after_the_word():
-    """Norwegian has no dictionary layers, so its line sits straight under the word (tunatale-fau0.1)."""
-    from app.cards.vocab_notetype import ALSO_BLOCK, ALSO_CSS
-    from app.srs.anki_mirror.protobuf_wire import find_len_field
-
-    conn = _make_notetype_conn()
-    create_vocab_notetype(conn, NORWEGIAN_VOCAB, mid=1, now_ts=1)
-    (rq, ra), (pq, pa) = _templates(conn, 1)
-    under_the_word = NORWEGIAN_VOCAB.word_div + ALSO_BLOCK
-    assert rq == "{{Audio}}" + under_the_word
-    assert pa.count(under_the_word) == 1
-    assert ALSO_BLOCK not in ra  # it repeats through {{FrontSide}}
-    assert ALSO_BLOCK not in pq  # the production front must not give the word away
-    css = find_len_field(bytes(conn.execute("SELECT config FROM notetypes").fetchone()[0]), 3).decode()
-    assert css.endswith(ALSO_CSS)
+    assert css[2].endswith(ALSO_CSS + ALSO_FRONT_CSS)
 
 
 def test_with_also_refuses_a_side_without_exactly_one_word_div():
-    import pytest
-
     from app.cards.vocab_notetype import with_also
 
     with pytest.raises(ValueError, match="word"):

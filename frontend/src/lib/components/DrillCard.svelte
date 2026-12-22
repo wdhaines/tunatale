@@ -36,6 +36,9 @@
 	// The headword tier sits under the word itself, wherever the card shows the
 	// word (the Cebuano Handbook spelling, tunatale-h0q3.2), not in the panel.
 	const headwordExtras = $derived((item.extras ?? []).filter((e) => e.tier === 'headword'));
+	// The Also line (another form or a synonym) names the answer, so it waits for the back.
+	// The API keeps it a headword line on a card whose front another shares (tunatale-dqsl).
+	const answerExtras = $derived((item.extras ?? []).filter((e) => e.tier === 'answer'));
 	const summaryExtras = $derived((item.extras ?? []).filter((e) => e.tier === 'summary'));
 	const detailExtras = $derived((item.extras ?? []).filter((e) => e.tier === 'details'));
 	const deepExtras = $derived((item.extras ?? []).filter((e) => e.tier === 'deep'));
@@ -185,6 +188,12 @@
 	{/each}
 {/snippet}
 
+{#snippet withAnswer()}
+	{#each answerExtras as e (e.label)}
+		<div class="headword-extra slovene">{@html e.html}</div>
+	{/each}
+{/snippet}
+
 {#snippet backExtras()}
 	{#if summaryExtras.length > 0 || detailExtras.length > 0 || deepExtras.length > 0}
 		<div class="extras">
@@ -284,6 +293,7 @@
 					<img src={item.image_url} alt={item.translation} class="answer-image" />
 				{/if}
 				<p class="answer-text english">{item.translation}</p>
+				{@render withAnswer()}
 				{#if item.grammar}
 					<div class="gram">{@html item.grammar}</div>
 				{/if}
@@ -316,6 +326,7 @@
 					{/if}
 					<p class="answer-text slovene">{headword}{posLabel}</p>
 					{@render underHeadword()}
+					{@render withAnswer()}
 				{/if}
 				<!-- A contrast card's grid already says both, above: the English of
 				     the form is its row label and the root line is its heading.

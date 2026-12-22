@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.cards.dictionary_extras import also_keeping_same_meaning
-from app.cards.vocab_notetype import ALSO_FIELD, DICTIONARY_FIELDS, VocabNotetype
+from app.cards.vocab_notetype import ALSO_FIELD, DICTIONARY_FIELDS, VocabNotetype, unmark_same_front
 from app.config import settings
 from app.languages import dictionary_note_fields, get_vocab_notetype
 from app.plugins.anki_sync.safety import safe_open
@@ -90,6 +90,8 @@ def plan_backfill(conn: sqlite3.Connection, vocab: VocabNotetype, language_code:
     plan = Plan(field_names=names)
     for nid, flds in conn.execute("SELECT id, flds FROM notes WHERE mid = ? ORDER BY id", (mid,)):
         by_name = dict(zip(names, flds.split(_FIELD_SEP), strict=False))
+        if ALSO_FIELD in by_name:
+            by_name[ALSO_FIELD] = unmark_same_front(by_name[ALSO_FIELD])
         word = extract_l2(by_name.get(vocab.l2_field, ""), vocab.l2_css_class)
         english = extract_translation(by_name.get("English", ""))
         found = dictionary_note_fields(language_code, word, english, by_name.get("DisambigKey", "").strip())
