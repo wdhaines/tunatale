@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 import anyio
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from app.api import app_state
 from app.api.models import (
@@ -2864,7 +2864,9 @@ def _backfill_sentence_translation(
     status_code=200,
     response_model=CreateCardResponse,
 )
-async def create_base_card(body: CreateBaseCardRequest, request: Request, background_tasks: BackgroundTasks) -> dict:
+async def create_base_card(
+    body: CreateBaseCardRequest, request: Request, background_tasks: BackgroundTasks
+) -> dict | JSONResponse:
     """Create a base card for an unknown clicked word (Phase 5, Part C / decision 8, C-a).
 
     Branches by word type (the word-learning state machine):
@@ -2959,13 +2961,6 @@ async def create_base_card(body: CreateBaseCardRequest, request: Request, backgr
         article=get_gender_article(lang, gender, lemma=headword) if upos == "NOUN" else "",
     )
     coll_id, was_created = _insert_card(db, unit, lang)
-    if body.start:
-        # Through the one grading path. No await reaches the event loop between the
-        # insert and this, so nothing can read the card in between.
-        directions = db.get_collocation_by_id(coll_id)[1].directions
-        first = Direction.RECOGNITION if Direction.RECOGNITION in directions else Direction.PRODUCTION
-        if directions[first].state is SRSState.NEW:
-            await drill_feedback(coll_id, first.value, DrillRequest(rating="good"), request)
     if was_created:
         background_tasks.add_task(
             app_state.background_work(request.app).track("base_card", _complete_base_card),
@@ -2980,6 +2975,23 @@ async def create_base_card(body: CreateBaseCardRequest, request: Request, backgr
             media_word=headword,
             settled=bool(settled),
         )
+    if body.start:
+        # Through the one grading path. No await reaches the event loop between the
+        # insert and this, so nothing can read the card in between.
+        directions = db.get_collocation_by_id(coll_id)[1].directions
+        first = Direction.RECOGNITION if Direction.RECOGNITION in directions else Direction.PRODUCTION
+        if directions[first].state is SRSState.NEW:
+            try:
+                await drill_feedback(coll_id, first.value, DrillRequest(rating="good"), request)
+            except Exception:
+                # Answered, not raised: a raised error drops the background work, and
+                # the retry finds the card made and queues none (tunatale-v7c4.5).
+                _logger.exception("base card %r: first grade failed", unit.text)
+                return JSONResponse(
+                    status_code=500,
+                    content={"detail": "The card was added, but its first grade failed"},
+                    background=background_tasks,
+                )
     result = _card_response(db, coll_id, db.get_collocation_by_id(coll_id)[1], lang, was_created=was_created)
     _backfill_sentence_translation(db, unit, lang, sentence_translation, result)
     return result

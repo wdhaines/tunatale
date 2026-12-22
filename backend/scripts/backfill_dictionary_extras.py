@@ -26,7 +26,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from app.cards.dictionary_extras import also_keeping_same_meaning, also_line, dictionary_extras, set_also
+from app.cards.dictionary_extras import dictionary_extras, extras_for_new_meaning
 from app.cards.field_map import get_profile
 from app.languages import get_vocab_notetype
 from app.srs.database import SRSDatabase
@@ -41,10 +41,6 @@ def _backup(path: Path) -> Path:
         src.close()
         dst.close()
     return dest
-
-
-def _keeping_same_meaning(layers, extras):
-    return set_also(layers, also_keeping_same_meaning(also_line(layers) or "", also_line(extras) or ""))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -78,7 +74,9 @@ def main(argv: list[str] | None = None) -> int:
                 misses.append(row)
             elif len(others) == len(row.extras):
                 plan.append((row, (*row.extras, *layers)))
-            elif args.refresh and row.extras != (fresh := (*others, *_keeping_same_meaning(layers, row.extras))):
+            elif args.refresh and row.extras != (
+                fresh := extras_for_new_meaning(args.language, row.text, row.translation, row.disambig_key, row.extras)
+            ):
                 refresh.append((row, fresh))
             else:
                 already += 1
