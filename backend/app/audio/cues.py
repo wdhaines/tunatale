@@ -64,7 +64,7 @@ def _is_form(phrase: Phrase, l2_code: str) -> bool:
 def _opens_on_a_form(section, timing: list[CueTiming], idx: int, l2_code: str) -> bool:
     """Whether the narrator's line at ``timing[idx]`` leads into a form that is not a prompt.
 
-    What follows an instruction (its English, its hint) is part of its block,
+    What follows an instruction (its hint, a drill's opening) is part of its block,
     so the phrase asked about is the first one after them.
     """
     after = (section.phrases[te.phrase_index] for te in timing[idx + 1 :])

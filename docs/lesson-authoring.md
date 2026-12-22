@@ -247,11 +247,12 @@ language with no `drill_instructions.json` refuses it.
   question.", "Listen to each sentence. Is it true or false?", and the
   take-a-role line. Everything else the narrator says stays English: an
   `instruction_note`, a one-off `instruction`, titles, speakers' names.
-- **When**: each line counts by itself, over the curriculum's earlier days. The
-  first 3 lessons that say it say it in English; the next says the Cebuano and
-  then the English; every later one says the Cebuano alone
-  (`app/generation/drill_instructions.py::switch_instructions`). Making a day
-  again gives it the stage it had.
+- **When**: each line by itself, once the learner knows its words: the rule the
+  screens' labels follow (`app/srs/ui_switch.py`; the words are listed per line in
+  `drill_instructions.json`). English until then, the Cebuano alone after, never
+  both (owner, 2026-12-21). It is asked when the lesson is made
+  (`app/generation/drill_instructions.py::switch_instructions`) and stays in the
+  recording: making a day again can switch it, learning a word later does not.
 - **`take_role.instructions_l2`** — required beside it when the story has
   `take_role`: each speaking character's line, `{ "Perla": "Ikaw si Perla.",
   "Driver": "Ikaw ang drayber." }`.

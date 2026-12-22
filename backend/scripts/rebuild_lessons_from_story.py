@@ -116,8 +116,8 @@ def rebuild(
     # lines are chosen against the learner's deck AS IT IS NOW (*srs_db*), so a
     # rebuild can end on lines the first build held back.
     add_day_drill(rebuilt, language, curriculum, day, srs_db=srs_db, lemmatizer=None, store=store, owner=owner)
-    # As publishing does: an opted-in lesson's instructions, counted over the earlier days.
-    switch_instructions(rebuilt, language, curriculum_id, day, store=store)
+    # As publishing does: an opted-in lesson's instructions, by the words known now.
+    switch_instructions(rebuilt, language, srs_db=srs_db)
     # As publishing does: words the learner knows well are not taken apart.
     if srs_db is not None:
         trim_well_known_buildups(rebuilt, srs_db, None)
