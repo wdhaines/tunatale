@@ -99,6 +99,10 @@ _SHAPES: dict[str, tuple[int, bool, bool]] = {
     "here_mine": (0, False, False),
     "there_yours": (0, False, False),
     "there_far": (0, False, False),
+    # GOING there: the place's own picture with an arrow to it (Norwegian hit and dit
+    # beside her and der; the owner, 2026-12-22, on tunatale-fau0.4's page).
+    "to_here_both": (0, False, True),
+    "to_there_far": (0, False, True),
     # BEING there, the existential (Wolff: nía = anía "is here, where you and
     # I are"; túa = atúa "is there, far away"; the user, 2026-10-18: "Nia also
     # seems like a good svg candidate"). Someone present: a lit person at the
@@ -230,6 +234,15 @@ _DISCRIMINATED: tuple[tuple[str, str], ...] = (
     *zip(DEIXIS_PLACES, DEIXIS_THINGS, strict=True),
     ("there_far", "toward"),
     ("toward", "there_far"),
+    # Going to a place against the place itself, the flag-and-ball movement, and each other.
+    ("to_there_far", "there_far"),
+    ("there_far", "to_there_far"),
+    ("to_here_both", "here_both"),
+    ("here_both", "to_here_both"),
+    ("to_here_both", "to_there_far"),
+    ("to_there_far", "to_here_both"),
+    ("to_there_far", "toward"),
+    ("toward", "to_there_far"),
     # Someone present against the thing and the place at the same distance, and
     # the two presences against each other.
     ("is_here_both", "here_both"),
@@ -1045,6 +1058,26 @@ def _deixis(kind: str, mine: str, yours: str) -> Callable[[Picture], bool]:
     return predicate
 
 
+def _going(mine: str, yours: str) -> Callable[[Picture], bool]:
+    """GOING to the place: its own picture, and one level arrow that moves
+    toward the flag, stops short of it, and crosses neither person."""
+
+    def predicate(p: Picture) -> bool:
+        arrow = p.arrow
+        if arrow is None or not _deixis("place", mine, yours)(p._replace(arrow=None)):
+            return False
+        pole = p.poles[0].x1
+        level = abs(_dy(arrow)) <= _TOUCH and arrow.y1 < p.ground
+        nearer = _dx(arrow) * (pole - arrow.x1) > 0 and abs(pole - arrow.x2) < abs(pole - arrow.x1)
+        short = abs(pole - arrow.x2) > _CLEAR
+        # Both people stand at their zone's centre; the arrow crosses neither.
+        lo, hi = sorted((arrow.x1, arrow.x2))
+        crosses = any(lo - _CLEAR < centre < hi + _CLEAR for centre, _r in p.zones.values())
+        return level and nearer and short and not crosses
+
+    return predicate
+
+
 _PREDICATES: dict[str, Callable[[Picture], bool]] = {
     "up": _is_up,
     "down": _is_down,
@@ -1083,6 +1116,8 @@ _PREDICATES: dict[str, Callable[[Picture], bool]] = {
     "here_mine": _deixis("place", "in", "out"),
     "there_yours": _deixis("place", "out", "in"),
     "there_far": _deixis("place", "out", "out"),
+    "to_here_both": _going("in", "in"),
+    "to_there_far": _going("out", "out"),
     "is_here_both": _deixis("present", "in", "in"),
     "is_there_far": _deixis("present", "out", "out"),
     "is_there_yours": _deixis("present", "out", "in"),
@@ -1225,6 +1260,8 @@ def test_the_concept_list_is_the_one_the_cards_route_on() -> None:
         "here_mine",
         "there_yours",
         "there_far",
+        "to_here_both",
+        "to_there_far",
         "is_here_both",
         "is_there_far",
         "is_there_yours",

@@ -86,6 +86,8 @@ _CONCEPT_GLOSSES: dict[str, frozenset[str]] = {
     "here_mine": frozenset({"here"}),
     "there_yours": frozenset({"there"}),
     "there_far": frozenset({"there", "yonder"}),
+    "to_here_both": frozenset({"here", "hither"}),
+    "to_there_far": frozenset({"there", "thither"}),
     # Being there: the lessons gloss nia "is here (near you and me)", and the
     # base list glosses the long forms anía / atúa "there exists (...)".
     "is_here_both": frozenset({"here", "exists"}),

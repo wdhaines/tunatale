@@ -67,10 +67,6 @@ class TestDataFiles:
     #: anía, túa = atúa, náa = anáa; the user, 2026-10-22: "Share the drawing").
     _SYNONYMS_MAY_SHARE: dict[str, dict[str, list[str]]] = {
         "sl": {"beside": ["poleg", "zraven"]},
-        # Norwegian's two distances (the user, 2026-12-02, approving "her/hit/der/dit"
-        # on the drawn pictures): hit/dit ("to here/there") share her/der's drawing,
-        # as Cebuano's nganhi shares dinhi's on a "here" gloss.
-        "no": {"here_both": ["her", "hit"], "there_far": ["der", "dit"]},
         # The Cebuano groups below are words that share a FIRST concept (tunatale-tofg.5):
         # the picture a word is drawn with on a gloss only its first sense names.
         "ceb": {
@@ -157,6 +153,8 @@ class TestGlossGuard:
             ("here_mine", "here (near me, not you)"),
             ("there_yours", "there (near you)"),
             ("there_far", "over there"),
+            ("to_here_both", "here"),
+            ("to_there_far", "there"),
             # Someone present, on the Wolff 1 lesson's gloss for nia.
             ("is_here_both", "is here (near you and me)"),
             ("is_there_far", "is there (far from us both)"),
@@ -234,9 +232,9 @@ class TestDispatch:
             ("sist", "no", "last", "last"),
             # The user's report (2026-12-02): her had LanGeek's "here" photo.
             ("her", "no", "here", "here_both"),
-            ("hit", "no", "here", "here_both"),
+            ("hit", "no", "here", "to_here_both"),
             ("der", "no", "there", "there_far"),
-            ("dit", "no", "there", "there_far"),
+            ("dit", "no", "there", "to_there_far"),
             # "Also una first?" (the user, 2026-10-06). The Cebuano base list
             # glosses it "first"; Tagalog's una is the same word.
             ("una", "ceb", "first", "first"),
