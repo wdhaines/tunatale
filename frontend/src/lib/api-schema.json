@@ -720,6 +720,49 @@
         "title": "CurriculumDayWithPosition",
         "type": "object"
       },
+      "CurriculumDialogue": {
+        "description": "One element of the response of GET /api/curriculum/{curriculum_id}/dialogues.",
+        "properties": {
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "familiarity": {
+            "enum": [
+              "learning",
+              "well",
+              "by_heart"
+            ],
+            "title": "Familiarity",
+            "type": "string"
+          },
+          "learned": {
+            "title": "Learned",
+            "type": "boolean"
+          },
+          "lesson_id": {
+            "title": "Lesson Id",
+            "type": "string"
+          },
+          "seconds": {
+            "$ref": "#/components/schemas/DialogueSeconds"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "lesson_id",
+          "title",
+          "learned",
+          "familiarity",
+          "seconds"
+        ],
+        "title": "CurriculumDialogue",
+        "type": "object"
+      },
       "CurriculumProgressEntry": {
         "description": "One element of the response of GET /api/curriculum/{curriculum_id}/progress.",
         "properties": {
@@ -928,6 +971,94 @@
           "files_removed"
         ],
         "title": "DeleteReviewSessionResponse",
+        "type": "object"
+      },
+      "DialogueFamiliarityRequest": {
+        "description": "Body of PUT /api/curriculum/{curriculum_id}/dialogues/{day}.",
+        "properties": {
+          "familiarity": {
+            "enum": [
+              "learning",
+              "well",
+              "by_heart"
+            ],
+            "title": "Familiarity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "familiarity"
+        ],
+        "title": "DialogueFamiliarityRequest",
+        "type": "object"
+      },
+      "DialogueFamiliarityResponse": {
+        "description": "Response of PUT /api/curriculum/{curriculum_id}/dialogues/{day}: the answer as stored.",
+        "properties": {
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "familiarity": {
+            "enum": [
+              "learning",
+              "well",
+              "by_heart"
+            ],
+            "title": "Familiarity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "familiarity"
+        ],
+        "title": "DialogueFamiliarityResponse",
+        "type": "object"
+      },
+      "DialogueSeconds": {
+        "description": "How long each pass of a dialogue plays; null where the lesson has no such pass.",
+        "properties": {
+          "english": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "English"
+          },
+          "enunciated": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enunciated"
+          },
+          "natural": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Natural"
+          }
+        },
+        "required": [
+          "natural",
+          "enunciated",
+          "english"
+        ],
+        "title": "DialogueSeconds",
         "type": "object"
       },
       "DirectionStateResponse": {
@@ -8443,6 +8574,115 @@
           }
         },
         "summary": "Get Lesson By Day",
+        "tags": [
+          "curriculum"
+        ]
+      }
+    },
+    "/api/curriculum/{curriculum_id}/dialogues": {
+      "get": {
+        "description": "The dialogues a run can play, in course order, each with the learner's answer (tunatale-h0q3.119).\n\nA dialogue is learned once ANY version of its day has a study: a corrected\nlesson gets a new id. One without audio is left out, because its page mounts\nno player and a run would stop there in silence. Separate from ``/progress``\nfor the reason ``/outline`` is: it reads lesson bodies.",
+        "operationId": "get_curriculum_dialogues_api_curriculum__curriculum_id__dialogues_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "curriculum_id",
+            "required": true,
+            "schema": {
+              "title": "Curriculum Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CurriculumDialogue"
+                  },
+                  "title": "Response Get Curriculum Dialogues Api Curriculum  Curriculum Id  Dialogues Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Curriculum Dialogues",
+        "tags": [
+          "curriculum"
+        ]
+      }
+    },
+    "/api/curriculum/{curriculum_id}/dialogues/{day}": {
+      "put": {
+        "description": "Store how well the learner knows one dialogue. Records no study: that is Grade's Save.",
+        "operationId": "set_dialogue_familiarity_api_curriculum__curriculum_id__dialogues__day__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "curriculum_id",
+            "required": true,
+            "schema": {
+              "title": "Curriculum Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "title": "Day",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DialogueFamiliarityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DialogueFamiliarityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Dialogue Familiarity",
         "tags": [
           "curriculum"
         ]

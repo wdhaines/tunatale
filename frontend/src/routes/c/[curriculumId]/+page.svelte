@@ -6,6 +6,7 @@
 	import LoadError from '#lib/components/LoadError.svelte';
 	import DayPicker from '#lib/components/DayPicker.svelte';
 	import NextUp from '#lib/components/NextUp.svelte';
+	import DialogueRunCard from '#lib/components/DialogueRunCard.svelte';
 	import LlmActivityLog from '#lib/components/LlmActivityLog.svelte';
 	import ManualStoryPanel from '#lib/components/ManualStoryPanel.svelte';
 	import { listenedStore } from '#lib/stores/listened.svelte.js';
@@ -180,6 +181,7 @@
 			pending={progressPending}
 			onSelectDay={handleSelectDay}
 		/>
+		<DialogueRunCard curriculumId={data.curriculum.id} />
 		{#if progressState === 'failed' || listenedStore.failed()}
 			<LoadError message={t('curriculum.progressFailed')} onretry={retryProgress} />
 		{/if}

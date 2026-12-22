@@ -315,6 +315,7 @@ export type ReadableLesson = Pick<
 export type DayProgress = components["schemas"]["CurriculumProgressEntry"];
 /** What a day's lesson holds: its parts and the drills its story authored (tunatale-cs3p). */
 export type DayOutline = components["schemas"]["CurriculumDayOutline"];
+export type CurriculumDialogue = components["schemas"]["CurriculumDialogue"];
 
 /** The four ratings that grade a card. */
 export type GradeRating = "again" | "hard" | "good" | "easy";
@@ -1005,6 +1006,23 @@ export class TunaTaleAPI {
 
   async getCurriculumOutline(id: string): Promise<DayOutline[]> {
     return this.request(`/api/curriculum/${id}/outline`);
+  }
+
+  /** The dialogues a run can play, in course order (tunatale-h0q3.119). */
+  async getCurriculumDialogues(id: string): Promise<CurriculumDialogue[]> {
+    return this.request(`/api/curriculum/${id}/dialogues`);
+  }
+
+  async setDialogueFamiliarity(
+    id: string,
+    day: number,
+    familiarity: CurriculumDialogue["familiarity"],
+  ): Promise<components["schemas"]["DialogueFamiliarityResponse"]> {
+    return this.request(`/api/curriculum/${id}/dialogues/${day}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ familiarity }),
+    });
   }
 
   async startPlan(topic: string, cefrLevel = "A2"): Promise<CurriculumCreated> {

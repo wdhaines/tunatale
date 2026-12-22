@@ -451,6 +451,19 @@ _OUTLINE_PART = {
 }
 
 
+#: The passes a dialogues-only run plays, by the name the learner's switches use (tunatale-h0q3.119).
+DIALOGUE_PASSES = {
+    "natural": SectionType.NATURAL_SPEED,
+    "enunciated": SectionType.SLOW_SPEED,
+    "english": SectionType.TRANSLATED,
+}
+
+
+def has_dialogue_pass(lesson: Lesson) -> bool:
+    """Whether *lesson* is a dialogue lesson: it has one of the three passes, not only the learner's turns."""
+    return any(s.section_type in DIALOGUE_PASSES.values() for s in lesson.sections)
+
+
 def _text(value: object) -> str:
     return value if isinstance(value, str) else ""
 

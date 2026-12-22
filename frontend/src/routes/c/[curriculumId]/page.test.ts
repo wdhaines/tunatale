@@ -17,6 +17,7 @@ vi.mock("#lib/api.js", () => ({
     getLessonByDay: vi.fn(),
     getCurriculumProgress: vi.fn().mockResolvedValue([]),
     getCurriculumOutline: vi.fn().mockResolvedValue([]),
+    getCurriculumDialogues: vi.fn().mockResolvedValue([]),
     getDueCounts: vi.fn().mockResolvedValue({}),
     retryPipelineDay: vi.fn(),
     getStoryPrompt: vi.fn().mockResolvedValue({ system_prompt: "sys", user_prompt: "usr" }),

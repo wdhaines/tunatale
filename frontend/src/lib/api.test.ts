@@ -1601,6 +1601,25 @@ describe("TunaTaleAPI", () => {
       });
     });
 
+    it("getCurriculumDialogues calls GET /api/curriculum/:id/dialogues", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk([{ day: 1, learned: true }])));
+      expect(await api.getCurriculumDialogues("abc")).toEqual([{ day: 1, learned: true }]);
+      expect(fetch).toHaveBeenCalledWith(`${BASE}/api/curriculum/abc/dialogues`);
+    });
+
+    it("setDialogueFamiliarity PUTs the answer for one day", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(mockOk({ day: 13, familiarity: "by_heart" })),
+      );
+      await api.setDialogueFamiliarity("abc", 13, "by_heart");
+      expect(fetch).toHaveBeenCalledWith(`${BASE}/api/curriculum/abc/dialogues/13`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ familiarity: "by_heart" }),
+      });
+    });
+
     it("getCurriculumProgress calls GET /api/curriculum/:id/progress", async () => {
       vi.stubGlobal(
         "fetch",
