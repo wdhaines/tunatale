@@ -111,6 +111,10 @@ SPATIAL_CONCEPTS: tuple[str, ...] = (
     "here_mine",
     "there_yours",
     "there_far",
+    # GOING there: the place's picture with an arrow to it. Norwegian hit and dit shared
+    # her and der's drawings until the owner asked for a motion arrow (2026-12-22).
+    "to_here_both",
+    "to_there_far",
     # BEING there, Cebuano's existential (Wolff: nía "is here, where you and I
     # are", túa "is there, far away"): someone present, drawn as a lit person at
     # that distance, which is neither the thing (ball) nor the place (flag) the
@@ -833,6 +837,13 @@ def _deixis(where: str, thing: bool, present: bool = False) -> list[str]:
     return [_zones(), _people(), _flag(x, height=62.0, pennant_w=22.0, pennant_h=18.0)]
 
 
+def _going(where: str, tail_x: float, tip_x: float) -> list[str]:
+    """GOING to a place: its own picture, and an arrow at body height that comes at it from clear
+    of both people. For "here" it stops beside the listener, since the flag stands between the two."""
+    y = _G - 30
+    return [*_deixis(where, thing=False), _arrow(tail_x, y, tip_x, y)]
+
+
 #: Where the clock's dotted tether starts: just below the turning arc.
 _TETHER_TOP_Y = _CLOCK_Y + _CLOCK_ARC_R + 4
 
@@ -1013,6 +1024,8 @@ _SCENES: dict[str, Callable[[], list[str]]] = {
     "here_mine": lambda: _deixis("mine", thing=False),
     "there_yours": lambda: _deixis("yours", thing=False),
     "there_far": lambda: _deixis("far", thing=False),
+    "to_here_both": lambda: _going("both", 232.0, 170.0),
+    "to_there_far": lambda: _going("far", 168.0, 220.0),
     "is_here_both": lambda: _deixis("both", thing=False, present=True),
     "is_there_far": lambda: _deixis("far", thing=False, present=True),
     "is_there_yours": lambda: _deixis("yours", thing=False, present=True),
