@@ -20,6 +20,7 @@ vi.mock("#lib/api.js", () => ({
     getGradePlan: vi.fn(),
     saveGrades: vi.fn(),
     getTranscript: vi.fn(),
+    setDialogueFamiliarity: vi.fn(),
   },
 }));
 vi.mock("#lib/stores/listened.svelte.js", () => ({ listenedStore: { refresh: vi.fn() } }));
@@ -1154,5 +1155,74 @@ describe("GradePage — New cards › Sentences (tunatale-h0q3.67)", () => {
     await waitFor(() =>
       expect(view.getByRole("status").textContent).toContain("Some cards changed"),
     );
+  });
+});
+
+describe("how well the learner knows the dialogue (tunatale-h0q3.121)", () => {
+  const setAnswer = vi.mocked(api.setDialogueFamiliarity);
+  const dialogue = { curriculum_id: "c1", day: 4, familiarity: "well" as const };
+  const QUESTION = "How well do you know this dialogue?";
+  const pressed = (view: ReturnType<typeof renderPage>) =>
+    within(view.getByRole("group", { name: QUESTION }))
+      .getAllByRole("button")
+      .filter((b) => b.getAttribute("aria-pressed") === "true")
+      .map((b) => b.textContent);
+
+  it("shows the stored answer, in the foot, above Save", async () => {
+    getPlan.mockResolvedValue(plan({ dialogue }));
+    const view = await ready();
+    expect(pressed(view)).toEqual(["Know it well1 round in 3"]);
+    const foot = view.getByRole("button", { name: /^Save/ }).closest("footer")!;
+    expect(within(foot).getByText(QUESTION)).toBeTruthy();
+  });
+
+  it("saves on tap, and never as a Save: a changed answer is no study", async () => {
+    getPlan.mockResolvedValue(plan({ dialogue }));
+    setAnswer.mockResolvedValue({ day: 4, familiarity: "by_heart" });
+    const view = await ready();
+    await fireEvent.click(view.getByRole("button", { name: /By heart/ }));
+    expect(setAnswer).toHaveBeenCalledWith("c1", 4, "by_heart");
+    expect(pressed(view)).toEqual(["By heartrests"]);
+    expect(save).not.toHaveBeenCalled();
+    expect(listenedStore.refresh).not.toHaveBeenCalled();
+    // A plan asked for before the tap still holds the old answer; it must not come back.
+    await fireEvent.click(view.getByRole("button", { name: "7 days" }));
+    await waitFor(() => expect(getPlan).toHaveBeenLastCalledWith("l1", 7));
+    await waitFor(() => expect(pressed(view)).toEqual(["By heartrests"]));
+  });
+
+  it("puts the old answer back and says so when the tap could not be saved", async () => {
+    getPlan.mockResolvedValue(plan({ dialogue }));
+    setAnswer.mockRejectedValueOnce(new Error("offline"));
+    const view = await ready();
+    await fireEvent.click(view.getByRole("button", { name: /By heart/ }));
+    await waitFor(() =>
+      expect(view.getByRole("alert").textContent).toBe("Couldn't save that. Tap it again."),
+    );
+    expect(pressed(view)).toEqual(["Know it well1 round in 3"]);
+    setAnswer.mockResolvedValue({ day: 4, familiarity: "by_heart" });
+    await fireEvent.click(view.getByRole("button", { name: /By heart/ }));
+    await waitFor(() => expect(view.queryByRole("alert")).toBeNull());
+    expect(pressed(view)).toEqual(["By heartrests"]);
+  });
+
+  it("a failed tap does not undo a later one that saved", async () => {
+    getPlan.mockResolvedValue(plan({ dialogue }));
+    let fail!: () => void;
+    setAnswer.mockReturnValueOnce(new Promise((_, no) => (fail = () => no(new Error("late")))));
+    setAnswer.mockResolvedValueOnce({ day: 4, familiarity: "learning" });
+    const view = await ready();
+    await fireEvent.click(view.getByRole("button", { name: /By heart/ }));
+    await fireEvent.click(view.getByRole("button", { name: /Still learning/ }));
+    fail();
+    await Promise.resolve();
+    await waitFor(() => expect(pressed(view)).toEqual(["Still learningevery round"]));
+    expect(view.queryByRole("alert")).toBeNull();
+  });
+
+  it("is not asked on a lesson without a dialogue", async () => {
+    getPlan.mockResolvedValue(plan());
+    const view = await ready();
+    expect(view.queryByText(QUESTION)).toBeNull();
   });
 });

@@ -217,3 +217,28 @@ class TestFamiliarity:
     async def test_the_table_refuses_an_unknown_answer(self, db):
         with pytest.raises(sqlite3.IntegrityError):
             db.set_dialogue_familiarity("c", 1, "forgotten")
+
+
+@pytest.mark.asyncio
+class TestTheGradePageAsks:
+    """Screen row S9 (tunatale-h0q3.121): the grade plan says which dialogue it is and the stored answer."""
+
+    async def _dialogue(self, client, content_id: str):
+        response = await client.get(f"/api/srs/content/{content_id}/grade-plan")
+        assert response.status_code == 200
+        return response.json()["dialogue"]
+
+    async def test_a_dialogue_lesson_carries_its_stored_answer(self, client, store):
+        _save(store, "a", 1, DIALOGUE)
+        assert await self._dialogue(client, "a") == {"curriculum_id": "c", "day": 1, "familiarity": "learning"}
+        await _put(client, 1, "by_heart")
+        assert await self._dialogue(client, "a") == {"curriculum_id": "c", "day": 1, "familiarity": "by_heart"}
+
+    @pytest.mark.parametrize("ends", [{DRILL: 5000}, {ROLE: 5000}])
+    async def test_a_drill_or_a_take_a_role_is_not_asked_about(self, client, store, ends):
+        _save(store, "x", 2, ends)
+        assert await self._dialogue(client, "x") is None
+
+    async def test_a_review_session_is_not_asked_about(self, client, store):
+        store.save_review_session("rs", "no", "2026-12-22", _lesson("Session", [NATURAL]))
+        assert await self._dialogue(client, "rs") is None
