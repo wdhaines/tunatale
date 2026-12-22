@@ -97,12 +97,25 @@ def _a_day_passes(db: SRSDatabase) -> None:
         conn.commit()
 
 
+def _seen(db: SRSDatabase, *, but: tuple[str, ...] = ()) -> None:
+    """Every drill card in the deck has had its first review, except the keys *but*."""
+    marks = ",".join("?" * len(but))
+    with db._get_conn() as conn:
+        conn.execute(
+            "UPDATE collocation_directions SET state = 'review', reps = 1 WHERE collocation_id IN "
+            f"(SELECT id FROM collocations WHERE disambig_key LIKE 'sent:%' AND disambig_key NOT IN ({marks}))",
+            but,
+        )
+        conn.commit()
+
+
 def _studied(db, store, *, have: int = 5, n: int = 12, lesson_id: str = "l1") -> None:
-    """The lesson studied yesterday, its first *have* cards in the deck since then."""
+    """The lesson studied yesterday, its first *have* cards in the deck and seen since then."""
     story = _story(n=n)
     _save_lesson(store, lesson_id, story)
     db.record_listen(lesson_id, at=datetime.now(UTC) - timedelta(days=1))
     mint_lesson_cards(db, LANG, story, only=set(_nth(*range(1, have + 1))))
+    _seen(db)
     _a_day_passes(db)
     assert len(_keys(db)) == have  # control: what the deck starts with
 
@@ -133,7 +146,8 @@ class TestPick:
     )
     def test_three_a_day_inside_what_the_budget_leaves(self, added_today, budget_left, expect):
         waiting = [str(k) for k in range(9)]
-        assert pick(waiting, added_today=added_today, budget_left=budget_left) == waiting[:expect]
+        assert pick(waiting, unseen=False, added_today=added_today, budget_left=budget_left) == waiting[:expect]
+        assert pick(waiting, unseen=True, added_today=added_today, budget_left=budget_left) == []
 
     def test_the_pace(self):
         assert PER_DAY == 3
@@ -150,12 +164,38 @@ class TestTheDaysCards:
             [note] = [f for f in fields if f"nummer {k}?" in f]
             assert note.count("[sound:") >= 2, note  # its question and its answer
         assert _release(db, anki) == []  # the second sync of the day
+        _seen(db)
+        assert _release(db, anki) == []  # ... and with all three answered
         _a_day_passes(db)
         assert _release(db, anki) == _nth(9, 10, 11)
+        _seen(db)
         _a_day_passes(db)
         assert _release(db, anki) == _nth(12)
+        _seen(db)
         _a_day_passes(db)
         assert _release(db, anki) == []
+
+    def test_nothing_more_comes_while_one_is_unseen(self, deck):
+        """Review 2026-12-21 F1: each release goes to the front of the queue, over the last one."""
+        db, store, anki = deck
+        _studied(db, store)
+        assert _release(db, anki) == _nth(6, 7, 8)
+        _a_day_passes(db)
+        assert _release(db, anki) == []
+        _seen(db, but=(_key(8),))
+        assert _release(db, anki) == []
+        with db._get_conn() as conn:  # buried for today is still unseen
+            conn.execute("UPDATE collocation_directions SET state = 'buried' WHERE state = 'new'")
+            conn.commit()
+        assert _release(db, anki) == []
+        _seen(db)
+        assert _release(db, anki) == _nth(9, 10, 11)
+
+    def test_an_unseen_card_of_any_other_kind_holds_nothing(self, deck):
+        db, store, anki = deck
+        _studied(db, store)
+        _add_words(db, 1)
+        assert _release(db, anki) == _nth(6, 7, 8)
 
     @pytest.mark.parametrize(("used", "expect"), [(6, [6]), (7, []), (4, [6, 7, 8])])
     def test_w2_inside_the_days_new_card_budget(self, deck, used, expect):
@@ -168,6 +208,7 @@ class TestTheDaysCards:
         db, store, anki = deck
         _studied(db, store)
         mint_lesson_cards(db, LANG, _story(), only=set(_nth(6, 7)))
+        _seen(db)
         assert _release(db, anki) == _nth(8)
 
     def test_w4_a_lesson_never_studied_adds_nothing(self, deck):
@@ -191,6 +232,7 @@ class TestTheDaysCards:
         db.record_listen("early-day", at=now - timedelta(days=2))
         db.record_listen("late-day", at=now - timedelta(days=1))
         assert _release(db, anki) == _nth(1, 2, 3, card_set="set-b")
+        _seen(db)
         _a_day_passes(db)
         assert _release(db, anki) == [_key(4, "set-b"), *_nth(1, 2, card_set="set-a")]
 
@@ -217,6 +259,17 @@ class TestTheDaysCards:
         db.record_listen("plain")
         db.record_listen("deleted-lesson")
         assert _release(db, anki) == []
+
+    def test_a_list_that_cannot_be_read_is_named_and_the_others_still_come(self, deck, caplog):
+        """Review 2026-12-21 F3: it stopped the whole sync, before the push and the pull."""
+        db, store, anki = deck
+        _studied(db, store)
+        bad = _lesson(_story("set-bad", 2))
+        bad.generation_metadata["story"]["cards"]["items"][0]["drill"] = 9
+        store.save_lesson("bad", "c1", 2, bad)
+        db.record_listen("bad", at=datetime.now(UTC) - timedelta(days=5))
+        assert _release(db, anki) == _nth(6, 7, 8)
+        assert "WAITING_DRILLS_BAD_LIST lesson=bad" in caplog.text
 
     def test_a_card_with_no_take_is_still_added_and_named(self, deck, caplog):
         db, store, anki = deck
@@ -282,6 +335,7 @@ class TestADeletedCardStaysAway:
         _release(db, anki)
         [cid] = db.get_collocation_ids_by_disambig_key(_key(6))
         getattr(self, how)(db, cid)
+        _seen(db)
         _a_day_passes(db)
         assert _release(db, anki) == _nth(9, 10, 11)
         assert (_key(6), True) in [(c.unit.disambig_key, off) for c, off in drill_suggestions(db, _story())]
@@ -326,6 +380,7 @@ async def test_w10_a_round_trip_makes_one_note_per_card_beside_a_saves_and_is_id
     by_number = sorted(notes, key=lambda n: n["due"])
     order = [next(k for k in range(1, 13) if f"nummer {k}?" in n["flds"]) for n in by_number]
     assert sorted(order) == list(range(1, 9))
+    assert [k for k in order if k > 5] == [6, 7, 8]  # met in list order
     before = [dict(r) for r in anki.execute("SELECT * FROM notes ORDER BY id")]
     await sync()
     assert [dict(r) for r in anki.execute("SELECT * FROM notes ORDER BY id")] == before

@@ -20,7 +20,9 @@ vi.mock("#lib/stores/queueStats.svelte.js", () => ({ queueStatsStore: { refresh:
 
 import { api } from "#lib/api.js";
 import type { GradePlan } from "#lib/api.js";
+import type { PeerSyncResult } from "#lib/api.js";
 import { languageStore } from "#lib/stores/language.svelte.js";
+import { syncStore } from "#lib/stores/sync.svelte.js";
 import GradePage from "./GradePage.svelte";
 
 type Suggestions = GradePlan["suggestions"];
@@ -330,5 +332,38 @@ describe("How the waiting cards get added", () => {
     } finally {
       available.mockRestore();
     }
+  });
+});
+
+// Review 2026-12-21 F2: the sync brings waiting drill cards, so the plan on screen goes stale.
+describe("A sync while the page is open", () => {
+  const synced = () => syncStore.notify({} as PeerSyncResult);
+  const button = (text: string) =>
+    within(drillRows().find((r) => r.textContent!.includes(text)) as HTMLElement).getByRole(
+      "button",
+    );
+
+  it("reads the plan again, and every choice stays as the learner left it", async () => {
+    const base = makeGradePlan();
+    const [a, b, c] = many(3, 2); // a and b fit, c waits
+    await show({ drills: [a, b, c] });
+    await fireEvent.click(button("Spm 10?")); // a off
+    await fireEvent.click(button("Spm 12?")); // c on
+    // The sync put b in the deck and took the last of the budget; c fits none the better.
+    getPlan.mockResolvedValue({
+      ...base,
+      suggestions: { ...base.suggestions, drills: [{ ...a, will_create: false }, c] },
+    });
+    synced();
+    await waitFor(() => expect(drillRows()).toHaveLength(2));
+    expect(button("Spm 10?").textContent).not.toBe("Add ✓");
+    expect(button("Spm 12?").textContent).toBe("Add ✓");
+    expect(saveButton().textContent).toBe("Save · 1 new card");
+  });
+
+  it("a sync from before the page opened asks for nothing", async () => {
+    synced();
+    await show({ drills: many(1, 1) });
+    expect(getPlan).toHaveBeenCalledTimes(1);
   });
 });

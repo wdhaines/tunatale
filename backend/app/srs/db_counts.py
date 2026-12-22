@@ -227,6 +227,15 @@ class DbCountsMixin:
             ).fetchall()
         return sum(is_drill_key(r["disambig_key"] or "") for r in rows)
 
+    def has_unseen_drill_card(self) -> bool:
+        """Whether a drill card in the deck still waits for its first review, buried for today or not."""
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                "SELECT c.disambig_key FROM collocations c JOIN collocation_directions d ON d.collocation_id = c.id "
+                "WHERE d.reps = 0 AND d.state IN ('new', 'buried') AND c.disambig_key LIKE 'sent:%'"
+            ).fetchall()
+        return any(is_drill_key(r["disambig_key"]) for r in rows)
+
     def count_new_created_today(self, today: date) -> int:
         """Count distinct collocations created inside today's Anki-day window
         that still have at least one NEW direction.
