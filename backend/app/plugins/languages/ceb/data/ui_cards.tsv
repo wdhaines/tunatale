@@ -28,6 +28,10 @@
 # (not in base625 or above); appended, filling the short last day.
 # The Grade page's drill rows and budget note (tunatale-h0q3.116, 2026-12-21): 'Over budget' went, and with it
 # sobra and badyet, neither released yet; hurot and husto, the words the new labels gate on, take their places.
+# Form cards (tunatale-pep4, owner 12-22, "form cards for today's 13 only"): the changed forms the labels showed,
+# each the card its labels wait on in place of the root's (ui_catalog.json `form_card`). They come right after the
+# 48 rows released by then, because their labels went back to English; the rows behind keep their order but for the
+# few pulled up to keep a day mixed. Backs: Wolff's sense of the root in that form (nagbalik is his 1a, 'put back').
 text	disambig_key	english	category	planned
 usab		again	adv	new
 human	finished, done	finished, done	adj	new
@@ -77,8 +81,21 @@ atol		at the time of; due	verb	new
 anaa		be there, is in	verb	new
 matag		every	adj	new
 gihapon		still	adv	new
-hisgot		talk about	verb	new
+nahibal-an		known, found out	verb	new
+niini		of this, in this (near you and me)	pron	new
+nakit-an		found, seen	verb	new
+gisulti		said, told	verb	new
+kaduha		twice, two times	adv	new
+nagtrabaho		working	verb	new
+mogawas		will go out, leave	verb	new
+adlawa		day (this day, which day)	noun	new
+gigradohan		graded, given a grade	verb	new
+makit-i		be found, be seen (after wala: not found)	verb	new
+liksiyona		lesson (this lesson, which lesson)	noun	new
+gradohan		grade, give a grade to	verb	new
+nagbalik		putting back, giving back	verb	new
 sukad		since	adv	new
+hisgot		talk about	verb	new
 susi		look into, check	verb	new
 busa		so, therefore	adv	new
 kahimtang		situation, state	noun	new
@@ -86,11 +103,11 @@ kaniadto		formerly, before	adv	new
 labaw		more than, over	verb	new
 hurot		used up	adj	new
 sugyot		suggest	verb	new
-tago		hide	verb	new
 sayop		mistake	noun	new
+tago		hide	verb	new
 hukom		verdict, judgment	verb	new
-hinumdom		remember	verb	new
 matang		kind, type	noun	new
+hinumdom		remember	verb	new
 hapit		almost	adv	new
 pakyas		fail	verb	new
 kulang		lacking	adj	new
@@ -98,14 +115,14 @@ tandi		compare	verb	new
 kausaban		change	noun	new
 tangtang		remove	verb	new
 linya		line	noun	new
-sistema		system	noun	new
 sulay		try	verb	new
+sistema		system	noun	new
 karaan		very old	adj	new
 limot		forget	verb	new
 kasaysayan		history	noun	new
 bawi		take back	verb	new
-uswag		progress	verb	new
 lista		list	noun	new
+uswag		progress	verb	new
 bali		turn over	verb	new
 porma		form	noun	new
 kopya		copy	verb	new
@@ -115,7 +132,6 @@ imbis		instead of	adv	new
 ilis		replace	verb	new
 blangko		blank	adj	new
 kanselar		cancel	verb	new
-limpyo		clean	verb	queued
 marka		mark	verb	new
 berbo		verb	noun	new
 kat-on		learn	verb	new
@@ -127,6 +143,7 @@ repaso		review, rehearse	noun	new
 lukso		jump	verb	new
 literatura		literature	noun	new
 literal		literal	adj	new
+limpyo		clean	verb	queued
 letra		letter (of the alphabet)	noun	new
 tinago		hidden	adj	new
 tsart		chart	noun	new
@@ -134,14 +151,14 @@ usab	change	change	verb	new
 kurikulum		curriculum	noun	new
 pahiangay		adapt	verb	new
 aron		in order to	adv	new
-labi		more, most	adv	new
 tala		entry, item	noun	new
+labi		more, most	adv	new
 hinuon		instead, rather	adv	new
 pugong		hold back, control	verb	new
 laraw		plan	noun	new
-daotan		bad	adj	queued
 rekomendar		recommend	verb	new
 dagway		appearance, looks	noun	new
+daotan		bad	adj	queued
 karga		load	verb	new
 mura		it seems	adv	new
 pabilin		remain, stay	verb	new
@@ -152,20 +169,20 @@ pinulongan		language	noun	new
 husto		right, correct	adj	new
 kablit		tap, touch lightly	verb	new
 karakter		character (in a story)	noun	new
-teksto		text	noun	new
 tipig		save, store	verb	new
+teksto		text	noun	new
 sangkad		range, extent	noun	new
-boton		button	noun	new
 paila		introduce, make known	verb	new
+boton		button	noun	new
 labil		label	noun	new
-rilis		rails, tracks	noun	new
 minos		less, few	adj	new
+rilis		rails, tracks	noun	new
 order		order	verb	new
 rekord		record	noun	new
 duot		press	verb	new
 ang-ang		level, grade	noun	new
-pulungan		phrase	noun	new
 hinungdanon		important	adj	new
+pulungan		phrase	noun	new
 galamiton		device, equipment	noun	new
 suspender		suspend	verb	new
 riport		report	noun	new

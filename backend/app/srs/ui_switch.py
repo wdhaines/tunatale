@@ -11,6 +11,10 @@ band, or one that got there before and has not been reset since (the latch,
   never the deck's *basa* 'wet'); a word with none gates on its plain card, and,
   in a deck that keys plain words by part of speech (Norwegian ``nå|adverb``),
   on any of its part-of-speech cards (tunatale-xqqz.9);
+- a word whose changed form has a card of its own (``"form_card": "nahibal-an"``) gates on
+  that card and not on its root's: knowing *hibalo* did not teach the form (tunatale-pep4,
+  owner 12-19; forms with no card keep the root's gate, owner 12-22). The form's card is
+  keyed by its own spelling (``ui_cards``), so neither card answers for the other;
 - each of the entry's ``phrase_cards`` gates too (*sa dili pa* 'before').
 
 A label nothing gates never switches, unless every word in it is a name or a loan
@@ -39,7 +43,8 @@ def label_gates(entry: dict) -> list[CardKey]:
     for word in entry["words"]:
         if word.get("gates", True) is False:
             continue
-        key = CardKey(word["lemma"].casefold(), word.get("disambig_key", ""))
+        form = word.get("form_card")
+        key = CardKey(form) if form else CardKey(word["lemma"].casefold(), word.get("disambig_key", ""))
         if key not in gates:
             gates.append(key)
     gates.extend(CardKey(phrase.casefold()) for phrase in entry.get("phrase_cards", []))

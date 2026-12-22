@@ -50,6 +50,7 @@ def test_a_card_shared_by_two_interchangeable_forms_names_its_short_form(word, e
     [
         ("bay", "friend; buddy", "short for abáy"),
         ("nindot", "beautiful", "short for aníndot"),
+        ("diha", "there (near you)", "short for dínhà"),  # the owner, 2026-12-22
     ],
 )
 def test_a_shared_card_that_is_the_short_form_names_its_long_form(word, english, line):
@@ -211,6 +212,7 @@ class TestThePairs:
             # kind=long: writers use the short form, so it is the card (bay 1191 vs abay 18).
             ("bay", "abay"),
             ("nindot", "anindot"),
+            ("diha", "dinha"),  # the owner, 2026-12-22: Wolff's lessons write dinha
             # Cebu City's dropped l, as Wolff writes the words (tunatale-h0q3.114).
             ("paduong", "padulong"),
             ("baay", "balay"),
