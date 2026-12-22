@@ -105,6 +105,23 @@ def test_the_pairs_the_user_asked_about(table, surface, lemma):
     assert default.lemma == lemma
 
 
+@pytest.mark.parametrize(
+    ("surface", "lemma"),
+    [
+        ("paduong", "padulong"),
+        ("baay", "balay"),
+        ("baayng", "balay"),
+        ("dinha", "diha"),
+        ("dinhay", "diha"),
+        ("dinhas", "diha"),
+    ],
+)
+def test_wolffs_own_spellings_read_as_the_words_card(table, surface, lemma):
+    """tunatale-h0q3.114: his lessons write Cebu City's dropped l (paduong, baay) and dinha throughout,
+    and every such line showed a word with no card."""
+    assert {r.lemma for r in table.readings(surface)} == {lemma}
+
+
 @pytest.mark.parametrize("surface", ["sayal", "saya"])
 def test_sayal_and_saya_stay_two_words(table, surface):
     """``sayal`` (skirt) is not a spelling of ``saya`` (the user, 2026-10-01).

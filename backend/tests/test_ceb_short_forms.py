@@ -100,7 +100,7 @@ def test_a_long_pronoun_names_its_short_form(word, disambig, english, line):
         ("kita", "", "see"),  # the verb kítà: only the pronoun kitá shortens to ta
         ("ako", "possessive", "my, mine; by me"),  # preposed ákò has no short form
         ("namo", "", "our (not including you); by us"),  # Wolff: námù has none
-        ("balay", "", "house"),
+        ("tubig", "", "water"),
         ("puwede", "", "can"),  # a spelling, not a short form
     ],
 )
@@ -211,6 +211,9 @@ class TestThePairs:
             # kind=long: writers use the short form, so it is the card (bay 1191 vs abay 18).
             ("bay", "abay"),
             ("nindot", "anindot"),
+            # Cebu City's dropped l, as Wolff writes the words (tunatale-h0q3.114).
+            ("paduong", "padulong"),
+            ("baay", "balay"),
         }
 
     def test_a_short_form_that_is_also_another_word_is_not_a_pair(self):
