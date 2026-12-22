@@ -89,19 +89,24 @@ export const dialogueRun = {
     patch(course, { includeNew });
   },
 
-  /** Change an answer here at once and then on the server; false, with the old one back, when that fails. */
+  /**
+   * Change an answer here at once and then on the server; false, with the old one back, when that
+   * fails. The Grade page asks about a dialogue this device may have no list of: then only the server changes.
+   */
   async answer(course: string, day: number, familiarity: Familiarity): Promise<boolean> {
     const put = (f: Familiarity) =>
       patch(course, {
         dialogues: get(course).dialogues.map((d) => (d.day === day ? { ...d, familiarity: f } : d)),
       });
-    const before = get(course).dialogues.find((d) => d.day === day)!.familiarity;
+    const stored = () => get(course).dialogues.find((d) => d.day === day)?.familiarity;
+    const before = stored();
     put(familiarity);
     try {
       await api.setDialogueFamiliarity(course, day, familiarity);
       return true;
     } catch {
-      put(before);
+      // Unless a later tap has changed it since.
+      if (before !== undefined && stored() === familiarity) put(before);
       return false;
     }
   },

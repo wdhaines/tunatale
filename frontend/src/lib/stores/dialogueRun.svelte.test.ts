@@ -104,6 +104,14 @@ describe("an answer", () => {
     expect(await saved).toBe(true);
     expect(save).toHaveBeenCalledWith("c", 1, "by_heart");
   });
+  it("is sent for a dialogue this device has no list of yet: the Grade page asks too", async () => {
+    save.mockResolvedValue({ day: 9, familiarity: "well" });
+    expect(await dialogueRun.answer("other", 9, "well")).toBe(true);
+    expect(save).toHaveBeenCalledWith("other", 9, "well");
+    save.mockRejectedValue(new Error("offline"));
+    expect(await dialogueRun.answer("other", 9, "by_heart")).toBe(false);
+    expect(dialogueRun.get("other").dialogues).toEqual([]);
+  });
   it("goes back when it could not be saved", async () => {
     save.mockRejectedValue(new Error("offline"));
     expect(await dialogueRun.answer("c", 1, "by_heart")).toBe(false);

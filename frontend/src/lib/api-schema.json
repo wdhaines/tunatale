@@ -1812,6 +1812,35 @@
         "title": "GradePlanCard",
         "type": "object"
       },
+      "GradePlanDialogue": {
+        "description": "The dialogue a Grade page asks about: where its answer is stored, and the answer (tunatale-h0q3.121).",
+        "properties": {
+          "curriculum_id": {
+            "title": "Curriculum Id",
+            "type": "string"
+          },
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "familiarity": {
+            "enum": [
+              "learning",
+              "well",
+              "by_heart"
+            ],
+            "title": "Familiarity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "curriculum_id",
+          "day",
+          "familiarity"
+        ],
+        "title": "GradePlanDialogue",
+        "type": "object"
+      },
       "GradePlanLater": {
         "description": "How many of the lesson's directions fall past the range, per direction.",
         "properties": {
@@ -1840,6 +1869,16 @@
             },
             "title": "Cards",
             "type": "array"
+          },
+          "dialogue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GradePlanDialogue"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "last_studied_at": {
             "anyOf": [
@@ -1903,6 +1942,7 @@
           "cards",
           "later",
           "waiting_new",
+          "dialogue",
           "suggestions"
         ],
         "title": "GradePlanResponse",

@@ -27,6 +27,7 @@
 		type GradeRange
 	} from '#lib/grading/grade.js';
 	import { budgetNote, isDrill, suggestionsOf, waitLabel, waits, type Suggestion } from '#lib/grading/newCards.js';
+	import DialogueQuestion from './DialogueQuestion.svelte';
 	import DrillOffers from './DrillOffers.svelte';
 	import GradeButtons from './GradeButtons.svelte';
 	import SentenceLineEditor from './SentenceLineEditor.svelte';
@@ -536,6 +537,7 @@
 	{/if}
 
 	<footer class="foot">
+		{#if plan?.dialogue}<DialogueQuestion dialogue={plan.dialogue} />{/if}
 		{#if notice}<p class="notice" role="status">{notice}</p>{/if}
 		{#if notMade}<p class="not-made" role="alert">{notMade}</p>{/if}
 		{#if plan && !plan.studied && !marksStudied}
