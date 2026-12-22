@@ -16,7 +16,7 @@ from app.common.guid import compute_guid
 from app.languages import same_meaning_partners
 from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import BackField, SyntacticUnit
-from app.plugins.anki_sync.sync import AnkiSync, OfflineWriter
+from app.plugins.anki_sync.sync import AnkiSync, OfflineReader, OfflineWriter
 from app.srs.database import SRSDatabase
 from tests._helpers.anki_sync_create_new import FakeReader, _make_dual_collection_conn
 from tests._helpers.col_crt import col_crt_of
@@ -272,6 +272,61 @@ async def test_the_mint_suspends_it_in_anki_and_the_push_writes_the_partners_lin
     assert mene_usn == -1
     assert _dirty(db, mene) == set()
     assert db.get_collocation_by_id(synes)[1].directions[Direction.PRODUCTION].state == SRSState.SUSPENDED
+
+
+@pytest.mark.parametrize("lands", ["in the media fetch", "before the link"])
+@pytest.mark.parametrize(
+    ("have_en", "stand_in", "gloss", "line", "queue"),
+    [("think", "zzz", "think", "also: mene", -1), ("come in", "come in", "zzz", "", 0)],
+    ids=["makes a pair", "undoes a pair"],
+)
+async def test_a_gloss_that_lands_during_the_mint_reaches_the_new_note(lands, have_en, stand_in, gloss, line, queue):
+    """The mint read the card before the late write, so its note has the old Also line and the push
+    must rewrite it; the pull would otherwise copy the old line back to TT (review F2 of #651)."""
+    db = SRSDatabase(":memory:")
+    conn = _norwegian_collection()
+    writer = OfflineWriter(conn)
+    sync = AnkiSync(
+        _anki_col_crt=col_crt_of(conn),
+        db=db,
+        _reader=OfflineReader(conn, _NO_DECK, language_code="no"),
+        _writer=writer,
+        language_code="no",
+    )
+    mene = _add(db, "mene", have_en)
+    await sync.sync_create_new(deck_name=_NO_DECK, model_name=NORWEGIAN_VOCAB.name)
+    sync.sync_push()
+
+    synes = _add(db, "synes", stand_in)
+    guid = db.get_collocation_by_id(synes)[1].guid
+    landed: list[bool] = []
+
+    def land() -> None:
+        landed.append(db.set_translation_dirty(guid, gloss, unless_changed_from=stand_in))
+
+    async def media(*args, **kwargs):
+        if lands == "in the media fetch":
+            land()
+
+    real_create = writer.create_note
+
+    def create_note(*args, **kwargs):
+        made = real_create(*args, **kwargs)
+        if lands == "before the link":
+            land()
+        return made
+
+    writer.create_note = create_note
+    await sync.sync_create_new(deck_name=_NO_DECK, model_name=NORWEGIAN_VOCAB.name, _media_fn=media)
+    sync.sync_push()
+    sync.sync_pull()
+
+    assert landed == [True]
+    fields, queues, _ = _note(conn, db, synes)
+    assert (fields[ALSO_FIELD], fields["English"], queues[1]) == (line, gloss, queue)
+    assert (_also(db, synes) or "") == line
+    assert _note(conn, db, mene)[0][ALSO_FIELD] == ("also: synes" if line else "")
+    assert _dirty(db, synes) == _dirty(db, mene) == set()
 
 
 # ── O10: the suspended production card is never served or graded ────────────
