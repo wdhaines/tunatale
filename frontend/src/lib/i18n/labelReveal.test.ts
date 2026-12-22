@@ -133,6 +133,14 @@ describe("label reveal", () => {
     expect(bubble()?.textContent).toBe("Good");
   });
 
+  it("a line of labels joined by dots shows them all in English", () => {
+    button.textContent = `${t(GOOD)} · ${t(TAB, { count: 3 })} · 8d`;
+    press(button, "pointerdown");
+    vi.advanceTimersByTime(450);
+    // The middle one holds a dot of its own.
+    expect(bubble()?.textContent).toBe("Good · Say it · 3 · 8d");
+  });
+
   it("an English label does nothing", () => {
     button.textContent = t(HARD);
     press(button, "pointerdown");

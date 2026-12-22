@@ -2196,6 +2196,7 @@ async def build_transcript_payload(content_id: str, lesson, request: Request) ->
                         "understand_progress": w.understand_progress,
                         "produce_progress": w.produce_progress,
                         "overdue_ratio": w.overdue_ratio,
+                        "due_in_days": w.due_in_days,
                         "collocation_understand_band": w.collocation_understand_band,
                         "collocation_produce_band": w.collocation_produce_band,
                         "production_request": w.production_request,

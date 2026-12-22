@@ -896,6 +896,7 @@ class TranscriptWord(BaseModel):
     understand_progress: float | None
     produce_progress: float | None
     overdue_ratio: float | None
+    due_in_days: int | None
     collocation_understand_band: str | None
     collocation_produce_band: str | None
     # "offer" / "asked" / None: the reader's Make a production card (tunatale-dvdm.4).

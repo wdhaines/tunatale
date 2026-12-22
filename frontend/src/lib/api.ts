@@ -382,6 +382,9 @@ export interface WordToken {
   // Days past due over the active direction's stability; null unless due.
   // Drives the reader's heavier bold for overdue words (bd tunatale-yh47.3).
   overdue_ratio?: number | null;
+  // Whole days until the active direction is due; null when it is due or off the
+  // review ramp (tunatale-v7c4.1). Optional, same rationale as below.
+  due_in_days?: number | null;
   // The word's own PRODUCTION direction is a due review (learning/review/
   // relearning, due today; never NEW). The blur-as-cloze reader blurs on it
   // when its setting is on (bd tunatale-dvdm.3). Optional, same rationale as

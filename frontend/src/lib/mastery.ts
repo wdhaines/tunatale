@@ -1,3 +1,5 @@
+import { isProduceOnly } from "./masteryBands";
+
 /** Map a mastery fraction (0 = new, 1 = mastered) to a red→green hue.
  *  0 → red (hue 0), 0.5 → yellow (hue 60), 1 → green (hue 120). */
 export function masteryColor(progress: number): string {
@@ -45,6 +47,7 @@ export function lessonMastery(transcript: {
   dialogue_lines: Array<{
     words: Array<{
       lemma: string;
+      card_type?: string | null;
       active_state: string;
       progress: number | null;
       recognition_state?: string | null;
@@ -60,6 +63,7 @@ export function lessonMastery(transcript: {
   const seen = new Set<string>();
   const entries: Array<{
     lemma: string;
+    produceOnly: boolean;
     state: string;
     progress: number | null;
     recognition_state: string | null | undefined;
@@ -77,6 +81,7 @@ export function lessonMastery(transcript: {
       seen.add(word.lemma);
       entries.push({
         lemma: word.lemma,
+        produceOnly: isProduceOnly(word),
         state: word.active_state,
         progress: word.progress,
         recognition_state: word.recognition_state,
@@ -125,10 +130,10 @@ export function lessonMastery(transcript: {
     sum += value;
     counted++;
 
-    // Side bands: every deduped non-ignored word contributes
+    // Side bands: every deduped non-ignored word contributes, a produce-only one to Produce alone
     const ub = e.understand_band ?? "none";
     const pb = e.produce_band ?? "none";
-    sideBands.understand[ub] = (sideBands.understand[ub] ?? 0) + 1;
+    if (!e.produceOnly) sideBands.understand[ub] = (sideBands.understand[ub] ?? 0) + 1;
     sideBands.produce[pb] = (sideBands.produce[pb] ?? 0) + 1;
 
     // Side progress values

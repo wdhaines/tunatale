@@ -238,6 +238,12 @@ describe("Tooltip", () => {
     expect(getByRole("tooltip").textContent).toContain("Due");
   });
 
+  it("says in how many days a word is due", () => {
+    const word = makeWordToken({ is_due: false, due_in_days: 8, translation: "x" });
+    const { getByRole } = render(TooltipTest, { props: { translation: "x", word } });
+    expect(getByRole("tooltip").querySelector(".tt-state")!.textContent).toBe("Not Due · in 8d");
+  });
+
   it('renders "Not Due" when word is not due', () => {
     const word = makeWordToken({ is_due: false, srs_item_id: 1 });
     const { getByRole } = render(TooltipTest, {

@@ -8,7 +8,7 @@
 	import type { GradeRating, ReadableLesson, TranscriptData, WordToken } from '#lib/api.js';
 	import { buildScenes, fallbackScenes, cueHighlight } from '#lib/transcriptScenes.js';
 	import type { PlaybackController } from '#lib/playback/playbackController.svelte.js';
-	import { railPropsFor } from '#lib/masteryBands.js';
+	import { isProduceOnly, railPropsFor } from '#lib/masteryBands.js';
 	import { onMount } from 'svelte';
 	import { readerProductionPref } from '#lib/stores/readerProductionPref.svelte.js';
 	import { readerEnglishPref } from '#lib/stores/readerEnglishPref.svelte.js';
@@ -22,7 +22,8 @@
 		railPropsFor({ understand_band: 'none', produce_band: 'none' }),
 		railPropsFor({ understand_band: 'new', produce_band: 'new' }),
 		railPropsFor({ understand_band: 'learning', produce_band: 'learning' }),
-		railPropsFor({ understand_band: 'solid', produce_band: 'solid' })
+		railPropsFor({ understand_band: 'solid', produce_band: 'solid' }),
+		railPropsFor({ understand_band: 'none', produce_band: 'weeks' }) // drawn as one bar
 	];
 	import { t } from '#lib/i18n/i18n.svelte.js';
 	import { speakerLabel } from '#lib/i18n/speakerLabel.js';
@@ -620,6 +621,10 @@
 							<span class="legend-rail paint-rails" style={LEGEND_RAILS[3]}></span>
 							{t('transcript.legend.known')}
 						</span>
+						<span class="legend-row">
+							<span class="legend-rail paint-rails produce-only" style={LEGEND_RAILS[4]}></span>
+							{t('masteryLine.produce')}
+						</span>
 						</div>
 					</div>
 				</div>
@@ -700,6 +705,11 @@
 										>
 											<span
 												class="collocation-span paint-rails"
+												class:produce-only={isProduceOnly({
+													// A span always has a card, so one with no Understand side is a cloze.
+													card_type: 'cloze',
+													understand_band: segment.words[0].collocation_understand_band
+												})}
 												class:coll-bg-ignored={collOffRamp}
 												style={collRailProps}
 												role="button"
@@ -1229,6 +1239,18 @@
 			left bottom 4px,
 			left bottom 0,
 			left bottom 0;
+	}
+	/* A produce-only card (tunatale-v7c4.1): one bar in the place of both rails, so
+	   it reads as whole and the line does not move. */
+	.collocation-span.paint-rails.produce-only,
+	.legend-rail.paint-rails.produce-only {
+		background-image:
+			linear-gradient(var(--rail-p-fill, transparent), var(--rail-p-fill, transparent)),
+			var(--rail-p-track, var(--band-track, #e4e9e6));
+		background-size:
+			var(--rail-p-pct, 0%) 7px,
+			100% 7px;
+		background-position: left bottom 0;
 	}
 	.phrase-confirm-bar {
 		display: flex;

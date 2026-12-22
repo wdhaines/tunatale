@@ -72,7 +72,7 @@
 		// Caller computes the label; null hides the line.
 		masteryLabel?: string | null;
 		// Two-line "Understand: … / Produce: …" label for twin-rail popover.
-		masterySides?: readonly [string, string] | null;
+		masterySides?: readonly string[] | null;
 		// What the last tap on this word is doing ("Adding…") or failed to do; null hides the line.
 		status?: { text: string; failed: boolean } | null;
 	}
@@ -343,7 +343,14 @@
 		flipBelow = roomAbove < ttEl.getBoundingClientRect().height;
 	});
 
-	const dueLabel = $derived(word != null ? (word.is_due ? t('tooltip.due') : t('tooltip.notDue')) : null);
+	const dueLabel = $derived.by(() => {
+		if (word == null) return null;
+		if (word.is_due) return t('tooltip.due');
+		const when = word.due_in_days;
+		return when == null
+			? t('tooltip.notDue')
+			: `${t('tooltip.notDue')} · ${t('grade.dueIn', { count: when })}`;
+	});
 
 	const showCreateInflection = $derived(Boolean(word?.inflectable && actions?.onCreateInflection));
 
@@ -742,6 +749,7 @@
 		font-weight: 500;
 	}
 	.tt-state {
+		white-space: nowrap;
 		margin-left: 6px;
 		opacity: 0.75;
 		font-size: 11px;

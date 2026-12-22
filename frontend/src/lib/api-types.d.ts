@@ -5445,6 +5445,8 @@ export interface components {
       collocation_translation: string | null;
       /** Collocation Understand Band */
       collocation_understand_band: string | null;
+      /** Due In Days */
+      due_in_days: number | null;
       /** Gloss */
       gloss: string | null;
       /** Inflectable */

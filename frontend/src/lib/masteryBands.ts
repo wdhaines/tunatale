@@ -54,6 +54,19 @@ export function isUnstarted(band: string | null | undefined): boolean {
 }
 
 /**
+ * A card with a Produce side and no Understand side to come (tunatale-v7c4.1): a
+ * cloze, such as ba, si and mga. The card's type says so, not its band, because a
+ * word with no card at all has no Understand band either. A cloze for an inflected
+ * form takes its Understand band from its base word's card, so it has two sides.
+ */
+export function isProduceOnly(word: {
+  card_type?: string | null;
+  understand_band?: string | null;
+}): boolean {
+  return word.card_type === "cloze" && (word.understand_band ?? "none") === "none";
+}
+
+/**
  * Decode a band into the per-rail values the paint rules need. The strength
  * bands fill `var(--band-<band>)` across their share of the rail;
  * `new`/`suspended` draw an empty track (no fill); `none` draws an empty
@@ -177,32 +190,33 @@ const BAND_SET = new Set<string>([
   "suspended",
 ]);
 
-/** Two-line label for the word popover / preview tooltip. */
+/** One line a side, for the word popover / preview tooltip; a produce-only word has one. */
 export function masterySides(bands: {
+  card_type?: string | null;
   understand_band?: string | null;
   produce_band?: string | null;
   understand_stability?: number | null;
   produce_stability?: number | null;
   production_request?: "offer" | "asked" | null;
-}): readonly [string, string] | null {
+}): readonly string[] | null {
   // An absent band means "no card on this side", the same as `"none"`. A word
   // with no card at all therefore reads both sides rather than the bare "not
   // tracked" label it used to get, which named no direction at all.
   const ub = bands.understand_band ?? "none";
   const pb = bands.produce_band ?? "none";
   if (!BAND_SET.has(ub) || !BAND_SET.has(pb)) return null;
-  return [
-    t("masteryBands.understand", {
-      label: sideLabel(ub as MasteryBand, bands.understand_stability ?? null),
-    }),
-    t("masteryBands.produce", {
-      // Where a production card can be asked for (bd tunatale-dvdm.4), the
-      // missing card is something to act on, so it is named, not read as "New"
-      // (PR #582 review F6; bandLabel's reason for one label no longer holds).
-      label:
-        pb === "none" && bands.production_request
-          ? t("masteryBands.noCardYet")
-          : sideLabel(pb as MasteryBand, bands.produce_stability ?? null),
-    }),
-  ];
+  const produce = t("masteryBands.produce", {
+    // Where a production card can be asked for (bd tunatale-dvdm.4), the
+    // missing card is something to act on, so it is named, not read as "New"
+    // (PR #582 review F6; bandLabel's reason for one label no longer holds).
+    label:
+      pb === "none" && bands.production_request
+        ? t("masteryBands.noCardYet")
+        : sideLabel(pb as MasteryBand, bands.produce_stability ?? null),
+  });
+  if (isProduceOnly(bands)) return [produce];
+  const understand = t("masteryBands.understand", {
+    label: sideLabel(ub as MasteryBand, bands.understand_stability ?? null),
+  });
+  return [understand, produce];
 }

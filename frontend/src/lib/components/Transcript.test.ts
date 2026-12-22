@@ -824,6 +824,18 @@ describe("Transcript", () => {
       expect(span.style.getPropertyValue("--rail-p-pct")).toBe("100%");
     });
 
+    // A sentence cloze (Unsa may ato?) is a phrase with a Produce card only.
+    it.each([
+      ["none", true],
+      ["weeks", false],
+    ])("a phrase whose Understand band is %s paints one rail: %s", (uBand, single) => {
+      const { container } = render(Transcript, {
+        props: defaultProps({ transcript: makeCollTranscript("review", { uBand, pBand: "days" }) }),
+      });
+      const span = container.querySelector(".collocation-span") as HTMLElement;
+      expect(span.classList.contains("produce-only")).toBe(single);
+    });
+
     it("paints a dashed no-card produce rail when the produce band is null", () => {
       const { container } = render(Transcript, {
         props: defaultProps({ transcript: makeCollTranscript("review", { uBand: "days" }) }),
@@ -2223,7 +2235,15 @@ describe("Transcript", () => {
       // The rail swatches are painted by railPropsFor, the same function the
       // words use — so a legend swatch cannot drift from the rail it explains.
       const rails = [...legend.querySelectorAll(".legend-rail")] as HTMLElement[];
-      expect(rails.length).toBe(4);
+      expect(rails.length).toBe(5);
+      expect(rails.map((r) => r.classList.contains("produce-only"))).toEqual([
+        false,
+        false,
+        false,
+        false,
+        true,
+      ]);
+      expect(rails[4].parentElement!.textContent!.trim()).toBe("Produce");
       expect(rails[0].style.getPropertyValue("--rail-u-track")).toContain(
         "repeating-linear-gradient",
       );
