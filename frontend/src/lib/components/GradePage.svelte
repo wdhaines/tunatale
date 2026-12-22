@@ -325,20 +325,20 @@
 			<span class="range-label">{t('gradePage.due')}</span>
 			{#each RANGE_PRESETS as preset (preset)}
 				<button
-					class="chip"
+					class="chip tap"
 					data-range={preset ?? 'all'}
 					aria-pressed={range === preset}
 					onclick={() => setRange(preset)}>{rangeChipLabel(preset)}</button
 				>
 			{/each}
 			<span class="stepper">
-				<button class="chip" aria-label={t('gradePage.rangeLess')} onclick={() => setRange(stepRange(range, -1))}
+				<button class="chip tap" aria-label={t('gradePage.rangeLess')} onclick={() => setRange(stepRange(range, -1))}
 					>−</button
 				>
 				<span data-testid="range-value"
 					>{range === null ? t('gradePage.rangeAll') : t('gradePage.rangeValue', { count: range })}</span
 				>
-				<button class="chip" aria-label={t('gradePage.rangeMore')} onclick={() => setRange(stepRange(range, 1))}
+				<button class="chip tap" aria-label={t('gradePage.rangeMore')} onclick={() => setRange(stepRange(range, 1))}
 					>+</button
 				>
 			</span>

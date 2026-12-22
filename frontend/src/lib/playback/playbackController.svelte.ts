@@ -533,6 +533,22 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     stepped(action, from, before);
   }
 
+  // "Hey Google, previous" arrives as seekto(0) and, 1 ms later, previoustrack
+  // (the owner's voice log, 2026-12-20, tunatale-3jez). A car or phone button
+  // sends previoustrack alone. That seek is Assistant's own idea of "previous",
+  // so the playhead goes back to where it was and the step lands on the line
+  // the button would. A seek to 0 with nothing behind it is a scrub bar's.
+  const ASSISTANT_SEEK_MS = 100;
+  let seekedToStart: { from: number; at: number } | null = null;
+  function undoAssistantSeek(): void {
+    const seek = seekedToStart;
+    seekedToStart = null;
+    if (seek === null || performance.now() - seek.at > ASSISTANT_SEEK_MS) return;
+    doSeek(seek.from);
+    // The step reads the line off `currentTime`, which a timeupdate may have moved to 0.
+    currentTime = seek.from;
+  }
+
   // Every play() in this controller goes through here. A browser that blocks
   // autoplay REJECTS rather than throwing, and the hand-off between lessons
   // plays with no user gesture directly behind it. Unhandled, a rejection is a
@@ -824,7 +840,10 @@ export function createPlaybackController(deps: Deps): PlaybackController {
       trace("refused:seekforward");
     }
     try {
-      ms.setActionHandler("previoustrack", () => step("previoustrack", prevCueAction));
+      ms.setActionHandler("previoustrack", () => {
+        undoAssistantSeek();
+        step("previoustrack", prevCueAction);
+      });
     } catch {
       trace("refused:previoustrack");
     }
@@ -837,6 +856,8 @@ export function createPlaybackController(deps: Deps): PlaybackController {
       ms.setActionHandler("seekto", (details) => {
         trace("action:seekto", `seekTime=${details.seekTime}`);
         if (details.seekTime != null) {
+          seekedToStart =
+            details.seekTime === 0 ? { from: audioEl.currentTime, at: performance.now() } : null;
           doSeek(details.seekTime);
         }
       });

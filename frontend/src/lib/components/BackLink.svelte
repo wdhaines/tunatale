@@ -9,7 +9,7 @@
 	let { href, label }: Props = $props();
 </script>
 
-<a class="back-link" {href}>← {label}</a>
+<a class="back-link tap" {href}>← {label}</a>
 
 <style>
 	/* Blue, as a link (owner picked this look, 2026-11-21); a phone has no hover to reveal it. */

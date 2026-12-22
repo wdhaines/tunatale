@@ -42,14 +42,14 @@
 
 <div class="mode-row">
 	<div class="toggle-pill">
-		<button class:active={mode === 'read'} onclick={() => choose('read')}>{t('readListenToggle.read')}</button>
-		<button class:active={mode === 'listen'} onclick={() => choose('listen')}>
+		<button class="tap" class:active={mode === 'read'} onclick={() => choose('read')}>{t('readListenToggle.read')}</button>
+		<button class="tap" class:active={mode === 'listen'} onclick={() => choose('listen')}>
 			{t('readListenToggle.listen')}
 		</button>
 	</div>
 	{#if showCollapse}
 		<button
-			class="collapse-toggle"
+			class="collapse-toggle tap"
 			aria-expanded={!playerCollapsedPref.collapsed}
 			aria-label={playerCollapsedPref.collapsed ? t('readListenToggle.showPlayerControls') : t('readListenToggle.hidePlayerControls')}
 			title={playerCollapsedPref.collapsed ? t('readListenToggle.showControls') : t('readListenToggle.hideControls')}

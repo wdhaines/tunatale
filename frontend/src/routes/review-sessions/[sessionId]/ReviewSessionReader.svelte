@@ -490,7 +490,7 @@
 	     `/api/story/{id}/source` reads the lessons table, and its importer needs a
 	     curriculumId and a day to write back to. -->
 	<details class="card tools-card">
-		<summary>{t('reviewSessions.sessionTools')}</summary>
+		<summary class="tap">{t('reviewSessions.sessionTools')}</summary>
 		<!-- The standing explainer lives HERE now. It is identical on every visit,
 		     so it was spending 48px of a 390px-wide phone's first screen to tell a
 		     returning reader something they already know. Still one tap away. -->

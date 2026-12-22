@@ -206,14 +206,14 @@
 			{/if}
 			{#if detailExtras.length > 0 || deepExtras.length > 0}
 				<details class="extras-details">
-					<summary><span class="disc-label">{t('drillCard.details')}</span></summary>
+					<summary class="tap"><span class="disc-label">{t('drillCard.details')}</span></summary>
 					<div class="extras-body">
 						{#each detailExtras as e (e.label)}
 							{@render extraField(e)}
 						{/each}
 						{#each deepExtras as e (e.label)}
 							<details class="extra-deep">
-								<summary><span class="disc-label">{e.label}</span></summary>
+								<summary class="tap"><span class="disc-label">{e.label}</span></summary>
 								<div class="extra-value extra-dict">{@html e.html}</div>
 							</details>
 						{/each}
@@ -229,7 +229,7 @@
 		{#if direction === 'recognition'}
 			{#if wordAudioUrl}
 				<audio bind:this={audioEl} src={wordAudioUrl} autoplay preload="auto"></audio>
-				<button class="play-btn" onclick={playAudio} aria-label={t('drillCard.playAudio')}>▶</button>
+				<button class="play-btn tap" onclick={playAudio} aria-label={t('drillCard.playAudio')}>▶</button>
 			{/if}
 			<p class="main-text slovene">{headword}{posLabel}</p>
 			{@render underHeadword()}
@@ -305,7 +305,7 @@
 				{#if item.card_type === 'cloze' && item.source_sentence}
 					{#if item.audio_url}
 						<audio bind:this={audioEl} src={item.audio_url} autoplay preload="auto"></audio>
-						<button class="play-btn" onclick={playAudio} aria-label={t('drillCard.playAudio')}>▶</button>
+						<button class="play-btn tap" onclick={playAudio} aria-label={t('drillCard.playAudio')}>▶</button>
 					{/if}
 					{#if item.focus}
 						<p class="main-text slovene focus-answer">{@render runs(item.focus.answer)}</p>
@@ -322,7 +322,7 @@
 				{:else}
 					{#if wordAudioUrl}
 						<audio bind:this={audioEl} src={wordAudioUrl} autoplay preload="auto"></audio>
-						<button class="play-btn" onclick={playAudio} aria-label={t('drillCard.playAudio')}>▶</button>
+						<button class="play-btn tap" onclick={playAudio} aria-label={t('drillCard.playAudio')}>▶</button>
 					{/if}
 					<p class="answer-text slovene">{headword}{posLabel}</p>
 					{@render underHeadword()}

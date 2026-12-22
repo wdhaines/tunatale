@@ -353,7 +353,7 @@ export interface WordToken {
   // literals — the consumer reads `?? 0`.
   collocation_progress?: number | null;
   // Same optionality rationale: enclosing collocation's active direction is due
-  // (gates the phrase popover's grade button — same _is_due rule as word is_due).
+  // (gates the phrase popover's grade button — same _DueClock.is_due rule as word is_due).
   collocation_is_due?: boolean;
   card_type: string | null;
   active_state: string;

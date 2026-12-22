@@ -263,10 +263,10 @@
 <UiPreviewBanner />
 
 <nav class="global-nav" bind:this={navEl}>
-	<a href="/" class="brand"><img class="brand-mark" src={logo} alt="" />TunaTale</a>
-	<div class="nav-links">
+	<a href="/" class="brand tap"><img class="brand-mark" src={logo} alt="" />TunaTale</a>
+	<div class="nav-links tap-row">
 		<span class="review-group">
-			<a href="/review" class="nav-link" class:active={onReview}>{t('layout.navReview')}</a>
+			<a href="/review" class="nav-link tap" class:active={onReview}>{t('layout.navReview')}</a>
 			{#if languageStore.syncAvailable}
 				{#if queueStatsStore.stats}
 					<span class="review-badge" bind:this={badgeEl}><QueueStatsWidget stats={queueStatsStore.stats} /></span>
@@ -283,16 +283,16 @@
 				{/if}
 			{/if}
 		</span>
-		<a href="/" class="nav-link" class:active={onLessons}>{t('layout.navLessons')}</a>
-		<a href="/cards" class="nav-link" class:active={onCards}>{t('layout.navCards')}</a>
+		<a href="/" class="nav-link tap" class:active={onLessons}>{t('layout.navLessons')}</a>
+		<a href="/cards" class="nav-link tap" class:active={onCards}>{t('layout.navCards')}</a>
 		{#if referenceStore.pages.length > 0}
-			<a href="/reference" class="nav-link" class:active={onReference}>{t('layout.navReference')}</a>
+			<a href="/reference" class="nav-link tap" class:active={onReference}>{t('layout.navReference')}</a>
 		{/if}
 	</div>
 	<div class="nav-actions">
 		<a
 			href="/settings"
-			class="settings-link"
+			class="settings-link tap"
 			class:active={onSettings}
 			aria-label={t('layout.navSettings')}
 			title={t('layout.navSettings')}
@@ -613,6 +613,37 @@
 		max-width: min(280px, calc(100vw - 16px));
 		pointer-events: none;
 		z-index: 60;
+	}
+	/* On a touch screen a small control answers a thumb-sized area around it, and
+	   looks the same (tunatale-kmln). The area is painted over what is beside it,
+	   so a neighbour closer than the overlap can lose its edge: tap-targets.spec.ts
+	   checks that none does. */
+	@media (pointer: coarse) {
+		:global(.tap) {
+			position: relative;
+		}
+		:global(.tap:not(summary))::after {
+			content: '';
+			position: absolute;
+			top: 50%;
+			left: 50%;
+			width: max(100%, 2.75rem);
+			height: max(100%, 2.75rem);
+			transform: translate(-50%, -50%);
+		}
+		/* A fold opens onto controls of its own, so it grows instead of reaching over them. */
+		:global(summary.tap.tap.tap) {
+			padding-block: 0.875rem;
+		}
+		/* A row that scrolls sideways clips what reaches out of it (and would scroll up
+		   and down to show it): give it the room, at no cost to the page's layout. */
+		:global(.tap-row) {
+			padding-block: 0.6rem;
+			margin-block: -0.6rem;
+		}
+		:global(.tap-field) {
+			min-height: 2.75rem;
+		}
 	}
 	:global(html) {
 		background: var(--color-bg);

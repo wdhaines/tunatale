@@ -14,8 +14,8 @@ from app.srs.lemmatizer import LowercaseLemmatizer, TokenAnalysis, _serialize_an
 from app.srs.transcript import (
     TranscriptData,
     WordToken,
+    _DueClock,
     _extract_punct_pairs,
-    _is_due,
     extract_transcript,
     resolve_active_direction,
 )
@@ -880,7 +880,9 @@ class TestWordTokenEnrichment:
         self.db.update_direction(item.guid, Direction.RECOGNITION, ds)
 
         lesson = _make_lesson([("female-1", "kje je banka")])
-        result = extract_transcript(lesson, self.db, self.lemmatizer, today=_date(2026, 6, 1))
+        result = extract_transcript(
+            lesson, self.db, self.lemmatizer, today=_date(2026, 6, 1), now=datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
+        )
         words = result.dialogue_lines[0].words
         assert [w.collocation_is_due for w in words] == [False, False, False]
 
@@ -1111,6 +1113,11 @@ class TestResolveActiveDirectionDirect:
         active = resolve_active_direction(item)
         assert active == Direction.PRODUCTION
         assert active in item.directions
+
+
+def _is_due(ds: DirectionState, today: date) -> bool:
+    """A day-level due (REVIEW) or a state that is never due: neither reads the clock or the deck."""
+    return _DueClock(SRSDatabase(":memory:"), today, datetime(2026, 6, 1, 12, 0, tzinfo=UTC)).is_due(1, ds)
 
 
 class TestIsDue:

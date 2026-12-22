@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createPlaybackController } from "../playbackController.svelte";
 import type { Cue, LessonAudio } from "#lib/api.js";
 import {
@@ -1869,6 +1869,63 @@ describe("playbackController", () => {
         });
       });
     }
+
+    // "Hey Google, previous" arrives as seekto(0) and then previoustrack 1 ms later; a car or
+    // phone button sends previoustrack alone (the owner's voice log, 2026-12-20, tunatale-3jez).
+    // A timeupdate between the two made the step start from 0:00.
+    describe('"Hey Google, previous"', () => {
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it("lands where the button does, though the playhead was read at 0:00 in between", () => {
+        const { h } = mediaHandlers();
+        at(2.9); // cue 3
+        h.seekto({ seekTime: 0 });
+        audioEl.dispatchEvent(new Event("timeupdate"));
+        h.previoustrack();
+        expect(audioEl.currentTime).toBeCloseTo(1.5, 3); // cue 2, as the button
+      });
+
+      it("a second one steps on from where the first landed", () => {
+        const { h } = mediaHandlers();
+        at(3.6); // cue 4
+        for (const landing of [2.5, 1.5]) {
+          h.seekto({ seekTime: 0 });
+          audioEl.dispatchEvent(new Event("timeupdate"));
+          h.previoustrack();
+          audioEl.dispatchEvent(new Event("timeupdate"));
+          expect(audioEl.currentTime).toBeCloseTo(landing, 3);
+        }
+      });
+
+      it("a lone seek to the start stays there", () => {
+        const { h } = mediaHandlers();
+        at(2.9);
+        h.seekto({ seekTime: 0 });
+        expect(audioEl.currentTime).toBe(0);
+      });
+
+      it("the button pressed a second after a seek to the start steps from the start", () => {
+        vi.useFakeTimers();
+        const { h } = mediaHandlers();
+        at(2.9);
+        h.seekto({ seekTime: 0 });
+        audioEl.dispatchEvent(new Event("timeupdate"));
+        vi.advanceTimersByTime(1000);
+        h.previoustrack();
+        expect(audioEl.currentTime).toBeLessThan(0.5);
+      });
+
+      it("a seek to somewhere else is the learner's, and the step starts there", () => {
+        const { h } = mediaHandlers();
+        at(1.6); // cue 2
+        h.seekto({ seekTime: 3.6 }); // cue 4
+        audioEl.dispatchEvent(new Event("timeupdate"));
+        h.previoustrack();
+        expect(audioEl.currentTime).toBeCloseTo(2.5, 3); // cue 3
+      });
+    });
 
     it("play handler calls audio.play", () => {
       const mediaSession = makeFakeMediaSession();

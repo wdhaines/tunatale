@@ -328,7 +328,7 @@
 				{#if languageStore.settled}{tagline}{:else}<Skeleton width="16rem" />{/if}
 			</p>
 		</div>
-		<button class="new-btn" onclick={() => (showForm = !showForm)} aria-expanded={showForm}>
+		<button class="new-btn tap" onclick={() => (showForm = !showForm)} aria-expanded={showForm}>
 			{showForm ? t('home.cancel') : t('home.newCurriculum')}
 		</button>
 	</header>
@@ -374,7 +374,7 @@
 		{@const p = rowsKnown && shown ? progressById[shown.id] : undefined}
 		<div class="curric-head" data-testid="lead-curriculum" aria-busy={!shown}>
 			{#if shown}
-				<a class="curric-topic" href="/c/{shown.id}">{shown.topic}</a>
+				<a class="curric-topic tap" href="/c/{shown.id}">{shown.topic}</a>
 			{:else}
 				<span class="curric-topic"><Skeleton width="10rem" /></span>
 			{/if}
@@ -410,7 +410,7 @@
 			testid="recent-lesson-row"
 		/>
 		{#if shown}
-			<a class="all-link" href="/c/{shown.id}">{t('home.allLessons')} →</a>
+			<a class="all-link tap" href="/c/{shown.id}">{t('home.allLessons')} →</a>
 		{:else}
 			<span class="all-link"><Skeleton width="6rem" /></span>
 		{/if}
@@ -449,7 +449,7 @@
 			<h2>{t('home.reviewSessions')}</h2>
 			<button
 				type="button"
-				class="new-btn"
+				class="new-btn tap"
 				onclick={handleNewReviewSession}
 				disabled={creatingSession}
 			>
@@ -464,7 +464,7 @@
 			the most expensive thing TT does.
 		-->
 		<details class="manual-session">
-			<summary>{t('home.writeByHand')}</summary>
+			<summary class="tap">{t('home.writeByHand')}</summary>
 			<ManualStoryPanel
 				copyPrompt={copyDraftPrompt}
 				importRaw={importDraft}
@@ -503,7 +503,7 @@
 			<!-- The index is the counterpart of a curriculum's day page, and the
 			     page a session's back link and delete return to. Absent when there
 			     are no sessions, so it is never a link to an empty page. -->
-			<a class="all-link" href="/review-sessions">{t('home.allReviewSessions')} →</a>
+			<a class="all-link tap" href="/review-sessions">{t('home.allReviewSessions')} →</a>
 		{/if}
 	</section>
 </main>
@@ -631,14 +631,20 @@
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		display: grid;
-		gap: 0.35rem;
 	}
+	/* The whole row is the link, a thumb high (tunatale-kmln). */
 	.other-list li {
+		position: relative;
 		display: flex;
-		align-items: baseline;
+		align-items: center;
 		justify-content: space-between;
 		gap: 1rem;
+		min-height: 2.75rem;
+	}
+	.other-list a::after {
+		content: '';
+		position: absolute;
+		inset: 0;
 	}
 	.other-list a {
 		color: var(--color-text);

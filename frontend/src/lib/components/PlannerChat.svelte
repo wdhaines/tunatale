@@ -74,6 +74,7 @@
 				{t('plannerChat.daysPerBatch')}
 				<input
 					type="number"
+					class="tap-field"
 					min="1"
 					max="14"
 					value={batchSize}

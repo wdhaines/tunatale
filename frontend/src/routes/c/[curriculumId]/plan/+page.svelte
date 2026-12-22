@@ -246,6 +246,7 @@
 				<label class="pressure">
 					<span>{t('plan.reviewWords')}</span>
 					<select
+						class="tap-field"
 						disabled={pressureLoading}
 						value={reviewPressure}
 						onchange={handlePressureChange}
@@ -256,7 +257,7 @@
 					</select>
 				</label>
 				<button
-					class="mode-toggle"
+					class="mode-toggle tap"
 					disabled={modeLoading}
 					onclick={handleToggleMode}
 				>
@@ -282,6 +283,7 @@
 							{t('plan.daysPerBatch')}
 							<input
 								type="number"
+								class="tap-field"
 								min="1"
 								max="14"
 								bind:value={batchSize}
@@ -330,7 +332,7 @@
 		{/if}
 		<div class="reset-area">
 			<button
-				class="reset"
+				class="reset tap"
 				class:confirming={confirmingReset}
 				onclick={handleResetClick}
 				onblur={handleResetBlur}

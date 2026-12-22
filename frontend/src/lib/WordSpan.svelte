@@ -123,7 +123,7 @@
 	// Overdue extends the due bold (bd tunatale-yh47.3, the user's rule): past due
 	// by at least the memory's own stability reads heavier, by 3x heaviest.
 	// Relative to stability because a 2-day memory a week overdue is lost while a
-	// 6-month one is fine; the backend supplies the ratio (`_overdue_ratio`).
+	// 6-month one is fine; the backend supplies the ratio (`_DueClock.overdue_ratio`).
 	const overdueRatio = $derived(word.overdue_ratio ?? 0);
 
 	// Show the popover when: not inside a collocation, OR alt-hover mode is active.

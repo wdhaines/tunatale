@@ -240,7 +240,7 @@
 				<button
 					type="button"
 					role="tab"
-					class="read-tab"
+					class="read-tab tap"
 					class:active={item.id === tab.id}
 					aria-selected={item.id === tab.id}
 					onclick={() => chooseTab(item)}

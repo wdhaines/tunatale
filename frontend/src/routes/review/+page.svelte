@@ -152,7 +152,7 @@
 			<!-- Deep-link to this card's row in the Cards viewer: the id highlights the
 			     exact row; the text seeds the search box so the row lands on page 1. -->
 			<a
-				class="cards-link"
+				class="cards-link tap"
 				href="/cards?focus={current.item.id}&q={encodeURIComponent(current.item.text)}"
 				target="_blank"
 				rel="noopener"
