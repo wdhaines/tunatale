@@ -13,3 +13,12 @@ export function chartHref(place: ChartPlace): string {
   for (const a of place.affixes) params.append("affix", a);
   return `/reference/verb-chart?${params.toString()}`;
 }
+
+/** The place *href* opens the chart at; null for any other link, and for the chart with no row named. */
+export function chartPlace(href: string): ChartPlace | null {
+  const [path, query] = href.split("?");
+  const params = new URLSearchParams(query);
+  const row = params.get("row");
+  if (path !== "/reference/verb-chart" || row === null) return null;
+  return { row, affixes: params.getAll("affix") };
+}

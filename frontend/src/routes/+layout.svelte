@@ -24,6 +24,7 @@
 	import { parkedStore } from '#lib/stores/parked.svelte.js';
 	import LlmHealthBanner from '#lib/components/LlmHealthBanner.svelte';
 	import PresetChangeBanner from '#lib/components/PresetChangeBanner.svelte';
+	import VerbChartOverlay from '#lib/components/VerbChartOverlay.svelte';
 	import UiPreviewBanner from '#lib/components/UiPreviewBanner.svelte';
 	import { uiPreview } from '#lib/i18n/uiPreview.svelte.js';
 	import { startSwitchRefresh } from '#lib/i18n/switchedLabels.svelte.js';
@@ -305,6 +306,7 @@
 {/if}
 
 {@render children()}
+<VerbChartOverlay />
 {/if}
 
 <style>

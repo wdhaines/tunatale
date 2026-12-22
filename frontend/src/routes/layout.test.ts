@@ -13,6 +13,7 @@ vi.mock("$app/state", () => ({
     get url() {
       return { pathname: nav.pathname };
     },
+    state: {},
   },
   navigating: { to: null },
 }));
