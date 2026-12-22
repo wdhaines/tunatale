@@ -57,3 +57,22 @@ def dictionary_extras(code: str, word: str, english: str, disambig: str = "") ->
         for spec in profile.back_fields
         if fields.get(spec.field_name)
     )
+
+
+def extras_for_new_meaning(
+    code: str, word: str, english: str, disambig: str, current: tuple[BackField, ...]
+) -> tuple[BackField, ...]:
+    """A card's *current* extras once its meaning is *english*: the layers are picked again (tunatale-v7c4.5).
+
+    What the dictionary did not write stays: extras that are not layers, ahead of
+    them, and a same-meaning part of the Also line. Layers the new meaning does not
+    settle are dropped, since they were the old meaning's. A language with no
+    dictionary has no layers, so *current* comes back as it is.
+    """
+    vocab = get_vocab_notetype(code)
+    if vocab is None or not vocab.dictionary:
+        return current
+    labels = {spec.label for spec in get_profile(vocab.name, code).back_fields}
+    layers = dictionary_extras(code, word, english, disambig)
+    layers = set_also(layers, also_keeping_same_meaning(also_line(layers) or "", also_line(current) or ""))
+    return (*(e for e in current if e.label not in labels), *layers)
