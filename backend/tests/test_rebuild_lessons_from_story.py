@@ -34,7 +34,7 @@ from app.generation.story import build_lesson_from_story
 from app.languages import get_language, get_tts_locale
 from app.models.curriculum import Curriculum, CurriculumDay
 from app.models.language import Language
-from app.models.lesson import Lesson
+from app.models.lesson import Lesson, SectionType
 from app.models.srs_item import Direction, DirectionState, SRSState
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.database import SRSDatabase
@@ -661,6 +661,79 @@ class TestVoicesOnlyL2Drift:
         _rc, out = _run(store, monkeypatch, capsys, "--dry-run", "--voices-only")
 
         assert "kept stored text: key_phrases)" in out
+
+
+_CORA = "en-US-CoraMultilingualNeural"
+
+
+def _seed_take_role(tmp_path: Path, characters: tuple[str, ...]) -> ContentStore:
+    """A Take a Role lesson stored while female-1's ENGLISH voice was Cora.
+
+    Every character gets four sections (Cebuano or English cues, with or without
+    names), so all of them share one ``section_type`` (tunatale-aq6m).
+    """
+    current = get_language(_LANG)
+    old = replace(current, tts_en_voice_map={**current.tts_en_voice_map, "female-1": _CORA})
+    story = _story()
+    lines = story["scenes"][0]["lines"]
+    for line, character in zip(lines, characters, strict=True):
+        line["character"] = character
+    everyone = dict.fromkeys(characters)
+    story["take_role"] = {
+        "instructions": {c: f"You are {c}." for c in everyone},
+        "names": {c: c for c in everyone},
+    }
+    store = _seed(tmp_path)
+    store.save_lesson("lesson-day-1", "cur-1", 1, build_lesson_from_story(story, language=old))
+    return store
+
+
+class TestVoicesOnlyTakeARole:
+    """Live 2026-12-17 (Cora -> Phoebe): the sections were paired by type alone, so every take-a-role
+    section was compared with the LAST one and kept, and 85 English lines stayed on the old voice."""
+
+    _record = staticmethod(TestGo._record)
+
+    @pytest.mark.parametrize(
+        ("characters", "sections"),
+        [(("Kari", "Anne", "Per", "Ola"), 16), (("Kari", "Kari", "Kari", "Kari"), 4)],
+        ids=["four characters", "one character"],
+    )
+    def test_every_line_in_the_old_voice_moves_and_nothing_else_does(
+        self, tmp_path, monkeypatch, capsys, characters, sections
+    ):
+        store = _seed_take_role(tmp_path, characters)
+        before = store.get_lesson("lesson-day-1").sections
+        turns = [s for s in before if s.section_type is SectionType.TAKE_ROLE]
+        assert len(turns) == sections
+        assert any(p.role == "prompt" and p.voice_id == _CORA for s in turns for p in s.phrases)
+        self._record(monkeypatch, store, [])
+
+        rc, out = _run(store, monkeypatch, capsys, "--go", "--voices-only")
+
+        assert rc == 0, out
+        assert "kept stored text" not in out
+        new = get_language(_LANG).tts_en_voice_map["female-1"]
+        expected = [
+            replace(s, phrases=[replace(p, voice_id=new) if p.voice_id == _CORA else p for p in s.phrases])
+            for s in before
+        ]
+        assert store.get_lesson("lesson-day-1").sections == expected
+
+    def test_a_turn_the_stored_lesson_lacks_does_not_shift_the_others(self, tmp_path, monkeypatch, capsys):
+        """Paired by whose turn it is, not by place: an older lesson has no names tracks (tunatale-h0q3.92)."""
+        store = _seed_take_role(tmp_path, ("Kari", "Anne", "Per", "Ola"))
+        lesson = store.get_lesson("lesson-day-1")
+        lesson.sections = [s for s in lesson.sections if not s.names]
+        store.save_lesson("lesson-day-1", "cur-1", 1, lesson)
+        self._record(monkeypatch, store, [])
+
+        _rc, out = _run(store, monkeypatch, capsys, "--go", "--voices-only")
+
+        assert "kept stored text" not in out
+        after = store.get_lesson("lesson-day-1").sections
+        assert len(after) == len(lesson.sections)
+        assert _CORA not in {p.voice_id for s in after for p in s.phrases}
 
 
 class TestTheClosingDrill:

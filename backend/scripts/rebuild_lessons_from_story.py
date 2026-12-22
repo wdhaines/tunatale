@@ -70,6 +70,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import sys
+from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
@@ -165,16 +166,29 @@ def voices_only(stored: Lesson, rebuilt: Lesson) -> tuple[Lesson, list[str]]:
     drills whose count changed), it is KEPT and only its narrator lines move to
     the new narrator, the one voice reassignable without the builder: every
     English phrase whose voice is the lesson's old narrator.
+
+    A type can hold several sections: a Take a Role lesson has four per character.
+    Each is paired with the rebuilt section of the same character and cues, and
+    sections alike in all of that by their order (tunatale-aq6m).
     """
 
     def shape(section: Section) -> list[tuple[str, str | None, str | None]]:
         return [(p.language_code, p.role, p.text if p.language_code == "en" else None) for p in section.phrases]
 
-    by_type = {s.section_type: s for s in rebuilt.sections}
+    def keyed(lesson: Lesson) -> list[tuple[tuple, Section]]:
+        seen: Counter[tuple] = Counter()
+        out = []
+        for section in lesson.sections:
+            kind = (section.section_type, section.role, section.english_cue, section.names)
+            out.append(((*kind, seen[kind]), section))
+            seen[kind] += 1
+        return out
+
+    rebuilt_by_key = dict(keyed(rebuilt))
     kept: list[str] = []
     sections: list[Section] = []
-    for ss in stored.sections:
-        rs = by_type.get(ss.section_type)
+    for key, ss in keyed(stored):
+        rs = rebuilt_by_key.get(key)
         if rs is not None and shape(ss) == shape(rs):
             phrases = [replace(sp, voice_id=rp.voice_id) for sp, rp in zip(ss.phrases, rs.phrases, strict=True)]
         else:
