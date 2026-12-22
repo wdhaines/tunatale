@@ -743,6 +743,9 @@ export type ImageCandidate = components["schemas"]["ImageCandidate"];
 export type ImageCandidatesResponse = components["schemas"]["ImageCandidatesResponse"];
 export type LangeekSenseCandidate = components["schemas"]["LangeekSenseCandidate"];
 export type LangeekCandidatesResponse = components["schemas"]["LangeekCandidatesResponse"];
+export type PictureBandResponse = components["schemas"]["PictureBandResponse"];
+export type PictureBandLines = components["schemas"]["PictureBandLines"];
+export type PictureBandPreview = components["schemas"]["PictureBandPreview"];
 
 /**
  * The `Idempotency-Key` header, or nothing at all when there is no key.
@@ -1725,6 +1728,37 @@ export class TunaTaleAPI {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ verdict }),
     });
+  }
+
+  /** The sentence band under a card's picture, and lines its dictionary examples give (tunatale-fau0.7). */
+  async getPictureBand(id: number): Promise<PictureBandResponse> {
+    return this.request(`/api/srs/items/${id}/image/band`);
+  }
+
+  /** The card's examples shortened or reworded by the model: one call, on the learner's tap. */
+  async adaptPictureBand(id: number): Promise<PictureBandLines> {
+    return this.request(`/api/srs/items/${id}/image/band/adapt`, { method: "POST" });
+  }
+
+  /** The picture as the card front would show it with `line`, or what is wrong with the line. */
+  async previewPictureBand(id: number, line: string): Promise<PictureBandPreview> {
+    return this.request(`/api/srs/items/${id}/image/band/preview`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ line }),
+    });
+  }
+
+  async setPictureBand(id: number, line: string): Promise<ImageItemResponse> {
+    return this.request(`/api/srs/items/${id}/image/band`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ line }),
+    });
+  }
+
+  async removePictureBand(id: number): Promise<ImageItemResponse> {
+    return this.request(`/api/srs/items/${id}/image/band`, { method: "DELETE" });
   }
 
   async removeItemImage(id: number): Promise<SRSItemDetail> {

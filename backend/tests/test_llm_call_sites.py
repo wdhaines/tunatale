@@ -26,6 +26,7 @@ _EXPECTED_FLAT = {
     "media_query",
     "media_choose",
     "media_sense",  # LanGeek's illustrated senses, ranked for the card's meaning (tunatale-xsbh, iiwm.15)
+    "picture_band",  # a dictionary example cut down to a line for under a picture (tunatale-fau0.7)
     "media_terms",  # related headwords to look a card up under in LanGeek (tunatale-iiwm.15)
     "regloss",
     "srs_translate",
@@ -56,7 +57,7 @@ class TestCallSiteEnumeration:
 
     def test_flat_labels_are_exactly_the_twelve_single_route_sites(self):
         assert CallSite.FLAT_LABELS == _EXPECTED_FLAT
-        assert len(CallSite.FLAT_LABELS) == 12
+        assert len(CallSite.FLAT_LABELS) == 13
 
     def test_operation_suffixes_are_exactly_the_three_helpers(self):
         assert CallSite.OPERATION_SUFFIXES == _EXPECTED_SUFFIXES

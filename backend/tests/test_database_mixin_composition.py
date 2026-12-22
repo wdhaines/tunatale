@@ -170,4 +170,6 @@ def test_public_method_count_pinned() -> None:
     # +get_same_front_ids (whose front another card shares, so its Also line stays there — dqsl)
     # +dialogue_familiarity, set_dialogue_familiarity, clear_dialogue_familiarity (how well the learner
     #  knows each dialogue, which decides how often a dialogues-only run plays it — h0q3.119)
-    assert count == 196
+    # +get_picture_band, set_picture_band (the sentence band under a picture — fau0.7)
+    # +list_image_pending_ids (a picture saved after a sync push outlives that sync's refresh — fau0.7)
+    assert count == 199

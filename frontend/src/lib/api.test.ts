@@ -2788,6 +2788,29 @@ describe("image methods", () => {
     ]);
   });
 
+  it("the sentence band's five calls (tunatale-fau0.7)", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => mockOk({}));
+    vi.stubGlobal("fetch", fetchMock);
+    await api.getPictureBand(1);
+    await api.adaptPictureBand(1);
+    await api.previewPictureBand(1, "En ___.");
+    await api.setPictureBand(1, "En ___.");
+    await api.removePictureBand(1);
+    const calls = fetchMock.mock.calls.map(([url, init]) => [
+      init?.method ?? "GET",
+      url.replace(`${BASE}/api/srs/items/1/image/band`, ""),
+      init?.body,
+    ]);
+    const body = JSON.stringify({ line: "En ___." });
+    expect(calls).toEqual([
+      ["GET", "", undefined],
+      ["POST", "/adapt", undefined],
+      ["POST", "/preview", body],
+      ["PUT", "", body],
+      ["DELETE", "", undefined],
+    ]);
+  });
+
   it("removeItemImage calls DELETE", async () => {
     const updated = makeSRSItemDetail({ id: 1, image_url: null });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockOk(updated)));

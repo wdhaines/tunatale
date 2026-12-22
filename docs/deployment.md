@@ -1649,7 +1649,7 @@ Three classes:
   rebuilds a table. **Not reversible: the pre-migration snapshot IS the
   rollback.**
 
-41 of the 60 are additive, 4 are backfills, and 15 are destructive.
+42 of the 61 are additive, 4 are backfills, and 15 are destructive.
 
 | From → to | Class | What it does |
 |---|---|---|
@@ -1713,6 +1713,7 @@ Three classes:
 | v57 → v58 | Additive | Adds the `production_requests` table (`collocation_id` PK, `requested_at`): words the learner asked, from the reader, to get a production card; the sync's production mint serves them first (tunatale-dvdm.4). TT-only, never synced. An older build ignores the table and mints only graduated words |
 | v58 → v59 | Additive | Adds the `same_meaning_pairs` table (`language_code`, `kept`, `other`, `recorded_at`): word pairs the learner said share one meaning in the picture editor; the mint rule reads them beside `same_meaning.tsv` (tunatale-fau0.5). TT-only, never synced. An older build ignores the table and mints by the TSV alone |
 | v59 → v60 | Additive | Adds the `dialogue_familiarity` table (`curriculum_id`, `day`, `familiarity` in learning/well/by_heart, `updated_at`): how well the learner says they know each dialogue, which decides how often a dialogues-only run plays it (tunatale-h0q3.119). TT-only, never synced. An older build ignores the table and has no such run |
+| v60 → v61 | Additive | Adds `media.band`, `media.base_filename` and `media.base_sha256`: the sentence band drawn into a card's picture and the photo it was drawn on (tunatale-fau0.7). TT-only, NULL on every row with no band. An older build shows the banded picture as it is, offers no way to edit the line, and does not see that the photo under it is already shown |
 
 `test_pre_migration_backup.py::TestReversibilityIsDocumented` fails if a new
 migration lands without a row here, so the table cannot silently fall behind

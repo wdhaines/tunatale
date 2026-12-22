@@ -21,7 +21,7 @@ from typing import Any
 from app.common.guid import compute_guid
 from app.config import settings
 from app.languages import card_surface_variants, get_deck_id, get_l2_css_class, get_l2_scorer, resolve_db_path
-from app.media.importer import compute_sha256, copy_media_file
+from app.media.importer import compute_sha256, copy_media_file, infer_kind
 from app.models.srs_item import Direction, DirectionState
 from app.models.syntactic_unit import BackField, SyntacticUnit
 from app.plugins.anki_sync.production_card import IMAGE_FIELD
@@ -82,6 +82,7 @@ def _refresh_media_for_collocation(
     results: dict[str, Any],
     *,
     preloaded_media: dict[tuple[int, str], dict[str, Any]] | None = None,
+    image_pending: bool = False,
 ) -> None:
     """Copy media files for one collocation from Anki media dir to TT media dir.
 
@@ -98,6 +99,13 @@ def _refresh_media_for_collocation(
     already recorded on the collocation, so a kind that disappears from the
     note (e.g. its image field is removed entirely) collapses its stale rows
     instead of persisting forever — see the kratek incident (2026-05-21).
+
+    A file the note names but the media folder lacks keeps its TT row: a media sync
+    that failed is not a removal, and the row holds what no file does, the line of a
+    sentence band (tunatale-fau0.7).
+
+    ``image_pending``: the card's picture was edited in TT and not pushed yet, so the
+    note still shows the old one. Its pictures are left alone until the push.
     """
     if not anki_media_path.exists():
         return
@@ -105,13 +113,17 @@ def _refresh_media_for_collocation(
 
     current_by_kind: dict[str, set[str]] = {}
     for filename in list_media_refs(note_fields):
-        src = anki_media_path / filename
-        if not src.exists():
+        if image_pending and infer_kind(filename) == "image":
             continue
+        src = anki_media_path / filename
         if preloaded_media is not None:
             existing_row = preloaded_media.get((coll_id, filename))
         else:
             existing_row = db.find_media_by_anki_filename(filename, collocation_id=coll_id)
+        if not src.exists():
+            if existing_row is not None:
+                current_by_kind.setdefault(existing_row["kind"], set()).add(filename)
+            continue
         if existing_row is not None:
             stat = src.stat()
             if existing_row["bytes"] == stat.st_size and _same_mtime(existing_row["mtime_ns"], stat.st_mtime_ns):
@@ -147,7 +159,7 @@ def _refresh_media_for_collocation(
         results["new_media"] += 1
         current_by_kind.setdefault(copy_result.kind, set()).add(filename)
 
-    inline_images = extract_inline_images(note_fields)
+    inline_images = [] if image_pending else extract_inline_images(note_fields)
     if inline_images:
         media_dir.mkdir(parents=True, exist_ok=True)
     for inline in inline_images:
@@ -174,6 +186,8 @@ def _refresh_media_for_collocation(
 
     existing_kinds = db.list_media_kinds_for_collocation(coll_id)
     for kind in set(current_by_kind) | existing_kinds:
+        if image_pending and kind == "image":
+            continue
         if is_drill_media(kind):
             # A drill note shows one step's clips; the rest are TT's, kept for the
             # steps it will show next (tunatale-5i1p.9: a refresh deleted 30 of 33).
@@ -215,6 +229,8 @@ def refresh_media_from_conn(
     # Before the first file, so a long run says what it is doing.
     _log.info("MEDIA_REFRESH start deck=%r notes=%d stored_files=%d", deck_name, len(notes), len(preloaded_media))
     with db.begin_transaction():
+        # Read here, not before: an edit saved since this sync's push must be seen.
+        image_pending = db.list_image_pending_ids()
         for note in notes:
             coll_id = linked.get(note.id)
             if coll_id is None:
@@ -227,6 +243,7 @@ def refresh_media_from_conn(
                 db,
                 results,
                 preloaded_media=preloaded_media,
+                image_pending=coll_id in image_pending,
             )
 
     _log.info(

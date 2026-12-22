@@ -66,7 +66,8 @@ def plan_redraws(db: Any, language_code: str) -> list[Redraw]:
         picture = drawn_picture(unit.text, language_code, unit.translation, disambig)
         if picture is None:
             continue
-        current = db.get_image_filename(coll_id)
+        band = db.get_picture_band(coll_id)
+        current = band[0] if band is not None else None  # the drawing itself, under any sentence band (fau0.7)
         if current == picture.filename:
             continue
         # A card with NO image is only FILLED for the families the user decided
@@ -100,7 +101,10 @@ def apply_redraws(db: Any, plan: list[Redraw], language_code: str) -> None:
     (tunatale-ja9q: the media dir is shared by DBs this call cannot see)."""
     for redraw in plan:
         picture = drawn_picture(redraw.text, language_code, redraw.gloss, redraw.disambig)
+        band = db.get_picture_band(redraw.collocation_id)
         vocab_media._drop_image_rows(db, redraw.collocation_id, "image")
         vocab_media.store_tt_media(db, redraw.collocation_id, "image", picture.filename, picture.svg)
         if redraw.linked:
             db.add_dirty_field_by_id(redraw.collocation_id, "image")
+        if band is not None and band[1] is not None:
+            vocab_media.put_band(db, redraw.collocation_id, picture.filename, band[1])  # the line is the word's
