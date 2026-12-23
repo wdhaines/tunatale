@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Runs the full lint + test gate. Three independent groups run concurrently:
 # backend (ruff + checkers + pytest), frontend (fmt + lint + svelte-check +
-# vitest + e2e), and peer-sync (round-trips against a throwaway anki.syncserver).
-# They share nothing — e2e boots one backend per Playwright worker (:8001, :8003),
+# vitest + e2e), and peer-sync (round-trips against a throwaway anki.syncserver, then
+# the walkthrough check). The NST lexicon is built first, because two groups read it.
+# They share nothing else — e2e boots one backend per Playwright worker (:8001, :8003),
 # each with its own test DBs, and peer-sync's server binds an ephemeral port. Output is buffered
 # per group and printed when all finish (live progress would interleave). Note:
 # pytest -n auto already saturates the CPU, so the groups contend; the win is the
@@ -143,22 +144,30 @@ log_step() {
   return "$rc"
 }
 
+# The NST pronunciation database is a gitignored BUILD ARTIFACT, and Norwegian
+# syllable boundaries are read from it. Without this step the lexicon is absent
+# on a fresh clone and in CI, every lookup degrades to None, and the boundary
+# tests would pass here (where the file happens to exist) while proving nothing
+# there. Build takes ~1s from the committed extract, so it is always built.
+#
+# Before the groups, not inside one: the backend tests and the walkthrough check read it
+# in two different groups, and the build rewrites the file in place, so a second build at
+# the same time could leave either reader a broken one. It costs the gate nothing, because
+# the backend group ends last and used to start with this.
+( cd "$ROOT/backend" && log_step backend "Build NST lexicon" uv run python scripts/build_nst_lexicon.py build ) \
+  >"$backend_log" 2>&1
+nst_rc=$?
+
 (
   set -e
   cd "$ROOT/backend"
+  [ "$nst_rc" -eq 0 ]  # a failed build (its error is at the top of this log) fails the group
 
   # --no-cache: ruff's file cache is keyed on mtime and races on newly-added
   # files — a file created in the same coarse mtime window as a prior cache
   # write is treated as already-scanned, so its violations pass silently (~50%
   # of runs; verified 2026-07-03). CI is immune (fresh checkout, no cache); this
   # brings the local pre-commit gate up to CI's reliability. Cost is sub-second.
-  # The NST pronunciation database is a gitignored BUILD ARTIFACT, and Norwegian
-  # syllable boundaries are read from it. Without this step the lexicon is absent
-  # on a fresh clone and in CI, every lookup degrades to None, and the boundary
-  # tests would pass here (where the file happens to exist) while proving nothing
-  # there. Build takes ~1s from the committed extract, so it is always built.
-  log_step backend "Build NST lexicon" uv run python scripts/build_nst_lexicon.py build
-
   log_step backend "Ruff lint" uv run ruff check --no-cache app tests scripts
 
   log_step backend "Ruff format check" uv run ruff format --check --no-cache app tests scripts
@@ -233,22 +242,9 @@ log_step() {
   # .claude/hooks/cloud_session_setup.py, since that container is x86 Linux like CI's runners.
   log_step backend "Tests" uv run pytest --run-oracle -n 6 --cpu-budget=enforce --cpu-budget-scale="${TT_CPU_BUDGET_SCALE:-1}"
 
-  # docs/walkthrough.md is a Showboat document: every bash block was run and its
-  # output recorded under it. Nothing re-ran them, so between 2026-10-01 and
-  # 2026-11-04 25 of them drifted from the code unnoticed (a new route, a new
-  # LanguageConfig field, a new section type...). This re-runs every block and
-  # fails on any output that no longer matches. ~50 s; after Tests on purpose, so
-  # a stale walkthrough never stops the suite from reporting. It needs the NST
-  # lexicon built above (one Norwegian breakdown block reads it).
-  #
-  # To fix a failure, regenerate and then READ the prose around each changed
-  # block, which the tool cannot update:
-  #   uvx showboat@0.6.1 verify docs/walkthrough.md --output /tmp/w.md && mv /tmp/w.md docs/walkthrough.md
-  log_step backend "Walkthrough check" uvx showboat@0.6.1 --workdir "$ROOT" verify "$ROOT/docs/walkthrough.md"
-
   # Clean up coverage data file left by pytest --cov
   uv run coverage erase
-) >"$backend_log" 2>&1 &
+) >>"$backend_log" 2>&1 &
 backend_pid=$!
 
 (
@@ -308,7 +304,27 @@ frontend_pid=$!
   set -e
   cd "$ROOT/backend"
 
-  log_step peer_sync "Peer-sync round-trip" uv run pytest tests/test_anki_peer_sync_selfhost.py --run-peer-sync --no-cov
+  # Two unrelated checks: a red one must not hide the other, so `|| rc=1` rather than
+  # letting `set -e` stop at the first.
+  rc=0
+  log_step peer_sync "Peer-sync round-trip" uv run pytest tests/test_anki_peer_sync_selfhost.py --run-peer-sync --no-cov || rc=1
+
+  # docs/walkthrough.md is a Showboat document: every bash block was run and its
+  # output recorded under it. Nothing re-ran them, so between 2026-10-01 and
+  # 2026-11-04 25 of them drifted from the code unnoticed (a new route, a new
+  # LanguageConfig field, a new section type...). This re-runs every block and
+  # fails on any output that no longer matches. ~30 s. It runs in
+  # this group because peer-sync is done in under a minute and the backend group ends
+  # last (tunatale-9i5k.2). One Norwegian breakdown block needs the NST lexicon, which
+  # is built before the groups.
+  #
+  # To fix a failure, regenerate and then READ the prose around each changed
+  # block, which the tool cannot update:
+  #   uvx showboat@0.6.1 verify docs/walkthrough.md --output /tmp/w.md && mv /tmp/w.md docs/walkthrough.md
+  log_step peer_sync "Walkthrough check" uvx showboat@0.6.1 --workdir "$ROOT" verify "$ROOT/docs/walkthrough.md" || rc=1
+
+  [ "$nst_rc" -eq 0 ] || rc=1
+  exit "$rc"
 ) >"$peer_sync_log" 2>&1 &
 peer_sync_pid=$!
 
