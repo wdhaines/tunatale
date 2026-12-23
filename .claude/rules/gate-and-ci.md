@@ -78,6 +78,11 @@ jobs were folded into `backend` and `frontend` (tunatale-1l26.16).
 - The clock/offset checks are the only CI-only checks. The one local-only sample
   point is the backend suite at UTC, given up when `backend-hostile-tz` folded into
   `backend` (PR #572, owner 2026-12-13).
+- `backend`, `backend-hostile-hour` and `anki-gates` start from the Python files main's
+  last run compiled (`.github/actions/compiled-python`, tunatale-9i5k.4). A stale one
+  would pass a test on old code; what prevents it is
+  `backend/scripts/stamp_source_times.py`, which makes each source's modified time from
+  its bytes, not the cache key. Never restore that cache without the stamp step.
 - CI installs lean: every backend job runs `uv sync --no-default-groups --group
   dev` with `UV_NO_SYNC: "1"` at job level, so classla, stanza, torch and
   transformers are absent. A test may import only what the `dev` group declares;

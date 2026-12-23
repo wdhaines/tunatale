@@ -1,0 +1,46 @@
+name: Reuse compiled Python files
+description: >
+  Restore the Python files (and pytest's rewritten tests) that main's last run compiled, and
+  give every source a modified time made from its content, so Python can tell which still hold.
+  Run it after `uv sync`.
+
+outputs:
+  key:
+    description: The key to save the compiled files under.
+    value: ${{ steps.restore.outputs.cache-primary-key }}
+  cache-hit:
+    description: "'true' when this exact tree's files were restored, so there is nothing to save."
+    value: ${{ steps.restore.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    # A checkout is fresh, so every pytest run used to compile about 650 test files again in
+    # each of its workers before the first test: 40 s in `backend` (tunatale-9i5k.4).
+    #
+    # ⚠️ What keeps a stale compiled file from passing a test on old code: Python and pytest
+    # compare the source's modified time and size with the ones in the compiled file, and
+    # stamp_source_times.py makes that time from the file's bytes. The cache key does NOT do
+    # it: restore-keys hands a PR main's files on purpose, so that it compiles only what it
+    # changed. Never restore without the stamp step after it.
+    #
+    # Only main saves (the `backend` job's last step): a PR can read main's caches, and one
+    # save per main run is all the room this should take.
+    - name: Restore compiled files
+      id: restore
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ github.workspace }}/.ci-pycache
+        key: pycache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('backend/.python-version', 'backend/uv.lock') }}-${{ hashFiles('backend/app/**/*.py', 'backend/tests/**/*.py', 'backend/scripts/**/*.py') }}
+        restore-keys: |
+          pycache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('backend/.python-version', 'backend/uv.lock') }}-
+
+    - name: Stamp the sources
+      shell: bash
+      working-directory: backend
+      run: |
+        set -euo pipefail
+        uv run python scripts/stamp_source_times.py "$GITHUB_WORKSPACE" \
+          "$(uv run python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
+        # One folder for all of them, outside the checkout's own tree of sources.
+        echo "PYTHONPYCACHEPREFIX=$GITHUB_WORKSPACE/.ci-pycache" >> "$GITHUB_ENV"
