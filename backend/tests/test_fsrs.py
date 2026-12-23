@@ -1511,19 +1511,22 @@ class TestLearningStepRevlogEncoding:
     def test_build_revlog_row_writes_the_unfuzzed_step(self):
         """The fuzz is in due_at, never in the row: Anki logs -60 for a 1m Again."""
         from app.srs.fsrs import build_revlog_row
+        from tests._helpers.localtz import local_timezone
 
         now = datetime(2026, 12, 12, 17, 0, tzinfo=UTC)
         prev = DirectionState(direction=Direction.RECOGNITION, state=SRSState.NEW, due_at=now, anki_card_id=7)
         new_dir = replace(
             prev, state=SRSState.LEARNING, left=2, last_rating=Rating.AGAIN.value, due_at=now + timedelta(seconds=74)
         )
-        row = build_revlog_row(
-            1, Direction.RECOGNITION, prev, new_dir, Rating.AGAIN, 0, now=now, learn_steps=[1.0, 10.0]
-        )
+        with local_timezone("UTC"):  # a fixed time: else its step reaches 04:00 in some zone (9i5k.9)
+            row = build_revlog_row(
+                1, Direction.RECOGNITION, prev, new_dir, Rating.AGAIN, 0, now=now, learn_steps=[1.0, 10.0]
+            )
         assert (row.interval, row.last_interval) == (-60, 0)
 
     def test_last_interval_of_a_learning_card_is_its_unfuzzed_step(self):
         from app.srs.fsrs import _compute_revlog_last_interval
+        from tests._helpers.localtz import local_timezone
 
         now = datetime(2026, 12, 12, 17, 0, tzinfo=UTC)
         prev = DirectionState(
@@ -1534,7 +1537,8 @@ class TestLearningStepRevlogEncoding:
             last_review=now - timedelta(minutes=12),
             due_at=now - timedelta(seconds=129),
         )
-        assert _compute_revlog_last_interval(prev, now=now, relearn_steps=[10.0]) == -600
+        with local_timezone("UTC"):  # a fixed time: else its step reaches 04:00 in some zone (9i5k.9)
+            assert _compute_revlog_last_interval(prev, now=now, relearn_steps=[10.0]) == -600
 
 
 class TestReviewIntervalCascade:

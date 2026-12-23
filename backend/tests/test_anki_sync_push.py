@@ -2350,6 +2350,7 @@ class TestRevlogShapeHelpers:
 
         from app.models.srs_item import Rating
         from app.plugins.anki_sync.sync import _derive_revlog_shape
+        from tests._helpers.localtz import local_timezone
 
         last_review = datetime(2026, 5, 8, 17, 5, 28, tzinfo=UTC)
         due_at = last_review + timedelta(seconds=330)
@@ -2364,7 +2365,8 @@ class TestRevlogShapeHelpers:
             prior_state=SRSState.LEARNING,
             prior_left=2,
         )
-        type_, ivl, last_ivl = _derive_revlog_shape(ds, [1.0, 10.0], [10.0])
+        with local_timezone("UTC"):  # a fixed time: else its step reaches 04:00 in some zone (9i5k.9)
+            type_, ivl, last_ivl = _derive_revlog_shape(ds, [1.0, 10.0], [10.0])
         assert type_ == 0
         assert ivl == -330
         assert last_ivl == -60
