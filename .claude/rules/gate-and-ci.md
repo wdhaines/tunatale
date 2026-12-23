@@ -40,17 +40,24 @@ necessary but not sufficient. One sample point is local-only: the backend suite 
 UTC (CI runs it at `Etc/GMT-3`; see `testing.md` § "The asymmetries"). Adding a check to `test.sh` obliges you to add it to
 `ci.yml` in the same commit; the reverse is not required.
 
-`.github/workflows/ci.yml` runs five parallel jobs: `backend` (ruff → checkers →
+`.github/workflows/ci.yml` runs six parallel jobs: `backend` (ruff → checkers →
 pytest with the CPU budget, at `Etc/GMT-3` in CI), `backend-hostile-hour`
 (the full suite in a computed 04:xx zone, then the rollover band), `frontend`
 (format, lint, `check:api`, svelte-check, vitest and the coverage gate, plus the
-Cebuano lemma table check in the background), `e2e`, and `anki-gates` (oracle
+Cebuano lemma table check in the background), `e2e` twice, and `anki-gates` (oracle
 parity and peer-sync, then the walkthrough's Showboat blocks). Job count, not job
 speed, drives CI's tail latency — which is why the two Anki gates share a job,
-why none of these is a matrix, why the walkthrough check moved into `anki-gates`
+why only `e2e` is a matrix, why the walkthrough check moved into `anki-gates`
 rather than a job of its own (`backend` is the longest job, and the check's ~31 s
 at its end set CI's wall-clock, tunatale-1l26.14), and why the offset and lemma
 jobs were folded into `backend` and `frontend` (tunatale-1l26.16).
+
+`e2e` is the exception: a two-way matrix, `e2e (1)` and `e2e (2)`, each running half the
+spec files with Playwright's `--shard` (tunatale-9i5k.6). It is short of CPU, so only a
+second machine makes it faster. There is room for a sixth job: over 106 runs between
+2026-12-19 and 12-23 the last job to start waited 8.5 s at the median and 24 s at most.
+Measure that again before adding a seventh. The `E2E shard check` step fails if a spec is
+in neither half or in both.
 
 - `backend` runs its pytest at `Etc/GMT-3` (UTC+3) in CI only; the local gate
   stays UTC, so every change is still tested at both offsets. That band is where

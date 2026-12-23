@@ -552,9 +552,21 @@ jobs:
   # `retries` when it is. See playwright.config.ts for why retries are 0 and what
   # a red here is allowed to mean (tunatale-vnf.3 is a known, open, possibly-real
   # bug). Read the uploaded trace before concluding "CI is just flaky".
+  # The specs in two halves, a machine each (tunatale-9i5k.6). The job is short of CPU,
+  # not of workers: on one machine 2, 3 and 4 workers took 204, 189 and 191 s. The jobs
+  # show up as `e2e (1)` and `e2e (2)`. ./test.sh still runs every spec in one go.
+  #
+  # Playwright deals whole files out by test count and does not know how long they take.
+  # If one half runs 30 s longer than the other, measure before inventing a scheme.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      # A red half says nothing about the other one, so let it finish.
+      fail-fast: false
+      matrix:
+        # The number of halves is read from this list (strategy.job-total), below.
+        shard: [1, 2]
 
     # ⚠️ THE FLAG THAT MAKES THE LEAN SYNC BELOW STICK. `uv run` re-syncs to
     # `[tool.uv] default-groups` implicitly, which is why the `--no-group` flags
@@ -898,9 +910,27 @@ jobs:
             ${{ github.workspace }}/.ci-playwright-apt
           key: ${{ steps.pw-key.outputs.value }}
 
+      # Every spec runs in exactly one half: the halves' lists together are the whole list,
+      # with nothing missing and nothing twice. Cheap (a few seconds), so both jobs do it.
+      - name: E2E shard check
+        working-directory: frontend
+        env:
+          SHARDS: ${{ strategy.job-total }}
+          # Loading playwright.config.ts builds the frontend unless this is set, and a
+          # list needs no build. Set for this step only: the tests below need theirs.
+          TT_E2E_DBS_CLEANED: "1"
+        run: |
+          set -euo pipefail
+          list() { bunx playwright test --list "$@" | grep '›' | sort; }
+          list > "$RUNNER_TEMP/whole"
+          for i in $(seq "$SHARDS"); do list --shard="$i/$SHARDS"; done | sort > "$RUNNER_TEMP/halves"
+          test -s "$RUNNER_TEMP/whole"
+          diff "$RUNNER_TEMP/whole" "$RUNNER_TEMP/halves"
+          echo "$(wc -l < "$RUNNER_TEMP/whole") tests, each in exactly one of $SHARDS shards"
+
       - name: E2E tests
         working-directory: frontend
-        run: bun run test:e2e
+        run: bun run test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       # Without this a remote red tells you strictly less than a local re-run
       # would — and a local re-run is exactly what cannot reproduce a CI-only
@@ -918,8 +948,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           # Per ATTEMPT, not per run: a rerun uploads its own artifact, so the
-          # failing attempt's report survives a later green one.
-          name: playwright-report-${{ github.run_attempt }}
+          # failing attempt's report survives a later green one. And per half: two
+          # uploads under one name fail the second.
+          name: playwright-report-${{ github.run_attempt }}-shard-${{ matrix.shard }}
           path: |
             frontend/playwright-report/
             frontend/test-results/

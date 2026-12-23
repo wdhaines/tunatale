@@ -4709,7 +4709,7 @@ The workflow runs on pushes to `main` and on every pull request. What each job i
 | `backend` | ruff, checkers, pytest at 100% coverage, no `--run-oracle`; at `Etc/GMT-3` in CI (the UTC+2..+4 band where the known offset bug reproduces), while the local gate stays UTC |
 | `backend-hostile-hour` | whole suite in a zone computed so local time is 04:00, the Anki rollover, recording which tests read the rollover; then those tests again, each placed 30 s before 04:00 (`tests/_helpers/rollover_band.py`) |
 | `frontend` | format, lint, `check:api`, svelte-check, vitest and the coverage gate, plus the Cebuano lemma roots check in the background (rule 6b run on the committed lemma table; CPU-bound, so `./test.sh` skips it when its inputs have not changed) |
-| `e2e` | Playwright against per-worker backends |
+| `e2e` | Playwright against per-worker backends; a two-way matrix, so it is two jobs, each with half the spec files |
 | `anki-gates` | oracle parity and peer-sync, at the 04:00 rollover, via `.github/actions/hostile-hour-tz` |
 
 ```bash

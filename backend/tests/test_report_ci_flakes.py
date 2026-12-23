@@ -111,6 +111,37 @@ class TestFixtureWindowAnswerKey:
         assert r["falsified"] == []
         assert r["logs_unavailable"] == 0
 
+    @pytest.mark.parametrize("ran_first", [True, False], ids=["both-ran", "first-half-never-ran-its-tests"])
+    def test_e2e_in_two_halves_is_still_e2e(self, ran_first: bool) -> None:
+        """CI runs the specs as a two-way matrix (tunatale-9i5k.6), which names the jobs
+        `e2e (1)` and `e2e (2)`. An attempt is one suite execution, whichever half ran."""
+
+        class Halves(FakeGh):
+            def __call__(self, endpoint: str) -> str:
+                text = super().__call__(endpoint)
+                if "/attempts/" not in endpoint:
+                    return text
+                jobs = []
+                for job in json.loads(text)["jobs"]:
+                    if job["name"] != "e2e":
+                        jobs.append(job)
+                        continue
+                    steps = [s for s in job["steps"] if ran_first or s["name"] != "E2E tests"]
+                    other = [s | {"conclusion": "success"} for s in steps]
+                    jobs.append(job | {"name": "e2e (1)", "id": -1, "conclusion": "success", "steps": other})
+                    jobs.append(job | {"name": "e2e (2)"})
+                return json.dumps({"jobs": jobs})
+
+        r = build_report(SINCE, UNTIL, gh=Halves(), is_ancestor=never_contains)
+        assert r["e2e_suite_executions"] == 9
+        assert [(f["run_id"], f["signature"]) for f in r["failures"] if f["job"] == "e2e (2)"] == [
+            (33461480444, "auth_login_mid_visit"),
+            (33700913846, "smoke_review_due"),
+            (33700913846, "smoke_review_due"),
+            (33765847479, "cassette_miss"),
+            (34176264474, "chromium_segv"),
+        ]
+
     def test_the_run_before_the_window_is_never_reported(self) -> None:
         """33442906154 (2026-08-31) failed three jobs. The server filter is date-granular
         and GitHub returned a silently TRUNCATED list for a datetime filter on

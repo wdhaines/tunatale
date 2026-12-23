@@ -122,6 +122,11 @@ class GhError(Exception):
         self.message = message
 
 
+def is_e2e(job: str | None) -> bool:
+    """The Playwright job: ``e2e`` until 2026-12-23, ``e2e (1)`` and ``e2e (2)`` since."""
+    return job == "e2e" or (job or "").startswith("e2e (")
+
+
 def step_kind(job: str, step: str | None) -> str:
     """TEST when the step is a flake candidate, CHECK for a deterministic gate, INFRA otherwise."""
     if step in _TEST_STEPS or (step is not None and step.startswith("Test at ")):
@@ -274,18 +279,16 @@ def build_report(since: str, until: str, *, gh, is_ancestor, workflow: str = "ci
 
     green = {(job.get("head_sha"), job.get("name")) for job in fetched if job.get("conclusion") == "success"}
 
-    e2e_suite_executions = 0
-    attempts_seen: set[tuple[int, int]] = set()
-    for job in fetched:
-        attempt_key = (job["_run"]["id"], job["_attempt"])
-        if job.get("name") != "e2e" or attempt_key in attempts_seen:
-            continue
-        attempts_seen.add(attempt_key)
-        if any(
+    # One per attempt, however many jobs the specs were split over.
+    e2e_attempts = {
+        (job["_run"]["id"], job["_attempt"])
+        for job in fetched
+        if is_e2e(job.get("name"))
+        and any(
             step.get("name") == "E2E tests" and step.get("conclusion") in ("success", "failure")
             for step in job.get("steps") or []
-        ):
-            e2e_suite_executions += 1
+        )
+    }
 
     failures: list[dict] = []
     logs_unavailable = 0
@@ -327,7 +330,7 @@ def build_report(since: str, until: str, *, gh, is_ancestor, workflow: str = "ci
                 record["signature"] = "UNCLASSIFIED"
                 logs_unavailable += 1
             else:
-                if job.get("name") == "e2e":
+                if is_e2e(job.get("name")):
                     signature, specs, first_error = classify_e2e_log(log_text)
                     record.update(
                         {"log": "ok", "signature": signature, "failing_specs": specs, "first_error": first_error}
@@ -404,7 +407,7 @@ def build_report(since: str, until: str, *, gh, is_ancestor, workflow: str = "ci
         "attempts": sum(int(run["run_attempt"]) for run in kept),
         "cancelled": sum(1 for run in kept if run.get("conclusion") == "cancelled"),
         "run_span": span,
-        "e2e_suite_executions": e2e_suite_executions,
+        "e2e_suite_executions": len(e2e_attempts),
         "failures": failures,
         "by_signature": by_signature,
         "falsified": falsified,
