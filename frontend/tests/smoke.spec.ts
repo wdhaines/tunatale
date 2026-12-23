@@ -99,3 +99,8 @@ test('bad curriculum URL shows error boundary', async ({ page }) => {
 	const content = await page.content();
 	expect(content).not.toContain('500 Internal Server Error');
 });
+
+test('red control: this must fail', async ({ page }) => {
+	await page.goto('/');
+	expect(1).toBe(2);
+});

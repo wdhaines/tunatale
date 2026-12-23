@@ -44,3 +44,8 @@ test('cards: search filters list, suspend toggles state', async ({ page, request
 	await edenRow.getByRole('button', { name: /^Actions for eden/ }).click();
 	await expect(edenRow.getByRole('menuitem', { name: 'Unsuspend' })).toBeVisible({ timeout: 5000 });
 });
+
+test('red control: this must fail', async ({ page }) => {
+	await page.goto('/');
+	expect(1).toBe(2);
+});
