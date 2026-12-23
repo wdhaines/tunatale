@@ -28,14 +28,20 @@ class FormReader:
         self._to_feature = bundle.to_feature
         self._plain: Callable[[str], str] = bundle.plain_text or str
         self._lemmatizer = get_lemmatizer(language_code)
-        self._read: dict[str, frozenset[str]] = {}
+        self._read: dict[str, dict[str, str]] = {}
+
+    def forms(self, text: str) -> dict[str, str]:
+        """The words of *text* that carry an A1 feature, plain and case aside, each with its feature."""
+        if text not in self._read:
+            tokens = self._lemmatizer.analyze_sentence(self._plain(text), self.language_code)
+            self._read[text] = {
+                token.surface.casefold(): f for token in tokens if (f := self._to_feature(token)) is not None
+            }
+        return self._read[text]
 
     def said(self, text: str) -> frozenset[str]:
         """The A1 features of the words of *text*."""
-        if text not in self._read:
-            tokens = self._lemmatizer.analyze_sentence(self._plain(text), self.language_code)
-            self._read[text] = frozenset(f for token in tokens if (f := self._to_feature(token)) is not None)
-        return self._read[text]
+        return frozenset(self.forms(text).values())
 
     def form(self, word: str) -> str:
         """*word* as one form: its plain spelling, case aside (Wolff's ``Mobálik`` is ``mobalik``)."""

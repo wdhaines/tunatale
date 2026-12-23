@@ -68,7 +68,7 @@ backend/app/storage
 | `config.py`, `main.py`, `auth/`, `common/`, `logging_sink.py` | settings, app assembly, accounts, cross-cutting helpers | §2 |
 | `languages.py`, `plugins/languages/{sl,no,tl,ceb}` | the language registry and its plugins | §3 |
 | `models/` | pure domain models (no I/O) | §4 |
-| `exercises/` | the one list of exercise types: each kind's cue, voices, cards and opening line (no app imports) | §6 |
+| `exercises/` | the one list of exercise types: each kind's cue, voices, cards and opening line; which steps of a drill make the learner choose a form (no app imports) | §6 |
 | `llm/` | Groq client, cassettes, usage ledger, priority gate | §5 |
 | `generation/`, `storage/` | curriculum planning, story generation, glossing, section building; `ContentStore` | §6 |
 | `audio/` | TTS services, rendering, cues, cost accounting | §7 |
@@ -2007,7 +2007,7 @@ answer ceb mokaon
 
 **The pace gate** (`app/generation/pattern_gate.py`, `13437b9`) replaced a fixed rotation through the patterns. A day's pattern is the first in teaching order the learner has not passed, so a pattern stays until it passes, and one that passed comes back once it stops passing. Passing, as the owner set it on 2026-10-14, needs both:
 
-- its drill heard on `DRILL_DAYS` (2) different study days, counted from lessons marked listened whose drill is that pattern (two listens on one day are one drill); and
+- its drill heard on `DRILL_DAYS` (2) different study days, counted from lessons marked listened whose drill is that pattern (two listens on one day are one drill). A drill the lesson's author wrote (Wolff's) counts too when it makes the learner choose the form: at least `DRILL_ASKS` (4) steps whose answer says a form that neither the cue nor, in a substitution, the sentence before says, with every form of the pattern asked (`app/exercises/asks.py`, tunatale-frl5.2); and
 - `FIRST_PASSES` (4) of its cards passing their first review, with at least `PASS_RATE` (80%) of all their reviews passing. Learning steps are not reviews: passing them shows the card was read the day it was added.
 
 Which cards (the owner, 2026-11-20, tunatale-ve4p.36): a sentence pattern counts its focus cards. A word pattern counts the sentence cards (`sent:*`: a Wolff line, a drill card, the affix drill card) whose blank says one of its forms, read in the language's plain spelling (`A1Morphology.plain_text`, which drops Wolff's marks) by its lemmatizer and A1 features. A word card that blanks another word of the line does not count. The pair cards count for nothing.
