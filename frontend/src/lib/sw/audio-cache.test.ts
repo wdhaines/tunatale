@@ -161,6 +161,28 @@ describe("handleAudioFetch", () => {
     expect(await result.text()).toBe("456");
   });
 
+  // The player and the download-ahead can ask for one recording at once (tunatale-h0q3.125).
+  it("downloads a recording once for two requests that overlap", async () => {
+    const caches = new FakeCaches();
+    let fetches = 0;
+    const deps = {
+      caches,
+      fetch: async () => {
+        fetches++;
+        await new Promise((r) => setTimeout(r, 5));
+        return full200("0123456789");
+      },
+    };
+    const url = "https://h/api/audio/twice";
+    const [slice, whole] = await Promise.all([
+      handleAudioFetch(audioRequest(url, "bytes=0-3"), deps),
+      handleAudioFetch(audioRequest(url), deps),
+    ]);
+    expect(await slice.text()).toBe("0123");
+    expect(await whole.text()).toBe("0123456789");
+    expect(fetches).toBe(1);
+  });
+
   it("passes a non-200 network response through without caching", async () => {
     const caches = new FakeCaches();
     const result = await handleAudioFetch(audioRequest("https://h/api/audio/e", "bytes=0-3"), {

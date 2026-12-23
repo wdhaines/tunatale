@@ -13,6 +13,11 @@ vi.mock("#lib/api.js", async () => {
   return { api: { ...createApiMock(), getCurriculumDialogues: vi.fn() } };
 });
 
+vi.mock("#lib/lessonKeep.js", async (real) => ({
+  ...(await real<typeof import("#lib/lessonKeep.js")>()),
+  downloadAhead: vi.fn(async () => {}),
+}));
+
 vi.mock("#lib/stores/pipeline.svelte.js", async () => {
   const { createPipelineMock } = await import("./page-test-helpers");
   return { pipelineStore: createPipelineMock() };
@@ -25,6 +30,8 @@ import { dialogueRun } from "#lib/stores/dialogueRun.svelte.js";
 import { syncStore } from "#lib/stores/sync.svelte.js";
 import { lessonModePref } from "#lib/stores/lessonModePref.svelte.js";
 import { pipelineStore } from "#lib/stores/pipeline.svelte.js";
+import { handsFreePref, type HandsFreeMode } from "#lib/stores/handsFreePref.svelte.js";
+import { downloadAhead } from "#lib/lessonKeep.js";
 import Page from "./+page.svelte";
 import {
   curriculum,
@@ -155,9 +162,14 @@ function captureAudio(): { els: HTMLAudioElement[]; restore: () => void } {
 const here = { ...lesson, id: "lid-1" };
 const traceLines = () => JSON.parse(localStorage.getItem("mediaTraceLog") ?? "[]") as string[];
 
-async function mount(run: { round: number; day: number } | null, dialogues: CurriculumDialogue[]) {
+async function mount(
+  run: { round: number; day: number } | null,
+  dialogues: CurriculumDialogue[],
+  mode: HandsFreeMode = "on",
+) {
   localStorage.setItem("mediaTrace", "on");
-  localStorage.setItem("handsFree", "on");
+  localStorage.setItem("handsFree", mode);
+  handsFreePref.init();
   mockDialogues.mockResolvedValue(dialogues);
   dialogueRun.reset();
   await dialogueRun.load("cid-1");
@@ -387,6 +399,51 @@ describe("a dialogues-only run", () => {
       );
       expect(message()).toBeNull();
       expect(mockGoto).not.toHaveBeenCalled();
+    });
+  });
+
+  // tunatale-h0q3.125: with only what has played on the device, a signal lost
+  // mid-lesson stalled the passes still to come.
+  describe("downloads ahead while hands-free plays", () => {
+    const ahead = vi.mocked(downloadAhead);
+    const progress = [
+      { day: 1, position: 1, lesson_id: "lid-1" },
+      { day: 2, position: 2, lesson_id: "drill" },
+    ];
+    it.each([
+      ["the run's next dialogue", { round: 0, day: 1 }, "on", [true, "lid-3"]],
+      ["the next day", null, "on", [false, "drill"]],
+      ["this lesson alone on Repeat", null, "repeat", [false, null]],
+    ] as const)("%s", async (_name, run, mode, [inRun, next]) => {
+      mockGetProgress.mockResolvedValue(progress as never);
+      const m = await mount(run, [dialogue(1), dialogue(3)], mode);
+      expect(ahead).not.toHaveBeenCalled();
+      m.play();
+      await waitFor(() => expect(ahead).toHaveBeenLastCalledWith("cid-1", trackAudio, inRun, next));
+      // Each pass tries again what the last one could not fetch.
+      ahead.mockClear();
+      m.endPass();
+      await waitFor(() => expect(ahead).toHaveBeenCalled());
+    });
+
+    it("the only dialogue of a run has no other to fetch", async () => {
+      const m = await mount({ round: 0, day: 1 }, [dialogue(1)]);
+      m.play();
+      await waitFor(() => expect(ahead).toHaveBeenCalledWith("cid-1", trackAudio, true, null));
+    });
+
+    it("the last lesson of a course has none either", async () => {
+      mockGetProgress.mockResolvedValue([progress[0]] as never);
+      const m = await mount(null, []);
+      m.play();
+      await waitFor(() => expect(ahead).toHaveBeenCalledWith("cid-1", trackAudio, false, null));
+    });
+
+    it("nothing when hands-free is off", async () => {
+      const m = await mount(null, [], "off");
+      m.play();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(ahead).not.toHaveBeenCalled();
     });
   });
 

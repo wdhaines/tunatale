@@ -7,7 +7,13 @@ import {
   lessonPasses,
   PASS_SECTION,
 } from "#lib/stores/handsFreePref.svelte.js";
+import { hasNamesTracks, roleDue, roleOrder } from "#lib/playback/roleTrack.js";
+import { listenedStore } from "#lib/stores/listened.svelte.js";
+import { prefetchPrefStore } from "#lib/stores/prefetchPref.svelte.js";
+import { takeRoleEnglishPref } from "#lib/stores/takeRoleEnglishPref.svelte.js";
+import { takeRoleNamesPref } from "#lib/stores/takeRoleNamesPref.svelte.js";
 import { AUDIO_CACHE, LESSON_CACHE } from "#lib/sw/audio-cache.js";
+import { type NetworkInformationLike, prefetchAudioUrls } from "#lib/sw/prefetch.js";
 
 // What a lesson page needs before it can open, kept on the device from the last
 // time it opened (tunatale-h0q3.124). The service worker already keeps the
@@ -87,7 +93,7 @@ export async function openLesson(curriculumId: string, lessonId: string): Promis
   return answered ? answers : ((await kept(curriculumId, lessonId)) ?? answers);
 }
 
-/** The parts of the lesson that hands-free will play, by section type. */
+/** The recordings hands-free will play of the lesson, in order. */
 function willPlay(audio: LessonAudio, inDialogueRun: boolean): string[] {
   const types = new Set(audio.sections.map((s) => s.section_type));
   const has = (pass: HandsFreePass) => types.has(PASS_SECTION[pass]);
@@ -96,22 +102,72 @@ function willPlay(audio: LessonAudio, inDialogueRun: boolean): string[] {
     : lessonPasses(has("role"), has("role") && types.size === 1);
   const skipped = handsFreePassesPref.forLesson(passes).skippedSections;
   const sequence = inDialogueRun ? passes.map((p) => PASS_SECTION[p]) : HANDS_FREE_SEQUENCE;
-  return sequence.filter((type) => types.has(type) && !skipped.includes(type));
+  const ids = sequence
+    .filter((type) => types.has(type) && !skipped.includes(type))
+    .map((type) =>
+      type === "take_role"
+        ? roleRecording(audio)
+        : audio.sections.find((s) => s.section_type === type)!.audio_id,
+    );
+  // A lesson from before sections had their own recordings has one for everything.
+  return ids.length > 0 ? ids : [audio.audio_id];
 }
 
-/** Whether every part that will play has a recording on the device. */
+/** The Take a Role recording a study of the lesson opens with, as the player picks it. */
+function roleRecording(audio: LessonAudio): string {
+  const role = roleDue(audio, roleOrder(audio), listenedStore.count(audio.lesson_id));
+  const names = hasNamesTracks(audio) && takeRoleNamesPref.names;
+  const parts = audio.sections.filter((s) => s.section_type === "take_role");
+  const part = parts.find(
+    (s) =>
+      s.role === role && !!s.english_cue === takeRoleEnglishPref.englishCue && !!s.names === names,
+  );
+  return (part ?? parts[0]).audio_id;
+}
+
+/** Whether every recording that will play is on the device. */
 async function recordingsKept(audio: LessonAudio, inDialogueRun: boolean): Promise<boolean> {
   const cache = await caches.open(AUDIO_CACHE);
-  const has = async (id: string) => (await cache.match(api.audioUrl(id))) !== undefined;
-  const parts = willPlay(audio, inDialogueRun);
-  // A lesson from before sections had their own recordings has one for everything.
-  if (parts.length === 0) return has(audio.audio_id);
-  for (const type of parts) {
-    // Take a Role has a recording per character, and only the one played is kept.
-    const ids = audio.sections.filter((s) => s.section_type === type).map((s) => s.audio_id);
-    if (!(await Promise.all(ids.map(has))).includes(true)) return false;
+  const found = await Promise.all(
+    willPlay(audio, inDialogueRun).map((id) => cache.match(api.audioUrl(id))),
+  );
+  return found.every((r) => r !== undefined);
+}
+
+const fetchRecordings = (audio: LessonAudio, inDialogueRun: boolean) =>
+  prefetchAudioUrls(
+    willPlay(audio, inDialogueRun).map((id) => api.audioUrl(id)),
+    { caches, fetch: (url) => fetch(url) },
+  );
+
+// The next lesson last fetched whole: each pass calls downloadAhead again.
+let fetchedNext = "";
+
+/**
+ * While hands-free plays *audio*'s lesson: fetch the rest of what it will play, then
+ * the next lesson and what it will play, so a signal lost on the way stops neither
+ * (tunatale-h0q3.125). On mobile data too (owner, 2026-12-22: about 2 MB a dialogue
+ * lesson, once), but not when the phone saves data or the Settings switch is off.
+ * Never fails: the next pass calls it again.
+ */
+export async function downloadAhead(
+  curriculumId: string,
+  audio: LessonAudio,
+  inDialogueRun: boolean,
+  nextLessonId: string | null,
+): Promise<void> {
+  const { connection } = navigator as Navigator & { connection?: NetworkInformationLike };
+  if (!prefetchPrefStore.enabled || connection?.saveData || !globalThis.caches) return;
+  try {
+    await fetchRecordings(audio, inDialogueRun);
+    if (nextLessonId === null || nextLessonId === fetchedNext) return;
+    const { answers, answered } = await ask(curriculumId, nextLessonId);
+    if (!answered) return;
+    if (answers.audio) await fetchRecordings(answers.audio, inDialogueRun);
+    fetchedNext = nextLessonId;
+  } catch {
+    // No network now.
   }
-  return true;
 }
 
 /**

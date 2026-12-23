@@ -120,6 +120,7 @@
 		<div class="setting-head">
 			<h2>{t('settings.downloads')}</h2>
 			<p>{t('settings.downloadsDesc')}</p>
+			<p>{t('settings.downloadsMobile')}</p>
 		</div>
 		<button
 			type="button"
