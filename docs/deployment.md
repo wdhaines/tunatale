@@ -188,6 +188,11 @@ if ! swapon --show=NAME --noheadings | grep -qx /swapfile; then
 fi
 grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
 
+# Keep the idle app in RAM. At the default of 60 the kernel had 191 MB of it in swap with
+# 561 MB available, and the first open after a quiet hour waited while it was read back.
+echo 'vm.swappiness = 10' > /etc/sysctl.d/99-tunatale-swap.conf
+sysctl -p /etc/sysctl.d/99-tunatale-swap.conf
+
 # The image ships PermitRootLogin without-password.
 cat > /etc/ssh/sshd_config.d/60-tunatale.conf <<'EOF'
 PermitRootLogin no
@@ -213,6 +218,7 @@ combined RSS suggested, so do not expect more from removing further agents.
 
 **Verify:**
 `swapon --show` lists a 2G `/swapfile`;
+`cat /proc/sys/vm/swappiness` prints 10;
 `sudo sshd -T | grep -E '^(permitrootlogin|passwordauthentication) '` prints `no` for both;
 `apt-config dump | grep Automatic-Reboot` prints `"true"` and `"08:00"`.
 
