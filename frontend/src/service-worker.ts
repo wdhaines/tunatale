@@ -17,7 +17,12 @@
 import { version } from "$app/env";
 import { assets, immutable } from "$app/manifest";
 import { resolve } from "$app/paths";
-import { AUDIO_CACHE, handleAudioFetch, isCacheableAudioRequest } from "#lib/sw/audio-cache.js";
+import {
+  AUDIO_CACHE,
+  handleAudioFetch,
+  isCacheableAudioRequest,
+  LESSON_CACHE,
+} from "#lib/sw/audio-cache.js";
 import { precacheAssets } from "#lib/sw/precache.js";
 
 // `self` in a service worker is a ServiceWorkerGlobalScope; the webworker lib
@@ -25,6 +30,7 @@ import { precacheAssets } from "#lib/sw/precache.js";
 const sw = self as unknown as ServiceWorkerGlobalScope;
 
 const APP_CACHE = `tt-app-${version}`;
+const KEPT = [APP_CACHE, AUDIO_CACHE, LESSON_CACHE];
 // SvelteKit 3's `$app/manifest` replaced `$service-worker`'s `build` / `files`.
 // Its paths are relative to the base path with no leading `/`, so `resolve()`
 // turns each back into the absolute pathname the old arrays carried — the form
@@ -50,11 +56,7 @@ sw.addEventListener("activate", (event) => {
     sw.caches
       .keys()
       .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => key !== APP_CACHE && key !== AUDIO_CACHE)
-            .map((key) => sw.caches.delete(key)),
-        ),
+        Promise.all(keys.filter((key) => !KEPT.includes(key)).map((key) => sw.caches.delete(key))),
       )
       .then(() => sw.clients.claim()),
   );

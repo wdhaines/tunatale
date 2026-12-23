@@ -2,7 +2,7 @@
  * The lesson page in a dialogues-only run (tunatale-h0q3.120): where a finished
  * dialogue hands off to, and what ends the run.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 
 const mockGoto = vi.fn();
@@ -297,6 +297,95 @@ describe("a dialogues-only run", () => {
       m.unmount();
       m.answer();
       await m.left();
+      expect(mockGoto).not.toHaveBeenCalled();
+    });
+  });
+
+  // tunatale-h0q3.124: with no network a hand-off opened "404 Curriculum not found".
+  describe("the next lesson cannot open for want of a network", () => {
+    const mockLesson = vi.mocked(api.getLesson);
+    const message = () => screen.queryByText(/Can.t reach TunaTale/);
+    const online = () => window.dispatchEvent(new Event("online"));
+    const progress = [
+      { day: 1, position: 1, lesson_id: "lid-1" },
+      { day: 2, position: 2, lesson_id: "drill" },
+    ];
+    afterEach(() => {
+      mockLesson.mockResolvedValue(lesson as never);
+    });
+    async function stuck(run: { round: number; day: number } | null, passes: number) {
+      mockGetProgress.mockResolvedValue(progress as never);
+      const m = await mount(run, [dialogue(1), dialogue(3)]);
+      mockLesson.mockRejectedValue(new TypeError("Failed to fetch"));
+      for (let i = 0; i < passes; i++) m.endPass();
+      await waitFor(() => expect(message()).toBeTruthy());
+      expect(mockGoto).not.toHaveBeenCalled();
+      return m;
+    }
+
+    it.each([
+      ["the run's next dialogue", { round: 0, day: 1 }, "/c/cid-1/l/lid-3", 3],
+      ["the next day", null, "/c/cid-1/l/drill", 4],
+    ] as const)("stays here, says so, and goes on to %s by itself", async (_n, run, to, passes) => {
+      await stuck(run, passes);
+      // A reload while it waits is still this dialogue of the run.
+      if (run) expect(dialogueRun.get("cid-1").day).toBe(1);
+      expect(sessionStorage.getItem("handsFreeHandoff")).toBeNull();
+      online(); // back, but the server does not answer yet
+      await new Promise((r) => setTimeout(r, 10));
+      expect(mockGoto).not.toHaveBeenCalled();
+      mockLesson.mockResolvedValue(lesson as never);
+      online();
+      await waitFor(() => expect(mockGoto).toHaveBeenCalledWith(to));
+      await waitFor(() => expect(message()).toBeNull());
+      expect(sessionStorage.getItem("handsFreeHandoff")).toBe("1");
+      expect(traceLines().filter((l) => l.includes(" handoff:no-network to=")).length).toBe(1);
+    });
+
+    it.each([
+      ["the run's", { round: 0, day: 1 }, 3],
+      ["the course's", null, 4],
+    ] as const)("playing this lesson again calls off %s hand-off", async (_n, run, passes) => {
+      const m = await stuck(run, passes);
+      m.play();
+      await waitFor(() => expect(message()).toBeNull());
+      mockLesson.mockResolvedValue(lesson as never);
+      online();
+      await waitFor(() =>
+        expect(traceLines().some((l) => l.includes(" handoff:left "))).toBe(true),
+      );
+      expect(mockGoto).not.toHaveBeenCalled();
+    });
+
+    it("Play everything calls it off", async () => {
+      await stuck({ round: 0, day: 1 }, 3);
+      await fireEvent.click(screen.getByRole("button", { name: "Play everything" }));
+      expect(message()).toBeNull();
+      online();
+      await waitFor(() =>
+        expect(traceLines().some((l) => l.endsWith(" handoff:left run round=0 day=1"))).toBe(true),
+      );
+      expect(message()).toBeNull();
+      expect(mockGoto).not.toHaveBeenCalled();
+    });
+
+    it("says nothing when this lesson plays again before the server failed to answer", async () => {
+      mockGetProgress.mockResolvedValue(progress as never);
+      const m = await mount({ round: 0, day: 1 }, [dialogue(1), dialogue(3)]);
+      let fail!: () => void;
+      mockLesson.mockClear();
+      mockLesson.mockReturnValue(
+        new Promise((_, no) => (fail = () => no(new TypeError("Failed to fetch")))) as never,
+      );
+      for (let i = 0; i < 3; i++) m.endPass();
+      await waitFor(() => expect(mockLesson).toHaveBeenCalled());
+      m.play();
+      await new Promise((r) => setTimeout(r, 0));
+      fail();
+      await waitFor(() =>
+        expect(traceLines().some((l) => l.endsWith(" handoff:left run round=0 day=1"))).toBe(true),
+      );
+      expect(message()).toBeNull();
       expect(mockGoto).not.toHaveBeenCalled();
     });
   });

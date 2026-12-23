@@ -20,7 +20,10 @@ import { FIRST_OPEN, lessonSidePref, type LessonSide } from "#lib/stores/lessonS
 /** Fresh `#lib/api.js` mock surface — the full method set `+page.svelte` may call. */
 export function createApiMock() {
   return {
-    getLessonAudio: vi.fn(),
+    // A hand-off asks for the next lesson before it navigates (tunatale-h0q3.124).
+    getCurriculum: vi.fn(async () => curriculum),
+    getLesson: vi.fn(async () => lesson),
+    getLessonAudio: vi.fn(async () => null as unknown),
     renderAudio: vi.fn(),
     // Pending by default: the tools card prices a re-render on mount, and a
     // resolved estimate would repaint pages whose tests are about something else.
