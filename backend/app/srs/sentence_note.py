@@ -248,27 +248,29 @@ def drill_note_fields(view: DrillView, *, media: dict[str, str], source: str) ->
     """A drill card's note fields in ``FIELD_NAMES`` order, for the step *view* shows (tunatale-5i1p.5).
 
     The same notetype as a lesson line, no new field: ``Text`` is the step's answer
-    as cloze 1; ``Cue`` is the parts of the prompt, one row each with its play
+    as cloze 1, then its English where the lesson gives the step one (``.tt-pe``, as
+    under each part of the cue: in the answer's bubble, hidden on the front by the
+    CSS); ``Cue`` is the parts of the prompt, one row each with its play
     buttons and its English (:func:`_drill_cue`, layout A); ``CueAudio`` is empty
     (the takes are in the rows) and ``AnswerAudio`` plays the answer. *media* maps a part's media kind (``view.*_media``)
-    to its file; a part missing from it has no ``[sound:]``. ``English`` is the
-    answer's English only where the lesson gives the step one, then where an
-    exercise's item is from. No speaker: the
+    to its file; a part missing from it has no ``[sound:]``. ``English`` is only
+    where an exercise's item is from. No speaker: the
     bubbles show none; ``CueSpeaker`` carries the step count instead (``_step_label``). A ``choice`` step (an exercise's) is ``_choice_note_fields``.
     """
     if view.kind == CHOICE:
         return _choice_note_fields(view, media=media, source=source)
-    if any(mark in view.answer for mark in ("{{", "}}", "::")):
-        raise ValueError(f"cloze syntax in a drill step's answer: {view.answer!r}")
+    for text in (view.answer, view.english):
+        if any(mark in text for mark in _CLOZE_MARKS):
+            raise ValueError(f"cloze syntax in a drill step's answer or its English: {text!r}")
     return [
-        f"{{{{c{WHOLE_ORD}::{_esc(view.answer)}}}}}",
+        f"{{{{c{WHOLE_ORD}::{_esc(view.answer)}}}}}{_part_english(view.english)}",
         "",
         _step_label(view),
         _drill_cue(view, media),
         "",
         _sound(media.get(view.answer_media)),
         "",
-        _esc(view.english) + _where_line(view),
+        _where_line(view),
         "",
         "",
         "",
@@ -303,9 +305,13 @@ def _drill_cue(view: DrillView, media: dict[str, str]) -> str:
 
 def _part(sounds: str, text: str, english: str | None, *, sub: bool = False) -> str:
     """One row of a drill's cue: its sounds, its text, and its English under it where there is one."""
-    gloss = f'<div class="tt-pe">{_esc(english)}</div>' if english else ""
     cls = "tt-part tt-sub" if sub else "tt-part"
-    return f'<div class="{cls}">{sounds}<div><div>{_esc(text)}</div>{gloss}</div></div>'
+    return f'<div class="{cls}">{sounds}<div><div>{_esc(text)}</div>{_part_english(english)}</div></div>'
+
+
+def _part_english(english: str | None) -> str:
+    """The English under a cue's part or under the answer, which the CSS shows on the back only."""
+    return f'<div class="tt-pe">{_esc(english)}</div>' if english else ""
 
 
 def _where_line(view: DrillView) -> str:

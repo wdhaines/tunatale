@@ -126,7 +126,9 @@ def _steps(db: SRSDatabase, cid: int) -> dict[str, int]:
         language_code=LANG,
     )
     fields, _media, _ords = sync._drill_line_plan((guid, item, cid), card)
-    note = next(card.view(k).step for k in range(len(card.steps)) if fields[0] == f"{{{{c1::{card.view(k).answer}}}}}")
+    note = next(
+        card.view(k).step for k in range(len(card.steps)) if fields[0].startswith(f"{{{{c1::{card.view(k).answer}}}}}")
+    )
     return {"queue": queue, "item": listed, "note": note}
 
 

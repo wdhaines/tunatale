@@ -99,20 +99,20 @@ test("review: a drill card shows its step and cue, then its answer", async ({ pa
   await expect(card.locator(".tt-them .tt-who")).toHaveText("1 / 4", { timeout: 10000 });
   await expect(card.locator(".tt-them .tt-text")).toHaveText("Hán er her.+ hún");
   await expect(card).not.toContainText("Hún er her.");
-  // Nor its English, which is on the back only (h0q3.63).
-  await expect(card).not.toContainText("She is here.");
+  // Nor its English (h0q3.63): it is in the answer's bubble, and the notetype's CSS hides it here.
+  await expect(card.getByText("She is here.")).toBeHidden();
 
   // Back: the answer, once.
   await page.getByRole("button", { name: "Show" }).click();
-  await expect(card.locator(".tt-back .tt-line .tt-text")).toHaveText("Hún er her.");
+  await expect(card.locator(".tt-back .tt-line .tt-text")).toHaveText("Hún er her.She is here.");
   await expect(card.locator(".tt-line")).toHaveCount(1);
-  await expect(card.locator(".tt-en")).toHaveText("She is here.");
+  await expect(card.locator(".tt-line .tt-pe")).toBeVisible();
 
   // The answer reads in both themes (qcj3): 4.5 is WCAG's floor for text.
   for (const theme of ["light", "dark"] as const) {
     const ratios = await textContrast(
       page,
-      ".drill-card .tt-line .cloze, .drill-card .tt-en",
+      ".drill-card .tt-line .cloze, .drill-card .tt-line .tt-pe",
       theme,
     );
     expect(ratios.length, theme).toBe(2);
