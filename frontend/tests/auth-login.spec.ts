@@ -19,10 +19,11 @@ import { trackApiRequests } from './helpers';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-const { email, password } = JSON.parse(readFileSync(CREDENTIALS, 'utf8')) as {
-	email: string;
-	password: string;
-};
+// Read when a test asks, never while this file loads: global setup writes the file, and
+// `playwright test --list` (CI's E2E shard check) loads every spec without running it.
+function credentials(): { email: string; password: string } {
+	return JSON.parse(readFileSync(CREDENTIALS, 'utf8'));
+}
 
 async function signIn(page: import('@playwright/test').Page): Promise<void> {
 	// ⚠️ HYDRATION, NOT POLITENESS. `goto` resolves on document load, but the
@@ -35,6 +36,7 @@ async function signIn(page: import('@playwright/test').Page): Promise<void> {
 	// needs it and only one of the three had it (tunatale-vnf.16: 5 CI failures
 	// in 99 suite runs, 5.05%, all with the `/login?` signature).
 	await page.waitForLoadState('networkidle');
+	const { email, password } = credentials();
 	await page.getByLabel('Email').fill(email);
 	await page.getByLabel('Password').fill(password);
 	await page.getByRole('button', { name: 'Sign in' }).click();
@@ -68,7 +70,7 @@ test('wrong credentials keep you on the login page with the reason', async ({ pa
 	// NATIVELY — a GET to `/login?` with no request to the API. This wait is
 	// what makes the assertion below about the app rather than about timing.
 	await page.waitForLoadState('networkidle');
-	await page.getByLabel('Email').fill(email);
+	await page.getByLabel('Email').fill(credentials().email);
 	await page.getByLabel('Password').fill('not the password');
 	await page.getByRole('button', { name: 'Sign in' }).click();
 
