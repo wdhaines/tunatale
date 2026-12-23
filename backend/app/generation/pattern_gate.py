@@ -8,7 +8,11 @@ fortnight first proposed:
 
 * its drill was heard on :data:`DRILL_DAYS` different study days, a lesson
   marked listened whose ``affix_drill`` is this pattern, a grammar lesson or a
-  story's closing drill alike. Two listens on one day are one drill;
+  story's closing drill alike. Two listens on one day are one drill. A drill
+  the lesson's author wrote (Wolff's) counts too when it makes the learner
+  choose the form (the owner, 2026-12-22, tunatale-frl5.2): at least
+  :data:`DRILL_ASKS` asks (``app.exercises.asks``) with every form of the
+  pattern asked. It is read here, at gate time, and stored nowhere;
 * :data:`FIRST_PASSES` of its cards passed their first review, and at least
   :data:`PASS_RATE` of all their reviews passed. Learning steps are not
   reviews: passing them shows the card was read the day it was added, not
@@ -44,10 +48,14 @@ Reads only.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
+from functools import cache
 
+from app.exercises.asks import asks
 from app.languages import get_a1_morphology
+from app.models.lesson import Lesson, lesson_story
 from app.models.srs_item import Direction
 from app.srs.a1_morphology import AffixPattern
 from app.srs.anki_mirror.rollover import anki_today
@@ -64,6 +72,7 @@ REVIEW_ONLY_DRILL_DAYS = 1
 FIRST_PASSES = 4
 PASS_RATE = 0.8
 STUCK_AFTER = 5
+DRILL_ASKS = 4
 
 # revlog review_kinds of a review: due (1) or graded ahead (3, the Grade page; the owner,
 # 2026-11-20, tunatale-ve4p.38). Not a learning step (0), a relearn (2) or a manual row.
@@ -117,18 +126,33 @@ class Progress:
         }
 
 
-def _drill_days(store: ContentStore, srs_db) -> dict[str, list[date]]:
+def _patterns_drilled(lesson: Lesson, patterns: Sequence[AffixPattern], reader: Callable[[], FormReader]) -> set[str]:
+    """The keys of the patterns *lesson* drills: its ``affix_drill``'s, and any its own drills ask for."""
+    recorded = (lesson.generation_metadata or {}).get("affix_drill")
+    keys = {recorded["pattern"]} if recorded else set()
+    for drill in (lesson_story(lesson).get("drills") or []) if patterns else []:
+        asked = asks(drill, reader().forms)
+        for pattern in patterns:
+            counts = [asked[feature] for feature in pattern.features]
+            if all(counts) and sum(counts) >= DRILL_ASKS:
+                keys.add(pattern.key)
+    return keys
+
+
+def _drill_days(store: ContentStore, srs_db, language_code: str) -> dict[str, list[date]]:
     """Per pattern key, the study days on which a lesson drilling it was marked listened, in order."""
-    drilled = {
-        lesson_id: recorded["pattern"]
-        for lesson_id, _, _, lesson in store.list_lessons()
-        if (recorded := (lesson.generation_metadata or {}).get("affix_drill"))
-    }
-    days: dict[str, set[date]] = {}
+    heard: dict[str, set[date]] = {}
     for lesson_id, listened_at in srs_db.get_listens():
-        if lesson_id in drilled:
-            days.setdefault(drilled[lesson_id], set()).add(anki_today(datetime.fromisoformat(listened_at)))
-    return {key: sorted(heard) for key, heard in days.items()}
+        heard.setdefault(lesson_id, set()).add(anki_today(datetime.fromisoformat(listened_at)))
+    bundle = get_a1_morphology(language_code)
+    patterns = bundle.patterns if bundle is not None else ()
+    reader = cache(lambda: FormReader(language_code))  # made only for a listened lesson with drills
+    days: dict[str, set[date]] = {}
+    for lesson_id, _, _, lesson in store.list_lessons():
+        if lesson_id in heard:
+            for key in _patterns_drilled(lesson, patterns, reader):
+                days.setdefault(key, set()).update(heard[lesson_id])
+    return {key: sorted(each) for key, each in days.items()}
 
 
 def _sentence_cards_saying(language_code: str, srs_db) -> dict[str, frozenset[int]]:
@@ -153,7 +177,7 @@ class _Deck:
     def __init__(self, language_code: str, srs_db, store: ContentStore) -> None:
         self.language_code = language_code
         self.srs_db = srs_db
-        self.days = _drill_days(store, srs_db)
+        self.days = _drill_days(store, srs_db, language_code)
         self._said: dict[str, frozenset[int]] | None = None
 
     def evidence(self, pattern: AffixPattern) -> list[int]:
