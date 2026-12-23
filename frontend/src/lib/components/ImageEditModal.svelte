@@ -21,6 +21,7 @@
 	// sense, so each picture carries its definition. Null until it answers.
 	let langeek = $state<LangeekCandidatesResponse | null>(null);
 	let langeekFailed = $state(false);
+	const showLangeek = $derived(langeekFailed || (langeek !== null && langeek.status !== 'disabled'));
 
 	let pasteUrl = $state('');
 	let pasteLoading = $state(false);
@@ -258,7 +259,24 @@
 			<PictureBand {item} onsaved={onupdated} />
 		{/if}
 
-		{#if langeekFailed || (langeek && langeek.status !== 'disabled')}
+		{#if !noApiKey || showLangeek}
+		<section class="search-section">
+			<h3>{t('imageEditModal.searchTitle')}</h3>
+			<div class="candidate-controls">
+				<input
+					type="text"
+					placeholder={t('imageEditModal.searchQuery')}
+					bind:value={candidateQuery}
+					onkeydown={(e) => { if (e.key === 'Enter') search(); }}
+				/>
+				<button onclick={search} disabled={candidateLoading}>
+					{candidateLoading ? t('imageEditModal.searching') : t('imageEditModal.search')}
+				</button>
+			</div>
+		</section>
+		{/if}
+
+		{#if showLangeek}
 		<section class="langeek-section">
 			<h3>{t('imageEditModal.langeekCandidates')}</h3>
 			{#if langeekFailed || langeek?.status === 'api_error'}
@@ -281,17 +299,6 @@
 		{#if !noApiKey}
 		<section class="candidates-section">
 			<h3>{t('imageEditModal.pixabayCandidates')}</h3>
-			<div class="candidate-controls">
-				<input
-					type="text"
-					placeholder={t('imageEditModal.searchQuery')}
-					bind:value={candidateQuery}
-					onkeydown={(e) => { if (e.key === 'Enter') search(); }}
-				/>
-				<button onclick={search} disabled={candidateLoading}>
-					{candidateLoading ? t('imageEditModal.searching') : t('imageEditModal.search')}
-				</button>
-			</div>
 			{#if candidateError}
 				<p class="muted">{candidateError}</p>
 			{:else if candidates.length > 0}

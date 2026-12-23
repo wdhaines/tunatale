@@ -184,7 +184,7 @@ describe("ImageEditModal", () => {
       props: { item, onclose: vi.fn(), onupdated: vi.fn() },
     });
     await waitFor(() => {
-      expect(queryByText("Pixabay candidates")).toBeNull();
+      expect(queryByText("Pixabay photos")).toBeNull();
     });
   });
 
@@ -522,7 +522,7 @@ describe("ImageEditModal", () => {
     },
   ];
 
-  it("offers each LanGeek sense with its definition, above the Pixabay candidates", async () => {
+  it("offers each LanGeek sense with its definition, above the Pixabay photos", async () => {
     mockFetchLangeek.mockResolvedValue({ term: "band", status: "ok", senses: BAND });
     const item = makeSRSItemDetail({ id: 7, text: "banda" });
 
@@ -535,7 +535,7 @@ describe("ImageEditModal", () => {
     expect(mockFetchLangeek).toHaveBeenCalledWith(7, undefined);
     const headings = [...container.querySelectorAll("h3")].map((h) => h.textContent);
     expect(headings.indexOf("LanGeek illustrations")).toBeLessThan(
-      headings.indexOf("Pixabay candidates"),
+      headings.indexOf("Pixabay photos"),
     );
   });
 
@@ -566,7 +566,7 @@ describe("ImageEditModal", () => {
     });
 
     expect(await findByText("a group of musicians")).toBeTruthy();
-    await waitFor(() => expect(queryByText("Pixabay candidates")).toBeNull());
+    await waitFor(() => expect(queryByText("Pixabay photos")).toBeNull());
   });
 
   it.each([
@@ -600,7 +600,7 @@ describe("ImageEditModal", () => {
       props: { item, onclose: vi.fn(), onupdated: vi.fn() },
     });
 
-    await findByText("Pixabay candidates");
+    await findByText("Pixabay photos");
     expect(queryByText("LanGeek illustrations")).toBeNull();
   });
 
@@ -616,6 +616,52 @@ describe("ImageEditModal", () => {
     await fireEvent.click(getByText("Search"));
 
     await waitFor(() => expect(mockFetchLangeek).toHaveBeenLastCalledWith(7, "orchestra"));
+  });
+
+  // tunatale-z3ze: the box searches both sources, so it sits above both.
+  it("puts one search box above the LanGeek and the Pixabay pictures", async () => {
+    mockFetchLangeek.mockResolvedValue({ term: "band", status: "ok", senses: BAND });
+    const { findByText, getByText, getByPlaceholderText } = render(ImageEditModal, {
+      props: { item: makeSRSItemDetail({ id: 7 }), onclose: vi.fn(), onupdated: vi.fn() },
+    });
+    const langeek = await findByText("LanGeek illustrations");
+
+    const inOrder = [
+      getByText("Search for a picture"),
+      getByPlaceholderText("Search query"),
+      langeek,
+      getByText("Pixabay photos"),
+    ];
+    for (const [i, el] of inOrder.slice(1).entries()) {
+      expect(
+        inOrder[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+  });
+
+  it("without a Pixabay key the box still searches LanGeek", async () => {
+    mockFetchCandidates.mockRejectedValue(new Error("409 Pixabay API key not configured"));
+    mockFetchLangeek.mockResolvedValue({ term: "band", status: "ok", senses: BAND });
+    const { getByPlaceholderText, getByText, queryByText, findByText } = render(ImageEditModal, {
+      props: { item: makeSRSItemDetail({ id: 7 }), onclose: vi.fn(), onupdated: vi.fn() },
+    });
+    await findByText("a group of musicians");
+    await waitFor(() => expect(queryByText("Pixabay photos")).toBeNull());
+
+    await fireEvent.input(getByPlaceholderText("Search query"), { target: { value: "orchestra" } });
+    await fireEvent.click(getByText("Search"));
+
+    await waitFor(() => expect(mockFetchLangeek).toHaveBeenLastCalledWith(7, "orchestra"));
+  });
+
+  it("with neither source to search there is no box", async () => {
+    mockFetchCandidates.mockRejectedValue(new Error("409 Pixabay API key not configured"));
+    const { queryByPlaceholderText, queryByText } = render(ImageEditModal, {
+      props: { item: makeSRSItemDetail({ id: 7 }), onclose: vi.fn(), onupdated: vi.fn() },
+    });
+
+    await waitFor(() => expect(queryByPlaceholderText("Search query")).toBeNull());
+    expect(queryByText("Search for a picture")).toBeNull();
   });
 
   // tunatale-fau0.5: a picture another card already shows is refused until the
