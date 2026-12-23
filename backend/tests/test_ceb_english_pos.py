@@ -114,16 +114,28 @@ def _first(lex, word, english):
 @pytest.mark.parametrize(
     ("word", "english", "lead"),
     [
-        ("tambal", "medicine", "medicine"),  # 1: a verb-led noun card
         ("tudlo", "finger", "index finger"),  # 2: a noun sense later than the verb
-        ("sulat", "letter; write", "letter, mail"),  # 3: the first ;-part decides
         ("buto", "explode", "explode"),  # 4: a noun-led verb card
         ("gutom", "hungry", "be intensely hungry"),  # 5: adjective
     ],
 )
 def test_the_meaning_leads_with_the_sense_its_english_names(committed, no_pos, word, english, lead):
     assert _first(committed, word, english) == lead
-    assert _first(no_pos, word, english) != lead  # the control: today's lead differs
+    assert _first(no_pos, word, english) != lead  # the control: the lead without a part of speech differs
+
+
+@pytest.mark.parametrize(
+    ("word", "english", "lead"),
+    [
+        ("tambal", "medicine", "medicine"),  # 1: a verb-led noun card
+        ("sulat", "letter; write", "letter, mail"),  # 3: the first ;-part decides
+    ],
+)
+def test_a_noun_the_english_names_whole_leads_with_or_without_the_part_of_speech(
+    committed, no_pos, word, english, lead
+):
+    # tunatale-iiwm.18's rule reaches these two as well, so the part of speech is no longer their only reason
+    assert _first(committed, word, english) == _first(no_pos, word, english) == lead
 
 
 @pytest.mark.parametrize(
@@ -166,12 +178,12 @@ def test_the_hand_table_wins(committed, no_pos):
 
 def test_a_noun_led_card_keeps_its_verb_table(committed, no_pos):
     # 15: the Verb field loses nothing; its kind line now says the verb is the other use
-    fields, before = committed.card_fields("tambal", "medicine"), no_pos.card_fields("tambal", "medicine")
+    fields, before = committed.card_fields("tudlo", "finger"), no_pos.card_fields("tudlo", "finger")
     assert '<table class="wolff-verb">' in fields.verb
-    assert fields.verb.split('<div class="wolff-kind">')[1].startswith("Also a verb: treat an illness, wound")
+    assert fields.verb.split('<div class="wolff-kind">')[1].startswith("Also a verb: ")
     assert not before.verb.split('<div class="wolff-kind">')[1].startswith("Also a verb")
     assert fields.verb.split("</div>", 1)[1] == before.verb.split("</div>", 1)[1]  # the tables themselves
-    assert "treat an illness" not in fields.meaning  # the verb's glosses lead its own line
+    assert "teach" not in fields.meaning  # the verb's glosses lead its own line
 
 
 def test_agreeing_senses_lead_in_wolffs_order_and_the_rest_follow(committed, no_pos):

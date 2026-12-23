@@ -266,6 +266,8 @@ _DEMONSTRATIVE = re.compile(r"(?:this|that)\b.*")
 _NAMES_CASE = re.compile(r"(?:of|to|in|at|on) th(?:is|at)\b", re.IGNORECASE)
 #: Such a form's sense, as Wolff glosses niánà and niadtu and :meth:`WolffLexicon._case_gloss` the rest.
 _CASE_GLOSS = re.compile(r"gen\.: of th(?:is|at)\b")
+#: Any case's gloss, as Wolff labels it: 'gen.: my, by me', 'preposed gen.', 'nom. (short for aku)', 'dat.: me'.
+_CASE = re.compile(r"(?:preposed )?(?:gen|dat|nom)\.")
 _CASE_FROM = re.compile(r"((?:preposed )?gen\.(?: form)?) from (\S+?)\.?")
 #: A dative pronoun is kan- + the pronoun (kanákù, kaníla), and Wolff gives it no
 #: form of its own: 'kanákù see aku' lands on the pronoun's root.
@@ -614,6 +616,40 @@ def sense_before_idiom(gloss: str) -> str:
     sense = " ".join(sentences[:cut])
     # the sentence's stop goes; an abbreviation's ('s.t.') stays
     return sense if re.search(r"\b[a-z]\.[a-z]\.$", sense) else sense.removesuffix(".")
+
+
+#: A sense that is only a pointer: '= línaw, n', '= ínit, n, 1', '= gahápun'. The word, its part of speech, its number.
+_POINTER = re.compile(r"= (?P<word>[^\W\d_][^,;.]*?)(?:_\d+)?(?:,? (?P<pos>[nva]))?(?:,? ?(?P<n>\d+\w?))?\.?")
+#: A cross-reference sentence: 'see birnis', 'see abril for verb forms', 'see also phases of the moon under búlan'.
+#: One word after 'see', or it is English ('see in s.o.', 'see good in s.t.').
+_SEE = re.compile(r"see (?:also .*|[^\W\d_][\w-]*(?: for (?:verb forms|usage))?(?:, [\w, ]*\d\w*)?)\.?")
+#: Another word's sub-entry run on after a sense: 'babayhána = bayhána', 'paba-(←) v [A1] fool around'.
+_NEXT_AFFIX = re.compile(r"(?:[^\W\d_]+-)+[^\W\d_]*(?:\([←→]\))?(?:,| [nva] | [^\W\d_])")
+
+
+def _own_sense(gloss: str) -> str:
+    """*gloss* without Wolff's cross-references and without another word's sub-entry run on after it
+    (tunatale-iiwm.18), "" when that is all it was ('see tulu', 'titatíta = kitakíta, 2, v2. see kita')."""
+    # The next sense's part of speech, left on this one's end ('mental picture of s.t. v'), and an
+    # etymology that has nothing else ('(coined from húlad plus dagway) n').
+    gloss = re.sub(r"^\(.*\) [nva]$|(?<=[.)]) [nva]$", "", gloss)
+    sentences = re.split(r"(?<=\.) +", gloss)
+    # The first sentence is the sense, whatever its shape ('star-shaped lantern'), unless it equates two words.
+    runs_on = lambda i, x: " = " in x or (i > 0 and _NEXT_AFFIX.match(x))  # noqa: E731
+    cut = next((i for i, sentence in enumerate(sentences) if runs_on(i, sentence)), len(sentences))
+    kept = [sentence for sentence in sentences[:cut] if not _SEE.fullmatch(sentence)]
+    if len(kept) == len(sentences):
+        return gloss
+    sense = " ".join(kept)
+    return sense if re.search(r"\b[a-z]\.[a-z]\.$", sense) else sense.removesuffix(".")
+
+
+def _named_whole(gloss: str) -> set[str]:
+    """What *gloss* says, a phrase at a time and word for word ('quick, immediate' -> both), brackets aside."""
+    return {
+        re.sub(r"^(?:to|an?|the) ", "", part.strip().rstrip(".!?").lower())
+        for part in re.split(r"[;,]", re.sub(r"\(.*?\)", "", gloss))
+    } - {""}
 
 
 def _plain(gloss: str) -> str:
@@ -1723,10 +1759,11 @@ class WolffLexicon:
         return senses
 
     def _meaning_senses(self, hit: _Hit, english: str) -> list[dict]:
-        """*hit*'s senses in the Meaning's order: the hand lead's, else the senses of the part of
-        speech the card's English names when Wolff leads with another (tunatale-iiwm.17).
+        """*hit*'s senses in the Meaning's order: the hand lead's; else the sense the card's English
+        names whole ('meaning', 'again', 'role'; tunatale-iiwm.18); else the senses of the part of
+        speech the English names when Wolff leads with another (tunatale-iiwm.17); else Wolff's.
 
-        The move happens only when Wolff's lead sense has a part of speech (one he prints with
+        The part-of-speech move happens only when Wolff's lead sense has one (one he prints with
         none is never demoted) and some sense of the English's part of speech agrees with the
         English by the relation tiers. Those lead, best tier first and in Wolff's order within a
         tier; the rest follow in Wolff's order.
@@ -1735,18 +1772,95 @@ class WolffLexicon:
         if self._sense_lead.get(_marked(hit.surface)) or self._sense_lead.get(letters_key(hit.surface)):
             return senses
         pos = self.pos.pos(english)
-        if pos is None or not hit.english_matched or not senses or senses[0]["pos"] in (pos, None):
+        if pos is not None and hit.english_matched and senses and senses[0]["pos"] not in (pos, None):
+            card = _words(english)
+            scored = [(self.relations.score(english, card, s["gloss"] or ""), s) for s in senses if s["pos"] == pos]
+            agree = [s for _, s in sorted((x for x in scored if any(x[0])), key=lambda x: x[0], reverse=True)]
+            senses = agree + [s for s in senses if s not in agree]
+        return self._named_first(senses, english, pos)
+
+    def _named_first(self, senses: list[dict], english: str, pos: str | None) -> list[dict]:
+        """*senses* with the one that says the card's English whole in front, unless the lead already
+        holds its words: 'drop, fall freely' keeps its place before 'fall, come under a group'.
+
+        Not a sense of another part of speech than the English's (oras 'time' is no verb 'time, mark
+        the time'), and never among a pronoun's cases, whose order is Wolff's.
+        """
+        if not senses or any(_CASE.match(s["gloss"] or "") for s in senses):
             return senses
+        if _words(english.split(";")[0]) <= _words(senses[0]["gloss"] or ""):
+            return senses
+        says = [
+            (len(self._says(english, _own_sense(s["gloss"] or ""))), -i)
+            for i, s in enumerate(senses)
+            if pos is None or s["pos"] in (pos, None)
+        ]
+        best, at = max(says, default=(0, 0))
+        return [senses[-at], *(s for i, s in enumerate(senses) if i != -at)] if best else senses
+
+    @staticmethod
+    def _says(english: str, gloss: str) -> set[str]:
+        """What *gloss* says whole of the card's English, up to its first ';' ('chance, opportunity'
+        says two things): word for word, so a near-synonym says nothing. An idiom never does."""
+        return set() if "—" in gloss else _named_whole(english.split(";")[0]) & _named_whole(gloss)
+
+    def _pointed_at(self, target: str, pos: str | None, n: str | None, english: str) -> str | None:
+        """The gloss Wolff's pointer names ('= ínit, n, 1') when it says the card's English whole, else
+        None: a letter-twin (línaw 'pool') and the other word's own senses are not this word's."""
+        for hit in self._hits(target):
+            for s in self._senses(hit):
+                gloss = _own_sense(sense_before_idiom(s["gloss"] or ""))
+                named = (pos is None or s["pos"] == pos) and (n is None or str(s["n"]) == n)
+                if named and self._says(english, gloss):
+                    return gloss
+        return None
+
+    def _glosses(self, hit: _Hit, senses: list[dict], english: str) -> list[str]:
+        """What the Meaning says for *senses*: Wolff's glosses without his cross-references.
+
+        A sense that is only a pointer is followed: the sense it names leads when it says the card's
+        English whole, and is left out otherwise. The card's own English stands alone, since Wolff's
+        shorthand tells a learner nothing, when the entry gives no sense at all, when it opens on a
+        pointer that leads nowhere and nothing after it agrees with the English (umaabot 'upcoming'
+        = abtanan), and when a 'see' reached a root that means something else (kawhaan 'twenty' see
+        duha 'two').
+        """
+        form = self.entries[hit.entry]["forms"][hit.form]
+        glosses = [
+            _own_sense(sense_before_idiom(s["gloss"] or ""))
+            for s in senses
+            # 'usab short forms: sab and sad.': the second short form, read as a sense
+            if not (form["short"] and re.fullmatch(r"and \S+", s["gloss"] or ""))
+        ]
+        pointers = [g for g in glosses if g.startswith("= ")]
+        out = [g for g in glosses if g and g not in pointers]
+        if not english:
+            return out or pointers
+        named = [m for g in pointers if (m := _POINTER.fullmatch(g))]
+        targets = [(m["word"], m["pos"], m["n"]) for m in named]
+        if not out and form["xref"]:  # 'litrátu = ritrátu', its only sense a sub-entry's
+            targets.append((re.split(r"[ ,]", form["xref"][1])[0], None, None))
+        if (found := next((g for t in targets if (g := self._pointed_at(*t, english))), None)) is not None:
+            return [found, *(g for g in out if g != found)]
         card = _words(english)
-        scored = [(self.relations.score(english, card, s["gloss"] or ""), s) for s in senses if s["pos"] == pos]
-        agree = [s for _, s in sorted((x for x in scored if any(x[0])), key=lambda x: x[0], reverse=True)]
-        return agree + [s for s in senses if s not in agree]
+        agrees = any(any(self.relations.score(english, card, g)) for g in out)
+        lost = bool(glosses) and (not out or (glosses[0] in pointers and not agrees))
+        via = self.entries[hit.via[0]]["forms"][hit.via[1]]["xref"] if hit.via is not None else None
+        # A pronoun's case forms are 'see' pointers too, and their 'gen.: of them' is right.
+        astray = (
+            bool(senses)
+            and via is not None
+            and via[0] == "see"
+            and not hit.english_matched
+            and self._genitive(hit.entry) is None
+        )
+        return [english] if lost or astray else out
 
     def _meaning(self, hit: _Hit, english: str = "", *, verb_shown: bool = False) -> str:
         senses = self._meaning_senses(hit, english)
         if verb_shown and senses and senses[0]["pos"] != "v":
             senses = [s for s in senses if s["pos"] != "v"]  # the verb's own glosses lead its label
-        glosses = list(dict.fromkeys(g for s in senses if (g := sense_before_idiom(s["gloss"] or ""))))
+        glosses = list(dict.fromkeys(self._glosses(hit, senses, english)))
         more = "; …" if len(glosses) > _MEANING_SENSES else ""
         meaning = html.escape("; ".join(glosses[:_MEANING_SENSES])) + more
         row = hit.decoded
