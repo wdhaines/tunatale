@@ -19,6 +19,7 @@
 	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import { splitCaption, activeChunkIndex } from '#lib/captionChunks.js';
 	import { captionKind, captionText, sectionLineParts, shownText } from '#lib/playback/sectionLine.js';
+	import { hasNamesTracks as lessonHasNames, roleDue, roleOrder as roleOrderOf } from '#lib/playback/roleTrack.js';
 	import type { SectionType } from '#lib/sectionTypes.js';
 	import { createWakeLock } from '#lib/voice/wakeLock.js';
 	import { t } from '#lib/i18n/i18n.svelte.js';
@@ -123,14 +124,7 @@
 	// part (owner, 2026-12-06); a tap on the Role chip moves on for this sitting
 	// and is not remembered. The English chip picks the cue form and is its own
 	// preference (takeRoleEnglishPref).
-	const roleOrder = [
-		...new Set(
-			init.audio.sections
-				.filter((s) => s.section_type === 'take_role' && s.role)
-				.sort((a, b) => a.section_index - b.section_index)
-				.map((s) => s.role as string)
-		)
-	];
+	const roleOrder = roleOrderOf(init.audio);
 	const hasRole = roleOrder.length > 0;
 	// A Take a Role lesson (tunatale-h0q3.110) is the learner's turns alone: it
 	// always sits on the Role tab, and like a drill lesson draws no phase row.
@@ -141,20 +135,12 @@
 	// The Names chip (tunatale-h0q3.92): on by default and remembered. It takes
 	// effect only on a lesson rendered with names tracks; on one rendered before
 	// them it would match no track, so the plain one plays and the chip is hidden.
-	const hasNamesTracks = init.audio.sections.some((s) => s.section_type === 'take_role' && !!s.names);
+	const hasNamesTracks = lessonHasNames(init.audio);
 	let roleNamesWanted = $state(true);
 	const roleNames = $derived(hasNamesTracks && roleNamesWanted);
-	// Studies since the lesson got its Role tracks: a lesson given them in place keeps
-	// its id, and its earlier studies must not move the first play off the biggest
-	// part (tunatale-h0q3.92). Never below 0: a count not hydrated yet reads 0.
-	function roleStudies(): number {
-		const offset = init.audio.role_rotation_offset ?? 0;
-		return Math.max(0, listenedStore.count(init.audio.lesson_id) - offset);
-	}
-
 	const activeRole = $derived(
 		rolePicked ??
-			(hasRole ? roleOrder[roleStudies() % roleOrder.length] : null)
+			(hasRole ? roleDue(init.audio, roleOrder, listenedStore.count(init.audio.lesson_id)) : null)
 	);
 
 	// What selectTrack('take_role') plays, the hands-free advance included. The

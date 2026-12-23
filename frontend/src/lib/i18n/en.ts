@@ -494,6 +494,8 @@ export const en = {
   "level.fromOverride": "{level} (your override)",
   "settings.downloads": "Downloads",
   "settings.downloadsDesc": "Cache lessons on wifi so they replay offline for free.",
+  "settings.downloadsMobile":
+    "This also covers hands-free, which downloads ahead on mobile data too, unless your phone is saving data.",
   "settings.autoDownload": "Auto-download on wifi: ",
   "settings.on": "On",
   "settings.off": "Off",

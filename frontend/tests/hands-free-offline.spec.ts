@@ -1,8 +1,12 @@
 /**
  * A hand-off with no network (tunatale-h0q3.124): a dialogue heard before opens and
- * plays, one never heard waits here for the network. The service worker is on and the
- * network is really off, so what plays comes from the device.
+ * plays, one never heard waits here for the network. And a network lost mid-lesson
+ * (tunatale-h0q3.125): hands-free has downloaded what it will play. The service worker is
+ * on and the network is really off, so what plays comes from the device.
  */
+import { execFileSync } from "node:child_process";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { backendAvailable, seedWithCannedStory } from "./helpers";
@@ -14,6 +18,8 @@ test.use({
 
 const PASSES = ["natural_speed", "slow_speed", "translated"];
 const IDS = ["off-a", "off-b"];
+// These have real recordings on the backend: the worker fetches past any stub.
+const REAL = ["off-c", "off-d"];
 const seen = { offline: false };
 
 let seeded: { curriculumId: string; lessonId: string } | null = null;
@@ -25,9 +31,9 @@ test.beforeEach(async ({ request }) => {
 test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
 
 /** Start the run on two dialogues whose recordings in *heard* are already on the device. */
-async function start(page: Page, heard: string[]) {
+async function start(page: Page, heard: string[], ids = IDS) {
 	const last = (url: string) => url.split("?")[0].split("/").pop()!;
-	const day = (id: string) => IDS.indexOf(id) + 1;
+	const day = (id: string) => ids.indexOf(id) + 1;
 	const { lessonId, curriculumId } = seeded!;
 	// A stub answers even when the browser is offline, so each one asks first.
 	const stub = (url: string, json: (id: string) => unknown) =>
@@ -37,10 +43,10 @@ async function start(page: Page, heard: string[]) {
 		});
 	const story = await (await page.request.get(`/api/story/${lessonId}`)).json();
 	await stub("**/api/curriculum/*/progress", () =>
-		IDS.map((id) => ({ day: day(id), position: day(id), lesson_id: id })),
+		ids.map((id) => ({ day: day(id), position: day(id), lesson_id: id })),
 	);
 	await stub("**/api/curriculum/*/dialogues", () =>
-		IDS.map((id) => ({
+		ids.map((id) => ({
 			day: day(id),
 			lesson_id: id,
 			title: `Title ${id}`,
@@ -175,4 +181,48 @@ test("a dialogue never heard waits here, then plays when the network is back", a
 		.poll(() => page.evaluate(() => (window as unknown as { started: string[] }).started.at(-1)))
 		.toBe("off-b-natural_speed");
 	await expect(page.getByText("Can’t reach TunaTale")).toHaveCount(0);
+});
+
+test("a network lost in the first pass stops neither this lesson nor the next", async ({
+	page,
+	context,
+}) => {
+	const here = dirname(fileURLToPath(import.meta.url));
+	const db = `tunatale-test-${Number(process.env.TEST_PARALLEL_INDEX ?? 0)}.db`;
+	const rows = REAL.flatMap((id) => PASSES.map((type, i) => [`${id}-${type}`, id, i, type]));
+	execFileSync(
+		"uv",
+		[
+			"run",
+			"python",
+			"-c",
+			`
+import json, pathlib, shutil, sqlite3, sys
+out = pathlib.Path("output/audio/e2e-ahead.opus").resolve()
+out.parent.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(sys.argv[1], out)
+con = sqlite3.connect(sys.argv[2])
+for id, lesson, i, kind in json.loads(sys.argv[3]):
+    con.execute("INSERT OR REPLACE INTO audio_files (id, lesson_id, file_path, section_index, section_type)"
+                " VALUES (?,?,?,?,?)", (id, lesson, str(out), i, kind))
+con.commit()
+`,
+			resolve(here, "fixtures/silence-3s.opus"),
+			db,
+			JSON.stringify(rows),
+		],
+		{ cwd: resolve(here, "../../backend") },
+	);
+	await start(page, [], REAL);
+	await playing(page, "off-c-natural_speed");
+	const kept = () =>
+		page.evaluate(async () => (await (await caches.open("tt-audio-v1")).keys()).length);
+	await expect.poll(kept, { timeout: 2500 }).toBe(rows.length);
+	seen.offline = true;
+	await context.setOffline(true);
+	// The recordings are three seconds long and play out by themselves.
+	await playing(page, "off-d-natural_speed");
+	expect(
+		await page.evaluate(() => [...new Set((window as unknown as { started: string[] }).started)]),
+	).toEqual([...PASSES.map((type) => `off-c-${type}`), "off-d-natural_speed"]);
 });

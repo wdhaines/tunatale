@@ -108,6 +108,32 @@ export async function buildPartialResponse(full: Response, rangeHeader: string):
   });
 }
 
+// Recordings on their way: the player and the download-ahead can want one at the
+// same moment, and on mobile data it must not be paid for twice (tunatale-h0q3.125).
+const downloading = new Map<string, Promise<Response>>();
+
+/** Fetch and store the full file, once however many ask for it meanwhile. */
+async function download(
+  url: string,
+  cache: CacheLike,
+  fetch: (url: string) => Promise<Response>,
+): Promise<Response> {
+  let whole = downloading.get(url);
+  if (whole === undefined) {
+    whole = (async () => {
+      try {
+        const response = await fetch(url);
+        if (response.status === 200) await cache.put(url, response.clone());
+        return response;
+      } finally {
+        downloading.delete(url);
+      }
+    })();
+    downloading.set(url, whole);
+  }
+  return (await whole).clone();
+}
+
 /**
  * Serve an audio request cache-first. On a miss, fetch the *full* file (by URL,
  * so no `Range` header → a cacheable `200`), store it, then satisfy the original
@@ -121,9 +147,8 @@ export async function handleAudioFetch(
   const cache = await deps.caches.open(AUDIO_CACHE);
   let full = await cache.match(request.url);
   if (full === undefined) {
-    const networkResponse = await deps.fetch(request.url);
+    const networkResponse = await download(request.url, cache, deps.fetch);
     if (networkResponse.status !== 200) return networkResponse;
-    await cache.put(request.url, networkResponse.clone());
     full = networkResponse;
   }
 
