@@ -255,7 +255,7 @@ jobs:
 
       # The one save, for every job and every PR to restore (.github/actions/compiled-python).
       - name: Keep the compiled Python files
-        if: github.ref == 'refs/heads/main' && steps.compiled.outputs.cache-hit != 'true'
+        if: steps.compiled.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ github.workspace }}/.ci-pycache
@@ -1061,3 +1061,37 @@ jobs:
         working-directory: .
         run: uvx showboat@0.6.1 verify docs/walkthrough.md
 
+  # THROWAWAY, never merged (tunatale-9i5k.4): with compiled files restored, a same-length edit
+  # to an app file and to a test must both take effect. This job is meant to go RED.
+  stale-control:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      UV_NO_SYNC: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "latest"
+          cache-suffix: lean-py
+      - name: Set up Python
+        working-directory: backend  # where .python-version is
+        run: uv python install
+      - name: Install dependencies
+        run: uv sync --no-default-groups --group dev
+      - name: Edit one app file and one test, same length
+        run: |
+          sed -i 's/^ANKI_ROLLOVER_HOUR = 4$/ANKI_ROLLOVER_HOUR = 5/' app/config.py
+          sed -i 's|"nowhere")\]) == 1|"nowhere")]) == 0|' tests/test_stamp_source_times.py
+          git diff --stat
+          test "$(git diff --name-only | wc -l)" = 2
+      - uses: ./.github/actions/compiled-python
+      - name: The edited test goes red
+        run: uv run pytest tests/test_stamp_source_times.py --no-cov -q
+      - name: The edited app file is the one that runs
+        if: ${{ !cancelled() }}
+        run: uv run python -c "from app.config import ANKI_ROLLOVER_HOUR as h; print('hour', h); assert h == 4"

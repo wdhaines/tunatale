@@ -4700,6 +4700,7 @@ backend-hostile-hour
 frontend
 e2e
 anki-gates
+stale-control
 ```
 
 The workflow runs on pushes to `main` and on every pull request. What each job is for:
@@ -4745,8 +4746,8 @@ grep -c "UV_NO_SYNC: \"1\"" .github/workflows/ci.yml; grep "run: uv sync" .githu
 ```
 
 ```output
-6
-4         run: uv sync --no-default-groups --group dev
+7
+5         run: uv sync --no-default-groups --group dev
 1         run: uv sync --no-group slovene --no-group norwegian --no-group alignment
 ```
 
