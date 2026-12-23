@@ -1053,6 +1053,9 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    # Slow tests first (a stable sort, so the rest keep their order): one that starts last holds
+    # up the end of the run while the other workers sit idle.
+    items.sort(key=lambda item: item.get_closest_marker("slow") is None)
     from tests._helpers.oracle_files import missed
 
     if hidden := missed(items):

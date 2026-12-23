@@ -437,29 +437,44 @@ def _stripped_roots(roots: frozenset[str]) -> dict[str, tuple[str, ...]]:
     return {k: tuple(sorted(v)) for k, v in index.items()}
 
 
+#: Letters no rule of §5 makes, drops or changes. A form holds exactly its root's, whatever order
+#: 5.12 and 5.14 leave them in, except the one consonant a nasal prefix takes the place of.
+_KEPT = frozenset("bkmnpstwyc")
+
+
+def _kept(letters: str) -> str:
+    return "".join(sorted(c for c in letters if c in _KEPT))
+
+
 @cache
-def _by_first(roots: frozenset[str]) -> dict[str, tuple[tuple[str, int], ...]]:
-    """A root's first letter -> (root, the length of its letters), for decode's prefilter."""
-    index: dict[str, list[tuple[str, int]]] = {}
+def _by_letters(roots: frozenset[str]) -> dict[tuple[str, str], tuple[tuple[str, int], ...]]:
+    """(A root's first letter, all its kept letters) -> (root, the length of its letters)."""
+    index: dict[tuple[str, str], list[tuple[str, int]]] = {}
     for root in roots:
         letters = strip_marks(root)
-        index.setdefault(letters.lstrip("-")[:1], []).append((root, len(letters)))
+        index.setdefault((letters.lstrip("-")[:1], _kept(letters)), []).append((root, len(letters)))
     return {k: tuple(v) for k, v in index.items()}
 
 
-def _first_letters(core: str, prefix: str) -> set[str]:
-    """Which first letters a root can have, given the core a prefix left."""
+def _root_keys(core: str, prefix: str) -> set[tuple[str, str]]:
+    """The :func:`_by_letters` keys a root can have, given the core a prefix left.
+
+    The consonant a nasal takes is the stem's first, and that need not be the root's first:
+    das + -i drops its vowel and swaps (dsi, sdi), so hiN- takes the s (hindi).
+    """
     core = core.lstrip("-")
     if not prefix.endswith("N"):
-        return {core[:1]}
+        return {(core[:1], _kept(core))}
     if core.startswith("ng"):
         rest = core[2:].lstrip("-")
-        return {"k", rest[:1], *_VOWELS}
-    if core.startswith("m"):
-        return {"p", "b"}
-    if core.startswith("n"):
-        return {"t", "d", "s"}
-    return set()
+        firsts, taken = {"k", rest[:1], *_VOWELS}, ("", "k")
+    elif core.startswith("m"):
+        rest, firsts, taken = core[1:], {"p", "b"}, ("p", "b")
+    elif core.startswith("n"):
+        rest, firsts, taken = core[1:], {"t", "d", "s"}, ("t", "d", "s")
+    else:
+        return set()
+    return {(first, _kept(gone + rest)) for first in firsts for gone in taken}
 
 
 def _shells() -> list[tuple[str, str, str]]:
@@ -555,15 +570,15 @@ def _decoded(surface: str, roots: frozenset[str]) -> tuple[Analysis, ...]:
     own = _stripped_roots(roots).get(target)
     if own:
         return tuple(Analysis(r, "", ()) for r in own)
-    index = _by_first(roots)
+    index = _by_letters(roots)
     found: dict[tuple[str, str], tuple[str, ...]] = {}
     for pre, inf, suf in _shells():
         core = _core(target, pre, inf, strip_marks(suf))
         if core is None:
             continue
         affix = _label(pre, inf, suf)
-        for first in _first_letters(core, pre):
-            for root, length in index.get(first, ()):
+        for key in _root_keys(core, pre):
+            for root, length in index.get(key, ()):
                 if abs(length - len(core)) > 2:
                     continue
                 rules = _surfaces(root, affix).get(target)
