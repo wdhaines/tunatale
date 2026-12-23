@@ -164,6 +164,10 @@ class TestGlossGuard:
             # naa, on the owner's card and on Wolff's anáa {1}.
             ("is_there_yours", "there is; is at (a place)"),
             ("is_there_yours", "be there (near you)"),
+            # The three question words, on their cards' glosses (tunatale-fau0.8).
+            ("where_is", "where is (now)"),
+            ("where_was", "where (past); the place where"),
+            ("where_to", "where to; where (future)"),
         ],
     )
     def test_a_gloss_that_names_the_relation_matches(self, concept, gloss) -> None:
@@ -190,6 +194,9 @@ class TestGlossGuard:
             ("is_there_far", "gone"),
             ("is_there_yours", "has"),  # Wolff's anáa {3}
             ("is_there_yours", "therefore"),
+            ("where_to", "hope"),  # Wolff's other ása
+            ("where_was", "the end of a movie"),  # Wolff's other dìín
+            ("where_is", "nowhere"),
         ],
     )
     def test_a_gloss_that_does_not_name_the_relation_refuses(self, concept, gloss) -> None:
@@ -283,6 +290,12 @@ class TestDispatch:
             ("atua", "ceb", "there exists (far from both the speaker and listener)", "is_there_far"),
             ("naa", "ceb", "there is; is at (a place)", "is_there_yours"),
             ("anaa", "ceb", "be there (near you)", "is_there_yours"),
+            # Three "where" words split by time (Wolff 2 A 2; the owner, 2026-12-19: "not the
+            # same word"). asa and diin shared one photograph until then (tunatale-fau0.8).
+            ("hain", "ceb", "where is (now)", "where_is"),
+            ("diin", "ceb", "where (past); the place where", "where_was"),
+            ("asa", "ceb", "where to; where (future)", "where_to"),
+            ("asa", "ceb", "where", "where_to"),
         ],
     )
     def test_a_spatial_word_is_drawn_as_its_concept(self, word, code, gloss, concept) -> None:
@@ -308,6 +321,7 @@ class TestDispatch:
             ("katapusan", "ceb", "the end; last"),
             ("prvi", "sl", "best; top-grade"),
             ("prvi", "sl", "front"),
+            ("asa", "ceb", "hope"),  # Wolff's other ása
             ("under", "no", ""),  # no gloss: cannot confirm the sense, so no picture
             ("hus", "no", "house"),  # not a spatial word at all
             ("fem", "no", "five"),

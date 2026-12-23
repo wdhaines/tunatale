@@ -71,7 +71,6 @@ def _dirty(db: SRSDatabase, cid: int) -> set[str]:
         ("no", "synes", "mene"),
         ("no", "mene", "synes"),
         ("ceb", "serbesa", "bir"),
-        ("ceb", "diin", "asa"),
         # Wolff Beginning Cebuano 2 A 1: the ng deictics have the d deictics' meanings, one for one,
         # and the two are interchangeable (the ng ones commoner after a motion word).
         ("ceb", "ngadto", "didto"),
@@ -83,6 +82,12 @@ def _dirty(db: SRSDatabase, cid: int) -> set[str]:
 )
 def test_the_tables_list_the_designs_pairs_both_ways(code, word, partner):
     assert partner in same_meaning_partners(code, word)
+
+
+@pytest.mark.parametrize("word", ["asa", "diin", "hain"])
+def test_the_three_where_words_are_no_pair(word):
+    """They ask about different times (Wolff 2 A 2), so each keeps its production card (tunatale-fau0.8)."""
+    assert same_meaning_partners("ceb", word) == ()
 
 
 def test_a_word_in_no_pair_and_a_language_with_no_table_have_no_partners():

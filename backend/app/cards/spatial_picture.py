@@ -107,6 +107,10 @@ _CONCEPT_GLOSSES: dict[str, frozenset[str]] = {
     "of_this_both": frozenset({"of"}),
     "of_that_yours": frozenset({"of"}),
     "of_that_far": frozenset({"of"}),
+    # Asking where. Which time is the word's own entry in spatial.json (tunatale-fau0.8).
+    "where_is": frozenset({"where"}),
+    "where_was": frozenset({"where"}),
+    "where_to": frozenset({"where"}),
 }
 
 # Letters and digits together, so an ordinal gloss "1st" is one word, not "st"; no keyword is a
@@ -167,6 +171,19 @@ def spatial_gloss(text: str, language_code: str) -> str | None:
     A lesson says "that" for Cebuano kana; its card says which that (tunatale-iiwm.13).
     """
     return _load_data(language_code).get("glosses", {}).get(text.strip().casefold())
+
+
+def spatial_note(text: str, language_code: str, gloss: str) -> str | None:
+    """What the table (``notes``) says under the word about its neighbours, or ``None``.
+
+    For words that split one English word between them (Cebuano hain / diin / asa,
+    "where" by time): each card names the others. Only on a card whose *gloss* has
+    the spatial sense, as the picture is: asa "hope" says nothing about "where".
+    """
+    key = text.strip().casefold()
+    note = _load_data(language_code).get("notes", {}).get(key)
+    senses = load_spatial_senses(language_code).get(key, ())
+    return note if any(gloss_matches(c, gloss) for c in senses) else None
 
 
 @cache

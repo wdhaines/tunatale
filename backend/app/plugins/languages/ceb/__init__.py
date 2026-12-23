@@ -4,6 +4,7 @@ from functools import cache, lru_cache
 from pathlib import Path
 
 from app.cards.field_map import BackFieldSpec, NotetypeProfile
+from app.cards.spatial_picture import spatial_note
 from app.cards.vocab_notetype import ALSO_FIELD, CEBUANO_VOCAB
 from app.languages import BuiltPayload, CourseStep, LanguageConfig, read_same_meaning, read_spelling_pairs, register
 from app.models.language import NARRATOR_VOICE, Language
@@ -75,12 +76,13 @@ def _spelling_variants() -> dict[str, str]:
 
 
 def _wolff_note_fields(word: str, english: str, disambig: str = "") -> dict[str, str]:
-    """Wolff's layers for a card, by note field name; ``{}`` when neither they nor a short form apply."""
+    """Wolff's layers for a card, by note field name; ``{}`` when none of them apply."""
     from app.plugins.languages.ceb.wolff_cards import Miss, load_lexicon
 
     fields = load_lexicon().card_fields(word, english)
     layers = {} if isinstance(fields, Miss) else fields.as_note_fields()
-    line = short_form_line(word, english, disambig)
+    lines = (short_form_line(word, english, disambig), spatial_note(word, "ceb", english))
+    line = "; ".join(part for part in lines if part)
     return {**layers, ALSO_FIELD: line} if line else layers
 
 
