@@ -9,6 +9,7 @@ from app.cards.vocab_notetype import ALSO_FIELD, CEBUANO_VOCAB
 from app.languages import BuiltPayload, CourseStep, LanguageConfig, read_same_meaning, read_spelling_pairs, register
 from app.models.language import NARRATOR_VOICE, Language
 from app.plugins.languages.ceb.a1_morphology import CEBUANO_A1_MORPHOLOGY
+from app.plugins.languages.ceb.app_labels import app_label_line
 from app.plugins.languages.ceb.contractions import RIVALS
 from app.plugins.languages.ceb.handbook_spelling import sound_key, strip_accents
 from app.plugins.languages.ceb.joined_parts import joined_parts
@@ -81,7 +82,11 @@ def _wolff_note_fields(word: str, english: str, disambig: str = "") -> dict[str,
 
     fields = load_lexicon().card_fields(word, english)
     layers = {} if isinstance(fields, Miss) else fields.as_note_fields()
-    lines = (short_form_line(word, english, disambig), spatial_note(word, "ceb", english))
+    lines = (
+        short_form_line(word, english, disambig),
+        spatial_note(word, "ceb", english),
+        app_label_line(word, english),
+    )
     line = "; ".join(part for part in lines if part)
     return {**layers, ALSO_FIELD: line} if line else layers
 

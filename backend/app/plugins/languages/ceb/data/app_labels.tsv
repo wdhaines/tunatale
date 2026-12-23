@@ -1,0 +1,31 @@
+# The app label a verb's card serves, where the labels never show its bare root (tunatale-iiwm.18).
+#
+# Why: the owner's lungtad card (2026-12-19) showed a root that no label says, and nothing said why it was
+# there. The line under the word now gives it in use: 'in the app: molungtad ~3 ka adlaw (will last about 3 days)'.
+#
+# One row per ui_cards.tsv verb whose forms in ui_catalog.json are all changed and which has a label of four
+# words or fewer: the shortest one, with its English from the app (frontend en.ts). lungtad's English says the
+# future its form has; the app says "holds ~3 days". test_ceb_app_labels.py holds the rule and the wording.
+# A row reaches only a card whose English shares a word with ui_cards.tsv's.
+word	label	english
+lungtad	molungtad ~3 ka adlaw	will last about 3 days
+pakita	Ipakita	Show
+padayon	Ipadayon	Keep it
+ungot	Naungot	Stuck
+hitabo	Unsay nahitabo	What happened
+aduna	Adunay sayop	Something went wrong
+hisgot	Hilisgutan	Topic
+susi	Tingog sa app, gisusi	The app's voice, checked
+tago	Itago ang mga igpupugong	Hide controls
+pugong	Itago ang mga igpupugong	Hide controls
+hinumdom	Hinumdomi	Recall
+tandi	Mga kard sa pagtandi	Contrast cards
+bawi	Bawia	Undo
+kopya	Kopyaha	Copy
+ilis	Ilisi ang hulagway	Change image
+kanselar	Kanselahon	Cancel
+marka	Markahi nga natun-an	Mark as studied
+limpyo	Limpyohi	Clear
+rekomendar	girekomenda	recommended
+suspender	Gisuspinde	Suspended
+hulat	Ipakita ang 3 nga naghulat	Show the 3 waiting
