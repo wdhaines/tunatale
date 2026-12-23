@@ -110,10 +110,23 @@ check-subset direction is what makes that true, and it is maintained by hand:
 
 | local-only | why it is not in CI |
 |---|---|
-| the backend suite at UTC | the deliberate price of 7 jobs to 5 (PR #572, owner 2026-12-13): `backend` moved to `Etc/GMT-3` to absorb `backend-hostile-tz`. A merge commit is never gated locally, so the merged tree is tested at UTC by nothing; a UTC-only failure shows up at the next local gate |
+| the backend suite at UTC | the deliberate price of 7 jobs to 5 (PR #572, owner 2026-12-13): `backend` moved to `Etc/GMT-3` to absorb `backend-hostile-tz`. A merge commit is never gated locally, so the merged tree is tested at UTC only by `deploy.yml` before a box image; otherwise a UTC-only failure shows up at the next local gate |
 
 No other local-only *check* or sample point. Keep it that way: a new check in
 `./test.sh` goes into `ci.yml` in the same commit.
+
+### Which processor runs what
+
+| where | processor |
+|---|---|
+| the laptop: the local gate, the live instance | arm64 |
+| CI `backend`, `backend-hostile-hour` | arm64 |
+| CI `frontend`, `e2e`, `anki-gates` | x64 |
+| `deploy.yml` `suite`: the full suite, before a box image is built | x64 |
+| the box | x64 |
+
+So a backend fault that shows only on x64 passes the local gate and CI, and stops the image
+build. Detail: `gate-and-ci.md` § CI job layout.
 
 ### CI installs only the `dev` group
 

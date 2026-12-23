@@ -26,6 +26,10 @@ test.use({
   hasTouch: PIXEL.hasTouch,
 });
 
+// The last test's grade makes the page read the queue again, and a test that ends inside that read
+// used to fail with "Response has been disposed" (CI run 51424816536).
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 const serveChart = (page: Page) =>
   page.route("**/api/reference/verb-chart", (route) =>
     route.fulfill({ contentType: "application/json", body: CHART }),

@@ -7,8 +7,8 @@ that lets compare-shadow's ``stability_replayed`` actually approach the literal
 
 **Why storage precision, not raw ``==``.** numpy's f32 transcendentals
 (``expf``/``logf``/``powf``) are *not* bit-identical to fsrs-rs's Rust libm
-across CPU architectures: macOS-ARM agrees to the last bit, x86-Linux (CI) can
-differ by 1 ULP. But Anki only ever *stores* ``cards.data.s`` rounded to 4dp and
+across CPU architectures: macOS-ARM agrees to the last bit, Linux-ARM (CI's `backend`)
+passes the strict check below, and x86-Linux can differ by 1 ULP. But Anki only ever *stores* ``cards.data.s`` rounded to 4dp and
 ``.d`` to 3dp (``round_to_places``; TT mirrors via ``_quantize_*``), and every
 such 1-ULP raw difference is far below that resolution — both sides round to the
 identical stored value. So the parity contract is "TT and fsrs-rs agree on the
@@ -46,12 +46,12 @@ from app.srs.fsrs import (
 
 # numpy's f32 expf/logf/powf are bit-reproducible with fsrs-rs's Rust libm only on
 # the deployment architecture (Apple-Silicon arm64, where both TT and the user's
-# Anki actually run). On x86 (CI) they differ by ~1 ULP, which can tip a 4dp/3dp
+# Anki actually run). On x86 (deploy.yml's suite) they differ by ~1 ULP, which can tip a 4dp/3dp
 # rounding boundary. Crucially, a genuine op-order/FACTOR regression is *also* ~1
 # ULP — so the precision pin is only meaningful where transcendental noise is zero.
 # We therefore assert storage-exactness on arm64 (the value Anki persists; this is
-# what local ./test.sh pre-commit on the deploy platform enforces) and fall back to
-# a gross-error tolerance on other arches (keeps x86 CI honest without ULP false
+# what local ./test.sh and CI enforce) and fall back to
+# a gross-error tolerance on other arches (keeps x86 honest without ULP false
 # failures, the same "precision-pin is local" stance as the Anki oracle harness).
 _STRICT_FSRS_PARITY = platform.machine().lower() in ("arm64", "aarch64")
 _GROSS_REL_TOL = 1e-4  # ~100× the observed cross-libm ULP noise, ≪ any real-bug delta

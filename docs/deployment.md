@@ -319,6 +319,10 @@ main. The commit gate is local and nothing on the box re-runs `./test.sh`, so
 the image is not evidence the code is good — **CI is**. Build a SHA that CI has
 already gone green on.
 
+CI runs the backend tests on arm64 and the box is x64, so `deploy.yml` first runs the
+full backend suite on x64 (its `suite` job). A red suite means no image. Allow about 5
+minutes for it, and 4 to 6 more when the pinned ffmpeg has to be compiled again.
+
 ### Build
 
 `.github/workflows/deploy.yml`, dispatched by hand (or by pushing a `v*` tag):

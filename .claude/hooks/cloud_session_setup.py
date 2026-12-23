@@ -18,9 +18,9 @@ unset in the local CLI: code.claude.com/docs/en/hooks.md) this hook:
 2. points PLAYWRIGHT_BROWSERS_PATH at that folder, so Playwright runs the real binary it
    downloaded, never the image's wrapper;
 3. unsets UV_NATIVE_TLS and sets UV_SYSTEM_CERTS=1;
-4. sets TT_CPU_BUDGET_SCALE to CI's --cpu-budget-scale, which ./test.sh passes on: the
-   container is x86 Linux like CI's runners and reads ~1.7x the laptop after calibration
-   (tests/_helpers/cpu_budget.py), so the first cloud gate failed two tests on budget.
+4. sets TT_CPU_BUDGET_SCALE, which ./test.sh passes on as --cpu-budget-scale: the container
+   is x86 Linux and reads ~1.7x the laptop after calibration (tests/_helpers/cpu_budget.py),
+   so the first cloud gate failed two tests on budget. CI runs on arm64 and needs none.
 
 (2) to (4) go to CLAUDE_ENV_FILE, appended, so other hooks' lines survive. That file is
 sourced by the shell before each command, which is why a plain `unset` line works.
@@ -37,8 +37,9 @@ import os
 import subprocess
 from pathlib import Path
 
-#: CI's ``--cpu-budget-scale`` (.github/workflows/ci.yml); a test keeps the two equal.
-CI_CPU_BUDGET_SCALE = "1.8"
+#: The ``--cpu-budget-scale`` of an x86 Linux machine, measured on GitHub's (2026-11-05).
+#: ci.yml passes none: its budget job runs on arm64 since tunatale-9i5k.7.
+X86_CPU_BUDGET_SCALE = "1.8"
 
 
 def _chromium_builds(frontend: Path) -> list[str] | None:
@@ -92,7 +93,7 @@ def main() -> int:
             out.write(f"export PLAYWRIGHT_BROWSERS_PATH={browsers}\n")
             out.write("unset UV_NATIVE_TLS\n")
             out.write("export UV_SYSTEM_CERTS=1\n")
-            out.write(f"export TT_CPU_BUDGET_SCALE={CI_CPU_BUDGET_SCALE}\n")
+            out.write(f"export TT_CPU_BUDGET_SCALE={X86_CPU_BUDGET_SCALE}\n")
     return 0
 
 
