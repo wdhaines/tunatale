@@ -236,5 +236,7 @@ def spatial_picture(text: str, language_code: str, gloss: str, disambig: str = "
     if concept is None:
         return None
     cue = pair_cue(key, language_code, disambig.strip() if second else "")
+    if cue is None and concept.startswith("of_") and (frame := _load_data(language_code).get("of_frame")):
+        cue = (frame, None)  # a pot and a lid are two things: the sentence says which one the word is about
     svg = render_spatial_svg(concept, *cue) if cue else render_spatial_svg(concept)
     return NumberPicture(f"spatial_{concept}_{hashlib.sha256(svg).hexdigest()[:8]}.svg", svg)

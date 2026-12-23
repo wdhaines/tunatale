@@ -1103,19 +1103,30 @@ _SCENES: dict[str, Callable[[], list[str]]] = {
 }
 
 
+def _pot(x: float) -> str:
+    """A pot standing where the ball would, and its lid lifted off it, lit in the accent."""
+    rim = _G - 26.0
+    return (
+        '<g class="pot">'
+        f'<path class="pot-body" d="M{_n(x - 16)} {_n(rim)} h32 v14 a12 12 0 0 1 -12 12 h-8 a12 12 0 0 1 -12 -12 Z" '
+        f'fill="{_DOT_FILL}"/>'
+        f'<path class="handles" d="M{_n(x - 16)} {_n(rim + 7)} h-5 M{_n(x + 16)} {_n(rim + 7)} h5" '
+        f'stroke="{_DOT_FILL}" stroke-width="5" stroke-linecap="round"/>'
+        f'<path class="lid" d="M{_n(x - 18)} {_n(rim - 8)} a18 11 0 0 1 36 0 Z" fill="{_ACCENT}"/>'
+        f'<circle class="knob" cx="{_n(x)}" cy="{_n(rim - 22)}" r="4" fill="{_ACCENT}"/>'
+        "</g>"
+    )
+
+
 def _genitive(d: str) -> list[str]:
-    """Of this, to this: the nominative thing, with a bag standing on top of it.
+    """Part of this: the nominative picture with a pot for its ball, and the pot's lid lit.
 
-    On top, not beside: at `mine` and `both` the ball stands next to a person,
-    and a bag beside it overlapped that person's body (owner review, 2026-10-27).
+    It was the ball with a bag standing on it, which the owner could not read as "of"
+    (2026-12-22, tunatale-qqls). A lid belongs to its pot, and Wolff's own example for the
+    form is "Where is the lid of that box?"; the card's sentence band asks for it.
     """
-    from app.cards.pronoun_scenes import _BAG_H, _bag_parts
-
-    parts = _deixis(d, thing=True)
-    # _bag_parts takes the body's TOP edge, so a bag standing on the ball starts a bag-height above its top.
-    bag = f'<g class="owned-bag">{_bag_parts(_DEIXIS_X[d], _G - 2 * _DEIXIS_BALL_R - _BAG_H)}</g>'
-    parts.append(bag)
-    return parts
+    pot = _pot(_DEIXIS_X[d])
+    return [pot if part.startswith('<circle class="ball"') else part for part in _deixis(d, thing=True)]
 
 
 def render_spatial_svg(concept: str, frame: str | None = None, cue: str | None = None) -> bytes:

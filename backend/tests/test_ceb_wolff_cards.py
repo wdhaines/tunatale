@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+import zlib
 from pathlib import Path
 from typing import NamedTuple
 
@@ -1010,15 +1011,21 @@ def test_a_printed_spelling_outranks_the_rule(committed):
 
 @pytest.mark.slow(reason="decodes every suffixed form Wolff prints, across the whole lexicon")
 def test_the_rule_agrees_with_wolffs_printed_suffixed_words(committed):
-    """The rule against every 25th word Wolff prints in an example (letters only in,
+    """The rule against one in 25 of the words Wolff prints in an example (letters only in,
     his marks out). Measured on all 15,444 when the rule was made: 96% exact,
-    marks included, where it gives a spelling at all."""
-    printed = sorted({hb for rec in committed.entries for hb, *_ in rec.get("attested", ())})[::25]
+    marks included, where it gives a spelling at all.
+
+    Each word's own hash picks it. Every 25th of the sorted list moved the whole sample when
+    one word left it: on one lexicon the six starts measured ran 94.3% to 98.1% (2026-12-22,
+    tunatale-qqls), so 95% of some 190 words was the sample's luck. The bar is 96% less two
+    standard errors."""
+    every = {hb for rec in committed.entries for hb, *_ in rec.get("attested", ())}
+    printed = sorted(hb for hb in every if zlib.crc32(hb.encode()) % 25 == 0)
     pairs = [(hb, committed.by_rule(strip_marks(hb))) for hb in printed]
     ruled = [(hb, got) for hb, got in pairs if got is not None]
     right = sum(unicodedata.normalize("NFC", hb) == unicodedata.normalize("NFC", got) for hb, got in ruled)
     assert len(ruled) > 150
-    assert right / len(ruled) >= 0.95, [p for p in ruled if p[0] != p[1]][:20]
+    assert right / len(ruled) >= 0.93, [p for p in ruled if p[0] != p[1]][:20]
 
 
 def test_a_root_with_no_consonant_gives_no_rule(committed):

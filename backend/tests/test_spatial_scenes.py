@@ -123,10 +123,10 @@ _SHAPES: dict[str, tuple[int, bool, bool]] = {
     "will_be_here_both": (0, False, False),
     "will_be_there_yours": (0, False, False),
     "will_be_there_far": (0, False, False),
-    "of_this_mine": (0, True, False),
-    "of_this_both": (0, True, False),
-    "of_that_yours": (0, True, False),
-    "of_that_far": (0, True, False),
+    "of_this_mine": (0, False, False),
+    "of_this_both": (0, False, False),
+    "of_that_yours": (0, False, False),
+    "of_that_far": (0, False, False),
     # ASKING where: a signpost whose board is a question mark is the place nobody knows
     # (Cebuano hain / diin / asa, split by time; the owner chose the person over the
     # ball from drafts, 2026-12-22, tunatale-fau0.8). Only going there has an arrow.
@@ -388,7 +388,8 @@ class Picture(NamedTuple):
     presents: list[Present]  # a lit person standing somewhere: someone who IS there
     absents: list[Present]  # an outline person
     tethers: list[Arrow]  # tether lines
-    owned_bags: list[ET.Element]  # bag groups
+    pots: list[Box]  # a pot, the whole a lit lid is part of
+    lids: list[Box]
     clocks: list[Clock]  # the time clock: one per was/will-be picture
     boards: list[Box]  # a signpost's board, with its question mark: a place nobody knows
 
@@ -468,6 +469,30 @@ def _clocks(root: ET.Element) -> list[Clock]:
     return found
 
 
+_POT_PATH = re.compile(r"M([-\d.]+) ([-\d.]+) h([\d.]+) v([\d.]+) a([\d.]+) .* Z")
+_LID_PATH = re.compile(r"M([-\d.]+) ([-\d.]+) a([\d.]+) ([\d.]+) 0 0 1 ([\d.]+) 0 Z")
+
+
+def _pot_of(el: ET.Element) -> Box:
+    """A pot's outline: a flat rim, straight sides, then the rounded corners down to the ground."""
+    x, y, w, side, corner = (float(v) for v in _POT_PATH.fullmatch(el.get("d")).groups())
+    return Box(x, y, w, side + corner)
+
+
+def _lid_of(el: ET.Element) -> Box:
+    """A lid: half an ellipse on its flat edge."""
+    x, y, _rx, ry, w = (float(v) for v in _LID_PATH.fullmatch(el.get("d")).groups())
+    return Box(x, y - ry, w, ry)
+
+
+def _thing(p: Picture) -> Ball:
+    """What the speaker points at: the ball, or the ball's place on the ground where a pot stands."""
+    if p.ball is not None:
+        return p.ball
+    (pot,) = p.pots
+    return Ball(pot.x + pot.w / 2, pot.y + pot.h - 16, 16)
+
+
 def _parse(svg: bytes) -> Picture:
     root = _root(svg)
     _, _, width, height = _viewbox(root)
@@ -503,7 +528,8 @@ def _parse(svg: bytes) -> Picture:
         presents=[_present_of(el) for el in _by_class(svg, "present")],
         absents=[_present_of(el) for el in _by_class(svg, "absent")],
         tethers=_lines(svg, "tether"),
-        owned_bags=_by_class(svg, "owned-bag"),
+        pots=[_pot_of(el) for el in _by_class(svg, "pot-body")],
+        lids=[_lid_of(el) for el in _by_class(svg, "lid")],
         clocks=_clocks(root),
         boards=[_rect_of(el) for el in _by_class(svg, "board")] if _by_class(svg, "question") else [],
     )
@@ -1066,8 +1092,8 @@ def _deixis(kind: str, mine: str, yours: str) -> Callable[[Picture], bool]:
     """*kind* is the object: "thing" (the ball), "place" (the flag) or "present" (a lit person)."""
 
     def predicate(p: Picture) -> bool:
-        # A bag is the genitive's mark: a picture with one is not the bare nominative.
-        if p.owned_bags:
+        # A lit lid is the genitive's mark: a picture with one is not the bare nominative.
+        if p.lids:
             return False
         drawn = "thing" if p.ball is not None else "present" if p.presents else "place"
         return drawn == kind and _where(p) == (mine, yours)
@@ -1194,23 +1220,18 @@ def _time(when: str, mine: str, yours: str) -> Callable[[Picture], bool]:
 
 
 def _of(mine: str, yours: str) -> Callable[[Picture], bool]:
+    """Part OF the thing: a pot where the nominative has its ball, and its lid lifted off it."""
+
     def predicate(p: Picture) -> bool:
-        # The nominative thing picture's predicate holds once the bag is set aside.
-        if not _deixis("thing", mine, yours)(p._replace(owned_bags=[])):
+        if len(p.pots) != 1 or len(p.lids) != 1 or p.ball is not None:
             return False
-        if len(p.owned_bags) != 1:
+        pot, lid = p.pots[0], p.lids[0]
+        centre = pot.x + pot.w / 2
+        as_thing = p._replace(ball=_thing(p), lids=[])
+        if not _deixis("thing", mine, yours)(as_thing) or not _touches(pot.y + pot.h, p.ground):
             return False
-        # exactly one owned-bag group
-        bag = p.owned_bags[0]
-        if p.ball is None:
-            return False
-        # find any rect in bag group
-        bag_rects = [el for el in bag.iter() if el.tag == f"{_SVG}rect"]
-        if not bag_rects:
-            return False
-        br = _rect_of(bag_rects[0])
-        # stands on top of the ball, centred on it: beside it, it overlapped a person
-        return _touches(br.y + br.h, p.ball.cy - p.ball.r) and abs(br.x + br.w / 2 - p.ball.cx) <= _TOUCH
+        gap = pot.y - (lid.y + lid.h)
+        return 0 < gap < lid.h and lid.w >= pot.w and _touches(lid.x + lid.w / 2, centre)
 
     return predicate
 
@@ -1787,8 +1808,7 @@ def _arc_box(centre: tuple[float, float], path: ET.Element) -> Rect:
 def test_the_pointing_arm_is_aimed_at_the_balls_centre(concept: str) -> None:
     """At the CENTRE, not at the edge: an arm aimed at an edge reads as pointing past it."""
     svg = render_spatial_svg(concept)
-    ball = _parse(svg).ball
-    assert ball is not None
+    ball = _thing(_parse(svg))
     angle, shoulder_x, shoulder_y = _shoulder(svg)
     aim = math.degrees(math.atan2(ball.cy - shoulder_y, ball.cx - shoulder_x))
     assert abs(angle - aim) <= 3.0, f"{concept}: arm at {angle:.1f} deg, ball at {aim:.1f} deg"
@@ -1798,7 +1818,7 @@ def test_the_pointing_arm_is_aimed_at_the_balls_centre(concept: str) -> None:
 def test_a_far_arm_reaches_the_ball_with_a_dotted_line(concept: str) -> None:
     """Far enough for dots: the line runs on from the hand to the ball's edge plus a gap."""
     svg = render_spatial_svg(concept)
-    ball = _parse(svg).ball
+    ball = _thing(_parse(svg))
     (group,) = _by_class(svg, "pointer")
     assert [el for el in group.iter() if el.tag == f"{_SVG}line"], f"{concept}: the dotted line is missing"
     (head,) = [el for el in group.iter() if el.tag == f"{_SVG}polygon"]
@@ -1811,7 +1831,7 @@ def test_a_far_arm_reaches_the_ball_with_a_dotted_line(concept: str) -> None:
 def test_a_near_arm_points_by_touching_the_ball(concept: str) -> None:
     """Too little room for dots, so the hand rests on the ball's edge: pointing by touching."""
     svg = render_spatial_svg(concept)
-    ball = _parse(svg).ball
+    ball = _thing(_parse(svg))
     assert [el for group in _by_class(svg, "pointer") for el in group.iter() if el.tag == f"{_SVG}line"] == []
     (group,) = _by_class(svg, "pointing-arm")
     (hand,) = [el for el in group.iter() if el.tag == f"{_SVG}circle"]
@@ -1879,15 +1899,12 @@ def test_no_arrow_in_a_time_picture_spans_more_than_the_clock(concept: str) -> N
 
 
 @pytest.mark.parametrize("concept", DEIXIS_GEN)
-def test_the_owned_bag_is_still_painted_over_the_ball(concept: str) -> None:
-    """The genitive is the demonstrative plus a bag, and the bag covers the ball."""
-    order = [
-        name
-        for el in _root(render_spatial_svg(concept)).iter()
-        for name in _classes(el)
-        if name in ("ball", "owned-bag")
-    ]
-    assert order == ["ball", "owned-bag"], f"{concept}: painted {order}"
+def test_the_lid_is_the_accent_and_the_pot_is_the_thing(concept: str) -> None:
+    """The word is about the pot, lit as every referent is; the lid is what belongs to it."""
+    svg = render_spatial_svg(concept)
+    (pot,), (lid,) = _by_class(svg, "pot-body"), _by_class(svg, "lid")
+    assert pot.get("fill") == _by_class(render_spatial_svg("this_both"), "ball")[0].get("fill")
+    assert lid.get("fill") == _by_class(render_spatial_svg("toward"), "head")[0].get("fill")
 
 
 @pytest.mark.parametrize("concept", ASKING)
