@@ -1,8 +1,8 @@
 /**
  * Which dialogue plays next in a dialogues-only run (tunatale-h0q3.119; design
  * design-dialogue-runs-2026-12-21.md § 3). Pure, and on the device rather than
- * the server, so that a failed or slow list does not end a run in a car. The page
- * a hand-off opens still needs the network (tunatale-h0q3.124).
+ * the server, so that a failed or slow list does not end a run in a car. What the
+ * next lesson's page needs is kept by lessonKeep.ts (tunatale-h0q3.124).
  *
  * A round plays the learned dialogues in course order, each as often as the
  * learner's answer says, and then the first one not yet learned.

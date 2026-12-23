@@ -14,8 +14,7 @@ import { createLocalPref } from "./localPref.svelte";
 // A dialogues-only run, per course and per device (tunatale-h0q3.119, .120): the
 // round and dialogue it stopped on, and the last list of dialogues the server
 // sent. All of it is on the device so that the next dialogue is found when the
-// server does not answer. Its page still needs the network: the device does not
-// keep it yet (tunatale-h0q3.124). The rules are playback/dialogueRun.ts.
+// server does not answer; lessonKeep.ts keeps what its page needs. The rules are playback/dialogueRun.ts.
 
 export interface DialogueRun {
   /** The run is on: true from its ▶ until another lesson, or the course page, is opened. */
@@ -164,15 +163,14 @@ export const dialogueRun = {
     }
   },
 
-  /** The run moves on from *place*: the dialogue it goes to, or null when nothing is left to play. */
-  advance(
-    course: string,
-    place: RunPlace,
-  ): { place: RunPlace; dialogue: CurriculumDialogue } | null {
-    const next = this.next(course, place);
-    if (!next) return null;
-    patch(course, next);
-    return { place: next, dialogue: get(course).dialogues.find((d) => d.day === next.day)! };
+  /** The lesson of a place that next() gave. */
+  lessonOf(course: string, place: RunPlace): string {
+    return get(course).dialogues.find((d) => d.day === place.day)!.lesson_id;
+  },
+
+  /** The run is on *place* now. */
+  moveTo(course: string, place: RunPlace): void {
+    patch(course, place);
   },
 
   /** Re-read storage, as a fresh page load would. For tests. */

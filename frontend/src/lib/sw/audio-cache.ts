@@ -17,6 +17,9 @@
 /** Cache bucket holding lesson-audio responses. Bump the suffix to invalidate. */
 export const AUDIO_CACHE = "tt-audio-v1";
 
+/** Cache bucket holding what a lesson page opens with (`#lib/lessonKeep.ts`). The page fills it; the worker only spares it. */
+export const LESSON_CACHE = "tt-lessons-v1";
+
 export interface RequestLike {
   readonly method: string;
   readonly url: string;

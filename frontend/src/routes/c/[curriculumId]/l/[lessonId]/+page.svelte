@@ -8,6 +8,7 @@
 	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import { handsFreePref } from '#lib/stores/handsFreePref.svelte.js';
 	import { mediaTrace } from '#lib/mediaTrace.js';
+	import { networkBack, prepareLesson } from '#lib/lessonKeep.js';
 	import type { RunPlace } from '#lib/playback/dialogueRun.js';
 	import { dialogueRun } from '#lib/stores/dialogueRun.svelte.js';
 	import { lessonSidePref } from '#lib/stores/lessonSidePref.svelte.js';
@@ -148,13 +149,34 @@
 	});
 
 	// A hand-off waits for the server before it navigates. Ask for this before the
-	// wait and call it after: false when the learner has gone somewhere else
-	// meanwhile, which the hand-off must not undo.
+	// wait and call it after: false when the learner has gone somewhere else, or
+	// plays this lesson again, meanwhile, which the hand-off must not undo.
 	let destroyed = false;
 	onDestroy(() => (destroyed = true));
+	let waitingForNetwork = $state(false);
+	let handOff = 0;
+	$effect(() => {
+		if (!playbackController?.playing) return;
+		handOff++;
+		waitingForNetwork = false;
+	});
 	function stayedHere(): () => boolean {
 		const lessonId = data.lesson.id;
-		return () => !destroyed && data.lesson.id === lessonId;
+		const mine = ++handOff;
+		return () => !destroyed && data.lesson.id === lessonId && mine === handOff;
+	}
+
+	// A lesson that cannot open and play yet, for want of a network, is waited for
+	// here: opened, it would be an error page in silence (tunatale-h0q3.124). The
+	// player's silent sound goes on meanwhile, so the phone keeps the session.
+	async function untilItOpens(lessonId: string, inRun: boolean, here: () => boolean) {
+		while (!(await prepareLesson(data.curriculum.id, lessonId, inRun))) {
+			if (!here()) return;
+			if (!waitingForNetwork) mediaTrace(`handoff:no-network to=${lessonId}`);
+			waitingForNetwork = true;
+			await networkBack();
+			if (!here()) return;
+		}
 	}
 
 	async function onDialogueEnd(from: RunPlace) {
@@ -166,19 +188,27 @@
 			mediaTrace(`handoff:left run round=${from.round} day=${from.day}`);
 			return;
 		}
-		const next = dialogueRun.advance(course, from);
+		const next = dialogueRun.next(course, from);
 		if (!next) {
 			mediaTrace(`handoff:none run round=${from.round} day=${from.day}`);
 			return;
 		}
-		const to = next.dialogue.lesson_id;
-		mediaTrace(`handoff:goto to=${to} run round=${next.place.round} day=${next.place.day}`);
+		const to = dialogueRun.lessonOf(course, next);
+		if (to !== data.lesson.id) await untilItOpens(to, true, here);
+		if (!here() || runPlace !== from) {
+			mediaTrace(`handoff:left run round=${from.round} day=${from.day}`);
+			return;
+		}
+		// Only now: until it opens, this is still the dialogue the run is on.
+		dialogueRun.moveTo(course, next);
+		mediaTrace(`handoff:goto to=${to} run round=${next.round} day=${next.day}`);
 		if (to === data.lesson.id) {
 			// The only dialogue there is: going to the page you are on remounts nothing.
-			runPlace = next.place;
+			runPlace = next;
 			playbackController?.restartSequence();
 			return;
 		}
+		waitingForNetwork = false;
 		handsFreePref.armHandoff();
 		await goto(`/c/${course}/l/${to}`);
 	}
@@ -186,6 +216,8 @@
 	function playEverything() {
 		dialogueRun.stop();
 		runPlace = null;
+		handOff++; // one still waiting for the network must not open the run's next dialogue
+		waitingForNetwork = false;
 	}
 
 	// A hands-free run that has played all of its passes carries on into the
@@ -221,6 +253,12 @@
 			mediaTrace(`handoff:none day=${data.lesson.day} known=${dayLessons.length}`);
 			return;
 		}
+		await untilItOpens(next.lesson_id, false, here);
+		if (!here()) {
+			mediaTrace(`handoff:left day=${day}`);
+			return;
+		}
+		waitingForNetwork = false;
 		mediaTrace(`handoff:goto to=${next.lesson_id}`);
 		handsFreePref.armHandoff();
 		// Awaited: the player keeps its keep-alive playing until this settles
@@ -240,6 +278,7 @@
 		// A render started on the previous lesson must not leave the new lesson's
 		// Render button stuck on "Rendering…".
 		audioLoading = false;
+		waitingForNetwork = false;
 		const provided = data.transcript;
 		if (provided !== null) {
 			// Supplied by load (or passed directly in a test) — render it as-is.
@@ -546,6 +585,9 @@
 			<span>{t('lessonPage.glossNotice')}</span>
 			<span>{t('lessonPage.keepsDialogue')}</span>
 		</Banner>
+	{/if}
+	{#if waitingForNetwork}
+		<Banner tone="warning">{t('lessonPage.waitingForNetwork')}</Banner>
 	{/if}
 	<LessonReader
 		title={data.lesson.title}
