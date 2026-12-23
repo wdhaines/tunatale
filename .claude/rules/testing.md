@@ -175,11 +175,11 @@ the sabotage-drill criterion for when a test comes down — see
 1. **`./test.sh`** (pre-commit, mandatory) — three parallel groups: backend (lint
    + format + checkers + full pytest incl. `--run-oracle`, with coverage),
    frontend (fmt + lint + svelte-check + vitest + Playwright e2e), and peer-sync.
-2. **CI** (every push to `main` and every PR) — five parallel jobs: `backend`
+2. **CI** (every push to `main` and every PR) — six parallel jobs: `backend`
    (unit + coverage + boundary check, at `Etc/GMT-3` in CI only),
    `backend-hostile-hour` (the full suite at a computed 04:xx zone, then the
    rollover band), `frontend` (plus the Cebuano lemma table check in the
-   background), `e2e`, and `anki-gates` (oracle parity + peer-sync). An oracle or
+   background), `e2e` in two halves, and `anki-gates` (oracle parity + peer-sync). An oracle or
    peer-sync failure is a parity/round-trip regression, not a unit bug — debug it
    as such. A red `backend` (offset) or hostile-hour failure is usually a fixture
    doing date arithmetic across `ANKI_ROLLOVER_HOUR` — suspect the test before
