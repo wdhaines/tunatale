@@ -356,6 +356,20 @@ def lesson_story(lesson: Lesson) -> dict:
     return (lesson.generation_metadata or {}).get("story") or {}
 
 
+def lesson_drills(lesson: Lesson) -> list[dict]:
+    """The drills *lesson* says in a story file's shape: the author's, then the one built for it (tunatale-frl5.3).
+
+    A built drill is kept in ``generation_metadata["practice"]``, never in the
+    story, so an export stays what the author wrote. The readers that offer
+    cards read ``story["drills"]`` on purpose: a built drill makes none.
+    """
+    metadata = lesson.generation_metadata or {}
+    story = metadata.get("story")
+    authored = story.get("drills") if isinstance(story, dict) else None
+    built = (metadata.get("practice") or {}).get("drills") or []
+    return [*(authored if isinstance(authored, list) else []), *built]
+
+
 @dataclass
 class Lesson:
     """A complete TunaTale audio lesson."""
@@ -491,13 +505,13 @@ def lesson_outline(lesson: Lesson) -> dict:
     """What a lesson holds, for a curriculum row that opens in place (tunatale-cs3p).
 
     ``parts`` are the distinct parts in section order; ``drills`` are the drills
-    the story authored (``generation_metadata["story"]["drills"]``), each as its
+    the story authored and the one built for it (:func:`lesson_drills`), each as its
     kind, model sentence, instruction (as shown: a marked word without its
     braces) and the count of steps the learner says (the shown ones are said
     for them). Only a substitution drill
     has a model; a transformation has an instruction, a question-and-answer
-    drill neither (``section_builder.Drill``). A rule-built affix drill has the
-    part but no authored drills. ``generation_metadata`` is free-form JSON, so
+    drill neither (``section_builder.Drill``). An affix drill asked in English has
+    the part but no drills. ``generation_metadata`` is free-form JSON, so
     an entry without a steps list is skipped and a non-text field reads as "".
     """
     parts: list[str] = []
@@ -508,8 +522,6 @@ def lesson_outline(lesson: Lesson) -> dict:
             part = "take_role"
         if part not in parts:
             parts.append(part)
-    story = lesson.generation_metadata.get("story")
-    stored = story.get("drills") if isinstance(story, dict) else None
     drills = [
         {
             "kind": _text(d.get("kind")),
@@ -518,7 +530,7 @@ def lesson_outline(lesson: Lesson) -> dict:
             # The steps the learner says: a drill that shows its first ones goes on after them.
             "steps": len(d["steps"]) - _shown(d),
         }
-        for d in (stored if isinstance(stored, list) else [])
+        for d in lesson_drills(lesson)
         if isinstance(d, dict) and isinstance(d.get("steps"), list)
     ]
     return {"parts": parts, "drills": drills}

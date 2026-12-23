@@ -405,23 +405,25 @@ def _stored(store, curriculum, day: int, lesson) -> None:
     store.save_lesson(f"lesson-{day}", curriculum.id, day, lesson)
 
 
-def _drilled(curriculum, day: int, store, title: str = "An Evening Wake"):
-    lesson = _story_lesson(title, _WAKE)
+def _drilled(curriculum, day: int, store, title: str = "An Evening Wake", lines=_WAKE):
+    lesson = _story_lesson(title, lines)
     add_day_drill(lesson, get_language("ceb"), curriculum, day, srs_db=None, lemmatizer=None, store=store, owner=True)
     return lesson
 
 
 def test_the_narrator_says_what_the_pair_is_for_the_first_time_a_pattern_is_met():
+    """mag- / nag-, whose second lesson asks in English too: no time-word frames are checked for it (tunatale-frl5.3)."""
+    lines = [("Maglakaw ko. Naglakaw siya. Magluto ko.", "I'll be walking. They're walking. I'll be cooking.")]
     store = ContentStore(":memory:")
-    curriculum = _curriculum([_day(1, pattern="mo-mi"), _day(2, pattern="mo-mi"), _day(3, pattern="mo-mi")])
+    curriculum = _curriculum([_day(1, pattern="mag-nag"), _day(2, pattern="mag-nag"), _day(3, pattern="mag-nag")])
 
-    first = _drilled(curriculum, 1, store)
-    assert _noted(first) == list(_PATTERNS["mo-mi"].notes)
+    first = _drilled(curriculum, 1, store, lines=lines)
+    assert _noted(first) == list(_PATTERNS["mag-nag"].notes)
     assert first.generation_metadata["affix_drill"]["note"] is True
     assert {p.role for p in first.sections[-1].phrases if p.text in _noted(first)} == {"narrator"}
 
     _stored(store, curriculum, 1, first)
-    second = _drilled(curriculum, 2, store, "The Burial Morning")
+    second = _drilled(curriculum, 2, store, "The Burial Morning", lines)
     assert _noted(second) == []
     assert second.generation_metadata["affix_drill"]["note"] is False
 

@@ -84,7 +84,8 @@ def drill_table(lesson: Lesson) -> dict | None:
 
     ``None`` for a lesson with no drill. Read back from what the builder
     recorded on the lesson, and worded by the language's own table as it is
-    today; a root that table no longer vouches for is left out.
+    today; a root that table no longer vouches for is left out. A time-word
+    drill says roots of its own (``practice``), so those are the ones listed.
     """
     recorded = (lesson.generation_metadata or {}).get("affix_drill")
     pattern = find_pattern(lesson.language_code, recorded["pattern"]) if recorded else None
@@ -94,7 +95,8 @@ def drill_table(lesson: Lesson) -> dict | None:
     cells = pattern.halves[half] if half is not None else ()
     labels = list(pattern.labels)
     roots = []
-    for new, names in ((False, recorded["roots"]), (True, recorded["new_roots"])):
+    said = lesson.generation_metadata.get("practice") or recorded
+    for new, names in ((False, said["roots"]), (True, said["new_roots"])):
         for name in names:
             ready = drill_root(lesson.language_code, name, pattern)
             if isinstance(ready, DrillRoot):

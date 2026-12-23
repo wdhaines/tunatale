@@ -290,6 +290,11 @@
 			/>
 		{:else if tab.kind === 'story_drill'}
 			<ReadDrillSteps drill={tab.drill!} {controller} />
+			{#if content.drill && tab.id === tabs[tabs.length - 1].id}
+				<!-- A pattern's time-word drill is the lesson's last (tunatale-frl5.3): what its
+				     forms are and how far the learner is, under its steps. -->
+				<div class="drill-table"><DrillForms drill={content.drill} /></div>
+			{/if}
 		{:else if tab.kind === 'drill' && content.drill}
 			<DrillForms drill={content.drill} />
 		{:else if transcript}
@@ -326,6 +331,9 @@
 {/if}
 
 <style>
+	.drill-table {
+		margin-top: 1.1rem;
+	}
 	.player-card {
 		position: sticky;
 		/* Above transcript content, below word tooltips (z 30) and the global nav
