@@ -1,0 +1,92 @@
+/**
+ * A pattern's time-word drill on a phone (tunatale-frl5.3): from the second
+ * lesson of a pattern on, Cebuano cues ("gahapon") ask for the verb form. Row C8
+ * of .beads-tasks/briefs/design-exercise-library-2026-12-22.md § S3: Read's
+ * Drill tab lists the steps and each plays; Listen's caption follows.
+ *
+ * The cues and the table are the real backend's, for a Cebuano story lesson
+ * (fixtures/time-word-drill.json, held fresh by
+ * backend/tests/test_time_word_screen_fixture.py): the e2e backend has no
+ * Cebuano. The page, its shell and the player are real, over a silent WAV.
+ */
+import { readFileSync } from "node:fs";
+import { test, expect } from "./fixtures";
+import { backendAvailable, seedWithCannedStory, serveWav } from "./helpers";
+
+test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true, serviceWorkers: "block" });
+
+const { drill, cues } = JSON.parse(
+	readFileSync(new URL("./fixtures/time-word-drill.json", import.meta.url), "utf-8"),
+);
+/** The player's clock at a cue: "1:14". */
+const clockAt = (cue: { start_ms: number }) => {
+	const seconds = Math.floor(cue.start_ms / 1000);
+	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};
+
+test("the time-word drill: every step listed and playable on Read, the caption following on Listen", async ({
+	page,
+	request,
+}) => {
+	test.skip(!(await backendAvailable(request)), "Backend not available");
+	const { curriculumId, lessonId } = await seedWithCannedStory(request, "time-word-drill-e2e");
+	await page.route("**/api/story/*", async (route) => {
+		if (route.request().method() !== "GET") return route.continue();
+		const real = await (await route.fetch()).json();
+		await route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			body: JSON.stringify({ ...real, sections: [...real.sections, { type: "affix_drill", phrases: [] }], drill }),
+		});
+	});
+	await page.route("**/api/audio/lesson/*", (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			body: JSON.stringify({
+				audio_id: "stub-audio",
+				lesson_id: "any",
+				sections: [{ audio_id: "stub-drill", section_index: 0, section_type: "affix_drill", title: "Drill", cues }],
+				cues,
+			}),
+		}),
+	);
+	await serveWav(page, "**/api/audio/stub-drill", 120);
+	await page.goto(`/c/${curriculumId}/l/${lessonId}`);
+
+	// The Outline names it: 16 steps are the learner's, the first two are shown.
+	const outline = page.getByRole("button", { name: /^Drill 1/ });
+	await expect(outline).toContainText("Drill 1 · 16 steps", { timeout: 15000 });
+	await expect(outline).toContainText("Moanhi ko ugma.");
+	await outline.tap();
+
+	// Read: the instruction, what the forms are for, two examples, then every step.
+	const panel = page.getByRole("tabpanel");
+	await expect(panel.locator(".instruction")).toHaveText("Say it with the new word.");
+	await expect(panel.locator(".hint")).toContainText("The first is for");
+	await expect(panel.locator(".steps .example")).toHaveCount(2);
+	await expect(panel.locator(".steps .example").first()).toContainText("gahapon");
+	await expect(panel.locator(".steps .example").first()).toContainText("Mianhi ko gahapon.");
+	await expect(panel.getByRole("button", { name: "Show the answer" })).toHaveCount(16);
+
+	// A step plays from its own cue, not the drill's start.
+	const own = cues.filter((c: { role: string }) => c.role === "prompt");
+	const last = own[own.length - 1];
+	const clock = page.locator(".time-labels span").first();
+	await expect(page.locator(".time-labels span").nth(1)).toHaveText("2:00", { timeout: 15000 });
+	await panel.locator(".steps li").last().getByRole("button", { name: /play/i }).tap();
+	await expect(clock).toHaveText(clockAt(last), { timeout: 1900 });
+
+	// Under the steps: the pattern's forms and how far the learner is with it.
+	await expect(panel.getByRole("heading", { name: "In this drill" })).toBeVisible();
+	await expect(panel.locator(".drill-roots li")).toHaveCount(4);
+	await expect(panel.locator(".meters")).toContainText("Days you heard the drill");
+	expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+
+	// Listen: the same place, the line naming the drill, and the cue as the caption.
+	await page.getByRole("button", { name: "Listen", exact: true }).tap();
+	await expect(page.locator(".section-line")).toContainText("Drill 1 of 1");
+	await expect(page.locator(".current-line")).toHaveText(/\S/);
+	const captions = cues.map((c: { text: string }) => c.text);
+	expect(captions).toContain((await page.locator(".current-line").textContent())!.trim());
+});

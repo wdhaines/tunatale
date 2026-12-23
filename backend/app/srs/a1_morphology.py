@@ -114,6 +114,7 @@ class PatternChain:
     model: str
     english: str
     steps: tuple[ChainStep, ...]
+    roots: tuple[str, ...] = ()  # the roots a time-word drill says, its first one first
 
 
 @dataclass(frozen=True)
@@ -158,6 +159,10 @@ class A1Morphology:
     # lesson's drill voiced and whether the learner understands a root; ``None``
     # for a pattern nobody has checked a chain for (tunatale-5i1p.6).
     pattern_chain: Callable[[AffixPattern, Sequence[str], Callable[[str], bool]], PatternChain | None] | None = None
+    # A pattern's drill from its second lesson on, cued in the language itself
+    # (tunatale-frl5.3): from the roots the story said and the lesson's title,
+    # which draws the order; ``None`` for a pattern with no checked frames.
+    time_word_chain: Callable[[AffixPattern, Sequence[str], str], PatternChain | None] | None = None
     # A card's text as the lemmatizer reads it, for a language whose printed
     # lines carry marks its lemma table does not (Wolff's stress and glottal
     # marks in Cebuano: ``nagdalî``). ``None``: the text as it is. The pace gate

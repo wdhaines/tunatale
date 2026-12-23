@@ -314,6 +314,36 @@ describe("R3: a practice lesson", () => {
     expect(container.querySelector(".steps")?.textContent).not.toContain("si Huwan");
   });
 
+  it("shows a pattern's forms and meters under its time-word drill, the last tab only (tunatale-frl5.3)", async () => {
+    const drill = {
+      pattern: "mo-mi",
+      title: "Affix drill: mo- / mi-",
+      labels: ["not begun", "begun"],
+      roots: [
+        {
+          root: "anhi",
+          english: "come",
+          new: false,
+          forms: [
+            { form: "moanhi", english: "will come" },
+            { form: "mianhi", english: "came" },
+          ],
+        },
+      ],
+    };
+    const { getByRole, container } = renderLesson(
+      Object.assign({ drill }, practice),
+      practiceAudio,
+      null,
+    );
+    await fireEvent.click(getByRole("tab", { name: "Drill 1" }));
+    expect(container.querySelector(".steps")).toBeTruthy();
+    expect(container.querySelector(".drill-roots")).toBeNull();
+    await fireEvent.click(getByRole("tab", { name: "Drill 2" }));
+    expect(container.querySelector(".steps")).toBeTruthy();
+    expect(container.querySelector(".drill-roots")?.textContent).toContain("anhi");
+  });
+
   it("keeps a shown answer shown when the switched labels refresh (tunatale-bcfk)", async () => {
     // The tab labels are t() calls, so a /switched answer (after a grade, a sync,
     // or the page shown again) re-derives the tabs. It must not hand the drill tab

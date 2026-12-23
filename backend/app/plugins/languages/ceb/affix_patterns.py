@@ -23,8 +23,13 @@ from __future__ import annotations
 
 import gzip
 import logging
+import random
+import re
+from collections import Counter
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from functools import cache
+from itertools import pairwise
 from pathlib import Path
 
 from app.plugins.languages.ceb.focus_sentences import (
@@ -330,6 +335,7 @@ _ROOT_CUE = None
 # verbs: did not"; dílì "no, not (negates ... future verbs)". A root cue is glossed with the
 # root's own English from the gloss table.
 _CUE_GLOSSES: dict[str, str] = {
+    "ugma": "tomorrow",
     "gahapon": "yesterday",
     "unya": "later",
     "ganiha": "earlier today",
@@ -454,3 +460,110 @@ def pattern_chain(
             gloss = _CUE_GLOSSES[cue]
         steps.append(ChainStep(cue, *_say(frame, english, worded), cue_english=gloss))
     return PatternChain(model=model, english=model_english, steps=tuple(steps))
+
+
+# --- the time-word drill (tunatale-frl5.3) --------------------------------------
+#
+# A pattern's drill from its second lesson on: the same checked frames as the card, over
+# more roots and in an order drawn from the lesson's title.
+TIME_WORD_STEPS = 18
+TIME_WORD_SHOWN = 2  # the first steps, said for the learner
+_TIME_WORD_ROOTS = 4  # four roots in six frames are 24 sentences, and a drill says 19 of them
+_MIN_ASKS = 10  # steps of the learner's own that need a form the sentence before did not say
+_MIN_ASKS_PER_FORM = 4
+_MIN_CHOSEN = 6  # of those, the ones where a time word or a negator changes the affix
+_TRIES = 10_000  # random walks before giving up, loudly; the test holds the worst case far below
+_FRAME = re.compile(r"(?:(?P<negator>Wala|Dili) ko )?\{(?P<cell>unreal|real)\}(?: ko)? (?P<time>.+)\.")
+
+
+@dataclass(frozen=True)
+class _TimeFrame:
+    text: str
+    english: str
+    negator: str
+    cell: str
+    time: str
+
+    def cue_from(self, before: _TimeFrame) -> str | None:
+        """The one word that turns *before* into this frame, or ``None`` when it takes more than one.
+
+        ``+ gahapon`` also takes ``Dili ... unya`` to ``Wala ... gahapon``, as in the card's
+        chain: which negator a past takes is part of what the time word decides.
+        """
+        if self.negator == before.negator:
+            return self.time if self.time != before.time else None
+        if self.time == before.time:
+            return self.negator.casefold() or None  # nothing says "take the negator away"
+        return self.time if (before.negator, self.negator) == ("Dili", "Wala") else None
+
+
+def _time_frames(pattern: AffixPattern) -> tuple[_TimeFrame, ...]:
+    """*pattern*'s frames, each once: a root swap in ``_CHAINS`` repeats the frame before it.
+
+    Raises for a frame it cannot take apart, or whose time word has no gloss: a
+    frame left out, or a cue read wrong, would be a wrong drill and no error.
+    """
+    frames = []
+    for text, english in dict.fromkeys((text, english) for text, english, _ in _CHAINS[pattern.key]):
+        m = _FRAME.fullmatch(text)
+        if m is None or m["time"] not in _CUE_GLOSSES:
+            raise ValueError(f"{pattern.key}: no time-word drill can be built from the frame {text!r}")
+        frames.append(_TimeFrame(text, english, m["negator"] or "", m["cell"], m["time"]))
+    return tuple(frames)
+
+
+def _walk(
+    frames: tuple[_TimeFrame, ...], roots: tuple[str, ...], rng: random.Random
+) -> list[tuple[str, str, _TimeFrame]] | None:
+    """One random chain of ``(cue, root, frame)``, or ``None`` when it runs dry or asks too little.
+
+    It opens as the card does: the first real frame, then another root.
+    """
+    model = frames[0]
+    real = next(frame for frame in frames if frame.cell == "real")
+    said = [("", roots[0], model), (real.time, roots[0], real)]
+    swapped = rng.choice(roots[1:])
+    said.append((swapped, swapped, real))
+    used = {(root, frame) for _, root, frame in said}
+    while len(said) <= TIME_WORD_STEPS:
+        _, root, frame = said[-1]
+        moves = [(cue, root, to) for to in frames if (cue := to.cue_from(frame))]
+        moves += [(other, other, frame) for other in roots if other != root]
+        moves = [move for move in moves if move[1:] not in used]
+        if not moves:
+            return None
+        said.append(rng.choice(moves))
+        used.add(said[-1][1:])
+    own = list(pairwise(said))[TIME_WORD_SHOWN:]
+    asked = Counter(b[2].cell for a, b in own if (a[1], a[2].cell) != (b[1], b[2].cell))
+    chosen = sum(a[2].cell != b[2].cell for a, b in own)
+    enough = asked.total() >= _MIN_ASKS and min(asked["unreal"], asked["real"]) >= _MIN_ASKS_PER_FORM
+    return said if enough and chosen >= _MIN_CHOSEN else None
+
+
+def time_word_chain(pattern: AffixPattern, used: Sequence[str], seed: str) -> PatternChain | None:
+    """The time-word drill's chain for *pattern*, or ``None`` when nobody has checked frames for it.
+
+    It opens on the first of *used* (the roots the story said) that the frames can say, takes
+    the rest of them next, and fills up from the chain's own roots. Each step changes the time
+    word, the root or the negator, and no sentence comes twice. The order is drawn from *seed*,
+    so one lesson always gets the same drill.
+    """
+    if pattern.key not in _CHAINS:
+        return None
+    own = chain_roots(pattern)
+    roots = tuple(dict.fromkeys([*(root for root in used if root in own), *own]))[:_TIME_WORD_ROOTS]
+    worded = {root: _worded(root, pattern, GLOSSES_PATH) for root in roots}
+    frames = _time_frames(pattern)
+    rng = random.Random(f"{seed}:{pattern.key}")
+    said = next(walk for _ in range(_TRIES) if (walk := _walk(frames, roots, rng)))
+    model, english = _say(frames[0].text, frames[0].english, worded[roots[0]])
+    steps = tuple(
+        ChainStep(
+            cue,
+            *_say(frame.text, frame.english, worded[root]),
+            cue_english=worded[root][1][0] if cue == root else _CUE_GLOSSES[cue],
+        )
+        for cue, root, frame in said[1:]
+    )
+    return PatternChain(model=model, english=english, steps=steps, roots=roots)

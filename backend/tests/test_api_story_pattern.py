@@ -68,10 +68,10 @@ async def test_a_story_imported_by_hand_ends_on_the_same_drill(deck):  # noqa: F
     assert lesson.sections[-1].section_type is SectionType.AFFIX_DRILL
 
 
-async def test_a_later_day_of_the_same_pattern_is_not_told_again(deck):  # noqa: F811
+async def test_a_later_day_of_the_same_pattern_asks_with_time_words(deck):  # noqa: F811
     """The publish seam hands the drill the curriculum's own lessons, and day 1's
-    says the note was said (tunatale-ve4p.25). Without them every lesson would
-    open its drill on the same two sentences."""
+    says what the forms are for (tunatale-ve4p.25). Without them every lesson would
+    ask in English, as the first one does (tunatale-frl5.3)."""
     store, _, _ = deck
     curriculum = store.get_curriculum(_CID)
     curriculum.days.append(
@@ -88,8 +88,8 @@ async def test_a_later_day_of_the_same_pattern_is_not_told_again(deck):  # noqa:
             )
             assert response.status_code == 201, response.text
 
-    said = [store.get_latest_lesson_by_day(_CID, day)[1].generation_metadata["affix_drill"]["note"] for day in (1, 2)]
-    assert said == [True, False]
+    made = [store.get_latest_lesson_by_day(_CID, day)[1].generation_metadata for day in (1, 2)]
+    assert ["practice" in metadata for metadata in made] == [False, True]
 
 
 async def test_the_lesson_is_served_with_its_story_and_its_drill(deck):  # noqa: F811

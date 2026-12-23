@@ -34,6 +34,7 @@ from app.models.lesson import (
     Phrase,
     Section,
     SectionType,
+    lesson_drills,
     lesson_story,
 )
 from app.srs.ui_switch import switched_keys
@@ -141,7 +142,7 @@ def _switched_drills(
     """*section*'s phrases, each of *drills*' instructions in the language it is said in.
 
     A drill opens on exactly one narrator phrase, so the k-th after the title is
-    drill k's. A rule-built affix drill's own narration comes after them.
+    drill k's. An affix drill asked in English has narration of its own, after them.
     """
     phrases = [section.phrases[0]]
     waiting = list(drills)
@@ -169,7 +170,7 @@ def switch_instructions(lesson: Lesson, language: Language, *, srs_db: SRSDataba
     switch = _Switch(language, srs_db)
     for section in lesson.sections:
         if section.section_type is SectionType.AFFIX_DRILL:
-            section.phrases = _switched_drills(section, story.get("drills") or [], lines, switch)
+            section.phrases = _switched_drills(section, lesson_drills(lesson), lines, switch)
         elif section.section_type is SectionType.TAKE_ROLE:
             title, opener, *rest = section.phrases
             text = story["take_role"]["instructions_l2"][section.role]

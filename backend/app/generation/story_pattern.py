@@ -19,6 +19,11 @@ that tests the affix and not a remembered word. The drill records itself the
 way a grammar lesson does, in ``generation_metadata["affix_drill"]``, so Mark
 as Listened adds contrast cards for a story lesson with no code of its own.
 
+The first lesson of a pattern asks in English. Later ones are cued by Cebuano
+time words where the language has checked frames for the pattern (the owner,
+2026-12-22, tunatale-frl5.3): :func:`_time_word_drill`, a substitution drill in
+the story file's own shape, kept in ``generation_metadata["practice"]``.
+
 Which pattern a day gets is :func:`pattern_for_day`: its own if it names one,
 the one its lesson already drills if it has one, otherwise the pattern the
 learner is on (``app.generation.pattern_gate``, tunatale-ve4p.26). The prompt
@@ -32,7 +37,9 @@ it records its pattern, and every rebuild keeps it.
 from __future__ import annotations
 
 import random
+from dataclasses import asdict
 
+from app.exercises.types import SUBSTITUTION
 from app.generation.affix_drill import MIN_ROOTS, DrillRoot, build_affix_drill, drill_root
 from app.generation.drill_lines import admitted_lines
 from app.generation.grammar_lesson import (
@@ -46,11 +53,11 @@ from app.generation.grammar_lesson import (
     understood_roots,
 )
 from app.generation.pattern_gate import next_pattern
-from app.generation.section_builder import build_affix_drill_section
+from app.generation.section_builder import build_affix_drill_section, build_story_drill_section
 from app.languages import get_a1_morphology
 from app.models.curriculum import Curriculum, CurriculumDay
 from app.models.language import Language
-from app.models.lesson import Lesson, SectionType
+from app.models.lesson import Lesson, Section, SectionType, lesson_story, story_scenes
 from app.srs.a1_morphology import AffixPattern
 from app.srs.lemmatizer import Lemmatizer
 from app.storage.store import ContentStore
@@ -59,6 +66,10 @@ ASKED = 4  # roots the story is asked to use in both forms; the target is three
 DRILLED = 3  # roots the closing drill models: it ends a lesson, it is not one
 NEW = 2  # roots it asks for without modelling them
 CLOSING_LINES = 2
+
+TIME_WORDS = "time_words"  # the ``practice`` type a time-word drill is recorded as
+TIME_WORD_SHOWN = 2  # its first steps, said for the learner: both forms, then another root
+TIME_WORD_INSTRUCTION = "Say it with the new word."
 
 
 def named_pattern(language_code: str, day: CurriculumDay) -> AffixPattern | None:
@@ -135,6 +146,7 @@ def add_closing_drill(
     lemmatizer: Lemmatizer | None,
     introduce: bool = False,
     half: int | None = None,
+    time_words: bool = False,
 ) -> None:
     """Append to *lesson* a drill of *pattern* on the roots its story used. In place.
 
@@ -174,6 +186,11 @@ def add_closing_drill(
 
     *half* drills one of the pattern's ``halves`` only, its cells and its note,
     and is recorded with the drill. ``None`` drills the whole pattern.
+
+    *time_words* asks in the language itself instead (:func:`_time_word_drill`)
+    where it has checked frames for *pattern*; elsewhere it changes nothing.
+    ``affix_drill`` records the roots the English drill would have had, because
+    the pattern's card is chosen from them; the drill's own are in ``practice``.
     """
     cells = pattern.halves[half] if half is not None else ()
     if lesson.kind != "thematic" or "affix_drill" in lesson.generation_metadata:
@@ -191,6 +208,7 @@ def add_closing_drill(
         if said:
             used.append((len(said) < len(root.forms), min(said), root))
     said = {root.root for *_, root in used}
+    told_roots = [root.root for *_, root in sorted(used, key=lambda entry: entry[1])]
     understood = _understood(language.code, pattern, srs_db) if srs_db is not None else {}
     if pattern.sentences:
         # A story seldom says gi- or -on unasked, and the sentences need no
@@ -206,6 +224,19 @@ def add_closing_drill(
         return
     unsaid = [name for name, root in understood.items() if root.transparent and name not in said]
     new_roots = random.Random(f"{lesson.title}:{pattern.key}").sample(unsaid, min(NEW, len(unsaid)))
+
+    if time_words and (practice := _time_word_drill(lesson, language, pattern, told_roots)) is not None:
+        lesson.generation_metadata["practice"] = practice
+        lesson.generation_metadata["affix_drill"] = {
+            "pattern": pattern.key,
+            "roots": [root.root for root in drilled],
+            "new_roots": new_roots,
+            "note": True,
+        }
+        voices = language.tts_voice_map
+        section = build_story_drill_section(practice["drills"], [], voices, voices["narrator"], language.code)
+        _append_drill(lesson, section, titled=False)
+        return
 
     if cells:
         drilled = [root.only(cells) for root in drilled]
@@ -242,16 +273,7 @@ def add_closing_drill(
     section = build_affix_drill_section(
         drill, narrator_voice=voices["narrator"], l2_voice=voices.get("key-phrases") or voices["female-1"]
     )
-    # A story may bring its own drills, which already hold the lesson's one
-    # AFFIX_DRILL section (tunatale-h0q3.3). The affix drill joins them there,
-    # authored steps first, rather than opening a second drill section the
-    # player would play as two. ``affix_drill`` in the metadata is the
-    # idempotency guard, so this runs once either way.
-    authored = next((s for s in lesson.sections if s.section_type is SectionType.AFFIX_DRILL), None)
-    if authored is None:
-        lesson.sections.append(section)
-    else:
-        authored.phrases.extend(section.phrases)
+    _append_drill(lesson, section)
     lesson.generation_metadata["affix_drill"] = {
         "pattern": pattern.key,
         "roots": roots,
@@ -260,6 +282,72 @@ def add_closing_drill(
     }
     if half is not None:
         lesson.generation_metadata["affix_drill"]["half"] = half
+
+
+def _append_drill(lesson: Lesson, section: Section, *, titled: bool = True) -> None:
+    """Add a built drill's *section* to *lesson*, joining its own drills' section when it has one.
+
+    A story may bring its own drills, which already hold the lesson's one
+    AFFIX_DRILL section (tunatale-h0q3.3). The built drill joins them there,
+    authored steps first, rather than opening a second drill section the player
+    would play as two. ``affix_drill`` in the metadata is the idempotency guard,
+    so this runs once either way. *titled* ``False`` leaves the joining section's
+    title out: the screens read each narrator line after the first as one more
+    drill's instruction.
+    """
+    authored = next((s for s in lesson.sections if s.section_type is SectionType.AFFIX_DRILL), None)
+    if authored is None:
+        lesson.sections.append(section)
+    else:
+        authored.phrases.extend(section.phrases if titled else section.phrases[1:])
+
+
+def _drill_speaker(lesson: Lesson, language: Language) -> str:
+    """Who says a time-word drill: the dialogue's first character who is not the instructions' voice.
+
+    ``female-1`` for a story with no dialogue to borrow from, as an authored drill has.
+    """
+    speaking = [
+        speaker
+        for scene in story_scenes(lesson_story(lesson))
+        for line in scene.get("lines", [])
+        if (speaker := line.get("speaker", "").lower()) not in ("", "narration", "narrator")
+    ]
+    voices = language.tts_voice_map
+    own = [speaker for speaker in speaking if voices.get(speaker) != language.key_phrase_voice]
+    return next(iter([*own, *speaking]), "female-1")
+
+
+def _time_word_drill(lesson: Lesson, language: Language, pattern: AffixPattern, story_roots: list[str]) -> dict | None:
+    """The drill that asks for *pattern*'s forms with the language's own time words, or ``None`` (tunatale-frl5.3).
+
+    ``None`` for a pattern the language has no checked frames for. *story_roots*
+    are the roots the story said, in its order: the drill opens on the first of
+    them a frame can say. Written the way a story file writes a substitution
+    drill, so everything that voices and draws one takes it as it is.
+    """
+    build = get_a1_morphology(language.code).time_word_chain
+    chain = build(pattern, story_roots, lesson.title) if build is not None else None
+    if chain is None:
+        return None
+    return {
+        "type": TIME_WORDS,
+        "pattern": pattern.key,
+        "roots": [root for root in chain.roots if root in story_roots],
+        "new_roots": [root for root in chain.roots if root not in story_roots],
+        "drills": [
+            {
+                "kind": SUBSTITUTION.key,
+                "speaker": _drill_speaker(lesson, language),
+                "instruction": TIME_WORD_INSTRUCTION,
+                "instruction_note": " ".join(pattern.notes),
+                "model": chain.model,
+                "shown": TIME_WORD_SHOWN,
+                "shown_english": chain.english,
+                "steps": [asdict(step) for step in chain.steps],
+            }
+        ],
+    }
 
 
 def _earlier_drills(store: ContentStore, curriculum_id: str, pattern: AffixPattern, day: int) -> list[dict]:
@@ -285,6 +373,21 @@ def _noted(store: ContentStore, curriculum_id: str, pattern: AffixPattern, day: 
     is still owed it.
     """
     return any(r.get("note") and r.get("half") == half for r in _earlier_drills(store, curriculum_id, pattern, day))
+
+
+def _asks_in_time_words(
+    store: ContentStore | None, curriculum: Curriculum, pattern: AffixPattern, day: int, *, told: bool
+) -> bool:
+    """Whether *day*'s drill of *pattern* is cued in the language itself: once an earlier day *told* what it is for.
+
+    A day whose lesson already drills the pattern keeps the kind of drill it
+    has, as it keeps its pattern: made again, it asks as the learner heard it ask.
+    """
+    held = store.get_latest_lesson_by_day(curriculum.id, day) if store is not None else None
+    metadata = (held[1].generation_metadata or {}) if held is not None else {}
+    if (metadata.get("affix_drill") or {}).get("pattern") == pattern.key:
+        return "practice" in metadata
+    return told
 
 
 def _half_for_day(store: ContentStore | None, curriculum: Curriculum, pattern: AffixPattern, day: int) -> int:
@@ -332,5 +435,12 @@ def add_day_drill(
         half = _half_for_day(store, curriculum, pattern, day) if pattern.halves else None
         told = store is not None and _noted(store, curriculum.id, pattern, day, half)
         add_closing_drill(
-            lesson, language, pattern, srs_db=srs_db, lemmatizer=lemmatizer, introduce=not told, half=half
+            lesson,
+            language,
+            pattern,
+            srs_db=srs_db,
+            lemmatizer=lemmatizer,
+            introduce=not told,
+            half=half,
+            time_words=_asks_in_time_words(store, curriculum, pattern, day, told=told),
         )
