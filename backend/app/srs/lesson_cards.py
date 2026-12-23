@@ -29,9 +29,10 @@ import re
 from dataclasses import dataclass, replace
 
 from app.cards.pitch_line import canonical
+from app.exercises.types import CHOICE, EXERCISE_KINDS
 from app.models.language import Language
 from app.models.syntactic_unit import SyntacticUnit
-from app.srs.drill_card import CHOICE, EXERCISE_KINDS, SET_SLUG, answer_parts, drill_cards
+from app.srs.drill_card import SET_SLUG, answer_parts, drill_cards
 from app.srs.sentence_card import SENTENCE_KEY_PREFIX, Cue, CueLine, Gloss, SentenceCard, blank_span, cue_key
 
 COURSE_SOURCE = "course"
@@ -581,7 +582,7 @@ def validate_exercises(exercises: object, validate_drill) -> None:
         for field in _EXERCISE_TEXTS:
             if isinstance(exercise.get(field), str):
                 _no_cloze_marks(exercise[field], f"{path}.{field}")
-        if kind != CHOICE:
+        if kind != CHOICE.key:
             # A drill-kind exercise (Wolff 2-VI) is a drill, and an exercise's step fields besides (review R3).
             validate_drill(exercise, path)
             for j, step in enumerate(exercise["steps"]):

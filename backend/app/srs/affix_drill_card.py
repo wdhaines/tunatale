@@ -23,6 +23,7 @@ recognition card is in review, and no listened drill of the pattern voiced it.
 
 from __future__ import annotations
 
+from app.exercises.types import SUBSTITUTION
 from app.generation.drill_lines import understood
 from app.generation.grammar_lesson import find_pattern, pattern_title
 from app.languages import get_a1_morphology, known_language_codes
@@ -102,7 +103,7 @@ def affix_drill_card(db, store, lesson: Lesson) -> DrillCard | None:
     return DrillCard(
         card_set=affix_card_set(pattern.key),
         drill=_DRILL,
-        kind="substitution",
+        kind=SUBSTITUTION.key,
         model=chain.model,
         model_english=chain.english,
         steps=tuple(

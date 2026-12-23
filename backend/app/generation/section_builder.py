@@ -11,6 +11,7 @@ from collections import Counter
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from app.exercises.types import exercise_type
 from app.generation.buildup_rules import BuildupRules, reshape_breakdown
 from app.generation.syllabify import syllabify_word
 from app.languages import get_breakdown_spans, get_prefix_fn
@@ -75,17 +76,6 @@ AFFIX_DRILL_TITLE = "Affix Drill"
 # in SECTION_TITLES: the section type is still AFFIX_DRILL, which the player's
 # Drill phase already plays, but a story's drills are not an affix drill.
 STORY_DRILL_TITLE = "Drill"
-
-# The one English line the narrator says at the start of each authored drill.
-# A drill may say its own (``instruction``); a transformation drill must, since
-# what it changes differs from step to step (Wolff: active to passive, singular
-# to plural, statement to negative), so it has no line of its own here.
-STORY_DRILL_INSTRUCTIONS: dict[str, str] = {
-    "substitution": "Change the sentence.",
-    "question_answer": "Answer the question.",
-    "true_false": "True or false?",
-}
-STORY_DRILL_KINDS: tuple[str, ...] = (*STORY_DRILL_INSTRUCTIONS, "transformation")
 
 # What the narrator says around the steps a drill shows (tunatale-h0q3.109): before
 # them, and before the learner's own. English, like the note: no source in the
@@ -629,7 +619,7 @@ def _answer_speaker(drill: Drill, cue_speaker: str, scenes: list[Scene]) -> str:
     one asking. Every other kind is one voice — the cue's — and an
     ``answer_speaker`` on it is ignored.
     """
-    if drill["kind"] != "question_answer":
+    if exercise_type(drill["kind"]).voices == 1:
         return cue_speaker
     named = drill.get("answer_speaker")
     if named:
@@ -668,7 +658,7 @@ def build_story_drill_section(
     kind of drill to play these.
 
     The narrator opens with :data:`STORY_DRILL_TITLE`, then says one short
-    English line before each drill (:data:`STORY_DRILL_INSTRUCTIONS`), and after
+    English line before each drill (the drill's own ``instruction``, else its type's ``opening``), and after
     it the drill's grammar hint (``instruction_note``) when it has one. A
     substitution drill models its sentence before asking for the changes; every
     drill then gives each step's cue and its answer back to back, which is the
@@ -694,9 +684,9 @@ def build_story_drill_section(
         Phrase(text=STORY_DRILL_TITLE, voice_id=narrator_voice, language_code="en", role="narrator")
     ]
     for drill in drills:
-        kind = drill["kind"]
+        kind = exercise_type(drill["kind"])
         shown = drill.get("shown", 0)
-        instruction = drill.get("instruction") or STORY_DRILL_INSTRUCTIONS[kind]
+        instruction = drill.get("instruction") or kind.opening
         phrases.append(_english(instruction, narrator_voice, "narrator"))
         note = drill.get("instruction_note")
         notes = [_english(note, narrator_voice, INSTRUCTION_NOTE_ROLE)] if note else []
@@ -707,7 +697,7 @@ def build_story_drill_section(
             _resolve_voice(cue_speaker, l2_voice_map),
             _resolve_voice(_answer_speaker(drill, cue_speaker, scenes), l2_voice_map),
         )
-        if kind == "substitution":
+        if kind.has_model:
             phrases.append(Phrase(text=drill["model"], voice_id=voices[0], language_code=l2_code, role="model"))
         if shown:
             if drill.get("shown_english"):
@@ -720,7 +710,7 @@ def build_story_drill_section(
             last_answer = phrases[-1]
             phrases.extend(notes)
             phrases.append(_english(DRILL_NOW_YOU, narrator_voice, DRILL_OPENING_ROLE))
-            if kind == "substitution":
+            if kind.has_model:
                 phrases.append(replace(last_answer, role=DRILL_START_SENTENCE_ROLE))
         for step in drill["steps"][shown:]:
             phrases.extend(_step(step, voices, l2_code, (DRILL_PROMPT_ROLE, "answer")))

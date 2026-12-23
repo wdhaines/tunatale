@@ -14,11 +14,12 @@ from __future__ import annotations
 import re
 
 from app.audio.model_pin import KNOWN_GEMINI_MODELS, import_gemini_model
+from app.exercises.types import STORY_DRILL_KINDS, exercise_type
 from app.generation.drill_instructions import carries_hint, instruction_lines, instruction_voice
 from app.generation.english_lines import l2_words_in_english, lesson_names
 from app.generation.ids import mint_id
 from app.generation.key_phrase_repeats import drop_taught_key_phrases
-from app.generation.section_builder import STORY_DRILL_KINDS, drill_cue_speaker
+from app.generation.section_builder import drill_cue_speaker
 from app.generation.story import build_lesson_from_story
 from app.languages import english_line_refused
 from app.models.language import Language
@@ -201,7 +202,7 @@ def _validate_shown(drill: dict, path: str) -> None:
         _require(drill, path, ("shown_english",))
         if "shown" not in drill:
             raise ValueError(f"{path}.shown_english needs shown: it is said before the steps shown")
-        if drill["kind"] != "substitution":
+        if not exercise_type(drill["kind"]).has_model:
             raise ValueError(f"{path}.shown_english is the model's English: only a substitution drill has a model")
 
 
@@ -307,12 +308,12 @@ def validate_story(story: object, language: Language | None = None) -> None:
         kind = drill["kind"]
         if kind not in STORY_DRILL_KINDS:
             raise ValueError(f"{path}.kind must be one of {', '.join(sorted(STORY_DRILL_KINDS))}")
-        if kind == "substitution":
+        if exercise_type(kind).has_model:
             _require(drill, path, ("model",))
         for field in ("model_written", "model_english"):
             if field in drill:
                 _require(drill, path, (field,))
-        if kind == "transformation" or "instruction" in drill:
+        if exercise_type(kind).opening is None or "instruction" in drill:
             _require(drill, path, ("instruction",))
         if "instruction_note" in drill:
             _require(drill, path, ("instruction_note",))

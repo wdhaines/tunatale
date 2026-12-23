@@ -26,6 +26,7 @@ import re
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
+from app.exercises.types import SUBSTITUTION, exercise_type
 from app.languages import get_disambig_pos_keyed, get_drill_instructions_path
 from app.models.language import Language
 from app.models.lesson import (
@@ -42,15 +43,11 @@ if TYPE_CHECKING:
 
 TAKE_ROLE_LINE = "take_role"
 
-# The line a drill of each kind opens on when it names none of its own. A
-# transformation has none: what it changes differs from drill to drill.
-_KIND_LINE = {"substitution": "new_word", "question_answer": "answer", "true_false": "true_false"}
-
 # What a substitution drill says by default in a lesson that has not opted in
-# (``section_builder.STORY_DRILL_INSTRUCTIONS``). An opted-in lesson says the
+# (its type's ``opening``). An opted-in lesson says the
 # new-word line instead: it says what to do, and Cebuano's own "change" reads
 # as "again" on the learner's card.
-_RETIRED = "Change the sentence."
+_RETIRED = SUBSTITUTION.opening
 
 
 @dataclass(frozen=True)
@@ -113,8 +110,9 @@ def instruction_voice(language: Language) -> str:
 def _drill_line(drill: dict, lines: dict[str, InstructionLine]) -> str | None:
     """The line *drill* opens on, or ``None`` for a one-off direction, which stays English."""
     own = drill.get("instruction")
-    if not own or (own == _RETIRED and drill["kind"] == "substitution"):
-        return _KIND_LINE[drill["kind"]]
+    kind = exercise_type(drill["kind"])
+    if not own or (own == _RETIRED and kind is SUBSTITUTION):
+        return kind.instruction_line
     return english_line(own, lines)
 
 
