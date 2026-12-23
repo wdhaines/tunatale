@@ -4723,6 +4723,7 @@ on:
   pull_request:
 
 .github/actions:
+compiled-python
 hostile-hour-tz
 setup-ffmpeg
 

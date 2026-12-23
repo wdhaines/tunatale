@@ -143,6 +143,10 @@ jobs:
       - name: Install dependencies
         run: uv sync --no-default-groups --group dev
 
+      - name: Reuse compiled Python files
+        id: compiled
+        uses: ./.github/actions/compiled-python
+
       - name: Build NST lexicon
         run: uv run python scripts/build_nst_lexicon.py build
 
@@ -249,6 +253,14 @@ jobs:
           TZ: Etc/GMT-3
         run: uv run pytest -n auto --cpu-budget=enforce --cpu-budget-scale=1.8
 
+      # The one save, for every job and every PR to restore (.github/actions/compiled-python).
+      - name: Keep the compiled Python files
+        if: github.ref == 'refs/heads/main' && steps.compiled.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ github.workspace }}/.ci-pycache
+          key: ${{ steps.compiled.outputs.key }}
+
       # The walkthrough check used to run here, after Test, adding ~31 s to the
       # job that sets CI's wall-clock. It now runs at the end of `anki-gates`,
       # which has the same lean environment and finished ~1.5 min sooner
@@ -339,6 +351,9 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --no-default-groups --group dev
+
+      - name: Reuse compiled Python files
+        uses: ./.github/actions/compiled-python
 
       # Resolution, the Etc/GMT sign inversion, and the local-hour assertion all
       # live in the action now. Shared with `anki-gates`, which runs the Anki parity gates in the same
@@ -970,6 +985,9 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --no-default-groups --group dev
+
+      - name: Reuse compiled Python files
+        uses: ./.github/actions/compiled-python
 
       # `id:` is load-bearing — the peer-sync gate keys its `if:` on THIS step,
       # not on the oracle gate, so a failing oracle run still reports peer-sync

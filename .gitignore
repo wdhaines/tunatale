@@ -105,6 +105,7 @@ frontend/tests/.auth/
 # there: gitignored means no history, one copy, no recovery path.
 docs/briefs/
 .ci-ffmpeg
+.ci-pycache
 
 # bd's local store. Ignored via .git/info/exclude on the original machine, but
 # that is local-only and does NOT travel with a clone — verified 2026-08-18 by
