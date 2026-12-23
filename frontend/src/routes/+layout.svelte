@@ -631,6 +631,16 @@
 			height: max(100%, 2.75rem);
 			transform: translate(-50%, -50%);
 		}
+		/* A page title keeps its own taps (tunatale-v7c4.7): the link back sits right above it.
+		   Positioned, it is painted over that link's area. And Chrome moves a tap up to 10px to
+		   the nearest thing that answers one, unless what is under the finger answers too: a rule
+		   for :active makes the title count, and changes nothing you can see. */
+		:global(h1) {
+			position: relative;
+		}
+		:global(h1:active) {
+			--own-tap: 1;
+		}
 		/* A fold opens onto controls of its own, so it grows instead of reaching over them. */
 		:global(summary.tap.tap.tap) {
 			padding-block: 0.875rem;

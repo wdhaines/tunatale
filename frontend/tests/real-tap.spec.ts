@@ -196,6 +196,53 @@ test.describe("real touch taps", () => {
 		return page.locator(".player-title-area h1");
 	}
 
+	/** What a real tap at each height of the page's title clicks: `H1`, or the link that took it.
+	 *  The click is recorded and stopped, so a link that wins does not leave the page mid-sweep. */
+	async function titleTaps(page: import("@playwright/test").Page) {
+		const title = page.locator("h1");
+		await expect(title).toBeVisible();
+		await page.evaluate(() => {
+			const w = window as unknown as { clicked: string[] };
+			w.clicked = [];
+			document.addEventListener(
+				"click",
+				(e) => {
+					const at = e.target as Element;
+					w.clicked.push(at.closest("a, button")?.textContent ?? at.tagName);
+					e.preventDefault();
+					e.stopImmediatePropagation();
+				},
+				true,
+			);
+		});
+		const box = (await title.boundingBox())!;
+		let taps = 0;
+		for (let dy = 1; dy < box.height; dy += 4) {
+			await page.touchscreen.tap(box.x + Math.min(40, box.width / 2), box.y + dy);
+			taps += 1;
+		}
+		const clicked = () => page.evaluate(() => (window as unknown as { clicked: string[] }).clicked);
+		await expect.poll(async () => (await clicked()).length).toBe(taps);
+		return new Set(await clicked());
+	}
+
+	// The link back sits 3px above the title on a lesson with no day pager, and 8px on the Grade
+	// page. Its thumb-sized area reached over the title, and Chrome moves a tap up to 10px to a
+	// link besides, so the title's top 20 of 27px left the page (tunatale-v7c4.7).
+	test("a tap anywhere on a page's title stays on the page", async ({ page, request }) => {
+		test.skip(!(await backendAvailable(request)), "Backend not available");
+		const { curriculumId } = await seed(request);
+		await openRead(page, curriculumId);
+		await expect(page.locator(".breadcrumb")).toBeVisible();
+		const lessonId = page.url().split("/l/")[1];
+		expect(await titleTaps(page), "lesson page").toEqual(new Set(["H1"]));
+
+		await page.goto(`/grade/${lessonId}`);
+		await expect(page.locator(".back-link")).toBeVisible();
+		await expect(page.locator('.body[aria-busy="true"]')).toHaveCount(0);
+		expect(await titleTaps(page), "Grade page").toEqual(new Set(["H1"]));
+	});
+
 	test("a real tap elsewhere closes a word popover", async ({ page, request }) => {
 		test.skip(!(await backendAvailable(request)), "Backend not available");
 		const { curriculumId } = await seed(request);
