@@ -9,7 +9,8 @@ substitution drill), each step's ``cue_english`` (the cue's gloss, a
 transformation's sentence to change, a question's English), and the previous
 step's ``english`` (already authored). The view hands them out as
 ``before_english``, ``before_cue_english`` and ``cue_english``; the note's Cue
-puts each under its part (``.tt-pe``, layout A, tunatale-h0q3.105), shown on the
+puts each under its part (``.tt-pe``, layout A, tunatale-h0q3.105), as its Text
+puts the answer's under the answer, shown on the
 back and hidden on the front by the notetype's CSS; the Grade payload carries
 them too.
 
@@ -111,7 +112,7 @@ class TestStored:
 
 class TestNoteBack:
     """Layout A (owner's pick, tunatale-h0q3.105): each part's English sits under that part,
-    inside the cue bubble; the answer's English under the answer; no table. Each piece once."""
+    inside its bubble, the answer's in the answer's bubble; no table. Each piece once."""
 
     def test_each_part_carries_its_english_under_it_in_the_cue(self):
         cue = _fields(_card(SUBSTITUTION).view(0))["Cue"]
@@ -120,8 +121,15 @@ class TestNoteBack:
             '<div class="tt-part tt-sub"><div><div>+ hun</div><div class="tt-pe">she</div></div></div>'
         )
 
-    def test_the_english_field_is_the_answers_english_alone(self):
-        assert _fields(_card(SUBSTITUTION).view(0))["English"] == "She is here."
+    def test_the_answers_english_is_under_the_answer_in_its_bubble(self):
+        """Owner, 2026-12-22: "Why is the English in one bubble and out of the other?"."""
+        fields = _fields(_card(SUBSTITUTION).view(0))
+        assert fields["Text"] == '{{c1::Hun er her.}}<div class="tt-pe">She is here.</div>'
+        assert fields["English"] == ""
+
+    def test_an_answers_english_is_escaped(self):
+        drill = {**BARE, "steps": [{"cue": "hun", "answer": "Hun er her.", "english": "She's <here>."}]}
+        assert _fields(_card(drill).view(0))["Text"].endswith('<div class="tt-pe">She\'s &lt;here&gt;.</div>')
 
     def test_each_piece_is_on_the_back_once(self):
         fields = _fields(_card(SUBSTITUTION).view(0))
@@ -156,7 +164,7 @@ class TestNoteBack:
 
     def test_english_in_a_front_field_is_only_ever_the_hidden_part_gloss(self):
         """Card fronts never show English: the only English a front field holds is
-        each part's ``.tt-pe``, which the notetype's CSS hides on the front."""
+        a part's or the answer's ``.tt-pe``, which the notetype's CSS hides on the front."""
         import re
 
         from app.cards.sentence_notetype import CSS
@@ -170,5 +178,5 @@ class TestNoteBack:
 
     def test_a_drill_without_it_has_no_part_english(self):
         fields = _fields(_card(BARE).view(0))
-        assert fields["English"] == "She is here."
+        assert fields["Text"].count("tt-pe") == 1  # the answer's own
         assert "tt-pe" not in fields["Cue"]

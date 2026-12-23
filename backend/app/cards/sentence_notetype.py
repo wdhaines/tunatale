@@ -177,13 +177,15 @@ EXERCISE_CSS = """.tt-choices { display: flex; flex-wrap: wrap; gap: 8px; }
 """
 
 #: A drill step's cue, layout A (tunatale-h0q3.105, the owner's pick, 2026-12-16): one row per
-#: part, its play buttons beside it, its English under it on the back only. Every rule selects
+#: part, its play buttons beside it, its English under it on the back only; the answer's bubble
+#: likewise (the owner, 2026-12-22). Every rule selects
 #: ``.tt-part`` / ``.tt-pe``, which only a drill note carries, so every other note renders as before.
 DRILL_CSS = """.tt-text:has(> .tt-part) { display: flex; flex-direction: column; gap: 8px; }
 .tt-part { display: flex; gap: 10px; align-items: flex-start; }
 .tt-pe { font-size: 14px; color: var(--them-ink); opacity: .85; }
 .tt-front .tt-pe { display: none; }
 .tt-back .tt-them .tt-bubble:has(.tt-part) { font-size: 17px; }
+.tt-back .tt-line:has(.tt-pe) { align-items: flex-start; }
 .tt-card:has(.tt-part) .tt-en { text-align: right; font-size: 16px; }
 """
 

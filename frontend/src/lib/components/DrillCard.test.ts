@@ -1523,7 +1523,7 @@ describe("a card drawn from its note (h0q3.81)", () => {
   });
 
   // tunatale-h0q3.105, layout A: each part of the prompt is a row, its play button beside it and
-  // its English under it; the answer's English under the answer; each piece once, no table.
+  // its English under it; the answer's bubble the same; each piece once, no table.
   it("layout A: the back's cue bubble shows each part with its English under it, once", async () => {
     const { container, getByText } = show("substitution-drill");
     const rows = () =>
@@ -1542,7 +1542,11 @@ describe("a card drawn from its note (h0q3.81)", () => {
       ["/api/srs/media/drill_answer_0.mp3", "Hun er her.", "She is here."],
       ["/api/srs/media/drill_cue_1.mp3", "+ de", "they"],
     ]);
-    expect(container.querySelector(".tt-en")!.textContent).toBe("They are here.");
+    // The answer's English is in the answer's bubble too, not below it (owner, 2026-12-22).
+    expect(container.querySelector(".tt-line .tt-text > .tt-pe")!.textContent).toBe(
+      "They are here.",
+    );
+    expect(container.querySelector(".tt-en")!.textContent).toBe("");
     expect(container.querySelector(".tt-glosses")).toBeNull();
     expect(container.textContent!.split("She is here.")).toHaveLength(2);
   });

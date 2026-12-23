@@ -420,8 +420,9 @@ class TestNoteFields:
         assert fields[3:6] == [_row("[sound:c1.mp3]", "Bergen er i Sverige.", ""), "", "[sound:a1.mp3]"]
 
     def test_english_goes_on_the_back_only_where_the_lesson_gives_it(self):
-        assert _note(SUBSTITUTION, 3)[7] == "We are there."
-        assert _note(SUBSTITUTION, 2)[7] == ""
+        assert _note(SUBSTITUTION, 3)[0] == '{{c1::Vi er der.}}<div class="tt-pe">We are there.</div>'
+        assert "tt-pe" not in _note(SUBSTITUTION, 2)[0]
+        assert [_note(SUBSTITUTION, s)[7] for s in (2, 3)] == ["", ""]
 
     def test_a_part_with_no_clip_has_no_sound(self):
         fields = _note(SUBSTITUTION, 1)
@@ -435,6 +436,12 @@ class TestNoteFields:
 
     def test_cloze_syntax_in_an_answer_is_refused(self):
         drill = {**TRUE_FALSE, "steps": [{"cue": "Ja?", "answer": "{{c2::Ja}}"}]}
+        with pytest.raises(ValueError, match="cloze syntax"):
+            _note(drill, 0)
+
+    def test_cloze_syntax_in_an_answers_english_is_refused(self):
+        """The English is in Text, beside the cloze: a second one there would make a second card."""
+        drill = {**TRUE_FALSE, "steps": [{"cue": "Ja?", "answer": "Ja.", "english": "{{c2::Yes}}"}]}
         with pytest.raises(ValueError, match="cloze syntax"):
             _note(drill, 0)
 
