@@ -30,9 +30,11 @@ backend/tests/anki_oracle/
 Tests live beside the others as `backend/tests/test_parity_*.py` and are opt-in
 via `--run-oracle`. `./test.sh` passes the flag, so local pre-commit runs the
 harness; CI runs it in the **`anki-gates` job** (`.github/workflows/ci.yml`: warm
-the isolated anki env, then `pytest -m oracle --run-oracle -n auto --no-cov`), so
+the isolated anki env, then `pytest -m oracle --run-oracle -n auto --no-cov` on the
+files `tests/_helpers/oracle_files.py` finds), so
 an oracle failure is never confused with a unit failure. Every oracle-gated test
-must carry `@pytest.mark.oracle`, or the CI job won't select it. To skip the
+must carry `@pytest.mark.oracle`, or the CI job won't select it, and its own file must
+spell that out: a marker brought in under another name stops every collection. To skip the
 harness locally for speed, run `cd backend && uv run pytest` directly.
 
 **`anki-gates` runs at Anki's 04:00 rollover, not at the workflow's `TZ: UTC`.**

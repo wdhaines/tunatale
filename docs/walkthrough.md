@@ -4887,7 +4887,7 @@ sed -n '/^def pytest_addoption/,/^def pytest_configure/p' backend/tests/conftest
 
 `--cpu-budget` is not a marker gate but a cost gate. `test.sh` and CI's `backend` job pass `--cpu-budget=enforce`, which fails the run when any test uses more than 1 s of CPU (10 s on its first, cold run). The figure is in the owner's laptop's seconds: each worker times a fixed workload and scales, so a slower core gets proportionally more, and CI adds `--cpu-budget-scale=1.8` for the residual a GitHub runner still shows after that. A test over budget is re-run warm at the end of the session before it counts, so filling a process-wide cache never fails anything; a test that must be slow carries `@pytest.mark.slow(reason=...)`. It exists because one fixture once added a second to ~70 tests and nothing failed while CI went from 3 to 5 minutes (tunatale-1l26.14). `tests/_helpers/cpu_budget.py` explains the rest.
 
-Helpers that are not fixtures live in `backend/tests/_helpers/`: `anki_db.py`, the `sync_server.py` session fixture, `localtz.py`, `col_crt.py` (the `_anki_col_crt` every test hands `AnkiSync`: its real collection's, or a 04:00-local one over a fake reader), the `cpu_budget.py` plugin, and `lemmatizer.py::StubLemmatizer` (stub the lemmatizer instead of loading stanza), and `ui_cards.py::ui_cards_already_released` (a language with a UI card list adds cards on its first sync; a test that counts mints records the list as handled).
+Helpers that are not fixtures live in `backend/tests/_helpers/`: `anki_db.py`, the `sync_server.py` session fixture, `localtz.py`, `col_crt.py` (the `_anki_col_crt` every test hands `AnkiSync`: its real collection's, or a 04:00-local one over a fake reader), the `cpu_budget.py` plugin, `oracle_files.py` (the files CI's Anki parity runs load; a marked test outside them stops every collection), `lemmatizer.py::StubLemmatizer` (stub the lemmatizer instead of loading stanza), and `ui_cards.py::ui_cards_already_released` (a language with a UI card list adds cards on its first sync; a test that counts mints records the list as handled).
 
 ```bash
 ls backend/tests/_helpers | grep -v __pycache__
@@ -4907,6 +4907,7 @@ lemmatizer.py
 listen_plan.py
 llm_rate_limit_shape.py
 localtz.py
+oracle_files.py
 pattern_gate.py
 protobuf.py
 rollover_band.py

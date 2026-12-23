@@ -1053,6 +1053,13 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    from tests._helpers.oracle_files import missed
+
+    if hidden := missed(items):
+        raise pytest.UsageError(
+            "CI's Anki parity runs would not load these tests, because their file does not say "
+            f"'mark.oracle' (tests/_helpers/oracle_files.py): {', '.join(hidden)}"
+        )
     if not config.getoption("--run-classla"):
         skip_classla = pytest.mark.skip(reason="--run-classla not specified")
         for item in items:

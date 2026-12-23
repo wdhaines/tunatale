@@ -987,6 +987,10 @@ jobs:
       # value a step wrote to $GITHUB_ENV.
       - uses: ./.github/actions/hostile-hour-tz
 
+      # Only the files that carry the marker, not the whole suite: collecting 24,800 tests to
+      # pick 217 took 38 s and then 15 s (tunatale-9i5k.3). No file found fails the step, and
+      # a marked test outside the list fails every collection (tests/conftest.py).
+      #
       # ⚠️ IF THIS GOES RED WHILE `backend` IS GREEN, suspect PRODUCT code
       # first. That is the opposite of the guidance on `backend`, and
       # deliberately so: these tests compare TT against the real Anki backend, so
@@ -996,7 +1000,9 @@ jobs:
       # across ANKI_ROLLOVER_HOUR. Both readings exist; the oracle is what tells
       # them apart, and only this job has one.
       - name: Oracle parity gate
-        run: TZ="$HOSTILE_TZ" uv run pytest -m oracle --run-oracle -n auto --no-cov
+        run: |
+          files=$(uv run python -m tests._helpers.oracle_files)
+          TZ="$HOSTILE_TZ" uv run pytest -m oracle --run-oracle -n auto --no-cov $files
 
       # The other side of the rollover. Hour 4 is the hour AFTER it; in [00:00,
       # 04:00) the local calendar date is already tomorrow while Anki's day is
@@ -1013,7 +1019,9 @@ jobs:
           env-name: PRE_ROLLOVER_TZ
       - name: Oracle parity gate before the rollover
         if: always() && steps.warm.outcome == 'success'
-        run: TZ="$PRE_ROLLOVER_TZ" uv run pytest -m oracle --run-oracle -n auto --no-cov
+        run: |
+          files=$(uv run python -m tests._helpers.oracle_files)
+          TZ="$PRE_ROLLOVER_TZ" uv run pytest -m oracle --run-oracle -n auto --no-cov $files
 
       # ⚠️ Runs even when the oracle gate above FAILED. Without this the merge
       # would quietly cost a diagnostic: two jobs always reported on both
