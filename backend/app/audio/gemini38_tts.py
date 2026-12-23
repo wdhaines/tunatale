@@ -34,8 +34,8 @@ it is prevented, not detected. A voice whose locale names no language is refused
 
 There is no ``speakingRate``: a phrase with any rate but ``+0%`` is refused,
 never sent. The teacher style speaks faster than 2.5 (0.0726 s/char, about 13.8
-chars/s, against 2.5's 11.0), so the repeat guard here measures against that
-pace (:data:`CHARS_PER_SECOND`), or a doubled line would pass it.
+chars/s, against 2.5's 11.0), so the repeat guard here has its own limit
+(:func:`line_limit_seconds`), or a doubled line would pass it.
 
 The stress check is **report-only** here (design § 3): on round 4's words it
 flagged 6 the owner heard right, and a give-up keeps the take that failed least,
@@ -60,7 +60,6 @@ from app.audio.gemini_tts import (
     GAVE_UP,
     MAX_LINE_TAKES,
     MAX_WORD_TAKES,
-    REPEAT_SPEECH_FACTOR,
     WORD_PAUSE_LIMIT_SECONDS,
     GeminiTTSService,
     UnusableLineError,
@@ -95,9 +94,30 @@ LADDER_JOIN = " <long pause> "
 # Draws of a ladder before it falls back to single steps: the take check's four.
 LADDER_TAKES = 4
 
-# The pace STYLE_D speaks at: 0.0726 s/char measured in round 6b (tegj.16), so
-# 1 / 0.0726. The repeat guard and the cost report read it for 3.8 lines.
+# The pace STYLE_D speaks at: 0.0726 s/char measured in round 6b (tegj.16), so 1 / 0.0726. The cost report
+# reads it for a build-up ladder. Unchanged on the live lessons (tunatale-tegj.6): 832 lines of 13 characters
+# or more speak at a median 0.0760 s/char, from Algieba's 0.0679 to Kore's 0.0828.
 CHARS_PER_SECOND = 1 / 0.0726
+
+# The repeat guard on a line (tunatale-tegj.6, 2026-12-23): a take that SPEAKS for longer than its text
+# allows was said twice. 2.5's guard is 1.8 times the length at a steady pace, and a steady pace is the
+# wrong shape for 3.8: every line has a fixed part, so a long line said twice passed (1 simulated repeat
+# in 5). A line said once speaks for about 0.31 s + 0.0648 s a character; the limit is 1.55 times that,
+# the smallest factor (in steps of 0.05) that turned away no take of the half it was chosen on.
+# Measured on 939 takes in STYLE_D (849 kept live Wolff 3-4 lines, 90 research takes no guard saw), fit
+# and factor chosen on one half of the texts and scored on the other (481 takes). "Repeat" is a
+# simulation, twice the seconds a take speaks for: 3.8 has not been heard repeating a whole line.
+#
+#     held-out takes          n     said once, over    repeat, under
+#     7-12 characters        10       0  (1.8x: 0)      0 %  (1.8x: 0 %)
+#     13-24                 183       0  (0)            7.1 % (12.0 %)
+#     25 and up             288       0  (0)            7.6 % (28.5 %)
+#
+# The room above is thin: the slowest single saying is at 0.995 of its limit. A line that fails all its
+# takes with lengths alike is the sign the numbers are wrong for it. Changed for new takes only.
+LINE_ONSET_SECONDS = 0.31
+LINE_SECONDS_PER_CHAR = 0.0648
+LINE_REPEAT_FACTOR = 1.55
 
 # Bumped when a style's wording or a request shape changes: every 3.8 clip
 # cached under the old one is then a miss.
@@ -112,6 +132,11 @@ _STEP_END = "?.!"
 
 # What a slow line's word sheds before it is said alone: its punctuation, at either edge.
 _WORD_EDGE = "¿¡?!.,;:—–-\"' "
+
+
+def line_limit_seconds(text: str) -> float:
+    """The most a take of the line *text* may speak for before it is a repeat (the table at ``LINE_REPEAT_FACTOR``)."""
+    return LINE_REPEAT_FACTOR * (LINE_ONSET_SECONDS + LINE_SECONDS_PER_CHAR * len(text))
 
 
 def cache_digest(key: str) -> str:
@@ -642,10 +667,9 @@ class Gemini38TTSService(GeminiTTSService):
     async def _guarded_line(self, text: str, request: Callable[[], Awaitable[bytes]]) -> bytes:
         """A take of a line that spoke no longer than the repeat guard allows, or ``UnusableLineError``.
 
-        The 2.5 factor over the length of *text* at this style's own pace
-        (:data:`CHARS_PER_SECOND`): at 2.5's 11.0 chars/s a doubled 3.8 line would pass.
+        The limit is :func:`line_limit_seconds`, this style's own: under 2.5's a doubled 3.8 line would pass.
         """
-        limit = REPEAT_SPEECH_FACTOR * len(text) / CHARS_PER_SECOND
+        limit = line_limit_seconds(text)
         spoke: list[str] = []
         for take in range(1, MAX_LINE_TAKES + 1):
             audio = await request()

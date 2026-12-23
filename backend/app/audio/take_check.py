@@ -60,6 +60,9 @@ logger = logging.getLogger(__name__)
 # miinom and kaayo agreed, the one that lacked the stop measured 20 ms, and the
 # one disagreement was a take heard WITH the stop that also measured 20 ms — a
 # false alarm, which costs one more take.
+# Unchanged on gemini-3.8 (tunatale-tegj.6, 2026-12-23), for want of labels: of 11 such words the owner
+# heard on 3.8, two lacked the stop ("Oo", at 30 ms, failed, and at 50 ms, passed) and nine had it (50 to
+# 400 ms). Five without it are the least a new line could be drawn on.
 CLOSURE_MIN_MS = 40
 CLOSURE_DIP_DB = 20.0
 # The word is the frames within this many dB of its peak; quieter is the
@@ -102,7 +105,8 @@ def swap_margin(
 ) -> float | None:
     """The intended text's log-likelihood minus its best rival's, at the worst swappable character.
 
-    ``None`` when *text* holds nothing *swaps* tests.
+    ``None`` when *text* holds nothing *swaps* tests. The zero line holds on gemini-3.8 (tunatale-tegj.6): 2 of
+    the 339 takes the owner heard right fall below it.
     """
     tokens = [vocab[ch] for ch in text]
     base = ctc_log_likelihood(log_probs, tokens, blank)
@@ -125,7 +129,8 @@ def doubled_word_margin(
     adapter), it scored -39.9 and every other take, passed or with a consonant
     fault, +16.9 or more. A take's length did not separate it (16th of 60
     against the length expected from its text): one short word is inside the
-    voice's own spread of pace. The line is zero, as for ``swap_margin``.
+    voice's own spread of pace. The line is zero, as for ``swap_margin``. On gemini-3.8 (tunatale-tegj.6) 1 of the
+    366 takes the owner heard right falls below it, and 34 of the 176 heard wrong for any reason.
     """
 
     def likelihood(spelled: str) -> float:
@@ -202,6 +207,18 @@ def glottal_closure_ms(samples: np.ndarray) -> int:
 # 117 right takes in the voice's own MP3 (24 kHz): 2 of them fall below it and
 # 10 of 16 wrong ones. Cut on other words only (leave one word out), 13 of 22
 # wrong takes and 7 of 250 right ones fell below.
+#
+# gemini-3.8 (tunatale-tegj.6, 2026-12-23): it hears far less. On the owner's verdicts on 223 one-word takes
+# (25 with a wrong sound over 14 words, 198 right; 98 of them had already passed this check in a render):
+#
+#     cut                                     wrong caught    right failed
+#     -7.8 (this)                                1/25          2/198 (1.0 %)
+#     2nd percentile, leave one word out         2/25          5/198 (2.5 %)
+#     3rd percentile (about -6.7)                5/25          7/198 (3.5 %), four of the five one word
+#     10th percentile (about -4.4)              10/25         21/198 (10.6 %)
+#
+# No cut catches three more within 3 % false alarms, so it stays: it costs few re-draws, and a pass from it
+# says little about a 3.8 word.
 SOUND_CUT = -7.8
 
 _VOWELS = "aeiou"
@@ -288,6 +305,7 @@ def letter_frames(log_probs: np.ndarray, tokens: list[int], blank: int) -> list[
 # judged the first siya, and the check judged the second, which was hushed at
 # 4,973 Hz; the doubled check re-draws that take anyway. Probes, clips and
 # labels: ~/TunaTaleLive/research/ceb-hush-labels-2026-12/ (control.py).
+# Unchanged on gemini-3.8: it agreed with the owner on 43 of 45 takes (rounds 1, 2 and 4: 21/22, 12/12, 10/11).
 HUSH_CUT_HZ = 5400.0
 # A frame is hiss when this share of its power is above _HISS_FLOOR_HZ and it is
 # louder than _HISS_LEVEL of the take's loudest frame; a run shorter than

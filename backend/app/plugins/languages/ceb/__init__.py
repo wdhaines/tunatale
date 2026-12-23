@@ -270,6 +270,11 @@ register(
             # English lines resolve their gain in Language.english()'s table
             # (the renderer keys on the text's language), so the narrator has
             # no entry here.
+            # Unchanged on gemini-3.8 (tunatale-tegj.6, 2026-12-23): 849 live Wolff
+            # 3-4 lines sit within 1 dB of the cast's median level (-20.4) for
+            # every voice: Kore -0.3 (43 lines), Despina +0.9 (11), Charon +0.8
+            # (533), Orus -1.0 (150), Algieba 0.0 (24), Gacrux +0.5 (37), Achernar
+            # -0.1 (3), Aoede 0.0 (48). The widest pair is Charon over Orus, 1.8.
             tts_voice_gain_db={
                 "ceb-PH-KoreGemini": -6.0,
                 "ceb-PH-DespinaGemini": -5.6,

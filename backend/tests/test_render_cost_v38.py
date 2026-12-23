@@ -135,13 +135,14 @@ def test_a_slow_line_is_one_request_per_distinct_word_with_no_ladder_pause(tmp_p
 
 
 # Billed seconds per request, fit on the research rounds' usage (review F4, findings-review-2026-12-14):
-# s = edge silence + s/char * characters spoken. The ladder keeps round 5's model.
+# s = edge silence + s/char * characters spoken. The ladder keeps round 5's model, and a fragment is fit on
+# the live lessons' own clips (tunatale-tegj.6).
 @pytest.mark.parametrize(
     ("text", "kw", "overhead", "per_char"),
     [
         ("Pila bay plete?", dict(line=True), 0.51, 0.0856),  # round 2 D, STYLE_D, n=30
         ("dayon.", {}, 0.69, 0.0840),  # R3-piece, n=60
-        ("sa baay", {}, 0.87, 0.0729),  # R3-frag, n=87
+        ("sa baay", {}, 0.91, 0.0459),  # live drill steps, n=82
         ("sila", dict(phonemes={"sila": "si.ˈla"}, stress_spelling="si-LA"), 0.91, 0.0710),  # ST-MN, n=29
     ],
 )
