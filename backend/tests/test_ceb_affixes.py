@@ -626,7 +626,8 @@ def test_a_linker_reading_never_carries_an_affix(lex_linker):
 
     for host in default_hosts():
         assert all(a.affix == "" for a in analyse(host + "ng", lex_linker)), host
-    assert analyse("nianing", lex_linker) == []  # niani itself decodes as ni- + áni
+    # niani is kini's own case form (Wolff 'niíni, niáni gen., dat.'), once read as ni- + áni 'harvest'
+    assert [(a.root, a.affix) for a in analyse("nianing", lex_linker)] == [("kini", "")]
     assert analyse("ikawng", lex_linker) == analyse("ikawng", lexicon_without_hosts())
 
 

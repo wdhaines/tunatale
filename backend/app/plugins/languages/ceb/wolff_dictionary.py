@@ -177,6 +177,7 @@ class Form:
     short_forms: list[str] = field(default_factory=list)
     xref: tuple[str, str] | None = None  # ('=', 'anáa'), ('see', 'áyu'), ('short for', 'kiri')
     senses: list[Sense] = field(default_factory=list)
+    alts: list[str] = field(default_factory=list)  # a case form's other words: niáni beside niíni
 
 
 @dataclass
@@ -519,6 +520,10 @@ _LABEL = rf"(?:\((?:→|←)\)|-?[{_HEAD_LETTERS}]+(?:-[{_HEAD_LETTERS}]*)*-?(?:
 _LABEL_LIST = rf"{_LABEL}(?:(?:, |/){_LABEL})*"
 
 
+#: The forms 'x, y = z' may point at as a head of its own: a demonstrative's case form.
+_CASE_POINTER = re.compile(r"ni(?:íni|íri|áni|adtu)\b")
+
+
 def _head_at(tokens: list[str], i: int) -> int:
     """Length in tokens of a sub-entry head starting at tokens[i], or 0."""
     rest = " ".join(tokens[i : i + 8])
@@ -535,6 +540,16 @@ def _head_at(tokens: list[str], i: int) -> int:
     # 'preposed' heads a possessive with neither a sense number nor a part of
     # speech ('íla, iláha preposed gen.: their' inside sila).
     if cebuano and (nxt in POS_LABELS or nxt.startswith("{") or nxt in ("short", "preposed")):
+        return n
+    # A demonstrative's case form has its label alone ('niíni, niáni gen., dat.' inside kini, 'niíri
+    # gen. and dat.' inside kiri); unread, it was the end of the example before it (tunatale-qqls).
+    # A pronoun's glossed one is the same ('ninyu gen.: your', 'kaninyu dat.: you' inside kamu). A
+    # bare 'dat.' ('kanímu dat. form.') says nothing: WolffLexicon._dative reads it off the pointer.
+    if cebuano and re.match(r"gen\.|dat\.:", nxt):
+        return n
+    # 'íri, ári = niíri.' and 'adtu = niadtu.' after it: short forms of the case form. One word '= y' is an ordinary
+    # derived word's pointer (158 of them), left as it is read today.
+    if cebuano and nxt == "=" and _CASE_POINTER.match(" ".join(tokens[i + n + 1 :])):
         return n
     return 0
 
@@ -585,6 +600,14 @@ def _word_from_examples(label: str, root: str, senses: list[Sense]) -> str | Non
                 if core in _letters(tok) and _letters(tok) != _letters(root):
                     return tok[0].lower() + tok[1:]
     return None
+
+
+def _case_alternates(label: str, senses: list[Sense], xref: tuple[str, str] | None) -> list[str]:
+    """The other words of a case form's head: niáni beside niíni, and áni beside íni, short for them.
+
+    Any other list ('alabtan, abtanan') keeps its first word alone, as it always has."""
+    case = any(re.match(r"gen\.", s.gloss) for s in senses) or (xref is not None and _CASE_POINTER.match(xref[1]))
+    return re.split(r",\s*", label)[1:] if case else []
 
 
 def parse_entry(paragraph: str) -> Entry:
@@ -639,7 +662,10 @@ def parse_entry(paragraph: str) -> Entry:
             form = compose(label, root_head) or _word_from_examples(label, root_head, senses)
         else:
             form = re.split(r",\s*", label)[0]
-        subs.append(Form(label=label, form=form, shift=shift, short_forms=short, xref=xref, senses=senses))
+        alts = _case_alternates(label, senses, xref)
+        if alts and xref is not None:
+            senses = []  # 'íni, áni short for niíni, niáni.': the second word it is short for, not a meaning
+        subs.append(Form(label=label, form=form, shift=shift, short_forms=short, xref=xref, senses=senses, alts=alts))
     first = paragraph.lstrip("†*").split(" ")[0].rstrip(",")
     return Entry(
         id=first, heads=heads, number=number, root=root, subs=subs, text=paragraph, not_alone=not_alone, source=source

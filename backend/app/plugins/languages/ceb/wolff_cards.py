@@ -153,6 +153,7 @@ def _form_record(form: Form, lex: SpellingLexicon) -> dict:
         "short": [[w, handbook_spelling(w, lex).text] for w in form.short_forms],
         "xref": list(form.xref) if form.xref else None,
         "senses": senses,
+        **({"alts": [[w, handbook_spelling(w, lex).text] for w in form.alts]} if form.alts else {}),
         **_phrase_tail(form, lex),
     }
 
@@ -258,6 +259,13 @@ _POINTER_HOPS = 2
 _CASE_LABEL = re.compile(r"((?:preposed )?gen\.(?: form)?)(?::\s*=\s*(\S+?))?\.?")
 #: A genitive Wolff names by its pronoun instead ('íya preposed gen. form from
 #: siya'), which reads as that pronoun's possessive. Group 2 is the pronoun.
+#: A demonstrative's case form, glossed with its cases alone: 'gen., dat.' (niíni), 'gen. and dat.' (niíri).
+_BOTH_CASES = re.compile(r"gen\.(?:,| and) dat\.")
+_DEMONSTRATIVE = re.compile(r"(?:this|that)\b.*")
+#: A card's English that names one of those cases ('of that (near you)', 'in this').
+_NAMES_CASE = re.compile(r"(?:of|to|in|at|on) th(?:is|at)\b", re.IGNORECASE)
+#: Such a form's sense, as Wolff glosses niánà and niadtu and :meth:`WolffLexicon._case_gloss` the rest.
+_CASE_GLOSS = re.compile(r"gen\.: of th(?:is|at)\b")
 _CASE_FROM = re.compile(r"((?:preposed )?gen\.(?: form)?) from (\S+?)\.?")
 #: A dative pronoun is kan- + the pronoun (kanákù, kaníla), and Wolff gives it no
 #: form of its own: 'kanákù see aku' lands on the pronoun's root.
@@ -955,7 +963,7 @@ class WolffLexicon:
             for fi, f in enumerate(rec["forms"]):
                 if f["wolff"]:
                     self._index.setdefault(letters_key(f["wolff"]), []).append((ei, fi, None))
-                for wolff, hb in f["short"]:
+                for wolff, hb in (*f["short"], *f.get("alts", ())):
                     self._index.setdefault(letters_key(wolff), []).append((ei, fi, hb))
         self._sense_lead = self._index_sense_lead(sense_lead or {})
         self._entry_choice = self._index_entry_choice(entry_choice or {})
@@ -1055,6 +1063,11 @@ class WolffLexicon:
             return None
         # '*líhug': the star marks a root never said bare, and is no part of its head
         target = strip_marks(re.split(r"[ ,]", xref[1])[0]).lower().lstrip("*").split("_")[0]
+        # 'adtu = niadtu.' in kadtu's paragraph means the case form beside it; niadtu's own is 'see kadtu'.
+        for i, f in enumerate(self.entries[ei]["forms"]):
+            named = xref[0] == "=" and f["wolff"] and strip_marks(f["wolff"]).lower() == target
+            if named and any(_CASE_GLOSS.match(s["gloss"]) for s in f["senses"]):
+                return ei, i
         for tei in sorted(self._heads.get(target, []), key=lambda t: t != ei):
             forms = self.entries[tei]["forms"]
             inside = [i for i, f in enumerate(forms) if f["wolff"] and letters_key(f["wolff"]) == word_key]
@@ -1110,6 +1123,7 @@ class WolffLexicon:
         genitive = self._genitive(hit.entry)
         out = []
         for s in senses:
+            s = {**s, "gloss": self._case_gloss(hit.entry, s["gloss"])}
             if genitive is not None and (m := _CASE_LABEL.fullmatch(s["gloss"])):
                 pointer = f" (= {m.group(2)})" if m.group(2) else ""
                 s = {**s, "gloss": f"{m.group(1)}: {genitive}{pointer}"}
@@ -1117,6 +1131,17 @@ class WolffLexicon:
                 s = {**s, "gloss": f"{m.group(1)}: {owner}"}
             out.append(s)
         return out
+
+    def _case_gloss(self, ei: int, gloss: str) -> str:
+        """'gen.: of this; dat.: to, in this (near ...)' for a demonstrative's bare 'gen., dat.' (tunatale-qqls).
+
+        In the shape Wolff writes out for niánà ('gen.: of this', 'dat.: to, at this'), from the
+        entry's own first sense. Any other gloss comes back as it is.
+        """
+        root = next((s["gloss"] for s in self.entries[ei]["forms"][0]["senses"] if s["gloss"]), "")
+        if not (_BOTH_CASES.fullmatch(gloss or "") and _DEMONSTRATIVE.fullmatch(root)):
+            return gloss
+        return f"gen.: of {root.split()[0]}; dat.: to, in {root}"
 
     def _dative(self, hit: _Hit) -> str | None:
         """'him, her' for a kan- pointer onto a personal pronoun's root (kaníya see siya), else None.
@@ -1193,6 +1218,12 @@ class WolffLexicon:
             )
         card = _words(english)
         gloss = {h: [s["gloss"] for s in self._senses(h)] for h in hits}
+        if _NAMES_CASE.match(english):
+            # 'of that' shares its one content word with ánà 'do like that' as much as with
+            # niánà's genitive, and 'of this' none with áni 'harvest': the case decides.
+            cased = [h for h in hits if any(_CASE_GLOSS.match(g) for g in gloss[h])]
+            if len(cased) == 1:
+                return cased[0]
         # Tiers, in order: the same words, then a synonym or a kind of it, then
         # the card word's own definition (tunatale-h0q3.2, the owner: "allow
         # synonyms or close meanings").
@@ -1937,13 +1968,16 @@ class WolffLexicon:
             if having is not None and having[1] is form:
                 gloss = having[2]
             out.append(f"<div>From the root <b>{html.escape(root['hb'])}</b> {html.escape(gloss)}</div>")
-        out.append(self._sense_list(form))
+        out.append(self._sense_list(form, hit.entry))
         # The verb's rows name each affix's subject; a card with no verb line keeps the list.
         listed = self._subjects(form) if subjects else ""
         if listed:
             out.append('<div class="wolff-h">Who is the subject</div><ul>' + listed + "</ul>")
         related = [
-            (f["hb"] or f["label"], next((s["gloss"] for s in f["senses"] if s["gloss"]), ""))
+            (
+                f["hb"] or f["label"],
+                self._case_gloss(hit.entry, next((s["gloss"] for s in f["senses"] if s["gloss"]), "")),
+            )
             for i, f in enumerate(rec["forms"])
             if i not in (0, hit.form) and f["senses"]
         ][:_RELATED]
@@ -1964,7 +1998,7 @@ class WolffLexicon:
             out.append('<div class="wolff-h">Not to be confused with</div><ul>' + items + "</ul>")
         return "".join(out)
 
-    def _sense_list(self, form: dict) -> str:
+    def _sense_list(self, form: dict, ei: int) -> str:
         out, pos, items = [], None, []
 
         def flush():
@@ -1974,6 +2008,7 @@ class WolffLexicon:
                 items.clear()
 
         for s in _meanings(form):
+            s = {**s, "gloss": self._case_gloss(ei, s["gloss"])}
             if s["pos"] != pos:
                 flush()
                 pos = s["pos"]
