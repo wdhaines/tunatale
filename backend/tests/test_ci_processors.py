@@ -1,6 +1,6 @@
 """Which processor tests what (tunatale-9i5k.7).
 
-The box is x64 and the laptop is arm64. CI's two backend jobs run on arm64 because it is faster,
+The box is x64 and the laptop is arm64. CI's two backend jobs run on arm64 (free, and steadier),
 so the box's own processor is tested only by the suite deploy.yml runs before it builds an image.
 Losing that job, or its place before the build, would ship untested code with every check green.
 """

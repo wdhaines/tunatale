@@ -60,8 +60,10 @@ Measure that again before adding a seventh. The `E2E shard check` step fails if 
 in neither half or in both.
 
 **Processors** (tunatale-9i5k.7, owner 2026-12-23). `backend` and `backend-hostile-hour` run
-on GitHub's arm64 machines, which are free for a public repo and faster; `frontend`, `e2e`
-and `anki-gates` run on x64. The laptop is arm64 and the box is x64, so the suite's only run
+on GitHub's arm64 machines, which are free for a public repo; `frontend`, `e2e` and
+`anki-gates` run on x64. The gain is in the slow runs: over five runs a side `backend` went
+from a median of 178 s (154 to 226) to 169 s (160 to 184), and `backend-hostile-hour` did not
+move (150 and 154 s). Both kinds of machine come in a fast and a slow version. The laptop is arm64 and the box is x64, so the suite's only run
 on the box's processor is the `suite` job in `deploy.yml`. The image build needs it, and
 builds the commit it tested. If that job is red while CI is green, suspect a difference
 between the processors, and do not loosen a tolerance to get past it.

@@ -99,7 +99,7 @@ env:
 # harmonise them. See `.claude/rules/testing.md` § "What a green gate means".
 jobs:
   backend:
-    # arm64: free and faster. The box is x64, so deploy.yml runs the suite there (tunatale-9i5k.7).
+    # arm64: free, and steadier. The box is x64, so deploy.yml runs the suite there (tunatale-9i5k.7).
     runs-on: ubuntu-26.04-arm
     defaults:
       run:
@@ -303,7 +303,7 @@ jobs:
   # arithmetic across ANKI_ROLLOVER_HOUR before suspecting product code. The
   # signature is an off-by-one-day count (`got 1, expected 2`).
   backend-hostile-hour:
-    # arm64: free and faster. The box is x64, so deploy.yml runs the suite there (tunatale-9i5k.7).
+    # arm64: free, and steadier. The box is x64, so deploy.yml runs the suite there (tunatale-9i5k.7).
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 20
     defaults:
