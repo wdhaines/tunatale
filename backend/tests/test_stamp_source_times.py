@@ -8,7 +8,6 @@ that passes on old code.
 from __future__ import annotations
 
 import os
-import py_compile
 import subprocess
 import sys
 from pathlib import Path
@@ -82,14 +81,18 @@ def test_a_compiled_file_is_used_again_until_the_source_changes(tmp_path):
     source = tmp_path / "mod.py"
     source.write_text("print('old')\n")
     stamp([source])
-    compiled = Path(py_compile.compile(str(source)))
-    # tell the compiled file apart from the source: swap a constant inside it, same length
-    compiled.write_bytes(compiled.read_bytes().replace(b"old", b"pyc"))
+    env = os.environ | {"PYTHONPYCACHEPREFIX": str(tmp_path / "compiled")}  # as CI sets it
 
     def run() -> str:
-        cmd = [sys.executable, "-B", "-c", "import mod"]
-        env = {k: v for k, v in os.environ.items() if k != "PYTHONPYCACHEPREFIX"}
+        cmd = [sys.executable, "-c", "import mod"]
         return subprocess.run(cmd, cwd=tmp_path, env=env, capture_output=True, text=True, check=True).stdout.strip()
+
+    env.pop("PYTHONDONTWRITEBYTECODE", None)
+    assert run() == "old"  # writes the compiled file
+    # tell it apart from the source: swap a constant inside it, same length
+    (compiled,) = (tmp_path / "compiled").rglob("mod.*.pyc")
+    compiled.write_bytes(compiled.read_bytes().replace(b"old", b"pyc"))
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
 
     assert run() == "pyc"
     source.write_text("print('old')\n")  # a fresh checkout: same content, today's time
