@@ -167,6 +167,8 @@ log_step() {
 
   log_step backend "Language literal check" uv run python scripts/check_language_literals.py
 
+  log_step backend "Exercise kind check" uv run python scripts/check_exercise_kinds.py
+
   log_step backend "Date today check" uv run python scripts/check_date_today.py
 
   log_step backend "Anki day index check" uv run python scripts/check_anki_day_index.py

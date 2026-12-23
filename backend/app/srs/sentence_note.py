@@ -14,7 +14,8 @@ from __future__ import annotations
 import html
 import re
 
-from app.srs.drill_card import CHOICE, DrillCard, DrillView
+from app.exercises.types import CHOICE
+from app.srs.drill_card import DrillCard, DrillView
 from app.srs.sentence_card import Cue, Gloss, SentenceCard, rich
 
 #: The whole line's cloze number.
@@ -257,7 +258,7 @@ def drill_note_fields(view: DrillView, *, media: dict[str, str], source: str) ->
     where an exercise's item is from. No speaker: the
     bubbles show none; ``CueSpeaker`` carries the step count instead (``_step_label``). A ``choice`` step (an exercise's) is ``_choice_note_fields``.
     """
-    if view.kind == CHOICE:
+    if view.kind == CHOICE.key:
         return _choice_note_fields(view, media=media, source=source)
     for text in (view.answer, view.english):
         if any(mark in text for mark in _CLOZE_MARKS):

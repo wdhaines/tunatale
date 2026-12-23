@@ -65,17 +65,9 @@ import json
 import re
 from dataclasses import asdict, dataclass
 
+from app.exercises.types import CHOICE, SUBSTITUTION, TRANSFORMATION, CardPolicy, exercise_type
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.sentence_card import SENTENCE_KEY_PREFIX
-
-#: Kinds that rotate: one card per drill.
-ROTATING_KINDS = ("substitution", "transformation", "true_false")
-#: An exercise's own kind: blanks to fill from a list of choices (tunatale-h0q3.45).
-CHOICE = "choice"
-#: The kinds an exercise may be: never one card per step.
-EXERCISE_KINDS = (CHOICE, *ROTATING_KINDS)
-#: Kinds that make one card per step.
-PER_STEP_KINDS = ("question_answer",)
 
 #: A card set's name: the card list's own rule (``lesson_cards`` validates ``set`` with
 #: it), so every set a card list accepts makes a key :func:`is_drill_key` recognises.
@@ -241,9 +233,9 @@ class DrillCard:
         guid (tunatale-adxy)."""
         if self.step is not None:
             return self.steps[self.step].cue
-        if self.kind == CHOICE:
+        if self.kind == CHOICE.key:
             return unbracketed(self.steps[0].answer)
-        return self.model if self.kind == "substitution" else self.steps[0].cue
+        return self.model if self.kind == SUBSTITUTION.key else self.steps[0].cue
 
     def _where(self, step: DrillStep) -> str:
         where = self.title
@@ -264,19 +256,19 @@ class DrillCard:
         s = self.step_at(passed)
         this = self.steps[s]
         before = before_cue = before_media = before_cue_media = before_english = before_cue_english = None
-        if self.step is None and self.kind == "substitution":
+        if self.step is None and self.kind == SUBSTITUTION.key:
             if s == 0:
                 before, before_media = self.model_written or self.model, MODEL_MEDIA
                 before_english = self.model_english
             else:
                 before, before_media = self.steps[s - 1].answer_shown, answer_media(s - 1)
                 before_english = self.steps[s - 1].english
-        elif self.step is None and self.kind == "transformation":
+        elif self.step is None and self.kind == TRANSFORMATION.key:
             p = (s - 1) % len(self.steps)
             before_cue, before_cue_media = self.steps[p].cue_shown, cue_media(p)
             before, before_media = self.steps[p].answer_shown, answer_media(p)
             before_cue_english, before_english = self.steps[p].cue_english, self.steps[p].english
-        choice = self.kind == CHOICE
+        choice = self.kind == CHOICE.key
         return DrillView(
             step=s,
             of=len(self.steps),
@@ -309,7 +301,7 @@ class DrillCard:
         question-and-answer step's cue is a question, not a word, so it asks for none. The spoken
         text, never the written one: it is unaccented, as a lemma is.
         """
-        if self.kind == CHOICE:
+        if self.kind == CHOICE.key:
             return {p.text.casefold() for s in self.steps for p in answer_parts(s.answer) if p.hidden}
         if self.step is not None:
             return set()
@@ -318,7 +310,7 @@ class DrillCard:
     def media_kinds(self) -> list[tuple[str, str]]:
         """``(media kind, the text its clip says)`` for every clip any view of this card plays."""
         wanted: list[tuple[str, str]] = []
-        if self.step is None and self.kind == "substitution":
+        if self.step is None and self.kind == SUBSTITUTION.key:
             wanted.append((MODEL_MEDIA, self.model))
         indices = range(len(self.steps)) if self.step is None else (self.step,)
         for k in indices:
@@ -326,7 +318,7 @@ class DrillCard:
                 wanted.append((cue_media(k), self.steps[k].cue))
             answer = self.steps[k].answer
             # Only a choice step marks its blanks with brackets; a drill's answer is voiced as written (R5).
-            wanted.append((answer_media(k), unbracketed(answer) if self.kind == CHOICE else answer))
+            wanted.append((answer_media(k), unbracketed(answer) if self.kind == CHOICE.key else answer))
         return wanted
 
     def to_json(self) -> str:
@@ -366,7 +358,9 @@ class DrillCard:
             source="user",
             disambig_key=self.key,
             card_type="cloze",
-            source_sentence=bracket_cloze(self.steps[0].answer) if self.kind == CHOICE else f"{{{{c1::{self.text}}}}}",
+            source_sentence=bracket_cloze(self.steps[0].answer)
+            if self.kind == CHOICE.key
+            else f"{{{{c1::{self.text}}}}}",
             source_lesson_id=self.card_set,
             card_data=self.to_json(),
         )
@@ -393,7 +387,7 @@ def drill_cards(card_set: str, n: int, drill: dict, *, exercise: bool = False) -
         picture=drill.get("picture", "") if exercise else "",
         model_english=drill.get("model_english", ""),
     )
-    if kind in PER_STEP_KINDS:
+    if exercise_type(kind).cards is CardPolicy.PER_STEP:
         return [DrillCard(**{**base.__dict__, "step": k}) for k in range(len(steps))]
     return [base]
 

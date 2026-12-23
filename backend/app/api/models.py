@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.exercises.types import ExerciseKind
+
 # ── SRS models ──────────────────────────────────────────────────────────────
 
 
@@ -1034,7 +1036,7 @@ class ItemDrill(BaseModel):
     empty.
     """
 
-    kind: Literal["substitution", "transformation", "true_false", "question_answer", "choice"]
+    kind: ExerciseKind
     step: int
     of: int
     cue: str

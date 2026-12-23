@@ -45,6 +45,7 @@ backend/app/auth
 backend/app/cards
 backend/app/cards/media
 backend/app/common
+backend/app/exercises
 backend/app/generation
 backend/app/llm
 backend/app/media
@@ -67,6 +68,7 @@ backend/app/storage
 | `config.py`, `main.py`, `auth/`, `common/`, `logging_sink.py` | settings, app assembly, accounts, cross-cutting helpers | §2 |
 | `languages.py`, `plugins/languages/{sl,no,tl,ceb}` | the language registry and its plugins | §3 |
 | `models/` | pure domain models (no I/O) | §4 |
+| `exercises/` | the one list of exercise types: each kind's cue, voices, cards and opening line (no app imports) | §6 |
 | `llm/` | Groq client, cassettes, usage ledger, priority gate | §5 |
 | `generation/`, `storage/` | curriculum planning, story generation, glossing, section building; `ContentStore` | §6 |
 | `audio/` | TTS services, rendering, cues, cost accounting | §7 |
@@ -4761,6 +4763,7 @@ grep -o 'log_step backend "[^"]*" uv run python scripts/[a-z_]*\.py' test.sh | s
 "Build NST lexicon" -> scripts/build_nst_lexicon.py
 "Mock boundary check" -> scripts/check_mock_boundaries.py
 "Language literal check" -> scripts/check_language_literals.py
+"Exercise kind check" -> scripts/check_exercise_kinds.py
 "Date today check" -> scripts/check_date_today.py
 "Anki day index check" -> scripts/check_anki_day_index.py
 "Singular database_url check" -> scripts/check_singular_database_url.py
@@ -4782,6 +4785,7 @@ What each guards:
 |---|---|
 | `check_mock_boundaries.py` | tests mock only at process/network boundaries (§14.5) |
 | `check_language_literals.py` | no `"sl"`/`"no"`, `Slovene`, `classla`, `*-Neural` literals in `app/**` outside allowlisted plugin modules (§3) |
+| `check_exercise_kinds.py` | no exercise kind (`"substitution"`, `"choice"`, ...) spelled out in `app/**` outside `app/exercises/` (§6) |
 | `check_date_today.py` | no `date.today()` composed into Anki-day arithmetic (§9) |
 | `check_anki_day_index.py` | no `compute_anki_day_index` call in `app/` whose day is "now" or omitted: that function decodes stored day markers and runs a day ahead of Anki between local midnight and 04:00 (Layer 91, §9.5) |
 | `check_singular_database_url.py` | nothing reads the singular `settings.database_url` directly; on a multi-language install it names one fixed language, so the failure is silent. Callers go through `resolve_language_context` |
