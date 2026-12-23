@@ -1,8 +1,8 @@
 """scripts/stamp_source_times.py: a file's modified time says what is in it (tunatale-9i5k.4).
 
-Python and pytest trust a compiled file when the source's modified time and size match the ones
-written in it. CI restores compiled files from an earlier run, so a wrong time here is a test
-that passes on old code.
+Python trusts a compiled file when the source's modified time and size match the ones written in
+it. CI restores compiled files from an earlier run, so a wrong time on an app file is a test that
+passes on old code. (pytest checks its rewritten test files by a hash of the source instead.)
 """
 
 from __future__ import annotations

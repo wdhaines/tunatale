@@ -18,11 +18,16 @@ runs:
     # A checkout is fresh, so every pytest run used to compile about 650 test files again in
     # each of its workers before the first test: 40 s in `backend` (tunatale-9i5k.4).
     #
-    # ⚠️ What keeps a stale compiled file from passing a test on old code: Python and pytest
-    # compare the source's modified time and size with the ones in the compiled file, and
-    # stamp_source_times.py makes that time from the file's bytes. The cache key does NOT do
-    # it: restore-keys hands a PR main's files on purpose, so that it compiles only what it
-    # changed. Never restore without the stamp step after it.
+    # ⚠️ What keeps a stale compiled file from passing a test on old code: Python compares the
+    # source's modified time and size with the ones in the compiled file, and
+    # stamp_source_times.py makes that time from the file's bytes. That is what protects the
+    # app's files; pytest checks its rewritten test files by a hash of the source, so those
+    # are safe either way. The cache key does NOT do it: restore-keys hands a PR main's files
+    # on purpose, so that it compiles only what it changed. Never restore without the stamp
+    # step after it.
+    #
+    # The processor is not in the key, on purpose: compiled files do not depend on it, the
+    # job that saves them runs on arm64, and `anki-gates` restores them on x64.
     #
     # Only main saves (the `backend` job's last step): a PR can read main's caches, and one
     # save per main run is all the room this should take.
@@ -31,9 +36,9 @@ runs:
       uses: actions/cache/restore@v6
       with:
         path: ${{ github.workspace }}/.ci-pycache
-        key: pycache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('backend/.python-version', 'backend/uv.lock') }}-${{ hashFiles('backend/app/**/*.py', 'backend/tests/**/*.py', 'backend/scripts/**/*.py') }}
+        key: pycache-${{ runner.os }}-${{ hashFiles('backend/.python-version', 'backend/uv.lock') }}-${{ hashFiles('backend/app/**/*.py', 'backend/tests/**/*.py', 'backend/scripts/**/*.py') }}
         restore-keys: |
-          pycache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('backend/.python-version', 'backend/uv.lock') }}-
+          pycache-${{ runner.os }}-${{ hashFiles('backend/.python-version', 'backend/uv.lock') }}-
 
     - name: Stamp the sources
       shell: bash

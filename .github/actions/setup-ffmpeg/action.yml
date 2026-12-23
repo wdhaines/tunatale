@@ -9,8 +9,9 @@ runs:
     # This action used to install Ubuntu's ffmpeg: a 94 MB dependency closure off a mirror
     # that took 1m48s to 4m28s and at times hung (tunatale-ouk.1, .2, .5). The pinned build
     # is one binary of about 20 MB in the Actions cache, so a warm run makes no request
-    # outside GitHub. ONLY the `backend` job uses it: the other jobs were each shown not to
-    # need ffmpeg (see the notes in ci.yml where their steps used to be).
+    # outside GitHub. In CI only the `backend` job uses it: the other jobs were each shown
+    # not to need ffmpeg (see the notes in ci.yml where their steps used to be). deploy.yml's
+    # suite uses it too, on x64, so the cache holds one build per processor.
     #
     # ImageOS is a runner PROCESS variable, not in the `env` context, so the key is computed
     # in a step. It is in the key because the binary links the OS's own libc and zlib. The

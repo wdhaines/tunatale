@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Give every Python source a modified time made from its content (tunatale-9i5k.4).
 
-Python and pytest use a compiled file only when the source's modified time and size are the ones
-written in it. In CI a checkout and ``uv sync`` both set today's time, so compiled files kept from
+Python uses a compiled file only when the source's modified time and size are the ones written in
+it. (pytest checks its rewritten test files by a hash of the source instead, so what the stamp
+protects is the app's files.) In CI a checkout and ``uv sync`` both set today's time, so compiled files kept from
 an earlier run would all be ignored. With the time made from the content, the same content is
 always current and a changed file never is.
 

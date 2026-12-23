@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -217,14 +216,13 @@ def test_installed_deps_are_not_installed_again(tmp_path):
     assert all(c.get("tool") != "bun" for c in calls)
 
 
-def test_the_cloud_cpu_budget_scale_is_cis(tmp_path):
-    # A cloud container is an x86 Linux box like CI's runners, so it reads ~1.7x the laptop after
-    # calibration (tests/_helpers/cpu_budget.py). Its first gate failed two tests on budget
-    # (the Wolff sweep 22.07 s against 20 s; CI measured 21.8 s). The scale is CI's, not a second guess.
-    ci = (_REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    (ci_scale,) = set(re.findall(r"--cpu-budget-scale=(\S+)", ci))
+def test_the_cloud_cpu_budget_scale_is_the_x86_one(tmp_path):
+    # A cloud container is an x86 Linux box and reads ~1.7x the laptop after calibration
+    # (tests/_helpers/cpu_budget.py). Its first gate failed two tests on budget (the Wolff sweep
+    # 22.07 s against 20 s; GitHub's x86 runner measured 21.8 s). ci.yml passes no scale: its
+    # budget job runs on arm64 since tunatale-9i5k.7, which reads like the laptop.
     _, env_text, _ = _run(tmp_path, _project(tmp_path), remote="true")
-    assert f"export TT_CPU_BUDGET_SCALE={ci_scale}" in env_text.splitlines()
+    assert "export TT_CPU_BUDGET_SCALE=1.8" in env_text.splitlines()
 
 
 def test_the_gate_reads_the_scale_and_defaults_to_the_laptops():

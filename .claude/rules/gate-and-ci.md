@@ -59,6 +59,15 @@ second machine makes it faster. There is room for a sixth job: over 106 runs bet
 Measure that again before adding a seventh. The `E2E shard check` step fails if a spec is
 in neither half or in both.
 
+**Processors** (tunatale-9i5k.7, owner 2026-12-23). `backend` and `backend-hostile-hour` run
+on GitHub's arm64 machines, which are free for a public repo and faster; `frontend`, `e2e`
+and `anki-gates` run on x64. The laptop is arm64 and the box is x64, so the suite's only run
+on the box's processor is the `suite` job in `deploy.yml`. The image build needs it, and
+builds the commit it tested. If that job is red while CI is green, suspect a difference
+between the processors, and do not loosen a tolerance to get past it.
+`tests/test_ci_processors.py` holds the arrangement. The CPU budget's scale belongs to one
+processor: re-measure it if `backend` moves again (`tests/_helpers/cpu_budget.py`).
+
 - `backend` runs its pytest at `Etc/GMT-3` (UTC+3) in CI only; the local gate
   stays UTC, so every change is still tested at both offsets. That band is where
   the only offset bug this repo has found reproduces; a matrix at the extremes
@@ -87,9 +96,11 @@ in neither half or in both.
   `backend` (PR #572, owner 2026-12-13).
 - `backend`, `backend-hostile-hour` and `anki-gates` start from the Python files main's
   last run compiled (`.github/actions/compiled-python`, tunatale-9i5k.4). A stale one
-  would pass a test on old code; what prevents it is
+  app file would pass a test on old code; what prevents it is
   `backend/scripts/stamp_source_times.py`, which makes each source's modified time from
-  its bytes, not the cache key. Never restore that cache without the stamp step.
+  its bytes, not the cache key. (pytest checks its rewritten test files by a hash of the
+  source, so those are safe either way.) Never restore that cache without the stamp step.
+  Its key leaves the processor out: `backend` saves on arm64, `anki-gates` restores on x64.
 - CI installs lean: every backend job runs `uv sync --no-default-groups --group
   dev` with `UV_NO_SYNC: "1"` at job level, so classla, stanza, torch and
   transformers are absent. A test may import only what the `dev` group declares;
