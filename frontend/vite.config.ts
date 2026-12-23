@@ -64,6 +64,24 @@ const serverOptions = {
 		: { '/api': `http://localhost:${process.env.API_PORT ?? 8000}` }
 };
 
+const TEST_FILES = ['src/**/*.{test,spec}.{js,ts}', 'tests/**/*.test.ts'];
+
+// The test files that replace `window` or `location` themselves (vi.stubGlobal,
+// Object.defineProperty). A VM context refuses that ("Cannot redefine property"),
+// so these run in the `forks` project below, with a new jsdom each.
+//
+// A new test that fails with "Cannot redefine property: window" (or location):
+// first try not to replace it (set `window.location.hash`, use history.pushState,
+// spy on one method). If it must, add its file here.
+const STUBS_WINDOW = [
+	'src/lib/api.test.ts',
+	'src/lib/components/LanguageSelector.test.ts',
+	'src/lib/languageOwner.test.ts',
+	'src/lib/stores/auth.svelte.test.ts',
+	'src/lib/stores/lessonModePref.svelte.test.ts',
+	'src/routes/**/load.languageHop.test.ts'
+];
+
 export default defineConfig({
 	plugins: [
 		// SvelteKit 3 reads no svelte.config.js: both the Svelte compiler options and
@@ -121,8 +139,28 @@ export default defineConfig({
 		conditions: ['browser']
 	},
 	test: {
-		include: ['src/**/*.{test,spec}.{js,ts}', 'tests/**/*.test.ts'],
-		// NOT plain 'jsdom' — see tests/jsdom-storage-env.ts, which is jsdom with
+		// Two projects, because starting a jsdom per file was about 40% of the run
+		// (tunatale-9i5k.5). `vmForks` keeps the worker process and gives each file its
+		// own VM context, so files stay isolated from each other, which `isolate: false`
+		// does not do. Not `vmThreads`: a timezone a test sets does not take effect there.
+		//
+		// `include` belongs in the projects. At this level it is merged into both, and
+		// every file runs twice.
+		projects: [
+			{
+				extends: true,
+				test: {
+					name: 'vm',
+					pool: 'vmForks',
+					// Plain jsdom: the Node Storage problem below does not reach a VM context.
+					environment: 'jsdom',
+					include: TEST_FILES,
+					exclude: ['**/node_modules/**', ...STUBS_WINDOW]
+				}
+			},
+			{ extends: true, test: { name: 'forks', include: STUBS_WINDOW } }
+		],
+		// The `forks` project's environment. NOT plain 'jsdom' — see tests/jsdom-storage-env.ts, which is jsdom with
 		// Node's built-in Storage globals removed first.
 		//
 		// Node 26 (arrived here via brew, 2026-09-01) defines `localStorage` and

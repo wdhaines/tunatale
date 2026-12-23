@@ -4337,7 +4337,7 @@ The frontend is a SvelteKit single-page app in `frontend/`, built with `adapter-
 Production needs no Node process. The `sveltekit()` plugin in `frontend/vite.config.ts` uses `adapter-static` with `fallback: 'index.html'`: nothing is prerendered, every path gets the same shell and the client router takes over. The consequence is that the host must serve `index.html` for unknown paths or deep links 404 (§15 covers the Caddy side). The data routes also declare `export const ssr = false`, and `#lib/api.ts` speaks to relative `/api/...` paths, so the dev server's Vite proxy and production's reverse proxy are interchangeable.
 
 ```bash
-cd frontend/src/routes && find . -name '+page.svelte' | sort; grep -n "adapter(" ../../vite.config.ts
+cd frontend/src/routes && find . -name '+page.svelte' | sort; grep "adapter(" ../../vite.config.ts
 ```
 
 ```output
@@ -4355,7 +4355,7 @@ cd frontend/src/routes && find . -name '+page.svelte' | sort; grep -n "adapter("
 ./review-sessions/[sessionId]/+page.svelte
 ./review/+page.svelte
 ./settings/+page.svelte
-115:			adapter: adapter({ fallback: 'index.html' })
+			adapter: adapter({ fallback: 'index.html' })
 ```
 
 | Route | What it is |
