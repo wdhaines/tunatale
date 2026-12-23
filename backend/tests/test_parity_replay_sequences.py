@@ -50,8 +50,8 @@ DR = 0.86  # the live deck's desired_retention (stability is dr-independent; mat
 
 # Same arch-aware precision stance as test_parity_fsrs_f32: numpy f32 transcendentals
 # are bit-reproducible with fsrs-rs's Rust libm only on the deploy arch (arm64); on x86
-# CI they differ ~1 ULP, which can tip a 4dp/3dp boundary. Strict storage-equality on
-# arm64 (enforced by local ./test.sh pre-commit), ±1-quantum tolerance elsewhere.
+# they differ ~1 ULP, which can tip a 4dp/3dp boundary. Strict storage-equality on
+# arm64 (./test.sh and CI), ±1-quantum tolerance elsewhere.
 _STRICT = platform.machine().lower() in ("arm64", "aarch64")
 
 _RATING_ATTR = {Rating.AGAIN: "again", Rating.HARD: "hard", Rating.GOOD: "good", Rating.EASY: "easy"}
@@ -81,7 +81,7 @@ def _assert_close(tt_stored: float, anki_raw: float, quantize, quantum: float, m
 
     Anki's stored value is ``quantize(anki_raw)`` (Anki's ``round_to_places``, which
     ``_quantize_*`` mirrors). On the deploy arch (arm64) the two are bit-identical, so we
-    assert exact storage equality. On x86 CI, fsrs-rs's Rust libm and numpy's f32 differ
+    assert exact storage equality. On x86 (deploy.yml's suite), fsrs-rs's Rust libm and numpy's f32 differ
     by ~1 ULP, which can tip a single quantization boundary — so we allow ±1 quantum
     (1e-4 stability / 1e-3 difficulty), far below any real-formula-bug delta. NOTE the
     raw value must be quantized first: comparing the stored value against the *raw* value

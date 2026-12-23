@@ -14,7 +14,8 @@ workload (:func:`_calibrate`) and scales what it measures, so a slower core gets
 proportionally more time. The loop is small and pure Python, and real tests run under
 coverage over much more memory, so an x86 Linux machine still reads ~1.7x the laptop after
 calibration (measured 2026-11-05 on a GitHub runner: the Wolff sweep 21.8 s vs 12.6 s, a
-warm test 1.06 s vs ~0.6 s). A cloud session declares that residual with
+warm test 1.06 s vs ~0.6 s; one run on 2026-12-23 read only 1.2-1.3x, so 1.8 is loose now:
+measure again before relying on it). A cloud session declares that residual with
 ``--cpu-budget-scale``. CI's ``backend`` job runs on arm64 and passes none: there the same
 tests read 0.73-0.93x the laptop on a Neoverse V3 and 0.94-1.14x on an N2 (2026-12-23).
 To measure a new processor, run the suite there and on an idle laptop with

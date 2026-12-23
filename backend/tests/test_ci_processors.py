@@ -22,6 +22,10 @@ def _runs(job: dict) -> str:
     return "\n".join(step.get("run", "") for step in job["steps"])
 
 
+def _image_steps(job: dict) -> list[dict]:
+    return [step for step in job["steps"] if step.get("uses", "").startswith("docker/build-push-action")]
+
+
 def test_only_the_two_backend_jobs_run_on_arm64():
     assert {name: job["runs-on"] for name, job in _jobs("ci.yml").items()} == {
         "backend": _ARM64,
@@ -35,6 +39,9 @@ def test_only_the_two_backend_jobs_run_on_arm64():
 def test_no_image_is_built_before_the_suite_passes_on_x64():
     jobs = _jobs("deploy.yml")
     assert jobs["suite"]["runs-on"] == _X64
+    # Every job that can push an image, not only the one called `build`.
+    pushing = {name for name, job in jobs.items() if _image_steps(job)}
+    assert pushing == {"build"}
     assert jobs["build"]["needs"] == "suite"
     # `if:` or `continue-on-error` is how a red suite could still reach the build.
     for job in jobs.values():
@@ -58,6 +65,10 @@ def test_the_commit_built_is_the_commit_tested():
     (checkout,) = [step for step in jobs["build"]["steps"] if step.get("uses", "").startswith("actions/checkout")]
     assert checkout["with"]["ref"] == "${{ needs.suite.outputs.sha }}"
     assert jobs["suite"]["outputs"]["sha"] == "${{ steps.rev.outputs.sha }}"
+    # The tag names the commit too: github.sha is the dispatching branch's head, not the ref's.
+    tags = [step["with"]["tags"].strip() for step in _image_steps(jobs["build"])]
+    assert len(tags) == 2
+    assert all(tag.endswith(":${{ needs.suite.outputs.sha }}") and "\n" not in tag for tag in tags)
 
 
 def test_compiled_python_files_are_shared_across_processors():

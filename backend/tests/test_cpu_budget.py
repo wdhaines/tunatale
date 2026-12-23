@@ -159,7 +159,7 @@ def test_caches_its_own_work():
 
 
 def test_an_allowance_multiplies_every_budget(pytester, small_budget):
-    # CI's --cpu-budget-scale: a 0.06 s burn is over 0.02 s, but not over 0.02 s x 10.
+    # --cpu-budget-scale, which an x86 cloud session passes: a 0.06 s burn is over 0.02 s, but not over 0.02 s x 10.
     result = _run(pytester, enforce=True, allowance=10.0)
     assert result.ret == pytest.ExitCode.OK
     assert "CPU budget" not in result.stdout.str()

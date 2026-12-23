@@ -43,7 +43,7 @@ from app.srs.fsrs import DEFAULT_FSRS5_PARAMS, _quantize_stability, schedule
 fsrs_rs_python = pytest.importorskip("fsrs_rs_python")
 
 # Arch-aware storage-precision compare (see test_parity_fsrs_f32 for the rationale):
-# strict equality at the 4dp grid on the deploy arch (arm64), ±1 quantum on x86 CI where
+# strict equality at the 4dp grid on the deploy arch (arm64), ±1 quantum on x86 (deploy.yml's suite) where
 # numpy's f32 libm and fsrs-rs's Rust libm differ ~1 ULP and can tip a rounding boundary.
 _STRICT = platform.machine().lower() in ("arm64", "aarch64")
 

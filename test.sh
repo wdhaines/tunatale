@@ -238,8 +238,8 @@ nst_rc=$?
   # a warm re-run and scaled to this machine (tests/_helpers/cpu_budget.py). CI's
   # `backend` job passes it too. Added after one fixture quietly put ~1 s on ~70
   # tests and the backend job crept from 3 to 5 min (tunatale-1l26.14). TT_CPU_BUDGET_SCALE is
-  # unset on the laptop (1, the reference); a cloud session gets CI's 1.8 from
-  # .claude/hooks/cloud_session_setup.py, since that container is x86 Linux like CI's runners.
+  # unset on the laptop (1, the reference); a cloud session gets 1.8 from
+  # .claude/hooks/cloud_session_setup.py, since that container is x86 Linux. CI (arm64) passes none.
   log_step backend "Tests" uv run pytest --run-oracle -n 6 --cpu-budget=enforce --cpu-budget-scale="${TT_CPU_BUDGET_SCALE:-1}"
 
   # Clean up coverage data file left by pytest --cov

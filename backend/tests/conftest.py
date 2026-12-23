@@ -954,7 +954,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "--cpu-budget-scale",
         type=float,
         default=1.0,
-        help="Multiply every CPU budget: an environment's measured residual after calibration (CI passes it).",
+        help="Multiply every CPU budget: an environment's measured residual after calibration (an x86 cloud session passes it).",
     )
     parser.addoption(
         "--record-rollover-readers",
