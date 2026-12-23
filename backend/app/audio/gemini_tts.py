@@ -142,7 +142,8 @@ ENUNCIATION_VERSION = 3
 # set to one length, every other pause is shut, and the speech is sped with its
 # pitch kept. The three numbers are the owner's ear on 25 lines (2026-10-13):
 # together they make an Enunciated line about 1.4 times its natural-speed twin,
-# where the takes as spoken ran about 2.1 times.
+# where the takes as spoken ran about 2.1 times. 2.5 only: a 3.8 slow line is
+# its words said alone and joined (``ladder_cut.join_words``).
 #
 # They are IN the cached audio and NOT in the cache key. Change one and bump
 # ENUNCIATION_VERSION with it, or clips already cached keep the old gaps (a
@@ -154,7 +155,8 @@ ENUNCIATED_SPEECH_SPEED = 1.5
 # How fast this provider's voices speak: characters of text per second of audio
 # at speakingRate 1.0, measured on real Cebuano renders. Two readers: the cost
 # estimate (``render_cost``, which bills by audio length) and the repeat guard
-# below. A different language's pace would move both.
+# below. A different language's pace would move both. gemini-3.8 has its own
+# (``gemini38_tts.CHARS_PER_SECOND``) and never reads this one.
 CHARS_PER_SECOND = 11.0
 
 # ── The repeat guard on a prompted line (bd tunatale-u8nz.28, u8nz.31) ───────
@@ -198,6 +200,9 @@ CHARS_PER_SECOND = 11.0
 # NOT covered: a key phrase's pieces, which are told their reading too. Said
 # once, 52 of them ran a median 1.31 and up to 1.85 ("ko sa haya"), so this
 # factor would throw good takes away. Pieces need a table of their own first.
+#
+# Both factors are 2.5's alone: a 3.8 line is measured by
+# ``gemini38_tts.line_limit_seconds``, whose table is beside it (tunatale-tegj.6).
 REPEAT_SPEECH_FACTOR = 1.8
 ENUNCIATED_REPEAT_SPEECH_FACTOR = 2.5
 REPEAT_FACTOR_MEASURED_ON_VERSION = 3
@@ -236,6 +241,11 @@ MAX_LINE_TAKES = 3
 # pause does. 0.45 sits between the two. A word that fails every take keeps the
 # take with the shortest pause, logged as WORD_TAKE_GAVE_UP: a card left with no
 # audio is worse than one that may say its word twice.
+#
+# Unchanged on gemini-3.8 (tunatale-tegj.6, 2026-12-23), where no word has been heard said twice: 120 research
+# takes of card words pause for 0.43 s at most, but for one of 0.85 s the owner heard as split
+# ("balikbalik"), and the 39 live ones for 0.32 s. It is asked only of a word told its stress. A slow line's
+# lone words are not asked, and 10 of the 908 live ones hold a silence of 0.5 to 1.8 s (tunatale-tegj.32).
 STRESS_PROMPT_VERSION = 1
 WORD_PAUSE_LIMIT_SECONDS = 0.45
 MAX_WORD_TAKES = 3

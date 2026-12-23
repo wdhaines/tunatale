@@ -69,10 +69,14 @@ _GEMINI38_LADDER_PAUSE_SECONDS = 1.1
 # fit on the research rounds' billed audio tokens at 25 a second (review F4,
 # findings-review-2026-12-14: line round 2 D n=30, piece R3-piece n=60, fragment
 # R3-frag n=87, stress ST-MN n=29). The speech pace alone priced them 1.4-3.1x low.
+# Re-measured on the live lessons' kept clips (tunatale-tegj.6, 2026-12-23), predicted over actual seconds:
+# line 0.996 (n=849), piece 0.974 (908): unchanged. A fragment was 1.18 (82, all drill steps but one in Charon's
+# voice), so it is re-fit on them, 1.02 on the half the fit did not see; on R3-frag's own takes (Kore) it
+# is 0.80. Stress was 1.10 (39, 38 of them Charon's) and stays: its fit is Kore's, who says the word cards.
 _GEMINI38_BILLED_FIT = {
     "line": (0.51, 0.0856),
     "piece": (0.69, 0.0840),
-    "fragment": (0.87, 0.0729),
+    "fragment": (0.91, 0.0459),
     "stress": (0.91, 0.0710),
 }
 
@@ -98,7 +102,8 @@ def gemini38_usd_per_million_audio_tokens(day: date) -> float:
 # well over the 1.4 the learner hears. Measured 2026-10-13 (tunatale-u8nz.32)
 # on the wording in ``gemini_tts._ENUNCIATION_INSTRUCTION``: 51 fresh takes ran
 # 2.07 times their natural-speed clips. The wording sets this number (the one
-# before it ran about 1.7), so re-measure it when the sentence changes.
+# before it ran about 1.7), so re-measure it when the sentence changes. 2.5 only:
+# a 3.8 slow line is priced as the lone words it sends.
 _GEMINI_ENUNCIATED_LENGTH_FACTOR = 2.1
 
 # The value carried for a key (``synth_plan.MemoKey``, the renderer's own dedupe

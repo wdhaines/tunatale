@@ -617,19 +617,54 @@ async def test_a_word_with_no_reading_in_a_fragment_goes_as_written_beside_its_m
     assert _body(route)["contents"][0]["parts"][0]["text"] == "si Húwan,"
 
 
+# Kept takes of live Wolff 3-4 lines (text, seconds it speaks for), tunatale-tegj.6: the five slowest
+# for their length of the 849 live ones, and a long one at the usual pace. The added-letters check
+# heard no extra letter in any, so each is said once.
+SAID_ONCE = [
+    ("Nahoog sila pag-agi nila sa taytayan.", 4.18),
+    ("Nia say usas ubos.", 2.27),
+    ("Dili ko moadtos Carbon.", 2.69),
+    ("Suki ni Pedro si Noy Antoy.", 2.95),
+    ("Dunay amigo si Huwan.", 2.37),
+    ("Nia mi kay nangita man gud ni si Mis Wilby ug kwarto.", 3.76),
+]
+
+
+@pytest.mark.parametrize(("text", "seconds"), SAID_ONCE)
+def test_the_repeat_guard_passes_a_line_said_once_slowly(text, seconds):
+    assert seconds <= gemini38_tts.line_limit_seconds(text)
+
+
+@pytest.mark.parametrize(("text", "seconds"), SAID_ONCE)
+def test_the_repeat_guard_catches_the_same_line_said_twice(text, seconds):
+    assert 2 * seconds > gemini38_tts.line_limit_seconds(text)
+
+
+def test_the_repeat_guard_catches_a_long_line_said_twice_at_a_brisk_pace():
+    """Said once in 0.9 of the usual time, twice is 1.8 times it: 2.5's factor over 3.8's pace let that pass."""
+    text = "Nia mi kay nangita man gud ni si Mis Wilby ug kwarto."
+    once = 0.9 * len(text) / gemini38_tts.CHARS_PER_SECOND
+
+    assert 2 * once > gemini38_tts.line_limit_seconds(text)
+
+
 @respx.mock
-async def test_the_repeat_guard_measures_at_the_teacher_styles_own_pace(tmp_path):
-    """0.0726 s/char (round 6b): a doubled line at 2.5's 11.0 chars/s limit would pass (tegj.16)."""
-    text = "Pila bay plete?"  # 15 chars
-    limit = 1.8 * len(text) * 0.0726  # 1.960 s; at 2.5's pace it would be 2.455 s
-    assert pytest.approx(13.77, abs=0.01) == gemini38_tts.CHARS_PER_SECOND
+async def test_a_line_said_twice_is_drawn_again(tmp_path):
+    text = "Pila bay plete?"
+    limit = gemini38_tts.line_limit_seconds(text)
+    assert limit == pytest.approx(1.55 * (0.31 + 0.0648 * 15))
     route = respx.post(URL).mock(side_effect=[_reply(b"twice"), _reply(b"once")])
-    spoke = {b"MP3:twice": limit + 0.2, b"MP3:once": limit - 0.2}
+    spoke = {b"MP3:twice": limit + 0.1, b"MP3:once": limit - 0.1}
 
     await _svc(speech_seconds=spoke.__getitem__).synthesize(text, VOICE, tmp_path / "o.mp3", line=True)
 
     assert route.call_count == 2
     assert (tmp_path / "o.mp3").read_bytes() == b"MP3:once"
+
+
+def test_the_teacher_styles_pace():
+    """0.0726 s/char (round 6b); the live lines' median is 0.0760 (tunatale-tegj.6), inside its 10 %."""
+    assert pytest.approx(13.77, abs=0.01) == gemini38_tts.CHARS_PER_SECOND
 
 
 # --- a build-up ladder: one request, cut at its pauses (design § 2.2) -----------
