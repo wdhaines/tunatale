@@ -597,6 +597,116 @@ def test_a_caller_changing_its_result_does_not_change_the_next_one():
     assert decode("mipalit", roots) == expected
 
 
+# ── the decoder skips roots whose letters cannot match (tunatale-9i5k.1) ──────────────────
+# It used to build §5's forms for every root sharing a first letter with the core. The
+# reference below is that scan, kept here so the index is checked against the whole list.
+
+#: (a form, the root and affix it must be read as): each kind of change §5 makes to a root's letters.
+DECODE_SAMPLE: list[tuple[str, str, str]] = [
+    # a nasal prefix takes the root's first letter
+    ("mamalit", "palit", "maN-"),
+    ("namalit", "palit", "naN-"),
+    ("pamalit", "palit", "paN-"),
+    ("mamasa", "bása", "maN-"),
+    ("managat", "dágat", "maN-"),
+    ("nanulti", "sulti", "naN-"),
+    ("manahi", "tahì", "maN-"),
+    ("mangahuy", "káhuy", "maN-"),
+    # ... or puts ng before a vowel
+    ("mangisda", "isdà", "maN-"),
+    ("nanginum", "inum", "naN-"),
+    ("panguma", "uma", "paN-"),
+    # the infix, after the first consonant, before a vowel, and as ni- before l
+    ("pinalit", "palit", "-in-"),
+    ("inubra", "ubra", "-in-"),
+    ("nilaktan", "lakat", "-in-+-an"),
+    # a dropped vowel
+    ("dakpun", "dakup", "-un"),
+    ("gidakpan", "dakup", "gi-an"),
+    # a swap
+    ("imnun", "inum", "-un"),
+    ("pustun", "putus", "-un"),
+    ("sudlun", "sulud", "-un"),
+    ("ludhun", "luhud", "-un"),
+    # l, r and d change into each other, and into g and h
+    ("hutdun", "hurut", "-un"),
+    ("kabukiran", "búkid", "ka-an"),
+    ("wad-un", "walà", "-un"),
+    ("hagkan", "haluk", "-an"),
+    ("imbitahun", "imbitar", "-un"),
+    # a dropped vowel and a swap before a nasal: it takes the root's SECOND consonant (das + -i
+    # gives dsi, sdi, and hiN- takes the s). None of these roots is the word's real one; they are
+    # here because an index keyed on the letters after the root's first lost them.
+    ("hindi", "das", "hiN-+-i"),
+    ("hinsun", "sad", "hiN-+-un"),
+    ("maninda", "das", "maniN-+-a"),
+    ("panda", "das", "paN-+-a"),
+    ("paninglan", "lák", "paniN-+-an"),
+]
+
+
+def _first_letter_scan(surface: str, roots: frozenset[str]) -> tuple[list[Analysis], int]:
+    """The decoder as it was before the letter index: its readings, and the forms it asked for."""
+    from app.plugins.languages.ceb import affixes
+
+    target = strip_marks(surface)
+    by_first: dict[str, list[tuple[str, int]]] = {}
+    for root in roots:
+        letters = strip_marks(root)
+        by_first.setdefault(letters.lstrip("-")[:1], []).append((root, len(letters)))
+    found: dict[tuple[str, str], tuple[str, ...]] = {}
+    asked = 0
+    for pre, inf, suf in affixes._shells():
+        core = affixes._core(target, pre, inf, strip_marks(suf))
+        if core is None:
+            continue
+        affix, bare = affixes._label(pre, inf, suf), core.lstrip("-")
+        firsts = {bare[:1]}
+        if pre.endswith("N"):
+            nasals = {"m": {"p", "b"}, "n": {"t", "d", "s"}}
+            firsts = nasals.get(bare[:1], set())
+            if bare.startswith("ng"):
+                firsts = {"k", bare[2:].lstrip("-")[:1], *"aeiou"}
+        for root, length in (pair for first in firsts for pair in by_first.get(first, ())):
+            if abs(length - len(core)) <= 2:
+                asked += 1
+                rules = affixes._surfaces(root, affix).get(target)
+                if rules is not None:
+                    found.setdefault((root, affix), rules)
+    return [Analysis(root, affix, rules) for (root, affix), rules in sorted(found.items())], asked
+
+
+@pytest.fixture(scope="module")
+def scanned(lex) -> dict[str, tuple[list[Analysis], int]]:
+    return {form: _first_letter_scan(form, lex.roots) for form, _, _ in DECODE_SAMPLE}
+
+
+@pytest.mark.parametrize(("form", "root", "affix"), DECODE_SAMPLE, ids=[form for form, *_ in DECODE_SAMPLE])
+def test_the_letter_index_loses_no_reading(lex, scanned, form, root, affix):
+    readings = decode(form, lex.roots)
+    assert (root, affix) in {(a.root, a.affix) for a in readings}
+    assert readings == scanned[form][0]
+
+
+def test_the_letter_index_asks_for_few_forms(lex, scanned, monkeypatch):
+    from app.plugins.languages.ceb import affixes
+
+    asked = 0
+    surfaces = affixes._surfaces
+
+    def counted(root: str, affix: str) -> dict[str, tuple[str, ...]]:
+        nonlocal asked
+        asked += 1
+        return surfaces(root, affix)
+
+    monkeypatch.setattr(affixes, "_surfaces", counted)
+    affixes._decoded.cache_clear()
+    for form, _, _ in DECODE_SAMPLE:
+        decode(form, lex.roots)
+    before = sum(n for _, n in scanned.values())
+    assert 0 < asked * 8 < before, f"{asked} forms asked for, the first-letter scan asks for {before}"
+
+
 # ── pronoun/linker hosts (tunatale-tofg.18) ───────────────────────
 
 

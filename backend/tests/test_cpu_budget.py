@@ -204,3 +204,24 @@ def test_cold_then_warm():
 """
     result = _run(pytester, enforce=True, tests=tests, allowance=5.0)
     assert result.ret == pytest.ExitCode.OK
+
+
+def test_the_suite_runs_its_slow_tests_first(pytester):
+    """A slow test that starts last holds up the whole run while the other workers sit idle."""
+    # The suite's own hook, and the options it reads.
+    pytester.makeconftest("from tests.conftest import pytest_addoption, pytest_collection_modifyitems")
+    pytester.makepyfile("""
+import pytest
+
+def test_a(): pass
+
+@pytest.mark.slow(reason="x")
+def test_b(): pass
+
+def test_c(): pass
+
+@pytest.mark.slow(reason="x")
+def test_d(): pass
+""")
+    result = pytester.runpytest_inprocess("-v", "-p", "no:cacheprovider", "-p", "no:randomly", "-p", "no:asyncio")
+    result.stdout.fnmatch_lines(["*::test_b *", "*::test_d *", "*::test_a *", "*::test_c *"])
