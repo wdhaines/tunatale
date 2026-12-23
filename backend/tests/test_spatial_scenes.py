@@ -127,6 +127,12 @@ _SHAPES: dict[str, tuple[int, bool, bool]] = {
     "of_this_both": (0, True, False),
     "of_that_yours": (0, True, False),
     "of_that_far": (0, True, False),
+    # ASKING where: a signpost whose board is a question mark is the place nobody knows
+    # (Cebuano hain / diin / asa, split by time; the owner chose the person over the
+    # ball from drafts, 2026-12-22, tunatale-fau0.8). Only going there has an arrow.
+    "where_is": (0, False, False),
+    "where_was": (0, False, False),
+    "where_to": (0, False, True),
 }
 
 #: The brief's measured WCAG ratios. Each is RE-COMPUTED from the fills and
@@ -146,6 +152,7 @@ DEIXIS_PLACES = ("here_both", "here_mine", "there_yours", "there_far")
 DEIXIS_PRESENT = ("is_here_both", "is_there_far", "is_there_yours", "is_here_mine")
 DEIXIS_PAST = ("was_here_mine", "was_here_both", "was_there_yours", "was_there_far")
 DEIXIS_FUTURE = ("will_be_here_mine", "will_be_here_both", "will_be_there_yours", "will_be_there_far")
+ASKING = ("where_is", "where_was", "where_to")
 DEIXIS_GEN = ("of_this_mine", "of_this_both", "of_that_yours", "of_that_far")
 
 
@@ -289,6 +296,14 @@ _DISCRIMINATED: tuple[tuple[str, str], ...] = (
     ("this_mine", "is_here_mine"),
     ("is_here_mine", "is_here_both"),
     ("is_here_both", "is_here_mine"),
+    # The three questions against each other, and each against the statement it is drawn like.
+    *((a, b) for a in ASKING for b in ASKING if a != b),
+    *(("where_is", b) for b in DEIXIS_PRESENT),
+    *((b, "where_is") for b in DEIXIS_PRESENT),
+    *(("where_was", b) for b in DEIXIS_PAST),
+    *((b, "where_was") for b in DEIXIS_PAST),
+    *(("where_to", b) for b in ("to_here_both", "to_there_far", "toward")),
+    *((b, "where_to") for b in ("to_here_both", "to_there_far", "toward")),
 )
 
 
@@ -375,6 +390,7 @@ class Picture(NamedTuple):
     tethers: list[Arrow]  # tether lines
     owned_bags: list[ET.Element]  # bag groups
     clocks: list[Clock]  # the time clock: one per was/will-be picture
+    boards: list[Box]  # a signpost's board, with its question mark: a place nobody knows
 
 
 def _root(svg: bytes) -> ET.Element:
@@ -489,6 +505,7 @@ def _parse(svg: bytes) -> Picture:
         tethers=_lines(svg, "tether"),
         owned_bags=_by_class(svg, "owned-bag"),
         clocks=_clocks(root),
+        boards=[_rect_of(el) for el in _by_class(svg, "board")] if _by_class(svg, "question") else [],
     )
 
 
@@ -1217,11 +1234,56 @@ _PREDICATES.update(
 )
 
 
+def _asking(when: str) -> Callable[[Picture], bool]:
+    """Where IS / WAS / is it GOING: one person, one "?" signpost, and nothing that says which place.
+
+    No zones and no people talking: those would name a distance, and the distance is
+    what is being asked. Now is a lit person beside the sign; the past is the outline
+    person with the clock turned back; going is a lit person with an arrow to the sign.
+    """
+
+    def predicate(p: Picture) -> bool:
+        if p.zones or p.blocks or p.ball is not None or p.pennants:
+            return False
+        if len(p.boards) != 1 or len(p.poles) != 1 or len(p.presents) + len(p.absents) != 1:
+            return False
+        board, pole = p.boards[0], p.poles[0]
+        if not _touches(max(pole.y1, pole.y2), p.ground) or not _touches(board.x + board.w / 2, pole.x1):
+            return False
+        person = (p.presents or p.absents)[0]
+        gap = board.x - (person.cx + person.half)
+        if not _touches(person.feet, p.ground) or gap <= _CLEAR:
+            return False
+        if when == "going":
+            arrow = p.arrow
+            return (
+                bool(p.presents)
+                and not p.clocks
+                and arrow is not None
+                and abs(_dy(arrow)) <= _TOUCH
+                and person.cx + person.half + _CLEAR < arrow.x1 < arrow.x2 < pole.x1 - _CLEAR
+            )
+        if p.arrow is not None or gap >= 2 * board.w:  # beside the sign, not on the way to it
+            return False
+        if when == "now":
+            return bool(p.presents) and not p.clocks and not p.tethers
+        if not p.absents or len(p.clocks) != 1 or len(p.tethers) != 1:
+            return False
+        clock, tether = p.clocks[0], p.tethers[0]
+        over = _touches(clock.cx, person.cx) and _touches(tether.x1, person.cx)
+        return over and clock.cy < tether.y1 < tether.y2 and clock.sweep == 0 and clock.tip_x < clock.cx
+
+    return predicate
+
+
+_PREDICATES.update({"where_is": _asking("now"), "where_was": _asking("past"), "where_to": _asking("going")})
+
+
 # ── The table, read row by row ─────────────────────────────────────────────
 
 
 def test_the_concept_list_is_the_one_the_cards_route_on() -> None:
-    """Fifty-three ids, and the renderer refuses everything outside this list."""
+    """Every id, and the renderer refuses everything outside this list."""
     assert SPATIAL_CONCEPTS == (
         "up",
         "down",
@@ -1278,6 +1340,9 @@ def test_the_concept_list_is_the_one_the_cards_route_on() -> None:
         "of_this_both",
         "of_that_yours",
         "of_that_far",
+        "where_is",
+        "where_was",
+        "where_to",
     )
     assert set(_SHAPES) == set(SPATIAL_CONCEPTS)
     assert set(_PREDICATES) == set(SPATIAL_CONCEPTS)
@@ -1542,6 +1607,7 @@ def _roles(concept: str) -> dict[str, str]:
     accents = {el.get("stroke") for el in _by_class(svg, "shaft")} | {el.get("fill") for el in _by_class(svg, "head")}
     accents |= {el.get("fill") for el in _by_class(svg, "highlight")}
     accents |= {el.get("fill") for el in _by_class(svg, "pennant")}
+    accents |= {el.get("fill") for el in _by_class(svg, "board")}
     if accents:
         assert len(accents) == 1, f"{concept} draws more than one accent colour: {accents}"
         roles["accent"] = accents.pop()
@@ -1822,3 +1888,15 @@ def test_the_owned_bag_is_still_painted_over_the_ball(concept: str) -> None:
         if name in ("ball", "owned-bag")
     ]
     assert order == ["ball", "owned-bag"], f"{concept}: painted {order}"
+
+
+@pytest.mark.parametrize("concept", ASKING)
+def test_the_question_mark_is_on_the_board_in_the_background_colour(concept: str) -> None:
+    """Its contrast is then the measured accent-on-background pair, which the palette test holds."""
+    svg = render_spatial_svg(concept)
+    (board,) = _parse(svg).boards
+    (hook,), (dot,) = _by_class(svg, "question"), _by_class(svg, "question-dot")
+    background = _root(svg)[0].get("fill")
+    assert (hook.get("stroke"), dot.get("fill")) == (background, background)
+    x0, y0, x1, y1 = _extent(dot)
+    assert board.x < x0 and x1 < board.x + board.w and board.y < y0 and y1 < board.y + board.h

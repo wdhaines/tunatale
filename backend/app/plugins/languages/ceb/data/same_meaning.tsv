@@ -2,12 +2,12 @@
 # A production front is a picture alone, so a pair gives it two right answers. When one of
 # these words is minted and its partner already has a live production card, the new card's
 # production direction starts suspended and both notes carry "also: <other>".
-# Owner-approved 2026-12-02 (design same-answer-words, the 13 one-meaning pairs). kept is the
+# Owner-approved 2026-12-02 (design same-answer-words, the 13 one-meaning pairs, asa|diin since dropped). kept is the
 # card that keeps its production card at the live apply; the mint rule reads the pair both ways.
+# asa / diin was a pair until 2026-12-22 (tunatale-fau0.8): with hain they are "where" split by time.
 kept	other	note
 bir	serbesa	loan synonyms; bir has the reviews
 kotse	awto	loan synonyms
-asa	diin	Tanangkingsing 2009 p. 264: modern speakers use asa for both; Bunye & Yap p. 603 diin syn. asa
 nanay	inahan	address vs. reference, one meaning on a picture
 higala	amigo	native vs. Spanish loan
 dayon	gilayon	immediately

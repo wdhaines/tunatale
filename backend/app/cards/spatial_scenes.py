@@ -138,6 +138,13 @@ SPATIAL_CONCEPTS: tuple[str, ...] = (
     "of_this_both",
     "of_that_yours",
     "of_that_far",
+    # ASKING where: Cebuano splits "where" by time (Wolff 2 A 2: hain is, diin was, asa
+    # is going), and asa and diin shared one photograph. A signpost with a question mark
+    # is the place nobody knows; the person and the clock are the rows' above. The owner
+    # chose the person over the ball from drafts (2026-12-22, tunatale-fau0.8).
+    "where_is",
+    "where_was",
+    "where_to",
 )
 
 #: The box outline, and every structural line with it. Chosen over the counting
@@ -616,7 +623,8 @@ _ZONE_RY = 13.0
 _DEIXIS_BALL_R = 16.0
 #: Where the object stands for each distance. Inside a zone means wholly inside
 #: it; outside means wholly clear of it, so no object sits on a zone's edge.
-_DEIXIS_X = {"both": 110.0, "mine": 40.0, "yours": 178.0, "far": 234.0}
+#: "asked" is no distance: it is where the person stands beside the "?" signpost.
+_DEIXIS_X = {"both": 110.0, "mine": 40.0, "yours": 178.0, "far": 234.0, "asked": 100.0}
 #: The pronoun pictures stand people on a ground two units higher than this one.
 _PEOPLE_DY = 2.0
 
@@ -719,7 +727,7 @@ def _pointing(x: float) -> tuple[str, str]:
 
 #: Which way each distance's waving arm goes, so it clears the cast and the
 #: speech bubble: both and yours wave to the right, mine and far to the left.
-_WAVE_SIDE = {"both": 1.0, "mine": -1.0, "yours": 1.0, "far": -1.0}
+_WAVE_SIDE = {"both": 1.0, "mine": -1.0, "yours": 1.0, "far": -1.0, "asked": -1.0}
 
 
 def _wave_pose(d: str) -> tuple[tuple[float, float], tuple[float, float], float]:
@@ -902,6 +910,53 @@ def _time_arrow_future(d: str) -> list[str]:
     ]
 
 
+_BOARD = 46.0  # the signpost's square board
+_BOARD_TOP = _G - 104.0  # its middle is at the person's head
+
+
+def _signpost(x: float) -> str:
+    """The place being asked about: a pole and a board with a question mark, drawn rather than typed."""
+    top = _BOARD_TOP
+    return (
+        '<g class="sign">'
+        f'<line class="pole" x1="{_n(x)}" y1="{_G}" x2="{_n(x)}" y2="{_n(top + _BOARD)}" stroke="{_BOX_STROKE}" '
+        'stroke-width="5" stroke-linecap="round"/>'
+        f'<rect class="board" x="{_n(x - _BOARD / 2)}" y="{_n(top)}" width="{_n(_BOARD)}" height="{_n(_BOARD)}" '
+        f'rx="6" fill="{_ACCENT}"/>'
+        f'<path class="question" d="M{_n(x - 9)} {_n(top + 16)} a9 9 0 1 1 13.5 7.8 q-4.5 2.6 -4.5 8" fill="none" '
+        f'stroke="{_BG}" stroke-width="5.5" stroke-linecap="round"/>'
+        f'<circle class="question-dot" cx="{_n(x)}" cy="{_n(top + 38.5)}" r="3.4" fill="{_BG}"/>'
+        "</g>"
+    )
+
+
+def _where_is() -> list[str]:
+    """Someone is there now, waving as the existentials do, and the place is a question."""
+    arm, arcs = _waving("asked")
+    person = _present(_DEIXIS_X["asked"])
+    return [_signpost(165.0), f'<g class="wave-arm">{arm}</g>', person, f'<g class="wave-arcs">{arcs}</g>']
+
+
+def _where_was() -> list[str]:
+    """:func:`_where_is` in the past: the outline person, and the clock turned back."""
+    x = _DEIXIS_X["asked"]
+    arm, arcs = _outline_wave("asked")
+    return [
+        _signpost(165.0),
+        _tether(x),
+        f'<g class="wave-arm">{arm}</g>',
+        _absent_person(x),
+        f'<g class="wave-arcs">{arcs}</g>',
+        f'<g class="clock">{_clock(x, future=False)}</g>',
+    ]
+
+
+def _where_to() -> list[str]:
+    """Someone on the way to it: the arrow :func:`_going` draws, from the person to the signpost."""
+    y = _G - 30
+    return [_present(45.0), _arrow(78.0, y, 168.0, y), _signpost(210.0)]
+
+
 # ── A place in a line ────────────────────────────────────────────────────────
 # `first` and `last` name a position in an ORDER, which one box cannot show. So
 # the box is repeated: three of them queue on the ground with the ball, and an
@@ -1042,6 +1097,9 @@ _SCENES: dict[str, Callable[[], list[str]]] = {
     "of_this_both": lambda: _genitive("both"),
     "of_that_yours": lambda: _genitive("yours"),
     "of_that_far": lambda: _genitive("far"),
+    "where_is": _where_is,
+    "where_was": _where_was,
+    "where_to": _where_to,
 }
 
 
