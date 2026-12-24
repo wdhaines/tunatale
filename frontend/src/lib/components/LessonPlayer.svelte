@@ -921,7 +921,7 @@
 				onclick={() => ctrl.toggleRepeatLatch()}
 				title={t('lessonPlayer.repeatCurrent')}
 			>
-				{t('lessonPlayer.repeat')}
+				{t('lessonPlayer.repeat')}{#if ctrl.repeatDepth}&nbsp;{ctrl.repeatDepth}{/if}
 				<svg viewBox="0 0 16 16" width="1em" height="1em" style="vertical-align:middle"><path d="M4 8a4 4 0 0 1 7.5-2L10 8h3V4l-1 1a5 5 0 0 0-9 3h1zm8 0a4 4 0 0 1-7.5 2L6 8H3v4l1-1a5 5 0 0 0 9-3h-1z" fill="currentColor"/></svg>
 			</button>
 			<button class="ctrl-btn small icon-only tap" onclick={() => ctrl.nextCue()} title={t('lessonPlayer.nextSentence')} aria-label={t('lessonPlayer.nextSentence')}>

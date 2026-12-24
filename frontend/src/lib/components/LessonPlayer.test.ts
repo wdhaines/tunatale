@@ -1843,6 +1843,30 @@ describe("LessonPlayer", () => {
       expect(ctrl.repeatLatched).toBe(true);
     });
 
+    it("on a drill prompt the button says which depth is on: 1, 2, 3, then none (cggd)", async () => {
+      const cue = (index: number, start_ms: number, end_ms: number, role: string) => ({
+        ...audioWithCues.cues![0],
+        index,
+        start_ms,
+        end_ms,
+        role,
+        section_index: 0,
+        section_type: "affix_drill",
+      });
+      const drill = [cue(0, 0, 1200, "prompt"), cue(1, 4600, 6000, "answer")];
+      const { container } = await renderWith({ ...audioWithCues, cues: drill });
+      const btn = repeatBtn(container);
+      const label = () => btn.textContent!.replace(/\s+/g, " ").trim();
+      const seen = [label()];
+      for (let tap = 0; tap < 4; tap++) {
+        fireEvent.click(btn);
+        await tick();
+        seen.push(label());
+      }
+      expect(seen).toEqual(["Repeat", "Repeat 1", "Repeat 2", "Repeat 3", "Repeat"]);
+      expect(btn.getAttribute("aria-pressed")).toBe("false");
+    });
+
     it("on a multi-chunk cue it now restarts the whole sentence, not the chunk", async () => {
       // The inverse of the retired Item B oracle, kept as a test so the
       // retirement is recorded as a decision rather than a deletion.
