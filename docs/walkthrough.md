@@ -99,6 +99,7 @@ find frontend/src/routes -name '+page.svelte' | sed 's|frontend/src/routes||; s|
 /review-sessions
 /review-sessions/[sessionId]
 /settings
+/settings/voice
 ```
 
 Five invariants recur in every chapter:
@@ -4358,6 +4359,7 @@ cd frontend/src/routes && find . -name '+page.svelte' | sort; grep "adapter(" ..
 ./review-sessions/[sessionId]/+page.svelte
 ./review/+page.svelte
 ./settings/+page.svelte
+./settings/voice/+page.svelte
 			adapter: adapter({ fallback: 'index.html' })
 ```
 
@@ -4373,6 +4375,7 @@ cd frontend/src/routes && find . -name '+page.svelte' | sort; grep "adapter(" ..
 | `/review` | The SRS drill over the global queue |
 | `/cards` | Card viewer and admin; `?focus=<id>&q=<text>` deep-links from the drill |
 | `/settings`, `/login` | Per-device preferences; sign-in |
+| `/settings/voice` | A test of which media actions "Hey Google" sends a web page, phrase by phrase (`voiceTest.svelte.ts`); its log goes to `POST /api/media-trace` |
 | `/invite` | Redeem an invite: the token is read from the URL fragment, the person picks an email and password (§2.7) |
 
 `frontend/src/routes/+layout.svelte` owns the global chrome: brand, nav (Review, Lessons, Cards, Settings), the `LanguageSelector` code pill, the `SyncButton`, the theme and the banners. It also registers the two API-client callbacks from §13.2 and, when the instance is parked, replaces the whole UI with the parked screen. `LanguageSelector` stores the code and reloads, except on a page that belongs to one language (`/c/…`, `/review-sessions/…`), where it navigates home because that id would 404 in the other language's database. The reverse case, a link to such a page opened while another language is active (a bookmark, a note, another device), is the page loader's: before it 404s, it asks the other configured languages for the id and, if one holds it, stores that code and reloads (`lib/languageOwner.ts::reloadInOwningLanguage`).
@@ -5068,7 +5071,7 @@ ls frontend/tests/*.spec.ts | xargs -n1 basename | tr '\n' ' '; echo; grep -n "W
 ```
 
 ```output
-admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts dialogue-run.spec.ts global-nav-layout.spec.ts grade-dialogue-question.spec.ts grade-drill-suggestions.spec.ts grade-line-parts.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-offline.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts label-reveal.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts loading-states.spec.ts make-production-card.spec.ts offline-audio.spec.ts phrase-drag.spec.ts picture-same-meaning.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-add-word.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts take-a-role.spec.ts tap-targets.spec.ts time-word-drill.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts verb-chart-overlay.spec.ts 
+admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts dialogue-run.spec.ts global-nav-layout.spec.ts grade-dialogue-question.spec.ts grade-drill-suggestions.spec.ts grade-line-parts.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-offline.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts label-reveal.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts loading-states.spec.ts make-production-card.spec.ts offline-audio.spec.ts phrase-drag.spec.ts picture-same-meaning.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-add-word.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts take-a-role.spec.ts tap-targets.spec.ts time-word-drill.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts verb-chart-overlay.spec.ts voice-test.spec.ts 
 export const WORKER_COUNT = Number(process.env.E2E_WORKERS ?? 2);
 	const port = 8001 + 2 * i;
 	const frontendPort = 5174 + i;
