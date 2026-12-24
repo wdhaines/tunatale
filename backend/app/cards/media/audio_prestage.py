@@ -30,8 +30,6 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from datetime import datetime
-from pathlib import Path
 from typing import Any, NamedTuple
 
 from app.audio.model_pin import card_set_gemini_model, pinned_model
@@ -39,7 +37,7 @@ from app.audio.tts_router import provider_for
 from app.languages import get_tts_voice
 
 from .pipeline import AudioMode, fetch_card_media
-from .prestage import MAX_FAILURE_REASONS, _failure_reason
+from .prestage import MAX_FAILURE_REASONS, _failure_reason, write_pass_summary
 from .vocab_media import safe_stem, store_tt_media
 
 logger = logging.getLogger(__name__)
@@ -106,16 +104,7 @@ def _log_summary(report: AudioPreStageReport) -> None:
     )
     if report.failures:
         line += " failures=" + " | ".join(report.failures)
-    logger.warning(line)
-    try:
-        from app.config import settings
-
-        path = Path(settings.sync_log)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as fh:
-            fh.write(f"{datetime.now().isoformat(timespec='seconds')} {line}\n")
-    except Exception:  # noqa: BLE001 — observability must never break the pass
-        logger.warning("PRESTAGE_AUDIO could not be persisted to the sync log", exc_info=True)
+    write_pass_summary(logger, line)
 
 
 async def prestage_card_audio(

@@ -146,6 +146,7 @@ async def trigger_peer_sync(request: Request, background_tasks: BackgroundTasks,
 
     from app.cards.cloze_prestage import prestage_cloze_sentences
     from app.cards.media.prestage import prestage_production_images
+    from app.cards.media.ui_prestage import prestage_ui_cards
     from app.config import settings
     from app.plugins.anki_sync.sync_orchestrator import PeerSyncError, peer_sync
 
@@ -171,6 +172,18 @@ async def trigger_peer_sync(request: Request, background_tasks: BackgroundTasks,
         # (2026-09-23) left no trace in any server log.
         _log.exception("PEER_SYNC_FAILED language=%s", language_code)
         raise HTTPException(status_code=500, detail=f"Sync failed: {type(e).__name__}: {e}") from e
+
+    # The next study day's label cards: their release and their mint are one sync, so
+    # their picture and sound are fetched now and held (tunatale-xnv9.14). First,
+    # because it is three cards at most and the passes below can use up the day's
+    # model requests. Pictures are most of its cost, so their off switch is its own.
+    if not dry_run and settings.prestage_images_limit > 0:
+        background_tasks.add_task(
+            app_state.background_work(request.app).track("prestage_ui_cards", prestage_ui_cards),
+            db,
+            media_fn,
+            language_code=sync_language,
+        )
 
     # Pre-stage the NEXT sync's production images off the critical path. Promotion
     # fetches inline for any candidate lacking an image (an LLM call plus a Pixabay
