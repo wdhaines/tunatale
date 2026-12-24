@@ -20,6 +20,7 @@ from app.cards.cloze_source import ClozeChoice, choose_cloze_sentence
 from app.cards.dictionary_extras import also_line
 from app.cards.drawn_picture import drawn_picture
 from app.cards.media.audio_prestage import mint_audio_mode
+from app.cards.media.prestage import write_pass_summary
 from app.cards.media.ui_prestage import held_media
 from app.cards.media.vocab_media import audio_filename as _audio_filename
 from app.cards.media.vocab_media import image_filename as _image_filename
@@ -2516,6 +2517,8 @@ class AnkiSync:
         image_failed = 0
         image_duplicate = 0
         no_notetype = 0
+        held_used = 0
+        media_fetched = 0
         sentence_lines_held: list[str] = []
         # The mint notetype's L2 (sort) field, resolved at the first vocab item.
         # "" means the notetype is not in the collection.
@@ -2693,6 +2696,7 @@ class AnkiSync:
                 # this same question, so everything below treats it as one.
                 media = held_media(self._db, guid, english)
                 if media is None:
+                    media_fetched += 1
                     media = await _media_fn(
                         word,
                         english,
@@ -2703,8 +2707,10 @@ class AnkiSync:
                         **({"skip_image": True} if picture is not None else {}),
                         **({"audio": audio_mode} if audio_mode != "full" else {}),
                     )
-                elif media.image_url:
-                    used_image_urls.add(media.image_url)
+                else:
+                    held_used += 1
+                    if media.image_url:
+                        used_image_urls.add(media.image_url)
 
             if existing_audio is not None:
                 _copy_tt_media_to_anki(self._writer, existing_audio)
@@ -2819,6 +2825,11 @@ class AnkiSync:
             _ORD_TO_DIR = {0: Direction.RECOGNITION, 1: Direction.PRODUCTION}
             card_ids = {_ORD_TO_DIR[ord_]: cid for ord_, cid in cards_by_ord.items() if ord_ in _ORD_TO_DIR}
             self._db.set_anki_ids(guid, note_id, card_ids)
+
+        # A hold that is missed leaves the same notes and only a slower sync, which
+        # reads as a slow day (tunatale-xnv9.14).
+        if held_used or media_fetched:
+            write_pass_summary(_log, f"HELD_MEDIA used={held_used} fetched={media_fetched}")
 
         count = created + linked + skipped
 

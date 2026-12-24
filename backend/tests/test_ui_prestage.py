@@ -257,6 +257,14 @@ class TestTheMintsOwnGuardsHold:
         assert (created.image_ok, created.image_no_results) == (2, 1)
         assert "<img" not in rig.note("kopp")
 
+    async def test_a_held_picture_is_barred_for_the_cards_after_it(self, rig):
+        await rig.day_1()
+        await rig.prestage(Source(skje=RuntimeError("no network")))
+        at_sync = Source()
+        await rig.day_2(at_sync)
+        assert at_sync.words == ["skje"]
+        assert "https://pictures.test/kopp" in at_sync.calls[0][1]["used_image_urls"]
+
 
 class TestAMissFallsBackToTheSync:
     @pytest.mark.parametrize(
@@ -342,6 +350,18 @@ class TestThePass:
         line = settings.sync_log.read_text(encoding="utf-8").splitlines()[-1]
         assert "PRESTAGE_UI_CARDS planned=3 held=1 fetched=1 missed=2" in line
         assert line.count("RuntimeError:boom") == 1 and "abc123" not in line
+
+    async def test_the_sync_says_what_it_used_and_what_it_fetched(self, rig):
+        """Without it a lost hold reads as a slow day: the pass's own line still says held=3."""
+        await rig.day_1()
+        await rig.prestage(Source())
+        (settings.media_dir / rig.hold()[_guid(SECOND[0])]["image_file"]).unlink()
+        await rig.day_2(Source())
+        lines = settings.sync_log.read_text(encoding="utf-8").splitlines()
+        assert lines[-1].endswith(" HELD_MEDIA used=2 fetched=1")
+
+        await rig.mint(Source())  # nothing to mint: no line
+        assert settings.sync_log.read_text(encoding="utf-8").splitlines() == lines
 
     async def test_the_registered_list_is_read_when_none_is_given(self, rig):
         report = await prestage_ui_cards(rig.db, Source(), language_code=LANG)
