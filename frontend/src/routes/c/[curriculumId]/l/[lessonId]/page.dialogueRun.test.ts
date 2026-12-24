@@ -31,7 +31,7 @@ import { syncStore } from "#lib/stores/sync.svelte.js";
 import { lessonModePref } from "#lib/stores/lessonModePref.svelte.js";
 import { pipelineStore } from "#lib/stores/pipeline.svelte.js";
 import { handsFreePref, type HandsFreeMode } from "#lib/stores/handsFreePref.svelte.js";
-import { downloadAhead } from "#lib/lessonKeep.js";
+import { downloadAhead, openLesson } from "#lib/lessonKeep.js";
 import Page from "./+page.svelte";
 import {
   curriculum,
@@ -186,6 +186,7 @@ async function mount(
   const endPass = () => el.dispatchEvent(new Event("ended"));
   return {
     ...r,
+    el,
     playing,
     play,
     endPass,
@@ -322,8 +323,11 @@ describe("a dialogues-only run", () => {
       { day: 1, position: 1, lesson_id: "lid-1" },
       { day: 2, position: 2, lesson_id: "drill" },
     ];
-    afterEach(() => {
+    afterEach(async () => {
       mockLesson.mockResolvedValue(lesson as never);
+      // goto is a stub here, so nothing has opened with what the hand-off left for it.
+      await openLesson("cid-1", "lid-3");
+      await openLesson("cid-1", "drill");
     });
     async function stuck(run: { round: number; day: number } | null, passes: number) {
       mockGetProgress.mockResolvedValue(progress as never);
@@ -367,6 +371,51 @@ describe("a dialogues-only run", () => {
         expect(traceLines().some((l) => l.includes(" handoff:left "))).toBe(true),
       );
       expect(mockGoto).not.toHaveBeenCalled();
+    });
+
+    // Pause, or the car's sound going, let the next lesson start out loud later.
+    it.each([
+      ["the run's", { round: 0, day: 1 }, 3],
+      ["the course's", null, 4],
+    ] as const)("a pause calls off %s hand-off", async (_n, run, passes) => {
+      const m = await stuck(run, passes);
+      m.el.dispatchEvent(new Event("loadedmetadata"));
+      m.el.dispatchEvent(new Event("pause"));
+      await waitFor(() => expect(message()).toBeNull());
+      mockLesson.mockResolvedValue(lesson as never);
+      online();
+      await waitFor(() =>
+        expect(traceLines().some((l) => l.includes(" handoff:left "))).toBe(true),
+      );
+      expect(mockGoto).not.toHaveBeenCalled();
+      // Nothing is left behind for that lesson, should it be opened by hand.
+      mockLesson.mockClear();
+      await openLesson("cid-1", run ? "lid-3" : "drill");
+      expect(mockLesson).toHaveBeenCalledTimes(1);
+    });
+
+    it("the page that opens takes the answers the hand-off waited for", async () => {
+      await stuck({ round: 0, day: 1 }, 3);
+      mockLesson.mockResolvedValue(lesson as never);
+      online();
+      await waitFor(() => expect(mockGoto).toHaveBeenCalled());
+      mockLesson.mockClear();
+      expect((await openLesson("cid-1", "lid-3")).lesson).toEqual(lesson);
+      expect(mockLesson).not.toHaveBeenCalled();
+    });
+
+    // tunatale-h0q3.128
+    it("a pass that did not load says so too, and plays when the server has it", async () => {
+      const m = await mount({ round: 0, day: 1 }, [dialogue(1), dialogue(3)]);
+      const play = vi.spyOn(m.el, "play").mockResolvedValue(undefined);
+      m.play();
+      m.el.dispatchEvent(new Event("error"));
+      await waitFor(() => expect(message()).toBeTruthy());
+      vi.stubGlobal("fetch", async () => new Response("sound"));
+      online();
+      await waitFor(() => expect(message()).toBeNull());
+      expect(play).toHaveBeenCalled();
+      vi.unstubAllGlobals();
     });
 
     it("Play everything calls it off", async () => {

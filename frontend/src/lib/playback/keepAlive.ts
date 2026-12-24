@@ -36,6 +36,8 @@ export interface KeepAlive {
   destroy(): void;
   /** Send later events to this reporter instead (a new owner's trace). */
   reportTo(onEvent: (event: string) => void): void;
+  /** Told when someone else (the browser, the car) pauses it, and when they play it again. */
+  onOutside(told: (playing: boolean) => void): void;
 }
 
 interface KeepAliveDeps {
@@ -88,6 +90,11 @@ export function createKeepAlive(deps: KeepAliveDeps = {}): KeepAlive {
   // Set once the element can never be (re)built: the build failed, or destroy
   // ran. Without it every later start would retry and report again.
   let dead = false;
+  // Started by us and not stopped by us: a pause now is somebody else's.
+  let wanted = false;
+  // Paused by somebody else since.
+  let outside = false;
+  let tell: (playing: boolean) => void = () => {};
 
   function build(): HTMLAudioElement | null {
     try {
@@ -97,8 +104,27 @@ export function createKeepAlive(deps: KeepAliveDeps = {}): KeepAlive {
       created.loop = true;
       created.src = url;
       const opts = { signal: listenerAbort.signal };
-      created.addEventListener("play", () => report("ka:play"), opts);
-      created.addEventListener("pause", () => report("ka:pause"), opts);
+      created.addEventListener(
+        "play",
+        () => {
+          report("ka:play");
+          if (!outside) return;
+          outside = false;
+          tell(true);
+        },
+        opts,
+      );
+      created.addEventListener(
+        "pause",
+        () => {
+          report("ka:pause");
+          // Queued: a stop() and start() since then make it ours, and over.
+          if (!wanted || !created.paused) return;
+          outside = true;
+          tell(false);
+        },
+        opts,
+      );
       return created;
     } catch (err) {
       dead = true;
@@ -110,6 +136,8 @@ export function createKeepAlive(deps: KeepAliveDeps = {}): KeepAlive {
   return {
     start() {
       if (dead) return;
+      wanted = true;
+      outside = false;
       el ??= build();
       if (!el || !el.paused) return;
       const started = el.play();
@@ -118,6 +146,8 @@ export function createKeepAlive(deps: KeepAliveDeps = {}): KeepAlive {
       }
     },
     stop() {
+      wanted = false;
+      outside = false;
       el?.pause();
     },
     destroy() {
@@ -134,6 +164,9 @@ export function createKeepAlive(deps: KeepAliveDeps = {}): KeepAlive {
     },
     reportTo(next) {
       onEvent = next;
+    },
+    onOutside(told) {
+      tell = told;
     },
   };
 }

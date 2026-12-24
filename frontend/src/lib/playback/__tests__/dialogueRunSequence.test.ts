@@ -66,7 +66,13 @@ beforeEach(() => {
 function controller(audio = lesson()) {
   const ctrl = createPlaybackController({
     createAudio: () => el,
-    keepAlive: { start: vi.fn(), stop: vi.fn(), destroy: vi.fn(), reportTo: vi.fn() },
+    keepAlive: {
+      start: vi.fn(),
+      stop: vi.fn(),
+      destroy: vi.fn(),
+      reportTo: vi.fn(),
+      onOutside: vi.fn(),
+    },
     lessonId: "l1",
     audioUrl: null,
     audio,

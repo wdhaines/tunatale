@@ -314,10 +314,10 @@ describe("hands-free carries on into the next day", () => {
       }
     });
 
-    it("records a failed re-read and then the stop it causes", async () => {
+    it("records a refused re-read and then the stop it causes", async () => {
       seedOnLastPass();
       localStorage.setItem("mediaTrace", "on");
-      mockGetProgress.mockRejectedValue(new Error("offline"));
+      mockGetProgress.mockRejectedValue(Object.assign(new Error("gone"), { status: 404 }));
       const cap = captureAudio();
       try {
         render(Page, {
@@ -328,13 +328,67 @@ describe("hands-free carries on into the next day", () => {
         await waitFor(() =>
           expect(traceLines().some((l) => / handoff:none day=1 known=0( |$)/.test(l))).toBe(true),
         );
-        expect(traceLines().some((l) => l.endsWith(" handoff:map-failed err=Error: offline"))).toBe(
+        expect(traceLines().some((l) => l.endsWith(" handoff:map-failed err=Error: gone"))).toBe(
           true,
         );
         expect(mockGoto).not.toHaveBeenCalled();
       } finally {
         cap.restore();
       }
+    });
+  });
+
+  // tunatale-h0q3.126: with no answer for the list, the run ended in silence.
+  describe("the list of lessons gets no answer", () => {
+    const noAnswer = new TypeError("Failed to fetch");
+    const days = [d(1, 1, "lid-1"), d(2, 2, "lid-2")];
+    async function endOfRun() {
+      const cap = captureAudio();
+      const r = render(Page, {
+        props: { data: { curriculum, lesson, audio: trackAudio, transcript: null } },
+      });
+      await waitFor(() => expect(cap.els.length).toBeGreaterThan(0));
+      await waitFor(() => expect(mockGetProgress).toHaveBeenCalledTimes(1));
+      cap.els[0].dispatchEvent(new Event("ended"));
+      cap.restore();
+      return r;
+    }
+
+    it("goes by the list the page opened with", async () => {
+      seedOnLastPass();
+      mockGetProgress.mockResolvedValueOnce(days).mockRejectedValue(noAnswer);
+      await endOfRun();
+      await waitFor(() => expect(mockGoto).toHaveBeenCalledWith("/c/cid-1/l/lid-2"));
+    });
+
+    it("with no list at all it says so, waits, and goes on by itself", async () => {
+      seedOnLastPass();
+      mockGetProgress.mockRejectedValue(noAnswer);
+      const { findByText, queryByText } = await endOfRun();
+      expect(
+        await findByText("Can’t reach TunaTale. Playing goes on by itself when it’s back."),
+      ).toBeTruthy();
+      expect(mockGoto).not.toHaveBeenCalled();
+      mockGetProgress.mockResolvedValue(days);
+      window.dispatchEvent(new Event("online"));
+      await waitFor(() => expect(mockGoto).toHaveBeenCalledWith("/c/cid-1/l/lid-2"));
+      await waitFor(() => expect(queryByText(/reach TunaTale/)).toBeNull());
+    });
+
+    it("a page left meanwhile asks no more", async () => {
+      seedOnLastPass();
+      localStorage.setItem("mediaTrace", "on");
+      mockGetProgress.mockRejectedValue(noAnswer);
+      const { findByText, unmount } = await endOfRun();
+      await findByText(/reach TunaTale/);
+      unmount();
+      mockGetProgress.mockClear();
+      window.dispatchEvent(new Event("online"));
+      await waitFor(() =>
+        expect(localStorage.getItem("mediaTraceLog")).toContain(" handoff:left day=1"),
+      );
+      expect(mockGetProgress).not.toHaveBeenCalled();
+      expect(mockGoto).not.toHaveBeenCalled();
     });
   });
 

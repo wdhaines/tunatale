@@ -134,6 +134,68 @@ describe("createKeepAlive", () => {
     expect(createAudio).toHaveBeenCalledTimes(1);
   });
 
+  describe("told of a pause that is not ours (tunatale-h0q3.126)", () => {
+    function told() {
+      const made = make();
+      const heard: boolean[] = [];
+      made.keepAlive.onOutside((playing) => heard.push(playing));
+      // The browser queues the event: it comes after whatever ran meanwhile.
+      const event = (type: "play" | "pause") => made.el.dispatchEvent(new Event(type));
+      const by = (type: "play" | "pause") => {
+        Object.assign(made.el, { paused: type === "pause" });
+        event(type);
+      };
+      return { ...made, heard, event, by };
+    }
+
+    it("a pause by the browser or the car, and the play that ends it", () => {
+      const { keepAlive, heard, event, by } = told();
+      keepAlive.start();
+      event("play");
+      expect(heard).toEqual([]);
+      by("pause");
+      expect(heard).toEqual([false]);
+      by("play");
+      by("play"); // told once
+      expect(heard).toEqual([false, true]);
+    });
+
+    it("our own stop is ours, also when we have started again before its event", () => {
+      const { keepAlive, heard, event } = told();
+      keepAlive.start();
+      keepAlive.stop();
+      event("pause");
+      keepAlive.start();
+      event("play");
+      keepAlive.stop();
+      keepAlive.start();
+      event("pause");
+      expect(heard).toEqual([]);
+    });
+
+    it("a stop or a start of ours after an outside pause ends it", () => {
+      const { keepAlive, heard, event, by } = told();
+      keepAlive.start();
+      by("pause");
+      keepAlive.stop();
+      by("play");
+      by("pause");
+      keepAlive.start();
+      by("pause");
+      keepAlive.start();
+      event("play");
+      expect(heard).toEqual([false, false]);
+    });
+
+    it("nobody need be listening", () => {
+      const { el, keepAlive, events } = make();
+      keepAlive.start();
+      Object.assign(el, { paused: true });
+      el.dispatchEvent(new Event("pause"));
+      expect(events).toContain("ka:pause");
+    });
+  });
+
   it("stop pauses, and a later start plays the same element again", () => {
     const { el, createAudio, keepAlive } = make();
     keepAlive.start();
@@ -280,6 +342,7 @@ describe("parkKeepAlive / adoptParkedKeepAlive", () => {
       stop: vi.fn<() => void>(),
       destroy: vi.fn<() => void>(),
       reportTo: vi.fn<KeepAlive["reportTo"]>(),
+      onOutside: vi.fn(),
     };
   }
 

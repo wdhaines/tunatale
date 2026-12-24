@@ -5,6 +5,7 @@ vi.mock("#lib/api.js", () => ({
     getCurriculum: vi.fn(),
     getLesson: vi.fn(),
     getLessonAudio: vi.fn(),
+    getCurriculumProgress: vi.fn(),
     audioUrl: (id: string) => `/api/audio/${id}`,
   },
 }));
@@ -17,11 +18,14 @@ import { takeRoleEnglishPref } from "#lib/stores/takeRoleEnglishPref.svelte.js";
 import { takeRoleNamesPref } from "#lib/stores/takeRoleNamesPref.svelte.js";
 import { handsFreePassesPref, lessonPasses } from "#lib/stores/handsFreePref.svelte.js";
 import {
+  courseDays,
   downloadAhead,
+  lessonWhenReady,
   networkBack,
   openLesson,
-  prepareLesson,
+  openWith,
   READY_MS,
+  recordingBack,
   RETRY_MS,
 } from "./lessonKeep";
 
@@ -89,6 +93,32 @@ async function openedBefore(a: object | null = audio) {
   await vi.waitFor(() => expect(bucket(LESSON_CACHE).size).toBe(1));
 }
 
+const online = () => window.dispatchEvent(new Event("online"));
+/** Whether the lesson opens at once, or has to wait for the network. */
+async function opens(inDialogueRun: boolean, lessonId = "l1"): Promise<boolean> {
+  let waits = false;
+  const answers = await lessonWhenReady(
+    "c1",
+    lessonId,
+    inDialogueRun,
+    () => !waits,
+    () => {
+      waits = true;
+      queueMicrotask(online); // do not sit out the wait
+    },
+  );
+  expect(answers === null).toBe(waits);
+  return !waits;
+}
+/** Each of the three answers comes after *ms*. */
+const answerAfter = (ms: number) => {
+  const late = (value: object) => () =>
+    new Promise((resolve) => setTimeout(() => resolve(value), ms)) as never;
+  vi.mocked(api.getCurriculum).mockImplementation(late(curriculum));
+  vi.mocked(api.getLesson).mockImplementation(late(lesson));
+  vi.mocked(api.getLessonAudio).mockImplementation(late(audio));
+};
+
 beforeEach(() => {
   buckets.clear();
   localStorage.clear();
@@ -155,10 +185,14 @@ describe("openLesson", () => {
   });
 });
 
-describe("prepareLesson", () => {
-  it("is ready when the server answers, and the page asks for nothing again", async () => {
+describe("lessonWhenReady", () => {
+  const here = () => true;
+
+  it("gives the server's answers, and the page it opens asks for nothing again", async () => {
     answer();
-    expect(await prepareLesson("c1", "l1", true)).toBe(true);
+    const answers = await lessonWhenReady("c1", "l1", true, here, vi.fn());
+    expect(answers).toEqual({ curriculum, lesson, audio });
+    openWith("l1", answers!);
     vi.clearAllMocks();
     expect(await openLesson("c1", "l1")).toEqual({ curriculum, lesson, audio });
     expect(api.getLesson).not.toHaveBeenCalled();
@@ -167,35 +201,41 @@ describe("prepareLesson", () => {
     expect(api.getLesson).toHaveBeenCalledTimes(1);
   });
 
-  it("another lesson opened instead gets its own answers", async () => {
+  it("a hand-off called off leaves nothing behind for the lesson opened by hand later", async () => {
     answer();
-    await prepareLesson("c1", "l1", true);
+    await lessonWhenReady("c1", "l1", true, here, vi.fn());
+    vi.clearAllMocks();
+    await openLesson("c1", "l1");
+    expect(api.getLesson).toHaveBeenCalledTimes(1);
+  });
+
+  it("another lesson opened instead gets its own answers", async () => {
+    openWith("l1", { curriculum, lesson, audio } as never);
+    answer();
     vi.clearAllMocks();
     await openLesson("c1", "l2");
     expect(api.getLesson).toHaveBeenCalledWith("l2");
-    await openLesson("c1", "l1"); // use up what was prepared
+    await openLesson("c1", "l1"); // use up what was handed over
   });
 
   it("leaves a refusal to the page, which says it", async () => {
     fail(http(404));
-    expect(await prepareLesson("c1", "l1", true)).toBe(true);
-    expect((await openLesson("c1", "l1")).lesson).toBeNull();
+    const answers = await lessonWhenReady("c1", "l1", true, here, vi.fn());
+    expect(answers).toEqual({ curriculum: null, lesson: null, audio: null });
   });
 
   it("with no network, is ready once the passes the run plays are kept", async () => {
     await openedBefore();
     noNetwork();
-    expect(await prepareLesson("c1", "l1", true)).toBe(false);
+    expect(await opens(true)).toBe(false);
     keepRecordings("natural_speed-1", "slow_speed-2");
-    expect(await prepareLesson("c1", "l1", true)).toBe(false);
+    expect(await opens(true)).toBe(false);
     keepRecordings("translated-3");
-    expect(await prepareLesson("c1", "l1", true)).toBe(true);
+    expect(await opens(true)).toBe(true);
     // The full course plays the key phrases too.
-    expect((await openLesson("c1", "l1")).audio).toEqual(audio);
-    expect(await prepareLesson("c1", "l1", false)).toBe(false);
+    expect(await opens(false)).toBe(false);
     keepRecordings("key_phrases-0");
-    expect(await prepareLesson("c1", "l1", false)).toBe(true);
-    await openLesson("c1", "l1");
+    expect(await opens(false)).toBe(true);
   });
 
   it("a pass switched off need not be kept", async () => {
@@ -203,45 +243,251 @@ describe("prepareLesson", () => {
     noNetwork();
     keepRecordings("natural_speed-1", "slow_speed-2");
     handsFreePassesPref.forLesson(lessonPasses(false)).setOn("english", false);
-    expect(await prepareLesson("c1", "l1", true)).toBe(true);
-    await openLesson("c1", "l1");
+    expect(await opens(true)).toBe(true);
   });
 
   it("of Take a Role, needs the one recording this study plays", async () => {
     await openedBefore(roles);
     noNetwork();
     keepRecordings("ana", "ben-names");
-    expect(await prepareLesson("c1", "l1", false)).toBe(false);
+    expect(await opens(false)).toBe(false);
     keepRecordings("ana-names");
-    expect(await prepareLesson("c1", "l1", false)).toBe(true);
-    await openLesson("c1", "l1");
+    expect(await opens(false)).toBe(true);
   });
 
   it("a lesson with one recording for everything needs that one", async () => {
     await openedBefore(audioOf([]));
     noNetwork();
-    expect(await prepareLesson("c1", "l1", false)).toBe(false);
+    expect(await opens(false)).toBe(false);
     keepRecordings("full");
-    expect(await prepareLesson("c1", "l1", false)).toBe(true);
-    await openLesson("c1", "l1");
+    expect(await opens(false)).toBe(true);
   });
 
   it("a lesson kept without audio is not ready with no network", async () => {
     await openedBefore(null);
     noNetwork();
-    expect(await prepareLesson("c1", "l1", true)).toBe(false);
+    expect(await opens(true)).toBe(false);
   });
 
   it("goes by what is kept when the server is too slow to answer", async () => {
     await openedBefore();
     keepRecordings("natural_speed-1", "slow_speed-2", "translated-3");
-    for (const m of [api.getCurriculum, api.getLesson, api.getLessonAudio])
-      vi.mocked(m).mockReturnValue(new Promise(() => {}) as never);
     vi.useFakeTimers();
-    const ready = prepareLesson("c1", "l1", true);
+    answerAfter(60_000);
+    const onWait = vi.fn();
+    const ready = lessonWhenReady("c1", "l1", true, here, onWait);
     await vi.advanceTimersByTimeAsync(READY_MS);
-    expect(await ready).toBe(true);
-    await openLesson("c1", "l1");
+    expect((await ready)?.audio).toEqual(audio);
+    expect(onWait).not.toHaveBeenCalled();
+  });
+
+  // The answers of a slow network were thrown away at 5 s and asked for again, for ever.
+  it("takes an answer that comes after it has begun to wait", async () => {
+    vi.useFakeTimers();
+    answerAfter(READY_MS + 1000);
+    const onWait = vi.fn();
+    let answers: unknown;
+    void lessonWhenReady("c1", "l1", true, here, onWait).then((a) => (answers = a));
+    await vi.advanceTimersByTimeAsync(READY_MS);
+    expect(onWait).toHaveBeenCalledTimes(1);
+    expect(answers).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(answers).toEqual({ curriculum, lesson, audio });
+  });
+
+  it("asks again while it waits, and still takes whichever answer lands first", async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.getLesson).mockClear();
+    answerAfter(RETRY_MS + READY_MS + 2000); // the first lands 2 s into the second wait for one
+    let answers: unknown;
+    void lessonWhenReady("c1", "l1", true, here, vi.fn()).then((a) => (answers = a));
+    await vi.advanceTimersByTimeAsync(READY_MS + RETRY_MS);
+    expect(api.getLesson).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(answers).toEqual({ curriculum, lesson, audio });
+  });
+
+  it("opens from the server as soon as the network is back", async () => {
+    noNetwork();
+    const onWait = vi.fn(() => {
+      answer();
+      queueMicrotask(online);
+    });
+    const answers = await lessonWhenReady("c1", "l1", true, here, onWait);
+    expect(answers).toEqual({ curriculum, lesson, audio });
+  });
+
+  it.each([
+    ["while the server is asked", 0],
+    ["while the device is searched", 1],
+    ["once the device has been searched", 2],
+  ])("gives nothing when called off %s", async (_name, after) => {
+    await openedBefore();
+    keepRecordings("natural_speed-1", "slow_speed-2", "translated-3");
+    if (after < 2) buckets.get(AUDIO_CACHE)!.clear();
+    noNetwork();
+    let asked = 0;
+    const onWait = vi.fn();
+    const stay = () => asked++ < (after === 2 ? 1 : after);
+    expect(await lessonWhenReady("c1", "l1", true, stay, onWait)).toBeNull();
+    expect(onWait).not.toHaveBeenCalled();
+  });
+
+  it("gives nothing when called off as the late answer lands", async () => {
+    vi.useFakeTimers();
+    answerAfter(READY_MS + 1000);
+    let on = true;
+    const ready = lessonWhenReady(
+      "c1",
+      "l1",
+      true,
+      () => on,
+      () => (on = false),
+    );
+    await vi.advanceTimersByTimeAsync(READY_MS + 1000);
+    expect(await ready).toBeNull();
+  });
+});
+
+describe("courseDays", () => {
+  const days = [{ day: 1, position: 1, lesson_id: "l1" }];
+  const list = vi.mocked(api.getCurriculumProgress);
+  const listed = async () => {
+    list.mockResolvedValue(days);
+    await courseDays("c1");
+    await vi.waitFor(() => expect(bucket(LESSON_CACHE).size).toBe(1));
+  };
+
+  it("gives the server's list", async () => {
+    list.mockResolvedValue(days);
+    expect(await courseDays("c1")).toEqual(days);
+  });
+
+  it("gives the kept list when there is no network, for its own course only", async () => {
+    await listed();
+    list.mockRejectedValue(new TypeError("Failed to fetch"));
+    expect(await courseDays("c1")).toEqual(days);
+    expect(await courseDays("c2")).toBeNull();
+  });
+
+  it("goes by the kept list when the server does not answer in time", async () => {
+    await listed();
+    vi.useFakeTimers();
+    list.mockReturnValue(new Promise(() => {}));
+    let got: unknown;
+    void courseDays("c1").then((d) => (got = d));
+    await vi.advanceTimersByTimeAsync(READY_MS - 1);
+    expect(got).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(got).toEqual(days);
+  });
+
+  it("an answer that comes too late is there for the next time", async () => {
+    vi.useFakeTimers();
+    list.mockReturnValue(new Promise((r) => setTimeout(() => r(days), READY_MS + 1000)));
+    const first = courseDays("c1");
+    await vi.advanceTimersByTimeAsync(READY_MS);
+    expect(await first).toBeNull();
+    await vi.advanceTimersByTimeAsync(1000);
+    list.mockRejectedValue(new TypeError("Failed to fetch"));
+    expect(await courseDays("c1")).toEqual(days);
+  });
+
+  it("a refusal is the truth, kept list or not", async () => {
+    await listed();
+    list.mockRejectedValue(http(404));
+    await expect(courseDays("c1")).rejects.toThrow("HTTP 404");
+  });
+
+  it("works where the browser keeps nothing", async () => {
+    vi.stubGlobal("caches", undefined);
+    list.mockResolvedValue(days);
+    expect(await courseDays("c1")).toEqual(days);
+    list.mockRejectedValue(new TypeError("Failed to fetch"));
+    expect(await courseDays("c1")).toBeNull();
+  });
+});
+
+describe("recordingBack", () => {
+  const url = "/api/audio/x";
+  const status = (n: number) => () => Promise.resolve(new Response(null, { status: n }));
+  /** What the server does each time it is asked. */
+  function server(...does: (() => Promise<Response>)[]) {
+    const fetch = vi.fn((_url: string) =>
+      does[Math.min(fetch.mock.calls.length, does.length) - 1](),
+    );
+    vi.stubGlobal("fetch", fetch);
+    return fetch;
+  }
+  function wait(here = () => true) {
+    const got: { there?: boolean | null } = {};
+    void recordingBack(url, here).then((there) => (got.there = there));
+    return got;
+  }
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  const back = async () => {
+    online();
+    await vi.advanceTimersByTimeAsync(0);
+  };
+
+  it("asks when the browser says it is online, and says the recording is there", async () => {
+    const fetch = server(status(200));
+    const got = wait();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetch).not.toHaveBeenCalled();
+    await back();
+    expect(fetch).toHaveBeenCalledWith(url);
+    expect(got.there).toBe(true);
+  });
+
+  it("no answer, or a gateway's, is asked again every while", async () => {
+    const fetch = server(
+      () => Promise.reject(new TypeError("Failed to fetch")),
+      status(502),
+      status(200),
+    );
+    const got = wait();
+    await vi.advanceTimersByTimeAsync(RETRY_MS * 2);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(got.there).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    expect(got.there).toBe(true);
+  });
+
+  it("a refused recording is not asked for again", async () => {
+    const fetch = server(status(404));
+    const got = wait();
+    await back();
+    expect(got.there).toBe(false);
+    await vi.advanceTimersByTimeAsync(RETRY_MS * 3);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("a request that hangs does not hold it up, and may still be the one that answers", async () => {
+    let land!: (r: Response) => void;
+    const fetch = server(
+      () => new Promise((r) => (land = r)),
+      () => new Promise(() => {}),
+    );
+    const got = wait();
+    await back();
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    land(new Response("sound"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(got.there).toBe(true);
+  });
+
+  it("called off, it asks no more", async () => {
+    const fetch = server(status(200));
+    let on = true;
+    const got = wait(() => on);
+    on = false;
+    await back();
+    expect(got.there).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 
@@ -272,8 +518,7 @@ describe("downloadAhead", () => {
     await downloadAhead("c1", audio as never, true, "l2");
     expect(fetched).toEqual(["slow_speed-2", "translated-3", "n2"].map(recording));
     noNetwork();
-    expect(await prepareLesson("c1", "l2", true)).toBe(true);
-    await openLesson("c1", "l2");
+    expect(await opens(true, "l2")).toBe(true);
   });
 
   it("works on mobile data", async () => {
@@ -302,6 +547,21 @@ describe("downloadAhead", () => {
     answer(next);
     await downloadAhead("c1", audio as never, true, "l4");
     expect(fetched).toContain(recording("n2"));
+  });
+
+  it("tries again when a recording did not arrive: a gateway's 502 is not a recording", async () => {
+    vi.stubGlobal("fetch", async (url: string) => {
+      fetched.push(url);
+      return new Response(null, { status: url.endsWith("n2") ? 502 : 200 });
+    });
+    await downloadAhead("c1", audio as never, true, "l7");
+    fetched.length = 0;
+    vi.stubGlobal("fetch", async (url: string) => {
+      fetched.push(url);
+      return new Response("sound");
+    });
+    await downloadAhead("c1", audio as never, true, "l7");
+    expect(fetched).toEqual([recording("n2")]);
   });
 
   it("a next lesson with no audio has nothing to fetch", async () => {

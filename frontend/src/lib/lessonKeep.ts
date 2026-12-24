@@ -1,4 +1,10 @@
-import { api, type CurriculumSummary, type LessonAudio, type LessonDetail } from "#lib/api.js";
+import {
+  api,
+  type CurriculumSummary,
+  type DayProgress,
+  type LessonAudio,
+  type LessonDetail,
+} from "#lib/api.js";
 import { HANDS_FREE_SEQUENCE } from "#lib/playback/playbackController.svelte.js";
 import {
   dialoguePasses,
@@ -34,18 +40,51 @@ export const READY_MS = 5000;
 /** How often a hand-off that found no network tries again, should the browser never say it is back. */
 export const RETRY_MS = 15000;
 
+/** A gateway answered for a server that is down. */
+const noServer = (status: number) => status >= 502 && status <= 504;
+
 /** No server behind the failure: the request never landed, or a gateway answered for a server that is down. */
 function unanswered(err: unknown): boolean {
   const { status } = err as { status?: number };
-  return status === undefined || (status >= 502 && status <= 504);
+  return status === undefined || noServer(status);
 }
 
 const keptAt = (lessonId: string) => `/kept/lesson/${lessonId}`;
+const daysAt = (curriculumId: string) => `/kept/days/${curriculumId}`;
 
-async function keep(answers: LessonAnswers, lessonId: string): Promise<void> {
+/**
+ * The course's lessons: the server's list, or the kept one when no answer comes in
+ * time. Null: neither. An answer that refuses throws.
+ */
+export async function courseDays(curriculumId: string): Promise<DayProgress[] | null> {
+  let timer!: ReturnType<typeof setTimeout>;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), READY_MS);
+  });
+  const asked = api.getCurriculumProgress(curriculumId).then((days) => {
+    void keep(daysAt(curriculumId), days);
+    return days;
+  });
+  try {
+    const days = await Promise.race([asked, late]);
+    if (days) return days;
+  } catch (err) {
+    if (!unanswered(err)) throw err;
+  } finally {
+    clearTimeout(timer);
+  }
   try {
     const cache = await caches.open(LESSON_CACHE);
-    await cache.put(keptAt(lessonId), new Response(JSON.stringify(answers)));
+    return (await (await cache.match(daysAt(curriculumId)))!.json()) as DayProgress[];
+  } catch {
+    return null;
+  }
+}
+
+async function keep(at: string, answer: unknown): Promise<void> {
+  try {
+    const cache = await caches.open(LESSON_CACHE);
+    await cache.put(at, new Response(JSON.stringify(answer)));
   } catch {
     // No Cache Storage, or it is full: the lesson opens, only not without a network.
   }
@@ -75,12 +114,15 @@ async function ask(curriculumId: string, lessonId: string) {
     orNull(api.getLesson(lessonId)),
   ]);
   const answers: LessonAnswers = { curriculum, lesson, audio };
-  if (answered && curriculum && lesson) void keep(answers, lessonId);
+  if (answered && curriculum && lesson) void keep(keptAt(lessonId), answers);
   return { answers, answered };
 }
 
-// What prepareLesson just fetched, for the page it is about to open.
+// What the hand-off is about to open. Set as it opens, so one called off leaves nothing behind.
 let prepared: { lessonId: string; answers: LessonAnswers } | null = null;
+export function openWith(lessonId: string, answers: LessonAnswers): void {
+  prepared = { lessonId, answers };
+}
 
 /** The answers a lesson page opens with: the server's, or the kept ones when it gives none. */
 export async function openLesson(curriculumId: string, lessonId: string): Promise<LessonAnswers> {
@@ -163,7 +205,10 @@ export async function downloadAhead(
     if (nextLessonId === null || nextLessonId === fetchedNext) return;
     const { answers, answered } = await ask(curriculumId, nextLessonId);
     if (!answered) return;
-    if (answers.audio) await fetchRecordings(answers.audio, inDialogueRun);
+    if (answers.audio) {
+      await fetchRecordings(answers.audio, inDialogueRun);
+      if (!(await recordingsKept(answers.audio, inDialogueRun))) return;
+    }
     fetchedNext = nextLessonId;
   } catch {
     // No network now.
@@ -171,28 +216,68 @@ export async function downloadAhead(
 }
 
 /**
- * Before a hand-off: whether the lesson can open AND play. The page that opens next
- * takes the answers from here. False: no network, and not all of it is on the device.
+ * Before a hand-off: the lesson's answers, once it can open AND play; null when *here*
+ * says the hand-off is over. An answer is used whenever it lands, however late: only
+ * READY_MS without one makes the lesson open from the device, or, when not all of it
+ * is there, wait (*onWait*) and ask again, beside what is still on its way.
  */
-export async function prepareLesson(
+export async function lessonWhenReady(
   curriculumId: string,
   lessonId: string,
   inDialogueRun: boolean,
-): Promise<boolean> {
-  let timer!: ReturnType<typeof setTimeout>;
-  const late = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), READY_MS);
-  });
-  const asked = await Promise.race([ask(curriculumId, lessonId), late]);
-  clearTimeout(timer);
-  if (asked?.answered) {
-    prepared = { lessonId, answers: asked.answers };
-    return true;
+  here: () => boolean,
+  onWait: () => void,
+): Promise<LessonAnswers | null> {
+  let answers: LessonAnswers | null = null;
+  let land!: () => void;
+  const landed = new Promise<void>((resolve) => (land = resolve));
+  for (;;) {
+    let timer!: ReturnType<typeof setTimeout>;
+    const late = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, READY_MS);
+    });
+    const asked = ask(curriculumId, lessonId).then((got) => {
+      if (!got.answered) return;
+      answers ??= got.answers;
+      land();
+    });
+    await Promise.race([landed, asked, late]);
+    clearTimeout(timer);
+    if (!here()) return null;
+    if (answers) return answers;
+    const onDevice = await kept(curriculumId, lessonId);
+    if (onDevice?.audio && (await recordingsKept(onDevice.audio, inDialogueRun)))
+      return here() ? onDevice : null;
+    if (!here()) return null;
+    onWait();
+    await Promise.race([landed, networkBack()]);
+    if (!here()) return null;
+    if (answers) return answers;
   }
-  const answers = await kept(curriculumId, lessonId);
-  if (!answers?.audio || !(await recordingsKept(answers.audio, inDialogueRun))) return false;
-  prepared = { lessonId, answers };
-  return true;
+}
+
+/**
+ * Once the server answers for a recording: true when it is there, false when it is refused,
+ * null when *here* says to stop. Asks each time the network may be back, beside a request
+ * still on its way: one lost in a dead spot must not hold up the next.
+ */
+export async function recordingBack(url: string, here: () => boolean): Promise<boolean | null> {
+  let there: boolean | null = null;
+  let land!: () => void;
+  const landed = new Promise<void>((resolve) => (land = resolve));
+  for (;;) {
+    await Promise.race([landed, networkBack()]);
+    if (!here()) return null;
+    if (there !== null) return there;
+    fetch(url).then(
+      (answer) => {
+        if (noServer(answer.status)) return;
+        there ??= answer.ok;
+        land();
+      },
+      () => {}, // no network yet
+    );
+  }
 }
 
 /** Settles when the browser says it is online again, or after RETRY_MS. */

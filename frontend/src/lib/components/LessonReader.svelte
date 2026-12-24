@@ -65,6 +65,7 @@
 		 * deciding it.
 		 */
 		onSequenceEnd?: () => void;
+		onHandOffOff?: () => void;
 		/** Full-width band ABOVE the title row: breadcrumb, day pager. */
 		headerAbove?: Snippet;
 		/** Column one of the title row; the toggle takes column two. */
@@ -98,6 +99,7 @@
 		navHeight = 0,
 		controller = $bindable(null),
 		onSequenceEnd,
+		onHandOffOff,
 		headerAbove,
 		header,
 		headerBelow,
@@ -263,6 +265,7 @@
 				bind:controller
 				{inDialogueRun}
 				{onSequenceEnd}
+				{onHandOffOff}
 			/>
 		{/key}
 	{:else if noAudio}
