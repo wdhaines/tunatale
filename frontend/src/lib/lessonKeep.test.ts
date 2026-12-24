@@ -393,6 +393,20 @@ describe("courseDays", () => {
     expect(await courseDays("c1")).toEqual(days);
   });
 
+  it("tells who asked of an answer that comes too late, and only of that one", async () => {
+    vi.useFakeTimers();
+    const late = vi.fn();
+    list.mockResolvedValueOnce(days);
+    await courseDays("c1", late);
+    expect(late).not.toHaveBeenCalled();
+    list.mockReturnValue(new Promise((r) => setTimeout(() => r(days), READY_MS + 1000)));
+    void courseDays("c1", late);
+    await vi.advanceTimersByTimeAsync(READY_MS);
+    expect(late).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(late).toHaveBeenCalledExactlyOnceWith(days);
+  });
+
   it("a refusal is the truth, kept list or not", async () => {
     await listed();
     list.mockRejectedValue(http(404));

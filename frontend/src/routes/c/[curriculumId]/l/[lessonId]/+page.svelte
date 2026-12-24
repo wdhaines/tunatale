@@ -110,17 +110,27 @@
 	// does not need to refetch per lesson.
 	let dayLessons: DayProgress[] = $state([]);
 	let pagerState = $state<'loading' | 'loaded' | 'failed'>('loading');
+	let listLanded!: () => void;
+	const listLands = new Promise<void>((resolve) => (listLanded = resolve));
+	// The list, whenever it lands: one that took longer than anybody waited is as good.
+	function takeDays(days: DayProgress[]) {
+		dayLessons = days;
+		pagerState = 'loaded';
+		listLanded();
+	}
+	const haveList = () => pagerState === 'loaded';
+	const askDays = () => courseDays(data.curriculum.id, takeDays);
 	async function loadPager() {
 		try {
-			const days = await courseDays(data.curriculum.id);
-			if (!days) throw new Error('no answer');
-			dayLessons = days;
-			pagerState = 'loaded';
+			const days = await askDays();
+			if (days) return takeDays(days);
 		} catch {
-			// A failed side fetch must never blank the lesson over the nav links, so
-			// it says so in the pager's own band and does NOT set `error`.
-			pagerState = 'failed';
+			// Said below, as for no answer.
 		}
+		// A failed side fetch must never blank the lesson over the nav links, so
+		// it says so in the pager's own band and does NOT set `error`. A list that
+		// the end of a run found meanwhile stands.
+		if (!haveList()) pagerState = 'failed';
 	}
 	onMount(loadPager);
 
@@ -192,6 +202,7 @@
 		}
 		const next = dialogueRun.next(course, from);
 		if (!next) {
+			waitingForNetwork = false;
 			mediaTrace(`handoff:none run round=${from.round} day=${from.day}`);
 			return;
 		}
@@ -204,13 +215,13 @@
 		// Only now: until it opens, this is still the dialogue the run is on.
 		dialogueRun.moveTo(course, next);
 		mediaTrace(`handoff:goto to=${to} run round=${next.round} day=${next.day}`);
+		waitingForNetwork = false;
 		if (to === data.lesson.id) {
 			// The only dialogue there is: going to the page you are on remounts nothing.
 			runPlace = next;
 			playbackController?.restartSequence();
 			return;
 		}
-		waitingForNetwork = false;
 		openWith(to, answers!);
 		handsFreePref.armHandoff();
 		await goto(`/c/${course}/l/${to}`);
@@ -256,17 +267,14 @@
 		const here = stayedHere();
 		const day = data.lesson.day;
 		try {
-			let days = await courseDays(data.curriculum.id);
+			let days = await askDays();
 			// With no list at all there is no next lesson to know of yet: that is waited for too.
-			while (!days && dayLessons.length === 0 && here()) {
+			while (!days && !haveList() && here()) {
 				waitsFor('the list of lessons');
-				await networkBack();
-				if (here()) days = await courseDays(data.curriculum.id);
+				await Promise.race([listLands, networkBack()]);
+				if (here() && !haveList()) days = await askDays();
 			}
-			if (days && here()) {
-				dayLessons = days;
-				pagerState = 'loaded';
-			}
+			if (days && here()) takeDays(days);
 		} catch (err) {
 			mediaTrace(`handoff:map-failed err=${String(err)}`);
 		}
@@ -276,6 +284,7 @@
 		}
 		const next = nextLesson;
 		if (!next) {
+			waitingForNetwork = false;
 			mediaTrace(`handoff:none day=${data.lesson.day} known=${dayLessons.length}`);
 			return;
 		}

@@ -54,15 +54,24 @@ const daysAt = (curriculumId: string) => `/kept/days/${curriculumId}`;
 
 /**
  * The course's lessons: the server's list, or the kept one when no answer comes in
- * time. Null: neither. An answer that refuses throws.
+ * time; *onLate* is then given the server's, should it still come. Null: neither. An
+ * answer that refuses throws.
  */
-export async function courseDays(curriculumId: string): Promise<DayProgress[] | null> {
+export async function courseDays(
+  curriculumId: string,
+  onLate?: (days: DayProgress[]) => void,
+): Promise<DayProgress[] | null> {
   let timer!: ReturnType<typeof setTimeout>;
+  let tooLate = false;
   const late = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), READY_MS);
+    timer = setTimeout(() => {
+      tooLate = true;
+      resolve(null);
+    }, READY_MS);
   });
   const asked = api.getCurriculumProgress(curriculumId).then((days) => {
     void keep(daysAt(curriculumId), days);
+    if (tooLate) onLate?.(days);
     return days;
   });
   try {

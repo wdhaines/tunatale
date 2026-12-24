@@ -394,6 +394,20 @@ describe("what hands-free waits for", () => {
       expect(el.play).not.toHaveBeenCalled();
     });
 
+    // Review of PR #679, F6: the button said Play, so one tap called the wait off.
+    it("a line tapped while paused whose recording fails: the button says Pause", async () => {
+      const ctrl = make();
+      loaded();
+      ctrl.playCue("slow_speed", sections[1].cues[0]);
+      el.error = { code: 4 };
+      send("error");
+      expect(ctrl.waiting).toBe(true);
+      expect(ctrl.playing).toBe(true);
+      ctrl.selectTrack("translated", null, true);
+      loaded();
+      expect(el.play).toHaveBeenCalledTimes(1);
+    });
+
     it("one that fails while nothing plays is not waited for", () => {
       const ctrl = make();
       el.error = { code: 4 };
@@ -404,6 +418,104 @@ describe("what hands-free waits for", () => {
 
     it("without a way to ask for it, nothing is waited for", () => {
       expect(failed({ recordingBack: undefined }).waiting).toBe(false);
+    });
+  });
+
+  // Review of PR #679, F5: a recording asked for that has neither loaded nor failed.
+  describe("a recording still loading", () => {
+    /** Section forward in the middle of the first pass; the second gets no answer. */
+    function loading() {
+      const ctrl = make();
+      ctrl.setHandsFree(true);
+      loaded();
+      started();
+      ctrl.nextSectionAction();
+      send("pause"); // the src assigned stops the first pass,
+      send("play"); // and the play() behind it says so before anything has loaded
+      el.play.mockClear();
+      expect(ctrl.playing).toBe(true);
+      expect(keepAlive.stop).not.toHaveBeenCalled();
+      return ctrl;
+    }
+
+    it("plays once it has loaded", () => {
+      loading();
+      loaded();
+      expect(el.play).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["the page's button", (c: ReturnType<typeof make>) => c.togglePlay()],
+      ["a pause", (c: ReturnType<typeof make>) => c.pause()],
+      ["the car's pause", () => actions.pause!()],
+    ])("%s holds: it loads and stays silent, and one tap plays it", (_name, pause) => {
+      const ctrl = loading();
+      pause(ctrl);
+      expect(ctrl.playing).toBe(false);
+      expect(keepAlive.stop).toHaveBeenCalledTimes(1);
+      expect(traced("wait:off", "loading by=")).toBe(true);
+      loaded();
+      outside(true);
+      expect(el.play).not.toHaveBeenCalled();
+      ctrl.togglePlay();
+      expect(el.play).toHaveBeenCalledTimes(1);
+    });
+
+    /** The browser pauses every player: the car's sound went. */
+    function allPaused() {
+      el.paused = true;
+      send("pause");
+      outside(false);
+    }
+
+    it("every player paused by the browser holds, and played again by it, it goes on", () => {
+      const ctrl = loading();
+      allPaused();
+      expect(ctrl.playing).toBe(false);
+      loaded();
+      expect(el.play).not.toHaveBeenCalled();
+      outside(true);
+      expect(el.play).toHaveBeenCalledTimes(1);
+    });
+
+    it("failed since the browser paused every player, it is loaded again when it plays them", () => {
+      loading();
+      allPaused();
+      el.error = { code: 4 };
+      send("error");
+      expect(recordingBack).not.toHaveBeenCalled();
+      outside(true);
+      loaded();
+      expect(el.play).toHaveBeenCalled();
+    });
+
+    it("a tap on play during the load, then a pause: it stays silent", () => {
+      const ctrl = loading();
+      ctrl.togglePlay();
+      ctrl.togglePlay();
+      started();
+      expect(ctrl.playing).toBe(true);
+      ctrl.togglePlay();
+      expect(ctrl.playing).toBe(false);
+      expect(el.paused).toBe(true);
+    });
+
+    it("a line of another recording tapped while paused, then the car's pause", () => {
+      const ctrl = make();
+      loaded();
+      ctrl.playCue("slow_speed", sections[1].cues[0]);
+      expect(ctrl.playing).toBe(false); // nothing has sounded yet
+      actions.pause!();
+      loaded();
+      expect(el.play).not.toHaveBeenCalled();
+    });
+
+    it("a line of the first recording tapped before it loads, then the car's pause", () => {
+      const ctrl = make();
+      ctrl.playCue("natural_speed", sections[0].cues[0]);
+      actions.pause!();
+      loaded();
+      expect(el.play).not.toHaveBeenCalled();
     });
   });
 });

@@ -394,6 +394,18 @@ describe("a dialogues-only run", () => {
       expect(mockLesson).toHaveBeenCalledTimes(1);
     });
 
+    // Review of PR #679, F4: forward again during the wait, and the run goes no further.
+    it.each([
+      ["nothing is left to play", dialogue(1, { familiarity: "by_heart" })],
+      ["only this dialogue is left", dialogue(1)],
+    ])("the message goes when %s", async (_name, left) => {
+      const m = await stuck({ round: 0, day: 1 }, 3);
+      mockDialogues.mockResolvedValue([left]);
+      m.endPass();
+      await waitFor(() => expect(message()).toBeNull());
+      expect(mockGoto).not.toHaveBeenCalled();
+    });
+
     it("the page that opens takes the answers the hand-off waited for", async () => {
       await stuck({ round: 0, day: 1 }, 3);
       mockLesson.mockResolvedValue(lesson as never);

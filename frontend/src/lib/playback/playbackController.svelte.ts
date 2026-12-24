@@ -614,6 +614,12 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     start: () => resolveKeepAlive().start(),
     stop: () => resolveKeepAlive().stop(),
   };
+  /** Play from where it is; a recording that failed is loaded again first. */
+  function playOrReload(via: string): void {
+    if (audioEl.error) reload();
+    else startPlay(via);
+  }
+
   // What hands-free waits for (tunatale-h0q3.126, .128), one rule for both: the silent
   // sound plays, the wait ends by itself when the thing arrives, any pause calls it off.
   // The next lesson: set while the page's hand-off promise is unsettled.
@@ -633,20 +639,25 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     deps.onHandOffOff?.();
   }
 
-  /** Nothing starts by itself any more: not the next lesson, not a recording that did not load. */
+  /** A recording is on its way that will play by itself once it is here. */
+  const loadingToPlay = () => (swapping && (playing || wasPlayingBeforeSwap)) || playOnLoad;
+
+  /** Nothing starts by itself any more: not the next lesson, not a recording still to load. */
   function callOff(by: string): void {
     interrupted = null;
     if (handOffPending) {
       dropHandOff(by);
       interrupted = handOver;
     }
-    if (waiting) {
-      trace("wait:off", `recording by=${by}`);
+    if (waiting || loadingToPlay()) {
+      trace("wait:off", `${waiting ? "recording" : "loading"} by=${by}`);
       waits++;
       waiting = false;
+      // The element's own pause event is swallowed during a swap: this is what holds it.
       wasPlayingBeforeSwap = false;
+      playOnLoad = false;
       playing = false;
-      interrupted = reload;
+      interrupted = () => playOrReload("resume");
     }
     if (interrupted === null) return;
     if (mediaSession) mediaSession.playbackState = "paused";
@@ -693,6 +704,7 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     if (!deps.recordingBack) return;
     const mine = ++waits;
     waiting = true;
+    playing = true; // a line tapped while paused: the button must say Pause, as for any wait
     keepAlive.start();
     const there = await deps.recordingBack(audioEl.src, () => mine === waits && !destroyed);
     if (there === null || mine !== waits) return;
@@ -896,8 +908,7 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     try {
       ms.setActionHandler("play", () => {
         trace("action:play");
-        if (audioEl.error) reload();
-        else startPlay("action");
+        playOrReload("action");
       });
     } catch {
       trace("refused:play");
@@ -1489,8 +1500,7 @@ export function createPlaybackController(deps: Deps): PlaybackController {
       trace("call:play");
       // The hand-off between lessons calls this without a user gesture directly
       // behind it — see startPlay for what a refusal does.
-      if (audioEl.error) reload();
-      else startPlay("call");
+      playOrReload("call");
     },
     pause() {
       trace("call:pause");
@@ -1503,9 +1513,14 @@ export function createPlaybackController(deps: Deps): PlaybackController {
       // ever desync (e.g. a swallowed pause event during a track swap), acting
       // on `playing` could call pause() on an already-paused element — no event
       // fires, so the button stays stuck. Ground truth always recovers.
+      // While a recording loads, the button is the truth instead: the element
+      // may be paused and still about to play.
       if (waiting) callOff("toggle");
       else if (audioEl.error) reload();
-      else if (audioEl.paused) {
+      else if (swapping && playing) {
+        callOff("toggle");
+        audioEl.pause();
+      } else if (audioEl.paused) {
         startPlay("toggle");
       } else {
         audioEl.pause();
