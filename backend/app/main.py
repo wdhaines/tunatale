@@ -13,6 +13,7 @@ from pathlib import Path
 import anyio
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from app import action_log
@@ -417,6 +418,11 @@ def cors_kwargs() -> dict:
 
 
 app.add_middleware(CORSMiddleware, **cors_kwargs())
+
+# For the laptop instance: nothing in front of it compresses, and a long lesson opens on
+# 772 KB of JSON (66 KB compressed). Starlette leaves audio, pictures and byte ranges as
+# they are. On the box Caddy asks for plain answers and compresses them itself.
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
 
 
 def _session_user(request):

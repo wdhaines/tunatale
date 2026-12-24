@@ -119,3 +119,13 @@ def test_audio_and_images_are_not_compressed(text):
     for kind in ("audio/", "video/", "image/jpeg", "image/png", "image/webp"):
         assert kind not in block, kind
     assert re.search(r"^\s*match\s*\{", block, re.MULTILINE), "encode must list its types, not use Caddy's defaults"
+
+
+def test_the_api_is_asked_for_plain_answers(text):
+    """The API compresses its own JSON for the laptop, which has no Caddy in front
+    (tunatale-h0q3.127). Behind Caddy it must not: the box has two slow cores, and
+    Caddy compresses the same answers in Go. Dropping the header upstream leaves the
+    browser's own header in place for `encode`."""
+    proxy = re.search(r"^\s*reverse_proxy api:8000\s*\{(.*?)^\s*\}", text, re.MULTILINE | re.DOTALL)
+    assert proxy, "reverse_proxy api:8000 has no block"
+    assert re.search(r"^\s*header_up\s+-Accept-Encoding\s*$", proxy.group(1), re.MULTILINE), proxy.group(1)

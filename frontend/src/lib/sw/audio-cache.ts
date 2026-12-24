@@ -112,18 +112,63 @@ export async function buildPartialResponse(full: Response, rangeHeader: string):
 // same moment, and on mobile data it must not be paid for twice (tunatale-h0q3.125).
 const downloading = new Map<string, Promise<Response>>();
 
+type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+/**
+ * How long a download may stand still before it is dropped and asked for again, by
+ * attempt; the last one repeats. A connection that died in a dead spot is not closed,
+ * and Chrome waits up to a minute on it. The limit grows because a busy server can need
+ * more than 5 s to begin, and would otherwise be asked for ever (tunatale-h0q3.127).
+ */
+const STALL_LIMITS_MS = [5_000, 5_000, 10_000, 15_000, 20_000];
+
+/** The whole answer, asked for again each time nothing has arrived for the limit. */
+async function fetchWhole(url: string, fetch: Fetch): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const limit = STALL_LIMITS_MS[Math.min(attempt, STALL_LIMITS_MS.length - 1)];
+    const stalled = new AbortController();
+    let timer = setTimeout(() => stalled.abort(), limit);
+    try {
+      // no-store: otherwise the second request queues behind the dead one in the browser's cache.
+      const response = await fetch(url, { signal: stalled.signal, cache: "no-store" });
+      if (response.status !== 200) return response;
+      const pieces: Uint8Array[] = [];
+      const reader = response.body!.getReader();
+      for (let read = await reader.read(); !read.done; read = await reader.read()) {
+        clearTimeout(timer);
+        timer = setTimeout(() => stalled.abort(), limit);
+        pieces.push(read.value);
+      }
+      return new Response(joined(pieces), { status: 200, headers: response.headers });
+    } catch (err) {
+      if (!stalled.signal.aborted) throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+function joined(pieces: Uint8Array[]): Uint8Array<ArrayBuffer> {
+  const whole = new Uint8Array(pieces.reduce((length, piece) => length + piece.length, 0));
+  let at = 0;
+  for (const piece of pieces) {
+    whole.set(piece, at);
+    at += piece.length;
+  }
+  return whole;
+}
+
 /** Fetch and store the full file, once however many ask for it meanwhile. */
-async function download(
-  url: string,
-  cache: CacheLike,
-  fetch: (url: string) => Promise<Response>,
-): Promise<Response> {
+async function download(url: string, cache: CacheLike, fetch: Fetch): Promise<Response> {
   let whole = downloading.get(url);
   if (whole === undefined) {
     whole = (async () => {
       try {
-        const response = await fetch(url);
-        if (response.status === 200) await cache.put(url, response.clone());
+        const response = await fetchWhole(url, fetch);
+        if (response.status === 200) {
+          // A device with no room loses the copy, not the recording.
+          await cache.put(url, response.clone()).catch(() => {});
+        }
         return response;
       } finally {
         downloading.delete(url);
@@ -142,7 +187,7 @@ async function download(
  */
 export async function handleAudioFetch(
   request: { url: string; headers: { get(name: string): string | null } },
-  deps: { caches: CacheStorageLike; fetch: (url: string) => Promise<Response> },
+  deps: { caches: CacheStorageLike; fetch: Fetch },
 ): Promise<Response> {
   const cache = await deps.caches.open(AUDIO_CACHE);
   let full = await cache.match(request.url);
