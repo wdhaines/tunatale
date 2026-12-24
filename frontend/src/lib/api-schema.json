@@ -838,6 +838,11 @@
             "title": "Pattern",
             "type": "string"
           },
+          "practice": {
+            "default": "",
+            "title": "Practice",
+            "type": "string"
+          },
           "story_guidance": {
             "title": "Story Guidance",
             "type": "string"

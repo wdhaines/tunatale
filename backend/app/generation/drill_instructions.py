@@ -172,6 +172,8 @@ def switch_instructions(lesson: Lesson, language: Language, *, srs_db: SRSDataba
         if section.section_type is SectionType.AFFIX_DRILL:
             section.phrases = _switched_drills(section, lesson_drills(lesson), lines, switch)
         elif section.section_type is SectionType.TAKE_ROLE:
+            if "take_role" not in story:
+                continue  # built from the story, not authored in it: its line has no other wording
             title, opener, *rest = section.phrases
             text = story["take_role"]["instructions_l2"][section.role]
             section.phrases = [title, switch.opening(TAKE_ROLE_LINE, opener, text, opener.text), *rest]

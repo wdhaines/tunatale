@@ -13,9 +13,8 @@ from __future__ import annotations
 import copy
 import re
 import uuid
-from dataclasses import asdict
 
-from app.models.curriculum import DAY_KINDS, Curriculum, CurriculumDay
+from app.models.curriculum import DAY_KINDS, DAY_PRACTICES, Curriculum, CurriculumDay
 from app.storage.store import ContentStore
 
 
@@ -58,6 +57,7 @@ _DAY_FIELDS = frozenset(
         "story_guidance",
         "kind",
         "pattern",
+        "practice",
         "group",
         "group_title",
         "order",
@@ -95,6 +95,8 @@ def _validate_one_day(entry: object, index: int) -> None:
         raise ValueError(f"{path}.kind must be one of {', '.join(DAY_KINDS)}")
     if not isinstance(entry.get("pattern", ""), str):
         raise ValueError(f"{path}.pattern must be a string")
+    if entry.get("practice", "") not in DAY_PRACTICES:
+        raise ValueError(f"{path}.practice must be one of {', '.join(map(repr, DAY_PRACTICES))}")
     # The book grouping (tunatale-cs3p), optional. ``order: null`` is what an
     # exported ungrouped day carries, so it must import back.
     for key in ("group", "group_title"):
@@ -144,7 +146,7 @@ def export_plan(store: ContentStore, curriculum_id: str) -> dict:
     if curriculum is None:
         raise KeyError(f"Curriculum not found: {curriculum_id}")
     days = sorted(
-        (asdict(d) for d in curriculum.days),
+        (d.to_dict() for d in curriculum.days),
         key=lambda d: d["day"],
     )
     return {

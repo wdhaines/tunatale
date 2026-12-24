@@ -104,8 +104,8 @@ interface BuiltSection {
 }
 
 /** Lesson audio made from the lesson the backend built: one row per section, as a render writes them. */
-async function stubAudio(page: Page, request: APIRequestContext, lessonId: string) {
-	const lesson = await (await request.get(`${BACKEND}/api/story/${lessonId}`)).json();
+async function stubAudio(page: Page, request: APIRequestContext, lessonId: string, headers: Record<string, string> = {}) {
+	const lesson = await (await request.get(`${BACKEND}/api/story/${lessonId}`, { headers })).json();
 	const built: BuiltSection[] = lesson.sections;
 	const seen = new Map<string, number>();
 	const sections = built.map((s, i) => {
@@ -131,7 +131,10 @@ async function stubAudio(page: Page, request: APIRequestContext, lessonId: strin
 			// The narrator's instruction names the character; the builder writes a
 			// character's tracks as Cebuano cues, the same with names, English cues,
 			// the same with names (h0q3.92).
-			const role = Object.keys(INSTRUCTIONS).find((c) => INSTRUCTIONS[c] === s.phrases[1].text)!;
+			// A story lesson has no authored line: its narrator says "Take Kari's part." (tunatale-frl5.4).
+			const said = s.phrases[1].text;
+			const role =
+				Object.keys(INSTRUCTIONS).find((c) => INSTRUCTIONS[c] === said) ?? said.match(/^Take (.+)'s part\.$/)![1];
 			const k = seen.get(role) ?? 0;
 			row.role = role;
 			row.english_cue = k >= 2;
@@ -319,4 +322,101 @@ test("Role chip: a long name is shown whole on two lines, and the row never jump
 	expect(Math.abs(juan.valueBottom - juan.englishBottom)).toBeLessThanOrEqual(1);
 	expect(Math.abs(abaya.valueBottom - abaya.englishBottom)).toBeLessThanOrEqual(1);
 	await page.screenshot({ path: "test-results/take-a-role-long-name.png" });
+});
+
+/** A story lesson's dialogue: three scenes, each opened by narration, Kari and Ola taking turns, Per twice. */
+function storyLesson() {
+	const cast = [
+		{ speaker: "female-1", character: "Kari" },
+		{ speaker: "male-1", character: "Ola" },
+	];
+	let n = 0;
+	const scenes = ["At the station", "On the bus", "In town"].map((label) => ({
+		label,
+		lines: [
+			{ speaker: "narration", text: "De venter.", translation: "They wait." } as Record<string, string>,
+			...Array.from({ length: 6 }, () => {
+				n += 1;
+				const who = n === 5 || n === 11 ? { speaker: "male-2", character: "Per" } : cast[n % 2];
+				return { ...who, text: `Linje ${n}.`, translation: `Line ${n}.` };
+			}),
+		],
+	}));
+	return {
+		title: "En tur til byen",
+		key_phrases: [{ phrase: "ha det", translation: "goodbye" }],
+		scenes,
+		dialogue_glosses: [
+			["de", "they"],
+			["venter", "wait"],
+			["linje", "line"],
+			["ha", "have"],
+			["det", "it"],
+		].map(([word, translation]) => ({ word, translation })),
+	};
+}
+
+test("Role tab on a story lesson: its day names the practice, and the app picks scenes and cast (tunatale-frl5.4)", async ({
+	page,
+	request,
+}) => {
+	const headers = { "X-TT-Language": "no" };
+	const created = await request.post(`${BACKEND}/api/curriculum/import`, {
+		headers,
+		data: {
+			topic: "story-role-e2e",
+			language_code: "no",
+			cefr_level: "A1",
+			days: [
+				{
+					day: 1,
+					title: "Day 1",
+					focus: "story-role-e2e",
+					collocations: ["ha det"],
+					learning_objective: "take the bus",
+					practice: "take_role",
+				},
+			],
+		},
+	});
+	expect(created.ok(), await created.text()).toBe(true);
+	const curriculumId = (await created.json()).id as string;
+	const imported = await request.post(`${BACKEND}/api/story/import`, {
+		headers,
+		data: { curriculum_id: curriculumId, day: 1, story: storyLesson() },
+	});
+	expect(imported.ok(), await imported.text()).toBe(true);
+	const lessonId = (await imported.json()).id as string;
+	const sections = await stubAudio(page, request, lessonId, headers);
+
+	await page.addInitScript(() => localStorage.setItem("tt-language", "no"));
+	await page.goto(`/c/${curriculumId}/l/${lessonId}`);
+	await page.getByRole("button", { name: "Listen", exact: true }).click();
+	await page.getByRole("button", { name: "Role", exact: true }).click();
+
+	// Kari and Ola are offered and nobody else: Per says two lines, so he is only heard.
+	const roleChip = page.locator(".role-btn");
+	const offered = new Set<string>();
+	for (let i = 0; i < 3; i++) {
+		const now = (await roleChip.locator(".chip-value").textContent())!.trim();
+		offered.add(now);
+		await roleChip.click();
+		await expect(roleChip.locator(".chip-value")).not.toHaveText(now);
+	}
+	expect([...offered].sort()).toEqual(["Kari", "Ola"]);
+
+	// The track the chips now stand on: play, and the caption follows into the learner's turn.
+	const playing = (await roleChip.locator(".chip-value").textContent())!.trim();
+	const track = sections.find((s) => s.role === playing && !s.english_cue && s.names)!;
+	const cues = track.cues as { text: string; start_ms: number; role: string }[];
+	expect(cues.map((c) => c.text)).not.toContain("De venter.");
+	expect(cues.map((c) => c.text)).toContain("Per");
+	const answer = cues.find((c, i) => c.role === "answer" && i > 6)!;
+	await page.getByRole("button", { name: "Play", exact: true }).first().click();
+	await page.evaluate((t) => {
+		const all = (window as unknown as { made: HTMLAudioElement[] }).made;
+		all.filter((a) => a.src.includes("/api/audio/tr-")).at(-1)!.currentTime = t;
+	}, answer.start_ms / 1000 + 0.1);
+	await expect(page.locator(".current-line")).toHaveAttribute("title", answer.text);
+	await page.screenshot({ path: "test-results/story-role-listen.png" });
 });

@@ -294,6 +294,25 @@ dialogue's lines inside `take_role` and has **no top-level `scenes`**:
   hands-free pass go with it. Two dialogue lessons of one part join into one role
   lesson (Wolff 3 part 1: days 17 and 19). Wolff's files: `tt/make_l03_roles.py`.
 
+### A role on a story lesson: the day's `practice` (tunatale-frl5.4)
+
+A lesson the model writes can end on Take a Role too. The choice is the **day's**, not
+the story's: a day of the plan file with `"practice": "take_role"` (beside `pattern`,
+which wins if both are named).
+
+- **The prompt** then asks for a `character` on every spoken line, and for no verb
+  pattern: one practice a lesson. A day with no choice sends the prompt it always did.
+- **At publish** (`app/generation/story_role.py::add_role`) the neighbouring scenes with
+  the most lines are played: 15 to 40 lines, 2 to 4 characters, one of whom says 5.
+  Narration lines are left out. A character with fewer than 5 lines is heard and not
+  offered. The narrator says "Take Kari's part." Every line is the dialogue's own clip.
+- **No role, and `PRACTICE_ROLE_REFUSED` in the log** when a spoken line has no
+  `character` or no English, when one character speaks in two voices, or when no scenes
+  fit. The lesson is published without it.
+- **Left alone**: a story with its own `take_role` or `drills`, or `"closing_drill": false`.
+- What was picked is in `generation_metadata["practice"]`, never in the story, and a day
+  made again keeps its role.
+
 ## File format & location
 
 **Recommendation: JSON**, 1:1 with the schema above (no transform, no new

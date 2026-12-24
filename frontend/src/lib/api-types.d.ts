@@ -3073,6 +3073,11 @@ export interface components {
       order?: number | null;
       /** Pattern */
       pattern: string;
+      /**
+       * Practice
+       * @default
+       */
+      practice: string;
       /** Story Guidance */
       story_guidance: string;
       /** Title */

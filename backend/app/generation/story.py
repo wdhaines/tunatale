@@ -30,7 +30,8 @@ from app.generation.section_builder import (
     build_take_role_sections,
     build_translated_section,
 )
-from app.generation.story_pattern import named_pattern, pattern_block, pattern_for_day
+from app.generation.story_pattern import day_takes_role, named_pattern, pattern_block, pattern_for_day
+from app.generation.story_role import ROLE_BLOCK
 from app.languages import get_story_text_normalizer
 from app.llm.call_sites import CallSite
 from app.models.curriculum import CurriculumDay
@@ -214,11 +215,14 @@ def build_story_prompts(
     curriculum = (
         content_store.get_curriculum(curriculum_id) if content_store is not None and curriculum_id is not None else None
     )
-    pattern = (
-        pattern_for_day(curriculum, curriculum_day, srs_db=srs_db, store=content_store, owner=owner)
-        if curriculum is not None
-        else named_pattern(language.code, curriculum_day)
-    )
+    # One practice a lesson: a day that ends on a role is asked for names, not for a pattern.
+    takes_role = day_takes_role(language.code, curriculum, curriculum_day, store=content_store)
+    if takes_role:
+        pattern = None
+    elif curriculum is not None:
+        pattern = pattern_for_day(curriculum, curriculum_day, srs_db=srs_db, store=content_store, owner=owner)
+    else:
+        pattern = named_pattern(language.code, curriculum_day)
     affix_block = pattern_block(language.code, pattern, srs_db=srs_db) if pattern is not None else ""
 
     new_collocations = "\n".join(f"- {c}" for c in curriculum_day.collocations)
@@ -236,6 +240,7 @@ def build_story_prompts(
             source_block=_source_block(transcript),
             cefr_block=_build_cefr_block(cefr_level, language.code),
             pattern_block=affix_block,
+            role_block=ROLE_BLOCK if takes_role else "",
         )
 
     transcript = None

@@ -640,6 +640,7 @@ class TestCurriculumPlanIOEndpoints:
             "group",
             "group_title",
             "order",
+            "practice",
         }
         assert set(data["days"][0].keys()) == day_keys
         assert set(CurriculumSourceDay.model_fields) == day_keys
