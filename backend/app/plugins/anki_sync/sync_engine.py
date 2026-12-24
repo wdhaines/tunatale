@@ -20,6 +20,7 @@ from app.cards.cloze_source import ClozeChoice, choose_cloze_sentence
 from app.cards.dictionary_extras import also_line
 from app.cards.drawn_picture import drawn_picture
 from app.cards.media.audio_prestage import mint_audio_mode
+from app.cards.media.ui_prestage import held_media
 from app.cards.media.vocab_media import audio_filename as _audio_filename
 from app.cards.media.vocab_media import image_filename as _image_filename
 from app.cards.media.vocab_media import image_no_other_card_holds as _image_no_other_card_holds
@@ -2687,16 +2688,23 @@ class AnkiSync:
                 # is about to be heard (tunatale-r8hk). Sent only when it narrows
                 # the request, like `skip_image`.
                 audio_mode = mint_audio_mode(self._language_code)
-                media = await _media_fn(
-                    word,
-                    english,
-                    source_sentence=item.syntactic_unit.source_sentence,
-                    grammar=item.syntactic_unit.grammar,
-                    used_image_urls=used_image_urls,
-                    image_taken=_taken_by_another(self._db, coll_id),
-                    **({"skip_image": True} if picture is not None else {}),
-                    **({"audio": audio_mode} if audio_mode != "full" else {}),
-                )
+                # A UI-label card's media was fetched after the last sync, while
+                # nobody waited (tunatale-xnv9.14). What is held is the answer to
+                # this same question, so everything below treats it as one.
+                media = held_media(self._db, guid, english)
+                if media is None:
+                    media = await _media_fn(
+                        word,
+                        english,
+                        source_sentence=item.syntactic_unit.source_sentence,
+                        grammar=item.syntactic_unit.grammar,
+                        used_image_urls=used_image_urls,
+                        image_taken=_taken_by_another(self._db, coll_id),
+                        **({"skip_image": True} if picture is not None else {}),
+                        **({"audio": audio_mode} if audio_mode != "full" else {}),
+                    )
+                elif media.image_url:
+                    used_image_urls.add(media.image_url)
 
             if existing_audio is not None:
                 _copy_tt_media_to_anki(self._writer, existing_audio)

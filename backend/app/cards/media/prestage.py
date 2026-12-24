@@ -169,6 +169,25 @@ class PreStageReport(NamedTuple):
     failures: tuple[str, ...] = ()
 
 
+def write_pass_summary(log: logging.Logger, line: str) -> None:
+    """Emit one pre-stage pass's summary *line* to *log* and append it to the sync log.
+
+    Best-effort: a logging failure must never take down the pass. The line's first
+    word names the pass.
+    """
+    log.warning(line)
+    try:
+        from app.config import settings
+
+        path = Path(settings.sync_log)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        ts = datetime.now().isoformat(timespec="seconds")
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(f"{ts} {line}\n")
+    except Exception:  # noqa: BLE001 — observability must never break the pass
+        log.warning("%s could not be persisted to the sync log", line.split()[0], exc_info=True)
+
+
 def _log_prestage_summary(report: PreStageReport) -> None:
     """Emit the pass summary to BOTH the logger and ~/.tunatale/logs/sync.log.
 
@@ -206,17 +225,7 @@ def _log_prestage_summary(report: PreStageReport) -> None:
     # a dangling empty field just invites the reader to wonder what it means.
     if report.failures:
         line += " failures=" + " | ".join(report.failures)
-    logger.warning(line)
-    try:
-        from app.config import settings
-
-        path = Path(settings.sync_log)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        ts = datetime.now().isoformat(timespec="seconds")
-        with path.open("a", encoding="utf-8") as fh:
-            fh.write(f"{ts} {line}\n")
-    except Exception:  # noqa: BLE001 — observability must never break the pass
-        logger.warning("PRESTAGE_IMAGES could not be persisted to the sync log", exc_info=True)
+    write_pass_summary(logger, line)
 
 
 async def prestage_production_images(

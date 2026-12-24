@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import json
 from unittest.mock import patch
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from app.cards.media.pipeline import MediaResult
+from app.languages import get_ui_cards_path
 from app.main import app
 from app.models.syntactic_unit import SyntacticUnit
 from app.srs.database import SRSDatabase
+from app.srs.ui_cards import load_ui_cards
 from tests._helpers.ui_cards import ui_cards_already_released
 
 
@@ -557,6 +561,7 @@ class TestSyncMediaUsesTheSyncedLanguage:
         monkeypatch.setattr("app.cards.media.vocab_media._MEDIA_DIR", tmp_path / "media")
         TestPreStagesNextSyncsImages._seed_awaiting_production(app.state.srs_db, language_code="no")
         ui_cards_already_released(SRSDatabase(str(tmp_path / "tt_no.db")), "no")
+        ui_cards_already_released(app.state.srs_db, "no")
 
         asked: list[str | None] = []
 
@@ -777,6 +782,7 @@ class TestPreStagesCardAudio:
         monkeypatch.setattr("app.cards.media.vocab_media._MEDIA_DIR", tmp_path / "media")
         db = app.state.srs_db
         ui_cards_already_released(SRSDatabase(str(tmp_path / "tt_no.db")), "no")
+        ui_cards_already_released(db, "no")
         coll_id = self._seed_seen_without_audio(db)
         before = background_work(app).snapshot()["completed"].get("prestage_audio", 0)
         calls: list[tuple] = []
@@ -819,6 +825,64 @@ class TestPreStagesCardAudio:
         assert response.status_code == 200
         assert calls == []
         assert db.get_audio_filename(coll_id) is None
+
+
+class TestPreStagesTheNextLabelCards:
+    """The sync also fetches the media of the UI-label cards the next study day brings (tunatale-xnv9.14).
+
+    The real pass, driven by the real endpoint, with only the network boundary stood in for.
+    ``test_ui_prestage.py`` takes its hold on into the mint.
+    """
+
+    @staticmethod
+    def _fake_fetch(words: list[str]):
+        async def fetch(word, english, **kw):
+            words.append(word)
+            return MediaResult(
+                audio_bytes=f"snd-{word}".encode(),
+                audio_source="tts",
+                image_bytes=f"pic-{word}".encode(),
+                image_ext="png",
+                image_status="ok",
+            )
+
+        return fetch
+
+    @staticmethod
+    def _three_cards_left(db) -> list[str]:
+        """The Slovene list with its last three rows still to come (the module fixture handled the rest)."""
+        cards = load_ui_cards(get_ui_cards_path("sl"))[-3:]
+        with db._get_conn() as conn:
+            conn.executemany("DELETE FROM ui_card_release WHERE card_key = ?", [(c.key,) for c in cards])
+        return [c.text for c in cards]
+
+    @pytest.mark.usefixtures("sociable_tt_collection")
+    async def test_a_real_sync_holds_their_media(self, fake_driver):
+        from app.api.app_state import background_work
+
+        db = app.state.srs_db
+        coming = self._three_cards_left(db)
+        before = background_work(app).snapshot()["completed"].get("prestage_ui_cards", 0)
+        words: list[str] = []
+        with patch("app.api.anki.fetch_card_media", self._fake_fetch(words)):
+            response = await _post_peer_sync()
+
+        assert response.status_code == 200
+        assert words == coming
+        assert len(json.loads(db.get_anki_state_cache("held_ui_media")[0])) == 3
+        assert background_work(app).snapshot()["completed"].get("prestage_ui_cards", 0) == before + 1
+
+    @pytest.mark.usefixtures("sociable_tt_collection")
+    @pytest.mark.parametrize(("params", "limit"), [({"dry_run": "true"}, 20), ({}, 0)], ids=["dry-run", "switched-off"])
+    async def test_a_dry_run_or_the_off_switch_fetches_nothing(self, fake_driver, monkeypatch, params, limit):
+        monkeypatch.setattr("app.config.settings.prestage_images_limit", limit)
+        self._three_cards_left(app.state.srs_db)
+        words: list[str] = []
+        with patch("app.api.anki.fetch_card_media", self._fake_fetch(words)):
+            response = await _post_peer_sync(params=params)
+
+        assert response.status_code == 200
+        assert words == []
 
 
 class TestPreStagesClozeSentences:

@@ -68,7 +68,7 @@ class CacheKeySpec:
 
 
 REGISTRY: Final[dict[str, CacheKeySpec]] = {
-    # TT_STATE keys (4 total)
+    # TT_STATE keys (5 total)
     "last_unbury_day": CacheKeySpec(
         name="last_unbury_day",
         source=CacheSource.TT_STATE,
@@ -97,6 +97,13 @@ REGISTRY: Final[dict[str, CacheKeySpec]] = {
     # tunatale-ny9k). A setting, not a cache: nothing ages or clears it but the learner.
     "cefr_level_override": CacheKeySpec(
         name="cefr_level_override",
+        source=CacheSource.TT_STATE,
+    ),
+    # Pictures and sounds fetched for the next study day's UI-label cards, by guid, until
+    # their mint reads them (cards/media/ui_prestage.py, tunatale-xnv9.14). Not day-scoped:
+    # a day without a sync leaves the same cards coming, and each pass prunes it.
+    "held_ui_media": CacheKeySpec(
+        name="held_ui_media",
         source=CacheSource.TT_STATE,
     ),
     # TT_SESSION keys (2 total)

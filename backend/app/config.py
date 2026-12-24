@@ -217,7 +217,8 @@ class Settings(BaseSettings):
     # so a larger number here drains the backlog while keeping every mint free of a
     # live fetch. 0 disables pre-staging entirely. This is a LATENCY knob — it does
     # not change how many cards are minted, which is a settled pedagogical pacing
-    # decision (2026-08-15), not a performance one.
+    # decision (2026-08-15), not a performance one. 0 also stops the pass that fetches
+    # the next study day's UI-label cards' media (cards/media/ui_prestage.py).
     prestage_images_limit: int = 20
     #: Word-audio fetches per pass for `prestage_card_audio`
     #: (app.cards.media.audio_prestage): cards already met first, then the next

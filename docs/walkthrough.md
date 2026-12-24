@@ -3020,17 +3020,18 @@ print('ANKI_CONFIG:', ', '.join(s.name for s in REGISTRY.values() if s.source.na
 ```
 
 ```output
-{'TT_STATE': 4, 'TT_SESSION': 2, 'ANKI_CONFIG': 18}
+{'TT_STATE': 5, 'TT_SESSION': 2, 'ANKI_CONFIG': 18}
 last_unbury_day       TT_STATE    day_scoped=True  logic_version=None
 last_grade_undo       TT_STATE    day_scoped=False logic_version=None
 last_preset_change    TT_STATE    day_scoped=False logic_version=None
 cefr_level_override   TT_STATE    day_scoped=False logic_version=None
+held_ui_media         TT_STATE    day_scoped=False logic_version=None
 learning_cutoff       TT_SESSION  day_scoped=True  logic_version=None
 session_main_queue    TT_SESSION  day_scoped=True  logic_version=5
 ANKI_CONFIG: daily_new_cap, daily_review_cap, desired_retention, new_spread, new_card_sort_order, new_card_gather_priority, bury_new, bury_review, col_crt, fsrs_params, fsrs_preset_snapshot, learn_steps, relearn_steps, easy_days_percentages, load_balancer_enabled, new_cards_ignore_review_limit, fsrs_short_term_with_steps_enabled, maximum_review_interval
 ```
 
-`TT_SESSION` and `TT_STATE` keys are not Anki config: the frozen queue, the learning cutoff, the unbury day, the single-level grade-undo snapshot, and the preset-change alert. `logic_version` is how a deploy invalidates a cached queue: `session_main_queue` is at version 4 (2 for the Layer 83 order change, 3 when siblings came to be keyed on the note rather than the row, h0q3.55, 4 when new cards came to be ranked by the card's own Anki ord, h0q3.60), and a cached payload with a different version is discarded exactly like one from yesterday. Every `ANKI_CONFIG` key must be rewritten by every non-dry-run `sync_pull`; `tests/test_sync_cache_conservation.py` derives that check from the registry, so a missing `refresh_*` fails a test rather than a user.
+`TT_SESSION` and `TT_STATE` keys are not Anki config: the frozen queue, the learning cutoff, the unbury day, the single-level grade-undo snapshot, the preset-change alert, the learner's own level, and the media held for the next label cards. `logic_version` is how a deploy invalidates a cached queue: `session_main_queue` is at version 4 (2 for the Layer 83 order change, 3 when siblings came to be keyed on the note rather than the row, h0q3.55, 4 when new cards came to be ranked by the card's own Anki ord, h0q3.60), and a cached payload with a different version is discarded exactly like one from yesterday. Every `ANKI_CONFIG` key must be rewritten by every non-dry-run `sync_pull`; `tests/test_sync_cache_conservation.py` derives that check from the registry, so a missing `refresh_*` fails a test rather than a user.
 
 ### 9.5 Three day rules
 
@@ -3750,6 +3751,8 @@ The mechanism has four passes:
 4. **One recovery pass** for digest collisions.
 
 Two details are there because they cost a month once. The gather uses `return_exceptions=True`: an escaped exception inside a background task is swallowed by the framework, which abandons the whole batch invisibly, and the measurement was `awaiting_image=173` with `minted=0` across six syncs. And there is a second queue, `list_production_cards_missing_images`, drained under `IMAGE_REPAIR_LIMIT = 3`, additive to the main limit (`settings.prestage_images_limit`, default 20) because sharing it would make the repair inert behind a 1,487-row backlog. The repair flags the stored image dirty, since the Anki card already exists and only `sync_push`'s vocab branch writes an `Image` that is flagged. The summary line `PRESTAGE_IMAGES` goes to the durable log with failure reasons de-duplicated, truncated and redacted of URL query strings and `key=` assignments, because the fetch chain's exceptions can echo an API key.
+
+The UI-label cards need a pass of their own, because their release and their mint are one sync (§10.4): `app/cards/media/ui_prestage.py::prestage_ui_cards` asks `release_ui_cards`, as a dry run dated the next study day, which cards are coming, and fetches their pictures and sounds (`tunatale-xnv9.14`; before it, 18 of 56 syncs spent 14 to 108 seconds there). The cards are not made early, so the fetched media waits under each card's guid in the state cache (`held_ui_media`), and `sync_create_new` reads it with `held_media` where it would have asked the network. A card with no hold is fetched in the sync, as before.
 
 ### 11.6 Just-in-time production minting
 
