@@ -26,6 +26,7 @@ import { listenedStore } from "#lib/stores/listened.svelte.js";
 import { syncStore } from "#lib/stores/sync.svelte.js";
 import { lessonModePref } from "#lib/stores/lessonModePref.svelte.js";
 import { pipelineStore } from "#lib/stores/pipeline.svelte.js";
+import { READY_MS } from "#lib/lessonKeep.js";
 import Page from "./+page.svelte";
 import {
   curriculum,
@@ -314,10 +315,10 @@ describe("hands-free carries on into the next day", () => {
       }
     });
 
-    it("records a failed re-read and then the stop it causes", async () => {
+    it("records a refused re-read and then the stop it causes", async () => {
       seedOnLastPass();
       localStorage.setItem("mediaTrace", "on");
-      mockGetProgress.mockRejectedValue(new Error("offline"));
+      mockGetProgress.mockRejectedValue(Object.assign(new Error("gone"), { status: 404 }));
       const cap = captureAudio();
       try {
         render(Page, {
@@ -328,13 +329,112 @@ describe("hands-free carries on into the next day", () => {
         await waitFor(() =>
           expect(traceLines().some((l) => / handoff:none day=1 known=0( |$)/.test(l))).toBe(true),
         );
-        expect(traceLines().some((l) => l.endsWith(" handoff:map-failed err=Error: offline"))).toBe(
+        expect(traceLines().some((l) => l.endsWith(" handoff:map-failed err=Error: gone"))).toBe(
           true,
         );
         expect(mockGoto).not.toHaveBeenCalled();
       } finally {
         cap.restore();
       }
+    });
+  });
+
+  // tunatale-h0q3.126: with no answer for the list, the run ended in silence.
+  describe("the list of lessons gets no answer", () => {
+    const noAnswer = new TypeError("Failed to fetch");
+    const days = [d(1, 1, "lid-1"), d(2, 2, "lid-2")];
+    async function endOfRun() {
+      const cap = captureAudio();
+      const r = render(Page, {
+        props: { data: { curriculum, lesson, audio: trackAudio, transcript: null } },
+      });
+      await waitFor(() => expect(cap.els.length).toBeGreaterThan(0));
+      await waitFor(() => expect(mockGetProgress).toHaveBeenCalledTimes(1));
+      cap.els[0].dispatchEvent(new Event("ended"));
+      cap.restore();
+      return r;
+    }
+
+    it("goes by the list the page opened with", async () => {
+      seedOnLastPass();
+      mockGetProgress.mockResolvedValueOnce(days).mockRejectedValue(noAnswer);
+      await endOfRun();
+      await waitFor(() => expect(mockGoto).toHaveBeenCalledWith("/c/cid-1/l/lid-2"));
+    });
+
+    it("with no list at all it says so, waits, and goes on by itself", async () => {
+      seedOnLastPass();
+      mockGetProgress.mockRejectedValue(noAnswer);
+      const { findByText, queryByText } = await endOfRun();
+      expect(
+        await findByText("Can’t reach TunaTale. Playing goes on by itself when it’s back."),
+      ).toBeTruthy();
+      expect(mockGoto).not.toHaveBeenCalled();
+      mockGetProgress.mockResolvedValue(days);
+      window.dispatchEvent(new Event("online"));
+      await waitFor(() => expect(mockGoto).toHaveBeenCalledWith("/c/cid-1/l/lid-2"));
+      await waitFor(() => expect(queryByText(/reach TunaTale/)).toBeNull());
+    });
+
+    // Review of PR #679, F4: the banner stayed for ever where the run ends.
+    it.each([
+      ["the last lesson", days.slice(0, 1), "known=1"],
+      ["a list that is refused", null, "known=0"],
+    ] as const)("%s after the wait: the message goes", async (_name, list, known) => {
+      seedOnLastPass();
+      localStorage.setItem("mediaTrace", "on");
+      mockGetProgress.mockRejectedValue(noAnswer);
+      const { findByText, queryByText } = await endOfRun();
+      await findByText(/reach TunaTale/);
+      if (list) mockGetProgress.mockResolvedValue([...list]);
+      else mockGetProgress.mockRejectedValue(Object.assign(new Error("gone"), { status: 404 }));
+      window.dispatchEvent(new Event("online"));
+      await waitFor(() =>
+        expect(localStorage.getItem("mediaTraceLog")).toContain(` handoff:none day=1 ${known}`),
+      );
+      await waitFor(() => expect(queryByText(/reach TunaTale/)).toBeNull());
+      expect(mockGoto).not.toHaveBeenCalled();
+    });
+
+    it("a list that lands during the wait ends it, with no word from the browser", async () => {
+      seedOnLastPass();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        let land!: () => void;
+        mockGetProgress
+          .mockReturnValueOnce(new Promise((r) => (land = () => r(days))))
+          .mockRejectedValue(noAnswer);
+        const cap = captureAudio();
+        const { getByText } = render(Page, {
+          props: { data: { curriculum, lesson, audio: trackAudio, transcript: null } },
+        });
+        cap.restore();
+        await vi.advanceTimersByTimeAsync(READY_MS);
+        cap.els[0].dispatchEvent(new Event("ended"));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(getByText(/reach TunaTale/)).toBeTruthy();
+        land();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(mockGoto).toHaveBeenCalledWith("/c/cid-1/l/lid-2");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("a page left meanwhile asks no more", async () => {
+      seedOnLastPass();
+      localStorage.setItem("mediaTrace", "on");
+      mockGetProgress.mockRejectedValue(noAnswer);
+      const { findByText, unmount } = await endOfRun();
+      await findByText(/reach TunaTale/);
+      unmount();
+      mockGetProgress.mockClear();
+      window.dispatchEvent(new Event("online"));
+      await waitFor(() =>
+        expect(localStorage.getItem("mediaTraceLog")).toContain(" handoff:left day=1"),
+      );
+      expect(mockGetProgress).not.toHaveBeenCalled();
+      expect(mockGoto).not.toHaveBeenCalled();
     });
   });
 
@@ -484,6 +584,27 @@ describe("prev/next lesson links in the player header", () => {
     expect(prev.getAttribute("href")).toBe("/c/cid-1/l/lid-1");
     const next = await findByText("Day 3 →");
     expect(next.getAttribute("href")).toBe("/c/cid-1/l/lid-3");
+  });
+
+  // Review of PR #679, F3: an answer after READY_MS was thrown away, so the pager said it
+  // could not load and the next lesson was not fetched ahead.
+  it("takes the list whenever it lands", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      mockGetProgress.mockReturnValue(
+        new Promise((r) => setTimeout(() => r([d(1, 1, "lid-1"), d(2, 2, "lid-2")]), 7000)),
+      );
+      const { queryByText } = render(Page, {
+        props: { data: { curriculum, lesson, audio, transcript: null } },
+      });
+      await vi.advanceTimersByTimeAsync(READY_MS);
+      expect(queryByText("Day 2 →")).toBeNull();
+      await vi.advanceTimersByTimeAsync(7000 - READY_MS);
+      expect(queryByText("Day 2 →")?.getAttribute("href")).toBe("/c/cid-1/l/lid-2");
+      expect(queryByText(/Couldn.t load the next lesson/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("renders only the next link on the first lesson", async () => {

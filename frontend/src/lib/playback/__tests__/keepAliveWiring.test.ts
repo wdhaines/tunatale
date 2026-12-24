@@ -105,6 +105,7 @@ describe("keep-alive across track boundaries (tunatale-bibo)", () => {
       stop: vi.fn<() => void>(),
       destroy: vi.fn<() => void>(),
       reportTo: vi.fn(),
+      onOutside: vi.fn(),
     };
     onHandsFreeEnd = vi.fn<() => void | Promise<unknown>>();
   });

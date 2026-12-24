@@ -3,6 +3,7 @@
 	import { api } from '#lib/api.js';
 	import type { LessonAudio } from '#lib/api.js';
 	import { maybePrefetchLesson } from '#lib/sw/prefetch.js';
+	import { recordingBack } from '#lib/lessonKeep.js';
 	import type { NetworkInformationLike } from '#lib/sw/prefetch.js';
 	import type { CacheStorageLike } from '#lib/sw/audio-cache.js';
 	import { prefetchPrefStore } from '#lib/stores/prefetchPref.svelte.js';
@@ -43,6 +44,7 @@
 		 * last item and on any page with no successor.
 		 */
 		onSequenceEnd?: () => void | Promise<unknown>;
+		onHandOffOff?: () => void;
 		/** Listen plays the dialogue passes alone (tunatale-h0q3.120). */
 		inDialogueRun?: boolean;
 	}
@@ -54,6 +56,7 @@
 		lessonTitle = '',
 		controller = $bindable(null),
 		onSequenceEnd,
+		onHandOffOff,
 		inDialogueRun = false
 	}: Props = $props();
 
@@ -94,7 +97,9 @@
 		// Read through the closure rather than captured: `onSequenceEnd` is a
 		// prop, and the controller is built once at init, so capturing the value
 		// here would freeze whatever the first render passed.
-		onHandsFreeEnd: () => onSequenceEnd?.()
+		onHandsFreeEnd: () => onSequenceEnd?.(),
+		onHandOffOff: () => onHandOffOff?.(),
+		recordingBack
 	});
 
 	controller = ctrl;

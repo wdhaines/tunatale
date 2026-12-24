@@ -658,8 +658,7 @@ export const en = {
   "invite.redeem": "Create account",
 
   // c/[curriculumId]/l/[lessonId]/+page.svelte
-  "lessonPage.waitingForNetwork":
-    "Can’t reach TunaTale. The next lesson starts by itself when it’s back.",
+  "lessonPage.waitingForNetwork": "Can’t reach TunaTale. Playing goes on by itself when it’s back.",
   "lessonPage.synced": "Synced with AnkiWeb",
   "lessonPage.confirmRegenerate":
     "Regenerate Day {position}? This creates a new version of the dialogue using the current generation prompt. Your existing cards are kept; new vocabulary and morphology drills are added on the next listen + sync.",

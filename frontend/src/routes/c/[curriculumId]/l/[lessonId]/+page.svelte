@@ -8,7 +8,7 @@
 	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import { handsFreePref } from '#lib/stores/handsFreePref.svelte.js';
 	import { mediaTrace } from '#lib/mediaTrace.js';
-	import { downloadAhead, networkBack, prepareLesson } from '#lib/lessonKeep.js';
+	import { courseDays, downloadAhead, lessonWhenReady, networkBack, openWith } from '#lib/lessonKeep.js';
 	import type { RunPlace } from '#lib/playback/dialogueRun.js';
 	import { dialogueRun } from '#lib/stores/dialogueRun.svelte.js';
 	import { lessonSidePref } from '#lib/stores/lessonSidePref.svelte.js';
@@ -110,15 +110,27 @@
 	// does not need to refetch per lesson.
 	let dayLessons: DayProgress[] = $state([]);
 	let pagerState = $state<'loading' | 'loaded' | 'failed'>('loading');
+	let listLanded!: () => void;
+	const listLands = new Promise<void>((resolve) => (listLanded = resolve));
+	// The list, whenever it lands: one that took longer than anybody waited is as good.
+	function takeDays(days: DayProgress[]) {
+		dayLessons = days;
+		pagerState = 'loaded';
+		listLanded();
+	}
+	const haveList = () => pagerState === 'loaded';
+	const askDays = () => courseDays(data.curriculum.id, takeDays);
 	async function loadPager() {
 		try {
-			dayLessons = await api.getCurriculumProgress(data.curriculum.id);
-			pagerState = 'loaded';
+			const days = await askDays();
+			if (days) return takeDays(days);
 		} catch {
-			// A failed side fetch must never blank the lesson over the nav links, so
-			// it says so in the pager's own band and does NOT set `error`.
-			pagerState = 'failed';
+			// Said below, as for no answer.
 		}
+		// A failed side fetch must never blank the lesson over the nav links, so
+		// it says so in the pager's own band and does NOT set `error`. A list that
+		// the end of a run found meanwhile stands.
+		if (!haveList()) pagerState = 'failed';
 	}
 	onMount(loadPager);
 
@@ -157,9 +169,12 @@
 	let handOff = 0;
 	$effect(() => {
 		if (!playbackController?.playing) return;
+		callOff();
+	});
+	function callOff() {
 		handOff++;
 		waitingForNetwork = false;
-	});
+	}
 	function stayedHere(): () => boolean {
 		const lessonId = data.lesson.id;
 		const mine = ++handOff;
@@ -169,15 +184,12 @@
 	// A lesson that cannot open and play yet, for want of a network, is waited for
 	// here: opened, it would be an error page in silence (tunatale-h0q3.124). The
 	// player's silent sound goes on meanwhile, so the phone keeps the session.
-	async function untilItOpens(lessonId: string, inRun: boolean, here: () => boolean) {
-		while (!(await prepareLesson(data.curriculum.id, lessonId, inRun))) {
-			if (!here()) return;
-			if (!waitingForNetwork) mediaTrace(`handoff:no-network to=${lessonId}`);
-			waitingForNetwork = true;
-			await networkBack();
-			if (!here()) return;
-		}
+	function waitsFor(what: string) {
+		if (!waitingForNetwork) mediaTrace(`handoff:no-network to=${what}`);
+		waitingForNetwork = true;
 	}
+	const untilItOpens = (lessonId: string, inRun: boolean, here: () => boolean) =>
+		lessonWhenReady(data.curriculum.id, lessonId, inRun, here, () => waitsFor(lessonId));
 
 	async function onDialogueEnd(from: RunPlace) {
 		const here = stayedHere();
@@ -190,11 +202,12 @@
 		}
 		const next = dialogueRun.next(course, from);
 		if (!next) {
+			waitingForNetwork = false;
 			mediaTrace(`handoff:none run round=${from.round} day=${from.day}`);
 			return;
 		}
 		const to = dialogueRun.lessonOf(course, next);
-		if (to !== data.lesson.id) await untilItOpens(to, true, here);
+		const answers = to === data.lesson.id ? null : await untilItOpens(to, true, here);
 		if (!here() || runPlace !== from) {
 			mediaTrace(`handoff:left run round=${from.round} day=${from.day}`);
 			return;
@@ -202,13 +215,14 @@
 		// Only now: until it opens, this is still the dialogue the run is on.
 		dialogueRun.moveTo(course, next);
 		mediaTrace(`handoff:goto to=${to} run round=${next.round} day=${next.day}`);
+		waitingForNetwork = false;
 		if (to === data.lesson.id) {
 			// The only dialogue there is: going to the page you are on remounts nothing.
 			runPlace = next;
 			playbackController?.restartSequence();
 			return;
 		}
-		waitingForNetwork = false;
+		openWith(to, answers!);
 		handsFreePref.armHandoff();
 		await goto(`/c/${course}/l/${to}`);
 	}
@@ -231,8 +245,7 @@
 	function playEverything() {
 		dialogueRun.stop();
 		runPlace = null;
-		handOff++; // one still waiting for the network must not open the run's next dialogue
-		waitingForNetwork = false;
+		callOff(); // one still waiting for the network must not open the run's next dialogue
 	}
 
 	// A hands-free run that has played all of its passes carries on into the
@@ -254,8 +267,14 @@
 		const here = stayedHere();
 		const day = data.lesson.day;
 		try {
-			dayLessons = await api.getCurriculumProgress(data.curriculum.id);
-			pagerState = 'loaded';
+			let days = await askDays();
+			// With no list at all there is no next lesson to know of yet: that is waited for too.
+			while (!days && !haveList() && here()) {
+				waitsFor('the list of lessons');
+				await Promise.race([listLands, networkBack()]);
+				if (here() && !haveList()) days = await askDays();
+			}
+			if (days && here()) takeDays(days);
 		} catch (err) {
 			mediaTrace(`handoff:map-failed err=${String(err)}`);
 		}
@@ -265,16 +284,18 @@
 		}
 		const next = nextLesson;
 		if (!next) {
+			waitingForNetwork = false;
 			mediaTrace(`handoff:none day=${data.lesson.day} known=${dayLessons.length}`);
 			return;
 		}
-		await untilItOpens(next.lesson_id, false, here);
-		if (!here()) {
+		const answers = await untilItOpens(next.lesson_id, false, here);
+		if (!answers || !here()) {
 			mediaTrace(`handoff:left day=${day}`);
 			return;
 		}
 		waitingForNetwork = false;
 		mediaTrace(`handoff:goto to=${next.lesson_id}`);
+		openWith(next.lesson_id, answers);
 		handsFreePref.armHandoff();
 		// Awaited: the player keeps its keep-alive playing until this settles
 		// (tunatale-74yt).
@@ -601,7 +622,7 @@
 			<span>{t('lessonPage.keepsDialogue')}</span>
 		</Banner>
 	{/if}
-	{#if waitingForNetwork}
+	{#if waitingForNetwork || playbackController?.waiting}
 		<Banner tone="warning">{t('lessonPage.waitingForNetwork')}</Banner>
 	{/if}
 	<LessonReader
@@ -614,6 +635,7 @@
 		{navHeight}
 		bind:controller={playbackController}
 		{onSequenceEnd}
+		onHandOffOff={callOff}
 		onRetryTranscript={loadTranscript}
 		inDialogueRun={runPlace !== null}
 		sideKey={data.lesson.id}
