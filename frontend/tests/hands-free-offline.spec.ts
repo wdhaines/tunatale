@@ -212,19 +212,20 @@ test("a dialogue never heard waits here, then plays when the network is back", a
 	page,
 	context,
 }) => {
-	await start(page, ["off-a"]);
-	await playing(page, "off-a-natural_speed");
+	// Real recordings: a dialogue whose own are missing says "Can’t reach TunaTale" again as it opens.
+	storeRealRecordings();
+	await page.addInitScript(() => localStorage.setItem("prefetchOnWifi", "false"));
+	await start(page, ["off-c"], REAL);
+	await playing(page, "off-c-natural_speed");
 	seen.offline = true;
 	await context.setOffline(true);
-	await playOut(page, "off-a");
+	await playOut(page, "off-c");
 	await expect(page.getByRole("status").filter({ hasText: "Can’t reach TunaTale" })).toBeVisible();
-	expect(page.url()).toContain("/l/off-a");
+	expect(page.url()).toContain("/l/off-c");
 	seen.offline = false;
 	await context.setOffline(false);
-	await page.waitForURL("**/l/off-b");
-	await expect
-		.poll(() => page.evaluate(() => (window as unknown as { started: string[] }).started.at(-1)))
-		.toBe("off-b-natural_speed");
+	await page.waitForURL("**/l/off-d");
+	await playing(page, "off-d-natural_speed");
 	await expect(page.getByText("Can’t reach TunaTale")).toHaveCount(0);
 });
 
