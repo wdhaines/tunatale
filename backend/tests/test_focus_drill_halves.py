@@ -10,7 +10,8 @@ noun, with the tense held still:
 * half 2, what has not begun: Moinom ko og tubig. / Imnon ko ang tubig.,
   which carries the -on forms no rule spells.
 
-On-gi days take the halves in turn, and a lesson made again keeps its half.
+On-gi days take the halves in turn, and a lesson made again keeps its half. Once both have
+been told, a day asks over both in Cebuano time words (tunatale-frl5.7).
 
 Cebuano throughout: an affix pattern is a facet only its plugin registers.
 """
@@ -141,9 +142,26 @@ def test_on_gi_days_take_the_halves_in_turn_each_told_once(learner):  # noqa: F8
     assert _notes(second) == list(_ON_GI.half_notes[1])
     _stored(store, curriculum, 2, second)
 
+    # Both halves told: from here on the drill asks over both, in time words.
     third = _drilled(curriculum, 3, store, srs_db)
-    assert third.generation_metadata["affix_drill"]["half"] == 0
-    assert _notes(third) == []
+    assert "half" not in third.generation_metadata["affix_drill"]
+    assert third.generation_metadata["practice"]["type"] == "time_words"
+
+
+def test_a_third_day_made_before_the_time_words_keeps_its_english_half(learner):  # noqa: F811
+    """What a learner has heard is not swapped when the lesson is made again."""
+    srs_db, _ = learner
+    store = ContentStore(":memory:")
+    curriculum = _curriculum([_day(n, pattern="on-gi") for n in (1, 2, 3)])
+    for day in (1, 2):
+        _stored(store, curriculum, day, _drilled(curriculum, day, store, srs_db))
+    held = _drilled(_curriculum([_day(3, pattern="on-gi")]), 3, None, srs_db)
+    _stored(store, curriculum, 3, held)
+
+    again = _drilled(curriculum, 3, store, srs_db)
+    assert again.generation_metadata["affix_drill"]["half"] == 0
+    assert "practice" not in again.generation_metadata
+    assert _notes(again) == []
 
 
 def test_a_lesson_made_again_keeps_its_half(learner):  # noqa: F811

@@ -1,0 +1,123 @@
+# Every sentence a time-word drill of these patterns can say (tunatale-frl5.7), as the design checked them
+# against Wolff and Bunye & Yap. NOT checked by a native speaker. pattern<TAB>sentence<TAB>English
+mag-nag	Magtrabaho ko ugma.	I'll be working tomorrow.
+mag-nag	Nagtrabaho ko gahapon.	I was working yesterday.
+mag-nag	Magtrabaho ko unya.	I'll be working later.
+mag-nag	Nagtrabaho ko ganiha.	I was working earlier today.
+mag-nag	Wala ko magtrabaho ganiha.	I didn't work earlier today.
+mag-nag	Mag-ampo ko ugma.	I'll be praying tomorrow.
+mag-nag	Nag-ampo ko gahapon.	I was praying yesterday.
+mag-nag	Mag-ampo ko unya.	I'll be praying later.
+mag-nag	Nag-ampo ko ganiha.	I was praying earlier today.
+mag-nag	Wala ko mag-ampo ganiha.	I didn't pray earlier today.
+mag-nag	Maghulat ko ugma.	I'll be waiting tomorrow.
+mag-nag	Naghulat ko gahapon.	I was waiting yesterday.
+mag-nag	Maghulat ko unya.	I'll be waiting later.
+mag-nag	Naghulat ko ganiha.	I was waiting earlier today.
+mag-nag	Wala ko maghulat ganiha.	I didn't wait earlier today.
+mag-nag	Magluto ko ugma.	I'll be cooking tomorrow.
+mag-nag	Nagluto ko gahapon.	I was cooking yesterday.
+mag-nag	Magluto ko unya.	I'll be cooking later.
+mag-nag	Nagluto ko ganiha.	I was cooking earlier today.
+mag-nag	Wala ko magluto ganiha.	I didn't cook earlier today.
+mag-nag	Magtuon ko ugma.	I'll be studying tomorrow.
+mag-nag	Nagtuon ko gahapon.	I was studying yesterday.
+mag-nag	Magtuon ko unya.	I'll be studying later.
+mag-nag	Nagtuon ko ganiha.	I was studying earlier today.
+mag-nag	Wala ko magtuon ganiha.	I didn't study earlier today.
+ma-na	Matulog ko ugma.	I'll sleep tomorrow.
+ma-na	Natulog ko gahapon.	I slept yesterday.
+ma-na	Matulog ko kada adlaw.	I sleep every day.
+ma-na	Matulog ko unya.	I'll sleep later.
+ma-na	Natulog ko ganiha.	I slept earlier today.
+ma-na	Wala ko matulog ganiha.	I didn't sleep earlier today.
+ma-na	Maligo ko ugma.	I'll take a bath tomorrow.
+ma-na	Naligo ko gahapon.	I took a bath yesterday.
+ma-na	Maligo ko kada adlaw.	I take a bath every day.
+ma-na	Maligo ko unya.	I'll take a bath later.
+ma-na	Naligo ko ganiha.	I took a bath earlier today.
+ma-na	Wala ko maligo ganiha.	I didn't take a bath earlier today.
+ma-na	Masuko ko ugma.	I'll get angry tomorrow.
+ma-na	Nasuko ko gahapon.	I got angry yesterday.
+ma-na	Masuko ko kada adlaw.	I get angry every day.
+ma-na	Masuko ko unya.	I'll get angry later.
+ma-na	Nasuko ko ganiha.	I got angry earlier today.
+ma-na	Wala ko masuko ganiha.	I didn't get angry earlier today.
+ma-na	Mapildi ko ugma.	I'll lose tomorrow.
+ma-na	Napildi ko gahapon.	I lost yesterday.
+ma-na	Mapildi ko kada adlaw.	I lose every day.
+ma-na	Mapildi ko unya.	I'll lose later.
+ma-na	Napildi ko ganiha.	I lost earlier today.
+ma-na	Wala ko mapildi ganiha.	I didn't lose earlier today.
+on-gi	Moinom ko og tubig ugma.	I'll drink water tomorrow.
+on-gi	Moinom ko og tubig unya.	I'll drink water later.
+on-gi	Miinom ko og tubig gahapon.	I drank water yesterday.
+on-gi	Miinom ko og tubig ganiha.	I drank water earlier today.
+on-gi	Imnon ko ang tubig ugma.	I'll drink the water tomorrow.
+on-gi	Imnon ko ang tubig unya.	I'll drink the water later.
+on-gi	Giinom ko ang tubig gahapon.	I drank the water yesterday.
+on-gi	Giinom ko ang tubig ganiha.	I drank the water earlier today.
+on-gi	Moinom ko og kape ugma.	I'll drink coffee tomorrow.
+on-gi	Moinom ko og kape unya.	I'll drink coffee later.
+on-gi	Miinom ko og kape gahapon.	I drank coffee yesterday.
+on-gi	Miinom ko og kape ganiha.	I drank coffee earlier today.
+on-gi	Imnon ko ang kape ugma.	I'll drink the coffee tomorrow.
+on-gi	Imnon ko ang kape unya.	I'll drink the coffee later.
+on-gi	Giinom ko ang kape gahapon.	I drank the coffee yesterday.
+on-gi	Giinom ko ang kape ganiha.	I drank the coffee earlier today.
+on-gi	Moinom ko og gatas ugma.	I'll drink milk tomorrow.
+on-gi	Moinom ko og gatas unya.	I'll drink milk later.
+on-gi	Miinom ko og gatas gahapon.	I drank milk yesterday.
+on-gi	Miinom ko og gatas ganiha.	I drank milk earlier today.
+on-gi	Imnon ko ang gatas ugma.	I'll drink the milk tomorrow.
+on-gi	Imnon ko ang gatas unya.	I'll drink the milk later.
+on-gi	Giinom ko ang gatas gahapon.	I drank the milk yesterday.
+on-gi	Giinom ko ang gatas ganiha.	I drank the milk earlier today.
+on-gi	Mokaon ko og pan ugma.	I'll eat bread tomorrow.
+on-gi	Mokaon ko og pan unya.	I'll eat bread later.
+on-gi	Mikaon ko og pan gahapon.	I ate bread yesterday.
+on-gi	Mikaon ko og pan ganiha.	I ate bread earlier today.
+on-gi	Kan-on ko ang pan ugma.	I'll eat the bread tomorrow.
+on-gi	Kan-on ko ang pan unya.	I'll eat the bread later.
+on-gi	Gikaon ko ang pan gahapon.	I ate the bread yesterday.
+on-gi	Gikaon ko ang pan ganiha.	I ate the bread earlier today.
+on-gi	Mokaon ko og pagkaon ugma.	I'll eat food tomorrow.
+on-gi	Mokaon ko og pagkaon unya.	I'll eat food later.
+on-gi	Mikaon ko og pagkaon gahapon.	I ate food yesterday.
+on-gi	Mikaon ko og pagkaon ganiha.	I ate food earlier today.
+on-gi	Kan-on ko ang pagkaon ugma.	I'll eat the food tomorrow.
+on-gi	Kan-on ko ang pagkaon unya.	I'll eat the food later.
+on-gi	Gikaon ko ang pagkaon gahapon.	I ate the food yesterday.
+on-gi	Gikaon ko ang pagkaon ganiha.	I ate the food earlier today.
+on-gi	Mokaon ko og isda ugma.	I'll eat fish tomorrow.
+on-gi	Mokaon ko og isda unya.	I'll eat fish later.
+on-gi	Mikaon ko og isda gahapon.	I ate fish yesterday.
+on-gi	Mikaon ko og isda ganiha.	I ate fish earlier today.
+on-gi	Kan-on ko ang isda ugma.	I'll eat the fish tomorrow.
+on-gi	Kan-on ko ang isda unya.	I'll eat the fish later.
+on-gi	Gikaon ko ang isda gahapon.	I ate the fish yesterday.
+on-gi	Gikaon ko ang isda ganiha.	I ate the fish earlier today.
+on-gi	Modala ko og pagkaon ugma.	I'll bring food tomorrow.
+on-gi	Modala ko og pagkaon unya.	I'll bring food later.
+on-gi	Midala ko og pagkaon gahapon.	I brought food yesterday.
+on-gi	Midala ko og pagkaon ganiha.	I brought food earlier today.
+on-gi	Dad-on ko ang pagkaon ugma.	I'll bring the food tomorrow.
+on-gi	Dad-on ko ang pagkaon unya.	I'll bring the food later.
+on-gi	Gidala ko ang pagkaon gahapon.	I brought the food yesterday.
+on-gi	Gidala ko ang pagkaon ganiha.	I brought the food earlier today.
+on-gi	Modala ko og pan ugma.	I'll bring bread tomorrow.
+on-gi	Modala ko og pan unya.	I'll bring bread later.
+on-gi	Midala ko og pan gahapon.	I brought bread yesterday.
+on-gi	Midala ko og pan ganiha.	I brought bread earlier today.
+on-gi	Dad-on ko ang pan ugma.	I'll bring the bread tomorrow.
+on-gi	Dad-on ko ang pan unya.	I'll bring the bread later.
+on-gi	Gidala ko ang pan gahapon.	I brought the bread yesterday.
+on-gi	Gidala ko ang pan ganiha.	I brought the bread earlier today.
+on-gi	Modala ko og kape ugma.	I'll bring coffee tomorrow.
+on-gi	Modala ko og kape unya.	I'll bring coffee later.
+on-gi	Midala ko og kape gahapon.	I brought coffee yesterday.
+on-gi	Midala ko og kape ganiha.	I brought coffee earlier today.
+on-gi	Dad-on ko ang kape ugma.	I'll bring the coffee tomorrow.
+on-gi	Dad-on ko ang kape unya.	I'll bring the coffee later.
+on-gi	Gidala ko ang kape gahapon.	I brought the coffee yesterday.
+on-gi	Gidala ko ang kape ganiha.	I brought the coffee earlier today.

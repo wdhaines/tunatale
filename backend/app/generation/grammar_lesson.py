@@ -85,7 +85,8 @@ def drill_table(lesson: Lesson) -> dict | None:
     ``None`` for a lesson with no drill. Read back from what the builder
     recorded on the lesson, and worded by the language's own table as it is
     today; a root that table no longer vouches for is left out. A time-word
-    drill says roots of its own (``practice``), so those are the ones listed.
+    drill says roots of its own (``practice``), so those are the ones listed, some
+    of them worded only for it (``A1Morphology.time_word_root``).
     """
     recorded = (lesson.generation_metadata or {}).get("affix_drill")
     pattern = find_pattern(lesson.language_code, recorded["pattern"]) if recorded else None
@@ -95,10 +96,13 @@ def drill_table(lesson: Lesson) -> dict | None:
     cells = pattern.halves[half] if half is not None else ()
     labels = list(pattern.labels)
     roots = []
-    said = lesson.generation_metadata.get("practice") or recorded
+    practice = lesson.generation_metadata.get("practice")
+    said = practice or recorded
+    worded = get_a1_morphology(lesson.language_code).time_word_root if practice else None
     for new, names in ((False, said["roots"]), (True, said["new_roots"])):
         for name in names:
-            ready = drill_root(lesson.language_code, name, pattern)
+            own = worded(name, pattern) if worded is not None else None
+            ready = drill_root(lesson.language_code, name, pattern) if own is None else DrillRoot(name, *own)
             if isinstance(ready, DrillRoot):
                 if cells:
                     # One half of a split pattern: its own cells, under their own labels.

@@ -35,6 +35,7 @@ from app.models.curriculum import Curriculum, CurriculumDay
 from app.models.lesson import KeyPhraseInfo, Lesson, Phrase, Section, SectionType
 from app.models.srs_item import SRSState
 from app.models.strategy import ContentStrategy
+from app.plugins.languages.ceb import affix_patterns
 from app.storage.store import ContentStore
 from tests._helpers.lemmatizer import StubLemmatizer
 from tests._helpers.pattern_gate import install_gate_lemmatizer, pass_word_pattern
@@ -411,8 +412,9 @@ def _drilled(curriculum, day: int, store, title: str = "An Evening Wake", lines=
     return lesson
 
 
-def test_the_narrator_says_what_the_pair_is_for_the_first_time_a_pattern_is_met():
-    """mag- / nag-, whose second lesson asks in English too: no time-word frames are checked for it (tunatale-frl5.3)."""
+def test_the_narrator_says_what_the_pair_is_for_the_first_time_a_pattern_is_met(monkeypatch):
+    """A pattern with no time-word frames, whose second lesson asks in English too: mag- / nag- with its own taken out."""
+    monkeypatch.delitem(affix_patterns._TIME_FRAMES, "mag-nag")
     lines = [("Maglakaw ko. Naglakaw siya. Magluto ko.", "I'll be walking. They're walking. I'll be cooking.")]
     store = ContentStore(":memory:")
     curriculum = _curriculum([_day(1, pattern="mag-nag"), _day(2, pattern="mag-nag"), _day(3, pattern="mag-nag")])

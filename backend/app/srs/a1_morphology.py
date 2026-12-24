@@ -163,6 +163,9 @@ class A1Morphology:
     # (tunatale-frl5.3): from the roots the story said and the lesson's title,
     # which draws the order; ``None`` for a pattern with no checked frames.
     time_word_chain: Callable[[AffixPattern, Sequence[str], str], PatternChain | None] | None = None
+    # A root only that drill says, for the table under its steps: its English and
+    # each form with its English; ``None`` for a root the other tables word.
+    time_word_root: Callable[[str, AffixPattern], tuple[str, tuple[tuple[str, str], ...]] | None] | None = None
     # A card's text as the lemmatizer reads it, for a language whose printed
     # lines carry marks its lemma table does not (Wolff's stress and glottal
     # marks in Cebuano: ``nagdalî``). ``None``: the text as it is. The pace gate

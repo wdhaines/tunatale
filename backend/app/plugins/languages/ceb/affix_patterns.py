@@ -38,12 +38,15 @@ from app.plugins.languages.ceb.focus_sentences import (
     focus_row,
     focus_sentence,
 )
+from app.plugins.languages.ceb.focus_time_words import focus_time_chain
 from app.srs.a1_morphology import AffixPattern, ChainStep, PatternCard, PatternChain, PatternSentences
 
 COUNTS_PATH = Path(__file__).parent / "data" / "cebuano_affix_counts.tsv.gz"
 GLOSSES_PATH = Path(__file__).parent / "data" / "affix_glosses.tsv"
 # Roots only an affix drill card brings in: never read by ``pattern_roots``.
 CARD_ROOTS_PATH = Path(__file__).parent / "data" / "affix_card_roots.tsv"
+# Roots only a time-word drill says: never read by ``pattern_roots`` either.
+TIME_WORD_ROOTS_PATH = Path(__file__).parent / "data" / "time_word_roots.tsv"
 VOUCH_FLOOR = 20
 _VOWELS = "aeiou"
 _log = logging.getLogger(__name__)
@@ -466,13 +469,55 @@ def pattern_chain(
 #
 # A pattern's drill from its second lesson on: the same checked frames as the card, over
 # more roots and in an order drawn from the lesson's title.
+_FOCUS_PATTERN = "on-gi"  # its sentences name an object, so it walks a way of its own (``focus_time_words``)
 TIME_WORD_STEPS = 18
 TIME_WORD_SHOWN = 2  # the first steps, said for the learner
-_TIME_WORD_ROOTS = 4  # four roots in six frames are 24 sentences, and a drill says 19 of them
+# Four roots in six frames are 24 sentences, and a drill says 19 of them. mag-/nag- has one frame
+# fewer, and with four roots every drill of it ended in three or four wala sentences in a row.
+_TIME_WORD_ROOTS = {"mag-nag": 5}
+_DEFAULT_TIME_WORD_ROOTS = 4
 _MIN_ASKS = 10  # steps of the learner's own that need a form the sentence before did not say
 _MIN_ASKS_PER_FORM = 4
 _MIN_CHOSEN = 6  # of those, the ones where a time word or a negator changes the affix
 _TRIES = 10_000  # random walks before giving up, loudly; the test holds the worst case far below
+
+# Frames only a time-word drill reads (tunatale-frl5.7). They are not in ``_CHAINS``, because every
+# pattern there gets an affix drill card. The English takes its words from ``time_word_roots.tsv``.
+#
+# A time word may ask for a form only when no source uses the OTHER form with it, or the learner is
+# right and told they are wrong. So mag-/nag- has no "kada adlaw": Wolff, "Nagbayad mig kinyintus
+# káda búlan, We paid five hundred a month". Checked against Wolff's dictionary and Bunye & Yap,
+# NOT by a native speaker:
+#   {Mag} ko ugma.        B&Y 20 F "Magpalit ako ug relo ugma." "will be / was ...ing" is Wolff's gloss.
+#   {Nag} ko gahapon.     B&Y 20, summary table
+#   {Mag} ko unya.        B&Y 20 F "Magprito sila ug manok unya."
+#   {Nag} ko ganiha.      B&Y 20 "Naghugas ako ug plato ganina." (Wolff writes ganíha)
+#   Wala ko {mag} ganiha. Wolff, mag-: "Walà siya magsulti, He didn't say."
+#   {Ma} ko ugma.         B&Y 33 D "Maligo siya sa suba ugma uban ni Juan."
+#   {Na} ko gahapon.      B&Y 33 "Nangapelde sila sa sugal sa bulangan gahapon."
+#   {Ma} ko kada adlaw.   Wolff, buntag: "Malígù siya buntagbuntag, She takes a bath every morning."
+#   {Ma} ko unya.         B&Y 33 D "Madunot unya ang saging."
+#   {Na} ko ganiha.       the weakest: no hit with this word; Wolff "Nabilar ku gabíi"
+#   Wala ko {ma} ganiha.  B&Y 33 B "Wala ako matulog ug dyutay ganina."
+_TIME_FRAMES: dict[str, tuple[tuple[str, str], ...]] = {
+    "mag-nag": (
+        ("{unreal} ko ugma.", "I'll be {ing} tomorrow."),
+        ("{real} ko gahapon.", "I was {ing} yesterday."),
+        ("{unreal} ko unya.", "I'll be {ing} later."),
+        ("{real} ko ganiha.", "I was {ing} earlier today."),
+        ("Wala ko {unreal} ganiha.", "I didn't {base} earlier today."),
+    ),
+    "ma-na": (
+        ("{unreal} ko ugma.", "I'll {base} tomorrow."),
+        ("{real} ko gahapon.", "I {past} yesterday."),
+        ("{unreal} ko kada adlaw.", "I {base} every day."),
+        ("{unreal} ko unya.", "I'll {base} later."),
+        ("{real} ko ganiha.", "I {past} earlier today."),
+        ("Wala ko {unreal} ganiha.", "I didn't {base} earlier today."),
+    ),
+}
+# What the page's table says each form means, in those sentences' own words.
+_TIME_WORD_FORMS = {"mag-nag": ("will be {ing}", "was {ing}"), "ma-na": ("will {base}", "{past}")}
 _FRAME = re.compile(r"(?:(?P<negator>Wala|Dili) ko )?\{(?P<cell>unreal|real)\}(?: ko)? (?P<time>.+)\.")
 
 
@@ -498,13 +543,14 @@ class _TimeFrame:
 
 
 def _time_frames(pattern: AffixPattern) -> tuple[_TimeFrame, ...]:
-    """*pattern*'s frames, each once: a root swap in ``_CHAINS`` repeats the frame before it.
+    """*pattern*'s frames, its own or the card's, each once: a root swap in ``_CHAINS`` repeats the frame before it.
 
     Raises for a frame it cannot take apart, or whose time word has no gloss: a
     frame left out, or a cue read wrong, would be a wrong drill and no error.
     """
     frames = []
-    for text, english in dict.fromkeys((text, english) for text, english, _ in _CHAINS[pattern.key]):
+    own = _TIME_FRAMES.get(pattern.key) or ((text, english) for text, english, _ in _CHAINS[pattern.key])
+    for text, english in dict.fromkeys(own):
         m = _FRAME.fullmatch(text)
         if m is None or m["time"] not in _CUE_GLOSSES:
             raise ValueError(f"{pattern.key}: no time-word drill can be built from the frame {text!r}")
@@ -541,6 +587,32 @@ def _walk(
     return said if enough and chosen >= _MIN_CHOSEN else None
 
 
+@cache
+def load_time_word_roots(path: Path) -> dict[str, dict[str, dict[str, str]]]:
+    """``pattern key -> root -> its base, ing and past`` from *path*. A row that is not whole raises."""
+    table: dict[str, dict[str, dict[str, str]]] = {}
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line or line.startswith("#"):
+            continue
+        cells = line.split("\t")
+        if len(cells) != 5 or not all(cells) or cells[0] not in _TIME_FRAMES:
+            raise ValueError(
+                f"{path.name}:{number}: needs a pattern with frames, a root, base, -ing and past: {line!r}"
+            )
+        key, root, *english = cells
+        table.setdefault(key, {})[root] = dict(zip(("base", "ing", "past"), english, strict=True))
+    return table
+
+
+def time_word_root(root: str, pattern: AffixPattern) -> tuple[str, tuple[tuple[str, str], ...]] | None:
+    """*root*'s English and each of its forms with its English, for a root only a time-word drill words."""
+    words = load_time_word_roots(TIME_WORD_ROOTS_PATH).get(pattern.key, {}).get(root)
+    if words is None:
+        return None
+    english = [form.format(**words) for form in _TIME_WORD_FORMS[pattern.key]]
+    return words["base"], tuple(zip(pattern_forms(root, pattern), english, strict=True))
+
+
 def time_word_chain(pattern: AffixPattern, used: Sequence[str], seed: str) -> PatternChain | None:
     """The time-word drill's chain for *pattern*, or ``None`` when nobody has checked frames for it.
 
@@ -549,21 +621,34 @@ def time_word_chain(pattern: AffixPattern, used: Sequence[str], seed: str) -> Pa
     word, the root or the negator, and no sentence comes twice. The order is drawn from *seed*,
     so one lesson always gets the same drill.
     """
-    if pattern.key not in _CHAINS:
+    seed = f"{seed}:{pattern.key}"
+    if pattern.key == _FOCUS_PATTERN:
+        return focus_time_chain(used, seed, steps=TIME_WORD_STEPS, shown=TIME_WORD_SHOWN)
+    if pattern.key in _TIME_FRAMES:
+        words = load_time_word_roots(TIME_WORD_ROOTS_PATH)[pattern.key]
+        own = tuple(words)
+    elif pattern.key in _CHAINS:
+        words, own = None, chain_roots(pattern)
+    else:
         return None
-    own = chain_roots(pattern)
-    roots = tuple(dict.fromkeys([*(root for root in used if root in own), *own]))[:_TIME_WORD_ROOTS]
-    worded = {root: _worded(root, pattern, GLOSSES_PATH) for root in roots}
+    count = _TIME_WORD_ROOTS.get(pattern.key, _DEFAULT_TIME_WORD_ROOTS)
+    roots = tuple(dict.fromkeys([*(root for root in used if root in own), *own]))[:count]
+
+    def say(root: str, frame: _TimeFrame) -> tuple[str, str]:
+        if words is None:
+            return _say(frame.text, frame.english, _worded(root, pattern, GLOSSES_PATH))
+        unreal, real = pattern_forms(root, pattern)
+        text = frame.text.format(unreal=unreal, real=real)
+        return text[0].upper() + text[1:], frame.english.format(**words[root])
+
+    def gloss(cue: str) -> str:
+        if cue in _CUE_GLOSSES:
+            return _CUE_GLOSSES[cue]
+        return _worded(cue, pattern, GLOSSES_PATH)[1][0] if words is None else words[cue]["base"]
+
     frames = _time_frames(pattern)
-    rng = random.Random(f"{seed}:{pattern.key}")
+    rng = random.Random(seed)
     said = next(walk for _ in range(_TRIES) if (walk := _walk(frames, roots, rng)))
-    model, english = _say(frames[0].text, frames[0].english, worded[roots[0]])
-    steps = tuple(
-        ChainStep(
-            cue,
-            *_say(frame.text, frame.english, worded[root]),
-            cue_english=worded[root][1][0] if cue == root else _CUE_GLOSSES[cue],
-        )
-        for cue, root, frame in said[1:]
-    )
+    model, english = say(roots[0], frames[0])
+    steps = tuple(ChainStep(cue, *say(root, frame), cue_english=gloss(cue)) for cue, root, frame in said[1:])
     return PatternChain(model=model, english=english, steps=steps, roots=roots)

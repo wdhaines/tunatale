@@ -149,9 +149,10 @@ def test_c3_one_title_always_gives_one_drill_and_another_title_another():
         assert first != other
 
 
-@pytest.mark.parametrize("key", ["mag-nag", "ma-na", "on-gi"])
-def test_c4_a_pattern_with_no_checked_frames_has_no_time_word_drill(key):
-    assert time_word_chain(_BY_KEY[key], ("lakaw",), "A Wake") is None
+def test_c4_a_pattern_with_no_checked_frames_has_no_time_word_drill(monkeypatch):
+    """Every pattern has frames since tunatale-frl5.7; the next one added will not, at first."""
+    monkeypatch.delitem(affix_patterns._TIME_FRAMES, "mag-nag")
+    assert time_word_chain(_BY_KEY["mag-nag"], ("ampo",), "A Wake") is None
 
 
 def test_the_hook_is_registered_for_cebuano():
