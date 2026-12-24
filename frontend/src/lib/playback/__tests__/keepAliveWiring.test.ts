@@ -159,6 +159,7 @@ describe("keep-alive across track boundaries (tunatale-bibo)", () => {
   it("stops when the user pauses", () => {
     mk();
     startPlaying();
+    audioEl.dispatchEvent(new Event("loadedmetadata"));
     Object.assign(audioEl, { paused: true });
     audioEl.dispatchEvent(new Event("pause"));
     expect(keepAlive.stop).toHaveBeenCalledTimes(1);
