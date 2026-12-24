@@ -24,10 +24,14 @@ import pytest
 
 from app.languages import dictionary_note_fields
 from app.plugins.languages.ceb import short_form_pairs
+from app.plugins.languages.ceb.modern_usage import modern_usage_note
 
 
 def _line(word: str, english: str, disambig: str = "") -> str | None:
-    return dictionary_note_fields("ceb", word, english, disambig).get("Also")
+    """The Also line without today's-usage note, which joins it last (tests/test_ceb_modern_usage.py)."""
+    line = dictionary_note_fields("ceb", word, english, disambig).get("Also")
+    note = modern_usage_note(word, english)
+    return line.removesuffix(note).removesuffix("; ") or None if line and note else line
 
 
 @pytest.mark.parametrize(
