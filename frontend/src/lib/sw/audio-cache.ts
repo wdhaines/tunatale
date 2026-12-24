@@ -112,19 +112,52 @@ export async function buildPartialResponse(full: Response, rangeHeader: string):
 // same moment, and on mobile data it must not be paid for twice (tunatale-h0q3.125).
 const downloading = new Map<string, Promise<Response>>();
 
+type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+/**
+ * How often a tiny request goes out beside a download. A connection that died in a dead
+ * spot is not closed: Chrome tests it only when something is asked for on it after 10 s
+ * without a byte, and closes it when nothing comes for 10 s more. So just over 10 s. Not
+ * oftener: the ones waiting all start new connections together when the old one closes,
+ * which then try again in step, ever further apart; one at a time, they take turns. And
+ * never the recording itself: on a slow link a second request waits behind the first and
+ * sends the same bytes twice (tunatale-h0q3.127).
+ */
+const NUDGE_MS = 10_500;
+
+/** Fetch the whole recording and keep it; ask again if its connection turned out to be dead. */
+async function fetchAndKeep(url: string, cache: CacheLike, fetch: Fetch): Promise<Response> {
+  for (;;) {
+    let nudged = false;
+    const nudge = setInterval(() => {
+      nudged = true;
+      fetch("/api/health", { cache: "no-store" }).catch(() => {});
+    }, NUDGE_MS);
+    try {
+      const response = await fetch(url);
+      if (response.status === 200) await cache.put(url, response.clone()).catch(unlessFull);
+      return response;
+    } catch (err) {
+      // Before the first one: no network, and waiting for that is the page's (lessonKeep.recordingBack).
+      if (!nudged) throw err;
+    } finally {
+      clearInterval(nudge);
+    }
+  }
+}
+
+/** A device with no room loses the copy, not the recording. */
+function unlessFull(err: Error): void {
+  if (err.name !== "QuotaExceededError") throw err;
+}
+
 /** Fetch and store the full file, once however many ask for it meanwhile. */
-async function download(
-  url: string,
-  cache: CacheLike,
-  fetch: (url: string) => Promise<Response>,
-): Promise<Response> {
+async function download(url: string, cache: CacheLike, fetch: Fetch): Promise<Response> {
   let whole = downloading.get(url);
   if (whole === undefined) {
     whole = (async () => {
       try {
-        const response = await fetch(url);
-        if (response.status === 200) await cache.put(url, response.clone());
-        return response;
+        return await fetchAndKeep(url, cache, fetch);
       } finally {
         downloading.delete(url);
       }
@@ -142,7 +175,7 @@ async function download(
  */
 export async function handleAudioFetch(
   request: { url: string; headers: { get(name: string): string | null } },
-  deps: { caches: CacheStorageLike; fetch: (url: string) => Promise<Response> },
+  deps: { caches: CacheStorageLike; fetch: Fetch },
 ): Promise<Response> {
   const cache = await deps.caches.open(AUDIO_CACHE);
   let full = await cache.match(request.url);

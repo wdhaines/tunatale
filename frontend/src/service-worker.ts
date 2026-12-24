@@ -71,7 +71,7 @@ sw.addEventListener("fetch", (event) => {
     event.respondWith(
       handleAudioFetch(event.request, {
         caches: sw.caches,
-        fetch: (url) => fetch(url),
+        fetch: (url, init) => fetch(url, init),
       }),
     );
   }
