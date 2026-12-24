@@ -172,6 +172,9 @@ con.commit()
 	);
 }
 
+// Longer than the app's own retry (RETRY_MS, 15 s): the browser can say it is online before the
+// service worker's requests get through, and the one lost then is made up for by that retry.
+const SOUNDS_WITHIN = 20000;
 const playing = (page: Page, src: string) =>
 	expect
 		.poll(
@@ -181,7 +184,7 @@ const playing = (page: Page, src: string) =>
 					const el = all.filter((a) => a.src.includes("/api/audio/off-")).at(-1);
 					return el && !el.paused && el.duration > 0 ? el.src.split("/").pop() : null;
 				}),
-			{ timeout: 15000 },
+			{ timeout: SOUNDS_WITHIN },
 		)
 		.toBe(src);
 const end = (page: Page) =>
@@ -212,6 +215,7 @@ test("a dialogue never heard waits here, then plays when the network is back", a
 	page,
 	context,
 }) => {
+	test.setTimeout(45000);
 	// Real recordings: a dialogue whose own are missing says "Can’t reach TunaTale" again as it opens.
 	storeRealRecordings();
 	await page.addInitScript(() => localStorage.setItem("prefetchOnWifi", "false"));
@@ -319,6 +323,7 @@ test("Section forward in the middle of the last pass, then Pause: nothing starts
 });
 
 test("a pass that did not load plays when the network is back", async ({ page }) => {
+	test.setTimeout(45000);
 	storeRealRecordings();
 	await page.addInitScript(() => localStorage.setItem("prefetchOnWifi", "false"));
 	await start(page, [], REAL);
