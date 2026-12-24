@@ -126,7 +126,7 @@ class Progress:
         }
 
 
-def _patterns_drilled(lesson: Lesson, patterns: Sequence[AffixPattern], reader: Callable[[], FormReader]) -> set[str]:
+def patterns_drilled(lesson: Lesson, patterns: Sequence[AffixPattern], reader: Callable[[], FormReader]) -> set[str]:
     """The keys of the patterns *lesson* drills: its ``affix_drill``'s, and any its own drills ask for."""
     recorded = (lesson.generation_metadata or {}).get("affix_drill")
     keys = {recorded["pattern"]} if recorded else set()
@@ -150,7 +150,7 @@ def _drill_days(store: ContentStore, srs_db, language_code: str) -> dict[str, li
     days: dict[str, set[date]] = {}
     for lesson_id, _, _, lesson in store.list_lessons():
         if lesson_id in heard:
-            for key in _patterns_drilled(lesson, patterns, reader):
+            for key in patterns_drilled(lesson, patterns, reader):
                 days.setdefault(key, set()).update(heard[lesson_id])
     return {key: sorted(each) for key, each in days.items()}
 
@@ -246,7 +246,13 @@ def taught_prefixes(language_code: str, *, srs_db, store: ContentStore, owner: b
 
 
 def next_pattern(language_code: str, *, srs_db, store: ContentStore, owner: bool) -> AffixPattern | None:
-    """The pattern the learner's next lesson drills, or ``None`` for a language with none."""
+    """The pattern the learner is on, or ``None`` for a language with none."""
+    current = next_progress(language_code, srs_db=srs_db, store=store, owner=owner)
+    return current.pattern if current is not None else None
+
+
+def next_progress(language_code: str, *, srs_db, store: ContentStore, owner: bool) -> Progress | None:
+    """The learner's progress with the first pattern not passed or, with all passed, the one heard longest ago."""
     bundle = get_a1_morphology(language_code)
     if bundle is None or not bundle.patterns:
         return None
@@ -254,7 +260,7 @@ def next_pattern(language_code: str, *, srs_db, store: ContentStore, owner: bool
     every = [deck.progress(pattern, owner=owner) for pattern in bundle.patterns]
     current = next((each for each in every if not each.met), None)
     if current is None:
-        return min(every, key=lambda each: each.last_heard).pattern  # met means heard at least once
+        return min(every, key=lambda each: each.last_heard)  # met means heard at least once
     if current.stuck:
         logger.warning(
             "PATTERN_STUCK language=%s pattern=%s drill_days=%d first_passes=%d reviews=%d passes=%d",
@@ -265,4 +271,4 @@ def next_pattern(language_code: str, *, srs_db, store: ContentStore, owner: bool
             current.reviews,
             current.passes,
         )
-    return current.pattern
+    return current

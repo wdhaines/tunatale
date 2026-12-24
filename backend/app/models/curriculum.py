@@ -135,6 +135,22 @@ class Curriculum:
         """
         return tuple(self.metadata.get("review_requests", {}).get(str(day), ()))
 
+    def record_practice_request(self, day: int, practice: str | None) -> None:
+        """Remember the practice the last exported prompt for *day* asked its story for.
+
+        A pattern's key, :data:`TAKE_ROLE_PRACTICE`, or "" for none. ``None`` when that
+        prompt had no say in it (REVIEW), which forgets an older one's.
+        """
+        asked = self.metadata.setdefault("practice_requests", {})
+        if practice is None:
+            asked.pop(str(day), None)
+        else:
+            asked[str(day)] = practice
+
+    def practice_request(self, day: int) -> str | None:
+        """What :meth:`record_practice_request` last kept for *day*; ``None`` if nothing did."""
+        return self.metadata.get("practice_requests", {}).get(str(day))
+
     def ordered_days(self) -> list[CurriculumDay]:
         """The days in display order: by ``order`` where set, then the rest by key.
 

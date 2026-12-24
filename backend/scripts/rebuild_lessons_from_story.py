@@ -116,7 +116,9 @@ def rebuild(
     # rebuilt lesson would lose the drill the stored one ends on. Its whole
     # lines are chosen against the learner's deck AS IT IS NOW (*srs_db*), so a
     # rebuild can end on lines the first build held back.
-    add_day_drill(rebuilt, language, curriculum, day, srs_db=srs_db, lemmatizer=None, store=store, owner=owner)
+    add_day_drill(
+        rebuilt, language, curriculum, day, srs_db=srs_db, lemmatizer=None, store=store, owner=owner, rebuilt=True
+    )
     # As publishing does: an opted-in lesson's instructions, by the words known now.
     switch_instructions(rebuilt, language, srs_db=srs_db)
     # As publishing does: words the learner knows well are not taken apart.
@@ -125,8 +127,10 @@ def rebuild(
     # Metadata MERGED, rebuilt over stored, as a re-gloss does (story.py): what was
     # written after the build is not in the Story JSON (the render's takes,
     # take-a-role's offset) and survives, while every built field is replaced
-    # (tunatale-hipm).
-    return replace(rebuilt, generation_metadata={**lesson.generation_metadata, **rebuilt.generation_metadata})
+    # (tunatale-hipm). But not the practice: a lesson that lost or changed it would keep
+    # the old one's record beside sections that no longer hold it.
+    kept = {k: v for k, v in lesson.generation_metadata.items() if k not in ("affix_drill", "practice")}
+    return replace(rebuilt, generation_metadata={**kept, **rebuilt.generation_metadata})
 
 
 def _latest_lessons(store: ContentStore) -> list[tuple[str, str, int, Lesson]]:

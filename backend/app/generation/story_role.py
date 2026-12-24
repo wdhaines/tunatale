@@ -2,7 +2,7 @@
 
 Wolff's lessons author their roles in the story file (``take_role``). A lesson the
 model writes has none, so when its day is to end on a role
-(``story_pattern.day_takes_role``) two things happen, neither a model call:
+(``story_pattern.practice_for_day``) two things happen, neither a model call:
 
 **Before the story is written**, :data:`ROLE_BLOCK` asks for a ``character`` on every
 spoken line. A voice is not a character: only a name can be told "take this part".
@@ -106,6 +106,15 @@ def pick_scenes(cast: list[dict]) -> list[dict]:
             f"and one who says {LEARNER_LINES}"
         )
     return best
+
+
+def role_refusal(lesson: Lesson) -> str | None:
+    """Why *lesson*'s story cannot be acted, or ``None`` when it can."""
+    try:
+        pick_scenes(_cast_scenes(lesson_story(lesson).get("scenes") or []))
+    except _Refused as why:
+        return str(why)
+    return None
 
 
 def add_role(lesson: Lesson, language: Language) -> None:

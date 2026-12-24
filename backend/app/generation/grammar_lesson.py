@@ -34,6 +34,7 @@ import re
 from dataclasses import dataclass
 
 from app.common.guid import compute_guid
+from app.exercises.choose import TIME_WORDS
 from app.generation.affix_drill import MIN_ROOTS, DrillRoot, build_affix_drill, drill_root
 from app.generation.drill_lines import admitted_lines, understood
 from app.generation.drill_lines import fold as _fold
@@ -97,6 +98,8 @@ def drill_table(lesson: Lesson) -> dict | None:
     labels = list(pattern.labels)
     roots = []
     practice = lesson.generation_metadata.get("practice")
+    if practice is not None and practice["type"] != TIME_WORDS:
+        practice = None  # a role's record has no roots
     said = practice or recorded
     worded = get_a1_morphology(lesson.language_code).time_word_root if practice else None
     for new, names in ((False, said["roots"]), (True, said["new_roots"])):

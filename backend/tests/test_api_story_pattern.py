@@ -12,6 +12,8 @@ the renderer are stood in for.
 
 from __future__ import annotations
 
+import pytest
+
 from app.models.curriculum import CurriculumDay
 from app.models.lesson import SectionType
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
@@ -21,6 +23,15 @@ from tests.test_pipeline import wait_for_job
 
 # The day's first drill of the pattern, so the narrator says what its forms are for.
 _DRILL = {"pattern": "mo-mi", "roots": ["adto", "anhi", "uban"], "new_roots": [], "note": True}
+
+
+@pytest.fixture(autouse=True)
+def _day_one_has_no_lesson_yet(deck):  # noqa: F811
+    """The grammar tests' deck holds a drill-less lesson on day 1. A story put over that one is its
+    correction and keeps "no practice" (``choose.Snapshot.replaces``); here the day's story is its first."""
+    store, _, _ = deck
+    store.delete_lesson("wake-1")
+    assert store.get_latest_lesson_by_day(_CID, 1) is None
 
 
 def _story(lines: list[tuple[str, str]]) -> dict:
