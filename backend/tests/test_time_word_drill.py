@@ -12,6 +12,7 @@ Cebuano throughout: an affix pattern is a facet only its plugin registers.
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 
 import pytest
@@ -23,6 +24,7 @@ from app.generation.story import build_lesson_from_story
 from app.generation.story_pattern import add_closing_drill, add_day_drill
 from app.languages import get_a1_morphology, get_language
 from app.models.lesson import SectionType, lesson_drills, lesson_outline
+from app.plugins.languages.ceb import affix_patterns
 from app.srs.affix_drill_card import affix_card_key, affix_drill_card, mint_affix_drill_card
 from app.storage.lesson_io import export_lesson
 from app.storage.store import ContentStore
@@ -92,15 +94,20 @@ def test_a_lesson_made_again_keeps_the_drill_it_has():
     assert _drilled(curriculum, 2, store, "The Burial Morning") == second
 
 
-@pytest.mark.parametrize("pattern", ["mag-nag", "ma-na", "on-gi"])
-def test_c4_a_pattern_with_no_frames_keeps_todays_english_drill(pattern):
+_ALL_FIVE = [
+    *_WAKE,
+    ("Naglakaw ko. Magluto ko. Nagluto siya.", "I'm walking. I'll cook. They're cooking."),
+    ("Matulog ko. Natulog siya. Malipay ko.", "I'll sleep. They're asleep. I'll be glad."),
+    ("Imnon ko ang kape. Gikaon niya ang pan.", "I'll drink the coffee. They ate the bread."),
+]
+
+
+def test_c4_a_pattern_with_no_frames_keeps_todays_english_drill(monkeypatch):
     """The same call with the time words asked for and not: byte for byte one lesson."""
-    lines = [*_WAKE, ("Naglakaw ko. Magluto ko. Nagluto siya.", "I'm walking. I'll cook. They're cooking."),
-             ("Matulog ko. Natulog siya. Malipay ko.", "I'll sleep. They're asleep. I'll be glad.")]  # fmt: skip
-    today, asked = _story_lesson("An Evening Wake", lines), _story_lesson("An Evening Wake", lines)
-    half = 0 if _PATTERNS[pattern].halves else None
-    add_closing_drill(today, _CEB, _PATTERNS[pattern], srs_db=None, lemmatizer=None, half=half)
-    add_closing_drill(asked, _CEB, _PATTERNS[pattern], srs_db=None, lemmatizer=None, half=half, time_words=True)
+    monkeypatch.delitem(affix_patterns._TIME_FRAMES, "mag-nag")
+    today, asked = _story_lesson("An Evening Wake", _ALL_FIVE), _story_lesson("An Evening Wake", _ALL_FIVE)
+    add_closing_drill(today, _CEB, _PATTERNS["mag-nag"], srs_db=None, lemmatizer=None)
+    add_closing_drill(asked, _CEB, _PATTERNS["mag-nag"], srs_db=None, lemmatizer=None, time_words=True)
 
     assert asked.to_json() == today.to_json()
     assert "practice" not in asked.generation_metadata
@@ -111,6 +118,65 @@ def test_a_story_that_used_one_root_gets_no_time_word_drill_either():
     sections = len(lesson.sections)
     assert len(_time_words(lesson=lesson).sections) == sections
     assert "practice" not in lesson.generation_metadata
+
+
+def test_g7_the_focus_pattern_is_told_in_two_halves_and_then_asked_in_time_words():
+    """Each half has a note of its own, so the third day is the first that owes the learner none."""
+    store = ContentStore(":memory:")
+    curriculum = _curriculum([_day(n, pattern="on-gi") for n in (1, 2, 3, 4)])
+    made = []
+    for day in (1, 2, 3, 4):
+        lesson = _drilled(curriculum, day, store, f"Day {day}", _ALL_FIVE)
+        _stored(store, curriculum, day, lesson)
+        made.append(lesson.generation_metadata)
+    assert [(m["affix_drill"].get("half"), "practice" in m) for m in made] == [
+        (0, False),
+        (1, False),
+        (None, True),
+        (None, True),
+    ]
+    # Over both halves: gi- and -on, and what each stands against.
+    [drill] = made[2]["practice"]["drills"]
+    said = " ".join(step["answer"] for step in drill["steps"])
+    assert re.search(r"\bGi\w+ ko ang", said) and re.search(r"\w+on ko ang", said) and " og " in said
+    # Made again, day 3 is the same drill.
+    assert _drilled(curriculum, 3, store, "Day 3", _ALL_FIVE).generation_metadata["practice"] == made[2]["practice"]
+
+
+@pytest.mark.parametrize("pattern", ["mag-nag", "ma-na", "on-gi"])
+def test_g6_a_study_of_the_new_drills_makes_no_affix_card(pattern, owner):  # noqa: F811
+    """Only a pattern in the card's own chains has one; the control is mo-/mi-, in C6 below."""
+    db, store = owner
+    lesson = _story_lesson("An Evening Wake", _ALL_FIVE)
+    add_closing_drill(lesson, _CEB, _PATTERNS[pattern], srs_db=db, lemmatizer=None, time_words=True)
+    assert "practice" in lesson.generation_metadata
+    assert affix_drill_card(db, store, lesson) is None
+    assert mint_affix_drill_card(db, store, lesson) is None
+
+
+@pytest.mark.parametrize(
+    ("pattern", "roots"),
+    [
+        ("mag-nag", ["luto", "ampo", "hulat", "trabaho", "tuon"]),
+        ("ma-na", ["tulog", "ligo", "suko", "pildi"]),
+        ("on-gi", ["inom", "kaon", "dala"]),
+    ],
+)
+def test_the_table_lists_every_root_a_new_drill_says(pattern, roots):
+    """Some are worded only for this drill, and must not drop out of the list under it."""
+    lesson = _story_lesson("An Evening Wake", _ALL_FIVE)
+    add_closing_drill(lesson, _CEB, _PATTERNS[pattern], srs_db=None, lemmatizer=None, time_words=True)
+    table = drill_table(lesson)
+    assert sorted(row["root"] for row in table["roots"]) == sorted(roots)
+    assert all(len(row["forms"]) == len(table["labels"]) for row in table["roots"])
+
+
+def test_the_tables_english_is_the_drills_own():
+    """The English drill words nag- as "is cooking"; this one says "I was cooking"."""
+    lesson = _story_lesson("An Evening Wake", _ALL_FIVE)
+    add_closing_drill(lesson, _CEB, _PATTERNS["mag-nag"], srs_db=None, lemmatizer=None, time_words=True)
+    luto = next(row for row in drill_table(lesson)["roots"] if row["root"] == "luto")
+    assert [f["english"] for f in luto["forms"]] == ["will be cooking", "was cooking"]
 
 
 # --- the drill --------------------------------------------------------------------

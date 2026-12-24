@@ -1,0 +1,744 @@
+{
+ "drill": {
+  "pattern": "on-gi",
+  "title": "Affix drill: -on / gi-",
+  "labels": [
+   "not begun",
+   "begun"
+  ],
+  "roots": [
+   {
+    "root": "inom",
+    "english": "drink",
+    "new": false,
+    "forms": [
+     {
+      "form": "Imnon ko ang tubig.",
+      "english": "I'll drink the water."
+     },
+     {
+      "form": "Giinom ko ang tubig.",
+      "english": "I drank the water."
+     }
+    ]
+   },
+   {
+    "root": "kaon",
+    "english": "eat",
+    "new": false,
+    "forms": [
+     {
+      "form": "Kan-on niya ang pan.",
+      "english": "He'll eat the bread."
+     },
+     {
+      "form": "Gikaon niya ang pan.",
+      "english": "He ate the bread."
+     }
+    ]
+   },
+   {
+    "root": "dala",
+    "english": "bring",
+    "new": true,
+    "forms": [
+     {
+      "form": "Dad-on ko ang pagkaon.",
+      "english": "I'll bring the food."
+     },
+     {
+      "form": "Gidala ko ang pagkaon.",
+      "english": "I brought the food."
+     }
+    ]
+   }
+  ],
+  "progress": {
+   "drill_days": 0,
+   "drill_days_needed": 2,
+   "first_passes": 0,
+   "first_passes_needed": 4,
+   "reviews": 0,
+   "passes": 0,
+   "pass_rate_needed": 0.8,
+   "met": false,
+   "stuck": false
+  }
+ },
+ "cues": [
+  {
+   "index": 0,
+   "start_ms": 0,
+   "end_ms": 1500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 0,
+   "role": "narrator",
+   "language_code": "en",
+   "text": "Drill",
+   "ref": {
+    "kind": "narration"
+   }
+  },
+  {
+   "index": 1,
+   "start_ms": 2000,
+   "end_ms": 3500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 1,
+   "role": "narrator",
+   "language_code": "en",
+   "text": "Say it with the new word.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 0
+   }
+  },
+  {
+   "index": 2,
+   "start_ms": 4000,
+   "end_ms": 5500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 2,
+   "role": "model",
+   "language_code": "ceb",
+   "text": "Imnon ko ang gatas ugma.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 0
+   }
+  },
+  {
+   "index": 3,
+   "start_ms": 6000,
+   "end_ms": 7500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 3,
+   "role": "opening",
+   "language_code": "en",
+   "text": "I'll drink the milk tomorrow.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 0
+   }
+  },
+  {
+   "index": 4,
+   "start_ms": 8000,
+   "end_ms": 9500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 4,
+   "role": "opening",
+   "language_code": "en",
+   "text": "Listen.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 0
+   }
+  },
+  {
+   "index": 5,
+   "start_ms": 10000,
+   "end_ms": 11500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 5,
+   "role": "shown_cue",
+   "language_code": "ceb",
+   "text": "og gatas",
+   "ref": {
+    "kind": "drill",
+    "target_index": 0
+   }
+  },
+  {
+   "index": 6,
+   "start_ms": 12000,
+   "end_ms": 13500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 6,
+   "role": "shown_answer",
+   "language_code": "ceb",
+   "text": "Moinom ko og gatas ugma.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 0
+   }
+  },
+  {
+   "index": 7,
+   "start_ms": 14000,
+   "end_ms": 15500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 7,
+   "role": "opening",
+   "language_code": "en",
+   "text": "Next",
+   "ref": {
+    "kind": "drill",
+    "target_index": 0
+   }
+  },
+  {
+   "index": 8,
+   "start_ms": 16000,
+   "end_ms": 17500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 8,
+   "role": "shown_cue",
+   "language_code": "ceb",
+   "text": "ganiha",
+   "ref": {
+    "kind": "drill",
+    "target_index": 0
+   }
+  },
+  {
+   "index": 9,
+   "start_ms": 18000,
+   "end_ms": 19500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 9,
+   "role": "shown_answer",
+   "language_code": "ceb",
+   "text": "Miinom ko og gatas ganiha.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 0
+   }
+  },
+  {
+   "index": 10,
+   "start_ms": 20000,
+   "end_ms": 21500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 10,
+   "role": "instruction_note",
+   "language_code": "en",
+   "text": "When it is the thing you mean, the verb takes -on or gi-, and the thing takes ang. Gi- is for what has begun. -on is for what has not begun yet.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 0
+   }
+  },
+  {
+   "index": 11,
+   "start_ms": 22000,
+   "end_ms": 23500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 11,
+   "role": "opening",
+   "language_code": "en",
+   "text": "Now you.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 0
+   }
+  },
+  {
+   "index": 12,
+   "start_ms": 24000,
+   "end_ms": 25500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 12,
+   "role": "start_sentence",
+   "language_code": "ceb",
+   "text": "Miinom ko og gatas ganiha.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 1
+   }
+  },
+  {
+   "index": 13,
+   "start_ms": 26000,
+   "end_ms": 27500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 13,
+   "role": "prompt",
+   "language_code": "ceb",
+   "text": "unya",
+   "ref": {
+    "kind": "drill",
+    "target_index": 2
+   }
+  },
+  {
+   "index": 14,
+   "start_ms": 28000,
+   "end_ms": 29500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 14,
+   "role": "answer",
+   "language_code": "ceb",
+   "text": "Moinom ko og gatas unya.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 2
+   }
+  },
+  {
+   "index": 15,
+   "start_ms": 30000,
+   "end_ms": 31500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 15,
+   "role": "prompt",
+   "language_code": "ceb",
+   "text": "ang gatas",
+   "ref": {
+    "kind": "drill",
+    "target_index": 3
+   }
+  },
+  {
+   "index": 16,
+   "start_ms": 32000,
+   "end_ms": 33500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 16,
+   "role": "answer",
+   "language_code": "ceb",
+   "text": "Imnon ko ang gatas unya.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 3
+   }
+  },
+  {
+   "index": 17,
+   "start_ms": 34000,
+   "end_ms": 35500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 17,
+   "role": "prompt",
+   "language_code": "ceb",
+   "text": "gahapon",
+   "ref": {
+    "kind": "drill",
+    "target_index": 4
+   }
+  },
+  {
+   "index": 18,
+   "start_ms": 36000,
+   "end_ms": 37500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 18,
+   "role": "answer",
+   "language_code": "ceb",
+   "text": "Giinom ko ang gatas gahapon.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 4
+   }
+  },
+  {
+   "index": 19,
+   "start_ms": 38000,
+   "end_ms": 39500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 19,
+   "role": "prompt",
+   "language_code": "ceb",
+   "text": "og gatas",
+   "ref": {
+    "kind": "drill",
+    "target_index": 5
+   }
+  },
+  {
+   "index": 20,
+   "start_ms": 40000,
+   "end_ms": 41500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 20,
+   "role": "answer",
+   "language_code": "ceb",
+   "text": "Miinom ko og gatas gahapon.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 5
+   }
+  },
+  {
+   "index": 21,
+   "start_ms": 42000,
+   "end_ms": 43500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 21,
+   "role": "prompt",
+   "language_code": "ceb",
+   "text": "og kape",
+   "ref": {
+    "kind": "drill",
+    "target_index": 6
+   }
+  },
+  {
+   "index": 22,
+   "start_ms": 44000,
+   "end_ms": 45500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 22,
+   "role": "answer",
+   "language_code": "ceb",
+   "text": "Miinom ko og kape gahapon.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 6
+   }
+  },
+  {
+   "index": 23,
+   "start_ms": 46000,
+   "end_ms": 47500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 23,
+   "role": "prompt",
+   "language_code": "ceb",
+   "text": "ang kape",
+   "ref": {
+    "kind": "drill",
+    "target_index": 7
+   }
+  },
+  {
+   "index": 24,
+   "start_ms": 48000,
+   "end_ms": 49500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 24,
+   "role": "answer",
+   "language_code": "ceb",
+   "text": "Giinom ko ang kape gahapon.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 7
+   }
+  },
+  {
+   "index": 25,
+   "start_ms": 50000,
+   "end_ms": 51500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 25,
+   "role": "prompt",
+   "language_code": "ceb",
+   "text": "ugma",
+   "ref": {
+    "kind": "drill",
+    "target_index": 8
+   }
+  },
+  {
+   "index": 26,
+   "start_ms": 52000,
+   "end_ms": 53500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 26,
+   "role": "answer",
+   "language_code": "ceb",
+   "text": "Imnon ko ang kape ugma.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 8
+   }
+  },
+  {
+   "index": 27,
+   "start_ms": 54000,
+   "end_ms": 55500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 27,
+   "role": "prompt",
+   "language_code": "ceb",
+   "text": "ganiha",
+   "ref": {
+    "kind": "drill",
+    "target_index": 9
+   }
+  },
+  {
+   "index": 28,
+   "start_ms": 56000,
+   "end_ms": 57500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 28,
+   "role": "answer",
+   "language_code": "ceb",
+   "text": "Giinom ko ang kape ganiha.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 9
+   }
+  },
+  {
+   "index": 29,
+   "start_ms": 58000,
+   "end_ms": 59500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 29,
+   "role": "prompt",
+   "language_code": "ceb",
+   "text": "og kape",
+   "ref": {
+    "kind": "drill",
+    "target_index": 10
+   }
+  },
+  {
+   "index": 30,
+   "start_ms": 60000,
+   "end_ms": 61500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 30,
+   "role": "answer",
+   "language_code": "ceb",
+   "text": "Miinom ko og kape ganiha.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 10
+   }
+  },
+  {
+   "index": 31,
+   "start_ms": 62000,
+   "end_ms": 63500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 31,
+   "role": "prompt",
+   "language_code": "ceb",
+   "text": "ugma",
+   "ref": {
+    "kind": "drill",
+    "target_index": 11
+   }
+  },
+  {
+   "index": 32,
+   "start_ms": 64000,
+   "end_ms": 65500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 32,
+   "role": "answer",
+   "language_code": "ceb",
+   "text": "Moinom ko og kape ugma.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 11
+   }
+  },
+  {
+   "index": 33,
+   "start_ms": 66000,
+   "end_ms": 67500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 33,
+   "role": "prompt",
+   "language_code": "ceb",
+   "text": "dala",
+   "ref": {
+    "kind": "drill",
+    "target_index": 12
+   }
+  },
+  {
+   "index": 34,
+   "start_ms": 68000,
+   "end_ms": 69500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 34,
+   "role": "answer",
+   "language_code": "ceb",
+   "text": "Modala ko og kape ugma.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 12
+   }
+  },
+  {
+   "index": 35,
+   "start_ms": 70000,
+   "end_ms": 71500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 35,
+   "role": "prompt",
+   "language_code": "ceb",
+   "text": "og pagkaon",
+   "ref": {
+    "kind": "drill",
+    "target_index": 13
+   }
+  },
+  {
+   "index": 36,
+   "start_ms": 72000,
+   "end_ms": 73500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 36,
+   "role": "answer",
+   "language_code": "ceb",
+   "text": "Modala ko og pagkaon ugma.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 13
+   }
+  },
+  {
+   "index": 37,
+   "start_ms": 74000,
+   "end_ms": 75500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 37,
+   "role": "prompt",
+   "language_code": "ceb",
+   "text": "ganiha",
+   "ref": {
+    "kind": "drill",
+    "target_index": 14
+   }
+  },
+  {
+   "index": 38,
+   "start_ms": 76000,
+   "end_ms": 77500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 38,
+   "role": "answer",
+   "language_code": "ceb",
+   "text": "Midala ko og pagkaon ganiha.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 14
+   }
+  },
+  {
+   "index": 39,
+   "start_ms": 78000,
+   "end_ms": 79500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 39,
+   "role": "prompt",
+   "language_code": "ceb",
+   "text": "ang pagkaon",
+   "ref": {
+    "kind": "drill",
+    "target_index": 15
+   }
+  },
+  {
+   "index": 40,
+   "start_ms": 80000,
+   "end_ms": 81500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 40,
+   "role": "answer",
+   "language_code": "ceb",
+   "text": "Gidala ko ang pagkaon ganiha.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 15
+   }
+  },
+  {
+   "index": 41,
+   "start_ms": 82000,
+   "end_ms": 83500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 41,
+   "role": "prompt",
+   "language_code": "ceb",
+   "text": "ugma",
+   "ref": {
+    "kind": "drill",
+    "target_index": 16
+   }
+  },
+  {
+   "index": 42,
+   "start_ms": 84000,
+   "end_ms": 85500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 42,
+   "role": "answer",
+   "language_code": "ceb",
+   "text": "Dad-on ko ang pagkaon ugma.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 16
+   }
+  },
+  {
+   "index": 43,
+   "start_ms": 86000,
+   "end_ms": 87500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 43,
+   "role": "prompt",
+   "language_code": "ceb",
+   "text": "kaon",
+   "ref": {
+    "kind": "drill",
+    "target_index": 17
+   }
+  },
+  {
+   "index": 44,
+   "start_ms": 88000,
+   "end_ms": 89500,
+   "section_index": 0,
+   "section_type": "affix_drill",
+   "phrase_index": 44,
+   "role": "answer",
+   "language_code": "ceb",
+   "text": "Kan-on ko ang pagkaon ugma.",
+   "ref": {
+    "kind": "drill",
+    "target_index": 17
+   }
+  }
+ ]
+}

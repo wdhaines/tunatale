@@ -38,6 +38,7 @@ from app.plugins.languages.ceb.affix_patterns import (
     pattern_roots,
     pattern_sentences,
     time_word_chain,
+    time_word_root,
 )
 from app.plugins.languages.ceb.affixes import decode, strip_marks, wolff_letters
 from app.plugins.languages.ceb.focus_sentences import irregular_forms
@@ -142,6 +143,7 @@ CEBUANO_A1_MORPHOLOGY = A1Morphology(
     pattern_cards=pattern_cards,
     pattern_chain=pattern_chain,
     time_word_chain=time_word_chain,
+    time_word_root=time_word_root,
     # Wolff prints his lines with stress and glottal marks; the lemma table has none.
     plain_text=strip_marks,
 )

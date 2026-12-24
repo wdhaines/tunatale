@@ -1,0 +1,27 @@
+# Roots only a time-word drill says, with the English its sentences need (tunatale-frl5.7). Hand-written.
+# pattern<TAB>root<TAB>base<TAB>-ing<TAB>past
+#
+# Not in affix_glosses.tsv on purpose: every row there joins the English drill and the story prompt.
+# Each root stands alone with "I", without an object or a place, and native news uses both its forms
+# (tests/test_ceb_time_word_rest.py). Checked 2026-12-23 against Wolff's dictionary and Bunye & Yap,
+# Cebuano for Beginners, NOT by a native speaker:
+#   trabaho  "Nagtrabáhu siya sa kapitul, He is working at the Capitol"
+#   ampo     "Mag-ampù ta, Let us pray"
+#   hulat    B&Y 35 "Si Maria maghulat kang Ricardo sa simbahan ugma"
+#   luto     "Naglútù pa siya sa isdà, He is still cooking the fish"
+#   tuon     "Magtuun ku, I want to study"
+#   tulog    B&Y 33 "Natulog ako ug dyutay"
+#   ligo     B&Y 33 "Naligo siya sa suba"
+#   suko     "Masukù ku ug mamakak ka, I will get angry if you tell a lie"
+#   pildi    "Napildi ku sa madyung, I lost in mahjong"
+# Left out: kita and uban (mutual, so "I" alone is wrong), dala (wants an object), lakaw (mo-/mi- drills it);
+# hurot (a thing runs out, not a person), lipay, hadlok and ulahi ("I didn't happy"), sakit.
+mag-nag	trabaho	work	working	worked
+mag-nag	ampo	pray	praying	prayed
+mag-nag	hulat	wait	waiting	waited
+mag-nag	luto	cook	cooking	cooked
+mag-nag	tuon	study	studying	studied
+ma-na	tulog	sleep	sleeping	slept
+ma-na	ligo	take a bath	taking a bath	took a bath
+ma-na	suko	get angry	getting angry	got angry
+ma-na	pildi	lose	losing	lost

@@ -15,21 +15,28 @@ import { backendAvailable, seedWithCannedStory, serveWav } from "./helpers";
 
 test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true, serviceWorkers: "block" });
 
-const { drill, cues } = JSON.parse(
-	readFileSync(new URL("./fixtures/time-word-drill.json", import.meta.url), "utf-8"),
-);
+/**
+ * The two kinds of drill: a verb form asked for by a time word, and an object-focus one (tunatale-frl5.7,
+ * row G9), whose cues are also the object with its og or ang.
+ */
+const DRILLS = [
+	{ name: "mo-/mi-", file: "time-word-drill.json", model: "Moanhi ko ugma.", cue: "gahapon", answer: "Mianhi ko gahapon.", note: "The first is for", roots: 4 },
+	{ name: "-on/gi-", file: "focus-time-word-drill.json", model: "Imnon ko ang gatas ugma.", cue: "og gatas", answer: "Moinom ko og gatas ugma.", note: "the thing takes ang", roots: 3 },
+];
 /** The player's clock at a cue: "1:14". */
 const clockAt = (cue: { start_ms: number }) => {
 	const seconds = Math.floor(cue.start_ms / 1000);
 	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 };
 
-test("the time-word drill: every step listed and playable on Read, the caption following on Listen", async ({
+for (const { name, file, model, cue, answer, note, roots } of DRILLS) {
+test(`the ${name} time-word drill: every step listed and playable on Read, the caption following on Listen`, async ({
 	page,
 	request,
 }) => {
 	test.skip(!(await backendAvailable(request)), "Backend not available");
-	const { curriculumId, lessonId } = await seedWithCannedStory(request, "time-word-drill-e2e");
+	const { drill, cues } = JSON.parse(readFileSync(new URL(`./fixtures/${file}`, import.meta.url), "utf-8"));
+	const { curriculumId, lessonId } = await seedWithCannedStory(request, `time-word-drill-e2e ${name}`);
 	await page.route("**/api/story/*", async (route) => {
 		if (route.request().method() !== "GET") return route.continue();
 		const real = await (await route.fetch()).json();
@@ -57,16 +64,16 @@ test("the time-word drill: every step listed and playable on Read, the caption f
 	// The Outline names it: 16 steps are the learner's, the first two are shown.
 	const outline = page.getByRole("button", { name: /^Drill 1/ });
 	await expect(outline).toContainText("Drill 1 · 16 steps", { timeout: 15000 });
-	await expect(outline).toContainText("Moanhi ko ugma.");
+	await expect(outline).toContainText(model);
 	await outline.tap();
 
 	// Read: the instruction, what the forms are for, two examples, then every step.
 	const panel = page.getByRole("tabpanel");
 	await expect(panel.locator(".instruction")).toHaveText("Say it with the new word.");
-	await expect(panel.locator(".hint")).toContainText("The first is for");
+	await expect(panel.locator(".hint")).toContainText(note);
 	await expect(panel.locator(".steps .example")).toHaveCount(2);
-	await expect(panel.locator(".steps .example").first()).toContainText("gahapon");
-	await expect(panel.locator(".steps .example").first()).toContainText("Mianhi ko gahapon.");
+	await expect(panel.locator(".steps .example").first()).toContainText(cue);
+	await expect(panel.locator(".steps .example").first()).toContainText(answer);
 	await expect(panel.getByRole("button", { name: "Show the answer" })).toHaveCount(16);
 
 	// A step plays from its own cue, not the drill's start.
@@ -79,9 +86,11 @@ test("the time-word drill: every step listed and playable on Read, the caption f
 
 	// Under the steps: the pattern's forms and how far the learner is with it.
 	await expect(panel.getByRole("heading", { name: "In this drill" })).toBeVisible();
-	await expect(panel.locator(".drill-roots li")).toHaveCount(4);
+	await expect(panel.locator(".drill-roots li")).toHaveCount(roots);
 	await expect(panel.locator(".meters")).toContainText("Days you heard the drill");
 	expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+
+	await page.screenshot({ path: `test-results/time-word-drill-${roots}-read.png`, fullPage: true });
 
 	// Listen: the same place, the line naming the drill, and the cue as the caption.
 	await page.getByRole("button", { name: "Listen", exact: true }).tap();
@@ -90,3 +99,4 @@ test("the time-word drill: every step listed and playable on Read, the caption f
 	const captions = cues.map((c: { text: string }) => c.text);
 	expect(captions).toContain((await page.locator(".current-line").textContent())!.trim());
 });
+}
