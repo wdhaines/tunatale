@@ -629,7 +629,8 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   }
 
   /** A recording is on its way that will play by itself once it is here. */
-  const loadingToPlay = () => (swapping && (playing || wasPlayingBeforeSwap)) || playOnLoad;
+  const loadingToPlay = () =>
+    (!metadataReady && playing) || (swapping && wasPlayingBeforeSwap) || playOnLoad;
 
   /** Nothing starts by itself any more: not the next lesson, not a recording still to load. */
   function callOff(by: string): void {
@@ -647,6 +648,10 @@ export function createPlaybackController(deps: Deps): PlaybackController {
       playOnLoad = false;
       playing = false;
       interrupted = () => playOrReload("resume");
+      // The browser does not know a recording that has not loaded yet: a call or a prompt
+      // pauses the silent sound alone, and the recording would start out loud when it lands
+      // (tunatale-h0q3.129).
+      if (!metadataReady) audioEl.pause();
     }
     if (interrupted === null) return;
     if (mediaSession) mediaSession.playbackState = "paused";
@@ -762,7 +767,10 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   onEl("pause", () => {
     trace("el:pause", `swapping=${swapping ? 1 : 0}`);
     if (destroyed || swapping) return;
-    if (!audioEl.ended) callOff("pause");
+    // Held by an outside pause: this is the event of that pause, not a second one, and
+    // what goes on when it ends must stay (tunatale-h0q3.129).
+    const held = interrupted !== null;
+    if (!audioEl.ended && !held) callOff("pause");
     playing = false;
     saveResume();
     if (mediaSession) mediaSession.playbackState = "paused";
@@ -771,7 +779,7 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     // hands-free run swaps to the next pass from the ended handler. Stopping
     // here would leave the page with no player for exactly that swap, so the
     // end of a track is left for `ended` to decide.
-    if (!audioEl.ended) keepAlive.stop();
+    if (!audioEl.ended && !held) keepAlive.stop();
   });
   // Starvation and failure. Without these a track that has started and then
   // run dry looks, in the trace, exactly like one that is playing: the
@@ -1300,8 +1308,8 @@ export function createPlaybackController(deps: Deps): PlaybackController {
         (c) => c.ref && c.ref.kind === ref.kind && c.ref.target_index === ref.target_index,
       ) ?? null;
     if (here) {
-      doSeek(here.start_ms / 1000);
-      startPlay("jump");
+      userSeekTo(here.start_ms / 1000);
+      playOrReload("jump");
       return;
     }
     if (findCueInSection(canonicalSection(ref), ref)) {
@@ -1316,7 +1324,7 @@ export function createPlaybackController(deps: Deps): PlaybackController {
       wasPlayingBeforeSwap = true;
     } else cancelRepeatLatch("playCue");
     userSeekTo(cue.start_ms / 1000);
-    if (metadataReady) startPlay("jump");
+    if (metadataReady || audioEl.error) playOrReload("jump");
     else if (pendingSeek !== null) wasPlayingBeforeSwap = true;
     else playOnLoad = true;
   }

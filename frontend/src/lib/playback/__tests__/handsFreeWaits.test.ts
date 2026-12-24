@@ -416,6 +416,60 @@ describe("what hands-free waits for", () => {
       expect(recordingBack).not.toHaveBeenCalled();
     });
 
+    // Review of 2026-12-24, F2: the tap did nothing, with the network back too.
+    describe("a line tapped after its recording failed while nothing played", () => {
+      const cue = {
+        ...sections[0].cues[0],
+        start_ms: 7000,
+        ref: { kind: "line", target_index: 1 },
+      };
+      const two = { ...sections[0], cues: [sections[0].cues[0], cue as Cue] };
+      const audio = { ...lessonAudio, sections: [two, sections[1]], cues: two.cues };
+      const taps: [string, (c: ReturnType<typeof make>) => void][] = [
+        ["on Read", (c) => c.playRef(cue.ref as Cue["ref"] & object)],
+        ["on Listen", (c) => c.playCue("natural_speed", cue as Cue)],
+      ];
+      function failsSilently() {
+        el.error = { code: 4 };
+        send("error");
+        expect(recordingBack).not.toHaveBeenCalled();
+      }
+
+      it.each(taps)("%s: it loads again and plays that line", (_name, tap) => {
+        const ctrl = make({ audio });
+        failsSilently();
+        tap(ctrl);
+        expect(ctrl.playing).toBe(true);
+        el.error = null;
+        el.currentTime = 0;
+        loaded();
+        expect(el.currentTime).toBe(7);
+        expect(el.paused).toBe(false);
+      });
+
+      it.each(taps)("%s, a track change having failed: that line, not the old place", (_n, tap) => {
+        const ctrl = make({ audio });
+        loaded();
+        ctrl.selectTrack("slow_speed", null, true);
+        loaded();
+        ctrl.selectTrack("natural_speed", null, true);
+        failsSilently();
+        tap(ctrl);
+        el.error = null;
+        loaded();
+        expect(el.currentTime).toBe(7);
+        expect(el.paused).toBe(false);
+      });
+
+      it.each(taps)("%s: failing again, it is waited for", (_name, tap) => {
+        const ctrl = make({ audio });
+        failsSilently();
+        tap(ctrl);
+        send("error");
+        expect(ctrl.waiting).toBe(true);
+      });
+    });
+
     it("without a way to ask for it, nothing is waited for", () => {
       expect(failed({ recordingBack: undefined }).waiting).toBe(false);
     });
@@ -461,32 +515,100 @@ describe("what hands-free waits for", () => {
       expect(el.play).toHaveBeenCalledTimes(1);
     });
 
-    /** The browser pauses every player: the car's sound went. */
-    function allPaused() {
-      el.paused = true;
-      send("pause");
-      outside(false);
+    // The browser does not know a recording that has not loaded, so a call or a prompt pauses
+    // the silent sound ALONE (measured in Chromium, review of 2026-12-24): the player itself
+    // must hold the recording. Nothing here pauses `el` by hand.
+    const cases = [
+      ["the next pass", loading],
+      ["a lesson's first recording", loadingFirst],
+    ] as const;
+    /** The lesson's own first recording: asked to play, no track change behind it. */
+    function loadingFirst() {
+      const ctrl = make();
+      ctrl.togglePlay();
+      send("play");
+      el.play.mockClear();
+      expect(ctrl.playing).toBe(true);
+      return ctrl;
     }
-
-    it("every player paused by the browser holds, and played again by it, it goes on", () => {
-      const ctrl = loading();
-      allPaused();
-      expect(ctrl.playing).toBe(false);
-      loaded();
-      expect(el.play).not.toHaveBeenCalled();
-      outside(true);
-      expect(el.play).toHaveBeenCalledTimes(1);
-    });
-
-    it("failed since the browser paused every player, it is loaded again when it plays them", () => {
-      loading();
-      allPaused();
+    function fails() {
       el.error = { code: 4 };
       send("error");
-      expect(recordingBack).not.toHaveBeenCalled();
+    }
+
+    /** Whoever paused plays again; the element says "play" only if it had been paused. */
+    function resumed() {
+      const was = el.paused;
       outside(true);
-      loaded();
-      expect(el.play).toHaveBeenCalled();
+      if (was && !el.paused) send("play");
+    }
+
+    describe.each(cases)("%s, and an outside pause", (_name, load) => {
+      it("holds it: it lands silent, and plays when the interruption ends", () => {
+        const ctrl = load();
+        expect(el.paused).toBe(false);
+        outside(false);
+        expect(el.paused).toBe(true);
+        expect(ctrl.playing).toBe(false);
+        send("pause"); // the browser queues the event of our own pause()
+        loaded();
+        expect(el.play).not.toHaveBeenCalled();
+        outside(true);
+        expect(el.play).toHaveBeenCalledTimes(1);
+        send("play");
+        expect(ctrl.playing).toBe(true);
+      });
+
+      it("still goes on when it loads before the pause event arrives", () => {
+        load();
+        outside(false);
+        loaded();
+        send("pause");
+        expect(el.play).not.toHaveBeenCalled();
+        outside(true);
+        expect(el.play).toHaveBeenCalledTimes(1);
+      });
+
+      it("over before it lands: it plays, and the button says Pause", () => {
+        const ctrl = load();
+        outside(false);
+        send("pause");
+        resumed();
+        loaded();
+        expect(el.paused).toBe(false);
+        expect(ctrl.playing).toBe(true);
+      });
+
+      it("over, and then the load fails: it is waited for", () => {
+        const ctrl = load();
+        outside(false);
+        send("pause");
+        resumed();
+        fails();
+        expect(ctrl.waiting).toBe(true);
+        expect(recordingBack).toHaveBeenCalledTimes(1);
+      });
+
+      it("failed during it: it is loaded again when the interruption ends", () => {
+        load();
+        outside(false);
+        send("pause");
+        fails();
+        expect(recordingBack).not.toHaveBeenCalled();
+        outside(true);
+        loaded();
+        expect(el.play).toHaveBeenCalled();
+      });
+
+      it("then the learner's own pause: nothing goes on by itself", () => {
+        const ctrl = load();
+        outside(false);
+        send("pause");
+        ctrl.pause();
+        loaded();
+        outside(true);
+        expect(el.play).not.toHaveBeenCalled();
+      });
     });
 
     it("a tap on play during the load, then a pause: it stays silent", () => {
