@@ -1,0 +1,35 @@
+# What today's Cebuano does differently from Wolff's Beginning Cebuano, on the cards of Lessons 1-3 (and a few
+# words beside them). Shown last on the Also line, on the card's back only.
+#
+# The wording is ours. Wolff's answer stays the right answer in his drills; the note says what else is heard.
+# One row per word, for the sense its `meaning` names: a row reaches only a card whose English shares a word with
+# it, so ako 'my' has a note and ako 'I' does not. A note never contains '; ' (the line's own separator) and never
+# starts with 'also: ' (a pairing TT writes). pud and miadto earn a note too, but their cards are clozes, which have
+# no Also line. asa, diin and hain have theirs in spatial.json (tunatale-fau0.8).
+word	meaning	note
+ikuha	get	Today: kuhai ko … ("get me …"). i- now marks the thing, not the person
+naa	there	Today also "there was", and with any place: naa siya didto
+kini	this	Today also for what is near me only (Wolff's kiri)
+diri	here	In talk diri and dinhi mean the same, and diri is the usual one. First in the sentence it can also mean now, not only "was here"
+dinhi	here	Same place as diri today, more in writing. First in the sentence it can also mean now, not only "was here"
+diha	there	First in the sentence it can also mean now, not only "was there"
+didto	there	First in the sentence it can also mean now, not only "was there"
+kanako	me	Mostly written today. In talk: nako or sa ako
+kanimo	you	Mostly written today. In talk: nimo or sa imo
+kaniya	him her	Mostly written today. In talk: niya or sa iya
+kanato	us	Mostly written today. In talk: nato or sa ato
+kanamo	us	Mostly written today. In talk: namo or sa amo
+kaninyo	you	Mostly written today. In talk: ninyo or sa inyo
+kanila	them	Mostly written today. In talk: nila or sa ila
+ako	my mine	Today also akoa
+imo	your yours	Today also imoha
+iya	his her hers	Today also iyaha
+gusto	want like	Also heard: ganahan. In quick talk the -ng after it is often dropped
+kinahanglan	need	In quick talk the -ng after it is often dropped
+pwede	can	Same as Wolff's mahimo, and pwede is the usual one in talk
+aduna	there	In talk usually naa
+kanus-a	when	Works for every "when". Wolff's anus-a is rare today
+kawhaan	twenty	Today people say baynte
+katloan	thirty	Today people say traynta
+kap-atan	forty	Today people say kwarenta
+kalim-an	fifty	Today people say singkwenta

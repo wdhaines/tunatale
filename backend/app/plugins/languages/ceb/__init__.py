@@ -14,6 +14,7 @@ from app.plugins.languages.ceb.contractions import RIVALS
 from app.plugins.languages.ceb.handbook_spelling import sound_key, strip_accents
 from app.plugins.languages.ceb.joined_parts import joined_parts
 from app.plugins.languages.ceb.marks import mark_word, spell_for_tts
+from app.plugins.languages.ceb.modern_usage import modern_usage_note
 from app.plugins.languages.ceb.phoneme_plan import card_word_final_stop, card_word_stress, create_phoneme_planner
 from app.plugins.languages.ceb.preprocessor import CebuanoPreprocessor
 from app.plugins.languages.ceb.short_forms import short_form_line, short_form_pairs
@@ -86,6 +87,7 @@ def _wolff_note_fields(word: str, english: str, disambig: str = "") -> dict[str,
         short_form_line(word, english, disambig),
         spatial_note(word, "ceb", english),
         app_label_line(word, english),
+        modern_usage_note(word, english),
     )
     line = "; ".join(part for part in lines if part)
     return {**layers, ALSO_FIELD: line} if line else layers
