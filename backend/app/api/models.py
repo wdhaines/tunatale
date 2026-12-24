@@ -1499,6 +1499,8 @@ class CurriculumSourceDay(BaseModel):
     group: str = ""
     group_title: str = ""
     order: int | None = None
+    # The same, for the practice a day names (tunatale-frl5.4).
+    practice: str = ""
 
 
 class CurriculumSourceResponse(BaseModel):

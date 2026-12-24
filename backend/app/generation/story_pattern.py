@@ -54,8 +54,9 @@ from app.generation.grammar_lesson import (
 )
 from app.generation.pattern_gate import next_pattern
 from app.generation.section_builder import build_affix_drill_section, build_story_drill_section
+from app.generation.story_role import add_role
 from app.languages import get_a1_morphology
-from app.models.curriculum import Curriculum, CurriculumDay
+from app.models.curriculum import TAKE_ROLE_PRACTICE, Curriculum, CurriculumDay
 from app.models.language import Language
 from app.models.lesson import Lesson, Section, SectionType, lesson_story, story_scenes
 from app.srs.a1_morphology import AffixPattern
@@ -78,6 +79,24 @@ def named_pattern(language_code: str, day: CurriculumDay) -> AffixPattern | None
     if bundle is None or day.kind != "thematic":
         return None
     return next((p for p in bundle.patterns if p.key == day.pattern), None)
+
+
+def day_takes_role(
+    language_code: str, curriculum: Curriculum | None, day: CurriculumDay, *, store: ContentStore | None = None
+) -> bool:
+    """Whether *day*'s story ends on the learner's turn at a character, and so on no verb drill (tunatale-frl5.4).
+
+    The day says so itself (``practice``), or the lesson it holds in *store* already
+    does: made again, it keeps the practice it had, as it keeps its pattern. A day
+    that names a verb pattern the language has is that pattern's.
+    """
+    if day.kind != "thematic" or named_pattern(language_code, day) is not None:
+        return False
+    if day.practice == TAKE_ROLE_PRACTICE:
+        return True
+    held = store.get_latest_lesson_by_day(curriculum.id, day.day) if curriculum is not None and store else None
+    practice = (held[1].generation_metadata or {}).get("practice") if held is not None else None
+    return (practice or {}).get("type") == TAKE_ROLE_PRACTICE
 
 
 def pattern_for_day(
@@ -416,7 +435,7 @@ def add_day_drill(
     store: ContentStore | None = None,
     owner: bool,
 ) -> None:
-    """Append to *lesson* the closing drill of the pattern its curriculum *day* is planned around. In place.
+    """Append to *lesson* the practice its curriculum *day* ends on: a role, or its pattern's closing drill. In place.
 
     The one call every writer of a curriculum day's lesson makes: the publish
     seam, and the script that rebuilds a stored lesson from its story. Nothing
@@ -428,6 +447,9 @@ def add_day_drill(
     tells them; with no store nothing says so.
     """
     planned = next((d for d in curriculum.days if d.day == day), None) if curriculum is not None else None
+    if planned is not None and day_takes_role(language.code, curriculum, planned, store=store):
+        add_role(lesson, language)
+        return
     pattern = (
         pattern_for_day(curriculum, planned, srs_db=srs_db, store=store, owner=owner) if planned is not None else None
     )

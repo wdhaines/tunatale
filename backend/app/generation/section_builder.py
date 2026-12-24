@@ -752,6 +752,8 @@ def build_take_role_sections(
     instructions: dict[str, str],
     l2_code: str,
     names: dict[str, str],
+    *,
+    min_lines: int = 1,
 ) -> list[Section]:
     """The TAKE_ROLE sections of a story: per character, Cebuano cues, then English cues, each without and with names.
 
@@ -760,7 +762,8 @@ def build_take_role_sections(
     line), with only its ``role`` changed: the synth plan ignores the role, so
     each is the very clip the dialogue sections already render (finding 3 of
     the 11-13 brief). A scene the character never speaks in is left out of
-    their tracks (owner, 12-06).
+    their tracks (owner, 12-06). A character with fewer than *min_lines* lines gets
+    no tracks and is heard in the others' (a story lesson's bit part, tunatale-frl5.4).
 
     Cebuano cues: the line before the learner's is the prompt; the learner's
     line is an answer, and when another of theirs follows, the narrator's
@@ -803,6 +806,8 @@ def build_take_role_sections(
     title = Phrase(text=SECTION_TITLES[SectionType.TAKE_ROLE], voice_id=narrator, language_code="en", role="narrator")
     sections: list[Section] = []
     for learner in take_role_order(characters):
+        if characters.count(learner) < min_lines:
+            continue
         instruction = Phrase(text=instructions[learner], voice_id=narrator, language_code="en", role="narrator")
         for english_cue in (False, True):
             for named in (False, True):

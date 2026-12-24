@@ -74,3 +74,4 @@ phrase_count  # POST /api/story/import StorySection: a count for curl and tests.
 phrase_index  # POST /api/audio/render RenderSectionCue: a cue's index, for diagnosing cue alignment.
 pull_required  # POST /api/anki/peer-sync: a protocol counter for curl runs and the logs.
 push_required  # POST /api/anki/peer-sync: a protocol counter for curl runs and the logs.
+practice  # GET /api/curriculum/{id}/source: the plan file, edited and imported back by hand; the lesson shows the practice itself.

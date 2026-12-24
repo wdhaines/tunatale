@@ -14,6 +14,11 @@ from app.models.strategy import ReviewPressure
 # (``app.generation.grammar_lesson``).
 DAY_KINDS = ("thematic", "grammar")
 
+# The practices a story day may name for itself. A verb pattern is named by its own
+# field (``pattern``), so the only one here is the learner's turn at a character.
+TAKE_ROLE_PRACTICE = "take_role"
+DAY_PRACTICES = ("", TAKE_ROLE_PRACTICE)
+
 
 @dataclass
 class CurriculumDay:
@@ -35,6 +40,8 @@ class CurriculumDay:
     # The affix pattern the day's lesson drills (``AffixPattern.key``). It lives
     # on the DAY so that regenerating a grammar lesson rebuilds the same drill.
     pattern: str = ""
+    # The practice a story day's lesson ends on, where the day names one (tunatale-frl5.4).
+    practice: str = ""
     # The book lesson a day belongs to, and its place in the book's order
     # (tunatale-cs3p). ``day`` cannot carry that order: the Wolff days were
     # added dialogues first, practice later, and every lesson, listen and
@@ -50,9 +57,22 @@ class CurriculumDay:
             raise ValueError(f"order must be ≥ 1, got {self.order}")
         if self.kind not in DAY_KINDS:
             raise ValueError(f"kind must be one of {', '.join(DAY_KINDS)}, got {self.kind!r}")
+        if self.practice not in DAY_PRACTICES:
+            raise ValueError(f"practice must be one of {', '.join(map(repr, DAY_PRACTICES))}, got {self.practice!r}")
         # Also normalizes titles already persisted with a stale prefix, since
         # from_json rebuilds every day through this constructor.
         self.title = strip_day_prefix(self.title)
+
+    def to_dict(self) -> dict:
+        """The day as it is stored and exported: ``practice`` only where one is named.
+
+        An older build reads a stored day through this constructor and refuses a
+        field it does not know, so a plan that names no practice stays readable there.
+        """
+        out = asdict(self)
+        if not self.practice:
+            del out["practice"]
+        return out
 
 
 @dataclass
@@ -134,7 +154,7 @@ class Curriculum:
         return {d.day: i for i, d in enumerate(self.ordered_days(), start=1)}
 
     def to_json(self) -> str:
-        return json.dumps(asdict(self), ensure_ascii=False, indent=2)
+        return json.dumps({**asdict(self), "days": [d.to_dict() for d in self.days]}, ensure_ascii=False, indent=2)
 
     @classmethod
     def from_json(cls, json_str: str) -> Curriculum:
