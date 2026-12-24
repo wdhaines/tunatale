@@ -266,3 +266,10 @@ describe("/settings", () => {
     });
   });
 });
+
+it("links to the voice command test (tunatale-3g6z)", () => {
+  const { getByRole } = render(Settings);
+  expect(getByRole("link", { name: "Voice command test" }).getAttribute("href")).toBe(
+    "/settings/voice",
+  );
+});

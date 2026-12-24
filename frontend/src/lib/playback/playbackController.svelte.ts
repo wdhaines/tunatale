@@ -1,6 +1,7 @@
 import { untrack } from "svelte";
 import type { Cue, CueRef, LessonAudio } from "#lib/api.js";
 import { mediaTrace, mediaTraceSource } from "#lib/mediaTrace.js";
+import { claimMediaSession, releaseMediaSession } from "./mediaSessionOwner";
 import { adoptParkedKeepAlive, createKeepAlive, parkKeepAlive, type KeepAlive } from "./keepAlive";
 import type { SectionType } from "#lib/sectionTypes.js";
 
@@ -292,18 +293,6 @@ function findGroupStart(
   }
   return null;
 }
-
-// ⚠️ `navigator.mediaSession` is a GLOBAL SINGLETON, and more than one
-// controller can be alive at once: on a client-side navigation the incoming
-// controller inits BEFORE the outgoing one tears down. Measured against the
-// running app on 2026-09-12 — the new controller set its metadata and the stale
-// one nulled it 1ms later, leaving the car with nothing to display while the
-// buttons kept working, because handlers are re-registered on every mount and
-// metadata was not.
-//
-// So teardown is ownership-scoped: only the controller that most recently
-// claimed the session may clear it.
-let mediaSessionOwner: symbol | null = null;
 
 export function createPlaybackController(deps: Deps): PlaybackController {
   const audioEl = (deps.createAudio?.() ?? new Audio()) as HTMLAudioElement;
@@ -746,7 +735,7 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   // MediaSession wiring
   if (mediaSession) {
     const ms = mediaSession;
-    mediaSessionOwner = ownerToken;
+    claimMediaSession(ownerToken);
     try {
       ms.metadata = new MediaMetadata({
         title: deps.lessonTitle || "",
@@ -1493,9 +1482,8 @@ export function createPlaybackController(deps: Deps): PlaybackController {
       saveResume();
       audioEl.src = "";
       // Ownership-scoped: a stale controller must not clear a session another
-      // controller now owns. See the mediaSessionOwner note at module scope.
-      if (mediaSession && mediaSessionOwner === ownerToken) {
-        mediaSessionOwner = null;
+      // controller now owns (mediaSessionOwner.ts).
+      if (mediaSession && releaseMediaSession(ownerToken)) {
         // The same unsupported-action throw applies at teardown, and nulling a
         // handler that was never registered throws too. Each is wrapped
         // silently — the controller is being destroyed, there is no one left to

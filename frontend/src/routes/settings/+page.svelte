@@ -154,6 +154,7 @@
 					: t('settings.mediaTraceDesc')}
 			</p>
 		</div>
+		<a class="voice-link" href="/settings/voice">{t('voiceTest.heading')}</a>
 		{#if !mediaTraceOn}
 			<button type="button" class="media-trace-button" onclick={turnOnMediaTrace}>{t('settings.mediaTraceTurnOn')}</button>
 		{:else}
@@ -292,6 +293,11 @@
 		font-size: 0.85rem;
 		font-weight: 600;
 		cursor: pointer;
+	}
+	.voice-link {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
 	}
 	.media-trace-body {
 		width: 100%;
