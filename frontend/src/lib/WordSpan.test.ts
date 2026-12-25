@@ -593,6 +593,19 @@ describe("WordSpan", () => {
       expect(sides.length).toBe(single ? 1 : 2);
     });
 
+    // tunatale-yh47.4: one to three letters get a bar of at least 24px. Punctuation is not a letter.
+    it.each([
+      ["i", ".", true],
+      ["mga", "", true],
+      ["går", "?", true],
+      ["ikke", "", false],
+    ])("%s%s is a short word: %s", (surface, suffix_punct, short) => {
+      const { container } = render(WordSpan, {
+        props: { word: makeWordToken({ srs_item_id: 1, surface, suffix_punct }) },
+      });
+      expect(container.querySelector(".word")!.classList.contains("short-word")).toBe(short);
+    });
+
     // Absent band fields are not "paint nothing" — they are "no card on either
     // side", which is a fact the reader shows, so they paint two dashed rails.
     it.each([

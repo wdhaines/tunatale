@@ -536,12 +536,14 @@
 			'Helvetica Neue', sans-serif;
 
 		/* Twin-rail mastery bands (bd tunatale-yh47): one colour per strength band;
-		   --band-track is the empty rail behind every fill. */
-		--band-learning: #f76560;
-		--band-days: #cc621d;
-		--band-weeks: #946900;
-		--band-months: #5f602a;
-		--band-solid: #2c4f28;
+		   --band-track is the empty rail behind every fill. Dark red to bright green,
+		   as in the dark theme (the owner, 2026-12-25): neighbours stay apart for a
+		   red-blind eye too, so there is no colour-vision setting. */
+		--band-learning: #7a1b22;
+		--band-days: #a5440f;
+		--band-weeks: #a8780f;
+		--band-months: #849440;
+		--band-solid: #3ea678;
 		--band-track: #e4e9e6;
 		/* The faint neutral tint that marks a phrase in the reader text (bd
 		   tunatale-yh47.5) — theme-aware, no band colour. */

@@ -236,6 +236,41 @@ test("rails are painted: dense wrapped rows, clear of the next row, and non-vacu
 	);
 });
 
+// Owner, 2026-12-25 (tunatale-yh47.4): a bar under "v" was 7px long, so its fill could not be read.
+test("a word of one to three letters has a rail long enough to read, level with its neighbours", async ({
+	page,
+	request,
+}) => {
+	test.skip(!(await backendAvailable(request)), "Backend not available");
+	const { curriculumId, lessonId } = await seed(request);
+	await page.addInitScript(() => localStorage.setItem("lessonMode", "read"));
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto(`/c/${curriculumId}/l/${lessonId}`);
+	await expect(page.locator(".tt-wrap").first()).toBeVisible({ timeout: 15000 });
+
+	const words = await page.locator(".dialogue-words").evaluateAll((lines) =>
+		lines.flatMap((line, at) =>
+			[...line.querySelectorAll(".word.paint-rails")].map((w) => {
+				// The last box: a word that wraps leaves a 1px sliver on the row above.
+				const r = [...w.getClientRects()].at(-1)!;
+				const letters = (w.textContent!.match(/\p{L}/gu) ?? []).length;
+				return { line: at, text: w.textContent!, letters, width: r.width, bottom: r.bottom };
+			}),
+		),
+	);
+	const short = words.filter((w) => w.letters <= 3);
+	expect(short.some((w) => w.letters === 1), "no one-letter word: nothing measured").toBe(true);
+	expect(short.filter((w) => w.width < 23.9)).toEqual([]);
+	// On the same row as a longer word, the two rails are level.
+	const uneven = short.flatMap((w) =>
+		words
+			.filter((o) => o.line === w.line && o.letters > 3 && Math.abs(o.bottom - w.bottom) < 13)
+			.filter((o) => Math.abs(o.bottom - w.bottom) > 1)
+			.map((o) => [w.text, o.text, w.bottom - o.bottom]),
+	);
+	expect(uneven).toEqual([]);
+});
+
 test("a no-card rail paints differently from an empty not-started track", async ({ page, request }) => {
 	test.skip(!(await backendAvailable(request)), "Backend not available");
 	const { curriculumId, lessonId } = await seed(request);
