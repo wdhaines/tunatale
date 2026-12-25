@@ -216,6 +216,7 @@ def extras_paired_again(conn, card: sqlite3.Row, translation: str) -> tuple[Back
     ).fetchone()
     unseen = production is not None and not production["reps"]
     look = unseen and production["state"] == SRSState.NEW.value
+    held = False
     if unseen and production["state"] == SRSState.SUSPENDED.value:
         unpaired = _unpair(conn, card, extras)
         if unpaired is not None:
@@ -226,7 +227,7 @@ def extras_paired_again(conn, card: sqlite3.Row, translation: str) -> tuple[Back
                 for word in _table_words(card["text"], card["lemma"])
                 for partner in _recorded_partners(conn, code, word)
             )
-            extras, look = unpaired, not held
+            extras, look = unpaired, True
     extras = extras_for_new_meaning(code, card["text"], translation, disambig, extras)
     if not look:
         return extras
@@ -239,7 +240,7 @@ def extras_paired_again(conn, card: sqlite3.Row, translation: str) -> tuple[Back
         disambig_key=disambig,
         own_id=card["id"],
     )
-    state, dirty = (SRSState.NEW, 0) if partner is None else (SRSState.SUSPENDED, 1)
+    state, dirty = (SRSState.NEW, 0) if partner is None and not held else (SRSState.SUSPENDED, 1)
     if state.value != production["state"]:
         conn.execute(
             "UPDATE collocation_directions SET state = ?, dirty_fsrs = ? "

@@ -175,6 +175,28 @@ class TestTheBackFollowsTheMeaning:
         await s.sync()
         assert (s.note(cid)["English"], s.note(cid)["Meaning"]) == ("second", "typed by hand")
 
+    @pytest.mark.parametrize(
+        ("word", "old", "new"),
+        [
+            ("mo", "you (plural)", "you"),
+            ("mi", "we (not including you)", "us"),
+            ("kini", "this (near you and me)", "these"),
+            ("dayon", "come in", "qqzz"),
+        ],
+    )
+    async def test_a_meaning_the_dictionary_cannot_match_keeps_the_back(self, word, old, new):
+        """A short-form pair's Also line comes whatever the English is: alone it is no answer (review of PR 687)."""
+        s = _Synced()
+        cid = s.add(word, old)
+        await s.sync()
+        before = _note_layers(s.note(cid))
+        assert before, "control: it has a back"
+        assert _layers(dictionary_extras("ceb", word, new)) == {}, "control: no answer for the new meaning"
+        s.db.update_collocation_fields(cid, text=word, translation=new)
+        await s.sync()
+        assert s.note(cid)["English"] == new
+        assert _note_layers(s.note(cid)) == _layers(s.item(cid).syntactic_unit.extras) == before
+
     async def test_the_also_line_stays_under_its_own_rule(self):
         s = _Synced()
         cid = s.add("dayon", "come in")

@@ -67,7 +67,7 @@ def note_layers_for_meaning(code: str, word: str, english: str, disambig: str = 
     The Also line is not a layer; it follows its own rule (:func:`also_keeping_same_meaning`).
     """
     fields = dictionary_note_fields(code, word, english, disambig)
-    if not fields:
+    if not fields.keys() - {ALSO_FIELD}:  # a short-form line comes whatever the English is: no answer about it
         return {}
     profile = get_profile(get_vocab_notetype(code).name, code)
     return {
