@@ -44,7 +44,9 @@ def is_timed(path: str) -> bool:
 
 
 def _who(language: str | None, user_id: int | None) -> str:
-    return f"lang={language or '-'} user={'-' if user_id is None else user_id}"
+    # A signed-out request's language is its header as sent, so only a code is written.
+    code = language if language and re.fullmatch(r"[a-z]{2,3}", language) else "-"
+    return f"lang={code} user={'-' if user_id is None else user_id}"
 
 
 def request_line(

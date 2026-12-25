@@ -130,8 +130,10 @@ def _wires_slicers(path: Path) -> bool:
     to pass ``slicers=``, and a ``**kwargs`` spread still has to name the
     factory. Comments and docstrings are not code and do not count.
     """
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    for node in ast.walk(tree):
+    source = path.read_text(encoding="utf-8")
+    if "slicers" not in source:  # both names hold it, and parsing the whole app was this test's cost
+        return False
+    for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Name) and node.id == "build_slicers":
             return True
         if isinstance(node, ast.Attribute) and node.attr == "build_slicers":

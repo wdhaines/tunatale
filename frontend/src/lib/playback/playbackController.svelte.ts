@@ -587,8 +587,9 @@ export function createPlaybackController(deps: Deps): PlaybackController {
         // session. Except mid-swap: a play() aborted by the new load is
         // followed by the swap's own play(), and stopping here would open the
         // very gap the keep-alive exists to close. Nor while the recording that
-        // did not load is waited for: the wait began a moment before this.
-        if (!swapping && !waiting) keepAlive.stop();
+        // did not load is waited for: the wait began a moment before this. Nor while
+        // something outside holds the sound: its end is heard through the keep-alive.
+        if (!swapping && !waiting && interrupted === null) keepAlive.stop();
       });
     }
   }

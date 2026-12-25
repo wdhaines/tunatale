@@ -247,6 +247,9 @@ class TestTheRoutes:
         )
         resp = await _call("GET", "/api/review-sessions/s1/prompt")
         assert "**CEFR Level:** A2" in resp.json()["user_prompt"]
+        set_level_override(db, "B1")  # A2 is the fallback too, so the setting tells a real read from none
+        resp = await _call("GET", "/api/review-sessions/s1/prompt")
+        assert "**CEFR Level:** B1" in resp.json()["user_prompt"]
 
 
 class _ModelCall:
@@ -325,12 +328,14 @@ class TestTheOverrideReachesTheModelCall:
         assert model.sent == []
 
 
-async def test_the_pipeline_writes_a_day_at_its_own_level(store, db, tmp_path):
+@pytest.mark.parametrize(("override", "level"), [(None, "A2"), ("B1", "B1")])
+async def test_the_pipeline_writes_a_day_at_its_own_level_or_the_settings(store, db, tmp_path, override, level):
     from app.generation.pipeline import LessonPipeline
     from app.llm.activity import ActivityLog
     from tests.test_pipeline import FakeLLMClient, FakeRenderer, FakeStoryGenerator
 
     _save(store, _plan("w", "wolff-1", "wolff-6", level="B2"))
+    set_level_override(db, override)
     generator = FakeStoryGenerator()
     pipeline = LessonPipeline(
         story_generator=generator,
@@ -344,4 +349,4 @@ async def test_the_pipeline_writes_a_day_at_its_own_level(store, db, tmp_path):
     )
     record = {"state": "queued", "strategy": "WIDER", "attempts": 0, "force": False}
     await pipeline._generate(record, store, db, (None, "ceb", "w", 2))
-    assert generator.calls[0]["cefr_level"] == "A2"
+    assert generator.calls[0]["cefr_level"] == level

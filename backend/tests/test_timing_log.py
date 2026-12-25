@@ -80,6 +80,14 @@ class TestARequest:
         await _call("GET", "/api/srs/items", headers={"X-TT-Tap": tap.encode("latin-1")})
         assert " REQ - GET " in _lines()[0]
 
+    @pytest.mark.parametrize("sent", ["hemmelig secret words", "x" * 3000, "NO", "a", "no\tuser=1"])
+    async def test_a_language_that_is_not_a_code_is_not_written(self, monkeypatch, sent):
+        """With login on, a request with no session keeps the header as it was sent (review of PR 688, F3)."""
+        monkeypatch.setattr(settings, "auth_enabled", True)
+        resp = await _call("GET", "/api/srs/items", headers={"X-TT-Language": sent})
+        assert resp.status_code == 401
+        assert _lines()[0].endswith("ms lang=- user=-")
+
     async def test_a_request_that_crashes_is_timed_as_a_500(self, deck, monkeypatch):
         app.state.srs_db = object()
         resp = await _call("GET", "/api/srs/items")

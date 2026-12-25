@@ -201,7 +201,7 @@ This chapter covers everything that happens before a request reaches a feature: 
 
 All configuration is a single Pydantic `Settings` object, `backend/app/config.py::Settings`, read from the process environment and then `backend/.env`. There are no module-level side effects beyond constructing that object, and no hardcoded secrets. The process environment outranks the file, which matters in two places later in this chapter: the prod checker (§2.8) has to blank the ambient environment, and `TT_HOME` (below) is read from the environment alone.
 
-At HEAD there are 78 fields. Read them by concern, not alphabetically:
+At HEAD there are 87 fields. Read them by concern, not alphabetically:
 
 | Concern | Fields (prefix) | Notes |
 |---|---|---|

@@ -22,7 +22,12 @@ function sentTaps(page: Page) {
 	page.on('response', (r) => {
 		if (r.url().endsWith('/api/tap-log') && !r.ok()) refused.push(r.status());
 	});
-	const putAway = () => page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+	// Until the server has answered: the send leaves the page before Playwright hears of it.
+	const putAway = async () => {
+		const answered = page.waitForResponse((r) => r.url().endsWith('/api/tap-log'));
+		await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+		await answered;
+	};
 	return { taps, refused, putAway };
 }
 
