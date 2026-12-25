@@ -17,6 +17,8 @@
 		/** Which days have a lesson, and which were listened to, is known. Until it
 		 *  is, a dot or an "0 of 6" would be a claim (tunatale-xnv9.12). */
 		known?: boolean;
+		/** Not known, and not on its way either: its places stop shimmering. */
+		failed?: boolean;
 		duePending?: boolean;
 		outlinesPending?: boolean;
 	}
@@ -29,6 +31,7 @@
 		dueCounts = new Map(),
 		outlines = new Map(),
 		known = true,
+		failed = false,
 		duePending = false,
 		outlinesPending = false
 	}: Props = $props();
@@ -128,7 +131,7 @@
 			<h3 class="block-head">
 				<span>{block.title}</span>
 				<span class="block-progress"
-					>{#if known}{t('curriculum.blockProgress', { done, total: block.days.length })}{:else}<Skeleton width="3rem" />{/if}</span
+					>{#if known}{t('curriculum.blockProgress', { done, total: block.days.length })}{:else}<Skeleton width="3rem" still={failed} />{/if}</span
 				>
 			</h3>
 			<div class="bar" aria-hidden="true"><i style="width: {Math.round((done / block.days.length) * 100)}%"></i></div>
@@ -151,7 +154,7 @@
 						disabled={loadingDay !== null}
 					>
 						{#if state === 'unknown'}
-							<Skeleton width="1.15rem" height="1.15rem" round />
+							<Skeleton width="1.15rem" height="1.15rem" round still={failed} />
 						{:else}
 							<span class="dot" aria-hidden={state !== 'listened'}>{state === 'listened' ? '✓' : ''}</span>
 						{/if}
