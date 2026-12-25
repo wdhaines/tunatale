@@ -19,7 +19,11 @@ vi.mock("$app/state", () => ({
 }));
 
 const mockGoto = vi.fn();
-vi.mock("$app/navigation", () => ({ goto: (...args: unknown[]) => mockGoto(...args) }));
+const mockBeforeNavigate = vi.hoisted(() => vi.fn());
+vi.mock("$app/navigation", () => ({
+  goto: (...args: unknown[]) => mockGoto(...args),
+  beforeNavigate: mockBeforeNavigate,
+}));
 
 vi.mock("#lib/api.js", () => ({
   LANGUAGE_STORAGE_KEY: "tt-language",
@@ -27,6 +31,7 @@ vi.mock("#lib/api.js", () => ({
   setParkedHandler: vi.fn(),
   setCardStateChangedHandler: vi.fn(),
   api: {
+    sendTapLog: vi.fn(),
     getUiSwitched: vi.fn().mockResolvedValue({ keys: [] }),
     peerSync: vi.fn(),
     fetchQueueStats: vi.fn(),
@@ -667,5 +672,35 @@ describe("root +layout.svelte — switched labels (tunatale-xqqz.4)", () => {
       setLocale("en");
       vi.useRealTimers();
     }
+  });
+});
+
+describe("root +layout.svelte — taps are timed (tunatale-xnv9.7)", () => {
+  it("sends the wait after a tap that opens a screen, and stops with the layout", async () => {
+    vi.mocked(api.sendTapLog).mockClear();
+    const { unmount } = render(Layout, {
+      props: { children: createRawSnippet(() => ({ render: () => "<p>x</p>" })) },
+    });
+    const note = mockBeforeNavigate.mock.lastCall![0];
+    const nav = {
+      type: "link",
+      willUnload: false,
+      from: { route: { id: "/" }, url: new URL("http://x/") },
+      to: { route: { id: "/review" }, url: new URL("http://x/review") },
+      complete: Promise.resolve(),
+    };
+    document.dispatchEvent(new Event("pointerdown"));
+    note(nav);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(api.sendTapLog).toHaveBeenCalledOnce();
+    expect(vi.mocked(api.sendTapLog).mock.lastCall![0]).toMatchObject([
+      { action: "open", screen: "/", to: "/review" },
+    ]);
+
+    unmount();
+    document.dispatchEvent(new Event("pointerdown"));
+    note(nav);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(api.sendTapLog).toHaveBeenCalledOnce();
   });
 });

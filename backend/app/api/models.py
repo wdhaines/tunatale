@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.exercises.types import ExerciseKind
+from app.timing_log import TAP_ID
 
 # ── SRS models ──────────────────────────────────────────────────────────────
 
@@ -1989,6 +1990,35 @@ class ClientLogRequest(BaseModel):
     """
 
     lines: list[str]
+
+
+#: A SvelteKit route id ("/c/[curriculumId]/l/[lessonId]"): brackets where a path would have its ids.
+_SCREEN = r"^/[A-Za-z0-9_/\[\]()=.-]*$"
+
+
+class TapTiming(BaseModel):
+    """One tap and the wait that followed. Route ids, numbers and fixed words only: no field can carry learner text."""
+
+    id: str = Field(pattern=f"^{TAP_ID}$")
+    at: int = Field(ge=0, le=4_102_444_800_000, description="When the tap was, in ms since 1970")
+    action: Literal["open", "grade"]
+    screen: str = Field(pattern=_SCREEN, max_length=120)
+    to: str = Field(default="", pattern=f"{_SCREEN}|^$", max_length=120)
+    ms: int = Field(ge=0, le=600_000, description="Until the screen had its data, or `end`")
+    requests: int = Field(ge=0, le=10_000)
+    end: Literal["done", "left", "gave-up"]
+
+
+class TapLogRequest(BaseModel):
+    """Body for POST /api/tap-log: the taps since the last send."""
+
+    taps: list[TapTiming] = Field(max_length=50)
+
+
+class TapLogResponse(BaseModel):
+    """Response of POST /api/tap-log."""
+
+    accepted: int
 
 
 class MediaTraceRequest(BaseModel):

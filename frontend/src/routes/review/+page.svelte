@@ -11,6 +11,7 @@
 	import { syncStore } from '#lib/stores/sync.svelte.js';
 	import { languageStore } from '#lib/stores/language.svelte.js';
 	import { t } from '#lib/i18n/i18n.svelte.js';
+	import { noteTap } from '#lib/tapLog.js';
 
 	type QueueItem = { item: ReviewQueueItem; direction: 'recognition' | 'production' };
 
@@ -85,6 +86,7 @@
 
 	async function rate(rating: 'again' | 'hard' | 'good' | 'easy', timeMs: number) {
 		const { item, direction } = current;
+		noteTap('grade', '/review');
 		try {
 			await api.submitDrill(item.id, direction, rating, timeMs);
 		} catch (e) {

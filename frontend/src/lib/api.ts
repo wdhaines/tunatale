@@ -3,6 +3,7 @@
  */
 
 import type { components } from "./api-types";
+import { tapHeader, trackRequest, type TapTiming } from "./tapLog";
 
 // ── Schema-derived types (kept in sync via check:api / gen:api) ────────
 // Alias generated types so every consumer imports from this module.
@@ -772,15 +773,19 @@ export class TunaTaleAPI {
     this.baseUrl = baseUrl;
   }
 
-  private async request<T>(path: string, init?: RequestInit): Promise<T> {
+  private request<T>(path: string, init?: RequestInit): Promise<T> {
+    return trackRequest(this.ask<T>(path, init));
+  }
+
+  private async ask<T>(path: string, init?: RequestInit): Promise<T> {
     const method = init?.method ?? "GET";
-    const langHeader = activeLanguageHeader();
+    const appHeaders = { ...activeLanguageHeader(), ...tapHeader() };
     let res: Response;
-    if (Object.keys(langHeader).length > 0) {
+    if (Object.keys(appHeaders).length > 0) {
       res = await fetch(`${this.baseUrl}${path}`, {
         ...init,
         headers: {
-          ...langHeader,
+          ...appHeaders,
           ...(init?.headers as Record<string, string> | undefined),
         },
       });
@@ -1683,6 +1688,20 @@ export class TunaTaleAPI {
         body: form,
       },
     );
+  }
+
+  /**
+   * Hand over the timed taps (tapLog.ts). Its own fetch, not `request`: a send that fails is
+   * dropped, and must neither show, nor sign anyone out, nor be timed itself.
+   */
+  sendTapLog(taps: TapTiming[]): void {
+    void fetch(`${this.baseUrl}/api/tap-log`, {
+      method: "POST",
+      headers: { ...activeLanguageHeader(), "Content-Type": "application/json" },
+      body: JSON.stringify({ taps }),
+      // The page may be going away.
+      keepalive: true,
+    }).catch(() => {});
   }
 
   /** Send the phone's media-button log to the server; returns how many lines it kept. */

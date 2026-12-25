@@ -412,6 +412,8 @@ def test_cors_kwargs_track_settings(monkeypatch, tmp_path):
     # on :5173 would have its preflight refused and fall back to sending no key
     # at all — deduplication silently off, with nothing on screen to say so.
     assert "Idempotency-Key" in kwargs["allow_headers"]
+    # On every request a tap caused: dropping it would refuse them all, not only lose the timing (xnv9.7).
+    assert "X-TT-Tap" in kwargs["allow_headers"]
 
 
 def test_cors_kwargs_omit_an_empty_origin_regex(monkeypatch):
