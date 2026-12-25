@@ -185,6 +185,9 @@ async function recordFreezes(page: Page) {
   });
 }
 
+// The cards seeded here use up the day's new cards, and later specs on this worker make their own.
+test.afterEach(({ request }) => resetSRSItems(request));
+
 test("no tap or screen freezes the page, on a long lesson at a phone's speed", async ({
   page,
   request,
