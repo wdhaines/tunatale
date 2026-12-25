@@ -248,7 +248,7 @@ One module constant lives beside the object: `ANKI_ROLLOVER_HOUR = 4`. It is del
 
 ### 2.2 The entry point: `main.py` in one pass
 
-`backend/app/main.py` is the only place the process is assembled. Everything else receives its collaborators from `app.state`. The file has four parts, in this order: the `lifespan` coroutine, the exception handlers, CORS and compression, two middlewares, and the router mounts plus the inline `/api/health` and `/api/languages` routes.
+`backend/app/main.py` is the only place the process is assembled. Everything else receives its collaborators from `app.state`. The file has four parts, in this order: the `lifespan` coroutine, the exception handlers, connection reuse, CORS and compression, the request middlewares, and the router mounts plus the inline `/api/health` and `/api/languages` routes.
 
 The lifespan runs these steps; a probe on the `app.state` assignments shows the result:
 
@@ -315,7 +315,7 @@ Key properties of `UserDatabases`:
 
 - A user *has* a language exactly when the file exists. `get()` returns None rather than creating one, because `SRSDatabase` and `ContentStore` both create a missing file on open, and an unguarded open would silently enrol anyone in any language with an empty deck. Seeding a learner's deck is a deliberate act (`seed_user_deck.py`, §11.9).
 - `path_for` refuses a bool or non-positive id and any code that is not a configured language, so neither can smuggle a path separator.
-- Opened pairs are cached with no eviction. File-backed stores open a fresh sqlite connection per operation and hold no descriptor between them, so a cached pair costs a few objects, not a file handle. Evicting would also be unsafe: the Grade save (`srs_grade.py::grade_lesson`) runs a Starlette background task after the response.
+- Opened pairs are cached with no eviction. File-backed stores hold no descriptor between requests: inside one, calls reuse its connections, which close as the response starts (`common/connection_scope.py`), and outside one each call opens its own, so a cached pair costs a few objects, not a file handle. Evicting would also be unsafe: the Grade save (`srs_grade.py::grade_lesson`) runs a Starlette background task after the response.
 
 What each tier may do:
 
@@ -3959,26 +3959,26 @@ grep -n "^OWNER =\|^USER =\|include_router" backend/app/main.py
 ```
 
 ```output
-646:OWNER = [Depends(require_user), Depends(require_owner)]
-647:USER = [Depends(require_user)]
-648:app.include_router(curriculum.router, dependencies=USER)
-649:app.include_router(generation.router, dependencies=USER)
-650:app.include_router(srs.router, dependencies=[Depends(require_user)])
-651:app.include_router(srs_grade_api.router, dependencies=[Depends(require_user)])
-652:app.include_router(srs_images_api.router, dependencies=[Depends(require_user)])
-653:app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
-654:app.include_router(audio.router, dependencies=USER)
-655:app.include_router(reference.router, dependencies=USER)
-656:app.include_router(ui_catalog.router, dependencies=USER)
-657:app.include_router(cefr_level_api.router, dependencies=USER)
-658:app.include_router(review_sessions_api.router, dependencies=USER)
-660:    app.include_router(anki.router, dependencies=OWNER)
-661:app.include_router(admin.router, dependencies=OWNER)
-666:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
-668:app.include_router(media_trace_api.router, dependencies=[Depends(require_user)])
-669:app.include_router(tap_log_api.router, dependencies=[Depends(require_user)])
-670:app.include_router(llm_api.router, dependencies=USER)
-671:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
+652:OWNER = [Depends(require_user), Depends(require_owner)]
+653:USER = [Depends(require_user)]
+654:app.include_router(curriculum.router, dependencies=USER)
+655:app.include_router(generation.router, dependencies=USER)
+656:app.include_router(srs.router, dependencies=[Depends(require_user)])
+657:app.include_router(srs_grade_api.router, dependencies=[Depends(require_user)])
+658:app.include_router(srs_images_api.router, dependencies=[Depends(require_user)])
+659:app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
+660:app.include_router(audio.router, dependencies=USER)
+661:app.include_router(reference.router, dependencies=USER)
+662:app.include_router(ui_catalog.router, dependencies=USER)
+663:app.include_router(cefr_level_api.router, dependencies=USER)
+664:app.include_router(review_sessions_api.router, dependencies=USER)
+666:    app.include_router(anki.router, dependencies=OWNER)
+667:app.include_router(admin.router, dependencies=OWNER)
+672:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
+674:app.include_router(media_trace_api.router, dependencies=[Depends(require_user)])
+675:app.include_router(tap_log_api.router, dependencies=[Depends(require_user)])
+676:app.include_router(llm_api.router, dependencies=USER)
+677:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
 ```
 
 Three tiers result:
