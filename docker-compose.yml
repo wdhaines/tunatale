@@ -20,14 +20,17 @@ services:
       target: api
     platform: linux/amd64
     user: root
+    # The api's settings, so the pre-warm sees the same ANKI_PKG_VERSION it does.
+    env_file: backend/.env
     volumes:
       - data:/data
     entrypoint:
       - sh
       - -c
       - |
+        set -e
         mkdir -p /data/media /data/output/audio /data/.tunatale/logs
-        UV_CACHE_DIR=/data/.uv-cache uv run --isolated --no-project --python 3.14 --with anki python -c "import anki; print('pre-warmed')"
+        UV_CACHE_DIR=/data/.uv-cache /app/.venv/bin/python -m app.plugins.anki_sync.prewarm
         chown -R appuser:appuser /data
 
   api:

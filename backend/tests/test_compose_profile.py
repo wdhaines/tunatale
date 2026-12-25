@@ -17,6 +17,7 @@ left to protect is this file.
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -26,6 +27,7 @@ from app.languages import _CONFIGS, discover
 
 COMPOSE = Path(__file__).resolve().parents[2] / "docker-compose.yml"
 PROD_ENV = Path(__file__).resolve().parents[1] / ".env.prod.example"
+PREWARM = "/app/.venv/bin/python -m app.plugins.anki_sync.prewarm"
 
 
 @pytest.fixture(scope="module")
@@ -82,6 +84,29 @@ def test_the_health_start_period_covers_a_cold_reboot(services):
 def test_init_and_api_are_the_same_image(services):
     """init IS the api image with another entrypoint — they cannot diverge."""
     assert services["init"]["image"] == services["api"]["image"]
+
+
+def test_init_prewarms_with_the_apps_own_command(services):
+    """The anki version is the app's to say (tunatale-xnv9.9); a second copy here would drift.
+
+    `init` also reads the api's env file, or an ANKI_PKG_VERSION set there would move the
+    driver and not the pre-warm. `test_anki_prewarm.py` holds the command to the driver's.
+    """
+    init = services["init"]
+    script = init["entrypoint"][-1]
+    assert f"UV_CACHE_DIR={services['api']['environment']['UV_CACHE_DIR']} {PREWARM}" in script
+    assert "--with" not in script
+    assert init["env_file"] == services["api"]["env_file"]
+
+
+@pytest.mark.parametrize(("prewarm", "ok"), [("true", True), ("false", False)])
+def test_init_fails_when_the_prewarm_cannot_start(services, prewarm, ok):
+    """Runs init's own script with the pre-warm swapped out: its last line, the chown, used to hide a failure."""
+    script = services["init"]["entrypoint"][-1]
+    assert PREWARM in script
+    stubs = "mkdir() { :; }; chown() { :; }\n"
+    done = subprocess.run(["sh", "-c", stubs + script.replace(PREWARM, prewarm)], check=False)
+    assert (done.returncode == 0) is ok
 
 
 def test_every_mutable_path_lands_on_the_one_volume(services):

@@ -3602,6 +3602,7 @@ migrate_number_clozes.py
 move_also_line.py
 normalize_usns.py
 note_graves.py
+prewarm.py
 production_card.py
 refresh_dictionary_css.py
 refresh_sentence_notetype.py
@@ -3613,6 +3614,8 @@ sqlite_reader.py
 ```
 
 Six of those arrived with the Cebuano dictionary and short-form work, and they show the shape a change to an existing notetype takes. `add_dictionary_fields` and `add_also_field` are schema changes to the TT vocab notetype (new fields and their template blocks; `add_also_field` also gives both Norwegian notetypes the field and renames Cebuano's `Short form`, one full upload for all three), so they follow the full-upload protocol of §10.3; `refresh_dictionary_css` updates its stylesheet; `backfill_dictionary_fields` fills the new fields on notes that already exist; `short_form_cards` is read-only and reports what a live deck needs for first-class short forms; and `convert_pronoun_clozes` turns a language's pronoun clozes into picture cards while keeping their review history, in three steps (retire, add, inherit), each a dry run until `--apply` and each followed by a sync, because the new card has the cloze's guid and so cannot be minted until the cloze's grave has reached AnkiWeb. A learner with no Anki gets the same dictionary layers from `backend/scripts/backfill_dictionary_extras.py` (§11.10).
+
+`prewarm` is no card tool: the box's `init` service runs it at start-up to cache the driver's `anki`.
 
 `add_sentence_notetype` creates the "TT Sentence" notetype (`app/cards/sentence_notetype.py`), a cloze notetype TT owns: one note per lesson line, whose whole line is cloze 1 wrapping the blanks, so Anki buries a line's cards as siblings. Its CSS shows each card only its own blank's gloss by the active cloze's `data-ordinal`, with no template script. It is a schema change (§10.3); `app/srs/sentence_note.py` builds a note's fields from the line's cards. A later change to its look needs no full upload: `refresh_sentence_notetype` replaces the live notetype's CSS and template with the current ones, a data-only write that reaches the other devices at their next sync.
 
@@ -5147,7 +5150,7 @@ Three compose services, all from one `docker-compose.yml`:
 
 | Service | Image | Role |
 |---|---|---|
-| `init` | the API image, different entrypoint | Run-once: creates `/data/...` directories, pre-warms the `anki` package into the uv cache on the data volume, `chown`s the volume to `appuser`. |
+| `init` | the API image, different entrypoint | Run-once: creates `/data/...` directories, pre-warms the sync driver's own `anki` version into the uv cache on the data volume (`prewarm.py::main`), `chown`s the volume to `appuser`. |
 | `api` | `ghcr.io/<owner>/tunatale-api:<sha>` | uvicorn serving `app.main:app` on :8000, `restart: unless-stopped`, gated on `init` completing. |
 | `web` | `ghcr.io/<owner>/tunatale-web:<sha>` | Caddy serving the built SPA and reverse-proxying `/api/*` to `api`. |
 
