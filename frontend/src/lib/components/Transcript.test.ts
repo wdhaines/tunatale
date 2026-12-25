@@ -316,6 +316,20 @@ describe("Transcript", () => {
       expect(queryByRole("button", { name: "Again" })).toBeNull();
     });
 
+    it("a phrase's popover says nothing of its first word: no Due of the word's, no Ignore or Known", () => {
+      // They acted on the first word, and with no handler passed they threw (2026-12-25).
+      const data: TranscriptData = JSON.parse(JSON.stringify(transcriptWithCollocation));
+      const first = data.dialogue_lines[0].words.find((w) => w.collocation_span_id !== null)!;
+      Object.assign(first, { is_due: true, srs_item_id: 772, active_state: "review" });
+      const { container } = render(Transcript, { props: defaultProps({ transcript: data }) });
+      const popover = container
+        .querySelector(".collocation-span")!
+        .parentElement!.querySelector(":scope > .tt")!;
+      expect(popover.querySelector(".tt-translation")!.textContent).toBe("good day");
+      expect(popover.querySelector(".tt-state")).toBeNull();
+      expect([...popover.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Words…"]);
+    });
+
     it("shows no grade button when the collocation is not due (parity with words)", () => {
       const notDue: TranscriptData = JSON.parse(JSON.stringify(transcriptWithCollocation));
       for (const w of notDue.dialogue_lines[0].words) {
@@ -596,7 +610,7 @@ describe("Transcript", () => {
       expect(tooltip!.textContent).toContain("good day");
     });
 
-    it("collocation tooltip shows state label when collocation_translation is null", () => {
+    it("a phrase card with no translation still opens on its Words… button", () => {
       const noTranslationColl: TranscriptData = {
         lesson_id: "l1",
         key_phrases: [],
@@ -656,7 +670,7 @@ describe("Transcript", () => {
         .closest(".tt-wrap")!
         .querySelector('[role="tooltip"]');
       expect(tooltip).not.toBeNull();
-      expect(tooltip!.textContent).toContain("Not Due");
+      expect(tooltip!.textContent!.trim()).toBe("Words…");
     });
 
     it("Space key on collocation wrapper fires onCollocationStateChange", async () => {

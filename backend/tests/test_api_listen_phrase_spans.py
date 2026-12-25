@@ -183,3 +183,69 @@ class TestANewPhraseCardIsNotIntroducedByAListen:
         assert db.get_collocation("til slutt").directions[Direction.RECOGNITION].state == SRSState.NEW, (
             "the slot is held, not spent: a Save does not introduce it"
         )
+
+
+class TestASentenceCardIsNotAPhraseCard:
+    """A sentence card's words are used in their own meanings, so it takes no span.
+
+    The phrase rule is for `med en gang`, whose `gang` is not "hall". A drill card for the whole
+    line `Unsa may ato?` hid each word's own marks in the reader and left the words out of the
+    Grade page (owner, 2026-12-25: "I really want to see the individual words").
+    """
+
+    @staticmethod
+    def _seed_sentence_card(db, text: str) -> None:
+        unit = SyntacticUnit(
+            text=text,
+            translation="",
+            word_count=len(text.split()),
+            difficulty=1,
+            source="course",
+            card_type="cloze",
+            source_sentence="{{c1::" + text + "}}",
+            disambig_key="sent:wolff-01c:drill-2:2",
+        )
+        db.add_collocation(unit, language_code="no")
+
+    async def test_the_reader_gives_each_word_its_own_marks(self):
+        db = _setup_lesson(["Kom med en gang"])
+        self._seed_sentence_card(db, "Kom med en gang")
+        gang_id = _seed_review_due(db, "gang", "hall")
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            resp = await client.get("/api/srs/content/lesson-1/transcript")
+        words = resp.json()["dialogue_lines"][0]["words"]
+        assert [w["collocation_span_id"] for w in words] == [None] * 4
+        assert words[3]["srs_item_id"] == gang_id
+
+    async def test_a_phrase_card_inside_the_sentence_still_takes_its_span(self):
+        db = _setup_lesson(["Kom med en gang"])
+        self._seed_sentence_card(db, "Kom med en gang")
+        phrase_id = _seed_review_due(db, "med en gang", "at once")
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            resp = await client.get("/api/srs/content/lesson-1/transcript")
+        words = resp.json()["dialogue_lines"][0]["words"]
+        assert [w["collocation_span_id"] for w in words] == [None, phrase_id, phrase_id, phrase_id]
+
+    async def test_the_grade_page_counts_its_words(self):
+        db = _setup_lesson(["Kom med en gang"])
+        self._seed_sentence_card(db, "Kom med en gang")
+        gang_id = _seed_review_due(db, "gang", "hall")
+        db.set_anki_state_cache("daily_new_cap", "10")
+
+        assert gang_id in {r["item_id"] for r in await _grade_rows()}
+        assert "kom" in {w["text"] for w in await suggested_words("lesson-1")}
+
+    async def test_a_phrase_card_with_a_key_of_another_kind_keeps_its_span(self):
+        """Only a sentence card's key counts: 9 Norwegian and 327 Tagalog phrase cards carry a word class there."""
+        db = _setup_lesson(["Kom med en gang"])
+        phrase_id = _seed_review_due(db, "med en gang", "at once")
+        with db._get_conn() as conn:
+            conn.execute("UPDATE collocations SET disambig_key = 'adverb' WHERE id = ?", (phrase_id,))
+            conn.commit()
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            resp = await client.get("/api/srs/content/lesson-1/transcript")
+        words = resp.json()["dialogue_lines"][0]["words"]
+        assert [w["collocation_span_id"] for w in words] == [None, phrase_id, phrase_id, phrase_id]
