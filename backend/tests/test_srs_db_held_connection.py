@@ -77,6 +77,38 @@ def test_each_call_inside_a_hold_still_commits(file_db):
         assert _rows_seen_by_another_connection(path) == ["v1"]
 
 
+def test_a_failed_write_inside_a_hold_is_rolled_back(file_db):
+    """As it is on a connection of its own (tunatale-xnv9.13): the next call's commit must not keep the half
+    that ran, and the hold goes on working."""
+    db, path = file_db
+    with db.held_connection():
+        _write_row(db, "before")
+        _make_temp(db)
+        with pytest.raises(RuntimeError, match="mid-write"), db._get_conn() as conn:
+            conn.execute("INSERT INTO probe_rows (v) VALUES ('half')")
+            raise RuntimeError("mid-write")
+        assert _sees_temp(db), "still the held connection"
+        _write_row(db, "after")
+    assert _rows_seen_by_another_connection(path) == ["before", "after"]
+
+
+def test_a_failed_write_inside_a_hold_releases_the_write_lock(file_db):
+    """Another request must be able to write while the failed one's hold is still open."""
+    db, path = file_db
+    _write_row(db, "before")
+    with db.held_connection():
+        with pytest.raises(RuntimeError), db._get_conn() as conn:
+            conn.execute("INSERT INTO probe_rows (v) VALUES ('half')")
+            raise RuntimeError("mid-write")
+        other = sqlite3.connect(path, timeout=0)
+        try:
+            other.execute("INSERT INTO probe_rows (v) VALUES ('other')")
+            other.commit()
+        finally:
+            other.close()
+    assert _rows_seen_by_another_connection(path) == ["before", "other"]
+
+
 def test_a_hold_belongs_to_its_thread(file_db):
     """The db object is shared by every request: another thread must not use this hold."""
     db, _ = file_db

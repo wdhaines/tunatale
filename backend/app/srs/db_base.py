@@ -383,8 +383,14 @@ class SRSDatabaseBase:
             with self._mem_lock:
                 yield self._conn
         elif held is not None:
-            yield held
-            held.commit()
+            # A connection of its own drops a failed call's half-finished write by closing. This one
+            # stays open, so the next call's commit would keep it (tunatale-xnv9.13).
+            try:
+                yield held
+                held.commit()
+            except BaseException:
+                held.rollback()
+                raise
         else:
             with self._file_conn() as conn:
                 yield conn

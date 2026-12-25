@@ -100,3 +100,51 @@ test(`the ${name} time-word drill: every step listed and playable on Read, the c
 	expect(captions).toContain((await page.locator(".current-line").textContent())!.trim());
 });
 }
+
+test("Repeat on a drill's cue goes deeper with each tap: cue, pause, answer, off (tunatale-cggd)", async ({ page, request }) => {
+	test.skip(!(await backendAvailable(request)), "Backend not available");
+	const { drill, cues } = JSON.parse(readFileSync(new URL("./fixtures/time-word-drill.json", import.meta.url), "utf-8"));
+	const { curriculumId, lessonId } = await seedWithCannedStory(request, "time-word-drill-e2e repeat");
+	await page.route("**/api/story/*", async (route) => {
+		if (route.request().method() !== "GET") return route.continue();
+		const real = await (await route.fetch()).json();
+		await route.fulfill({ json: { ...real, sections: [...real.sections, { type: "affix_drill", phrases: [] }], drill } });
+	});
+	await page.route("**/api/audio/lesson/*", (route) =>
+		route.fulfill({
+			json: {
+				audio_id: "stub-audio",
+				lesson_id: "any",
+				sections: [{ audio_id: "stub-drill", section_index: 0, section_type: "affix_drill", title: "Drill", cues }],
+				cues,
+			},
+		}),
+	);
+	await serveWav(page, "**/api/audio/stub-drill", 120);
+	await page.goto(`/c/${curriculumId}/l/${lessonId}`);
+	await page.getByRole("button", { name: /^Drill 1/ }).tap();
+	await expect(page.locator(".time-labels span").nth(1)).toHaveText("2:00", { timeout: 15000 });
+	await page.getByRole("tabpanel").locator(".steps li:not(.example)").first().getByRole("button", { name: /play/i }).tap();
+	await page.getByRole("button", { name: "Listen", exact: true }).tap();
+
+	const [cue, answer] = ["prompt", "answer"].map((role) => cues.find((c: { role: string }) => c.role === role));
+	const caption = page.locator(".current-line");
+	await expect(caption).toHaveText(cue.text);
+	const repeat = page.locator("button[aria-pressed]", { hasText: "Repeat" });
+	const fits = () => page.evaluate(() => {
+		const row = document.querySelector(".sentence-row")!;
+		return row.scrollWidth <= row.clientWidth && document.documentElement.scrollWidth <= innerWidth;
+	});
+	for (const depth of [1, 2, 3]) {
+		await repeat.tap();
+		await expect(repeat).toHaveAccessibleName(`Repeat ${depth}`);
+		await expect(repeat).toHaveAttribute("aria-pressed", "true");
+		expect(await fits()).toBe(true);
+	}
+	// At the last depth the answer is heard, and then the cue again.
+	await expect(caption).toHaveText(answer.text, { timeout: 8000 });
+	await expect(caption).toHaveText(cue.text, { timeout: 8000 });
+	await repeat.tap();
+	await expect(repeat).toHaveAccessibleName("Repeat");
+	await expect(repeat).toHaveAttribute("aria-pressed", "false");
+});

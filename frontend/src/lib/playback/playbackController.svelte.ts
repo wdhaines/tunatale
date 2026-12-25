@@ -84,6 +84,8 @@ export interface PlaybackController {
   readonly handsFree: boolean;
   readonly repeatLesson: boolean;
   readonly repeatLatched: boolean;
+  /** How much of a drill step Repeat is looping: 1 its cue, 2 the pause too, 3 the answer too. Null on any other line. */
+  readonly repeatDepth: number | null;
   readonly activeSectionType: string | null;
   readonly activeCues: Cue[] | null;
   // Whether the Section ▶ button has anywhere to go. True on every track of the
@@ -280,6 +282,26 @@ function roleRepeatSpan(cues: Cue[], cue: Cue, t: number): RepeatSpan | null {
   };
 }
 
+// How far before the answer depth 2 turns back. `timeupdate` comes about four
+// times a second, so a loop that waited for the answer's start would let the
+// first quarter second of it out.
+const ANSWER_LEAD_MS = 250;
+
+// The spans Repeat steps through on a drill's prompt (tunatale-cggd): the cue
+// alone, the pause to answer in as well, then the answer as well. Empty on every
+// other line, a take-a-role turn included: there the whole turn is the one span.
+function drillRepeatSpans(cues: Cue[], cue: Cue): RepeatSpan[] {
+  if (cue.role !== "prompt" || cue.section_type === "take_role") return [];
+  const answer = cues[cues.indexOf(cue) + 1];
+  if (answer?.role !== "answer" || answer.section_index !== cue.section_index) return [];
+  const pauseEnd = Math.max(cue.end_ms, answer.start_ms - ANSWER_LEAD_MS);
+  return [cue.end_ms, pauseEnd, answer.end_ms].map((end_ms) => ({
+    index: cue.index,
+    start_ms: cue.start_ms,
+    end_ms,
+  }));
+}
+
 function findCueByIndex(cues: Cue[], index: number): Cue | undefined {
   return cues.find((c) => c.index === index);
 }
@@ -387,6 +409,10 @@ export function createPlaybackController(deps: Deps): PlaybackController {
   // What Repeat loops: a cue's own span, or on a take-a-role track the whole
   // line stop it is in (tunatale-dakx). `index` is the cue's, for the trace.
   let latchedCue: RepeatSpan | null = null;
+  // The depths of the drill prompt Repeat was set on, pinned with it: by the
+  // next tap the playhead can be in the answer. Empty when the line has one.
+  let depthSpans: RepeatSpan[] = [];
+  let repeatDepth = $state<number | null>(null);
   // Browsers QUEUE the pause event, so destroy()'s own pause() fires the
   // listener AFTER src="" has reset currentTime to 0 — without this flag the
   // listener would overwrite the resume position destroy just saved.
@@ -1357,6 +1383,7 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     if (repeatLatched) trace("latch:off", `by=${by}`);
     repeatLatched = false;
     latchedCue = null;
+    repeatDepth = null;
   }
 
   // Shared by the timeupdate and ended listeners — the condition is the same
@@ -1371,9 +1398,13 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     return true;
   }
 
+  // On a drill's prompt, successive taps go through its depths before "off"
+  // (tunatale-cggd); everywhere else it is on, then off.
   function toggleRepeatLatch(): void {
     if (repeatLatched) {
-      cancelRepeatLatch("toggle");
+      const deeper = repeatDepth === null ? undefined : depthSpans[repeatDepth];
+      if (deeper) latchOnto(deeper, repeatDepth! + 1);
+      else cancelRepeatLatch("toggle");
       return;
     }
     // Engaging pins the CURRENT cue — captured once, never re-read on a tick,
@@ -1381,11 +1412,18 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     // crosses into it.
     const cue = currentCue;
     if (!cue) return;
-    latchedCue = repeatSpan(cue);
+    depthSpans = drillRepeatSpans(activeCues!, cue);
+    if (depthSpans.length) latchOnto(depthSpans[0], 1);
+    else latchOnto(repeatSpan(cue), null);
+  }
+
+  function latchOnto(span: RepeatSpan, depth: number | null): void {
+    latchedCue = span;
+    repeatDepth = depth;
     repeatLatched = true;
-    trace("latch:on", `cue=${cue.index}`);
+    trace("latch:on", `cue=${span.index} depth=${depth ?? "-"}`);
     // Engaging is itself the first repetition: rewind the sentence (or turn).
-    doSeek(latchedCue.start_ms / 1000);
+    doSeek(span.start_ms / 1000);
   }
 
   // --- Hands-free advance (shared by `ended` and Section ▶) ---
@@ -1479,6 +1517,9 @@ export function createPlaybackController(deps: Deps): PlaybackController {
     },
     get repeatLatched() {
       return repeatLatched;
+    },
+    get repeatDepth() {
+      return repeatDepth;
     },
     get activeSectionType() {
       return activeSectionType;

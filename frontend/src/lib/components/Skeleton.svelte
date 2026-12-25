@@ -14,11 +14,13 @@
 		/** Only for something that is not a line of text. */
 		height?: string;
 		round?: boolean;
+		/** Nothing is on its way any more: the load failed. Holds the place without the shimmer. */
+		still?: boolean;
 	}
-	let { width = '8ch', height, round = false }: Props = $props();
+	let { width = '8ch', height, round = false, still = false }: Props = $props();
 </script>
 
-<span class="sk" class:round style:width style:height aria-hidden="true">&nbsp;</span>
+<span class="sk" class:round class:still style:width style:height aria-hidden="true">&nbsp;</span>
 
 <style>
 	.sk {
@@ -37,6 +39,11 @@
 	.round {
 		border-radius: 50%;
 	}
+	.still {
+		background: var(--skeleton);
+		opacity: 0.6;
+		animation: none;
+	}
 	@keyframes sk-show {
 		from {
 			opacity: 0;
@@ -54,7 +61,7 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.sk {
+		.sk:not(.still) {
 			animation: sk-show 0s 150ms both;
 		}
 	}
