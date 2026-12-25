@@ -313,6 +313,19 @@ class OfflineWriter:
             raise ValueError(f"no fields for notetype {mid} in this collection")
         return [r["name"] for r in rows]
 
+    def field_names_on_notetype(self, note_id: int, notetype: str) -> frozenset[str]:
+        """Note *note_id*'s field names when it is of *notetype*, else none.
+
+        For a field that only means something on one notetype: an imported deck's own
+        "Meaning" is not the dictionary's (tunatale-fau0.10).
+        """
+        row = self._conn.execute(
+            "SELECT nt.id, nt.name FROM notes n JOIN notetypes nt ON nt.id = n.mid WHERE n.id = ?", (note_id,)
+        ).fetchone()
+        if row is None or row["name"] != notetype:
+            return frozenset()
+        return frozenset(self._field_names_for_mid(row["id"]))
+
     def note_fields_by_role(self, note_id: int, *, language_code: str) -> dict[str, str] | None:
         """The Anki field each TT-editable role of *note_id* lives in.
 

@@ -219,7 +219,14 @@ def extras_paired_again(conn, card: sqlite3.Row, translation: str) -> tuple[Back
     if unseen and production["state"] == SRSState.SUSPENDED.value:
         unpaired = _unpair(conn, card, extras)
         if unpaired is not None:
-            extras, look = unpaired, True
+            # A partner the learner recorded still asks for this meaning, so the card stays
+            # suspended whatever the gloss says (tunatale-fau0.10).
+            held = any(
+                _partner_cards(conn, code, partner)
+                for word in _table_words(card["text"], card["lemma"])
+                for partner in _recorded_partners(conn, code, word)
+            )
+            extras, look = unpaired, not held
     extras = extras_for_new_meaning(code, card["text"], translation, disambig, extras)
     if not look:
         return extras

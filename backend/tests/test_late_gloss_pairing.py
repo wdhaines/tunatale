@@ -199,6 +199,35 @@ class TestTheStandInMadeAPair:
         assert (_pairs(db, gilayon), _pairs(db, dayon)) == before
         assert all(before)
 
+    @pytest.mark.parametrize("listed_too", [False, True], ids=["recorded only", "recorded and listed"])
+    @pytest.mark.parametrize("gloss", ["now", "zzz"], ids=["fits the recorded partner", "fits neither"])
+    def test_a_recorded_partner_holds_the_card_when_the_listed_one_goes(self, listed_too, gloss):
+        """tunatale-fau0.10: taking the listed pair back turned the card on again beside the recorded partner's."""
+        db = SRSDatabase(":memory:")
+        if listed_too:
+            dayon = _add(db, "dayon", "come in")
+        karon, gilayon = _add(db, "karon", "now"), _add(db, "gilayon", "come in")
+        db.record_same_meaning(gilayon, karon)
+        assert _production(db, gilayon) == _PAIRED
+
+        _late(db, gilayon, gloss)
+
+        assert _production(db, gilayon) == _PAIRED
+        assert _production(db, karon) == _NOT_PAIRED
+        assert (_pairs(db, gilayon), _pairs(db, karon)) == (["also: karón"], ["also: gilayón"])
+        if listed_too:
+            assert _pairs(db, dayon) == []
+
+    def test_a_recorded_partner_no_longer_asked_does_not_hold_the_card(self):
+        """Suspended itself, it asks for nothing, so with the listed pair gone the card is the only one left."""
+        db = SRSDatabase(":memory:")
+        _add(db, "dayon", "come in")
+        karon, gilayon = _add(db, "karon", "now"), _add(db, "gilayon", "come in")
+        db.record_same_meaning(gilayon, karon)
+        db.set_suspended(karon, True, Direction.PRODUCTION)
+        _late(db, gilayon, "zzz")
+        assert _production(db, gilayon) == _NOT_PAIRED
+
     def test_a_recorded_pair_of_verb_fronts_stays(self):
         """The record holds the fronts ("å mene"), the table the words ("mene")."""
         db = SRSDatabase(":memory:")

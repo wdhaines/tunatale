@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from app.audio.cloze_tts import synthesize_cloze_audios
 from app.cards.cloze_prestage import cloze_cache_key
 from app.cards.cloze_source import ClozeChoice, choose_cloze_sentence
-from app.cards.dictionary_extras import also_line
+from app.cards.dictionary_extras import also_line, note_layers_for_meaning
 from app.cards.drawn_picture import drawn_picture
 from app.cards.media.audio_prestage import mint_audio_mode
 from app.cards.media.prestage import write_pass_summary
@@ -1709,6 +1709,16 @@ class AnkiSync:
                     fields[by_role["text"]] = item.syntactic_unit.text
                 if "translation" in dirty_set and "translation" in by_role:
                     fields[by_role["translation"]] = item.syntactic_unit.translation
+                    # The dictionary's layers were picked by the old meaning. Left alone they
+                    # stay on the note, and the pull copies them back into TT (tunatale-fau0.10).
+                    unit = item.syntactic_unit
+                    layers = note_layers_for_meaning(
+                        self._language_code, unit.text, unit.translation, unit.disambig_key or ""
+                    )
+                    if layers:
+                        vocab = get_vocab_notetype(self._language_code)
+                        there = self._writer.field_names_on_notetype(anki_note_id, vocab.name)
+                        fields.update({name: html for name, html in layers.items() if name in there})
                 if "source_sentence" in dirty_set and "source_sentence" in by_role:
                     # Vocab example sentence lives in the Anki "Note" field.
                     fields[by_role["source_sentence"]] = item.syntactic_unit.source_sentence or ""
