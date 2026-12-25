@@ -90,17 +90,17 @@ def test_every_plugin_narrates_with_davis(code):
 
 
 def test_norwegian_english_cast_is_the_one_the_user_approved():
-    """Literal table, confirmed by ear on 2026-09-29.
+    """Literal table, confirmed by ear on 2026-09-29; female-2 replaced on 2026-12-19.
 
     The five Multilingual cast members read their own English. Pernille, Iselin
     and Finn speak only Norwegian, so each has a new English voice, chosen for
-    pitch: Nancy sits in the gap between Shimmer and Emma, Amanda above Emma,
+    pitch: Nancy sits in the gap between Shimmer and Emma, Phoebe above Emma,
     Adam is the lowest English voice measured. The legacy two-role names follow
     female-1 / male-1, as they do in ``tts_voice_map``.
     """
     assert _no().tts_en_voice_map == {
         "female-1": "en-US-NancyMultilingualNeural",
-        "female-2": "en-US-AmandaMultilingualNeural",
+        "female-2": "en-US-PhoebeMultilingualNeural",
         "female-3": "en-US-EmmaMultilingualNeural",
         "female-4": "en-US-ShimmerTurboMultilingualNeural",
         "male-1": "en-US-AdamMultilingualNeural",
@@ -149,7 +149,7 @@ def test_each_translation_is_read_by_its_speakers_english_voice(builder):
     section = builder(_SCENES, no.tts_voice_map, _DAVIS, "no", en_voice_map=no.tts_en_voice_map)
     english = [p for p in section.phrases if p.language_code == "en"]
     by_text = {p.text: p.voice_id for p in english}
-    assert by_text["It's almost eleven."] == "en-US-AmandaMultilingualNeural"
+    assert by_text["It's almost eleven."] == "en-US-PhoebeMultilingualNeural"
     assert by_text["I have to go through the archive."] == "en-US-AdamMultilingualNeural"
     assert by_text["The file was moved."] == _GIUSEPPE
     # The title and the scene label stay the narrator's.
@@ -204,7 +204,7 @@ def test_a_story_built_for_norwegian_uses_the_plugin_english_cast():
         if section.section_type not in translated:
             continue
         by_text = {p.text: p.voice_id for p in section.phrases if p.language_code == "en"}
-        assert by_text["It's almost eleven."] == "en-US-AmandaMultilingualNeural", section.section_type
+        assert by_text["It's almost eleven."] == "en-US-PhoebeMultilingualNeural", section.section_type
     assert lesson.narrator_voice == _DAVIS
 
 
@@ -221,6 +221,7 @@ def test_a_story_built_for_norwegian_uses_the_plugin_english_cast():
         # se 0.07), so every value is anchored by subtracting 0.5.
         (_DAVIS, 1.1),
         ("en-US-NancyMultilingualNeural", 2.1),
+        # In no map since 2026-12-25; stored lessons still pin her, as they do Guy below.
         ("en-US-AmandaMultilingualNeural", 1.5),
         ("en-US-AdamMultilingualNeural", -0.6),
         ("en-US-EmmaMultilingualNeural", -2.5),
@@ -414,7 +415,8 @@ def test_the_renderer_factory_knows_the_english_locale():
 # over the Gemini voices reading their own English. Tagalog and Slovene follow
 # the Norwegian rule: a Multilingual cast member reads its own English; a
 # native-only voice gets a stand-in. The stand-ins are one repertoire across
-# languages (Emma, Nancy, Amanda, Adam, Dustin), each already gain-measured.
+# languages (Emma, Nancy, Phoebe, Adam, Dustin), each already gain-measured.
+# Amanda left it on 2026-12-19 (the owner: slow and stilted).
 # Cebuano's male-1 left that repertoire for Lewis on 2026-10-01, by ear.
 
 _EN_CASTS = {
@@ -444,20 +446,20 @@ _EN_CASTS = {
         "narration": _DAVIS,
     },
     "tl": {
-        "female-1": "en-US-AmandaMultilingualNeural",  # Blessica, above Emma in tl too
+        "female-1": "en-US-NancyMultilingualNeural",  # Blessica
         "female-2": "en-US-EmmaMultilingualNeural",
         "male-1": "en-US-AdamMultilingualNeural",  # Angelo
         "male-2": "en-US-SamuelMultilingualNeural",
-        "female": "en-US-AmandaMultilingualNeural",
+        "female": "en-US-NancyMultilingualNeural",
         "male": "en-US-AdamMultilingualNeural",
         "narration": _DAVIS,
     },
     "sl": {
-        "female-1": "en-US-AmandaMultilingualNeural",  # Petra 185.7, above Emma's 166.9 in sl
+        "female-1": "en-US-NancyMultilingualNeural",  # Petra
         "female-2": "en-US-EmmaMultilingualNeural",
         "male-1": "en-US-AdamMultilingualNeural",  # Rok 91.0
         "male-2": "de-DE-FlorianMultilingualNeural",
-        "female": "en-US-AmandaMultilingualNeural",
+        "female": "en-US-NancyMultilingualNeural",
         "male": "en-US-AdamMultilingualNeural",
         "narration": _DAVIS,
     },

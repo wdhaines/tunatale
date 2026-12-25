@@ -88,13 +88,16 @@ register(
             # English median F0 on one dialogue line (the nb cast figures above
             # do not carry over — Dustin and Giuseppe are 32 Hz apart in
             # Norwegian and ~6 Hz apart in English; kept, on the user's ear):
-            #   female-1 Nancy 175.8   female-2 Amanda 234.0   female-3 Emma 204.1
+            #   female-1 Nancy 175.8   female-2 Phoebe 258.1   female-3 Emma 204.1
             #   female-4 Shimmer 149.6 male-1 Adam 105.9       male-2 Derek 120.5
             #   male-3 Giuseppe 146.6  male-4 Dustin 141.0     narrator Davis 113.0
+            # Phoebe replaced Amanda as female-2 on the owner's word, 2026-12-19
+            # ("a bit slow and stilted"): above Emma, clear of Nancy, and she does
+            # not clip lone words.
             tts_en_voice_map={
                 "narration": NARRATOR_VOICE,
                 "female-1": "en-US-NancyMultilingualNeural",
-                "female-2": "en-US-AmandaMultilingualNeural",
+                "female-2": "en-US-PhoebeMultilingualNeural",
                 "female-3": "en-US-EmmaMultilingualNeural",
                 "female-4": "en-US-ShimmerTurboMultilingualNeural",
                 "male-1": "en-US-AdamMultilingualNeural",

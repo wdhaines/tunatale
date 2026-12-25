@@ -66,15 +66,17 @@ register(
             # own (Florian with a German accent, as Giuseppe's is Italian in
             # nb); Petra and Rok speak only sl-SI and get stand-ins. Median F0
             # on 6 Slovene lines: Petra 185.7, Emma 166.9, Florian 122.5,
-            # Rok 91.0 — Petra above Emma, so Amanda (234.0 in English) above
-            # Emma (204.1); Rok -> Adam 105.9, below Florian's English 135.1.
+            # Rok 91.0. Petra -> Nancy 175.8, clear of Emma's 204.1 but below
+            # her, where Petra sits above: the owner took Nancy over Amanda
+            # (234.0, "a bit slow and stilted"), 2026-12-19. Rok -> Adam 105.9,
+            # below Florian's English 135.1.
             tts_en_voice_map={
                 "narration": NARRATOR_VOICE,
-                "female-1": "en-US-AmandaMultilingualNeural",
+                "female-1": "en-US-NancyMultilingualNeural",
                 "female-2": "en-US-EmmaMultilingualNeural",
                 "male-1": "en-US-AdamMultilingualNeural",
                 "male-2": "de-DE-FlorianMultilingualNeural",
-                "female": "en-US-AmandaMultilingualNeural",
+                "female": "en-US-NancyMultilingualNeural",
                 "male": "en-US-AdamMultilingualNeural",
             },
             # Per-voice loudness gains (dB) applied at assembly, target −20.0

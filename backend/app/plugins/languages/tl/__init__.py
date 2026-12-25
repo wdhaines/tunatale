@@ -76,17 +76,18 @@ register(
             # Who reads each dialogue role's English (tunatale-ucpg, 2026-09-29),
             # the Norwegian rule: Emma and Samuel are Multilingual and read their
             # own; Blessica and Angelo speak only fil-PH and get stand-ins.
-            # Blessica sits above Emma in Tagalog (210.2 vs 170.7 Hz), so her
-            # stand-in sits above Emma in English too: Amanda 234.0 vs Emma
-            # 204.1. Angelo -> Adam 105.9 (Samuel reads English at 148.0).
+            # Blessica sits above Emma in Tagalog (210.2 vs 170.7 Hz); in English
+            # her stand-in sits below: Nancy 175.8 vs Emma 204.1. The owner took
+            # Nancy over Amanda (234.0, "a bit slow and stilted"), 2026-12-19.
+            # Angelo -> Adam 105.9 (Samuel reads English at 148.0).
             # key-phrases is not a dialogue role: its gloss is the narrator's.
             tts_en_voice_map={
                 "narration": NARRATOR_VOICE,
-                "female-1": "en-US-AmandaMultilingualNeural",
+                "female-1": "en-US-NancyMultilingualNeural",
                 "female-2": "en-US-EmmaMultilingualNeural",
                 "male-1": "en-US-AdamMultilingualNeural",
                 "male-2": "en-US-SamuelMultilingualNeural",
-                "female": "en-US-AmandaMultilingualNeural",
+                "female": "en-US-NancyMultilingualNeural",
                 "male": "en-US-AdamMultilingualNeural",
             },
             # Per-voice loudness gains (dB) applied at assembly, target −20.0

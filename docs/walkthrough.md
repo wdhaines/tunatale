@@ -622,7 +622,7 @@ for code in ('sl', 'no', 'tl', 'ceb'):
 == sl  (5 voices have a measured gain)
   narrator    en-US-DavisMultilingualNeural            reads English as (narrator)
   narration   en-US-DavisMultilingualNeural            reads English as en-US-DavisMultilingualNeural
-  female-1    sl-SI-PetraNeural                        reads English as en-US-AmandaMultilingualNeural
+  female-1    sl-SI-PetraNeural                        reads English as en-US-NancyMultilingualNeural
   female-2    en-US-EmmaMultilingualNeural             reads English as en-US-EmmaMultilingualNeural
   male-1      sl-SI-RokNeural                          reads English as en-US-AdamMultilingualNeural
   male-2      de-DE-FlorianMultilingualNeural          reads English as de-DE-FlorianMultilingualNeural
@@ -630,7 +630,7 @@ for code in ('sl', 'no', 'tl', 'ceb'):
   narrator    en-US-DavisMultilingualNeural            reads English as (narrator)
   narration   en-US-DavisMultilingualNeural            reads English as en-US-DavisMultilingualNeural
   female-1    nb-NO-PernilleNeural                     reads English as en-US-NancyMultilingualNeural
-  female-2    nb-NO-IselinNeural                       reads English as en-US-AmandaMultilingualNeural
+  female-2    nb-NO-IselinNeural                       reads English as en-US-PhoebeMultilingualNeural
   female-3    en-US-EmmaMultilingualNeural             reads English as en-US-EmmaMultilingualNeural
   female-4    en-US-ShimmerTurboMultilingualNeural     reads English as en-US-ShimmerTurboMultilingualNeural
   male-1      nb-NO-FinnNeural                         reads English as en-US-AdamMultilingualNeural
@@ -640,7 +640,7 @@ for code in ('sl', 'no', 'tl', 'ceb'):
 == tl  (6 voices have a measured gain)
   narrator    en-US-DavisMultilingualNeural            reads English as (narrator)
   narration   en-US-DavisMultilingualNeural            reads English as en-US-DavisMultilingualNeural
-  female-1    fil-PH-BlessicaNeural                    reads English as en-US-AmandaMultilingualNeural
+  female-1    fil-PH-BlessicaNeural                    reads English as en-US-NancyMultilingualNeural
   female-2    en-US-EmmaMultilingualNeural             reads English as en-US-EmmaMultilingualNeural
   male-1      fil-PH-AngeloNeural                      reads English as en-US-AdamMultilingualNeural
   male-2      en-US-SamuelMultilingualNeural           reads English as en-US-SamuelMultilingualNeural

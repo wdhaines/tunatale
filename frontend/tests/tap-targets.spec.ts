@@ -42,6 +42,9 @@ async function answers(page: Page) {
 		lessons: [{ lesson_id: `${LEAD}-1`, listen_count: 1, last_listened_at: '2026-12-02T10:00:00+00:00' }],
 	});
 	await answer(/\/api\/review-sessions$/, { sessions: [SESSION] });
+	// The lesson page these taps open waits for both. Left to the shared backend, one lost
+	// answer held the page on Home for the whole 5 s (2026-12-25). Only the address matters here.
+	await page.route(/\/api\/(story|audio\/lesson)\//, (route) => route.fulfill({ status: 404, json: { detail: 'none' } }));
 }
 
 /** Where *box* is once it is there and still: a list redraws as its answers land. */

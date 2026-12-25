@@ -87,7 +87,8 @@ class Language:
             # ⚠️ Until this table existed it was empty, so the narrator's
             # -0.9 dB (2026-09-13) reached lesson TITLES and never one English
             # line in a section — tests asked the "no" table, the renderer
-            # asks "en". Guy stays: stored lessons pin him until rebuilt.
+            # asks "en". Guy and Amanda (in no map since 2026-12-25) stay:
+            # stored lessons pin them until rebuilt.
             tts_voice_gain_db={
                 "en-US-DavisMultilingualNeural": 1.1,
                 "en-US-NancyMultilingualNeural": 2.1,
