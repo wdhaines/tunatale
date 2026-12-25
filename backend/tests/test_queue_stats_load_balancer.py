@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from app.plugins.anki_sync.sqlite_reader import find_deck_tree_ids
 from app.srs.anki_mirror.load_balancer import LOAD_BALANCE_DAYS
 from app.srs.anki_mirror.protobuf_wire import anki_today_col_day
 from app.srs.anki_mirror.queue_stats import (
@@ -395,28 +396,53 @@ class TestMultiDeckPresetWarning:
     def test_single_deck_no_warning(self, caplog):
         conn = self._conn_with_decks({"0. Slovene": 555, "Default": 1})
         with caplog.at_level(logging.WARNING):
-            warn_if_multi_deck_preset(conn, "0. Slovene")
+            warn_if_multi_deck_preset(conn, "0. Slovene", own_deck_ids=[1])
         assert not any("preset" in r.message for r in caplog.records)
         conn.close()
 
     def test_two_decks_same_preset_warns(self, caplog):
         conn = self._conn_with_decks({"0. Slovene": 555, "Other": 555})
         with caplog.at_level(logging.WARNING):
-            warn_if_multi_deck_preset(conn, "0. Slovene")
+            warn_if_multi_deck_preset(conn, "0. Slovene", own_deck_ids=[1])
         assert any("preset" in r.message for r in caplog.records)
         conn.close()
+
+    def _warnings_for_tree(self, deck_confs: dict[str, int], deck_name: str, caplog) -> list[str]:
+        """The warnings for *deck_name* with the ids sync passes: its real deck tree."""
+        conn = self._conn_with_decks(deck_confs)
+        conn.execute("CREATE TABLE col (decks TEXT)")
+        conn.execute("INSERT INTO col VALUES ('')")
+        with caplog.at_level(logging.WARNING):
+            warn_if_multi_deck_preset(conn, deck_name, own_deck_ids=find_deck_tree_ids(conn, deck_name))
+        conn.close()
+        return [r.getMessage() for r in caplog.records]
+
+    def test_own_subdeck_on_the_preset_is_quiet(self, caplog):
+        """TT reads the whole deck tree, so a subdeck hides no due card (tunatale-cj08)."""
+        decks = {"1. Binisayâ": 555, "1. Binisayâ\x1fTunaTale": 555, "Default": 1}
+        assert self._warnings_for_tree(decks, "1. Binisayâ", caplog) == []
+
+    def test_unrelated_deck_beside_own_subdeck_warns_and_is_the_only_one_named(self, caplog):
+        decks = {"1. Binisayâ": 555, "1. Binisayâ\x1fTunaTale": 555, "Other\x1fSub": 555}
+        [message] = self._warnings_for_tree(decks, "1. Binisayâ", caplog)
+        assert "(Other::Sub)" in message
+
+    def test_sibling_sharing_the_name_prefix_still_warns(self, caplog):
+        decks = {"1. Binisayâ": 555, "1. Binisayâ Extra": 555}
+        [message] = self._warnings_for_tree(decks, "1. Binisayâ", caplog)
+        assert "(1. Binisayâ Extra)" in message
 
     def test_unknown_deck_no_warning(self, caplog):
         conn = self._conn_with_decks({"0. Slovene": 555})
         with caplog.at_level(logging.WARNING):
-            warn_if_multi_deck_preset(conn, "Nonexistent")
+            warn_if_multi_deck_preset(conn, "Nonexistent", own_deck_ids=[])
         assert not caplog.records
         conn.close()
 
     def test_no_decks_table_no_warning(self, caplog):
         conn = sqlite3.connect(":memory:")
         with caplog.at_level(logging.WARNING):
-            warn_if_multi_deck_preset(conn, "0. Slovene")
+            warn_if_multi_deck_preset(conn, "0. Slovene", own_deck_ids=[1])
         assert not caplog.records
         conn.close()
 
@@ -425,5 +451,5 @@ class TestMultiDeckPresetWarning:
         conn = sqlite3.connect(":memory:")
         conn.close()
         with caplog.at_level(logging.WARNING):
-            warn_if_multi_deck_preset(conn, "0. Slovene")  # must not raise
+            warn_if_multi_deck_preset(conn, "0. Slovene", own_deck_ids=[1])  # must not raise
         assert not caplog.records
