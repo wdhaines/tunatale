@@ -271,7 +271,7 @@
     "Text": "{{c1::Hvor er hun?}}",
     "Speaker": "",
     "CueSpeaker": "<span class=\"tt-step\">2 / 2</span>",
-    "Cue": "<div class=\"tt-part\">[sound:drill_cue_0.mp3][sound:drill_answer_0.mp3]<div><div>Han er der. → Hvor er han?</div></div></div><div class=\"tt-part tt-sub\">[sound:drill_cue_1.mp3]<div><div>Hun er her. → ?</div></div></div>",
+    "Cue": "<div class=\"tt-part\">[sound:drill_cue_0.mp3]<div><div>Han er der.</div></div></div><div class=\"tt-part\">[sound:drill_answer_0.mp3]<div><div>→ Hvor er han?</div></div></div><div class=\"tt-part tt-sub\">[sound:drill_cue_1.mp3]<div><div>Hun er her. → ?</div></div></div>",
     "CueAudio": "",
     "AnswerAudio": "[sound:drill_answer_1.mp3]",
     "Picture": "",
@@ -282,8 +282,8 @@
     "Source": "Wolff 1 practice · drill 2"
    },
    "ord": 0,
-   "front": "<div class=\"tt-card tt-front\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\"><span class=\"tt-step\">2 / 2</span></div><div class=\"tt-bubble\"><span class=\"tt-text\"><div class=\"tt-part\">[anki:play:q:0][anki:play:q:1]<div><div>Han er der. → Hvor er han?</div></div></div><div class=\"tt-part tt-sub\">[anki:play:q:2]<div><div>Hun er her. → ?</div></div></div></span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\"></div><div class=\"tt-bubble tt-line\"><span class=\"tt-text\"><span class=\"cloze\" data-cloze=\"Hvor&#x20;er&#x20;hun&#x3F;\" data-ordinal=\"1\">[...]</span></span></div></div></div>",
-   "back": "<div class=\"tt-card tt-back\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\"><span class=\"tt-step\">2 / 2</span></div><div class=\"tt-bubble\"><span class=\"tt-text\"><div class=\"tt-part\">[anki:play:a:0][anki:play:a:1]<div><div>Han er der. → Hvor er han?</div></div></div><div class=\"tt-part tt-sub\">[anki:play:a:2]<div><div>Hun er her. → ?</div></div></div></span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\"></div><div class=\"tt-bubble tt-line\">[anki:play:a:3]<span class=\"tt-text\"><span class=\"cloze\" data-ordinal=\"1\">Hvor er hun?</span></span></div></div><div class=\"tt-focus\"></div><div class=\"tt-en\"></div><div class=\"tt-folds\"></div></div>",
+   "front": "<div class=\"tt-card tt-front\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\"><span class=\"tt-step\">2 / 2</span></div><div class=\"tt-bubble\"><span class=\"tt-text\"><div class=\"tt-part\">[anki:play:q:0]<div><div>Han er der.</div></div></div><div class=\"tt-part\">[anki:play:q:1]<div><div>→ Hvor er han?</div></div></div><div class=\"tt-part tt-sub\">[anki:play:q:2]<div><div>Hun er her. → ?</div></div></div></span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\"></div><div class=\"tt-bubble tt-line\"><span class=\"tt-text\"><span class=\"cloze\" data-cloze=\"Hvor&#x20;er&#x20;hun&#x3F;\" data-ordinal=\"1\">[...]</span></span></div></div></div>",
+   "back": "<div class=\"tt-card tt-back\"><div class=\"tt-turn tt-them\"><div class=\"tt-who\"><span class=\"tt-step\">2 / 2</span></div><div class=\"tt-bubble\"><span class=\"tt-text\"><div class=\"tt-part\">[anki:play:a:0]<div><div>Han er der.</div></div></div><div class=\"tt-part\">[anki:play:a:1]<div><div>→ Hvor er han?</div></div></div><div class=\"tt-part tt-sub\">[anki:play:a:2]<div><div>Hun er her. → ?</div></div></div></span></div></div><div class=\"tt-turn tt-you\"><div class=\"tt-who\"></div><div class=\"tt-bubble tt-line\">[anki:play:a:3]<span class=\"tt-text\"><span class=\"cloze\" data-ordinal=\"1\">Hvor er hun?</span></span></div></div><div class=\"tt-focus\"></div><div class=\"tt-en\"></div><div class=\"tt-folds\"></div></div>",
    "front_av": [
     "drill_cue_0.mp3",
     "drill_answer_0.mp3",

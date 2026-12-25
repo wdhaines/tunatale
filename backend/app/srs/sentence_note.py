@@ -252,7 +252,7 @@ def drill_note_fields(view: DrillView, *, media: dict[str, str], source: str) ->
     as cloze 1, then its English where the lesson gives the step one (``.tt-pe``, as
     under each part of the cue: in the answer's bubble, hidden on the front by the
     CSS); ``Cue`` is the parts of the prompt, one row each with its play
-    buttons and its English (:func:`_drill_cue`, layout A); ``CueAudio`` is empty
+    button and its English (:func:`_drill_cue`, layout A); ``CueAudio`` is empty
     (the takes are in the rows) and ``AnswerAudio`` plays the answer. *media* maps a part's media kind (``view.*_media``)
     to its file; a part missing from it has no ``[sound:]``. ``English`` is only
     where an exercise's item is from. No speaker: the
@@ -282,7 +282,7 @@ def drill_note_fields(view: DrillView, *, media: dict[str, str], source: str) ->
 def _drill_cue(view: DrillView, media: dict[str, str]) -> str:
     """A drill step's cue as layout A draws it (tunatale-h0q3.105, the owner's pick): one row per part.
 
-    Each row is the part's play buttons, then its text, then its English (``.tt-pe``,
+    Each row is the part's play button, then its text, then its English (``.tt-pe``,
     tunatale-h0q3.79) under it. The CSS hides ``.tt-pe`` on the front, so the front
     stays Cebuano, and shows it on the back, inside the cue bubble. The parts' takes
     sit in their rows rather than in ``CueAudio``: each play button is beside the
@@ -291,7 +291,8 @@ def _drill_cue(view: DrillView, media: dict[str, str]) -> str:
 
     - a plain step: the cue;
     - a substitution: the sentence before, then ``+ cue`` (``.tt-sub``);
-    - a transformation: the worked pair ``cue → answer``, then ``cue → ?`` (``.tt-sub``).
+    - a transformation: the worked pair's ``cue``, its ``→ answer`` (a row each, so each has
+      its own play button: the owner, tunatale-fcoz), then ``cue → ?`` (``.tt-sub``).
     """
     sound = lambda kind: _sound(media.get(kind)) if kind else ""  # noqa: E731
     if view.before is None:
@@ -299,9 +300,9 @@ def _drill_cue(view: DrillView, media: dict[str, str]) -> str:
     if view.before_cue is None:
         first = _part(sound(view.before_media), view.before, view.before_english)
         return first + _part(sound(view.cue_media), f"+ {view.cue}", view.cue_english, sub=True)
-    pair = " → ".join(e for e in (view.before_cue_english, view.before_english) if e)
-    first = _part(sound(view.before_cue_media) + sound(view.before_media), f"{view.before_cue} → {view.before}", pair)
-    return first + _part(sound(view.cue_media), f"{view.cue} → ?", view.cue_english, sub=True)
+    pair = _part(sound(view.before_cue_media), view.before_cue, view.before_cue_english)
+    pair += _part(sound(view.before_media), f"→ {view.before}", view.before_english)
+    return pair + _part(sound(view.cue_media), f"{view.cue} → ?", view.cue_english, sub=True)
 
 
 def _part(sounds: str, text: str, english: str | None, *, sub: bool = False) -> str:

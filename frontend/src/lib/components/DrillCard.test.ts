@@ -1551,6 +1551,20 @@ describe("a card drawn from its note (h0q3.81)", () => {
     expect(container.textContent!.split("She is here.")).toHaveLength(2);
   });
 
+  // tunatale-fcoz (owner, 2026-12-25): the worked pair is two rows, one play button each.
+  it("a transformation drill: one row and one play button per sentence", () => {
+    const { container } = show("transformation-drill");
+    const rows = [...container.querySelectorAll(".tt-them .tt-part")].map((row) => [
+      [...row.querySelectorAll(".replay-button")].map((b) => b.getAttribute("data-src")),
+      row.querySelector(":scope > div > div:first-child")!.textContent,
+    ]);
+    expect(rows).toEqual([
+      [["/api/srs/media/drill_cue_0.mp3"], "Han er der."],
+      [["/api/srs/media/drill_answer_0.mp3"], "→ Hvor er han?"],
+      [["/api/srs/media/drill_cue_1.mp3"], "Hun er her. → ?"],
+    ]);
+  });
+
   it("a card with no clip on a side has no audio element", () => {
     const { container } = show("same-speaker");
     expect(container.querySelector("audio")).toBeNull();
