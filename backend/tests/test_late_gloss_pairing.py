@@ -18,6 +18,7 @@ from app.cards.dictionary_extras import also_line
 from app.main import app
 from app.models.srs_item import Direction, SRSState
 from app.models.syntactic_unit import SyntacticUnit
+from app.plugins.languages.ceb.handbook_spelling import strip_accents
 from app.srs.database import SRSDatabase
 from tests.test_api_base_cards import _stub_word
 
@@ -198,6 +199,59 @@ class TestTheStandInMadeAPair:
         assert _production(db, gilayon) == _PAIRED
         assert (_pairs(db, gilayon), _pairs(db, dayon)) == before
         assert all(before)
+
+    @pytest.mark.parametrize("listed_too", [False, True], ids=["recorded only", "recorded and listed"])
+    @pytest.mark.parametrize("gloss", ["now", "zzz"], ids=["fits the recorded partner", "fits neither"])
+    def test_a_recorded_partner_holds_the_card_when_the_listed_one_goes(self, listed_too, gloss):
+        """tunatale-fau0.10: taking the listed pair back turned the card on again beside the recorded partner's."""
+        db = SRSDatabase(":memory:")
+        if listed_too:
+            dayon = _add(db, "dayon", "come in")
+        karon, gilayon = _add(db, "karon", "now"), _add(db, "gilayon", "come in")
+        db.record_same_meaning(gilayon, karon)
+        assert _production(db, gilayon) == _PAIRED
+
+        _late(db, gilayon, gloss)
+
+        assert _production(db, gilayon) == _PAIRED
+        assert _production(db, karon) == _NOT_PAIRED
+        assert (_pairs(db, gilayon), _pairs(db, karon)) == (["also: karón"], ["also: gilayón"])
+        if listed_too:
+            assert _pairs(db, dayon) == []
+
+    @pytest.mark.parametrize("recorded", [False, True], ids=["listed only", "listed and recorded"])
+    @pytest.mark.parametrize("gloss", ["immediately", "right away, immediately"])
+    def test_a_gloss_that_still_fits_the_listed_partner_keeps_their_lines(self, recorded, gloss):
+        """The recorded partner holds the card's state only; the listed pair is looked for again (review of PR 687)."""
+        db = SRSDatabase(":memory:")
+        dayon, karon = _add(db, "dayon", "immediately, right away"), _add(db, "karon", "now")
+        gilayon = _add(db, "gilayon", "right away")
+        if recorded:
+            db.record_same_meaning(gilayon, karon)
+
+        def lines() -> list[list[str]]:
+            """Without accents: the late meaning settles gilayon's spelling, so its line may gain one."""
+            return [sorted(strip_accents(p) for p in _pairs(db, cid)) for cid in (gilayon, dayon, karon)]
+
+        want = [
+            ["also: dayon", *(["also: karon"] if recorded else [])],
+            ["also: gilayon"],
+            ["also: gilayon"] * recorded,
+        ]
+        assert lines() == want, "control: paired at the insert"
+        _late(db, gilayon, gloss)
+        assert lines() == want
+        assert _production(db, gilayon) == _PAIRED
+
+    def test_a_recorded_partner_no_longer_asked_does_not_hold_the_card(self):
+        """Suspended itself, it asks for nothing, so with the listed pair gone the card is the only one left."""
+        db = SRSDatabase(":memory:")
+        _add(db, "dayon", "come in")
+        karon, gilayon = _add(db, "karon", "now"), _add(db, "gilayon", "come in")
+        db.record_same_meaning(gilayon, karon)
+        db.set_suspended(karon, True, Direction.PRODUCTION)
+        _late(db, gilayon, "zzz")
+        assert _production(db, gilayon) == _NOT_PAIRED
 
     def test_a_recorded_pair_of_verb_fronts_stays(self):
         """The record holds the fronts ("å mene"), the table the words ("mene")."""

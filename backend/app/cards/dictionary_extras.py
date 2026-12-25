@@ -59,6 +59,24 @@ def dictionary_extras(code: str, word: str, english: str, disambig: str = "") ->
     )
 
 
+def note_layers_for_meaning(code: str, word: str, english: str, disambig: str = "") -> dict[str, str]:
+    """The dictionary layers of a note whose meaning became *english*, by Anki field name (tunatale-fau0.10).
+
+    Every layer is named: one this meaning does not have is "", so the old meaning's is
+    cleared. Empty when the dictionary has no answer, so the note keeps what it holds.
+    The Also line is not a layer; it follows its own rule (:func:`also_keeping_same_meaning`).
+    """
+    fields = dictionary_note_fields(code, word, english, disambig)
+    if not fields.keys() - {ALSO_FIELD}:  # a short-form line comes whatever the English is: no answer about it
+        return {}
+    profile = get_profile(get_vocab_notetype(code).name, code)
+    return {
+        spec.field_name: fields.get(spec.field_name, "")
+        for spec in profile.back_fields
+        if spec.field_name != ALSO_FIELD
+    }
+
+
 def extras_for_new_meaning(
     code: str, word: str, english: str, disambig: str, current: tuple[BackField, ...]
 ) -> tuple[BackField, ...]:
