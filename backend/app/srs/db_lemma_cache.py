@@ -6,6 +6,7 @@ image_query_cache memoization tables.
 """
 
 from app.models.srs_item import SRSItem
+from app.srs.sentence_card import SENTENCE_KEY_PREFIX
 
 
 class DbLemmaCacheMixin:
@@ -114,14 +115,18 @@ class DbLemmaCacheMixin:
     ) -> list[tuple[int, str, str | None]]:
         """Return (id, text, lemma_key) for collocations of at least min_word_count words.
 
+        Not the sentence cards: their words are used in their own meanings, so a line that
+        holds one is read and graded word by word, not as one phrase.
+
         lemma_key is the space-joined lemma tuple for multi-word span matching
         (NULL until first computed). Read by transcript._build_collocation_index,
         which lazily fills any NULL via set_lemma_key.
         """
         with self._get_conn() as conn:
             rows = conn.execute(
-                "SELECT id, text, lemma_key FROM collocations WHERE language_code = ? AND word_count >= ?",
-                (language_code, min_word_count),
+                "SELECT id, text, lemma_key FROM collocations WHERE language_code = ? AND word_count >= ?"
+                " AND disambig_key NOT LIKE ? || '%'",
+                (language_code, min_word_count, SENTENCE_KEY_PREFIX),
             ).fetchall()
         return [(row["id"], row["text"], row["lemma_key"]) for row in rows]
 

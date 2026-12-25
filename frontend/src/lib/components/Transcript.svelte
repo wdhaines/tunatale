@@ -690,7 +690,6 @@
 										<Tooltip
 											translation={segment.words[0].collocation_translation}
 											suppressed={drilledIn}
-											word={segment.words[0]}
 											gradeLabel={collUndoable ? t('transcript.gradeUndo') : null}
 											onGrade={collUndoable ? () => void onCollocationUndo!(segment.span_id) : null}
 											ratings={
