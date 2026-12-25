@@ -17,6 +17,7 @@ import { hasNamesTracks, roleDue, roleOrder } from "#lib/playback/roleTrack.js";
 import { listenedStore } from "#lib/stores/listened.svelte.js";
 import { prefetchPrefStore } from "#lib/stores/prefetchPref.svelte.js";
 import { takeRoleEnglishPref } from "#lib/stores/takeRoleEnglishPref.svelte.js";
+import { mediaTrace } from "#lib/mediaTrace.js";
 import { takeRoleNamesPref } from "#lib/stores/takeRoleNamesPref.svelte.js";
 import { AUDIO_CACHE, LESSON_CACHE } from "#lib/sw/audio-cache.js";
 import { type NetworkInformationLike, prefetchAudioUrls } from "#lib/sw/prefetch.js";
@@ -144,7 +145,7 @@ export async function openLesson(curriculumId: string, lessonId: string): Promis
   return answered ? answers : ((await kept(curriculumId, lessonId)) ?? answers);
 }
 
-/** The recordings hands-free will play of the lesson, in order. */
+/** The passes hands-free will play of the lesson, in order. */
 function willPlay(audio: LessonAudio, inDialogueRun: boolean): string[] {
   const types = new Set(audio.sections.map((s) => s.section_type));
   const has = (pass: HandsFreePass) => types.has(PASS_SECTION[pass]);
@@ -153,15 +154,23 @@ function willPlay(audio: LessonAudio, inDialogueRun: boolean): string[] {
     : lessonPasses(has("role"), has("role") && types.size === 1);
   const skipped = handsFreePassesPref.forLesson(passes).skippedSections;
   const sequence = inDialogueRun ? passes.map((p) => PASS_SECTION[p]) : HANDS_FREE_SEQUENCE;
-  const ids = sequence
-    .filter((type) => types.has(type) && !skipped.includes(type))
-    .map((type) =>
-      type === "take_role"
-        ? roleRecording(audio)
-        : audio.sections.find((s) => s.section_type === type)!.audio_id,
-    );
-  // A lesson from before sections had their own recordings has one for everything.
-  return ids.length > 0 ? ids : [audio.audio_id];
+  return sequence.filter((type) => types.has(type) && !skipped.includes(type));
+}
+
+/** Where the recordings of these passes are. */
+function urlsOf(audio: LessonAudio, passes: string[]): string[] {
+  const ids = passes.map((type) =>
+    type === "take_role"
+      ? roleRecording(audio)
+      : audio.sections.find((s) => s.section_type === type)!.audio_id,
+  );
+  return ids.map((id) => api.audioUrl(id));
+}
+
+/** All of them; a lesson from before sections had their own recordings has one for everything. */
+function allUrls(audio: LessonAudio, inDialogueRun: boolean): string[] {
+  const passes = willPlay(audio, inDialogueRun);
+  return passes.length > 0 ? urlsOf(audio, passes) : [api.audioUrl(audio.audio_id)];
 }
 
 /** The Take a Role recording a study of the lesson opens with, as the player picks it. */
@@ -179,17 +188,20 @@ function roleRecording(audio: LessonAudio): string {
 /** Whether every recording that will play is on the device. */
 async function recordingsKept(audio: LessonAudio, inDialogueRun: boolean): Promise<boolean> {
   const cache = await caches.open(AUDIO_CACHE);
-  const found = await Promise.all(
-    willPlay(audio, inDialogueRun).map((id) => cache.match(api.audioUrl(id))),
-  );
+  const found = await Promise.all(allUrls(audio, inDialogueRun).map((url) => cache.match(url)));
   return found.every((r) => r !== undefined);
 }
 
-const fetchRecordings = (audio: LessonAudio, inDialogueRun: boolean) =>
-  prefetchAudioUrls(
-    willPlay(audio, inDialogueRun).map((id) => api.audioUrl(id)),
-    { caches, fetch: (url) => fetch(url) },
-  );
+const fetchRecordings = (urls: string[]) => prefetchAudioUrls(urls, { caches, fetch: fetchTimed });
+
+/** The worker answers once it has the whole recording, so this is what the link gave on a drive. */
+async function fetchTimed(url: string): Promise<Response> {
+  const asked = Date.now();
+  const answer = await fetch(url);
+  const kb = Math.round(Number(answer.headers.get("content-length")) / 1000);
+  mediaTrace(`ahead:got kb=${kb} ms=${Date.now() - asked} status=${answer.status}`);
+  return answer;
+}
 
 // The next lesson last fetched whole: each pass calls downloadAhead again.
 let fetchedNext = "";
@@ -206,22 +218,35 @@ export async function downloadAhead(
   audio: LessonAudio,
   inDialogueRun: boolean,
   nextLessonId: string | null,
+  pass: string | null,
 ): Promise<void> {
   const { connection } = navigator as Navigator & { connection?: NetworkInformationLike };
   if (!prefetchPrefStore.enabled || connection?.saveData || !globalThis.caches) return;
   try {
-    await fetchRecordings(audio, inDialogueRun);
-    if (nextLessonId === null || nextLessonId === fetchedNext) return;
-    const { answers, answered } = await ask(curriculumId, nextLessonId);
-    if (!answered) return;
-    if (answers.audio) {
-      await fetchRecordings(answers.audio, inDialogueRun);
-      if (!(await recordingsKept(answers.audio, inDialogueRun))) return;
-    }
-    fetchedNext = nextLessonId;
+    const urls = allUrls(audio, inDialogueRun);
+    // What is behind the learner comes last: on a slow link it held up what they skipped to.
+    const here = Math.max(0, willPlay(audio, inDialogueRun).indexOf(pass ?? ""));
+    await fetchRecordings(urls.slice(here));
+    if (nextLessonId !== null) await fetchNextLesson(curriculumId, nextLessonId, inDialogueRun);
+    await fetchRecordings(urls.slice(0, here));
   } catch {
     // No network now.
   }
+}
+
+async function fetchNextLesson(
+  curriculumId: string,
+  lessonId: string,
+  inDialogueRun: boolean,
+): Promise<void> {
+  if (lessonId === fetchedNext) return;
+  const { answers, answered } = await ask(curriculumId, lessonId);
+  if (!answered) return;
+  if (answers.audio) {
+    await fetchRecordings(allUrls(answers.audio, inDialogueRun));
+    if (!(await recordingsKept(answers.audio, inDialogueRun))) return;
+  }
+  fetchedNext = lessonId;
 }
 
 /**

@@ -231,7 +231,7 @@
 	// the next one, so a signal lost on the way stops neither (tunatale-h0q3.125).
 	$effect(() => {
 		if (!audio || !playbackController?.playing || !playbackController.handsFree) return;
-		void playbackController.activeSectionType; // each pass tries again what the last could not fetch
+		const pass = playbackController.activeSectionType; // each pass tries again what the last could not fetch
 		const course = data.curriculum.id;
 		let next = nextLesson?.lesson_id ?? null;
 		if (runPlace) {
@@ -239,7 +239,7 @@
 			next = place && dialogueRun.lessonOf(course, place);
 		}
 		if (handsFreePref.repeat || next === data.lesson.id) next = null;
-		void downloadAhead(course, audio, runPlace !== null, next);
+		void downloadAhead(course, audio, runPlace !== null, next, pass);
 	});
 
 	function playEverything() {

@@ -480,24 +480,31 @@ describe("a dialogues-only run", () => {
       const m = await mount(run, [dialogue(1), dialogue(3)], mode);
       expect(ahead).not.toHaveBeenCalled();
       m.play();
-      await waitFor(() => expect(ahead).toHaveBeenLastCalledWith("cid-1", trackAudio, inRun, next));
-      // Each pass tries again what the last one could not fetch.
-      ahead.mockClear();
+      await waitFor(() =>
+        expect(ahead).toHaveBeenLastCalledWith("cid-1", trackAudio, inRun, next, "natural_speed"),
+      );
+      // Each pass tries again what the last one could not fetch, and starts from itself.
       m.endPass();
-      await waitFor(() => expect(ahead).toHaveBeenCalled());
+      await waitFor(() =>
+        expect(ahead).toHaveBeenLastCalledWith("cid-1", trackAudio, inRun, next, "slow_speed"),
+      );
     });
 
     it("the only dialogue of a run has no other to fetch", async () => {
       const m = await mount({ round: 0, day: 1 }, [dialogue(1)]);
       m.play();
-      await waitFor(() => expect(ahead).toHaveBeenCalledWith("cid-1", trackAudio, true, null));
+      await waitFor(() =>
+        expect(ahead).toHaveBeenCalledWith("cid-1", trackAudio, true, null, "natural_speed"),
+      );
     });
 
     it("the last lesson of a course has none either", async () => {
       mockGetProgress.mockResolvedValue([progress[0]] as never);
       const m = await mount(null, []);
       m.play();
-      await waitFor(() => expect(ahead).toHaveBeenCalledWith("cid-1", trackAudio, false, null));
+      await waitFor(() =>
+        expect(ahead).toHaveBeenCalledWith("cid-1", trackAudio, false, null, "natural_speed"),
+      );
     });
 
     it("nothing when hands-free is off", async () => {

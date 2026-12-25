@@ -11,6 +11,7 @@ vi.mock("#lib/api.js", () => ({
 }));
 
 import { api } from "#lib/api.js";
+import { readMediaTrace, setMediaTraceEnabled } from "#lib/mediaTrace.js";
 import { AUDIO_CACHE, LESSON_CACHE } from "#lib/sw/audio-cache.js";
 import { listenedStore } from "#lib/stores/listened.svelte.js";
 import { prefetchPrefStore } from "#lib/stores/prefetchPref.svelte.js";
@@ -529,37 +530,96 @@ describe("downloadAhead", () => {
 
   it("fetches this lesson's passes, then the next lesson with its own", async () => {
     keepRecordings("natural_speed-1");
-    await downloadAhead("c1", audio as never, true, "l2");
+    await downloadAhead("c1", audio as never, true, "l2", null);
     expect(fetched).toEqual(["slow_speed-2", "translated-3", "n2"].map(recording));
     noNetwork();
     expect(await opens(true, "l2")).toBe(true);
   });
 
+  // On a slow link the passes behind the learner held up the one they had skipped to (tunatale-h0q3.127).
+  it("starts with the pass being played, and fetches what is behind it after the next lesson", async () => {
+    await downloadAhead("c1", audio as never, false, "l8", "slow_speed");
+    const order = ["slow_speed-2", "translated-3", "n2", "key_phrases-0", "natural_speed-1"];
+    expect(fetched).toEqual(order.map(recording));
+  });
+
+  it.each([
+    ["is already on the device", async () => downloadAhead("c1", next as never, false, "l9", null)],
+    ["gives no answer", async () => noNetwork()],
+  ])("fetches what is behind also when the next lesson %s", async (_name, set) => {
+    await set();
+    fetched.length = 0;
+    buckets.clear();
+    await downloadAhead("c1", audio as never, false, "l9", "translated");
+    const order = ["translated-3", "key_phrases-0", "natural_speed-1", "slow_speed-2"];
+    expect(fetched).toEqual(order.map(recording));
+  });
+
+  it("counts passes: Take a Role has several recordings, and one of them is the pass", async () => {
+    const lessonWithRole = {
+      ...roles,
+      sections: [
+        { audio_id: "keys", section_type: "key_phrases" },
+        ...roles.sections,
+        { audio_id: "drill", section_type: "affix_drill" },
+      ],
+    };
+    await downloadAhead("c1", lessonWithRole as never, false, null, "take_role");
+    expect(fetched).toEqual(["ana-names", "drill", "keys"].map(recording));
+    fetched.length = 0;
+    buckets.clear();
+    await downloadAhead("c1", lessonWithRole as never, false, null, "affix_drill");
+    expect(fetched).toEqual(["drill", "keys", "ana-names"].map(recording));
+  });
+
+  it("keeps the old order for a pass hands-free does not play", async () => {
+    await downloadAhead("c1", audio as never, false, null, "en_translated");
+    expect(fetched).toEqual(audio.sections.map((s) => recording(s.audio_id)));
+  });
+
+  it("a lesson from before passes had recordings has one for everything", async () => {
+    await downloadAhead("c1", audioOf([]) as never, false, null, "natural_speed");
+    expect(fetched).toEqual([recording("full")]);
+  });
+
+  it("the trace says how fast the link was, a line a recording", async () => {
+    setMediaTraceEnabled(true);
+    vi.stubGlobal("fetch", async () => {
+      vi.setSystemTime(Date.now() + 1500);
+      return new Response("sound", { headers: { "content-length": "646200" } });
+    });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await downloadAhead("c1", audioOf(["natural_speed"]) as never, true, null, null);
+    const lines = readMediaTrace().filter((line) => line.includes("ahead:"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("ahead:got kb=646 ms=1500 status=200");
+  });
+
   it("works on mobile data", async () => {
     connection({ type: "cellular", saveData: false });
-    await downloadAhead("c1", audio as never, true, null);
+    await downloadAhead("c1", audio as never, true, null, null);
     expect(fetched.length).toBe(3);
     expect(api.getLesson).not.toHaveBeenCalled();
   });
 
   it("asks for the next lesson once, however many passes play", async () => {
-    await downloadAhead("c1", audio as never, true, "l3");
-    await downloadAhead("c1", audio as never, true, "l3");
+    await downloadAhead("c1", audio as never, true, "l3", null);
+    await downloadAhead("c1", audio as never, true, "l3", null);
     expect(api.getLesson).toHaveBeenCalledTimes(1);
     expect(fetched.length).toBe(4);
   });
 
   it("tries again after the network failed, and says nothing", async () => {
     noNetwork();
-    await downloadAhead("c1", audio as never, true, "l4");
+    await downloadAhead("c1", audio as never, true, "l4", null);
     vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
-    await downloadAhead("c1", audioOf(["slow_speed", "translated"]) as never, true, "l4");
+    await downloadAhead("c1", audioOf(["slow_speed", "translated"]) as never, true, "l4", null);
     vi.stubGlobal("fetch", async (url: string) => {
       fetched.push(url);
       return new Response("sound");
     });
     answer(next);
-    await downloadAhead("c1", audio as never, true, "l4");
+    await downloadAhead("c1", audio as never, true, "l4", null);
     expect(fetched).toContain(recording("n2"));
   });
 
@@ -568,35 +628,35 @@ describe("downloadAhead", () => {
       fetched.push(url);
       return new Response(null, { status: url.endsWith("n2") ? 502 : 200 });
     });
-    await downloadAhead("c1", audio as never, true, "l7");
+    await downloadAhead("c1", audio as never, true, "l7", null);
     fetched.length = 0;
     vi.stubGlobal("fetch", async (url: string) => {
       fetched.push(url);
       return new Response("sound");
     });
-    await downloadAhead("c1", audio as never, true, "l7");
+    await downloadAhead("c1", audio as never, true, "l7", null);
     expect(fetched).toEqual([recording("n2")]);
   });
 
   it("a next lesson with no audio has nothing to fetch", async () => {
     answer(null);
-    await downloadAhead("c1", audio as never, true, "l5");
+    await downloadAhead("c1", audio as never, true, "l5", null);
     expect(fetched.length).toBe(3);
   });
 
   it("takes the one Take a Role recording this study plays", async () => {
-    await downloadAhead("c1", roles as never, false, null);
+    await downloadAhead("c1", roles as never, false, null, null);
     expect(fetched).toEqual([recording("ana-names")]);
     vi.spyOn(listenedStore, "count").mockReturnValue(1);
     takeRoleNamesPref.set("off");
-    await downloadAhead("c1", roles as never, false, null);
+    await downloadAhead("c1", roles as never, false, null, null);
     expect(fetched.at(-1)).toBe(recording("ben"));
     vi.restoreAllMocks();
   });
 
   it("takes the first Take a Role recording when the lesson lacks the form asked for", async () => {
     takeRoleEnglishPref.set("before"); // these have no English cues; the player falls back the same way
-    await downloadAhead("c1", roles as never, false, null);
+    await downloadAhead("c1", roles as never, false, null, null);
     expect(fetched).toEqual([recording("ana")]);
     takeRoleEnglishPref.set("off");
   });
@@ -607,7 +667,7 @@ describe("downloadAhead", () => {
     ["the browser keeps nothing", () => vi.stubGlobal("caches", undefined)],
   ])("fetches nothing when %s", async (_name, set) => {
     set();
-    await downloadAhead("c1", audio as never, true, "l6");
+    await downloadAhead("c1", audio as never, true, "l6", null);
     expect(fetched).toEqual([]);
     expect(api.getLesson).not.toHaveBeenCalled();
     prefetchPrefStore.set(true);
