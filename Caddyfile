@@ -55,7 +55,17 @@
 		# the rightmost entry (app.auth.throttle.client_ip), and
 		# TRUSTED_PROXY_HEADER=X-Forwarded-For must be set on the API or
 		# login throttling collapses every caller into one bucket.
-		reverse_proxy api:8000
+		#
+		# The API compresses its JSON when asked, for the laptop, which has no
+		# Caddy. Here it is not asked: `encode` above does it, off the API's
+		# one Python process (tunatale-h0q3.130). It takes both lines: with the
+		# header gone, Caddy's transport adds `gzip` of its own unless it is off.
+		reverse_proxy api:8000 {
+			header_up -Accept-Encoding
+			transport http {
+				compression off
+			}
+		}
 	}
 
 	handle {

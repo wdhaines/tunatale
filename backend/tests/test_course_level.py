@@ -7,9 +7,12 @@ plan whose days name no course lesson keeps its stored level.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from app.common.guid import compute_guid
 from app.generation.course_level import (
     EffectiveLevel,
     day_level,
@@ -17,10 +20,14 @@ from app.generation.course_level import (
     plan_level,
     set_level_override,
 )
+from app.generation.planner import CurriculumPlanner
+from app.generation.story import StoryGenerator
 from app.languages import get_course_steps, get_language
 from app.main import app
 from app.models.curriculum import Curriculum, CurriculumDay
 from app.models.lesson import Lesson
+from app.models.srs_item import Direction, DirectionState, SRSState
+from app.models.syntactic_unit import SyntacticUnit
 from app.srs.database import SRSDatabase
 from app.storage.store import ContentStore
 from tests._helpers.api_app_state import _clean_app_state  # noqa: F401
@@ -134,8 +141,9 @@ class TestTheLearner:
         _save(store, _plan("w", "wolff-1", level="B2"))
         assert learner_level("ceb", store=store, srs_db=db) == EffectiveLevel("A1", "course", "Wolff 1")
 
-    def test_with_no_plan_at_all_it_is_a2(self, store, db):
-        assert learner_level("ceb", store=store, srs_db=db) == EffectiveLevel("A2", "plan", "")
+    def test_with_no_plan_at_all_it_is_a2_and_no_plans(self, store, db):
+        """Settings printed "latest plan" for a learner who has none (tunatale-3qfx)."""
+        assert learner_level("ceb", store=store, srs_db=db) == EffectiveLevel("A2", "default", "")
 
     def test_a_studied_lesson_whose_plan_is_gone_is_passed_over(self, store, db):
         db.record_listen("deleted")
@@ -239,6 +247,82 @@ class TestTheRoutes:
         )
         resp = await _call("GET", "/api/review-sessions/s1/prompt")
         assert "**CEFR Level:** A2" in resp.json()["user_prompt"]
+
+
+class _ModelCall:
+    """An LLM client that keeps what it was sent and answers with prose, which no caller can use."""
+
+    def __init__(self):
+        self.sent: list[str] = []
+
+    async def complete(self, prompt, *, system_prompt="", **_):
+        self.sent.append(f"{system_prompt}\n{prompt}")
+        return "Let me think about that."
+
+
+class TestTheOverrideReachesTheModelCall:
+    """The prompt each route really sends, or hands over to copy, with a Settings override on (tunatale-3qfx).
+
+    The review of #650 put each of these sites back to its old level and no test noticed.
+    Each plan's stored level and its course's level differ from the override, so either shows.
+    """
+
+    @pytest.fixture
+    def model(self, running, db):
+        model = _ModelCall()
+        app.state.curriculum_planner = CurriculumPlanner(model)
+        app.state.story_generator = StoryGenerator(model)
+        plan = _save(running, _plan("w", "wolff-1", "wolff-6", level="B2"))
+        _study(running, db, plan, 2)
+        db.add_collocation(
+            SyntacticUnit(text="balay", translation="house", word_count=1, difficulty=1, source="test"),
+            language_code="ceb",
+        )
+        due = datetime.now(UTC) - timedelta(days=20)
+        db.update_direction(
+            compute_guid("balay", "ceb", ""),
+            Direction.RECOGNITION,
+            DirectionState(
+                direction=Direction.RECOGNITION,
+                state=SRSState.REVIEW,
+                due_at=due,
+                stability=2.0,
+                last_review=due - timedelta(hours=3),
+                reps=4,
+            ),
+        )
+        set_level_override(db, "B1")
+        return model
+
+    async def test_a_planner_turn(self, model):
+        resp = await _call("POST", "/api/curriculum/w/plan/turn", json={"message": "more"})
+        assert resp.status_code == 200
+        assert "CEFR Level: B1" in model.sent[0]
+
+    async def test_the_planner_passes_on_the_level_it_is_given(self, model, running):
+        await CurriculumPlanner(model).turn(
+            curriculum=running.get_curriculum("w"),
+            user_message="more",
+            batch_size=1,
+            learner_snapshot="",
+            language=get_language("ceb"),
+            cefr_level="A1",
+        )
+        assert "CEFR Level: A1" in model.sent[0]
+
+    async def test_a_story_generated_now(self, model):
+        resp = await _call("POST", "/api/story/generate", json={"curriculum_id": "w", "day": 2, "strategy": "WIDER"})
+        assert resp.status_code == 502  # prose is no story; the call was made
+        assert "**CEFR Level:** B1" in model.sent[0]
+
+    async def test_a_review_session_generated_now(self, model):
+        assert (await _call("POST", "/api/review-sessions", json={})).status_code == 502
+        assert "**CEFR Level:** B1" in model.sent[0]
+
+    async def test_the_prompt_for_a_review_session_not_made_yet(self, model):
+        resp = await _call("GET", "/api/review-sessions/prompt")
+        assert "**CEFR Level:** B1" in resp.json()["user_prompt"]
+        assert model.sent == []
 
 
 async def test_the_pipeline_writes_a_day_at_its_own_level(store, db, tmp_path):

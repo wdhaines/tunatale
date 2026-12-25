@@ -248,7 +248,7 @@ One module constant lives beside the object: `ANKI_ROLLOVER_HOUR = 4`. It is del
 
 ### 2.2 The entry point: `main.py` in one pass
 
-`backend/app/main.py` is the only place the process is assembled. Everything else receives its collaborators from `app.state`. The file has four parts, in this order: the `lifespan` coroutine, the exception handlers and CORS, two middlewares, and the router mounts plus the inline `/api/health` and `/api/languages` routes.
+`backend/app/main.py` is the only place the process is assembled. Everything else receives its collaborators from `app.state`. The file has four parts, in this order: the `lifespan` coroutine, the exception handlers, CORS and compression, two middlewares, and the router mounts plus the inline `/api/health` and `/api/languages` routes.
 
 The lifespan runs these steps; a probe on the `app.state` assignments shows the result:
 
@@ -474,6 +474,8 @@ grep '"allow_headers"\|"allow_methods"\|"expose_headers"' backend/app/main.py
 ```
 
 **Background work.** Peer-sync schedules image and cloze prestage as Starlette background tasks, and the Grade save (`srs_grade.py::grade_lesson`) defers its media work the same way, so the request returns promptly but the end of the work was unobservable: on 2026-09-19 a sync POST returned 200 while the box sat at load 5.58 for minutes, and an agent inferred idleness from log volume and was wrong twice. `app/common/background_work.py::BackgroundWork.track(kind, fn)` wraps each such job, counts it while it runs, logs one `BACKGROUND_DONE kind=... ok=... elapsed_s=... inflight=...` line when it ends, and marks the task as background through a `ContextVar` (`in_background()`), which is how the LLM `PriorityGate` (§5) lets a foreground call go first. It never throttles the work or makes prestage synchronous. `GET /api/admin/background-work` returns `{idle, inflight, completed, failed, last_finished}`; wait on `idle` before measuring anything on the box.
+
+**Compression.** `GZipMiddleware` in `main.py` compresses JSON of 1 KB and up when the client asks, for the laptop instance, which has nothing in front of it that would. Recordings, pictures and byte ranges go out as they are. On the box, Caddy asks the API for plain answers and compresses them itself; that takes two lines in the `Caddyfile`, pinned by `tests/test_caddyfile.py::test_the_api_is_asked_for_plain_answers`.
 
 **Logging.** `main.py` configures INFO globally with the renderer at DEBUG. Three durable channels exist because uvicorn runs at `--log-level warning` under `start-dev.sh` and its output is redirected nowhere, and an in-memory ring (`/api/llm/activity`, 300 events) empties on a `--reload`:
 
@@ -3956,25 +3958,25 @@ grep -n "^OWNER =\|^USER =\|include_router" backend/app/main.py
 ```
 
 ```output
-607:OWNER = [Depends(require_user), Depends(require_owner)]
-608:USER = [Depends(require_user)]
-609:app.include_router(curriculum.router, dependencies=USER)
-610:app.include_router(generation.router, dependencies=USER)
-611:app.include_router(srs.router, dependencies=[Depends(require_user)])
-612:app.include_router(srs_grade_api.router, dependencies=[Depends(require_user)])
-613:app.include_router(srs_images_api.router, dependencies=[Depends(require_user)])
-614:app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
-615:app.include_router(audio.router, dependencies=USER)
-616:app.include_router(reference.router, dependencies=USER)
-617:app.include_router(ui_catalog.router, dependencies=USER)
-618:app.include_router(cefr_level_api.router, dependencies=USER)
-619:app.include_router(review_sessions_api.router, dependencies=USER)
-621:    app.include_router(anki.router, dependencies=OWNER)
-622:app.include_router(admin.router, dependencies=OWNER)
-627:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
-629:app.include_router(media_trace_api.router, dependencies=[Depends(require_user)])
-630:app.include_router(llm_api.router, dependencies=USER)
-631:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
+613:OWNER = [Depends(require_user), Depends(require_owner)]
+614:USER = [Depends(require_user)]
+615:app.include_router(curriculum.router, dependencies=USER)
+616:app.include_router(generation.router, dependencies=USER)
+617:app.include_router(srs.router, dependencies=[Depends(require_user)])
+618:app.include_router(srs_grade_api.router, dependencies=[Depends(require_user)])
+619:app.include_router(srs_images_api.router, dependencies=[Depends(require_user)])
+620:app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
+621:app.include_router(audio.router, dependencies=USER)
+622:app.include_router(reference.router, dependencies=USER)
+623:app.include_router(ui_catalog.router, dependencies=USER)
+624:app.include_router(cefr_level_api.router, dependencies=USER)
+625:app.include_router(review_sessions_api.router, dependencies=USER)
+627:    app.include_router(anki.router, dependencies=OWNER)
+628:app.include_router(admin.router, dependencies=OWNER)
+633:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
+635:app.include_router(media_trace_api.router, dependencies=[Depends(require_user)])
+636:app.include_router(llm_api.router, dependencies=USER)
+637:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
 ```
 
 Three tiers result:

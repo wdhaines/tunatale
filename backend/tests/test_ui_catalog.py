@@ -266,12 +266,13 @@ class TestCitations:
         The drill rows and the budget note of the Grade page (tunatale-h0q3.116, 2026-12-21): 22 drafted keys for
         gradePage.overBudget, every word cited to Wolff but the loan app: 488 keys.
         How the waiting drill cards come (tunatale-h0q3.117, 2026-12-21): 4 drafted keys, all cited to Wolff: 492 keys.
-        The CEFR level setting (tunatale-ny9k, 2026-12-22): 5 drafted keys, all cited to Wolff but the loan awtomatiko: 497 keys."""
+        The CEFR level setting (tunatale-ny9k, 2026-12-22): 5 drafted keys, all cited to Wolff but the loan awtomatiko: 497 keys.
+        level.fromDefault (tunatale-3qfx, 2026-12-24), drafted, the loan awtomatiko alone: 498 keys, 1771 words."""
         cat = _load("ceb")
         assert cat["locale"] == "ceb"
-        assert len(cat["messages"]) == 497  # +lessonPager.day (12-16), +sentenceLine.part, +readDrill.example (12-17)
-        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1770
-        assert sum(bool(e.get("drafted")) for e in cat["messages"].values()) == 392
+        assert len(cat["messages"]) == 498  # +lessonPager.day (12-16), +sentenceLine.part, +readDrill.example (12-17)
+        assert sum(len(e["words"]) for e in cat["messages"].values()) == 1771
+        assert sum(bool(e.get("drafted")) for e in cat["messages"].values()) == 393
 
     def test_the_described_speakers_say_what_wolffs_dialogues_say(self):
         """h0q3.101: the titles are Wolff's own (Drayber, Doktor, Mister); the person's name never gates,

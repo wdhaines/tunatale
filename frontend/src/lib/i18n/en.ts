@@ -491,6 +491,7 @@ export const en = {
   // The level in use and where it came from: Settings and the plan page
   "level.fromCourse": "{level} (auto: {label})",
   "level.fromPlan": "{level} (auto: latest plan)",
+  "level.fromDefault": "{level} (auto)",
   "level.fromOverride": "{level} (your override)",
   "settings.downloads": "Downloads",
   "settings.downloadsDesc": "Cache lessons on wifi so they replay offline for free.",

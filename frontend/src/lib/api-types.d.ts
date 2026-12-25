@@ -3300,7 +3300,7 @@ export interface components {
        * Source
        * @enum {string}
        */
-      source: "override" | "course" | "plan";
+      source: "override" | "course" | "plan" | "default";
     };
     /**
      * FailedTakeResponse
