@@ -236,3 +236,16 @@ class TestASentenceCardIsNotAPhraseCard:
 
         assert gang_id in {r["item_id"] for r in await _grade_rows()}
         assert "kom" in {w["text"] for w in await suggested_words("lesson-1")}
+
+    async def test_a_phrase_card_with_a_key_of_another_kind_keeps_its_span(self):
+        """Only a sentence card's key counts: 9 Norwegian and 327 Tagalog phrase cards carry a word class there."""
+        db = _setup_lesson(["Kom med en gang"])
+        phrase_id = _seed_review_due(db, "med en gang", "at once")
+        with db._get_conn() as conn:
+            conn.execute("UPDATE collocations SET disambig_key = 'adverb' WHERE id = ?", (phrase_id,))
+            conn.commit()
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            resp = await client.get("/api/srs/content/lesson-1/transcript")
+        words = resp.json()["dialogue_lines"][0]["words"]
+        assert [w["collocation_span_id"] for w in words] == [None, phrase_id, phrase_id, phrase_id]
