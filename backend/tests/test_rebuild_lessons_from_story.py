@@ -31,6 +31,7 @@ from pathlib import Path
 import pytest
 
 from app.generation.story import build_lesson_from_story
+from app.generation.story_pattern import add_day_drill
 from app.languages import get_language, get_tts_locale
 from app.models.curriculum import Curriculum, CurriculumDay
 from app.models.language import Language
@@ -753,6 +754,9 @@ class TestTheClosingDrill:
             "funeral", Curriculum(id="funeral", topic="A funeral", language_code="ceb", cefr_level="A1", days=[day])
         )
         lesson = build_lesson_from_story(story, language=language)
+        add_day_drill(
+            lesson, language, store.get_curriculum("funeral"), 1, srs_db=None, lemmatizer=None, store=store, owner=True
+        )
         store.save_lesson("wake-1", "funeral", 1, lesson)
         return store, language
 
@@ -865,9 +869,10 @@ class TestTheClosingDrill:
         built = build_lesson_from_story(
             self._wake([("Moadto ko.", "I am going."), ("Mouban ko ugma.", "I will come along.")]), language=language
         )
-        store.save_lesson(
-            "wake-1", "funeral", 1, rebuild_mod.rebuild(store, built, 1, "funeral", language, srs_db=None, owner=True)
+        add_day_drill(
+            built, language, store.get_curriculum("funeral"), 1, srs_db=None, lemmatizer=None, store=store, owner=True
         )
+        store.save_lesson("wake-1", "funeral", 1, built)
 
         def dry_run() -> str:
             _stub_renderer(monkeypatch, None)

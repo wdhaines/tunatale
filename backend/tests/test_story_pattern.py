@@ -29,7 +29,14 @@ from app.generation.grammar_lesson import contrast_cards
 from app.generation.publishing import CurriculumDayTarget, publish_lesson
 from app.generation.section_builder import AFFIX_DRILL_TITLE
 from app.generation.story import PROMPT_TOKEN_BUDGET, build_story_prompts
-from app.generation.story_pattern import add_closing_drill, add_day_drill, named_pattern, pattern_block, pattern_for_day
+from app.generation.story_pattern import (
+    add_closing_drill,
+    add_day_drill,
+    named_pattern,
+    pattern_block,
+    practice_for_day,
+)
+from app.generation.story_role import ROLE_BLOCK
 from app.languages import get_a1_morphology, get_language
 from app.models.curriculum import Curriculum, CurriculumDay
 from app.models.lesson import KeyPhraseInfo, Lesson, Phrase, Section, SectionType
@@ -68,8 +75,7 @@ def _curriculum(days: list[CurriculumDay], language_code: str = "ceb") -> Curric
 
 
 def _key(curriculum: Curriculum, day: CurriculumDay, **learner) -> str | None:
-    pattern = pattern_for_day(curriculum, day, **learner, owner=True)
-    return pattern.key if pattern is not None else None
+    return practice_for_day(curriculum.language_code, curriculum, day, **learner, owner=True).focus or None
 
 
 # --- which pattern -----------------------------------------------------------
@@ -212,10 +218,18 @@ def test_a_prompt_with_no_pattern_is_byte_identical_to_before(code, strategy, re
     assert _fingerprint(code, strategy) == recorded
 
 
-def test_a_language_with_no_patterns_is_unmoved_even_inside_a_curriculum(owner):  # noqa: F811
+def test_a_language_with_no_patterns_is_asked_only_for_names_inside_a_curriculum(owner):  # noqa: F811
+    """Its one practice is a role (tunatale-frl5.5); take that block out and it is the recorded prompt."""
     srs_db, store = owner
     store.save_curriculum("no-plan", _curriculum([_day(1)], "no"))
-    assert _fingerprint("no", "DEEPER", content_store=store, curriculum_id="no-plan") == "0d965d4571180cd8"
+    language = get_language("no")
+    plain = build_story_prompts(_day(1), language, ContentStrategy.DEEPER, "A1", owner=True)
+    planned = build_story_prompts(
+        _day(1), language, ContentStrategy.DEEPER, "A1", content_store=store, curriculum_id="no-plan", owner=True
+    )
+    assert planned.user_prompt.count(ROLE_BLOCK) == 1
+    assert planned.user_prompt.replace(ROLE_BLOCK, "") == plain.user_prompt
+    assert planned.system_prompt == plain.system_prompt
 
 
 @pytest.mark.parametrize("strategy", ["WIDER", "DEEPER"])

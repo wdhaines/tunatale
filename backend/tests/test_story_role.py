@@ -319,12 +319,14 @@ def _curriculum(days: list[CurriculumDay], code: str = "no") -> Curriculum:
     return Curriculum(id="trip", topic="A trip", language_code=code, cefr_level="A1", days=days)
 
 
-def _published(day: CurriculumDay, store: ContentStore, lesson: Lesson | None = None, code: str = "no") -> Lesson:
+def _published(
+    day: CurriculumDay, store: ContentStore, lesson: Lesson | None = None, code: str = "no", plan=None
+) -> Lesson:
     lesson = lesson or build_lesson_from_story(_story(), _NO)
     add_day_drill(
         lesson,
         get_language(code),
-        _curriculum([day], code),
+        _curriculum(plan or [day], code),
         day.day,
         srs_db=None,
         lemmatizer=None,
@@ -334,11 +336,13 @@ def _published(day: CurriculumDay, store: ContentStore, lesson: Lesson | None = 
     return lesson
 
 
-def test_only_a_day_that_names_a_role_gets_one():
-    """Names on the lines are not the choice: Wolff's dialogue lessons have them too."""
+def test_a_day_that_names_a_role_gets_one_where_the_rule_would_not():
+    """The rule itself (``exercises.choose``) is test_choose_practice's: never two roles running."""
     store = ContentStore(":memory:")
-    assert _roles(_published(_day(), store)) == []
-    assert len(_roles(_published(_day(practice="take_role"), store))) == 8
+    store.save_lesson("before", "trip", 1, _published(_day(practice="take_role"), store))
+    plan = [_day(1), _day(2), _day(2, practice="take_role")]
+    assert _roles(_published(plan[1], store, plan=[plan[0], plan[1]])) == []
+    assert len(_roles(_published(plan[2], store, plan=[plan[0], plan[2]]))) == 8
 
 
 def test_a_day_whose_lesson_has_a_role_keeps_it_when_it_is_made_again():
@@ -349,8 +353,8 @@ def test_a_day_whose_lesson_has_a_role_keeps_it_when_it_is_made_again():
     assert again.sections == first.sections
     store.save_curriculum("trip", _curriculum([_day()]))
     assert ROLE_BLOCK in _prompt(_day(), content_store=store, curriculum_id="trip").user_prompt
-    # Another day of the plan has no such lesson.
-    assert _roles(_published(_day(2), store)) == []
+    # Another day of the plan holds no such lesson, and follows one.
+    assert _roles(_published(_day(2), store, plan=[_day(1), _day(2)])) == []
 
 
 def test_a_role_replaces_the_verb_drill_and_a_named_pattern_replaces_the_role():

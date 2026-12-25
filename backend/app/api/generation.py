@@ -304,6 +304,7 @@ async def get_story_prompt(
     # part of exporting it, and this is the only moment the requested set exists
     # on the manual path. Re-exporting simply overwrites (bd tunatale-g4c9).
     curriculum.record_review_request(day, prompts.review_words)
+    curriculum.record_practice_request(day, prompts.practice)
     store.save_curriculum(curriculum_id, curriculum)
     return {"system_prompt": prompts.system_prompt, "user_prompt": prompts.user_prompt}
 

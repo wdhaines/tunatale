@@ -164,7 +164,7 @@ async def plan_turn(curriculum_id: str, body: PlanTurnRequest, request: Request)
         # a pure-chat/pure-prose turn leaves the existing proposal in place.
         state["proposed"] = {
             "start_day": turn.proposed_days[0].day,
-            "days": [asdict(d) for d in turn.proposed_days],
+            "days": [d.to_dict() for d in turn.proposed_days],
         }
     curriculum.metadata["planner"] = state
     store.save_curriculum(curriculum_id, curriculum)

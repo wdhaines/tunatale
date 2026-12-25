@@ -24,21 +24,24 @@ time words where the language has checked frames for the pattern (the owner,
 2026-12-22, tunatale-frl5.3): :func:`_time_word_drill`, a substitution drill in
 the story file's own shape, kept in ``generation_metadata["practice"]``.
 
-Which pattern a day gets is :func:`pattern_for_day`: its own if it names one,
-the one its lesson already drills if it has one, otherwise the pattern the
-learner is on (``app.generation.pattern_gate``, tunatale-ve4p.26). The prompt
-that asks for a pattern and the publish that builds the drill read the same
-listens and cards minutes apart, so they agree unless the learner passes the
-pattern in between; then the drill is built on whatever roots of the new
-pattern the story happened to use, or not at all. Once the lesson is stored
-it records its pattern, and every rebuild keeps it.
+A lesson ends on one practice, this drill or the learner's turn at a character
+(``app.generation.story_role``) or nothing, and :func:`practice_for_day` says
+which: the rule is ``app.exercises.choose``, the pattern the learner is on is
+``app.generation.pattern_gate``. The prompt asks the story for it, and what was
+asked is remembered until the publish builds it, on the lesson a model wrote or
+in the curriculum for one pasted back by hand. So a pattern the learner passes
+in between is still the one drilled. Once the lesson is stored it records its
+practice, and every rebuild keeps it.
 """
 
 from __future__ import annotations
 
+import logging
 import random
-from dataclasses import asdict
+from collections.abc import Sequence
+from dataclasses import asdict, replace
 
+from app.exercises.choose import NOTHING, ROLE, TIME_WORDS, VERB, Choice, Snapshot, choose_practice, settled
 from app.exercises.types import SUBSTITUTION
 from app.generation.affix_drill import MIN_ROOTS, DrillRoot, build_affix_drill, drill_root
 from app.generation.drill_lines import admitted_lines
@@ -52,23 +55,29 @@ from app.generation.grammar_lesson import (
     pattern_title,
     understood_roots,
 )
-from app.generation.pattern_gate import next_pattern
+from app.generation.pattern_gate import next_progress, patterns_drilled
 from app.generation.section_builder import build_affix_drill_section, build_story_drill_section
-from app.generation.story_role import add_role
+from app.generation.story_role import add_role, role_refusal
 from app.languages import get_a1_morphology
-from app.models.curriculum import TAKE_ROLE_PRACTICE, Curriculum, CurriculumDay
+from app.models.curriculum import Curriculum, CurriculumDay
 from app.models.language import Language
 from app.models.lesson import Lesson, Section, SectionType, lesson_story, story_scenes
 from app.srs.a1_morphology import AffixPattern
+from app.srs.anki_mirror.rollover import anki_today
 from app.srs.lemmatizer import Lemmatizer
+from app.srs.pattern_forms import FormReader
 from app.storage.store import ContentStore
+
+_log = logging.getLogger(__name__)
 
 ASKED = 4  # roots the story is asked to use in both forms; the target is three
 DRILLED = 3  # roots the closing drill models: it ends a lesson, it is not one
 NEW = 2  # roots it asks for without modelling them
 CLOSING_LINES = 2
 
-TIME_WORDS = "time_words"  # the ``practice`` type a time-word drill is recorded as
+#: Metadata key: what the prompt asked a generated story for, on its way to :func:`add_day_drill`, never stored.
+PRACTICE_ASKED = "practice_asked"
+
 TIME_WORD_SHOWN = 2  # its first steps, said for the learner: both forms, then another root
 TIME_WORD_INSTRUCTION = "Say it with the new word."
 
@@ -81,53 +90,96 @@ def named_pattern(language_code: str, day: CurriculumDay) -> AffixPattern | None
     return next((p for p in bundle.patterns if p.key == day.pattern), None)
 
 
-def day_takes_role(
-    language_code: str, curriculum: Curriculum | None, day: CurriculumDay, *, store: ContentStore | None = None
-) -> bool:
-    """Whether *day*'s story ends on the learner's turn at a character, and so on no verb drill (tunatale-frl5.4).
+def _recorded_practice(language_code: str, lesson: Lesson | None) -> str:
+    """The practice *lesson* was built with, as ``choose.Snapshot`` names one; "" for none."""
+    metadata = (lesson.generation_metadata or {}) if lesson is not None else {}
+    if (metadata.get("practice") or {}).get("type") == ROLE:
+        return ROLE
+    drilled = metadata.get("affix_drill")
+    pattern = find_pattern(language_code, drilled["pattern"]) if drilled else None
+    return pattern.key if pattern is not None else ""
 
-    The day says so itself (``practice``), or the lesson it holds in *store* already
-    does: made again, it keeps the practice it had, as it keeps its pattern. A day
-    that names a verb pattern the language has is that pattern's.
+
+def _practices_before(
+    curriculum: Curriculum, day: CurriculumDay, store: ContentStore | None, patterns: Sequence[AffixPattern]
+) -> tuple[frozenset[str], bool]:
+    """The patterns drilled, and whether a role was played, in the lesson the course lists before *day*'s.
+
+    A day with no lesson yet counts as what its exported prompt asked for: prompts for
+    several days are copied before the first story comes back. One never asked is passed over.
     """
-    if day.kind != "thematic" or named_pattern(language_code, day) is not None:
-        return False
-    if day.practice == TAKE_ROLE_PRACTICE:
-        return True
+    if store is None:
+        return frozenset(), False
+    keys = [each.day for each in curriculum.ordered_days()]
+    for key in reversed(keys[: keys.index(day.day)]):
+        if (held := store.get_latest_lesson_by_day(curriculum.id, key)) is not None:
+            drilled = patterns_drilled(held[1], patterns, lambda: FormReader(curriculum.language_code))
+            return frozenset(drilled), any(s.section_type is SectionType.TAKE_ROLE for s in held[1].sections)
+        if (asked := curriculum.practice_request(key)) is not None:
+            return frozenset({asked} - {"", ROLE}), asked == ROLE
+    return frozenset(), False
+
+
+def practice_for_day(
+    language_code: str,
+    curriculum: Curriculum | None,
+    day: CurriculumDay,
+    *,
+    srs_db=None,
+    store: ContentStore | None = None,
+    owner: bool,
+    lesson: Lesson | None = None,
+    asked: str | None = None,
+) -> Choice:
+    """The one practice *day*'s lesson ends on: ``exercises.choose``'s rule on what is stored now.
+
+    The day may name it. So may the lesson it holds in *store*: made again, a day keeps
+    the practice it had, though the learner has moved on since. *lesson* is the one being
+    published and *asked* what its prompt asked for; neither is known while the prompt is
+    written. A lesson no prompt asked for that replaces one with no practice gets none
+    either: a corrected Wolff dialogue must not come back with a role.
+
+    The deck is read only when none of those settles it. With no *srs_db* there are no
+    listens or cards to read, so nothing has passed and the learner is on the language's
+    first pattern. A language that registers none has a role or nothing.
+    """
+    story = lesson_story(lesson) if lesson is not None else {}
+    pattern = named_pattern(language_code, day)
     held = store.get_latest_lesson_by_day(curriculum.id, day.day) if curriculum is not None and store else None
-    practice = (held[1].generation_metadata or {}).get("practice") if held is not None else None
-    return (practice or {}).get("type") == TAKE_ROLE_PRACTICE
-
-
-def pattern_for_day(
-    curriculum: Curriculum, day: CurriculumDay, *, srs_db=None, store: ContentStore | None = None, owner: bool
-) -> AffixPattern | None:
-    """The affix pattern *day*'s story is planned around, or ``None``.
-
-    ``None`` for a language that registers no patterns and for a grammar day,
-    which is a drill on a pattern of its own and is planned elsewhere. A day
-    that names a pattern the language has keeps it. So does a day whose lesson
-    in *store* already drills one: a lesson made again, or rebuilt from its
-    story, drills what it drilled, though the learner has moved on since.
-
-    Any other thematic day takes the pattern the learner is on
-    (``pattern_gate.next_pattern``). With no *srs_db* there are no listens or
-    cards to read, so nothing has passed and that is the language's first.
-    """
-    bundle = get_a1_morphology(curriculum.language_code)
-    if bundle is None or not bundle.patterns or day.kind != "thematic":
-        return None
-    named = named_pattern(curriculum.language_code, day)
-    if named is not None:
-        return named
-    held = store.get_latest_lesson_by_day(curriculum.id, day.day) if store is not None else None
-    recorded = (held[1].generation_metadata or {}).get("affix_drill") if held is not None else None
-    drilled = find_pattern(curriculum.language_code, recorded["pattern"]) if recorded else None
-    if drilled is not None:
-        return drilled
-    if srs_db is None or store is None:
-        return bundle.patterns[0]
-    return next_pattern(curriculum.language_code, srs_db=srs_db, store=store, owner=owner)
+    snapshot = Snapshot(
+        is_story=day.kind == "thematic",
+        refuses=story.get("closing_drill") is False,
+        own=bool(story.get("drills") or story.get("take_role")),
+        named=pattern.key if pattern is not None else day.practice,
+        recorded=_recorded_practice(language_code, held[1] if held is not None else None),
+        replaces=lesson is not None and held is not None,
+        # A pattern the language no longer has was asked for by nobody we can still answer.
+        asked=asked if asked in ("", ROLE) or find_pattern(language_code, asked or "") is not None else None,
+    )
+    if settled(snapshot) is not None:
+        return choose_practice(snapshot)
+    if curriculum is None:
+        return Choice(NOTHING, "", "no course to choose in")
+    bundle = get_a1_morphology(language_code)
+    patterns = bundle.patterns if bundle is not None else ()
+    before_patterns, before_role = _practices_before(curriculum, day, store, patterns)
+    snapshot = replace(
+        snapshot,
+        before_patterns=before_patterns,
+        before_role=before_role,
+        suits_role=lesson is None or role_refusal(lesson) is None,
+    )
+    if patterns and (srs_db is None or store is None):
+        snapshot = replace(snapshot, pattern=patterns[0].key)
+    elif patterns:
+        current = next_progress(language_code, srs_db=srs_db, store=store, owner=owner)
+        snapshot = replace(
+            snapshot,
+            pattern=current.pattern.key,
+            passed=current.met,
+            rested_days=(anki_today() - current.last_heard).days if current.last_heard is not None else 0,
+        )
+    return choose_practice(snapshot)
 
 
 def _worded(language_code: str, pattern: AffixPattern) -> list[DrillRoot]:
@@ -175,8 +227,8 @@ def add_closing_drill(
     lesson that already recorded this drill, and a grammar lesson, which is one.
     A story that authored its own drills already has the lesson's one
     AFFIX_DRILL section: this drill's phrases join it, after the authored ones.
-    A story with ``closing_drill: false`` gets none: a course lesson whose book
-    drills its verbs itself (Wolff; tunatale-h0q3.122).
+    A story with ``closing_drill: false`` never reaches here (:func:`practice_for_day`):
+    a course lesson whose book drills its verbs itself (Wolff; tunatale-h0q3.122).
 
     Up to :data:`NEW` more roots are asked for and not modelled. Each is one
     the learner understands, whose forms mean what the root means
@@ -213,8 +265,6 @@ def add_closing_drill(
     """
     cells = pattern.halves[half] if half is not None else ()
     if lesson.kind != "thematic" or "affix_drill" in lesson.generation_metadata:
-        return
-    if (lesson.generation_metadata.get("story") or {}).get("closing_drill") is False:
         return
     story = list(dict.fromkeys(lesson_lines(lesson)))
     first_said: dict[str, int] = {}
@@ -405,7 +455,7 @@ def _asks_in_time_words(
     held = store.get_latest_lesson_by_day(curriculum.id, day) if store is not None else None
     metadata = (held[1].generation_metadata or {}) if held is not None else {}
     if (metadata.get("affix_drill") or {}).get("pattern") == pattern.key:
-        return "practice" in metadata
+        return (metadata.get("practice") or {}).get("type") == TIME_WORDS
     return told
 
 
@@ -413,7 +463,7 @@ def _half_for_day(store: ContentStore | None, curriculum: Curriculum, pattern: A
     """Which of *pattern*'s halves *day* drills: the next in turn after the earlier days'.
 
     A day whose lesson already drills a half keeps it, as a day keeps its
-    pattern (``pattern_for_day``). With no store, the first.
+    pattern (:func:`practice_for_day`). With no store, the first.
     """
     if store is None:
         return 0
@@ -434,26 +484,43 @@ def add_day_drill(
     lemmatizer: Lemmatizer | None,
     store: ContentStore | None = None,
     owner: bool,
+    rebuilt: bool = False,
 ) -> None:
     """Append to *lesson* the practice its curriculum *day* ends on: a role, or its pattern's closing drill. In place.
 
     The one call every writer of a curriculum day's lesson makes: the publish
-    seam, and the script that rebuilds a stored lesson from its story. Nothing
-    happens with no curriculum, for a day it does not hold, or for a day with
-    no pattern.
+    seam, and the script that rebuilds a stored lesson from its story (*rebuilt*:
+    it gets the practice it had, or none). Nothing happens with no curriculum or
+    for a day it does not hold. Which practice is :func:`practice_for_day`'s; a
+    story that cannot carry it gets no other. ``PRACTICE_CHOSEN`` logs what each
+    lesson got, "nothing" included.
 
     *store* holds the curriculum's lessons, which say whether the learner has
     been told what the pattern's forms are for. Until one says so the narrator
     tells them; with no store nothing says so.
     """
+    asked = lesson.generation_metadata.pop(PRACTICE_ASKED, None)
     planned = next((d for d in curriculum.days if d.day == day), None) if curriculum is not None else None
-    if planned is not None and day_takes_role(language.code, curriculum, planned, store=store):
-        add_role(lesson, language)
+    if planned is None:
         return
-    pattern = (
-        pattern_for_day(curriculum, planned, srs_db=srs_db, store=store, owner=owner) if planned is not None else None
+    if rebuilt:
+        asked = None
+    elif asked is None:
+        asked = curriculum.practice_request(day)
+    choice = practice_for_day(
+        curriculum.language_code,
+        curriculum,
+        planned,
+        srs_db=srs_db,
+        store=store,
+        owner=owner,
+        lesson=lesson,
+        asked=asked,
     )
-    if pattern is not None:
+    if choice.type == ROLE:
+        add_role(lesson, language)
+    elif choice.type == VERB:
+        pattern = find_pattern(language.code, choice.focus)
         half = _half_for_day(store, curriculum, pattern, day) if pattern.halves else None
         told = store is not None and _noted(store, curriculum.id, pattern, day, half)
         add_closing_drill(
@@ -466,3 +533,20 @@ def add_day_drill(
             half=half,
             time_words=_asks_in_time_words(store, curriculum, pattern, day, told=told),
         )
+    _log_chosen(lesson, day, choice)
+
+
+def _log_chosen(lesson: Lesson, day: int, choice: Choice) -> None:
+    """One line on what *lesson* got, which is not always what was chosen: a story may not carry it."""
+    practice = lesson.generation_metadata.get("practice") or {}
+    drill = lesson.generation_metadata.get("affix_drill")
+    why = choice.why
+    if choice.type == ROLE and practice:
+        got, focus = ROLE, ",".join(practice["characters"])
+    elif choice.type == VERB and drill:
+        got, focus = practice.get("type", "affix_drill"), drill["pattern"]
+    else:
+        got, focus = NOTHING, "-"
+        if choice.type != NOTHING:
+            why = f"{why}, but the story cannot carry {choice.practice}"
+    _log.info("PRACTICE_CHOSEN lesson=%r day=%d type=%s focus=%s why=%s", lesson.title, day, got, focus, why)

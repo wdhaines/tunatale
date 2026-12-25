@@ -264,7 +264,10 @@ class TestPlanTurn:
             )
 
         assert response.status_code == 200
-        expected = {"start_day": 1, "days": [asdict(d) for d in proposed_days]}
+        # Stored as a plan's own days are: no ``practice`` that an older build would refuse to read
+        # (review of PR #675, F4).
+        expected = {"start_day": 1, "days": [d.to_dict() for d in proposed_days]}
+        assert "practice" not in expected["days"][0]
         assert response.json()["proposed"] == expected
         assert store.get_curriculum("trip").metadata["planner"]["proposed"] == expected
 

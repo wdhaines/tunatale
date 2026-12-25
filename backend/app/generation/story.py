@@ -9,8 +9,10 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from app.cards.pronoun_picture import has_second_sense, pronoun_gloss
+from app.exercises.choose import ROLE
 from app.generation.buildup_rules import BuildupRules
 from app.generation.glossing import dialogue_surface_lemmas, ensure_dialogue_glosses, uncovered_surfaces
+from app.generation.grammar_lesson import find_pattern
 from app.generation.json_parsing import parse_json_object
 from app.generation.prompts import (
     _build_cefr_block,
@@ -30,7 +32,7 @@ from app.generation.section_builder import (
     build_take_role_sections,
     build_translated_section,
 )
-from app.generation.story_pattern import day_takes_role, named_pattern, pattern_block, pattern_for_day
+from app.generation.story_pattern import PRACTICE_ASKED, pattern_block, practice_for_day
 from app.generation.story_role import ROLE_BLOCK
 from app.languages import get_story_text_normalizer
 from app.llm.call_sites import CallSite
@@ -104,6 +106,9 @@ class StoryPrompts(NamedTuple):
     system_prompt: str
     user_prompt: str
     review_words: tuple[str, ...]
+    #: The practice the story was asked for (``choose.Choice.practice``); ``None`` when the
+    #: prompt had no say in it: REVIEW, or a day with no curriculum to choose from.
+    practice: str | None = None
 
 
 def _review_usage_log(used: list[str], unused: list[str], language_code: str) -> None:
@@ -216,13 +221,10 @@ def build_story_prompts(
         content_store.get_curriculum(curriculum_id) if content_store is not None and curriculum_id is not None else None
     )
     # One practice a lesson: a day that ends on a role is asked for names, not for a pattern.
-    takes_role = day_takes_role(language.code, curriculum, curriculum_day, store=content_store)
-    if takes_role:
-        pattern = None
-    elif curriculum is not None:
-        pattern = pattern_for_day(curriculum, curriculum_day, srs_db=srs_db, store=content_store, owner=owner)
-    else:
-        pattern = named_pattern(language.code, curriculum_day)
+    choice = practice_for_day(
+        language.code, curriculum, curriculum_day, srs_db=srs_db, store=content_store, owner=owner
+    )
+    pattern = find_pattern(language.code, choice.focus)
     affix_block = pattern_block(language.code, pattern, srs_db=srs_db) if pattern is not None else ""
 
     new_collocations = "\n".join(f"- {c}" for c in curriculum_day.collocations)
@@ -240,14 +242,15 @@ def build_story_prompts(
             source_block=_source_block(transcript),
             cefr_block=_build_cefr_block(cefr_level, language.code),
             pattern_block=affix_block,
-            role_block=ROLE_BLOCK if takes_role else "",
+            role_block=ROLE_BLOCK if choice.type == ROLE else "",
         )
 
     transcript = None
     if strategy is ContentStrategy.DEEPER and content_store is not None and curriculum_id is not None:
         transcript = prior_day_transcript(content_store, curriculum_id, curriculum_day.day)
     user_prompt = render(None) if transcript is None else _fit_source_transcript(system_prompt, transcript, render)
-    return StoryPrompts(system_prompt, user_prompt, tuple(review_words))
+    asked = choice.practice if curriculum is not None else None
+    return StoryPrompts(system_prompt, user_prompt, tuple(review_words), asked)
 
 
 def _estimate_tokens(system_prompt: str, user_prompt: str) -> int:
@@ -386,7 +389,10 @@ class StoryGenerator:
             curriculum_id=curriculum_id,
             owner=owner,
         )
-        return await self._complete(prompts, language, f"day {curriculum_day.day} ({strategy.value})")
+        lesson = await self._complete(prompts, language, f"day {curriculum_day.day} ({strategy.value})")
+        if prompts.practice is not None:
+            lesson.generation_metadata[PRACTICE_ASKED] = prompts.practice  # the publish takes it off again
+        return lesson
 
     async def generate_review_session(
         self,
