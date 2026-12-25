@@ -6,6 +6,8 @@
 	import favicon from '#lib/assets/favicon.png';
 	import logo from '#lib/assets/logo.png';
 	import { page } from '$app/state';
+	import { beforeNavigate } from '$app/navigation';
+	import { noteNavigation, startTapLog } from '#lib/tapLog.js';
 	import SyncButton from '#lib/components/SyncButton.svelte';
 	import LanguageSelector from '#lib/components/LanguageSelector.svelte';
 	import NavProgress from '#lib/components/NavProgress.svelte';
@@ -20,7 +22,7 @@
 	import { listenedStore } from '#lib/stores/listened.svelte.js';
 	import { referenceStore } from '#lib/stores/reference.svelte.js';
 	import { authStore } from '#lib/stores/auth.svelte.js';
-	import { LANGUAGE_STORAGE_KEY, setParkedHandler, setUnauthorizedHandler } from '#lib/api.js';
+	import { api, LANGUAGE_STORAGE_KEY, setParkedHandler, setUnauthorizedHandler } from '#lib/api.js';
 	import { parkedStore } from '#lib/stores/parked.svelte.js';
 	import LlmHealthBanner from '#lib/components/LlmHealthBanner.svelte';
 	import PresetChangeBanner from '#lib/components/PresetChangeBanner.svelte';
@@ -32,6 +34,10 @@
 	import { t } from '#lib/i18n/i18n.svelte.js';
 
 	let { children } = $props();
+
+	// Taps and the waits after them, for the server's timing log (tunatale-xnv9.7).
+	beforeNavigate(noteNavigation);
+	onMount(() => startTapLog((taps) => api.sendTapLog(taps)));
 
 	// Theme and auto-download are set-and-forget prefs — they live on /settings.
 	// The header keeps critical CTAs (nav + Sync) plus the language pill, which

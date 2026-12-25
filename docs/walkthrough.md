@@ -201,7 +201,7 @@ This chapter covers everything that happens before a request reaches a feature: 
 
 All configuration is a single Pydantic `Settings` object, `backend/app/config.py::Settings`, read from the process environment and then `backend/.env`. There are no module-level side effects beyond constructing that object, and no hardcoded secrets. The process environment outranks the file, which matters in two places later in this chapter: the prod checker (§2.8) has to blank the ambient environment, and `TT_HOME` (below) is read from the environment alone.
 
-At HEAD there are 77 fields. Read them by concern, not alphabetically:
+At HEAD there are 78 fields. Read them by concern, not alphabetically:
 
 | Concern | Fields (prefix) | Notes |
 |---|---|---|
@@ -469,7 +469,7 @@ grep '"allow_headers"\|"allow_methods"\|"expose_headers"' backend/app/main.py
 
 ```output
         "allow_methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        "allow_headers": ["Content-Type", "X-TT-Language", "Range", "Idempotency-Key"],
+        "allow_headers": ["Content-Type", "X-TT-Language", "Range", "Idempotency-Key", "X-TT-Tap"],
         "expose_headers": ["Content-Range", "Accept-Ranges", "Content-Length"],
 ```
 
@@ -477,12 +477,13 @@ grep '"allow_headers"\|"allow_methods"\|"expose_headers"' backend/app/main.py
 
 **Compression.** `GZipMiddleware` in `main.py` compresses JSON of 1 KB and up when the client asks, for the laptop instance, which has nothing in front of it that would. Recordings, pictures and byte ranges go out as they are. On the box, Caddy asks the API for plain answers and compresses them itself; that takes two lines in the `Caddyfile`, pinned by `tests/test_caddyfile.py::test_the_api_is_asked_for_plain_answers`.
 
-**Logging.** `main.py` configures INFO globally with the renderer at DEBUG. Three durable channels exist because uvicorn runs at `--log-level warning` under `start-dev.sh` and its output is redirected nowhere, and an in-memory ring (`/api/llm/activity`, 300 events) empties on a `--reload`:
+**Logging.** `main.py` configures INFO globally with the renderer at DEBUG. These durable channels exist because uvicorn runs at `--log-level warning` under `start-dev.sh` and its output is redirected nowhere, and an in-memory ring (`/api/llm/activity`, 300 events) empties on a `--reload`:
 
 - `app/logging_sink.py::install_warning_file_handler` attaches a rotating WARNING-and-above file (`warning_log`, 5 MB x 3). It is idempotent across `--reload`, **fails open** (a logging problem must never stop boot), and timestamps in UTC with a literal `Z`: `sync.log` is local time and is the odd one out, and reading one as the other cost a four-hour error on 2026-09-08.
 - `llm_failure_mirror` wraps the LLM activity callback so a failed call also reaches that sink. `LLMClient` warns on some failure paths and raises silently on others (a hard failure with `allow_fallback=False`), but every outcome passes through the callback, so wrapping it covers all of them without auditing raise sites.
 - `app/api/client_log.py` (`POST /api/client-log`) appends browser-supplied lines to `client_log`. It is off by default (`client_log_enabled`; 404 when off, so a disabled channel does not advertise itself), requires login, collapses whitespace so one submitted line is exactly one log line (no forged entries), and caps lines per batch and characters per line. It exists because a device console dies with the tab and the machine that could read it is not the one running the app.
 - `app/api/media_trace.py` (`POST /api/media-trace`) appends the phone's media-button log (frontend `mediaTrace.ts`) to `media_trace_log` when the learner taps Send on the Settings page: a header line (time, declared source, line count), then the lines. Always on, since it writes only on that tap; it requires login, collapses whitespace in each line and the source, and caps a send at the phone's own 500-line buffer.
+- `app/timing_log.py` (`timing_log`, 5 MB and the 5 MB before it) says how long things took. The outermost middleware (`main.py::_time_requests`) writes one line per API request: route template, status, milliseconds. The app sends one line per tap that opened a screen or graded a card (`tapLog.ts`, `POST /api/tap-log`), with the wait until the last request it caused had answered. The tap's id goes out on those requests as `X-TT-Tap`, so `python -m app.timing_log` can print the slowest taps split into server and the rest. The browser holds the taps until ten quiet seconds have passed or the page goes away, and a failed send is dropped. No learner text reaches the file: a tap's fields are route ids, numbers and fixed words, and anything else is refused with a 422.
 
 The other durable files (`sync.log`, `llm_usage.log`, `azure_tts_usage.log`) are append-only ledgers and are deliberately not rotated (§15).
 
@@ -3958,25 +3959,26 @@ grep -n "^OWNER =\|^USER =\|include_router" backend/app/main.py
 ```
 
 ```output
-613:OWNER = [Depends(require_user), Depends(require_owner)]
-614:USER = [Depends(require_user)]
-615:app.include_router(curriculum.router, dependencies=USER)
-616:app.include_router(generation.router, dependencies=USER)
-617:app.include_router(srs.router, dependencies=[Depends(require_user)])
-618:app.include_router(srs_grade_api.router, dependencies=[Depends(require_user)])
-619:app.include_router(srs_images_api.router, dependencies=[Depends(require_user)])
-620:app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
-621:app.include_router(audio.router, dependencies=USER)
-622:app.include_router(reference.router, dependencies=USER)
-623:app.include_router(ui_catalog.router, dependencies=USER)
-624:app.include_router(cefr_level_api.router, dependencies=USER)
-625:app.include_router(review_sessions_api.router, dependencies=USER)
-627:    app.include_router(anki.router, dependencies=OWNER)
-628:app.include_router(admin.router, dependencies=OWNER)
-633:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
-635:app.include_router(media_trace_api.router, dependencies=[Depends(require_user)])
-636:app.include_router(llm_api.router, dependencies=USER)
-637:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
+646:OWNER = [Depends(require_user), Depends(require_owner)]
+647:USER = [Depends(require_user)]
+648:app.include_router(curriculum.router, dependencies=USER)
+649:app.include_router(generation.router, dependencies=USER)
+650:app.include_router(srs.router, dependencies=[Depends(require_user)])
+651:app.include_router(srs_grade_api.router, dependencies=[Depends(require_user)])
+652:app.include_router(srs_images_api.router, dependencies=[Depends(require_user)])
+653:app.include_router(srs_audio_api.router, dependencies=[Depends(require_user)])
+654:app.include_router(audio.router, dependencies=USER)
+655:app.include_router(reference.router, dependencies=USER)
+656:app.include_router(ui_catalog.router, dependencies=USER)
+657:app.include_router(cefr_level_api.router, dependencies=USER)
+658:app.include_router(review_sessions_api.router, dependencies=USER)
+660:    app.include_router(anki.router, dependencies=OWNER)
+661:app.include_router(admin.router, dependencies=OWNER)
+666:app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
+668:app.include_router(media_trace_api.router, dependencies=[Depends(require_user)])
+669:app.include_router(tap_log_api.router, dependencies=[Depends(require_user)])
+670:app.include_router(llm_api.router, dependencies=USER)
+671:app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
 ```
 
 Three tiers result:
@@ -4011,7 +4013,7 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
 ```
 
 ```output
-126 operations
+127 operations
  13  (untagged)
   5  admin
   3  anki
@@ -4026,6 +4028,7 @@ for t, n in sorted(c.items()): print(f'{n:3d}  {t}')
  37  srs
   3  srs-audio
  10  srs-images
+  1  tap-log
 ```
 
 Cards, queue and grading (the `srs` and `srs-images` tags). Both routers share the `/api/srs` prefix; the image routes (`backend/app/api/srs_images.py`) carry their own tag.
@@ -5073,7 +5076,7 @@ ls frontend/tests/*.spec.ts | xargs -n1 basename | tr '\n' ' '; echo; grep -n "W
 ```
 
 ```output
-admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts dialogue-run.spec.ts global-nav-layout.spec.ts grade-dialogue-question.spec.ts grade-drill-suggestions.spec.ts grade-line-parts.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-interrupted.spec.ts hands-free-offline.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts label-reveal.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts loading-states.spec.ts make-production-card.spec.ts offline-audio.spec.ts phrase-drag.spec.ts picture-same-meaning.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-add-word.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts take-a-role.spec.ts tap-targets.spec.ts time-word-drill.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts verb-chart-overlay.spec.ts voice-test.spec.ts 
+admin-srs.spec.ts auth-login.spec.ts card-image.spec.ts cors-lockdown.spec.ts curriculum-page-layout.spec.ts dialogue-run.spec.ts global-nav-layout.spec.ts grade-dialogue-question.spec.ts grade-drill-suggestions.spec.ts grade-line-parts.spec.ts grade-page-layout.spec.ts grade-say-english-hidden.spec.ts grade-sentence-mining.spec.ts grammar-lesson-layout.spec.ts hands-free-handoff.spec.ts hands-free-interrupted.spec.ts hands-free-offline.spec.ts hands-free-passes.spec.ts invite-redeem.spec.ts label-reveal.spec.ts language-switch.spec.ts lesson-due-badge.spec.ts lesson-header-layout.spec.ts lesson-navigation.spec.ts lesson-source.spec.ts loading-states.spec.ts make-production-card.spec.ts offline-audio.spec.ts phrase-drag.spec.ts picture-same-meaning.spec.ts pipeline-card.spec.ts planner-chat.spec.ts read-cloze.spec.ts read-tabs.spec.ts reader-add-word.spec.ts reader-chips-layout.spec.ts reader-phrases.spec.ts real-tap.spec.ts reference-layout.spec.ts review-again-rating.spec.ts review-ahead.spec.ts review-drill-card.spec.ts review-flow.spec.ts review-grade-buttons.spec.ts review-pressure.spec.ts smoke.spec.ts take-a-role.spec.ts tap-log.spec.ts tap-targets.spec.ts time-word-drill.spec.ts tooltip-popover.spec.ts transcript-layout.spec.ts transcript-overflow.spec.ts transcript-rails.spec.ts ui-preview.spec.ts verb-chart-overlay.spec.ts voice-test.spec.ts 
 export const WORKER_COUNT = Number(process.env.E2E_WORKERS ?? 2);
 	const port = 8001 + 2 * i;
 	const frontendPort = 5174 + i;

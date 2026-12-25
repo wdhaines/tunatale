@@ -142,6 +142,9 @@ class Settings(BaseSettings):
     # Dated record of every successful write request (tunatale-5i1p.1): which
     # actions get used. Appended by main.py::_count_write_actions.
     action_log: Path = Field(default_factory=lambda: tt_home() / "logs/actions.log")
+    # Every API request's duration, and every tap with the wait that followed
+    # (tunatale-xnv9.7). Capped; read with `python -m app.timing_log`.
+    timing_log: Path = Field(default_factory=lambda: tt_home() / "logs/timings.log")
 
     # Peer-sync (anki subprocess) config — see sync_orchestrator.py. Also the
     # master toggle main.py reads (alongside plugin importability) to decide

@@ -16,8 +16,8 @@ from datetime import datetime
 from pathlib import Path
 
 WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
-#: Not learner actions: sign-in traffic, and the opt-in browser debug channel.
-EXCLUDED_PREFIXES = ("/api/auth/", "/api/client-log")
+#: Not learner actions: sign-in traffic, the opt-in browser debug channel, and the taps the app times by itself.
+EXCLUDED_PREFIXES = ("/api/auth/", "/api/client-log", "/api/tap-log")
 
 
 def is_counted(method: str, route: str, status_code: int) -> bool:

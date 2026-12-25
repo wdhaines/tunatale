@@ -2573,6 +2573,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/tap-log": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Tap Log
+     * @description Append the sent taps to the timing log.
+     */
+    post: operations["tap_log_api_tap_log_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/ui-catalog": {
     parameters: {
       query?: never;
@@ -5545,6 +5565,59 @@ export interface components {
       unheard: number;
       /** Waiting */
       waiting: number;
+    };
+    /**
+     * TapLogRequest
+     * @description Body for POST /api/tap-log: the taps since the last send.
+     */
+    TapLogRequest: {
+      /** Taps */
+      taps: components["schemas"]["TapTiming"][];
+    };
+    /**
+     * TapLogResponse
+     * @description Response of POST /api/tap-log.
+     */
+    TapLogResponse: {
+      /** Accepted */
+      accepted: number;
+    };
+    /**
+     * TapTiming
+     * @description One tap and the wait that followed. Route ids, numbers and fixed words only: no field can carry learner text.
+     */
+    TapTiming: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: "open" | "grade";
+      /**
+       * At
+       * @description When the tap was, in ms since 1970
+       */
+      at: number;
+      /**
+       * End
+       * @enum {string}
+       */
+      end: "done" | "left" | "gave-up";
+      /** Id */
+      id: string;
+      /**
+       * Ms
+       * @description Until the screen had its data, or `end`
+       */
+      ms: number;
+      /** Requests */
+      requests: number;
+      /** Screen */
+      screen: string;
+      /**
+       * To
+       * @default
+       */
+      to: string;
     };
     /**
      * TranscriptChartLink
@@ -9838,6 +9911,39 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["LessonSourceResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  tap_log_api_tap_log_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TapLogRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TapLogResponse"];
         };
       };
       /** @description Validation Error */

@@ -151,6 +151,9 @@ function backendServer(i: number) {
 			// *.log is gitignored.
 			WARNING_LOG: `./e2e-warnings-${i}.log`,
 			CLIENT_LOG: `./e2e-client-${i}.log`,
+			// The machine's own logs answer "what does the owner use" and "what was slow": not from here.
+			ACTION_LOG: `./e2e-actions-${i}.log`,
+			TIMING_LOG: `./e2e-timings-${i}.log`,
 			// Add-time vocab media (POST /items, /listen) fetches image+audio when
 			// a Pixabay key is set. E2E seeds cards via those endpoints, so a real
 			// key in .env makes the suite hit Pixabay/Forvo live (slow, flaky).

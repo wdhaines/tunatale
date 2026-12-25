@@ -8,6 +8,7 @@ import {
   setParkedHandler,
   setUnauthorizedHandler,
 } from "./api";
+import { noteTap, startTapLog } from "./tapLog";
 import { makeSRSItemDetail } from "../test/factories";
 
 const BASE = "http://test-backend";
@@ -2865,6 +2866,48 @@ describe("image methods", () => {
     expect(init.method).toBe("POST");
     expect(JSON.parse(init.body as string)).toEqual({ source: "voice", lines: ["a", "b"] });
     expect(kept).toBe(2);
+  });
+
+  it("sendTapLog posts the taps in the learner's language, to survive the page, and drops a failure", async () => {
+    const tap = {
+      id: "a1",
+      at: 1,
+      action: "grade",
+      screen: "/review",
+      to: "",
+      ms: 5,
+      requests: 1,
+      end: "done",
+    } as const;
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+    localStorage.setItem("tt-language", "ceb");
+    try {
+      expect(api.sendTapLog([tap])).toBeUndefined();
+      await Promise.resolve();
+    } finally {
+      localStorage.removeItem("tt-language");
+    }
+    const [url, init] = (fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${BASE}/api/tap-log`);
+    expect(init).toMatchObject({ method: "POST", keepalive: true });
+    expect((init.headers as Record<string, string>)["X-TT-Language"]).toBe("ceb");
+    expect(JSON.parse(init.body as string)).toEqual({ taps: [tap] });
+  });
+
+  it("a request made while a tap is timed carries its id, and is counted to it", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async () => mockOk([])),
+    );
+    const sent = vi.fn();
+    const stop = startTapLog(sent);
+    noteTap("grade", "/review");
+    await api.listCurricula();
+    stop();
+    const init = (fetch as ReturnType<typeof vi.fn>).mock.calls[0][1] as RequestInit;
+    const [[[tap]]] = sent.mock.calls;
+    expect((init.headers as Record<string, string>)["X-TT-Tap"]).toBe(tap.id);
+    expect(tap.requests).toBe(1);
   });
 
   it("reportAudio sends no previous report by default", async () => {

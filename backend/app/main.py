@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from app import action_log
+from app import action_log, timing_log
 from app.api.health import STATUS_OK, check_health
 from app.api.models import HealthResponse, LanguagesResponse
 from app.audio.renderer import build_lesson_renderer
@@ -394,19 +394,20 @@ def cors_kwargs() -> dict:
     authentication — under which any page the browser loaded could read and
     write TunaTale data over localhost or the tailnet.
 
-    Methods and headers are enumerated too, not just origins. The three headers
+    Methods and headers are enumerated too, not just origins. The headers
     are load-bearing and a lockdown that drops them is a broken deploy, not a
     safe one: ``X-TT-Language`` is how the frontend selects its language,
     ``Range`` is how the audio player seeks, and ``Idempotency-Key`` is what
-    keeps one paste from becoming two review sessions. None is CORS-safelisted,
-    so all three must be named — and the idempotency one fails QUIETLY if it is
+    keeps one paste from becoming two review sessions. ``X-TT-Tap`` rides on any
+    request a tap caused (``app/timing_log.py``). None is CORS-safelisted, so all
+    of them must be named — and the idempotency one fails QUIETLY if it is
     dropped, with deduplication simply off.
     """
     kwargs: dict = {
         "allow_origins": list(settings.cors_origins),
         "allow_credentials": True,
         "allow_methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        "allow_headers": ["Content-Type", "X-TT-Language", "Range", "Idempotency-Key"],
+        "allow_headers": ["Content-Type", "X-TT-Language", "Range", "Idempotency-Key", "X-TT-Tap"],
         "expose_headers": ["Content-Range", "Accept-Ranges", "Content-Length"],
     }
     # Only when set: Starlette compiles whatever it receives, and re.compile("")
@@ -576,6 +577,37 @@ async def _count_write_actions(request, call_next):
     return response
 
 
+@app.middleware("http")
+async def _time_requests(request, call_next):
+    """Append one line per API request: route template, status, duration (tunatale-xnv9.7).
+
+    Declared last, so it is the outermost and its time includes every other
+    middleware's. A failed append never fails the request.
+    """
+    if not timing_log.is_timed(request.url.path):
+        return await call_next(request)
+    started, status = time.perf_counter(), 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        return response
+    finally:
+        line = timing_log.request_line(
+            when=datetime.now().astimezone(),
+            tap=request.headers.get(timing_log.TAP_HEADER),
+            method=request.method,
+            route=getattr(request.scope.get("route"), "path", None),
+            status=status,
+            ms=round((time.perf_counter() - started) * 1000),
+            language=getattr(request.state, "language_code", None),
+            user_id=getattr(request.state, "user_id", None),
+        )
+        try:
+            timing_log.append(settings.timing_log, [line])
+        except OSError:
+            logger.warning("TIMING_LOG_WRITE_FAILED path=%s", settings.timing_log, exc_info=True)
+
+
 from app.api import admin, anki, audio, curriculum, generation, reference, srs, ui_catalog  # noqa: E402
 from app.api import auth as auth_api  # noqa: E402
 from app.api import cefr_level as cefr_level_api  # noqa: E402
@@ -586,6 +618,7 @@ from app.api import review_sessions as review_sessions_api  # noqa: E402
 from app.api import srs_audio as srs_audio_api  # noqa: E402
 from app.api import srs_grade as srs_grade_api  # noqa: E402
 from app.api import srs_images as srs_images_api  # noqa: E402
+from app.api import tap_log as tap_log_api  # noqa: E402
 from app.auth.dependencies import require_owner, require_user  # noqa: E402
 
 
@@ -633,6 +666,7 @@ app.include_router(admin.router, dependencies=OWNER)
 app.include_router(client_log_api.router, dependencies=[Depends(require_user)])
 # The phone's media-button log, sent from Settings (app/api/media_trace.py).
 app.include_router(media_trace_api.router, dependencies=[Depends(require_user)])
+app.include_router(tap_log_api.router, dependencies=[Depends(require_user)])
 app.include_router(llm_api.router, dependencies=USER)
 app.include_router(auth_api.router)  # NO router-level dependency — login/logout are unauthenticated
 

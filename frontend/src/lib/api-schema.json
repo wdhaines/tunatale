@@ -6475,6 +6475,109 @@
         "title": "TakeRecheckResponse",
         "type": "object"
       },
+      "TapLogRequest": {
+        "description": "Body for POST /api/tap-log: the taps since the last send.",
+        "properties": {
+          "taps": {
+            "items": {
+              "$ref": "#/components/schemas/TapTiming"
+            },
+            "maxItems": 50,
+            "title": "Taps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "taps"
+        ],
+        "title": "TapLogRequest",
+        "type": "object"
+      },
+      "TapLogResponse": {
+        "description": "Response of POST /api/tap-log.",
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "title": "TapLogResponse",
+        "type": "object"
+      },
+      "TapTiming": {
+        "description": "One tap and the wait that followed. Route ids, numbers and fixed words only: no field can carry learner text.",
+        "properties": {
+          "action": {
+            "enum": [
+              "open",
+              "grade"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "at": {
+            "description": "When the tap was, in ms since 1970",
+            "maximum": 4102444800000.0,
+            "minimum": 0.0,
+            "title": "At",
+            "type": "integer"
+          },
+          "end": {
+            "enum": [
+              "done",
+              "left",
+              "gave-up"
+            ],
+            "title": "End",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-z0-9]{1,16}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "ms": {
+            "description": "Until the screen had its data, or `end`",
+            "maximum": 600000.0,
+            "minimum": 0.0,
+            "title": "Ms",
+            "type": "integer"
+          },
+          "requests": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Requests",
+            "type": "integer"
+          },
+          "screen": {
+            "maxLength": 120,
+            "pattern": "^/[A-Za-z0-9_/\\[\\]()=.-]*$",
+            "title": "Screen",
+            "type": "string"
+          },
+          "to": {
+            "default": "",
+            "maxLength": 120,
+            "pattern": "^/[A-Za-z0-9_/\\[\\]()=.-]*$|^$",
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "action",
+          "screen",
+          "ms",
+          "requests",
+          "end"
+        ],
+        "title": "TapTiming",
+        "type": "object"
+      },
       "TranscriptChartLink": {
         "description": "Where a reader word opens the verb chart (tunatale-h0q3.47): the chart row, the\naffixes to mark in it, and where the form stands in the chart's own words.",
         "properties": {
@@ -13121,6 +13224,48 @@
         "summary": "Get Lesson Source",
         "tags": [
           "generation"
+        ]
+      }
+    },
+    "/api/tap-log": {
+      "post": {
+        "description": "Append the sent taps to the timing log.",
+        "operationId": "tap_log_api_tap_log_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TapLogRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TapLogResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tap Log",
+        "tags": [
+          "tap-log"
         ]
       }
     },
