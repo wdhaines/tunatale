@@ -757,13 +757,16 @@ describe("load function for /c/[curriculumId]", () => {
 
     it("Retry on a failed progress asks for the progress and the listens", async () => {
       vi.mocked(api.getCurriculumProgress).mockRejectedValueOnce(new Error("Network error"));
-      const { getByRole, findByText, queryByText } = render(Page, {
+      const { container, getByRole, findByText, queryByText } = render(Page, {
         props: { data: { curriculum } },
       });
       const said = "Couldn't load your listening progress, so Next up is hidden.";
       expect(await findByText(said)).toBeTruthy();
+      expect(container.querySelectorAll(".day-btn .sk.still").length).toBeGreaterThan(0);
+      expect(container.querySelectorAll(".day-btn > .sk:not(.still)")).toHaveLength(0);
       await fireEvent.click(getByRole("button", { name: "Retry" }));
       await waitFor(() => expect(queryByText(said)).toBeNull());
+      expect(container.querySelectorAll(".day-btn > .sk")).toHaveLength(0);
       expect(listenedStore.refresh).toHaveBeenCalledOnce();
     });
 

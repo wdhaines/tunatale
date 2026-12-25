@@ -27,6 +27,7 @@
 	let dueState = $state<'loading' | 'loaded' | 'failed'>('loading');
 	let outlineState = $state<'loading' | 'loaded' | 'failed'>('loading');
 	const known = $derived(progressState === 'loaded' && listenedStore.loaded());
+	const progressFailed = $derived(progressState === 'failed' || listenedStore.failed());
 	const progressPending = $derived(
 		progressState === 'loading' || !(listenedStore.loaded() || listenedStore.failed())
 	);
@@ -182,10 +183,10 @@
 			onSelectDay={handleSelectDay}
 		/>
 		<DialogueRunCard curriculumId={data.curriculum.id} />
-		{#if progressState === 'failed' || listenedStore.failed()}
+		{#if progressFailed}
 			<LoadError message={t('curriculum.progressFailed')} onretry={retryProgress} />
 		{/if}
-		<DayPicker curriculum={data.curriculum} onSelectDay={handleSelectDay} {progress} {dueCounts} {outlines} pipelineStates={pipelineStates} {known} duePending={dueState === 'loading'} outlinesPending={outlineState === 'loading'} />
+		<DayPicker curriculum={data.curriculum} onSelectDay={handleSelectDay} {progress} {dueCounts} {outlines} pipelineStates={pipelineStates} {known} failed={progressFailed} duePending={dueState === 'loading'} outlinesPending={outlineState === 'loading'} />
 		{#if dueState === 'failed'}
 			<LoadError message={t('curriculum.dueFailed')} onretry={refreshDueCounts} />
 		{/if}

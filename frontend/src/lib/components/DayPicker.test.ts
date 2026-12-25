@@ -178,6 +178,22 @@ describe("DayPicker", () => {
     expect(getByTestId("day-2").querySelector("small .sk")).toBeTruthy();
   });
 
+  it("holds the unknown dots and counts still once the progress has failed (tunatale-xnv9.13)", () => {
+    const grouped = {
+      ...curriculum,
+      days: curriculum.days.map((d) => ({ ...d, group: "l1", group_title: "Lesson 1" })),
+    };
+    const props = { curriculum: grouped, onSelectDay: vi.fn(), known: false };
+    const loading = render(DayPicker, { props });
+    const places = loading.container.querySelectorAll(".sk").length;
+    expect(places).toBeGreaterThan(1);
+    expect(loading.container.querySelectorAll(".sk.still")).toHaveLength(0);
+    loading.unmount();
+    const failed = render(DayPicker, { props: { ...props, failed: true } });
+    expect(failed.container.querySelectorAll(".sk.still")).toHaveLength(places);
+    expect(failed.container.querySelector(".state-empty")).toBeNull();
+  });
+
   it("renders empty state (outlined) for days with no progress", () => {
     const { getAllByRole } = render(DayPicker, {
       props: { curriculum, onSelectDay: vi.fn(), progress: new Map() },

@@ -252,6 +252,10 @@ for (const [what, path, json, message] of [
 		const alert = page.getByRole('alert').filter({ hasText: message });
 		await expect(alert).toBeVisible();
 		expect(await page.locator('.state-empty').count()).toBe(0);
+		// Nothing goes on shimmering beside the message (tunatale-xnv9.13).
+		await expect
+			.poll(() => page.locator('main .sk').evaluateAll((els) => els.filter((el) => el.getAnimations().length > 0).length))
+			.toBe(0);
 		await held.release();
 		await alert.getByRole('button', { name: 'Retry' }).click();
 		await expect(alert).toHaveCount(0);
