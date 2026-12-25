@@ -5,6 +5,7 @@ const SOURCES: Record<EffectiveLevel["source"], MessageKey> = {
   override: "level.fromOverride",
   course: "level.fromCourse",
   plan: "level.fromPlan",
+  default: "level.fromDefault",
 };
 
 /** The level and where it came from: "A2 (auto: Wolff 6)", "B1 (your override)". */

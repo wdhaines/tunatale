@@ -28,10 +28,11 @@ _OVERRIDE_KEY = "cefr_level_override"
 
 
 class EffectiveLevel(NamedTuple):
-    """A level and its source: the learner's setting, a course lesson (*label* names it), or the plan's own."""
+    """A level and its source: the learner's setting, a course lesson (*label* names it), the plan's own, or
+    ``default`` when there is no plan to take one from."""
 
     level: str
-    source: Literal["override", "course", "plan"]
+    source: Literal["override", "course", "plan", "default"]
     label: str = ""
 
 
@@ -109,4 +110,4 @@ def learner_level(language_code: str, *, store: ContentStore, srs_db: SRSDatabas
     places = [place for plan in plans if (place := _furthest(plan, studied)) is not None]
     if places:
         return _of(list(get_course_steps(language_code).values())[max(places)])
-    return _plan_level(plans[0], studied) if plans else EffectiveLevel(FALLBACK_LEVEL, "plan")
+    return _plan_level(plans[0], studied) if plans else EffectiveLevel(FALLBACK_LEVEL, "default")
