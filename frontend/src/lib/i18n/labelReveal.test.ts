@@ -141,6 +141,21 @@ describe("label reveal", () => {
     expect(bubble()?.textContent).toBe("Good · Say it · 3 · 8d");
   });
 
+  it("a page of text around the pressed element is not a label", () => {
+    // Every word's popover says "Not due · in 3d", so an ancestor's text has a hundred dots.
+    // Trying each run of them held a tap for 1.5 s at a phone's speed (2026-12-25).
+    const page = document.createElement("div");
+    page.textContent = `${Array.from({ length: 100 }, (_, i) => `in ${i}d`).join(" · ")} · ${t(GOOD)}`;
+    const chip = document.createElement("button");
+    chip.textContent = "Recall";
+    page.append(" · ", chip);
+    document.body.append(page);
+    press(chip, "pointerdown");
+    vi.advanceTimersByTime(450);
+    expect(document.querySelector("[data-label-reveal]")).toBeNull();
+    page.remove();
+  });
+
   it("an English label does nothing", () => {
     button.textContent = t(HARD);
     press(button, "pointerdown");

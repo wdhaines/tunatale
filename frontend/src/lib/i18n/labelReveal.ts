@@ -16,6 +16,9 @@ const MOVE_CANCEL_PX = 10;
 const MAX_DEPTH = 4;
 // Interpolated labels ("Sulti · 12") add an entry per value; keep the newest.
 const MAX_ENTRIES = 500;
+// A line of joined labels has a few parts. More is a stretch of the page, reached by climbing
+// from the pressed element, and the search for runs grows with the square of the parts.
+const MAX_PARTS = 12;
 
 const english = new Map<string, string>();
 
@@ -41,6 +44,7 @@ export function englishParam(shown: string): string {
   const whole = englishFor(shown);
   if (whole !== undefined) return whole;
   const parts = normalize(shown).split(" · ");
+  if (parts.length > MAX_PARTS) return normalize(shown);
   const out: string[] = [];
   for (let i = 0; i < parts.length;) {
     // The longest run first: a label may hold a dot of its own ("Sulti · 3").
