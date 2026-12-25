@@ -20168,6 +20168,18 @@
    ],
    "drafted": "opus-2026-12-22"
   },
+  "level.fromDefault": {
+   "text": "{level} (awtomatiko)",
+   "words": [
+    {
+     "form": "awtomatiko",
+     "lemma": "awtomatiko",
+     "source": "loan",
+     "gates": false
+    }
+   ],
+   "drafted": "opus-2026-12-24"
+  },
   "level.fromOverride": {
    "text": "{level} (imong napili)",
    "words": [

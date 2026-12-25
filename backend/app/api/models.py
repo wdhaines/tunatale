@@ -1386,7 +1386,7 @@ class EffectiveLevelResponse(BaseModel):
     """The CEFR level in use and its source (``generation.course_level.EffectiveLevel``)."""
 
     level: str
-    source: Literal["override", "course", "plan"]
+    source: Literal["override", "course", "plan", "default"]
     label: str
 
 

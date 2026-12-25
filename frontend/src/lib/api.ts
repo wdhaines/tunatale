@@ -1704,7 +1704,7 @@ export class TunaTaleAPI {
     }).catch(() => {});
   }
 
-  /** Send the phone's media-button log to the server; returns how many lines it kept. */
+  /** The active language's level now, and where it came from. */
   async getCefrLevel(): Promise<EffectiveLevel> {
     return this.request("/api/cefr-level");
   }
@@ -1718,6 +1718,7 @@ export class TunaTaleAPI {
     });
   }
 
+  /** Send the phone's media-button log to the server; returns how many lines it kept. */
   async sendMediaTrace(source: string, lines: string[]): Promise<number> {
     const body = await this.request<components["schemas"]["MediaTraceResponse"]>(
       "/api/media-trace",

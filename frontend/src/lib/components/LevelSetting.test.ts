@@ -41,6 +41,12 @@ describe("LevelSetting", () => {
     expect(await findByText("A2 (auto: latest plan)")).toBeTruthy();
   });
 
+  it("names no plan when there is none to follow (tunatale-3qfx)", async () => {
+    get.mockResolvedValue({ level: "A2", source: "default", label: "" });
+    const { findByText } = render(LevelSetting);
+    expect(await findByText("A2 (auto)")).toBeTruthy();
+  });
+
   it("sets a level, and Auto clears it", async () => {
     get.mockResolvedValue(AUTO);
     put.mockResolvedValueOnce(MINE).mockResolvedValueOnce(AUTO);
