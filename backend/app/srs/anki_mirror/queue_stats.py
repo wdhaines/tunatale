@@ -6,6 +6,7 @@ import json
 import logging
 import sqlite3
 import struct
+from collections.abc import Collection
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -1047,14 +1048,16 @@ def resolve_new_cards_ignore_review_limit(db: SRSDatabase) -> bool:
     return _DEFAULT_NEW_CARDS_IGNORE_REVIEW_LIMIT
 
 
-def warn_if_multi_deck_preset(conn: sqlite3.Connection, deck_name: str) -> None:
-    """Log a WARNING if more than one deck shares *deck_name*'s preset (Layer 55).
+def warn_if_multi_deck_preset(conn: sqlite3.Connection, deck_name: str, *, own_deck_ids: Collection[int]) -> None:
+    """Log a WARNING if a deck TT does not read shares *deck_name*'s preset (Layer 55).
 
-    The load-balancer histogram is bit-exact ONLY because the Slovene deck is the
-    sole deck on its preset — so TT's own ``collocation_directions`` IS the whole
-    same-preset due histogram. If a second deck joins the preset, Anki's histogram
-    gains cards TT can't see and the live-balanced pick silently drifts. This is a
-    cheap sync-time tripwire, not a correctness gate.
+    The load-balancer histogram is bit-exact only because every card on the
+    preset is one TT holds, so TT's own ``collocation_directions`` IS the whole
+    same-preset due histogram. *own_deck_ids* are the decks TT reads for this
+    language (the deck and its subdecks, ``sqlite_reader.find_deck_tree_ids``):
+    those hide nothing. If any other deck joins the preset, Anki's histogram
+    gains cards TT can't see and the live-balanced pick silently drifts. This is
+    a cheap sync-time tripwire, not a correctness gate.
     """
     try:
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
@@ -1066,15 +1069,19 @@ def warn_if_multi_deck_preset(conn: sqlite3.Connection, deck_name: str) -> None:
     target_conf = _read_conf_id_for_deck(conn, deck_name)
     if target_conf is None:
         return
-    names = [r[0] for r in conn.execute("SELECT name FROM decks").fetchall()]
-    sharing = [n for n in names if _read_conf_id_for_deck(conn, n) == target_conf]
-    if len(sharing) > 1:
+    others = [
+        name
+        for deck_id, name in conn.execute("SELECT id, name FROM decks").fetchall()
+        if deck_id not in own_deck_ids and _read_conf_id_for_deck(conn, name) == target_conf
+    ]
+    if others:
         _log.warning(
-            "Load-balancer single-preset invariant broken: %d decks share %r's preset (%s). "
+            "Load-balancer single-preset invariant broken: %d deck(s) TunaTale does not read share %r's preset (%s). "
             "The live-grade due histogram will diverge from Anki until they're split.",
-            len(sharing),
+            len(others),
             deck_name,
-            ", ".join(sorted(sharing)),
+            # The decks table separates subdecks with \x1f; print the name Anki shows.
+            ", ".join(sorted(name.replace("\x1f", "::") for name in others)),
         )
 
 

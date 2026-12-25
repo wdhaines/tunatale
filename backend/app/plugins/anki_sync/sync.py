@@ -17,7 +17,7 @@ from pathlib import Path
 from app.cards.media.vocab_media import safe_stem as _safe_stem  # noqa: F401 — re-export (archive scripts, cloze_tts)
 from app.cards.media.vocab_media import store_tt_media as _store_tt_media  # noqa: F401 — re-export (archive scripts)
 from app.config import settings
-from app.plugins.anki_sync.sqlite_reader import DeckNotFoundError, resolve_deck_name
+from app.plugins.anki_sync.sqlite_reader import DeckNotFoundError, find_deck_tree_ids, resolve_deck_name
 
 # Phase 9 split: leaf helpers live in sync_common / sync_reader; imported here both
 # for use by the remaining sync code AND as the stable re-export surface (tests +
@@ -474,7 +474,7 @@ async def run_full_sync(
         with _phase(timings, "refresh_easy_days"):
             refresh_easy_days(db, conn, deck_name)
         with _phase(timings, "warn_if_multi_deck_preset"):
-            warn_if_multi_deck_preset(conn, deck_name)
+            warn_if_multi_deck_preset(conn, deck_name, own_deck_ids=find_deck_tree_ids(conn, deck_name))
 
         # Anki→TT media propagation: pull the (media-synced) note fields from
         # tt_collection into TT's own media table + backend/media, so an image

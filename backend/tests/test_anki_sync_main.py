@@ -84,8 +84,8 @@ class TestRunFullSync:
         sync.promote_production_cards = _promote
         return sync
 
-    def _patch_refreshes(self, monkeypatch, recorder):
-        for name in _REFRESH_FUNCS:
+    def _patch_refreshes(self, monkeypatch, recorder, *, keep=()):
+        for name in (n for n in _REFRESH_FUNCS if n not in keep):
             monkeypatch.setattr(
                 f"app.srs.anki_mirror.queue_stats.{name}",
                 lambda *a, _n=name, **k: recorder.append(_n),
@@ -196,6 +196,34 @@ class TestRunFullSync:
             "collapsed_media": 0,
             "image_fetch_failed": 0,
         }
+
+    async def test_preset_warning_ignores_the_language_s_own_subdeck(self, monkeypatch, tmp_path, caplog):
+        """The runner hands the preset tripwire the whole deck tree, so the subdeck new
+        cards go to is not reported as a stranger on the preset (tunatale-cj08)."""
+        from tests._helpers.anki_sync_create_new import _make_dual_collection_conn
+        from tests._helpers.protobuf import pb_len_field, pb_varint_field
+
+        self._patch_refreshes(monkeypatch, [], keep=["warn_if_multi_deck_preset"])
+        conn = _make_dual_collection_conn()
+        conn.execute("ALTER TABLE decks ADD COLUMN kind BLOB")
+        for deck_id, name in [(501, "1. Test"), (502, "1. Test\x1fTunaTale"), (503, "Stranger")]:
+            kind = pb_len_field(1, pb_varint_field(1, 555))
+            conn.execute("INSERT INTO decks VALUES (?, ?, 0, 0, x'', ?)", (deck_id, name, kind))
+
+        with caplog.at_level("WARNING", logger="app.srs.anki_mirror.queue_stats"):
+            await run_full_sync(
+                self._make_spy_sync([]),
+                conn,
+                SRSDatabase(":memory:"),
+                deck_name="1. Test",
+                model_name="Slovene Vocabulary",
+                sync_log_path=tmp_path / "sync.log",
+                dry_run=False,
+            )
+
+        # The stranger is the control: it proves the tripwire ran and can fire.
+        [message] = [r.getMessage() for r in caplog.records if "single-preset" in r.getMessage()]
+        assert "(Stranger)" in message
 
     async def test_dry_run_skips_refresh_and_soak_but_still_syncs(self, monkeypatch, tmp_path):
         from unittest.mock import MagicMock
