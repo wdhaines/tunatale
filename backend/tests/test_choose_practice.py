@@ -177,6 +177,42 @@ def test_e4_the_verb_and_the_role_take_turns_and_only_the_first_verb_drill_asks_
     assert _run(store, curriculum, names=True) == ["english", "take_role", *["time_words", "take_role"] * 3]
 
 
+def test_e4_prompts_copied_ahead_of_their_stories_take_turns_too():
+    """Four prompts copied, then four stories pasted: the course knows what each day was asked for, and the
+    next prompt must read it, since the publish obeys the request (review of PR 681, F1)."""
+    store, curriculum = _plan(*[_day(n) for n in range(1, 5)])
+    prompts = []
+    for day in curriculum.days:
+        prompts.append(_prompt(store, day))
+        curriculum.record_practice_request(day.day, prompts[-1].practice)  # as the export route does
+        store.save_curriculum("c", curriculum)
+    assert [p.practice for p in prompts] == ["mo-mi", "take_role", "mo-mi", "take_role"]
+    kinds = [
+        _kind(
+            _publish(
+                store,
+                curriculum,
+                day.day,
+                _story(names=ROLE_BLOCK in prompt.user_prompt, title=f"Story {day.day}"),
+                asked=prompt.practice,
+            )
+        )
+        for day, prompt in zip(curriculum.days, prompts, strict=True)
+    ]
+    assert [kind == "take_role" for kind in kinds] == [False, True, False, True]
+    assert "nothing" not in kinds
+
+
+def test_a_day_asked_for_nothing_ends_the_look_back_and_one_never_asked_does_not():
+    store, curriculum = _plan(_day(1), _day(2), _day(3))
+    curriculum.record_practice_request(1, "mo-mi")
+    store.save_curriculum("c", curriculum)
+    assert _prompt(store, curriculum.days[2]).practice == "take_role"  # day 2 was never asked: day 1 counts
+    curriculum.record_practice_request(2, "")
+    store.save_curriculum("c", curriculum)
+    assert _prompt(store, curriculum.days[2]).practice == "mo-mi"
+
+
 def test_e5_with_no_story_that_suits_a_role_every_other_lesson_has_nothing():
     store, curriculum = _plan(*[_day(n) for n in range(1, 5)])
     assert _run(store, curriculum, names=False) == ["english", "nothing", "time_words", "nothing"]
@@ -243,6 +279,15 @@ def test_all_passed_after_a_role_the_longest_unheard_pattern_comes_back_after_tw
     assert _prompt(store, curriculum.days[0], srs_db=srs_db).practice == "take_role"
     _publish(store, curriculum, 1, _story(), asked="take_role")
     assert _prompt(store, curriculum.days[1], srs_db=srs_db).practice == practice
+
+
+def test_a_story_with_no_names_gets_the_rested_pattern_when_every_pattern_has_passed(srs_db):
+    """The publish asks whether THIS story suits a role; told yes, it would choose one and end with nothing."""
+    store, curriculum = _plan(_day(1))
+    for pattern in _PATTERNS:
+        _passed(srs_db, store, pattern, 20 if pattern == "mo-mi" else 1)
+    lesson = _publish(store, curriculum, 1, _story(names=False), srs_db=srs_db)
+    assert lesson.generation_metadata["affix_drill"]["pattern"] == "mo-mi"
 
 
 # --- E6: what the prompt asked for is what the lesson gets, or nothing --------------------
@@ -327,7 +372,7 @@ async def test_an_exported_prompt_and_its_pasted_story_agree_through_the_real_ro
 
 
 def _rebuilt(store, curriculum, n: int):
-    curriculum.record_practice_request(n, "mag-nag")  # an export since is not about this lesson
+    curriculum.record_practice_request(n, "mo-mi")  # an export since is not about this lesson; the story says it
     store.save_curriculum("c", curriculum)
     return rebuild(store, store.get_latest_lesson_by_day("c", n)[1], n, "c", _CEB, srs_db=None, owner=True)
 

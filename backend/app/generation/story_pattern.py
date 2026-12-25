@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import logging
 import random
+from collections.abc import Sequence
 from dataclasses import asdict, replace
 
 from app.exercises.choose import NOTHING, ROLE, TIME_WORDS, VERB, Choice, Snapshot, choose_practice, settled
@@ -99,15 +100,24 @@ def _recorded_practice(language_code: str, lesson: Lesson | None) -> str:
     return pattern.key if pattern is not None else ""
 
 
-def _lesson_before(curriculum: Curriculum, day: CurriculumDay, store: ContentStore | None) -> Lesson | None:
-    """The lesson the course lists before *day*'s; a day with no lesson yet is passed over."""
+def _practices_before(
+    curriculum: Curriculum, day: CurriculumDay, store: ContentStore | None, patterns: Sequence[AffixPattern]
+) -> tuple[frozenset[str], bool]:
+    """The patterns drilled, and whether a role was played, in the lesson the course lists before *day*'s.
+
+    A day with no lesson yet counts as what its exported prompt asked for: prompts for
+    several days are copied before the first story comes back. One never asked is passed over.
+    """
     if store is None:
-        return None
+        return frozenset(), False
     keys = [each.day for each in curriculum.ordered_days()]
     for key in reversed(keys[: keys.index(day.day)]):
         if (held := store.get_latest_lesson_by_day(curriculum.id, key)) is not None:
-            return held[1]
-    return None
+            drilled = patterns_drilled(held[1], patterns, lambda: FormReader(curriculum.language_code))
+            return frozenset(drilled), any(s.section_type is SectionType.TAKE_ROLE for s in held[1].sections)
+        if (asked := curriculum.practice_request(key)) is not None:
+            return frozenset({asked} - {"", ROLE}), asked == ROLE
+    return frozenset(), False
 
 
 def practice_for_day(
@@ -152,13 +162,11 @@ def practice_for_day(
         return Choice(NOTHING, "", "no course to choose in")
     bundle = get_a1_morphology(language_code)
     patterns = bundle.patterns if bundle is not None else ()
-    before = _lesson_before(curriculum, day, store)
+    before_patterns, before_role = _practices_before(curriculum, day, store, patterns)
     snapshot = replace(
         snapshot,
-        before_patterns=frozenset(patterns_drilled(before, patterns, lambda: FormReader(language_code)))
-        if before is not None
-        else frozenset(),
-        before_role=before is not None and any(s.section_type is SectionType.TAKE_ROLE for s in before.sections),
+        before_patterns=before_patterns,
+        before_role=before_role,
         suits_role=lesson is None or role_refusal(lesson) is None,
     )
     if patterns and (srs_db is None or store is None):
