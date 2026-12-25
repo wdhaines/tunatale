@@ -25,8 +25,12 @@ test.use({
   serviceWorkers: "block",
 });
 
-/** Slowdown against the machine running the test: about the owner's phone against a laptop. */
-const PHONE = 4;
+/**
+ * How long `spin` takes at the speed tested: the owner's laptop slowed 4x, which is about a phone.
+ * Fixed in ms and not as a slowdown, because CI's machines are half the laptop's speed: at 4x
+ * there, opening the lesson read 719 ms against the laptop's 240 (2026-12-25).
+ */
+const PHONE_SPIN_MS = 120;
 const RUNS = 3;
 const SCREEN_RUNS = 2;
 const TAP_MS = 200;
@@ -153,6 +157,23 @@ async function longGradePlan(page: Page) {
   });
 }
 
+/** Slow the page's processor to PHONE_SPIN_MS, whatever this machine is. Returns the slowdown. */
+async function slowToPhone(page: Page): Promise<number> {
+  const free = await page.evaluate(() => {
+    const spin = () => {
+      const start = performance.now();
+      let x = 0;
+      for (let i = 0; i < 3e7; i++) x += Math.sqrt(i);
+      return x > 0 ? performance.now() - start : 0;
+    };
+    return Math.min(...Array.from({ length: 6 }, spin));
+  });
+  const rate = Math.max(1, PHONE_SPIN_MS / free);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate });
+  return rate;
+}
+
 /** Keep every long task (over 50 ms) of each document. */
 async function recordFreezes(page: Page) {
   await page.addInitScript(() => {
@@ -173,7 +194,6 @@ test("no tap or screen freezes the page, on a long lesson at a phone's speed", a
   const { curriculumId, lessonId, items } = await seed(request);
   await recordFreezes(page);
   await openLessonsOn(page);
-  const cdp = await page.context().newCDPSession(page);
   const longest = new Map<string, { ms: number; budget: number }>();
 
   /** Run *act*, wait until the page has been still, and return the longest freeze it caused. */
@@ -234,7 +254,7 @@ test("no tap or screen freezes the page, on a long lesson at a phone's speed", a
       ),
     );
 
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: PHONE });
+  const rate = await slowToPhone(page);
 
   // ── Review, before the day's new cards are used up ──
   await screen("open Review", "/review", () =>
@@ -367,7 +387,10 @@ test("no tap or screen freezes the page, on a long lesson at a phone's speed", a
 
   // The ranking to profile from; under 50 ms the browser records nothing, so it reads 0.
   const ranked = [...longest].sort((a, b) => b[1].ms - a[1].ms);
-  console.log("Longest freeze, ms:", ranked.map(([name, { ms }]) => `${name} ${ms}`).join(", "));
+  console.log(
+    `Longest freeze in ms, slowed ${rate.toFixed(1)}x:`,
+    ranked.map(([name, { ms }]) => `${name} ${ms}`).join(", "),
+  );
   const tooSlow = [...longest].filter(([, { ms, budget }]) => ms > budget);
   expect(
     tooSlow.map(
