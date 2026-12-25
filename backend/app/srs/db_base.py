@@ -14,6 +14,7 @@ from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 
+from app.common.connection_scope import lent_connection
 from app.models.srs_item import Direction, DirectionState, SRSItem, SRSState
 from app.models.syntactic_unit import SyntacticUnit, deserialize_extras
 from app.srs.anki_mirror.rollover import anki_day_bounds_utc
@@ -336,11 +337,16 @@ class SRSDatabaseBase:
         conn.execute(_CREATE_LESSON_LISTENS)
         conn.commit()
 
-    @contextmanager
-    def _file_conn(self):
+    def _connect(self) -> sqlite3.Connection:
+        """A new connection to the database file, set up as every call expects it."""
         conn = sqlite3.connect(self._path, check_same_thread=False)
         conn.row_factory = sqlite3.Row
         _configure_connection(conn)
+        return conn
+
+    @contextmanager
+    def _file_conn(self):
+        conn = self._connect()
         try:
             yield conn
             conn.commit()
@@ -358,20 +364,21 @@ class SRSDatabaseBase:
         precedence, a nested hold reuses the outer one, and ``:memory:`` (one
         connection already) ignores it. Measured: ``GET /api/srs/due-counts``
         over 41 lessons opened 3012 connections, ~1.8 s of 2.6 s.
+
+        A request reuses its connections without a hold (``connection_scope``,
+        tunatale-xnv9.15); the hold borrows one of those. It still serves work
+        outside a request.
         """
         local = self._held
         if self._in_memory or getattr(local, "conn", None) is not None:
             yield self
             return
-        conn = sqlite3.connect(self._path, check_same_thread=False)
-        conn.row_factory = sqlite3.Row
-        _configure_connection(conn)
-        local.conn = conn
-        try:
-            yield self
-        finally:
-            local.conn = None
-            conn.close()
+        with lent_connection(self, self._connect) as conn:
+            local.conn = conn
+            try:
+                yield self
+            finally:
+                local.conn = None
 
     @contextmanager
     def _get_conn(self):
@@ -392,7 +399,7 @@ class SRSDatabaseBase:
                 held.rollback()
                 raise
         else:
-            with self._file_conn() as conn:
+            with lent_connection(self, self._connect) as conn:
                 yield conn
 
     def _commit(self, conn: sqlite3.Connection) -> None:
@@ -415,9 +422,7 @@ class SRSDatabaseBase:
             conn.isolation_level = None
             conn.execute("BEGIN")
         else:
-            conn = sqlite3.connect(self._path, check_same_thread=False)
-            conn.row_factory = sqlite3.Row
-            _configure_connection(conn)
+            conn = self._connect()
             conn.isolation_level = None
             conn.execute("BEGIN")
         self._txn_conn = conn

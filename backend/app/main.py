@@ -23,6 +23,7 @@ from app.audio.renderer import build_lesson_renderer
 from app.audio.tts_factory import get_tts_service
 from app.auth.database import AuthDatabase
 from app.auth.session import COOKIE_NAME, get_session_user
+from app.common.connection_scope import RequestConnections, connection_scope
 from app.config import clock_runtime_problems, prod_profile_problems, settings
 from app.gc_watch import watch_garbage_collections
 from app.generation.pipeline import LessonPipeline
@@ -73,7 +74,8 @@ async def _warm_lemmatizer(srs_dbs: dict[str, SRSDatabase], content_stores: dict
             if not model_version:
                 continue  # cheap lemmatizer; nothing to warm
             lessons = content_stores[code].list_lessons()
-            await anyio.to_thread.run_sync(_warm_from_lessons, lessons, srs_db, lemmatizer, model_version)
+            with connection_scope():
+                await anyio.to_thread.run_sync(_warm_from_lessons, lessons, srs_db, lemmatizer, model_version)
         except Exception:
             logger.warning("Lemmatizer warm-up failed for %s — continuing with on-demand loading", code)
 
@@ -112,7 +114,8 @@ async def _warm_reader(
         if preload is None:
             continue
         try:
-            await anyio.to_thread.run_sync(_read_every_lesson, code, preload, srs_db, content_stores[code], stop)
+            with connection_scope():
+                await anyio.to_thread.run_sync(_read_every_lesson, code, preload, srs_db, content_stores[code], stop)
         except Exception:
             logger.exception("Reader warm-up failed for %s", code)
 
@@ -146,8 +149,7 @@ def _read_every_lesson(
             lesson = store.get_lesson(lesson_id)
             if lesson is None:
                 continue  # deleted since the list was read
-            with srs_db.held_connection():
-                extract_transcript(lesson, srs_db, get_lemmatizer(lesson.language_code))
+            extract_transcript(lesson, srs_db, get_lemmatizer(lesson.language_code))
         except Exception:
             logger.exception("Reader warm-up could not read lesson %s (%s)", lesson_id, code)
             continue
@@ -417,6 +419,10 @@ def cors_kwargs() -> dict:
         kwargs["allow_origin_regex"] = settings.cors_allow_origin_regex
     return kwargs
 
+
+# Added first, so it is the innermost: the scope ends as the route's response starts, before
+# anything outside it compresses or sends the body (tunatale-xnv9.15).
+app.add_middleware(RequestConnections)
 
 app.add_middleware(CORSMiddleware, **cors_kwargs())
 

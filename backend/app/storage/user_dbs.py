@@ -16,7 +16,8 @@ No LRU cap and no close-on-evict, deliberately. The bead asked for both, on the
 premise that each open DB holds a file handle. It does not: a file-backed
 ``SRSDatabase`` / ``ContentStore`` opens a fresh sqlite connection per operation
 (``_file_conn``) and holds nothing between them, and their ``close()`` is a no-op
-for files. So a cached instance costs a few Python objects, not a descriptor,
+for files. Inside a request it reuses its connections until the response starts
+(``app.common.connection_scope``), and then they are closed too. So a cached instance costs a few Python objects, not a descriptor,
 and caching them forever leaks nothing (pinned by a test that counts the
 process's open descriptors on the file). Evicting would ALSO be unsafe: a
 Starlette background task — ``_complete_listen_media`` after a listen — keeps

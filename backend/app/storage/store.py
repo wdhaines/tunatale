@@ -13,6 +13,7 @@ from pathlib import Path
 
 from app.audio.model_pin import LEGACY_GEMINI_MODEL, stored_lesson_uses_gemini
 from app.audio.paths import resolve_audio_path
+from app.common.connection_scope import lent_connection
 from app.models.curriculum import Curriculum
 from app.models.lesson import Lesson
 
@@ -240,11 +241,16 @@ class ContentStore:
                 (json.dumps(data, ensure_ascii=False), row["id"]),
             )
 
-    @contextmanager
-    def _file_conn(self):
+    def _connect(self) -> sqlite3.Connection:
+        """A new connection to the database file, set up as every call expects it."""
         conn = sqlite3.connect(self._path, check_same_thread=False)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA busy_timeout=5000")
+        return conn
+
+    @contextmanager
+    def _file_conn(self):
+        conn = self._connect()
         try:
             yield conn
             conn.commit()
@@ -256,7 +262,7 @@ class ContentStore:
         if self._in_memory:
             yield self._conn
         else:
-            with self._file_conn() as conn:
+            with lent_connection(self, self._connect) as conn:
                 yield conn
 
     def close(self) -> None:
