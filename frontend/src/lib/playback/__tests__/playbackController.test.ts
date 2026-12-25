@@ -1070,6 +1070,149 @@ describe("playbackController", () => {
       expect(ctrl.repeatLatched).toBe(false); // OFF, not re-engaged
       expect(audioEl.currentTime).toBeCloseTo(beforeSecondTap, 3); // no seek on release
     });
+
+    // tunatale-cggd (owner 12-23): on a drill's prompt, taps go cue only, cue +
+    // the pause to answer in, cue + pause + answer, then off. Any other line has
+    // one depth and no number.
+    describe("depths on a drill prompt (tunatale-cggd)", () => {
+      const drill = (
+        index: number,
+        start: number,
+        end: number,
+        role: string,
+        step: number,
+        section = 0,
+      ) => ({
+        index,
+        start_ms: start,
+        end_ms: end,
+        section_index: section,
+        section_type: "affix_drill",
+        phrase_index: index,
+        role,
+        language_code: "ceb",
+        text: `${role} ${step}`,
+        ref: { kind: "drill" as const, target_index: step },
+      });
+      // Times off a rendered Cebuano drill: a prompt, 3.4 s to answer in, the answer.
+      const cues = [
+        drill(0, 0, 1500, "model", 0),
+        drill(1, 2000, 3200, "prompt", 1),
+        drill(2, 6600, 8000, "answer", 1),
+        drill(3, 9500, 10700, "prompt", 2),
+        drill(4, 14100, 15500, "answer", 2),
+        drill(5, 17000, 18200, "prompt", 3),
+        drill(6, 18300, 19500, "answer", 9, 1),
+        drill(7, 20000, 21000, "prompt", 4, 1),
+        drill(8, 21100, 22000, "answer", 4, 1),
+      ];
+      const on = (seconds: number) =>
+        advanceTo(createController({ audio: { ...lessonAudio, cues } }), seconds);
+
+      it("depth 1 loops the prompt alone", () => {
+        const ctrl = on(2.5);
+        expect(ctrl.repeatDepth).toBeNull();
+        ctrl.toggleRepeatLatch();
+        expect(ctrl.repeatDepth).toBe(1);
+        expect(audioEl.currentTime).toBeCloseTo(2, 3);
+        advanceTo(ctrl, 3.2);
+        expect(audioEl.currentTime).toBeCloseTo(2, 3);
+      });
+
+      it("depth 2 keeps the pause and turns back before any of the answer is heard", () => {
+        const ctrl = on(2.5);
+        ctrl.toggleRepeatLatch();
+        advanceTo(ctrl, 3);
+        ctrl.toggleRepeatLatch();
+        expect(ctrl.repeatDepth).toBe(2);
+        expect(audioEl.currentTime, "a new depth starts again from the prompt").toBeCloseTo(2, 3);
+        advanceTo(ctrl, 6.2);
+        expect(audioEl.currentTime).toBeCloseTo(6.2, 3);
+        // timeupdate comes about four times a second, so a loop that waited for
+        // 6.6 s would let a quarter second of the answer out.
+        advanceTo(ctrl, 6.35);
+        expect(audioEl.currentTime).toBeCloseTo(2, 3);
+      });
+
+      it("depth 3 runs through the answer, and the tap after it is off without a seek", () => {
+        const ctrl = on(2.5);
+        ctrl.toggleRepeatLatch();
+        ctrl.toggleRepeatLatch();
+        advanceTo(ctrl, 5); // in the pause, past the prompt
+        ctrl.toggleRepeatLatch();
+        expect(ctrl.repeatDepth).toBe(3);
+        expect(audioEl.currentTime).toBeCloseTo(2, 3);
+        advanceTo(ctrl, 7.5); // inside the answer
+        expect(audioEl.currentTime).toBeCloseTo(7.5, 3);
+        advanceTo(ctrl, 8);
+        expect(audioEl.currentTime).toBeCloseTo(2, 3);
+        advanceTo(ctrl, 7); // the answer is the current line when the tap comes
+        ctrl.toggleRepeatLatch();
+        expect(ctrl.repeatLatched).toBe(false);
+        expect(ctrl.repeatDepth).toBeNull();
+        expect(audioEl.currentTime).toBeCloseTo(7, 3);
+      });
+
+      it("a pause shorter than the margin never cuts the prompt", () => {
+        const ctrl = on(20.5);
+        ctrl.toggleRepeatLatch();
+        ctrl.toggleRepeatLatch();
+        advanceTo(ctrl, 20.95);
+        expect(audioEl.currentTime).toBeCloseTo(20.95, 3);
+        advanceTo(ctrl, 21);
+        expect(audioEl.currentTime).toBeCloseTo(20, 3);
+      });
+
+      it("moving to another line turns it off, and the next tap starts at 1", () => {
+        const ctrl = on(2.5);
+        ctrl.toggleRepeatLatch();
+        ctrl.toggleRepeatLatch();
+        ctrl.nextCue();
+        expect(ctrl.repeatDepth).toBeNull();
+        advanceTo(ctrl, 10);
+        ctrl.toggleRepeatLatch();
+        expect(ctrl.repeatDepth).toBe(1);
+        expect(audioEl.currentTime).toBeCloseTo(9.5, 3);
+      });
+
+      it.each([
+        ["the model", 1],
+        ["the answer itself", 7],
+        ["a prompt whose next line is another section's", 17.5],
+      ])("%s has one depth: on, off, no number", (_name, seconds) => {
+        const ctrl = on(seconds);
+        ctrl.toggleRepeatLatch();
+        expect(ctrl.repeatLatched).toBe(true);
+        expect(ctrl.repeatDepth).toBeNull();
+        ctrl.toggleRepeatLatch();
+        expect(ctrl.repeatLatched).toBe(false);
+      });
+
+      it("a Take a Role turn keeps its one span and shows no number", () => {
+        const role = cues.slice(1, 5).map((c) => ({ ...c, section_type: "take_role" }));
+        const ctrl = createController({ audio: { ...lessonAudio, cues: role } });
+        advanceTo(ctrl, 2.5);
+        ctrl.toggleRepeatLatch();
+        expect(ctrl.repeatLatched).toBe(true);
+        expect(ctrl.repeatDepth).toBeNull();
+        ctrl.toggleRepeatLatch();
+        expect(ctrl.repeatLatched).toBe(false);
+      });
+
+      it("the trace names the depth", () => {
+        clearMediaTrace();
+        setMediaTraceEnabled(true);
+        try {
+          const ctrl = on(2.5);
+          ctrl.toggleRepeatLatch();
+          ctrl.toggleRepeatLatch();
+          const lines = readMediaTrace().filter((l) => l.includes("latch:on"));
+          expect(lines.map((l) => /depth=(\S+)/.exec(l)?.[1])).toEqual(["1", "2"]);
+        } finally {
+          setMediaTraceEnabled(false);
+        }
+      });
+    });
   });
 
   describe("MediaSession", () => {
