@@ -99,6 +99,8 @@
 	// A use no card holds (Cebuano ka in "at ___'s place") has nothing to rate, start or draw a rail for.
 	const cardFree = $derived(word.active_state === 'card_free');
 	const paintsRails = $derived(!hideRails && word.active_state !== 'ignored' && !cardFree);
+	// One to three letters are narrower than a rail anyone can read (tunatale-yh47.4).
+	const shortWord = $derived([...word.surface].length <= 3);
 	const railProps = $derived.by(
 		() => (paintsRails ? railPropsFor(word) : null),
 	);
@@ -246,6 +248,7 @@
 			class="word {colorClass}"
 			class:paint-rails={paintsRails}
 			class:produce-only={isProduceOnly(word)}
+			class:short-word={shortWord}
 			class:word-selected={selected}
 			class:word-due={word.is_due && !productionCloze}
 			class:word-overdue={!productionCloze && overdueRatio >= 1 && overdueRatio < 3}
@@ -390,6 +393,20 @@
 			left bottom 4px,
 			left bottom 0,
 			left bottom 0;
+	}
+	/* A short word's rails are at least 24px long, or their fill cannot be read
+	   (tunatale-yh47.4). Only a block takes a minimum width. `line-height: normal`
+	   makes it as tall as the inline box it replaces, so the rails stay level with
+	   the neighbours', and the margin takes the 7px of rails back out of the row. */
+	.word.paint-rails.short-word {
+		display: inline-block;
+		box-sizing: border-box;
+		min-width: 24px;
+		text-align: center;
+		line-height: normal;
+	}
+	.word-wrapper:not(.word-wrapper-gloss) > .word.paint-rails.short-word {
+		margin-bottom: -7px;
 	}
 	/* A produce-only card (tunatale-v7c4.1): one bar in the place of both rails, so
 	   it reads as whole and the line does not move. */
