@@ -137,11 +137,12 @@ class TestNoteBack:
         for piece in ("Han er her.", "He is here.", "+ hun", ">she<", "She is here."):
             assert back.count(piece) == 1, piece
 
-    def test_a_transformation_pairs_the_worked_pairs_english_and_glosses_the_sentence_to_change(self):
+    def test_a_transformation_gives_each_sentence_of_its_worked_pair_a_row(self):
+        """Owner, 2026-12-25 (tunatale-fcoz): one row, one play button and one English per sentence."""
         cue = _fields(_card(TRANSFORMATION).view(1))["Cue"]
         assert cue == (
-            '<div class="tt-part"><div><div>Han er der. → Hvor er han?</div>'
-            '<div class="tt-pe">He is there. → Where is he?</div></div></div>'
+            '<div class="tt-part"><div><div>Han er der.</div><div class="tt-pe">He is there.</div></div></div>'
+            '<div class="tt-part"><div><div>→ Hvor er han?</div><div class="tt-pe">Where is he?</div></div></div>'
             '<div class="tt-part tt-sub"><div><div>Hun er her. → ?</div>'
             '<div class="tt-pe">She is here.</div></div></div>'
         )

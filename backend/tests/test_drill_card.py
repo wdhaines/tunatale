@@ -367,9 +367,9 @@ def _row(sounds: str, text: str, english: str, cls: str = "") -> str:
     return f'<div class="tt-part{cls}">{sounds}<div><div>{text}</div>{en}</div></div>'
 
 
-def _rows(first: tuple[str, str, str], second: tuple[str, str, str]) -> str:
-    """The part before and the cue: the cue's row is ``.tt-sub``."""
-    return _row(*first) + _row(*second, cls=" tt-sub")
+def _rows(*parts: tuple[str, str, str]) -> str:
+    """What comes before, then the cue: the cue's row, the last, is ``.tt-sub``."""
+    return "".join(_row(*p) for p in parts[:-1]) + _row(*parts[-1], cls=" tt-sub")
 
 
 def _note(drill: dict, reps: int, media: dict[str, str] | None = None) -> list[str]:
@@ -409,7 +409,8 @@ class TestNoteFields:
         )
         assert fields[0] == "{{c1::Hvor er vi?}}"
         assert fields[3] == _rows(
-            ("[sound:c2.mp3][sound:a2.mp3]", "De er hjemme. → Hvor er de?", ""),
+            ("[sound:c2.mp3]", "De er hjemme.", ""),
+            ("[sound:a2.mp3]", "→ Hvor er de?", ""),
             ("[sound:c3.mp3]", "Vi er ute. → ?", ""),
         )
         assert fields[4] == ""
