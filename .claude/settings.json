@@ -47,6 +47,10 @@
           },
           {
             "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && python3 .claude/hooks/gate_budget_bead.py; exit 0"
+          },
+          {
+            "type": "command",
             "command": "cd \"$CLAUDE_PROJECT_DIR\" && python3 .claude/hooks/cloud_session_setup.py; exit 0"
           }
         ]

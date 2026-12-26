@@ -142,8 +142,8 @@ def bd_call(args):
     return proc.stdout.decode("utf-8", "replace")
 
 
-def load_beads():
-    raw = bd_call(["list", "--all", "--limit", "0", "--label", LABEL, "--json"]).strip()
+def load_beads(label=LABEL):
+    raw = bd_call(["list", "--all", "--limit", "0", "--label", label, "--json"]).strip()
     if not raw or raw == "null":
         return []
     try:
@@ -157,8 +157,8 @@ def load_beads():
     return [bead for bead in data if isinstance(bead, dict)]
 
 
-def create_bead(title, description):
-    raw = bd_call(["create", title, "-l", LABEL, "-p", "2", "-d", description, "--json"])
+def create_bead(title, description, label=LABEL):
+    raw = bd_call(["create", title, "-l", label, "-p", "2", "-d", description, "--json"])
     try:
         data = json.loads(raw)
     except ValueError as exc:
@@ -178,7 +178,7 @@ def _closed_cutoff(beads):
     return max(dates, default=None)
 
 
-def _open_bead(beads):
+def open_bead(beads):
     return next((bead for bead in beads if bead.get("status") in ("open", "in_progress") and bead.get("id")), None)
 
 
@@ -207,12 +207,12 @@ def _run():
     blocking = BLOCKING_TEMPLATE.format(n=blocked) if blocked else ""
     title = TITLE_TEMPLATE.format(n=len(groups), blocking=blocking)
     description = render_description(groups)
-    open_bead = _open_bead(beads)
-    if open_bead is None:
+    current = open_bead(beads)
+    if current is None:
         bead_id = create_bead(title, description)
     else:
-        bead_id = str(open_bead["id"])
-        if open_bead.get("description") != description:
+        bead_id = str(current["id"])
+        if current.get("description") != description:
             update_bead(bead_id, title, description)
     print(OUTPUT_TEMPLATE.format(n=len(groups), blocking=blocking, bead_id=bead_id))
     return 0

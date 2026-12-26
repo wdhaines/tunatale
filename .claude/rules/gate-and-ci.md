@@ -157,5 +157,15 @@ processor: re-measure it if `backend` moves again (`tests/_helpers/cpu_budget.py
   there is nothing, and one line for a missing log or a failing `bd`; it always exits 0.
   It runs under the machine's `python3`, not the backend's 3.14, so never `ruff format`
   it (ruff rewrites `except (A, B):` into 3.14-only syntax).
+- **Time budgets** (SessionStart). `.claude/hooks/gate_budget_bead.py` compares the median of
+  the last 20 green CI runs on `main`, and of the last 20 full passing local gates (from
+  `.git/tt-test-history.log`), with the owner's targets plus 10 % (constants at its top). While
+  one is over, it keeps ONE rolling bead (label `gate-slow`) that names the job that ends last
+  and the step that grew most against the 20 runs before. Medians, because one commit takes up
+  to 1.4x longer on GitHub's slower machines. Silence means measured and within budget; a check
+  that could not run (no `gh`, no network, too few runs) prints a line. GitHub is asked at most
+  once a day; the answers are cached in `.git/tt-ci-times.json`. Closing the bead means handled:
+  another opens only on 20 newer runs. It imports its bd helpers from `take_gave_up_bead.py`,
+  and like it runs under the machine's `python3`: never `ruff format` it.
 - **Coverage-artifact cleanup** (SessionEnd). Deletes `backend/**/*.py,cover`
   and `backend/coverage.json` (pytest `--cov` leftovers, also gitignored).
