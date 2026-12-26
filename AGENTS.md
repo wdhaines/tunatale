@@ -141,7 +141,7 @@ Drill cards shipped "in TT" (#421) with a `drill` field that no component read. 
 
 ## Models and review — Opus medium builds, Opus xhigh reviews
 
-The owner's split (2026-11-20; Fable 5.2 held the reviewer's seat until then): **Opus 5.5 at medium effort is the daily driver**. It builds, Anki/SRS/sync included, writes the BP briefs, runs the gate, and opens the PRs. **Opus 5.5 at xhigh is the reviewer.** BP and the other executors take mechanical work under § Delegation.
+The owner's split (2026-11-20; Fable 5.2 held the reviewer's seat until then): **the most recent Opus at medium effort is the daily driver** (no version number here, so it never needs updating; owner, 2026-12-25). It builds, Anki/SRS/sync included, writes the BP briefs, runs the gate, and opens the PRs. **The most recent Opus at xhigh is the reviewer.** BP and the other executors take mechanical work under § Delegation.
 
 - **Reviews are the owner's call** (token cost, owner 2026-11-20). An agent never starts a review, and never spawns a reviewer subagent; it **asks**. When a PR is ready (CI green, not only the local gate), the builder asks the owner whether it gets an Opus xhigh review and says why. Anki/SRS/sync or a wide blast radius argues for one. The owner approves or declines, then merges. A batch review of direct-to-`main` commits, starting where the last reviewed range ended, also happens only when the owner asks.
 - **Who reviews:** a window that neither built nor corrected the change, at xhigh (`/model opus`, `/effort xhigh`). A medium builder reading its own diff is not a review. Code the highest model wrote (Fable until 2026-11-20, Opus xhigh now) counts as reviewed, unless the owner asks for a separate adversarial review.
