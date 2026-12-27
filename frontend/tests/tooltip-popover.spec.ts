@@ -1,6 +1,6 @@
 import { devices } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { backendAvailable, BACKEND, readDialogue } from "./helpers";
+import { backendAvailable, BACKEND, popoverButtons, readDialogue } from "./helpers";
 
 /**
  * F-17 and F-21 — two defects in the word popover, both reported from a phone on
@@ -270,13 +270,9 @@ test.describe("word popover (coarse pointer)", () => {
 
 		// Words carrying the ratings row are the ones with a full action set. A
 		// word with two actions passes trivially and would make this vacuous.
-		const targets = await page.evaluate(() =>
-			[...document.querySelectorAll(".tt-wrap")]
-				.map((el, i) => ({ i, btns: el.querySelectorAll(".tt-btn, .grade-btn").length }))
-				.filter((t) => t.btns >= 4)
-				.slice(0, 4)
-				.map((t) => t.i),
-		);
+		const targets = (await popoverButtons(page))
+			.flatMap((buttons, i) => (buttons >= 4 ? [i] : []))
+			.slice(0, 4);
 		expect(
 			targets.length,
 			"no word rendered the full rating set — the seed is not due and this test would be vacuous",
@@ -533,14 +529,15 @@ test.describe("word popover (coarse pointer)", () => {
 		// Scroll until a word sits in the band just below the player. The popover
 		// opens ABOVE its word (`.tt` is `bottom: 100%`), so only a word in that
 		// band produces a popover whose rect crosses the player's.
-		const index = await page.evaluate(() => {
+		const buttons = await popoverButtons(page);
+		const index = await page.evaluate((buttons) => {
 			const wraps = [...document.querySelectorAll(".tt-wrap")];
 			for (let step = 0; step < 60; step++) {
 				const player = document.querySelector(".player-card")!.getBoundingClientRect();
 				for (let i = 0; i < wraps.length; i++) {
 					const r = wraps[i].getBoundingClientRect();
 					if (
-						wraps[i].querySelector(".tt") &&
+						buttons[i] >= 0 &&
 						r.width > 0 &&
 						r.top > player.bottom + 20 &&
 						r.top < player.bottom + 120
@@ -550,7 +547,7 @@ test.describe("word popover (coarse pointer)", () => {
 				window.scrollBy(0, 40);
 			}
 			return -1;
-		});
+		}, buttons);
 		expect(
 			index,
 			"no word could be scrolled into the band below the player — the overlap this test needs never formed",
@@ -624,12 +621,13 @@ test.describe("word popover (coarse pointer)", () => {
 
 		// The words nearest each margin, by GLOBAL `.tt-wrap` index (what
 		// `longPress` takes), limited to ones a pointer can actually reach now.
-		const targets = await page.evaluate(() => {
+		const buttons = await popoverButtons(page);
+		const targets = await page.evaluate((buttons) => {
 			const all = [...document.querySelectorAll(".tt-wrap")];
 			const reachable = all
 				.map((el, i) => ({ el, i, r: el.getBoundingClientRect() }))
-				.filter(({ el, r }) => {
-					if (!el.closest(".transcript-wrapper") || !el.querySelector(".tt-btn") || r.width === 0)
+				.filter(({ el, i, r }) => {
+					if (!el.closest(".transcript-wrapper") || buttons[i] < 1 || r.width === 0)
 						return false;
 					const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
 					return hit !== null && el.contains(hit);
@@ -637,7 +635,7 @@ test.describe("word popover (coarse pointer)", () => {
 			const byLeft = [...reachable].sort((a, b) => a.r.left - b.r.left);
 			const byRight = [...reachable].sort((a, b) => b.r.right - a.r.right);
 			return [...new Set([...byLeft.slice(0, 3), ...byRight.slice(0, 3)].map((t) => t.i))];
-		});
+		}, buttons);
 		expect(targets.length, "no reachable transcript word has a popover").toBeGreaterThan(0);
 
 		const failures: string[] = [];

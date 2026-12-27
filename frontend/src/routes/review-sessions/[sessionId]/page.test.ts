@@ -17,7 +17,8 @@
  * route existed. With the theme gone, coherence is the only constraint left.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, fireEvent, waitFor } from "@testing-library/svelte";
+import { fireEvent, waitFor } from "@testing-library/svelte";
+import { renderHovered as render } from "../../../test/hoverWords";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

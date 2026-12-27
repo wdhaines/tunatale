@@ -1,6 +1,6 @@
 // A tapped word says it is being added, and says when that failed (tunatale-v7c4.3).
 import { describe, it, expect, vi } from "vitest";
-import { render } from "@testing-library/svelte";
+import { renderHovered as render } from "../test/hoverWords";
 import WordSpan from "./WordSpan.svelte";
 import { makeWordToken } from "../test/factories";
 

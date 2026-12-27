@@ -105,7 +105,7 @@ class TestDueCountsReadsTheDeckOnce:
             monkeypatch.setattr(srs_mod, name, wrapper)
         return calls
 
-    _BUILDERS = ("build_phrase_index", "_build_variant_index", "_build_inflection_index")
+    _BUILDERS = ("build_phrase_index", "_build_variant_index", "_build_inflection_index", "drilled_words")
 
     async def test_each_index_is_built_once_for_three_lessons(self, srs_db, monkeypatch):
         db = _install(srs_db)
@@ -120,6 +120,34 @@ class TestDueCountsReadsTheDeckOnce:
 
         assert counts == {"lesson-1": 1, "lesson-2": 0, "lesson-3": 1}
         assert {n: len(c) for n, c in calls.items()} == dict.fromkeys(self._BUILDERS, 1)
+
+    async def test_a_words_cards_and_the_days_budget_are_read_once_for_three_lessons(self, srs_db, monkeypatch):
+        """tunatale-xnv9.20: each lesson looked every word up twice, and each lesson looked again."""
+        db = _install(srs_db)
+        store = app.state.content_store
+        store.save_lesson("lesson-2", "curriculum-1", 2, _lesson("hus"))
+        store.save_lesson("lesson-3", "curriculum-1", 3, _lesson("hus"))
+        _card(db, "hus")
+        _review(db, "hus", due_in=0)
+        looked_up: list[str] = []
+        real = db.get_collocations_by_lemma_with_id
+        monkeypatch.setattr(db, "get_collocations_by_lemma_with_id", lambda w: looked_up.append(w) or real(w))
+        budget = self._spy(monkeypatch, ("new_card_budget_left",))["new_card_budget_left"]
+
+        counts = await _counts({"content_id": ["lesson-1", "lesson-2", "lesson-3"], "range_days": 0})
+
+        assert counts == {"lesson-1": 1, "lesson-2": 1, "lesson-3": 1}
+        assert "hus" in looked_up, "the spy saw no lookup"
+        assert sorted(looked_up) == sorted(set(looked_up))
+        assert len(budget) == 1
+
+    async def test_the_next_request_reads_the_deck_again(self, srs_db):
+        """A control on what is kept: nothing outlives its request, so a card written between two shows."""
+        db = _install(srs_db)
+        assert await _counts({"content_id": "lesson-1", "range_days": 0}) == {"lesson-1": 0}
+        _card(db, "hus")
+        _review(db, "hus", due_in=0)
+        assert await _counts({"content_id": "lesson-1", "range_days": 0}) == {"lesson-1": 1}
 
     async def test_the_indexes_are_built_off_the_event_loop(self, srs_db, monkeypatch):
         _install(srs_db)

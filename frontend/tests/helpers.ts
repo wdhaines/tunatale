@@ -333,3 +333,27 @@ export async function textContrast(
     });
   });
 }
+
+/**
+ * For each `.tt-wrap` under *selector*, in DOM order: how many buttons its popover holds, or -1
+ * when it has none. A popover is in the page only while its word is open, hovered or focused
+ * (tunatale-xnv9.18), so this has every word draw its own, counts, and lets them go. None is
+ * displayed meanwhile: the CSS shows one only under a real pointer.
+ */
+export async function popoverButtons(page: Page, selector = ".tt-wrap"): Promise<number[]> {
+  const counts = await page.evaluate(async (wraps) => {
+    const words = [...document.querySelectorAll(wraps)];
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const tell = (type: string) => words.forEach((w) => w.dispatchEvent(new PointerEvent(type)));
+    tell("pointerenter");
+    await frame();
+    const held = words.map((w) =>
+      w.querySelector(".tt") ? w.querySelectorAll(".tt-btn, .grade-btn").length : -1,
+    );
+    tell("pointerleave");
+    await frame();
+    return held;
+  }, selector);
+  await expect(page.locator(`${selector} > .tt`), "a popover outlived its word's hover").toHaveCount(0);
+  return counts;
+}

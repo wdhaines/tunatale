@@ -63,6 +63,13 @@ beforeEach(() => {
   mockGetTranscript.mockReturnValue(new Promise<TranscriptData>(() => {}));
 });
 
+/** Open or close Lesson tools; what it shows is asked for once it opens (tunatale-xnv9.19). */
+async function toggle(container: Element, open: boolean) {
+  const tools = container.querySelector<HTMLDetailsElement>("details.tools-card")!;
+  tools.open = open;
+  await fireEvent(tools, new Event("toggle"));
+}
+
 describe("/c/[curriculumId]/l/[lessonId] page", () => {
   describe("lesson tools (collapsed rare actions)", () => {
     const audioWithSections = {
@@ -124,6 +131,71 @@ describe("/c/[curriculumId]/l/[lessonId] page", () => {
       await fireEvent.click(toggle);
       expect(toggle.getAttribute("aria-expanded")).toBe("true");
       expect(getByText(/Regenerating rewrites/)).toBeTruthy();
+    });
+  });
+
+  // The closed fold's data slowed every lesson's transcript five-fold (tunatale-xnv9.19).
+  describe("what the closed tools fold asks for", () => {
+    const withSections = {
+      audio_id: "a1",
+      lesson_id: "l1",
+      sections: [
+        { audio_id: "s1", section_index: 0, section_type: "key_phrases", title: "Key Phrases" },
+      ],
+    };
+    const other = { ...lesson, id: "l2" };
+    const props = (l = lesson, a: unknown = { ...withSections, lesson_id: l.id }) =>
+      ({ data: { curriculum, lesson: l, audio: a, transcript } }) as never;
+    const asked = () => [
+      vi.mocked(pipelineStore.start).mock.calls.length,
+      vi.mocked(api.estimateLessonRerender).mock.calls.length,
+      vi.mocked(api.getRateLimit).mock.calls.length,
+    ];
+
+    it("asks for nothing while it stays closed, on a lesson with audio", () => {
+      render(Page, { props: props() });
+      expect(asked()).toEqual([0, 0, 0]);
+    });
+
+    it("asks once when it opens, and not again when it closes and opens", async () => {
+      const { container } = render(Page, { props: props() });
+      await toggle(container, true);
+      expect(asked()).toEqual([1, 1, 1]);
+      await toggle(container, false);
+      await toggle(container, true);
+      expect(asked()).toEqual([1, 1, 1]);
+      expect(pipelineStore.stop).not.toHaveBeenCalled();
+    });
+
+    it("left open, asks for the next lesson's price once; closed, for nothing", async () => {
+      const { container, rerender } = render(Page, { props: props() });
+      await toggle(container, true);
+      await rerender(props(other));
+      expect(vi.mocked(api.estimateLessonRerender).mock.calls.map(([id]) => id)).toEqual([
+        "l1",
+        "l2",
+      ]);
+      await toggle(container, false);
+      await rerender(props({ ...lesson, id: "l3" }));
+      expect(api.estimateLessonRerender).toHaveBeenCalledTimes(2);
+      expect(pipelineStore.stop).toHaveBeenCalled();
+    });
+
+    it("follows a render without the fold while the lesson has no audio, asked for once", async () => {
+      const { rerender } = render(Page, { props: props(lesson, null) });
+      await rerender(props({ ...lesson }, null)); // the same lesson, handed over again
+      expect(asked()).toEqual([1, 0, 0]);
+    });
+
+    it("goes on following a regeneration after the fold is closed", async () => {
+      mockRegenerateDay.mockResolvedValue({ status: "queued" });
+      const { container, getByText } = render(Page, { props: props() });
+      await fireEvent.click(getByText("Regenerate Day 1"));
+      await fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
+      await waitFor(() => expect(mockRegenerateDay).toHaveBeenCalled());
+      await toggle(container, false);
+      expect(pipelineStore.start).toHaveBeenCalled();
+      expect(pipelineStore.stop).not.toHaveBeenCalled();
     });
   });
 
@@ -1001,14 +1073,16 @@ describe("re-render audio in the lesson tools", () => {
 
   it("offers the lesson's sections and prices the whole lesson", async () => {
     render(Page, { props: { data: { curriculum, lesson, audio: rendered("s1"), transcript } } });
+    await toggle(document.body, true);
 
     expect(screen.getByRole("checkbox", { name: "Key Phrases" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Natural Speed" })).toBeTruthy();
     await waitFor(() => expect(mockEstimate).toHaveBeenCalledWith("l1", null));
   });
 
-  it("is not offered before the lesson has audio: Render Audio is the way in", () => {
+  it("is not offered before the lesson has audio: Render Audio is the way in", async () => {
     render(Page, { props: { data: { curriculum, lesson, audio: null, transcript: null } } });
+    await toggle(document.body, true);
 
     expect(screen.queryByText("Re-render audio")).toBeNull();
     expect(mockEstimate).not.toHaveBeenCalled();
@@ -1021,6 +1095,7 @@ describe("re-render audio in the lesson tools", () => {
     const { container } = render(Page, {
       props: { data: { curriculum, lesson, audio: rendered("s1"), transcript } },
     });
+    await toggle(container, true);
 
     await fireEvent.click(screen.getByRole("checkbox", { name: "Key Phrases" }));
     await fireEvent.click(screen.getByRole("button", { name: /re-render 1 section/i }));
@@ -1042,6 +1117,7 @@ describe("re-render audio in the lesson tools", () => {
     const { container, rerender } = render(Page, {
       props: { data: { curriculum, lesson, audio: rendered("s1"), transcript } },
     });
+    await toggle(container, true);
     await fireEvent.click(screen.getByRole("button", { name: /re-render all sections/i }));
 
     const lessonB = { ...lesson, id: "l2", title: "Day 2: Fish", day: 2 };
@@ -1063,6 +1139,7 @@ describe("re-render audio in the lesson tools", () => {
       props: { data: { curriculum, lesson, audio: rendered("s1"), transcript } },
     });
 
+    await toggle(container, true);
     await fireEvent.click(screen.getByRole("button", { name: /re-render all sections/i }));
 
     await waitFor(() =>

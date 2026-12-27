@@ -1,6 +1,6 @@
 import { devices } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { backendAvailable, BACKEND, trackApiRequests, openLessonsOn } from "./helpers";
+import { backendAvailable, BACKEND, popoverButtons, trackApiRequests, openLessonsOn } from "./helpers";
 
 /**
  * The lesson page must not overflow horizontally in Read mode.
@@ -15,7 +15,8 @@ import { backendAvailable, BACKEND, trackApiRequests, openLessonsOn } from "./he
  *   OPEN. Closed popovers on words near the right margin therefore hang past
  *   the viewport, and `document.scrollWidth` pins near 495px no matter how
  *   narrow the screen is (measured on real lesson data: 495 at 390px, 495 at
- *   412px, 496 at 432px).
+ *   412px, 496 at 432px). (Since tunatale-xnv9.18 a closed popover is not in
+ *   the page at all, which the first test pins; the open ones still are.)
  *
  *   Chromium on Android answers document overflow at load with shrink-to-fit:
  *   it picks a page scale that fits the overflowing width onto the glass. A
@@ -148,8 +149,7 @@ test("lesson page: Read mode never overflows horizontally", async ({ page, reque
 				scrollW: doc.scrollWidth,
 				clientW: doc.clientWidth,
 				words: document.querySelectorAll(".tt-wrap").length,
-				// A popover with an action row is what makes this test non-vacuous.
-				actionRows: document.querySelectorAll(".tt-actions").length,
+				popovers: document.querySelectorAll(".tt").length,
 				worst: `<${widest.el.tagName.toLowerCase()} class="${widest.el.className}">`.slice(0, 70),
 				worstRight: Math.round(widest.rect.right),
 			};
@@ -157,7 +157,10 @@ test("lesson page: Read mode never overflows horizontally", async ({ page, reque
 
 		// Guard against a green that only means "nothing rendered".
 		expect(r.words, "no transcript words rendered").toBeGreaterThan(5);
-		expect(r.actionRows, "no tracked words — popovers would be too narrow to overhang").toBeGreaterThan(0);
+		// Nothing is open, so nothing is drawn that could overhang.
+		expect(r.popovers, "a closed word has its popover in the page").toBe(0);
+		// The words do have wide popovers to draw; without them the 0 above would say nothing.
+		expect(Math.max(...(await popoverButtons(page))), "no tracked words").toBeGreaterThan(0);
 
 		if (r.scrollW > r.clientW)
 			failures.push(
@@ -233,14 +236,15 @@ test("lesson page: a HOVER-revealed tooltip near the right margin never overflow
 		// word lands nearest the margin depends on where the dialogue happens to
 		// wrap at each width, so a one-word probe passes or fails by luck of
 		// line-breaking. With a sweep, the assertion holds regardless.
-		const targets = await page.evaluate(() => {
+		const buttons = await popoverButtons(page);
+		const targets = await page.evaluate((buttons) => {
 			return [...document.querySelectorAll(".tt-wrap")]
-				.map((el, i) => ({ i, right: el.getBoundingClientRect().right, w: el.getBoundingClientRect().width, has: !!el.querySelector(".tt") }))
+				.map((el, i) => ({ i, right: el.getBoundingClientRect().right, w: el.getBoundingClientRect().width, has: buttons[i] >= 0 }))
 				.filter((t) => t.has && t.w > 0)
 				.sort((a, b) => b.right - a.right)
 				.slice(0, 7)
 				.map((t) => ({ index: t.i, right: Math.round(t.right) }));
-		});
+		}, buttons);
 		expect(targets.length, "no words with popovers rendered").toBeGreaterThan(0);
 
 		for (const t of targets) {
@@ -381,16 +385,18 @@ test.describe("coarse pointer (touch phone)", () => {
 		// Words nearest the right margin are the ones whose popovers must clamp.
 		// Sweeping several keeps the result independent of where the dialogue
 		// happens to wrap.
-		const targets = await page.evaluate(() =>
+		const buttons = await popoverButtons(page);
+		const targets = await page.evaluate((buttons) =>
 			[...document.querySelectorAll(".tt-wrap")]
 				.map((el, i) => {
 					const r = el.getBoundingClientRect();
-					return { i, right: r.right, w: r.width, has: !!el.querySelector(".tt") };
+					return { i, right: r.right, w: r.width, has: buttons[i] >= 0 };
 				})
 				.filter((t) => t.has && t.w > 0)
 				.sort((a, b) => b.right - a.right)
 				.slice(0, 7)
 				.map((t) => ({ index: t.i, right: Math.round(t.right) })),
+			buttons,
 		);
 		expect(targets.length, "no words with popovers rendered").toBeGreaterThan(0);
 
@@ -506,19 +512,21 @@ test("lesson page: a HOVER-revealed tooltip near the left margin never leaves th
 		// OUTSIDE the wrapper, where the viewport clamp is correct (no ancestor
 		// clips them) — asserting wrapper containment on those would demand an
 		// invariant their layout never needed.
+		const buttons = await popoverButtons(page, ".transcript-wrapper .tt-wrap");
 		const targets = await page.evaluate(
-			() =>
+			(buttons) =>
 				[...document.querySelectorAll(".transcript-wrapper .tt-wrap")]
 					.map((el, i) => ({
 						i,
 						left: el.getBoundingClientRect().left,
 						w: el.getBoundingClientRect().width,
-						has: !!el.querySelector(".tt"),
+						has: buttons[i] >= 0,
 					}))
 					.filter((t) => t.has && t.w > 0)
 					.sort((a, b) => a.left - b.left)
 					.slice(0, 7)
 					.map((t) => ({ index: t.i, left: Math.round(t.left) })),
+			buttons,
 		);
 		expect(targets.length, "no words with popovers rendered").toBeGreaterThan(0);
 

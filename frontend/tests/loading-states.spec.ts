@@ -306,6 +306,45 @@ test('lesson: a tap opens it though its audio list never answers, and the player
 	await expect(page.locator('.render-row')).toHaveCount(0);
 });
 
+test('lesson: opening it asks for each thing once, and for the tools only when they open', async ({ page }) => {
+	await openLesson(page);
+	const answer = (path: RegExp, json: unknown) =>
+		page.route((u) => path.test(u.pathname), (r) => r.fulfill({ json }));
+	await answer(/\/transcript$/, TRANSCRIPT);
+	await answer(/\/api\/audio\/lesson\/les-2$/, {
+		audio_id: 'a1', lesson_id: 'les-2',
+		sections: [{ audio_id: 's1', section_index: 0, section_type: 'key_phrases', title: 'Key Phrases' }],
+	});
+	await answer(/\/pipeline$/, { active: false, days: [] });
+	await answer(/\/render-estimate$/, {
+		billable_chars: 10, new_clips: 1, cached_clips: 0, gemini_usd: 0, monthly_allowance: 500000,
+	});
+	await page.goto('/');
+	await expect(page.getByTestId('recent-lesson-row')).toHaveCount(3);
+	const asked: string[] = [];
+	page.on('request', (r) => {
+		const path = new URL(r.url()).pathname;
+		if (path.startsWith('/api/')) asked.push(`${r.method()} ${path} ${r.postData() ?? ''}`.trim());
+	});
+	const of = (part: RegExp) => asked.filter((a) => part.test(a)).length;
+	const twice = () => asked.filter((a, i) => asked.indexOf(a) !== i);
+	const TOOLS = /render-estimate|\/pipeline|\/llm\//;
+
+	await page.getByTestId('recent-lesson-row').filter({ hasText: 'Here and there' }).click();
+	await expect(page.locator('section.player')).toBeVisible();
+	await expect(page.locator('.pager-link')).toHaveCount(2);
+	await page.waitForLoadState('networkidle');
+	expect(of(/\/transcript/), 'the lesson asked for its transcript').toBe(1);
+	expect(twice()).toEqual([]);
+	expect(of(TOOLS)).toBe(0);
+
+	await page.locator('.tools-card > summary').click();
+	await expect(page.locator('.rerender')).toContainText('10');
+	await page.waitForLoadState('networkidle');
+	expect(of(/render-estimate/)).toBe(1);
+	expect(of(/\/pipeline/)).toBe(1);
+});
+
 test('lesson: a transcript that failed keeps the text, says so, and Retry brings it', async ({ page }) => {
 	await openLesson(page);
 	const transcript = await hold(page, /\/transcript$/, TRANSCRIPT);

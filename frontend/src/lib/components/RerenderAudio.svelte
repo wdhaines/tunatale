@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import type { LessonAudio, RenderEstimate } from '#lib/api.js';
 	import { formatLocale, getLocale, t } from '#lib/i18n/i18n.svelte.js';
 
@@ -61,9 +62,14 @@
 		}
 	}
 
+	// By value: `sections` is a new array each time the page hands its audio over again, and
+	// each was priced as a new choice, twice per lesson opened (tunatale-xnv9.19).
+	const choice = $derived(chosen.join());
+
 	$effect(() => {
-		const types = selection;
-		if (chosen.length === 0) {
+		void choice;
+		const types = untrack(() => selection);
+		if (choice === '') {
 			latest++;
 			cost = null;
 			pricing = false;
