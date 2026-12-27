@@ -8,9 +8,11 @@ One file, two kinds of line, joined by the tap's id, which the client sends as `
 on the requests a tap caused::
 
     <end time> REQ <tap or -> GET /api/story/{lesson_id} 200 900ms lang=ceb user=1
-    <tap time> TAP <tap> open / /c/[curriculumId] 3120ms requests=4 end=done lang=ceb user=1
+    <tap time> TAP <tap> open / /c/[curriculumId] 3120ms requests=4 end=done \
+        freeze=206 pointer=coarse lang=ceb user=1
 
-``python -m app.timing_log`` prints the slowest taps, each split into server and the rest
+``freeze`` is the longest the page stood still during the wait (tunatale-xnv9.22): with it the
+speed test's idea of a phone can be checked against the learner's own. ``python -m app.timing_log`` prints the slowest taps, each split into server and the rest
 (network, and the phone's own work).
 
 ⚠️ NO LEARNER TEXT. A request is its route TEMPLATE, never a path or a query; a request no
@@ -36,7 +38,9 @@ MAX_BYTES = 5_000_000
 _NOT_TIMED = frozenset({"/api/health", "/api/tap-log"})
 
 _REQ = re.compile(r"(\S+) REQ (\S+) (\S+ \S+) (\d{3}) (\d+)ms ")
-_TAP = re.compile(r"(\S+) TAP (\S+) (\S+) (\S+) (\S+) (\d+)ms requests=(\d+) end=(\S+) ")
+_TAP = re.compile(
+    r"(\S+) TAP (\S+) (\S+) (\S+) (\S+) (\d+)ms requests=(\d+) end=(\S+) (?:freeze=(\d+|-) pointer=(\S+) )?"
+)
 
 
 def is_timed(path: str) -> bool:
@@ -75,12 +79,19 @@ def tap_line(
     ms: int,
     requests: int,
     end: str,
+    freeze: int | None,
+    coarse: bool | None,
     language: str | None,
     user_id: int | None,
 ) -> str:
     stamp = when.isoformat(timespec="milliseconds")
+    device = (
+        ""
+        if coarse is None
+        else f"freeze={'-' if freeze is None else freeze} pointer={'coarse' if coarse else 'fine'} "
+    )
     return (
-        f"{stamp} TAP {tap} {action} {screen} {to or '-'} {ms}ms requests={requests} end={end} "
+        f"{stamp} TAP {tap} {action} {screen} {to or '-'} {ms}ms requests={requests} end={end} {device}"
         f"{_who(language, user_id)}"
     )
 
@@ -110,6 +121,8 @@ class TapWait(NamedTuple):
     end: str
     server_ms: int
     slowest: str
+    freeze: int | None
+    pointer: str
 
 
 def _covered_ms(spans: Iterable[tuple[float, float]]) -> int:
@@ -159,6 +172,8 @@ def _waits(path: Path) -> tuple[list[TapWait], int]:
                 end=tap[8],
                 server_ms=_covered_ms((end - ms / 1000, end) for end, ms, _ in mine),
                 slowest=f"{slowest[2]} {slowest[1]}ms" if slowest else "-",
+                freeze=None if tap[9] in (None, "-") else int(tap[9]),
+                pointer=tap[10] or "-",
             )
         )
     return out, unread
@@ -181,9 +196,10 @@ def main(argv: list[str] | None = None) -> int:
     for w in sorted(waits, key=lambda w: w.ms, reverse=True)[:30]:
         where = w.screen if w.to == "-" else f"{w.screen} -> {w.to}"
         rest = max(0, w.ms - w.server_ms)
+        device = "" if w.freeze is None else f"  freeze={w.freeze} pointer={w.pointer}"
         print(
             f"{w.when.astimezone():%Y-%m-%d %H:%M:%S} {w.ms:>6} ms (server {w.server_ms}, rest {rest}) "
-            f"{w.end} {w.action} {where}  requests={w.requests} slowest={w.slowest}"
+            f"{w.end} {w.action} {where}  requests={w.requests} slowest={w.slowest}{device}"
         )
     if unread:
         print(f"lines not understood: {unread}")

@@ -75,6 +75,8 @@ describe("a tap that opens a screen", () => {
         ms: 1380,
         requests: 3,
         end: "done",
+        freeze: null, // jsdom reports no long tasks
+        coarse: false,
       },
     ]);
   });
@@ -294,6 +296,73 @@ describe("sending", () => {
       await wait(200);
     }
     expect(sent).toHaveLength(50);
+  });
+});
+
+// tunatale-xnv9.22: what the owner's phone does with the work the speed test times on a laptop.
+describe("the longest freeze after a tap", () => {
+  type Task = { startTime: number; duration: number };
+  let report: (tasks: Task[]) => void;
+  let unread: Task[];
+  let watching: boolean;
+  class LongTasks {
+    static supportedEntryTypes = ["longtask"];
+    constructor(told: (list: { getEntries(): Task[] }) => void) {
+      report = (tasks) => told({ getEntries: () => tasks });
+    }
+    observe = () => void (watching = true);
+    disconnect = () => void (watching = false);
+    takeRecords = () => unread.splice(0);
+  }
+  const at = (ago: number, duration: number) => ({
+    startTime: performance.now() - ago,
+    duration,
+  });
+
+  beforeEach(() => {
+    unread = [];
+    stop();
+    vi.stubGlobal("PerformanceObserver", LongTasks);
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q === "(pointer: coarse)" }));
+    stop = startTapLog((taps) => sent.push(...taps));
+  });
+  afterEach(() => {
+    stop();
+    expect(watching).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
+  async function grade(during: () => void) {
+    press();
+    noteTap("grade", "/review");
+    await wait(100);
+    during();
+    await wait(1000);
+    hide();
+    return sent.at(-1)!;
+  }
+
+  it("is the longest one, whole milliseconds, on a screen under a finger", async () => {
+    const tap = await grade(() => report([at(90, 60), at(30, 205.6), at(10, 80)]));
+    expect(tap).toMatchObject({ freeze: 206, coarse: true });
+  });
+
+  it("is 0 when nothing froze", async () => {
+    expect((await grade(() => {})).freeze).toBe(0);
+  });
+
+  it("counts one that began before the finger landed, not one already over", async () => {
+    expect((await grade(() => report([at(150, 120)]))).freeze).toBe(120);
+    expect((await grade(() => report([at(400, 250)]))).freeze).toBe(0);
+  });
+
+  it("counts one the browser has not reported yet when the wait ends", async () => {
+    expect((await grade(() => unread.push(at(20, 90)))).freeze).toBe(90);
+  });
+
+  it("belongs to its own tap", async () => {
+    await grade(() => report([at(10, 300)]));
+    expect((await grade(() => report([at(10, 70)]))).freeze).toBe(70);
   });
 });
 

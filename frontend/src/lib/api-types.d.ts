@@ -5598,10 +5598,20 @@ export interface components {
        */
       at: number;
       /**
+       * Coarse
+       * @description Tapped with a finger, not a mouse
+       */
+      coarse?: boolean | null;
+      /**
        * End
        * @enum {string}
        */
       end: "done" | "left" | "gave-up";
+      /**
+       * Freeze
+       * @description The longest time the page was frozen, in ms; 0 for none over 50, null when the browser cannot say
+       */
+      freeze?: number | null;
       /** Id */
       id: string;
       /**

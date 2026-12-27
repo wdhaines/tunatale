@@ -33,6 +33,8 @@ async def tap_log(body: TapLogRequest, request: Request) -> dict:
             ms=tap.ms,
             requests=tap.requests,
             end=tap.end,
+            freeze=tap.freeze,
+            coarse=tap.coarse,
             language=getattr(request.state, "language_code", None),
             user_id=getattr(request.state, "user_id", None),
         )

@@ -2878,6 +2878,8 @@ describe("image methods", () => {
       ms: 5,
       requests: 1,
       end: "done",
+      freeze: 206,
+      coarse: true,
     } as const;
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
     localStorage.setItem("tt-language", "ceb");

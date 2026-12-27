@@ -10,6 +10,10 @@
  * QUIET_MS. A page asks for more as its first answers land, so one quiet moment is not enough;
  * the wait itself is measured to the last answer, not to the end of the quiet.
  *
+ * THE FREEZE (tunatale-xnv9.22). The longest time the page stood still during the wait goes with
+ * it, as the browser itself reports it ("long tasks", 50 ms and up). The speed test times such
+ * freezes on a slowed laptop; this says what they are on the learner's phone.
+ *
  * It never adds to the wait: nothing is sent until things have been quiet for FLUSH_MS or the
  * page goes away. No learner text: screens are SvelteKit route ids, which have no ids or
  * titles in them.
@@ -37,6 +41,7 @@ interface Tap {
   requests: number;
   lastAnswer: number;
   moving: boolean;
+  freeze: number;
   what: Pick<TapTiming, "action" | "screen" | "to"> | null;
 }
 
@@ -49,6 +54,24 @@ let batch: TapTiming[] = [];
 let quietTimer: ReturnType<typeof setTimeout> | undefined;
 let giveUpTimer: ReturnType<typeof setTimeout> | undefined;
 let flushTimer: ReturnType<typeof setTimeout> | undefined;
+/** Watches for freezes; null in a browser that does not report them. */
+let freezes: PerformanceObserver | null = null;
+
+/** Give each freeze to the taps it held up: one still going when the finger landed counts. */
+function noteFreezes(tasks: PerformanceEntryList): void {
+  for (const tap of [candidate, active]) {
+    for (const { startTime, duration } of tasks) {
+      if (tap && startTime + duration > tap.started) tap.freeze = Math.max(tap.freeze, duration);
+    }
+  }
+}
+
+function watchFreezes(): PerformanceObserver | null {
+  if (!globalThis.PerformanceObserver?.supportedEntryTypes?.includes("longtask")) return null;
+  const watcher = new PerformanceObserver((list) => noteFreezes(list.getEntries()));
+  watcher.observe({ type: "longtask" });
+  return watcher;
+}
 
 function newTap(): Tap {
   const started = performance.now();
@@ -62,6 +85,7 @@ function newTap(): Tap {
     requests: 0,
     lastAnswer: started,
     moving: false,
+    freeze: 0,
     what: null,
   };
 }
@@ -77,9 +101,13 @@ function finish(end: TapTiming["end"]): void {
   // Its last answer is in, so only the quiet was cut short: the screen was there.
   if (end === "left" && !active.moving && active.out === 0) end = "done";
   const until = end === "done" ? active.lastAnswer : performance.now();
+  // The last drawing may be over and not reported yet.
+  if (freezes) noteFreezes(freezes.takeRecords());
   const { id, at, started, requests, what } = active;
+  const freeze = freezes && Math.round(active.freeze);
+  const coarse = globalThis.matchMedia?.("(pointer: coarse)").matches ?? false;
   active = null;
-  batch.push({ id, at, ...what, ms: Math.round(until - started), requests, end });
+  batch.push({ id, at, ...what, ms: Math.round(until - started), requests, end, freeze, coarse });
   if (batch.length >= MAX_BATCH) flush();
   else {
     clearTimeout(flushTimer);
@@ -165,6 +193,7 @@ export function trackRequest<T>(request: Promise<T>): Promise<T> {
 /** Start timing taps, handing each batch to *sender*. Returns a stop. */
 export function startTapLog(sender: (taps: TapTiming[]) => void): () => void {
   send = sender;
+  freezes = watchFreezes();
   const onDown = () => {
     candidate = newTap();
   };
@@ -184,6 +213,8 @@ export function startTapLog(sender: (taps: TapTiming[]) => void): () => void {
     document.removeEventListener("visibilitychange", onVisibility);
     window.removeEventListener("pagehide", onLeave);
     onLeave();
+    freezes?.disconnect();
+    freezes = null;
     candidate = null;
     send = null;
   };
