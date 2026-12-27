@@ -288,6 +288,24 @@ test('lesson: the pager arrives in its place', async ({ page }) => {
 	await expectStill(page, parts, before, 'the transcript landed');
 });
 
+test('lesson: a tap opens it though its audio list never answers, and the player comes when it does', async ({ page }) => {
+	await openLesson(page);
+	const audio = await hold(page, /\/api\/audio\/lesson\/les-2$/, {
+		audio_id: 'a1', lesson_id: 'les-2', sections: [],
+	});
+	await page.route((u) => /\/transcript$/.test(u.pathname), (r) => r.fulfill({ json: TRANSCRIPT }));
+	await page.goto('/');
+	await page.getByTestId('recent-lesson-row').filter({ hasText: 'Here and there' }).click();
+	await expect.poll(() => audio.asked()).toBe(1);
+	// Held for the wait (5 s), then the lesson, without a word on whether it has audio.
+	await expect(page.locator('.player-title-area h1')).toHaveText('Here and there', { timeout: 12_000 });
+	await expect(page.locator('.render-row .sk')).toBeVisible();
+	expect(await body(page)).not.toContain('Render Audio');
+	await audio.release();
+	await expect(page.locator('section.player')).toBeVisible();
+	await expect(page.locator('.render-row')).toHaveCount(0);
+});
+
 test('lesson: a transcript that failed keeps the text, says so, and Retry brings it', async ({ page }) => {
 	await openLesson(page);
 	const transcript = await hold(page, /\/transcript$/, TRANSCRIPT);

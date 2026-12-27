@@ -34,9 +34,11 @@ export interface LessonAnswers {
   curriculum: CurriculumSummary | null;
   lesson: LessonDetail | null;
   audio: LessonAudio | null;
+  /** The lesson opened before its audio list had answered: the answer, when it comes. */
+  audioLate?: Promise<LessonAudio | null>;
 }
 
-/** How long a hand-off waits for the server before it goes by what is kept: a weak signal hangs, it does not fail. */
+/** How long a tap or a hand-off waits for the server before it goes by what is kept: a weak signal hangs, it does not fail. */
 export const READY_MS = 5000;
 /** How often a hand-off that found no network tries again, should the browser never say it is back. */
 export const RETRY_MS = 15000;
@@ -110,23 +112,32 @@ async function kept(curriculumId: string, lessonId: string): Promise<LessonAnswe
   }
 }
 
-async function ask(curriculumId: string, lessonId: string) {
+/** Ask for the three. *all* settles with the last of them; the rest is for a caller that will not wait for it. */
+function askEach(curriculumId: string, lessonId: string) {
   let answered = true;
-  const orNull = <T>(asked: Promise<T>) =>
+  const orNull = <T>(asked: Promise<T>, onRefused?: () => void) =>
     asked.catch((err: unknown) => {
       if (unanswered(err)) answered = false;
+      else onRefused?.();
       return null;
     });
+  let refused = false;
+  const refuse = () => (refused = true);
   // Together: none depends on another, and one after the other cost a round trip (tunatale-ote1).
-  const [audio, curriculum, lesson] = await Promise.all([
-    orNull(api.getLessonAudio(lessonId)),
-    orNull(api.getCurriculum(curriculumId)),
-    orNull(api.getLesson(lessonId)),
+  const audio = orNull(api.getLessonAudio(lessonId));
+  const page = Promise.all([
+    orNull(api.getCurriculum(curriculumId), refuse),
+    orNull(api.getLesson(lessonId), refuse),
   ]);
-  const answers: LessonAnswers = { curriculum, lesson, audio };
-  if (answered && curriculum && lesson) void keep(keptAt(lessonId), answers);
-  return { answers, answered };
+  const all = Promise.all([audio, page]).then(([audio, [curriculum, lesson]]) => {
+    const answers: LessonAnswers = { curriculum, lesson, audio };
+    if (answered && curriculum && lesson) void keep(keptAt(lessonId), answers);
+    return { answers, answered };
+  });
+  return { audio, page, all, refused: () => refused };
 }
+
+const ask = (curriculumId: string, lessonId: string) => askEach(curriculumId, lessonId).all;
 
 // What the hand-off is about to open. Set as it opens, so one called off leaves nothing behind.
 let prepared: { lessonId: string; answers: LessonAnswers } | null = null;
@@ -134,15 +145,33 @@ export function openWith(lessonId: string, answers: LessonAnswers): void {
   prepared = { lessonId, answers };
 }
 
-/** The answers a lesson page opens with: the server's, or the kept ones when it gives none. */
+/**
+ * The answers a lesson page opens with: the server's, or the kept ones when it gives none.
+ * One that has not come after READY_MS no longer holds the page (tunatale-xnv9.16): the
+ * kept copy opens, or, with none, the lesson without its audio, which follows (audioLate).
+ * The course and the lesson themselves are waited for: without them there is no page, and
+ * saying "not found" would be false.
+ */
 export async function openLesson(curriculumId: string, lessonId: string): Promise<LessonAnswers> {
   if (prepared?.lessonId === lessonId) {
     const { answers } = prepared;
     prepared = null;
     return answers;
   }
-  const { answers, answered } = await ask(curriculumId, lessonId);
-  return answered ? answers : ((await kept(curriculumId, lessonId)) ?? answers);
+  const asked = askEach(curriculumId, lessonId);
+  let timer!: ReturnType<typeof setTimeout>;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), READY_MS);
+  });
+  const inTime = await Promise.race([asked.all, late]);
+  clearTimeout(timer);
+  if (inTime?.answered) return inTime.answers;
+  // The server has said the course or the lesson is gone: a copy of it is not the truth.
+  const copy = !inTime && asked.refused() ? null : await kept(curriculumId, lessonId);
+  if (inTime) return copy ?? inTime.answers;
+  if (copy?.audio) return copy;
+  const [curriculum, lesson] = copy ? [copy.curriculum, copy.lesson] : await asked.page;
+  return { curriculum, lesson, audio: null, audioLate: asked.audio };
 }
 
 /** The passes hands-free will play of the lesson, in order. */

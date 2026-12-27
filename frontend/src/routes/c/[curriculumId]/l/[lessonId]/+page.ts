@@ -11,7 +11,10 @@ export const ssr = false;
 export const load: PageLoad = async ({ params }) => {
   // The three together, or what the device kept of them when there is no network
   // (tunatale-h0q3.124). No audio never fails the page.
-  const { curriculum, lesson, audio } = await openLesson(params.curriculumId, params.lessonId);
+  const { curriculum, lesson, audio, audioLate } = await openLesson(
+    params.curriculumId,
+    params.lessonId,
+  );
 
   if (!curriculum) {
     // Its language may not be the active one (a link opened from elsewhere).
@@ -27,6 +30,8 @@ export const load: PageLoad = async ({ params }) => {
     curriculum,
     lesson,
     audio,
+    // Not awaited: the lesson is open, and its player comes with this (tunatale-xnv9.16).
+    ...(audioLate ? { audioLate } : {}),
     transcript: null as TranscriptData | null,
   };
 };
