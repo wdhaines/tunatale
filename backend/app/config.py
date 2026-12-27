@@ -324,7 +324,7 @@ class Settings(BaseSettings):
     # first render pins it, and a card from an unpinned or absent set and review
     # audio use it (app/audio/model_pin.py). gemini-3.8 since tunatale-tegj.8:
     # Google retires gemini-2.5-flash-tts on 2027-06-15, and 2.5 lives on only
-    # in the lessons pinned to it (Wolff 1-2) and their cards. The Pro tiers cost
+    # in lessons still pinned to it and cards already made. The Pro tiers cost
     # more and are not bought.
     gemini_tts_model: str = "gemini-3.8-flash-tts"
     # The Vertex project gemini-3.8-flash-tts is billed to (tunatale-tegj.5). Empty

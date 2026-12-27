@@ -83,14 +83,17 @@ Decided on tunatale-tegj.3 (owner, 2026-12-17), switched by tunatale-tegj.8:
 - **`gemini-3.8-flash-tts` is the configured model** (`settings.gemini_tts_model`).
   A new lesson takes it at its first render; a card from an unpinned or absent
   card set, and review audio, use it.
-- **`gemini-2.5-flash-tts` lives on only where a lesson is pinned to it**: the
-  Wolff 1-2 lessons (pinned by the store's backfill, since their files name no
-  model) and their cards. No 2.5 card recordings are made ahead of the
-  retirement.
+- **The owner's 2.5 lessons moved to 3.8 on 2026-12-27** (tunatale-lkm5): the
+  newest version of Wolff days 1-16 and Jimenez days 1-5, re-pinned and
+  re-rendered whole. Cards already made keep their 2.5 audio (the owner's call);
+  a card made from these lessons since then is said by 3.8.
+- **`gemini-2.5-flash-tts` lives on only where a lesson is pinned to it**:
+  superseded versions of those days and the second learner's lesson. No 2.5
+  card recordings are made ahead of the retirement.
 - **One model per lesson, and a card follows its lesson.** The pin is
   `Lesson.gemini_model` (`app/audio/model_pin.py`). A re-import is a new lesson
-  id of the same card list and keeps the list's model, so a Wolff 1-2 fix stays
-  on 2.5. Word cards (`audio_prestage`), affix drill cards and exercise cards
+  id of the same card list and keeps the list's model, so a fix to a
+  2.5 lesson stays on 2.5. Word cards (`audio_prestage`), affix drill cards and exercise cards
   render under their lesson's model.
 - **"No pin" is the configured model only for a Gemini voice** (`gemini_model_for`).
   An Azure lesson has no Gemini model, and is never planned as 3.8.
