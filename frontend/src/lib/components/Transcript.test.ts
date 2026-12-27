@@ -2,7 +2,8 @@
  * Tests for Transcript.svelte component.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, fireEvent, waitFor } from "@testing-library/svelte";
+import { fireEvent, waitFor } from "@testing-library/svelte";
+import { renderHovered as render } from "../../test/hoverWords";
 import Transcript from "./Transcript.svelte";
 import { tick } from "svelte";
 import { readerEnglishPref } from "#lib/stores/readerEnglishPref.svelte.js";

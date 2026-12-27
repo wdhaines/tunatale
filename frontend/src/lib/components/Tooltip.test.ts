@@ -3,6 +3,7 @@
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, fireEvent, waitFor } from "@testing-library/svelte";
+import { renderHovered } from "../../test/hoverWords";
 import { tick, createRawSnippet } from "svelte";
 import Tooltip from "./Tooltip.svelte";
 import TooltipTest from "./TooltipTest.svelte";
@@ -12,14 +13,14 @@ import { makeWordToken } from "../../test/factories";
 
 describe("Tooltip", () => {
   it("renders the child content", () => {
-    const { getByText } = render(TooltipTest, {
+    const { getByText } = renderHovered(TooltipTest, {
       props: { translation: null, childText: "zdravo" },
     });
     expect(getByText("zdravo")).toBeTruthy();
   });
 
   it("renders translation text when provided", () => {
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { translation: "hello", childText: "zdravo" },
     });
     const tooltip = getByRole("tooltip");
@@ -27,7 +28,7 @@ describe("Tooltip", () => {
   });
 
   it("renders the card's translation on its own line when given one", () => {
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { translation: "time", cardTranslation: "hall", childText: "gang" },
     });
     const tooltip = getByRole("tooltip");
@@ -38,7 +39,7 @@ describe("Tooltip", () => {
   // tunatale-h0q3.26: a Cebuano verb glossed by its parts, under the gloss.
   it("renders the word's parts on their own line", () => {
     const word = makeWordToken({ surface: "moadto", parts: "mo- will + ádto there · go" });
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { translation: "will go", word, childText: "moadto" },
     });
     const tooltip = getByRole("tooltip");
@@ -48,7 +49,7 @@ describe("Tooltip", () => {
 
   it("opens for the parts alone when the word has no gloss", () => {
     const word = makeWordToken({ surface: "moadto", parts: "mo- will + ádto there · go" });
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { translation: null, word, childText: "moadto" },
     });
     expect(getByRole("tooltip").querySelector(".tt-parts")!.textContent).toBe(
@@ -63,7 +64,7 @@ describe("Tooltip", () => {
       parts: "mi- did + abót arrive",
       chart: { row: "agent-mo", affixes: ["mi-"], label: "Agent · Perfective · Realis" },
     });
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { translation: "arrived", word, childText: "miabot" },
     });
     const tooltip = getByRole("tooltip");
@@ -81,7 +82,7 @@ describe("Tooltip", () => {
       parts: "mo- will + ádto there · go",
       chart: null,
     });
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { translation: "will go", word, childText: "moadto" },
     });
     expect(getByRole("tooltip").querySelector(".tt-chart")).toBeNull();
@@ -89,14 +90,14 @@ describe("Tooltip", () => {
 
   it("renders no parts line for a word without one", () => {
     const word = makeWordToken({ surface: "gang", parts: null });
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { translation: "time", word, childText: "gang" },
     });
     expect(getByRole("tooltip").querySelector(".tt-parts")).toBeNull();
   });
 
   it("renders no card line when none is given", () => {
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { translation: "time", childText: "gang" },
     });
     expect(getByRole("tooltip").querySelector(".tt-card-translation")).toBeNull();
@@ -109,7 +110,7 @@ describe("Tooltip", () => {
 
     it("offers it on a word whose produce rail the sync can fill", async () => {
       const onRequestProduction = vi.fn();
-      const { getByRole } = render(TooltipTest, {
+      const { getByRole } = renderHovered(TooltipTest, {
         props: { translation: "house", word: offered, actions: { onRequestProduction } },
       });
       await getByRole("button", { name: "Make a production card" }).click();
@@ -118,7 +119,7 @@ describe("Tooltip", () => {
 
     it("says a sync will add it once asked, and offers nothing", () => {
       const asked = makeWordToken({ surface: "hus", srs_item_id: 4, production_request: "asked" });
-      const { getByRole, queryByRole } = render(TooltipTest, {
+      const { getByRole, queryByRole } = renderHovered(TooltipTest, {
         props: { word: asked, actions: { onRequestProduction: vi.fn() } },
       });
       expect(getByRole("tooltip").querySelector(".tt-production-asked")?.textContent).toBe(
@@ -131,7 +132,7 @@ describe("Tooltip", () => {
     // it must not speak for that word's production card.
     it("says nothing about the ask where no action is wired (a phrase popover)", () => {
       const asked = makeWordToken({ surface: "hus", srs_item_id: 4, production_request: "asked" });
-      const { getByRole } = render(TooltipTest, {
+      const { getByRole } = renderHovered(TooltipTest, {
         props: { translation: "the house", word: asked },
       });
       expect(getByRole("tooltip").querySelector(".tt-production-asked")).toBeNull();
@@ -139,7 +140,7 @@ describe("Tooltip", () => {
 
     it("offers nothing on a word with no request state", () => {
       const plain = makeWordToken({ surface: "hus", srs_item_id: 4 });
-      const { getByRole, queryByRole } = render(TooltipTest, {
+      const { getByRole, queryByRole } = renderHovered(TooltipTest, {
         props: { translation: "house", word: plain, actions: { onRequestProduction: vi.fn() } },
       });
       expect(queryByRole("button", { name: "Make a production card" })).toBeNull();
@@ -147,7 +148,7 @@ describe("Tooltip", () => {
     });
 
     it("stays in view beside the grade button while two utilities fold behind More…", () => {
-      const { getByRole } = render(TooltipTest, {
+      const { getByRole } = renderHovered(TooltipTest, {
         props: {
           translation: "house",
           word: makeWordToken({ ...offered, active_state: "learning" }),
@@ -161,7 +162,7 @@ describe("Tooltip", () => {
     });
 
     it("offers nothing when the page wires no action", () => {
-      const { queryByRole } = render(TooltipTest, {
+      const { queryByRole } = renderHovered(TooltipTest, {
         props: { translation: "house", word: offered },
       });
       expect(queryByRole("button", { name: "Make a production card" })).toBeNull();
@@ -182,7 +183,7 @@ describe("Tooltip", () => {
 
     it("offers a second card where the card disagrees with the lesson", async () => {
       const onCreateSense = vi.fn();
-      const { getByRole } = render(TooltipTest, {
+      const { getByRole } = renderHovered(TooltipTest, {
         props: {
           translation: "time",
           cardTranslation: "hall",
@@ -197,7 +198,7 @@ describe("Tooltip", () => {
 
     it("passes an empty sentence when the popover was given none", async () => {
       const onCreateSense = vi.fn();
-      const { getByRole } = render(TooltipTest, {
+      const { getByRole } = renderHovered(TooltipTest, {
         props: { translation: "time", cardTranslation: "hall", word, actions: { onCreateSense } },
       });
       await getByRole("button", { name: "Different meaning" }).click();
@@ -205,14 +206,14 @@ describe("Tooltip", () => {
     });
 
     it("does not offer it where the card and the lesson agree", () => {
-      const { queryByRole } = render(TooltipTest, {
+      const { queryByRole } = renderHovered(TooltipTest, {
         props: { translation: "hall", word, sentence, actions: { onCreateSense: vi.fn() } },
       });
       expect(queryByRole("button", { name: "Different meaning" })).toBeNull();
     });
 
     it("does not offer it without a word to make the card for", () => {
-      const { queryByRole } = render(TooltipTest, {
+      const { queryByRole } = renderHovered(TooltipTest, {
         props: {
           translation: "time",
           cardTranslation: "hall",
@@ -223,7 +224,7 @@ describe("Tooltip", () => {
     });
 
     it("does not offer it on a surface that cannot make cards", () => {
-      const { queryByRole } = render(TooltipTest, {
+      const { queryByRole } = renderHovered(TooltipTest, {
         props: { translation: "time", cardTranslation: "hall", word, sentence, actions: {} },
       });
       expect(queryByRole("button", { name: "Different meaning" })).toBeNull();
@@ -232,7 +233,7 @@ describe("Tooltip", () => {
 
   it('renders "Due" when word is due', () => {
     const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { translation: null, word, childText: "zdravo" },
     });
     expect(getByRole("tooltip").textContent).toContain("Due");
@@ -240,20 +241,20 @@ describe("Tooltip", () => {
 
   it("says in how many days a word is due", () => {
     const word = makeWordToken({ is_due: false, due_in_days: 8, translation: "x" });
-    const { getByRole } = render(TooltipTest, { props: { translation: "x", word } });
+    const { getByRole } = renderHovered(TooltipTest, { props: { translation: "x", word } });
     expect(getByRole("tooltip").querySelector(".tt-state")!.textContent).toBe("Not Due · in 8d");
   });
 
   it('renders "Not Due" when word is not due', () => {
     const word = makeWordToken({ is_due: false, srs_item_id: 1 });
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { translation: null, word, childText: "zdravo" },
     });
     expect(getByRole("tooltip").textContent).toContain("Not Due");
   });
 
   it("does not render due label when word is not provided", () => {
-    const { queryByRole } = render(TooltipTest, {
+    const { queryByRole } = renderHovered(TooltipTest, {
       props: { translation: "hello", childText: "zdravo" },
     });
     const tooltip = queryByRole("tooltip");
@@ -261,7 +262,7 @@ describe("Tooltip", () => {
   });
 
   it("renders no tooltip when both translation and state are null and no actions apply", () => {
-    const { queryByRole } = render(TooltipTest, {
+    const { queryByRole } = renderHovered(TooltipTest, {
       props: { translation: null, childText: "zdravo" },
     });
     expect(queryByRole("tooltip")).toBeNull();
@@ -269,7 +270,7 @@ describe("Tooltip", () => {
 
   it("renders no tooltip when suppressed, even though content would otherwise show", () => {
     const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-    const { queryByRole, getByText } = render(TooltipTest, {
+    const { queryByRole, getByText } = renderHovered(TooltipTest, {
       props: { translation: "hello", word, childText: "zdravo", suppressed: true },
     });
     // Child still renders (the word itself), but the popover is fully suppressed.
@@ -279,7 +280,7 @@ describe("Tooltip", () => {
 
   it("renders both translation and due label when both provided", () => {
     const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { translation: "hello", word, childText: "zdravo" },
     });
     const tooltip = getByRole("tooltip");
@@ -288,7 +289,7 @@ describe("Tooltip", () => {
   });
 
   it('has role="tooltip" on the tooltip element', () => {
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { translation: "hello", childText: "zdravo" },
     });
     expect(getByRole("tooltip")).toBeTruthy();
@@ -299,7 +300,7 @@ describe("Tooltip", () => {
   it('shows "Inflect" button when word is inflectable', () => {
     const word = makeWordToken({ inflectable: true, active_state: "new", srs_item_id: 1 });
     const actions = { onCreateInflection: vi.fn() };
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { word, actions, childText: "test" },
     });
     expect(getByRole("button", { name: "Inflect" })).toBeTruthy();
@@ -308,7 +309,7 @@ describe("Tooltip", () => {
   it('does not show "Inflect" when word is not inflectable', () => {
     const word = makeWordToken({ inflectable: false, active_state: "new", srs_item_id: 1 });
     const actions = { onCreateInflection: vi.fn() };
-    const { queryByRole } = render(TooltipTest, {
+    const { queryByRole } = renderHovered(TooltipTest, {
       props: { word, actions, childText: "test" },
     });
     expect(queryByRole("button", { name: "Inflect" })).toBeNull();
@@ -317,7 +318,7 @@ describe("Tooltip", () => {
   it("shows Ignore button for tracked states", () => {
     const word = makeWordToken({ active_state: "learning", srs_item_id: 5 });
     const actions = { onUntrack: vi.fn() };
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { word, actions, childText: "test" },
     });
     expect(getByRole("button", { name: /ignore/i })).toBeTruthy();
@@ -326,7 +327,7 @@ describe("Tooltip", () => {
   it("does not show Ignore for unknown words without srs_item_id", () => {
     const word = makeWordToken({ active_state: "unknown", srs_item_id: null });
     const actions = { onUntrack: vi.fn() };
-    const { queryByRole } = render(TooltipTest, {
+    const { queryByRole } = renderHovered(TooltipTest, {
       props: { word, actions, childText: "test" },
     });
     expect(queryByRole("button", { name: /ignore/i })).toBeNull();
@@ -335,7 +336,7 @@ describe("Tooltip", () => {
   it('shows "Un-ignore" for suspended state', () => {
     const word = makeWordToken({ active_state: "suspended", srs_item_id: 5 });
     const actions = { onSetState: vi.fn() };
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { word, actions, childText: "test" },
     });
     expect(getByRole("button", { name: /un-ignore/i })).toBeTruthy();
@@ -344,7 +345,7 @@ describe("Tooltip", () => {
   it("shows Known button for learning/review/relearning", () => {
     const word = makeWordToken({ active_state: "learning", srs_item_id: 5 });
     const actions = { onSetState: vi.fn() };
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { word, actions, childText: "test" },
     });
     expect(getByRole("button", { name: /^known$/i })).toBeTruthy();
@@ -353,7 +354,7 @@ describe("Tooltip", () => {
   it("does not show Known button for known state", () => {
     const word = makeWordToken({ active_state: "known", srs_item_id: 5 });
     const actions = { onSetState: vi.fn() };
-    const { queryByRole } = render(TooltipTest, {
+    const { queryByRole } = renderHovered(TooltipTest, {
       props: { word, actions, childText: "test" },
     });
     expect(queryByRole("button", { name: /^known$/i })).toBeNull();
@@ -362,7 +363,7 @@ describe("Tooltip", () => {
   it('shows "Un-mark known" (not "Known") when known_marked is true', () => {
     const word = makeWordToken({ active_state: "learning", srs_item_id: 5, known_marked: true });
     const actions = { onRestoreKnown: vi.fn() };
-    const { getByRole, queryByRole } = render(TooltipTest, {
+    const { getByRole, queryByRole } = renderHovered(TooltipTest, {
       props: { word, actions, childText: "test" },
     });
     expect(getByRole("button", { name: /un-mark known/i })).toBeTruthy();
@@ -372,7 +373,7 @@ describe("Tooltip", () => {
   it('does NOT show "Un-mark known" when known_marked is false', () => {
     const word = makeWordToken({ active_state: "learning", srs_item_id: 5, known_marked: false });
     const actions = { onRestoreKnown: vi.fn() };
-    const { queryByRole } = render(TooltipTest, {
+    const { queryByRole } = renderHovered(TooltipTest, {
       props: { word, actions, childText: "test" },
     });
     expect(queryByRole("button", { name: /un-mark known/i })).toBeNull();
@@ -381,7 +382,7 @@ describe("Tooltip", () => {
   it('calls onRestoreKnown with srs_item_id when "Un-mark known" clicked', async () => {
     const word = makeWordToken({ active_state: "learning", srs_item_id: 10, known_marked: true });
     const onRestoreKnown = vi.fn();
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { word, actions: { onRestoreKnown }, childText: "test" },
     });
     await getByRole("button", { name: /un-mark known/i }).click();
@@ -391,7 +392,7 @@ describe("Tooltip", () => {
   it("shows Reset button for learning/review/relearning/known", () => {
     const word = makeWordToken({ active_state: "review", srs_item_id: 5 });
     const actions = { onSetState: vi.fn() };
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { word, actions, childText: "test" },
     });
     expect(getByRole("button", { name: /^reset$/i })).toBeTruthy();
@@ -400,7 +401,7 @@ describe("Tooltip", () => {
   it("does not show Reset for new state", () => {
     const word = makeWordToken({ active_state: "new", srs_item_id: 5 });
     const actions = { onSetState: vi.fn() };
-    const { queryByRole } = render(TooltipTest, {
+    const { queryByRole } = renderHovered(TooltipTest, {
       props: { word, actions, childText: "test" },
     });
     expect(queryByRole("button", { name: /^reset$/i })).toBeNull();
@@ -409,7 +410,7 @@ describe("Tooltip", () => {
   it("calls onCreateInflection with word and sentence when button clicked", async () => {
     const word = makeWordToken({ inflectable: true, active_state: "new", srs_item_id: 1 });
     const onCreateInflection = vi.fn();
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: {
         word,
         sentence: "to be or not to be",
@@ -424,7 +425,7 @@ describe("Tooltip", () => {
   it("calls onUntrack with srs_item_id when Ignore clicked", async () => {
     const word = makeWordToken({ active_state: "learning", srs_item_id: 42 });
     const onUntrack = vi.fn();
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { word, actions: { onUntrack }, childText: "test" },
     });
     await getByRole("button", { name: /ignore/i }).click();
@@ -434,7 +435,7 @@ describe("Tooltip", () => {
   it("calls onUnignore with id when Un-ignore clicked", async () => {
     const word = makeWordToken({ active_state: "suspended", srs_item_id: 7 });
     const onUnignore = vi.fn();
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { word, actions: { onUnignore }, childText: "test" },
     });
     await getByRole("button", { name: /un-ignore/i }).click();
@@ -444,7 +445,7 @@ describe("Tooltip", () => {
   it("calls onSetState with id and 'known' when Known clicked", async () => {
     const word = makeWordToken({ active_state: "learning", srs_item_id: 10 });
     const onSetState = vi.fn();
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { word, actions: { onSetState }, childText: "test" },
     });
     await getByRole("button", { name: /^known$/i }).click();
@@ -454,7 +455,7 @@ describe("Tooltip", () => {
   it('shows "Ignore" button for unknown word when onIgnoreLemma is provided', () => {
     const word = makeWordToken({ active_state: "unknown", srs_item_id: null });
     const actions = { onIgnoreLemma: vi.fn() };
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { word, actions, childText: "test" },
     });
     expect(getByRole("button", { name: /ignore/i })).toBeTruthy();
@@ -463,7 +464,7 @@ describe("Tooltip", () => {
   it("calls onIgnoreLemma with lemma when Ignore clicked on unknown word", async () => {
     const word = makeWordToken({ active_state: "unknown", srs_item_id: null, lemma: "banka" });
     const onIgnoreLemma = vi.fn();
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { word, actions: { onIgnoreLemma }, childText: "test" },
     });
     await getByRole("button", { name: /ignore/i }).click();
@@ -473,7 +474,7 @@ describe("Tooltip", () => {
   it('shows "Un-ignore" button for card-less ignored word when onUnignoreLemma is provided', () => {
     const word = makeWordToken({ active_state: "ignored", srs_item_id: null });
     const actions = { onUnignoreLemma: vi.fn() };
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { word, actions, childText: "test" },
     });
     expect(getByRole("button", { name: /un-ignore/i })).toBeTruthy();
@@ -482,7 +483,7 @@ describe("Tooltip", () => {
   it("calls onUnignoreLemma with lemma when Un-ignore clicked on card-less ignored word", async () => {
     const word = makeWordToken({ active_state: "ignored", srs_item_id: null, lemma: "banka" });
     const onUnignoreLemma = vi.fn();
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { word, actions: { onUnignoreLemma }, childText: "test" },
     });
     await getByRole("button", { name: /un-ignore/i }).click();
@@ -492,7 +493,7 @@ describe("Tooltip", () => {
   it('does NOT show "Un-ignore" for unknown word', () => {
     const word = makeWordToken({ active_state: "unknown", srs_item_id: null });
     const actions = { onUnignoreLemma: vi.fn() };
-    const { queryByRole } = render(TooltipTest, {
+    const { queryByRole } = renderHovered(TooltipTest, {
       props: { word, actions, childText: "test" },
     });
     expect(queryByRole("button", { name: /un-ignore/i })).toBeNull();
@@ -501,7 +502,7 @@ describe("Tooltip", () => {
   it("calls onSetState with id and 'new' when Reset clicked", async () => {
     const word = makeWordToken({ active_state: "review", srs_item_id: 15 });
     const onSetState = vi.fn();
-    const { getByRole } = render(TooltipTest, {
+    const { getByRole } = renderHovered(TooltipTest, {
       props: { word, actions: { onSetState }, childText: "test" },
     });
     await getByRole("button", { name: /^reset$/i }).click();
@@ -513,7 +514,7 @@ describe("Tooltip", () => {
   describe("mastery label", () => {
     it("renders masteryLabel when provided", () => {
       const word = makeWordToken({ active_state: "unknown", srs_item_id: null });
-      const { getByRole } = render(TooltipTest, {
+      const { getByRole } = renderHovered(TooltipTest, {
         props: { translation: "hello", word, childText: "zdravo", masteryLabel: "not tracked" },
       });
       expect(getByRole("tooltip").textContent).toContain("not tracked");
@@ -521,7 +522,7 @@ describe("Tooltip", () => {
 
     it('renders "known" for known words', () => {
       const word = makeWordToken({ active_state: "known", srs_item_id: 1 });
-      const { getByRole } = render(TooltipTest, {
+      const { getByRole } = renderHovered(TooltipTest, {
         props: { translation: "hello", word, childText: "zdravo", masteryLabel: "known" },
       });
       expect(getByRole("tooltip").textContent).toContain("known");
@@ -529,7 +530,7 @@ describe("Tooltip", () => {
 
     it('renders "ignored" for ignored words', () => {
       const word = makeWordToken({ active_state: "ignored", srs_item_id: null });
-      const { getByRole } = render(TooltipTest, {
+      const { getByRole } = renderHovered(TooltipTest, {
         props: { translation: "hello", word, childText: "zdravo", masteryLabel: "ignored" },
       });
       expect(getByRole("tooltip").textContent).toContain("ignored");
@@ -537,7 +538,7 @@ describe("Tooltip", () => {
 
     it("renders percentage for words with numeric progress", () => {
       const word = makeWordToken({ active_state: "learning", progress: 0.5, srs_item_id: 1 });
-      const { getByRole } = render(TooltipTest, {
+      const { getByRole } = renderHovered(TooltipTest, {
         props: { translation: "hello", word, childText: "zdravo", masteryLabel: "50%" },
       });
       expect(getByRole("tooltip").textContent).toContain("50%");
@@ -545,7 +546,7 @@ describe("Tooltip", () => {
 
     it("does not render mastery line when masteryLabel is null", () => {
       const word = makeWordToken({ active_state: "suspended", progress: null, srs_item_id: 1 });
-      const { getByRole } = render(TooltipTest, {
+      const { getByRole } = renderHovered(TooltipTest, {
         props: { translation: "hello", word, childText: "zdravo", masteryLabel: null },
       });
       const tooltip = getByRole("tooltip");
@@ -563,7 +564,7 @@ describe("Tooltip", () => {
         "Understand: Months · holds ~3 months",
         "Produce: No card",
       ];
-      const { getByRole } = render(TooltipTest, {
+      const { getByRole } = renderHovered(TooltipTest, {
         props: { translation: "hello", childText: "zdravo", masterySides: sides },
       });
       const tooltip = getByRole("tooltip");
@@ -578,7 +579,7 @@ describe("Tooltip", () => {
     });
 
     it("renders nothing when null", () => {
-      const { getByRole } = render(TooltipTest, {
+      const { getByRole } = renderHovered(TooltipTest, {
         props: { translation: "hello", childText: "zdravo", masterySides: null },
       });
       const tooltip = getByRole("tooltip");
@@ -591,7 +592,7 @@ describe("Tooltip", () => {
   describe("grade button", () => {
     it("renders the grade button with the given label when gradeLabel and onGrade are set", () => {
       const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-      const { getByRole } = render(TooltipTest, {
+      const { getByRole } = renderHovered(TooltipTest, {
         props: { word, childText: "test", gradeLabel: "Undo ↩", onGrade: vi.fn() },
       });
       expect(getByRole("button", { name: "Undo ↩" })).toBeTruthy();
@@ -600,7 +601,7 @@ describe("Tooltip", () => {
     it("calls onGrade when the grade button is clicked, and keeps the popover open", async () => {
       const word = makeWordToken({ is_due: true, srs_item_id: 1 });
       const onGrade = vi.fn();
-      const { getByRole, getByText, container } = render(TooltipTest, {
+      const { getByRole, getByText, container } = renderHovered(TooltipTest, {
         props: { word, childText: "test", gradeLabel: "Undo ↩", onGrade },
       });
       const wrap = container.querySelector(".tt-wrap")!;
@@ -616,7 +617,7 @@ describe("Tooltip", () => {
 
     it("does not render a grade button when gradeLabel is null", () => {
       const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-      const { queryByRole } = render(TooltipTest, {
+      const { queryByRole } = renderHovered(TooltipTest, {
         props: { word, childText: "test", gradeLabel: null, onGrade: vi.fn() },
       });
       expect(queryByRole("button", { name: /got it|start learning/i })).toBeNull();
@@ -624,7 +625,7 @@ describe("Tooltip", () => {
 
     it("does not render a grade button when onGrade is null", () => {
       const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-      const { queryByRole } = render(TooltipTest, {
+      const { queryByRole } = renderHovered(TooltipTest, {
         props: { word, childText: "test", gradeLabel: "Undo ↩", onGrade: null },
       });
       expect(queryByRole("button", { name: /got it/i })).toBeNull();
@@ -635,7 +636,7 @@ describe("Tooltip", () => {
     // and the plain grade button no longer has a variant to distinguish it.
     it("renders the four ratings in a .grade-popover row when ratings is set", () => {
       const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-      const { container } = render(TooltipTest, {
+      const { container } = renderHovered(TooltipTest, {
         props: { word, childText: "test", ratings: { onRate: vi.fn() } },
       });
       const row = container.querySelector(".grade-popover")!;
@@ -650,7 +651,7 @@ describe("Tooltip", () => {
       let saved!: () => void;
       const onRate = vi.fn(() => new Promise<void>((r) => (saved = r)));
       const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-      const { container, getByRole } = render(TooltipTest, {
+      const { container, getByRole } = renderHovered(TooltipTest, {
         props: { word, childText: "test", ratings: { onRate } },
       });
       const good = getByRole("button", { name: "Good" }) as HTMLButtonElement;
@@ -665,14 +666,14 @@ describe("Tooltip", () => {
 
     it("renders no rating row for the plain grade button (ratings is null)", () => {
       const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-      const { container } = render(TooltipTest, {
+      const { container } = renderHovered(TooltipTest, {
         props: { word, childText: "test", gradeLabel: "Undo ↩", onGrade: vi.fn() },
       });
       expect(container.querySelector(".grade-popover")).toBeNull();
     });
 
     it("grade button alone makes the popover renderable (counts as content)", () => {
-      const { getByRole } = render(TooltipTest, {
+      const { getByRole } = renderHovered(TooltipTest, {
         props: {
           translation: null,
           childText: "test",
@@ -700,7 +701,7 @@ describe("Tooltip", () => {
     }
 
     it("hides the utilities behind More… until it is clicked", async () => {
-      const { getByRole, queryByRole } = render(TooltipTest, { props: props() });
+      const { getByRole, queryByRole } = renderHovered(TooltipTest, { props: props() });
       expect(queryByRole("button", { name: /^ignore$/i })).toBeNull();
       await fireEvent.click(getByRole("button", { name: /more…/i }));
       expect(getByRole("button", { name: /^ignore$/i })).toBeTruthy();
@@ -708,7 +709,7 @@ describe("Tooltip", () => {
     });
 
     it("goes back to collapsed when the popover is closed and reopened", async () => {
-      const { getByText, getByRole, queryByRole } = render(TooltipTest, { props: props() });
+      const { getByText, getByRole, queryByRole } = renderHovered(TooltipTest, { props: props() });
       await fireEvent.click(getByText("tap-me"));
       await fireEvent.click(getByRole("button", { name: /more…/i }));
       expect(getByRole("button", { name: /^ignore$/i })).toBeTruthy();
@@ -720,12 +721,13 @@ describe("Tooltip", () => {
     });
 
     it("goes back to collapsed when the pointer leaves the popover", async () => {
-      const { container, getByRole, queryByRole } = render(TooltipTest, { props: props() });
+      const { container, getByRole, queryByRole } = renderHovered(TooltipTest, { props: props() });
       const wrap = container.querySelector(".tt-wrap")!;
       await fireEvent.click(getByRole("button", { name: /more…/i }));
       expect(getByRole("button", { name: /^ignore$/i })).toBeTruthy();
 
       await fireEvent.pointerLeave(wrap);
+      await fireEvent.pointerEnter(wrap);
       expect(queryByRole("button", { name: /^ignore$/i })).toBeNull();
       expect(getByRole("button", { name: /more…/i })).toBeTruthy();
     });
@@ -736,7 +738,7 @@ describe("Tooltip", () => {
   describe("drill-in button", () => {
     it('renders "Words…" when onDrillIn is provided and calls it on click', async () => {
       const onDrillIn = vi.fn();
-      const { getByRole } = render(TooltipTest, {
+      const { getByRole } = renderHovered(TooltipTest, {
         props: { translation: "good day", childText: "phrase", onDrillIn },
       });
       await fireEvent.click(getByRole("button", { name: /words…/i }));
@@ -744,17 +746,54 @@ describe("Tooltip", () => {
     });
 
     it('does not render "Words…" when onDrillIn is absent', () => {
-      const { queryByRole } = render(TooltipTest, {
+      const { queryByRole } = renderHovered(TooltipTest, {
         props: { translation: "good day", childText: "phrase" },
       });
       expect(queryByRole("button", { name: /words…/i })).toBeNull();
     });
   });
 
+  // tunatale-xnv9.18: a long lesson has 300 words, and drawing every word's hidden popover with it
+  // was half of the time it took to open.
+  describe("the popover is drawn only while it can be seen", () => {
+    const props = { translation: "hello", childText: "zdravo", gradeLabel: "Go", onGrade: vi.fn() };
+    const popover = (container: HTMLElement) => container.querySelector(".tt");
+
+    it("is not in the page until the word is opened, and leaves when it closes", async () => {
+      const { container, getByText } = render(TooltipTest, { props });
+      expect(popover(container)).toBeNull();
+      await fireEvent.click(getByText("zdravo"));
+      expect(popover(container)!.textContent).toContain("hello");
+      await fireEvent.click(getByText("zdravo"));
+      expect(popover(container)).toBeNull();
+    });
+
+    it("is drawn while the pointer is over the word", async () => {
+      const { container } = render(TooltipTest, { props });
+      const wrap = container.querySelector(".tt-wrap")!;
+      await fireEvent.pointerEnter(wrap);
+      expect(popover(container)).not.toBeNull();
+      await fireEvent.pointerLeave(wrap);
+      expect(popover(container)).toBeNull();
+    });
+
+    it("is drawn while the focus is on the word or inside the popover", async () => {
+      const { container, getByText, getByRole } = render(TooltipTest, { props });
+      const child = getByText("zdravo");
+      await fireEvent.focusIn(child);
+      const button = getByRole("button", { name: "Go" });
+      // Tab, from the word to its popover's button: the button must still be there to take it.
+      await fireEvent.focusOut(child, { relatedTarget: button });
+      expect(button.isConnected).toBe(true);
+      await fireEvent.focusOut(button, { relatedTarget: null });
+      expect(popover(container)).toBeNull();
+    });
+  });
+
   describe("long-press to open / tap to grade", () => {
     it("tooltip is hidden by default (no hover/press)", () => {
       const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-      const { container } = render(TooltipTest, {
+      const { container } = renderHovered(TooltipTest, {
         props: { translation: "hello", word, childText: "zdravo" },
       });
       const wrap = container.querySelector(".tt-wrap")!;
@@ -764,7 +803,7 @@ describe("Tooltip", () => {
     it("a plain tap OPENS the popover (click-to-open) without suppressing child handlers", async () => {
       const word = makeWordToken({ is_due: true, srs_item_id: 1 });
       const onChildClick = vi.fn();
-      const { getByText, container } = render(TooltipTest, {
+      const { getByText, container } = renderHovered(TooltipTest, {
         props: { translation: "hello", word, childText: "tap-me", onChildClick },
       });
       const child = getByText("tap-me");
@@ -780,7 +819,7 @@ describe("Tooltip", () => {
 
     it("a second tap closes the popover (toggle)", async () => {
       const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-      const { getByText, container } = render(TooltipTest, {
+      const { getByText, container } = renderHovered(TooltipTest, {
         props: { translation: "hello", word, childText: "tap-me" },
       });
       const child = getByText("tap-me");
@@ -795,7 +834,7 @@ describe("Tooltip", () => {
 
     it("a click inside the popover body does not toggle it closed", async () => {
       const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-      const { getByText, getByRole, container } = render(TooltipTest, {
+      const { getByText, getByRole, container } = renderHovered(TooltipTest, {
         props: { translation: "hello", word, childText: "tap-me" },
       });
       const wrap = container.querySelector(".tt-wrap")!;
@@ -812,7 +851,7 @@ describe("Tooltip", () => {
       try {
         const word = makeWordToken({ is_due: true, srs_item_id: 1 });
         const onChildClick = vi.fn();
-        const { getByText, container } = render(TooltipTest, {
+        const { getByText, container } = renderHovered(TooltipTest, {
           props: { translation: "hello", word, childText: "hold-me", onChildClick },
         });
         const child = getByText("hold-me");
@@ -836,7 +875,7 @@ describe("Tooltip", () => {
       vi.useFakeTimers();
       try {
         const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-        const { getByText, container } = render(TooltipTest, {
+        const { getByText, container } = renderHovered(TooltipTest, {
           props: { translation: "hello", word, childText: "drag-me" },
         });
         const child = getByText("drag-me");
@@ -856,7 +895,7 @@ describe("Tooltip", () => {
       vi.useFakeTimers();
       try {
         const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-        const { getByText, container } = render(TooltipTest, {
+        const { getByText, container } = renderHovered(TooltipTest, {
           props: { translation: "hello", word, childText: "hold-me" },
         });
         const child = getByText("hold-me");
@@ -877,7 +916,7 @@ describe("Tooltip", () => {
       vi.useFakeTimers();
       try {
         const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-        const { getByText, container } = render(TooltipTest, {
+        const { getByText, container } = renderHovered(TooltipTest, {
           props: { translation: "hello", word, childText: "move-me" },
         });
         const child = getByText("move-me");
@@ -896,7 +935,7 @@ describe("Tooltip", () => {
       vi.useFakeTimers();
       try {
         const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-        const { getByText, container } = render(TooltipTest, {
+        const { getByText, container } = renderHovered(TooltipTest, {
           props: { translation: "hello", word, childText: "scroll-me" },
         });
         const child = getByText("scroll-me");
@@ -916,7 +955,7 @@ describe("Tooltip", () => {
       vi.useFakeTimers();
       try {
         const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-        const { getByText, container } = render(TooltipTest, {
+        const { getByText, container } = renderHovered(TooltipTest, {
           props: { translation: "hello", word, childText: "right-click-me" },
         });
         const child = getByText("right-click-me");
@@ -935,7 +974,7 @@ describe("Tooltip", () => {
       vi.useFakeTimers();
       try {
         const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-        const { getByText } = render(TooltipTest, {
+        const { getByText } = renderHovered(TooltipTest, {
           props: { translation: "hello", word, childText: "hold-me" },
         });
         const child = getByText("hold-me");
@@ -952,7 +991,7 @@ describe("Tooltip", () => {
       vi.useFakeTimers();
       try {
         const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-        const { getByText } = render(TooltipTest, {
+        const { getByText } = renderHovered(TooltipTest, {
           props: { translation: "hello", word, childText: "hold-me" },
         });
         const child = getByText("hold-me");
@@ -970,7 +1009,7 @@ describe("Tooltip", () => {
 
     it("does NOT suppress the context menu when no press is active (desktop right-click)", async () => {
       const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-      const { getByText } = render(TooltipTest, {
+      const { getByText } = renderHovered(TooltipTest, {
         props: { translation: "hello", word, childText: "right-click-me" },
       });
       const child = getByText("right-click-me");
@@ -983,7 +1022,7 @@ describe("Tooltip", () => {
       vi.useFakeTimers();
       try {
         const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-        const { getByText, container } = render(TooltipTest, {
+        const { getByText, container } = renderHovered(TooltipTest, {
           props: { translation: "hello", word, childText: "hold-me" },
         });
         const child = getByText("hold-me");
@@ -1005,7 +1044,7 @@ describe("Tooltip", () => {
       vi.useFakeTimers();
       try {
         const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-        const { getByText, container } = render(TooltipTest, {
+        const { getByText, container } = renderHovered(TooltipTest, {
           props: { translation: "hello", word, childText: "hold-me" },
         });
         const child = getByText("hold-me");
@@ -1027,10 +1066,10 @@ describe("Tooltip", () => {
       vi.useFakeTimers();
       try {
         const word = makeWordToken({ is_due: true, srs_item_id: 1 });
-        const first = render(TooltipTest, {
+        const first = renderHovered(TooltipTest, {
           props: { translation: "hello", word, childText: "first-word" },
         });
-        const second = render(TooltipTest, {
+        const second = renderHovered(TooltipTest, {
           props: { translation: "world", word, childText: "second-word" },
         });
         const firstWrap = first.container.querySelector(".tt-wrap")!;
@@ -1050,16 +1089,41 @@ describe("Tooltip", () => {
     });
   });
 
+  // jsdom has no layout, so the two groups below say what each box measures. By class, not on the
+  // element: a popover is measured the moment it is drawn, before a test could reach it.
+  const boxes: Record<"tt" | "tt-wrap", (() => DOMRect) | null> = { tt: null, "tt-wrap": null };
+  function mockBoxes() {
+    const real = Element.prototype.getBoundingClientRect;
+    beforeEach(() => {
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+        this: Element,
+      ) {
+        const box = this.classList.contains("tt")
+          ? boxes.tt
+          : this.classList.contains("tt-wrap")
+            ? boxes["tt-wrap"]
+            : null;
+        return box ? box() : real.call(this);
+      });
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+      boxes.tt = boxes["tt-wrap"] = null;
+    });
+  }
+
   describe("viewport edge clamping", () => {
+    mockBoxes();
+
     /** Long-press open with a mocked tooltip rect, then return the tooltip el. */
     async function openWithRect(rect: { left: number; right: number } | null) {
       const word = makeWordToken({ is_due: true, srs_item_id: 1 });
       const { getByText, container } = render(TooltipTest, {
         props: { translation: "hello", word, childText: "clamp-me" },
       });
-      const tt = container.querySelector<HTMLElement>(".tt")!;
+      const tt = () => container.querySelector<HTMLElement>(".tt")!;
       if (rect) {
-        tt.getBoundingClientRect = () =>
+        boxes.tt = () =>
           ({
             ...rect,
             top: 0,
@@ -1084,9 +1148,9 @@ describe("Tooltip", () => {
       const { container } = render(TooltipTest, {
         props: { translation: "hello", word, childText: "hover-clamp" },
       });
-      const tt = container.querySelector<HTMLElement>(".tt")!;
+      const tt = () => container.querySelector<HTMLElement>(".tt")!;
       if (rect) {
-        tt.getBoundingClientRect = () =>
+        boxes.tt = () =>
           ({
             ...rect,
             top: 0,
@@ -1107,7 +1171,7 @@ describe("Tooltip", () => {
       vi.useFakeTimers();
       try {
         const { tt } = await openWithRect({ left: -20, right: 100 });
-        expect(tt.style.transform).toBe("translateX(calc(-50% + 28px))");
+        expect(tt().style.transform).toBe("translateX(calc(-50% + 28px))");
       } finally {
         vi.useRealTimers();
       }
@@ -1118,7 +1182,7 @@ describe("Tooltip", () => {
       try {
         // jsdom window.innerWidth is 1024; margin 8 → max right edge 1016.
         const { tt } = await openWithRect({ left: 900, right: 1020 });
-        expect(tt.style.transform).toBe("translateX(calc(-50% - 4px))");
+        expect(tt().style.transform).toBe("translateX(calc(-50% - 4px))");
       } finally {
         vi.useRealTimers();
       }
@@ -1128,7 +1192,7 @@ describe("Tooltip", () => {
       vi.useFakeTimers();
       try {
         const { tt } = await openWithRect({ left: 100, right: 200 });
-        expect(tt.style.transform).toBe("translateX(calc(-50% + 0px))");
+        expect(tt().style.transform).toBe("translateX(calc(-50% + 0px))");
       } finally {
         vi.useRealTimers();
       }
@@ -1139,7 +1203,7 @@ describe("Tooltip", () => {
       try {
         // jsdom window.innerWidth is 1024; margin 8 → max right edge 1016.
         const { tt } = await hoverWithRect({ left: 900, right: 1020 });
-        expect(tt.style.transform).toBe("translateX(calc(-50% - 4px))");
+        expect(tt().style.transform).toBe("translateX(calc(-50% - 4px))");
       } finally {
         vi.useRealTimers();
       }
@@ -1149,7 +1213,7 @@ describe("Tooltip", () => {
       vi.useFakeTimers();
       try {
         const { tt } = await hoverWithRect({ left: 100, right: 200 });
-        expect(tt.style.transform).toBe("translateX(calc(-50% + 0px))");
+        expect(tt().style.transform).toBe("translateX(calc(-50% + 0px))");
       } finally {
         vi.useRealTimers();
       }
@@ -1159,11 +1223,13 @@ describe("Tooltip", () => {
       vi.useFakeTimers();
       try {
         const { tt, container } = await hoverWithRect({ left: 900, right: 1020 });
-        expect(tt.style.transform).toBe("translateX(calc(-50% - 4px))");
+        expect(tt().style.transform).toBe("translateX(calc(-50% - 4px))");
 
         await fireEvent.pointerLeave(container.querySelector(".tt-wrap")!);
-        await tick();
-        expect(tt.style.transform).toBe("translateX(calc(-50% + 0px))");
+        expect(tt()).toBeNull();
+        boxes.tt = null; // nothing to measure, so a placement left over would show
+        await fireEvent.pointerEnter(container.querySelector(".tt-wrap")!);
+        expect(tt().style.transform).toBe("translateX(calc(-50% + 0px))");
       } finally {
         vi.useRealTimers();
       }
@@ -1176,7 +1242,7 @@ describe("Tooltip", () => {
         const { getByText, container } = render(TooltipTest, {
           props: { translation: "hello", word, childText: "clamp-me" },
         });
-        const tt = container.querySelector<HTMLElement>(".tt")!;
+        const tt = () => container.querySelector<HTMLElement>(".tt")!;
         // jsdom reports inline overflow-x through getComputedStyle, so the
         // render container stands in for .transcript-wrapper.
         container.style.overflowX = "hidden";
@@ -1192,7 +1258,7 @@ describe("Tooltip", () => {
             y: 0,
             toJSON: () => ({}),
           }) as DOMRect;
-        tt.getBoundingClientRect = () =>
+        boxes.tt = () =>
           ({
             left: 10,
             right: 200,
@@ -1210,7 +1276,7 @@ describe("Tooltip", () => {
         await tick();
 
         // minLeft = 50 + 8 = 58; tooltip left 10 < 58 → shiftX = 58 - 10 = 48.
-        expect(tt.style.transform).toBe("translateX(calc(-50% + 48px))");
+        expect(tt().style.transform).toBe("translateX(calc(-50% + 48px))");
       } finally {
         vi.useRealTimers();
       }
@@ -1222,14 +1288,14 @@ describe("Tooltip", () => {
     // mocks follow the applied transform, and report an all-zero rect while the
     // popover is not displayed (`display: none` has no box).
     function mockLiveRect(
-      tt: HTMLElement,
+      tt: () => HTMLElement,
       natural: { left: number; right: number },
       displayed: () => boolean,
     ) {
-      tt.getBoundingClientRect = () => {
+      boxes.tt = () => {
         // jsdom 31 serializes calc() as browsers do: `-50% + -4px` reads back
         // as `-50% - 4px`, so the sign is the operator, not part of the number.
-        const m = /([+-]) ([\d.]+)px/.exec(tt.style.transform);
+        const m = /([+-]) ([\d.]+)px/.exec(tt().style.transform);
         const applied = m ? Number(m[2]) * (m[1] === "-" ? -1 : 1) : 0;
         const left = displayed() ? natural.left + applied : 0;
         const right = displayed() ? natural.right + applied : 0;
@@ -1254,7 +1320,7 @@ describe("Tooltip", () => {
         const { getByText, container } = render(TooltipTest, {
           props: { translation: "hello", word, childText: "press-me" },
         });
-        const tt = container.querySelector<HTMLElement>(".tt")!;
+        const tt = () => container.querySelector<HTMLElement>(".tt")!;
         const wrap = container.querySelector<HTMLElement>(".tt-wrap")!;
         // Coarse pointer: nothing is displayed on hover, only once `open`.
         mockLiveRect(tt, { left: -80, right: 220 }, () => wrap.classList.contains("open"));
@@ -1263,15 +1329,15 @@ describe("Tooltip", () => {
         await fireEvent.pointerEnter(wrap);
         await tick();
         // Not displayed yet, so there is nothing to clamp.
-        expect(tt.style.transform).toBe("translateX(calc(-50% + 0px))");
+        expect(tt().style.transform).toBe("translateX(calc(-50% + 0px))");
 
         await fireEvent.pointerDown(getByText("press-me"));
         vi.advanceTimersByTime(500);
         await tick();
 
         // minLeft 8, natural left -80 → shift 88, popover left lands ON the margin.
-        expect(tt.style.transform).toBe("translateX(calc(-50% + 88px))");
-        expect(tt.getBoundingClientRect().left).toBe(8);
+        expect(tt().style.transform).toBe("translateX(calc(-50% + 88px))");
+        expect(tt().getBoundingClientRect().left).toBe(8);
       } finally {
         vi.useRealTimers();
       }
@@ -1284,21 +1350,21 @@ describe("Tooltip", () => {
         const { container } = render(TooltipTest, {
           props: { translation: "hello", word, childText: "hover-then-click" },
         });
-        const tt = container.querySelector<HTMLElement>(".tt")!;
+        const tt = () => container.querySelector<HTMLElement>(".tt")!;
         const wrap = container.querySelector<HTMLElement>(".tt-wrap")!;
         // Fine pointer: the hover reveal IS displayed.
         mockLiveRect(tt, { left: 900, right: 1020 }, () => true);
 
         await fireEvent.pointerEnter(wrap);
         await tick();
-        expect(tt.style.transform).toBe("translateX(calc(-50% - 4px))");
+        expect(tt().style.transform).toBe("translateX(calc(-50% - 4px))");
 
         await fireEvent.click(wrap);
         await tick();
         expect(wrap.classList.contains("open")).toBe(true);
         // Still clamped: re-measuring an already-shifted popover must not undo it.
-        expect(tt.style.transform).toBe("translateX(calc(-50% - 4px))");
-        expect(tt.getBoundingClientRect().right).toBe(1016);
+        expect(tt().style.transform).toBe("translateX(calc(-50% - 4px))");
+        expect(tt().getBoundingClientRect().right).toBe(1016);
       } finally {
         vi.useRealTimers();
       }
@@ -1325,6 +1391,8 @@ describe("Tooltip", () => {
   });
 
   describe("vertical flip when there is no room above", () => {
+    mockBoxes();
+
     /* The popover is `bottom: 100%` — always above the word. A word at the top
      * of the visible area therefore pushed its popover off-screen: measured on
      * the real page, a word at y=8 put the popover at y=-83 of 91px tall, i.e.
@@ -1338,9 +1406,9 @@ describe("Tooltip", () => {
       const { container } = render(TooltipTest, {
         props: { translation: "hello", word, childText: "flip-me" },
       });
-      const tt = container.querySelector<HTMLElement>(".tt")!;
+      const tt = () => container.querySelector<HTMLElement>(".tt")!;
       const wrap = container.querySelector<HTMLElement>(".tt-wrap")!;
-      tt.getBoundingClientRect = () =>
+      boxes.tt = () =>
         ({
           left: 100,
           right: 300,
@@ -1352,7 +1420,7 @@ describe("Tooltip", () => {
           y: anchorTop - ttHeight,
           toJSON: () => ({}),
         }) as DOMRect;
-      wrap.getBoundingClientRect = () =>
+      boxes["tt-wrap"] = () =>
         ({
           left: 100,
           right: 300,
@@ -1373,14 +1441,14 @@ describe("Tooltip", () => {
       const { tt, container } = openAt(500, 91);
       await fireEvent.pointerEnter(container.querySelector(".tt-wrap")!);
       await tick();
-      expect(tt.className).not.toContain("tt-below");
+      expect(tt().className).not.toContain("tt-below");
     });
 
     it("flips below when the popover would clear the top of the screen", async () => {
       const { tt, container } = openAt(8, 91);
       await fireEvent.pointerEnter(container.querySelector(".tt-wrap")!);
       await tick();
-      expect(tt.className).toContain("tt-below");
+      expect(tt().className).toContain("tt-below");
     });
 
     // The real regression: the word fits on screen, but not above the sticky nav.
@@ -1388,14 +1456,14 @@ describe("Tooltip", () => {
       const { tt, container } = openAt(100, 91, 56);
       await fireEvent.pointerEnter(container.querySelector(".tt-wrap")!);
       await tick();
-      expect(tt.className).toContain("tt-below");
+      expect(tt().className).toContain("tt-below");
     });
 
     it("does not flip when the chrome still leaves room", async () => {
       const { tt, container } = openAt(200, 91, 56);
       await fireEvent.pointerEnter(container.querySelector(".tt-wrap")!);
       await tick();
-      expect(tt.className).not.toContain("tt-below");
+      expect(tt().className).not.toContain("tt-below");
     });
 
     /* bd tunatale-dmw4: on a phone, opening More… could leave the popover cut
@@ -1416,9 +1484,9 @@ describe("Tooltip", () => {
       let ttHeight = 91;
       const anchorTop = 200;
       const { container, getByRole } = render(TooltipTest, { props: moreProps() });
-      const tt = container.querySelector<HTMLElement>(".tt")!;
+      const tt = () => container.querySelector<HTMLElement>(".tt")!;
       const wrap = container.querySelector<HTMLElement>(".tt-wrap")!;
-      tt.getBoundingClientRect = () =>
+      boxes.tt = () =>
         ({
           left: 100,
           right: 300,
@@ -1430,7 +1498,7 @@ describe("Tooltip", () => {
           y: anchorTop - ttHeight,
           toJSON: () => ({}),
         }) as DOMRect;
-      wrap.getBoundingClientRect = () =>
+      boxes["tt-wrap"] = () =>
         ({
           left: 100,
           right: 300,
@@ -1445,23 +1513,23 @@ describe("Tooltip", () => {
 
       await fireEvent.pointerEnter(wrap);
       await tick();
-      expect(tt.className).not.toContain("tt-below");
+      expect(tt().className).not.toContain("tt-below");
 
       ttHeight = 260; // the utilities are in: 192px of room above is no longer enough
       await fireEvent.click(getByRole("button", { name: /more…/i }));
       await tick();
-      expect(tt.className).toContain("tt-below");
+      expect(tt().className).toContain("tt-below");
     });
 
     it("clamps again when More… makes the popover wider", async () => {
       let natural = { left: 100, right: 300 };
       const { container, getByRole } = render(TooltipTest, { props: moreProps() });
-      const tt = container.querySelector<HTMLElement>(".tt")!;
+      const tt = () => container.querySelector<HTMLElement>(".tt")!;
       const wrap = container.querySelector<HTMLElement>(".tt-wrap")!;
-      tt.getBoundingClientRect = () => {
+      boxes.tt = () => {
         // jsdom 31 serializes calc() as browsers do: `-50% + -4px` reads back
         // as `-50% - 4px`, so the sign is the operator, not part of the number.
-        const m = /([+-]) ([\d.]+)px/.exec(tt.style.transform);
+        const m = /([+-]) ([\d.]+)px/.exec(tt().style.transform);
         const applied = m ? Number(m[2]) * (m[1] === "-" ? -1 : 1) : 0;
         const left = natural.left + applied;
         const right = natural.right + applied;
@@ -1480,12 +1548,12 @@ describe("Tooltip", () => {
 
       await fireEvent.pointerEnter(wrap);
       await tick();
-      expect(tt.style.transform).toBe("translateX(calc(-50% + 0px))");
+      expect(tt().style.transform).toBe("translateX(calc(-50% + 0px))");
 
       natural = { left: 800, right: 1100 }; // jsdom's 1024px viewport: maxRight 1016
       await fireEvent.click(getByRole("button", { name: /more…/i }));
       await tick();
-      expect(tt.style.transform).toBe("translateX(calc(-50% - 84px))");
+      expect(tt().style.transform).toBe("translateX(calc(-50% - 84px))");
     });
 
     it("clears the flip when the popover is dismissed", async () => {
@@ -1493,10 +1561,12 @@ describe("Tooltip", () => {
       const wrap = container.querySelector<HTMLElement>(".tt-wrap")!;
       await fireEvent.pointerEnter(wrap);
       await tick();
-      expect(tt.className).toContain("tt-below");
+      expect(tt().className).toContain("tt-below");
       await fireEvent.pointerLeave(wrap);
-      await tick();
-      expect(tt.className).not.toContain("tt-below");
+      expect(tt()).toBeNull();
+      boxes["tt-wrap"] = () => new DOMRect(100, 500, 200, 18);
+      await fireEvent.pointerEnter(wrap);
+      expect(tt().className).not.toContain("tt-below");
     });
   });
 
@@ -1509,14 +1579,14 @@ describe("Tooltip", () => {
       createRawSnippet(() => ({ render: () => `<span>${text}</span>` }));
 
     it("is absent when onStartPhrase is not given", () => {
-      const { queryByRole } = render(Tooltip, {
+      const { queryByRole } = renderHovered(Tooltip, {
         props: { translation: "hello", children: child("hi") },
       });
       expect(queryByRole("button", { name: /phrase…/i })).toBeNull();
     });
 
     it("renders directly when it is the only utility", () => {
-      const { getByRole } = render(Tooltip, {
+      const { getByRole } = renderHovered(Tooltip, {
         props: { translation: "hello", onStartPhrase: vi.fn(), children: child("hi") },
       });
       expect(getByRole("button", { name: /phrase…/i })).toBeTruthy();
@@ -1525,7 +1595,7 @@ describe("Tooltip", () => {
     it("collapses behind More… when a primary action shares it with another utility", async () => {
       // A due tracked word gives the ratings row (a primary action) and two
       // utilities (Ignore, Reset), so adding Phrase… makes three — More….
-      const { getByRole, queryByRole } = render(Tooltip, {
+      const { getByRole, queryByRole } = renderHovered(Tooltip, {
         props: {
           word: makeWordToken({ is_due: true, srs_item_id: 5 }),
           ratings: { onRate: vi.fn() },
@@ -1545,7 +1615,7 @@ describe("Tooltip", () => {
       // the row and the tap landed on the wrong button. So a pointerleave on a
       // CLICK-OPENED popover must leave the expanded set alone; only the hover
       // path (open === false) collapses on leave.
-      const { container, getByText, getByRole, queryByRole } = render(Tooltip, {
+      const { container, getByText, getByRole, queryByRole } = renderHovered(Tooltip, {
         props: {
           word: makeWordToken({ is_due: true, srs_item_id: 5 }),
           ratings: { onRate: vi.fn() },
@@ -1566,7 +1636,7 @@ describe("Tooltip", () => {
 
     it("calls onStartPhrase and closes the popover when clicked", async () => {
       const onStartPhrase = vi.fn();
-      const { container, getByText, getByRole } = render(Tooltip, {
+      const { container, getByText, getByRole } = renderHovered(Tooltip, {
         props: { translation: "hi", onStartPhrase, children: child("open-me") },
       });
       const wrap = container.querySelector<HTMLElement>(".tt-wrap")!;
@@ -1586,7 +1656,7 @@ describe("Tooltip", () => {
       createRawSnippet(() => ({ render: () => `<span>${text}</span>` }));
 
     it("is absent when onCloze is not given", () => {
-      const { queryByRole } = render(Tooltip, {
+      const { queryByRole } = renderHovered(Tooltip, {
         props: { translation: "hello", children: child("hi") },
       });
       expect(queryByRole("button", { name: /cloze…/i })).toBeNull();
@@ -1595,7 +1665,7 @@ describe("Tooltip", () => {
     it("counts as a utility: a primary action plus Cloze… and one more hides both behind More…", async () => {
       // Ratings (primary) + Phrase… + Cloze… = two utilities: collapsed. Without Cloze… the one
       // utility (Phrase…) would render directly, so this fails if Cloze… is not counted.
-      const { getByRole, queryByRole } = render(Tooltip, {
+      const { getByRole, queryByRole } = renderHovered(Tooltip, {
         props: {
           translation: "hi",
           ratings: { onRate: vi.fn() },
@@ -1611,7 +1681,7 @@ describe("Tooltip", () => {
     });
 
     it("renders directly when it is the only utility beside a primary action", () => {
-      const { getByRole, queryByRole } = render(Tooltip, {
+      const { getByRole, queryByRole } = renderHovered(Tooltip, {
         props: {
           translation: "hi",
           ratings: { onRate: vi.fn() },
@@ -1625,7 +1695,7 @@ describe("Tooltip", () => {
 
     it("calls onCloze and closes the popover when clicked", async () => {
       const onCloze = vi.fn();
-      const { container, getByText, getByRole } = render(Tooltip, {
+      const { container, getByText, getByRole } = renderHovered(Tooltip, {
         props: { translation: "hi", onCloze, children: child("open-me") },
       });
       const wrap = container.querySelector<HTMLElement>(".tt-wrap")!;
@@ -1677,7 +1747,7 @@ describe("long-press on a switched label inside the popover", () => {
       is_due: true,
       known_marked: false,
     });
-    const r = render(TooltipTest, {
+    const r = renderHovered(TooltipTest, {
       props: { translation: "house", word, childText, actions: { onSetState } },
     });
     const child = r.container.querySelector(".tt-wrap > span")!;

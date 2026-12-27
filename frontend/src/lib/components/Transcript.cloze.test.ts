@@ -3,7 +3,8 @@
  * and what a save refreshes. The tap journey itself is tests/read-cloze.spec.ts's.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, fireEvent, waitFor } from "@testing-library/svelte";
+import { fireEvent, waitFor } from "@testing-library/svelte";
+import { renderHovered as render } from "../../test/hoverWords";
 import Transcript from "./Transcript.svelte";
 import { api } from "#lib/api.js";
 import type { TranscriptData } from "#lib/api.js";

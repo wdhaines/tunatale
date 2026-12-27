@@ -332,10 +332,10 @@ test.describe("real touch taps", () => {
 		const phraseWrap = page.locator(".tt-wrap:has(> .collocation-span)");
 		await expect(phraseWrap).toHaveCount(1);
 		const phraseTip = phraseWrap.locator("> .tt");
-		// The two words' own popovers. They are rendered only while drilled in
+		// The two words' own popovers. They open only while drilled in
 		// (`Transcript.svelte` suppresses them otherwise), and the phrase popover
 		// is a SIBLING of `span`, not a descendant — so this locator cannot pick
-		// it up.
+		// it up. Only an open word's popover is in the page (tunatale-xnv9.18).
 		const inner = span.locator(".tt-wrap > .tt");
 
 		// 1. Exactly one collocation span is visible, holding both words; no inner
@@ -357,20 +357,18 @@ test.describe("real touch taps", () => {
 		const wordsBtn = phraseTip.getByRole("button", { name: "Words…" });
 		await expect(wordsBtn).toBeVisible();
 
-		// 3. Tap `Words…`. The phrase popover is gone and the two inner words'
-		//    popovers now exist.
+		// 3. Tap `Words…`. The phrase popover is gone and neither inner word's is open.
 		await wordsBtn.tap();
 		await expect(phraseTip).toHaveCount(0);
-		await expect(inner).toHaveCount(2);
-		await expect(inner.nth(0)).toBeHidden();
-		await expect(inner.nth(1)).toBeHidden();
+		await expect(inner).toHaveCount(0);
 
 		// 4. Tap the first inner word (`zurni`). Drill-in survives a tap inside the
 		//    phrase and that word's own popover opens.
-		const zurniTip = inner.nth(0);
-		const kivotTip = inner.nth(1);
+		const tipOf = (word: string) =>
+			span.locator(`.tt-wrap:has(.word:text-is("${word}")) > .tt`);
+		const zurniTip = tipOf("zurni");
+		const kivotTip = tipOf("kivot");
 		await zurni.tap();
-		await expect(inner).toHaveCount(2);
 		await expect(zurniTip).toBeVisible();
 
 		// 4b. Tap the OTHER inner word, which sits right beside the first and so
@@ -390,17 +388,18 @@ test.describe("real touch taps", () => {
 			`kivot ${JSON.stringify(kivotBox)} is not within the width of zurni's popover ${JSON.stringify(tipBox)}`,
 		).toBe(true);
 		await kivot.tap();
-		await expect(inner).toHaveCount(2);
 		await expect(zurniTip).toBeHidden();
 		await expect(kivotTip).toBeVisible();
 
-		// 5. Tap the outside element. Drill-in ends: no inner popovers, and the
-		//    phrase popover element exists again but is hidden.
+		// 5. Tap the outside element. Drill-in ends: no inner popovers, and a tap
+		//    on the phrase opens the PHRASE popover again.
 		await expect(outside(page), "outside tap target is not visible").toBeVisible();
 		await outside(page).tap();
 		await expect(inner).toHaveCount(0);
-		await expect(phraseTip).toHaveCount(1);
-		await expect(phraseTip).toBeHidden();
+		await expect(phraseTip).toHaveCount(0);
+		await zurni.tap();
+		await expect(phraseTip).toBeVisible();
+		await expect(inner).toHaveCount(0);
 	});
 
 	/**
