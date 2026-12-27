@@ -121,10 +121,13 @@
 		rateLimitStore.ensureFresh();
 		void refreshOutlines();
 		await refreshProgress();
-		pipelineStore.start(data.curriculum.id);
+		// The learner may have opened a lesson by now, and nothing would stop this poll.
+		if (!gone) pipelineStore.start(data.curriculum.id);
 	});
 
+	let gone = false;
 	onDestroy(() => {
+		gone = true;
 		pipelineStore.stop();
 	});
 

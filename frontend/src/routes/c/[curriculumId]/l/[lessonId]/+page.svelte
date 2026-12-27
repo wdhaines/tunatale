@@ -89,10 +89,21 @@
 	}
 	onMount(measureNav);
 
-	// Seed the LLM quota chip so it isn't empty when the user opens Lesson tools to
-	// regenerate; the pipeline poll (pipelineStore) keeps it fresh during the run.
-	onMount(() => {
-		void rateLimitStore.ensureFresh();
+	// What the Lesson tools fold shows is asked for once it opens on this lesson, and kept
+	// when it closes again. Asked for with the lesson, it made the transcript wait five
+	// times as long, for a fold that is hardly ever opened (tunatale-xnv9.19).
+	let toolsOpen = $state(false);
+	let toolsOpenedOn = $state('');
+	const toolsWanted = $derived(toolsOpen || toolsOpenedOn === data.lesson.id);
+	function noteTools(e: Event) {
+		toolsOpen = (e.currentTarget as HTMLDetailsElement).open;
+		toolsOpenedOn = data.lesson.id;
+	}
+
+	// Seed the LLM quota chip so it isn't empty when the user comes to regenerate; the
+	// pipeline poll (pipelineStore) keeps it fresh during the run.
+	$effect(() => {
+		if (toolsWanted) void rateLimitStore.ensureFresh();
 	});
 
 
@@ -487,10 +498,14 @@
 		}
 	});
 
-	// Pipeline lifecycle: poll render status while on this page; stop on destroy.
+	// Pipeline lifecycle: poll the render status while something here shows it or waits for
+	// it: a lesson with no audio yet, the tools fold, a regeneration. Both are derived so
+	// that the same course handed over again does not start the poll again.
+	const courseId = $derived(data.curriculum.id);
+	const followsPipeline = $derived(!audio || toolsWanted || regenerating);
 	$effect(() => {
-		const cid = data.curriculum.id;
-		pipelineStore.start(cid);
+		if (!followsPipeline) return;
+		pipelineStore.start(courseId);
 		return () => pipelineStore.stop();
 	});
 
@@ -704,10 +719,10 @@
 
 	<!-- Rare actions live folded away: downloads for offline use, regeneration
 	     as the destructive-ish last resort. -->
-	<details class="card tools-card">
+	<details class="card tools-card" ontoggle={noteTools}>
 		<summary class="tap">{t('lessonPage.lessonTools')}</summary>
 		<AudioDownloads {audio} />
-		{#if audio}
+		{#if audio && toolsWanted}
 			<!-- Keyed on the lesson: in-page navigation must not carry this
 			     lesson's ticked sections over to the next one. -->
 			{#key data.lesson.id}
@@ -735,7 +750,7 @@
 				{regenerating ? t('lessonPage.regenerating') : t('lessonPage.regenerateDay', { position: dayPosition })}
 			</button>
 			<!-- Regeneration hits the LLM, so surface the quota chip here to track usage. -->
-			<RateLimitWidget />
+			{#if toolsWanted}<RateLimitWidget />{/if}
 			<button type="button" class="help-toggle"
 				aria-label={t('lessonPage.regenHelpAria')}
 				aria-expanded={showRegenHelp}

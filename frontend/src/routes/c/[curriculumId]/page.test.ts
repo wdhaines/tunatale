@@ -393,6 +393,22 @@ describe("/c/[curriculumId] page", () => {
     });
   });
 
+  // The due counts take most of a second; a lesson tapped before that left a poll that
+  // nothing stopped, a request every 10 s for the rest of the visit (tunatale-xnv9.19).
+  it("left before its counts land, starts no poll behind the learner", async () => {
+    let land!: (counts: Record<string, number>) => void;
+    vi.mocked(api.getCurriculumProgress).mockResolvedValueOnce([
+      { day: 1, position: 1, lesson_id: "l1" },
+    ] as never);
+    vi.mocked(api.getDueCounts).mockReturnValueOnce(new Promise((r) => (land = r)));
+    const { unmount } = render(Page, { props: { data: { curriculum } } });
+    await waitFor(() => expect(api.getDueCounts).toHaveBeenCalled());
+    unmount();
+    land({});
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mockPipelineStoreStart).not.toHaveBeenCalled();
+  });
+
   it("asks for each lesson's due count at the Grade page's remembered range and badges the day", async () => {
     const { api: mockApi } = await import("#lib/api.js");
     vi.mocked(mockApi.getCurriculumProgress).mockResolvedValueOnce([
