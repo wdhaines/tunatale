@@ -286,20 +286,16 @@ test("no tap or screen freezes the page, on a long lesson at a phone's speed", a
   await screen("open the lesson", `/c/${curriculumId}/l/${lessonId}`, () =>
     expect(reader).toHaveCount(LINES * WORDS_A_LINE),
   );
-  // The premise: the hidden popovers carry the text that made every tap slow.
-  expect(
-    await page
-      .locator(".tt")
-      .filter({ hasText: / · in \d+d/ })
-      .count(),
-  ).toBeGreaterThan(150);
+  // A popover is drawn when it is opened: 300 hidden ones were half of the page (tunatale-xnv9.18).
+  await expect(page.locator(".tt")).toHaveCount(0);
 
   const open = page.locator(".tt-wrap.open > .tt");
   await pair(
     "open a word",
     async () => {
       await reader.nth(6).tap();
-      await expect(open).toBeVisible();
+      // The premise: the words were reviewed, so a popover says when its word is due again.
+      await expect(open).toContainText(/ · in \d+d/);
     },
     "tap away from a word",
     async () => {

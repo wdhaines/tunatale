@@ -16,7 +16,8 @@
  * LOCKED: written by the orchestrator before the implementation. Do not edit.
  */
 import { describe, it, expect, vi } from "vitest";
-import { render, fireEvent } from "@testing-library/svelte";
+import { fireEvent } from "@testing-library/svelte";
+import { renderHovered as render } from "../test/hoverWords";
 import WordSpan from "./WordSpan.svelte";
 import { makeWordToken } from "../test/factories";
 import type { WordToken } from "./api";

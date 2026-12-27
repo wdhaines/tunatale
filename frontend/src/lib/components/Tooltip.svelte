@@ -120,6 +120,11 @@
 	// there the popover stays `display: none`, so a zero-width rect leaves the
 	// clamp at no-op and the flag has no visible effect.
 	let hovered = $state(false);
+	// The keyboard's reveal, `:focus-within` in the CSS.
+	let focused = $state(false);
+	// Drawn only while the CSS could show it (tunatale-xnv9.18). A lesson has a few hundred words,
+	// and their hidden popovers were half of its elements and most of the time it took to draw.
+	const drawn = $derived(open || hovered || focused);
 
 	// A *long-press* opens the popover (so a touch user can reach the per-word
 	// actions); a plain *tap* falls through to the word's own grade handler. This
@@ -174,6 +179,11 @@
 		// `!open` guard leaves that reset to the close paths (the `!open` effect
 		// and handleOutside), which run when the popover actually closes.
 		if (!open) moreOpen = false;
+	}
+
+	// Tab goes from the word into its popover: the popover must still be there to take the focus.
+	function handleFocusOut(e: FocusEvent) {
+		focused = wrapEl!.contains(e.relatedTarget as Node | null);
 	}
 
 	function handlePressMove(e: PointerEvent) {
@@ -484,12 +494,14 @@
 	onpointerenter={handlePointerEnter}
 	onpointerleave={handlePointerLeave}
 	onpointercancel={cancelPress}
+	onfocusin={() => (focused = true)}
+	onfocusout={handleFocusOut}
 	onpointermove={handlePressMove}
 	oncontextmenu={handleContextMenu}
 	onclickcapture={suppressClickAfterLongPress}
 	onclick={handleWrapClick}
 >
-	{@render children()}{#if hasContent}
+	{@render children()}{#if drawn && hasContent}
 		<span
 			class="tt"
 			role="tooltip"

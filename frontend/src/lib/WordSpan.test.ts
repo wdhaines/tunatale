@@ -2,7 +2,8 @@
  * Tests for WordSpan.svelte — per-word SRS state widget.
  */
 import { describe, it, expect, vi } from "vitest";
-import { render, fireEvent, waitFor } from "@testing-library/svelte";
+import { fireEvent, waitFor } from "@testing-library/svelte";
+import { renderHovered as render } from "../test/hoverWords";
 import WordSpan from "./WordSpan.svelte";
 import { makeWordToken } from "../test/factories";
 

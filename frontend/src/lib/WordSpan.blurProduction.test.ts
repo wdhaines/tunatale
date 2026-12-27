@@ -6,7 +6,8 @@
  * which grade the PRODUCTION direction. A blur never touched grades nothing.
  */
 import { describe, it, expect, vi } from "vitest";
-import { render, fireEvent } from "@testing-library/svelte";
+import { fireEvent } from "@testing-library/svelte";
+import { renderHovered as render } from "../test/hoverWords";
 import WordSpan from "./WordSpan.svelte";
 import { makeWordToken } from "../test/factories";
 import type { WordToken } from "./api";

@@ -8,7 +8,8 @@
  * tests pin only WHAT renders in each state.
  */
 import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render } from "@testing-library/svelte";
+import { fireEvent } from "@testing-library/svelte";
+import { renderHovered as render } from "../../test/hoverWords";
 import MasteryLine from "./MasteryLine.svelte";
 import { makeWordToken } from "../../test/factories";
 import type { TranscriptData } from "#lib/api.js";
