@@ -33,6 +33,7 @@
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import { confirmDialog } from '#lib/components/ConfirmDialog.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.js';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { isDrillOnly, isRoleOnly } from '#lib/lessonKind.js';
 	import type { PageData } from './$types';
 
@@ -41,6 +42,8 @@
 
 	// untrack: intentionally snapshot load data as mutable local state
 	let audio: LessonAudio | null = $state(untrack(() => data.audio));
+	// The lesson opened before its audio list had answered (tunatale-xnv9.16).
+	let audioPending = $state(untrack(() => data.audioLate !== undefined));
 	let transcript: TranscriptData | null = $state(untrack(() => data.transcript));
 	// Starts true when load didn't supply a transcript (production: we fetch it
 	// client-side below) so the section shows the spinner from first paint.
@@ -319,6 +322,13 @@
 	// lesson — otherwise audio/transcript show stale content after navigation.
 	$effect(() => {
 		audio = data.audio;
+		const late = data.audioLate;
+		audioPending = late !== undefined;
+		void late?.then((landed) => {
+			if (data.audioLate !== late) return; // another lesson by now
+			audioPending = false;
+			audio ??= landed;
+		});
 		// A hand-off to a lesson with no audio mounts no player to use the baton
 		// up: left armed, it would start the next lesson opened by hand (tunatale-dstl).
 		if (!data.audio) handsFreePref.consumeHandoff();
@@ -701,9 +711,14 @@
 		{/snippet}
 		{#snippet noAudio()}
 				<div class="render-row">
+					{#if audioPending}
+						<!-- Not known yet: a render costs money, so it is offered only once there is none. -->
+						<Skeleton width="100%" height="2.5rem" />
+					{:else}
 					<button class="btn-primary" onclick={handleRenderAudio} disabled={audioLoading}>
 						{audioLoading ? t('lessonPage.rendering') : t('lessonPage.renderAudio')}
 					</button>
+					{/if}
 					{#if thisDayPipeline && !audioLoading}
 						<span class="pipeline-state state-{thisDayPipeline.state}">{thisDayPipeline.state}</span>
 					{/if}

@@ -186,6 +186,121 @@ describe("openLesson", () => {
   });
 });
 
+// One lost answer held the tap on Home for ever (tunatale-xnv9.16).
+describe("openLesson, when an answer never comes", () => {
+  const never = () => new Promise<never>(() => {});
+  const ASKS = {
+    audio: api.getLessonAudio,
+    curriculum: api.getCurriculum,
+    lesson: api.getLesson,
+  } as const;
+  type Asked = keyof typeof ASKS;
+  const hang = (which: Asked) => vi.mocked(ASKS[which]).mockReturnValue(never());
+  /** What the tap has opened with so far; undefined while it waits. */
+  function tap() {
+    const out: { answers?: Awaited<ReturnType<typeof openLesson>> } = {};
+    void openLesson("c1", "l1").then((a) => (out.answers = a));
+    return out;
+  }
+
+  it("no audio answer and nothing kept: opens after the wait, the audio still to come", async () => {
+    vi.useFakeTimers();
+    answer();
+    hang("audio");
+    const out = tap();
+    await vi.advanceTimersByTimeAsync(READY_MS - 1);
+    expect(out.answers).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(out.answers).toMatchObject({ curriculum, lesson, audio: null });
+    expect(out.answers!.audioLate).toBeInstanceOf(Promise);
+  });
+
+  it("an audio answer that comes later is handed on, and the whole is kept then", async () => {
+    vi.useFakeTimers();
+    answer();
+    vi.mocked(api.getLessonAudio).mockReturnValue(
+      new Promise((r) => setTimeout(() => r(audio as never), READY_MS + 2000)),
+    );
+    const out = tap();
+    await vi.advanceTimersByTimeAsync(READY_MS);
+    expect(bucket(LESSON_CACHE).size).toBe(0);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await out.answers!.audioLate).toEqual(audio);
+    expect(bucket(LESSON_CACHE).size).toBe(1);
+  });
+
+  it.each(["audio", "curriculum", "lesson"] as const)(
+    "no %s answer and a kept copy: the copy opens after the wait",
+    async (which) => {
+      await openedBefore();
+      vi.useFakeTimers();
+      hang(which);
+      const out = tap();
+      await vi.advanceTimersByTimeAsync(READY_MS - 1);
+      expect(out.answers).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(out.answers).toEqual({ curriculum, lesson, audio });
+    },
+  );
+
+  it("answers that all come just in time are the server's, kept copy or not", async () => {
+    await openedBefore(null);
+    vi.useFakeTimers();
+    answerAfter(READY_MS - 1);
+    const out = tap();
+    await vi.advanceTimersByTimeAsync(READY_MS - 1);
+    expect(out.answers).toEqual({ curriculum, lesson, audio });
+  });
+
+  it.each(["curriculum", "lesson"] as const)(
+    "no %s answer and nothing kept: keeps waiting, and opens when it comes",
+    async (which) => {
+      vi.useFakeTimers();
+      answer();
+      let land!: (value: never) => void;
+      vi.mocked(ASKS[which]).mockReturnValue(new Promise<never>((r) => (land = r)));
+      const out = tap();
+      await vi.advanceTimersByTimeAsync(20 * READY_MS);
+      expect(out.answers).toBeUndefined();
+      land((which === "lesson" ? lesson : curriculum) as never);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(out.answers).toMatchObject({ curriculum, lesson });
+    },
+  );
+
+  it.each(["audio", "curriculum", "lesson"] as const)(
+    "a partial answer is never kept (%s missing)",
+    async (which) => {
+      vi.useFakeTimers();
+      answer();
+      hang(which);
+      tap();
+      await vi.advanceTimersByTimeAsync(20 * READY_MS);
+      expect(bucket(LESSON_CACHE).size).toBe(0);
+    },
+  );
+
+  it("a lesson the server says is gone is gone, though its audio never answers", async () => {
+    await openedBefore();
+    vi.useFakeTimers();
+    vi.mocked(api.getLesson).mockRejectedValue(http(404));
+    hang("audio");
+    const out = tap();
+    await vi.advanceTimersByTimeAsync(READY_MS);
+    expect(out.answers).toMatchObject({ curriculum, lesson: null, audio: null });
+  });
+
+  it("a copy kept without audio opens with the audio still to come", async () => {
+    await openedBefore(null);
+    vi.useFakeTimers();
+    hang("audio");
+    const out = tap();
+    await vi.advanceTimersByTimeAsync(READY_MS);
+    expect(out.answers).toMatchObject({ curriculum, lesson, audio: null });
+    expect(out.answers!.audioLate).toBeInstanceOf(Promise);
+  });
+});
+
 describe("lessonWhenReady", () => {
   const here = () => true;
 

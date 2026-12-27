@@ -24,7 +24,7 @@ vi.mock("#lib/stores/pipeline.svelte.js", async () => {
 });
 
 import { api } from "#lib/api.js";
-import type { TranscriptData } from "#lib/api.js";
+import type { LessonAudio, TranscriptData } from "#lib/api.js";
 import { listenedStore } from "#lib/stores/listened.svelte.js";
 import { syncStore } from "#lib/stores/sync.svelte.js";
 import { lessonModePref } from "#lib/stores/lessonModePref.svelte.js";
@@ -62,6 +62,49 @@ beforeEach(() => {
   // to a pending promise so null-transcript renders sit in the loading state
   // without injecting content; tests that care override this.
   mockGetTranscript.mockReturnValue(new Promise<TranscriptData>(() => {}));
+});
+
+// The lesson opened before its audio list had answered (tunatale-xnv9.16). "Render Audio"
+// is a paid render, so it must not be offered for a recording that may be there.
+describe("audio still on its way", () => {
+  const open = (audioLate: Promise<LessonAudio | null>, l = lesson) => ({
+    data: { curriculum, lesson: l, audio: null, transcript: null, audioLate },
+  });
+  const player = (c: HTMLElement) => c.querySelector("section.player");
+
+  it("offers no render while it waits, and plays what lands", async () => {
+    let land!: (a: LessonAudio | null) => void;
+    const { container, queryByText } = render(Page, {
+      props: open(new Promise((r) => (land = r))),
+    });
+    expect(queryByText("Render Audio")).toBeNull();
+    expect(container.querySelector(".render-row .sk")).not.toBeNull();
+    expect(player(container)).toBeNull();
+    land(audio);
+    await waitFor(() => expect(player(container)).not.toBeNull());
+    expect(container.querySelector(".render-row")).toBeNull();
+  });
+
+  it("offers the render once the answer is that there is none", async () => {
+    const { container, findByText } = render(Page, { props: open(Promise.resolve(null)) });
+    expect(await findByText("Render Audio")).toBeTruthy();
+    expect(container.querySelector(".render-row .sk")).toBeNull();
+  });
+
+  it("drops an answer that lands on the next lesson", async () => {
+    let land!: (a: LessonAudio | null) => void;
+    const { container, rerender, findByText } = render(Page, {
+      props: open(new Promise((r) => (land = r))),
+    });
+    await rerender({
+      data: { curriculum, lesson: { ...lesson, id: "l2" }, audio: null, transcript: null },
+    });
+    expect(await findByText("Render Audio")).toBeTruthy();
+    land(audio);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(player(container)).toBeNull();
+    expect(await findByText("Render Audio")).toBeTruthy();
+  });
 });
 
 describe("load function for /c/[curriculumId]/l/[lessonId]", () => {
