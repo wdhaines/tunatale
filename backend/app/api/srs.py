@@ -1137,12 +1137,33 @@ class _DeckIndexes:
     def inflections(self, code: str):
         return self._get("inflection", code, lambda: _build_inflection_index(self._db, code))
 
+    def drilled(self, code: str) -> set[str]:
+        """``drilled_words``: a quarter of the due-counts request while each of 53 lessons read it again."""
+        return self._get("drilled", code, lambda: drilled_words(self._db, code))
 
-def card_free_lemmas(db, lesson) -> set[str]:
+    def new_budget(self, today: datetime.date) -> tuple[int, int]:
+        """The daily new-card cap, and how many of *today*'s are left."""
+        return self._get(
+            "budget",
+            today.isoformat(),
+            lambda: (resolve_daily_new_cap(self._db)[0], new_card_budget_left(self._db, today)),
+        )
+
+    # The two card reads ``choose_lemma_card`` and ``resolve_via_inflection_index`` make, under the
+    # database's own names, so either can be handed this in the database's place: a course says the
+    # same words in lesson after lesson (tunatale-xnv9.20).
+    def get_collocations_by_lemma_with_id(self, lemma: str) -> list[tuple[int, SRSItem]]:
+        return self._get("lemma", lemma, lambda: self._db.get_collocations_by_lemma_with_id(lemma))
+
+    def get_collocation_by_id(self, row_id: int):
+        return self._db.get_collocation_by_id(row_id)
+
+
+def card_free_lemmas(db, lesson, indexes: _DeckIndexes | None = None) -> set[str]:
     """The lemmas a listen or Grade never makes a card for: the ignore list, the people the lesson names,
     and the words a drill card already practises (tunatale-5i1p.13: kana and tua were offered as new)."""
     ignored = {lem.lower() for lem in db.get_ignored_lemmas(lesson.language_code)}
-    return ignored | story_people(lesson_story(lesson)) | drilled_words(db, lesson.language_code)
+    return ignored | story_people(lesson_story(lesson)) | (indexes or _DeckIndexes(db)).drilled(lesson.language_code)
 
 
 def drilled_words(db, language_code: str) -> set[str]:
@@ -1875,12 +1896,12 @@ def _build_listen_plan(
     zipf = zipf_for(lesson.language_code)
 
     # The card-less ignore list.
-    ignored = card_free_lemmas(db, lesson)
+    indexes = indexes or _DeckIndexes(db)
+    ignored = card_free_lemmas(db, lesson, indexes)
 
     today = anki_today()
     today_start, today_end, _ = _listen_day_window()
 
-    indexes = indexes or _DeckIndexes(db)
     variant_index = indexes.variants(lesson.language_code)
     inflection_index = indexes.inflections(lesson.language_code)
 
@@ -1930,9 +1951,7 @@ def _build_listen_plan(
     # ── Two keys, one card: resolve first, then drop the losers ─────────
     # A pre-pass rather than a `seen_ids` guard inside the loop, because the
     # winner is not "whichever came first" — see _lemmas_losing_a_shared_card.
-    # The resolution is repeated below rather than cached: these are indexed
-    # lookups on an in-process SQLite.
-    resolved: dict[str, tuple[int, SRSItem] | None] = {}
+    choices: dict[str, LemmaCard] = {}
     card_keys: dict[str, str] = {}
     for lemma in words.first_sentence:
         _is_func = is_function_word_for(
@@ -1947,8 +1966,8 @@ def _build_listen_plan(
             lemma_plausible=lemma_plausible,
         )
         card_keys[lemma] = _key
-        resolved[lemma] = _choose_card_for_card_key(
-            db,
+        choices[lemma] = _choose_card_for_card_key(
+            indexes,
             lemma,
             _key,
             words.surfaces.get(lemma, set()),
@@ -1957,8 +1976,8 @@ def _build_listen_plan(
             words.upos_of(lemma),
             _lemma_gloss(lemma, words.surfaces.get(lemma, set()), token_glosses),
             language_code=lesson.language_code,
-        ).card
-    dropped_lemmas = _lemmas_losing_a_shared_card(resolved, card_keys)
+        )
+    dropped_lemmas = _lemmas_losing_a_shared_card({lemma: c.card for lemma, c in choices.items()}, card_keys)
 
     def _collect_cloze_repairs(existing_id: int, existing: SRSItem, lemma: str) -> None:
         """An existing cloze whose own sentence is in this lesson: its empty translation and missing audio."""
@@ -1984,7 +2003,7 @@ def _build_listen_plan(
             # gets the repairs, as on /listen, which skipped such a lemma only
             # when it had no card (PR #512 review F3).
             res, _ = _choose_card_for_lemma(
-                db,
+                indexes,
                 lemma,
                 words.surfaces.get(lemma, set()),
                 variant_index,
@@ -2001,25 +2020,9 @@ def _build_listen_plan(
         # for every LOOKUP (glosses, surfaces, occurrences are all keyed on the
         # lemmatizer's output); `card_key` is what a card is resolved and created
         # on. For a plausible lemma the two are the same string. bd tunatale-q5pl.
-        card_key = _card_key_for_lemma(
-            lemma,
-            words.first_surface.get(lemma, lemma),
-            is_func=is_func,
-            lemma_plausible=lemma_plausible,
-        )
-        card_key_by_lemma[lemma] = card_key
+        card_key_by_lemma[lemma] = card_keys[lemma]
 
-        res, sense_undecided = _choose_card_for_card_key(
-            db,
-            lemma,
-            card_key,
-            words.surfaces.get(lemma, set()),
-            variant_index,
-            inflection_index,
-            words.upos_of(lemma),
-            _lemma_gloss(lemma, words.surfaces.get(lemma, set()), token_glosses),
-            language_code=lesson.language_code,
-        )
+        res, sense_undecided = choices[lemma]
         if res is None:
             # The card-less ignore list suppresses CREATION only, so the check
             # belongs inside this branch: hoisted above the resolution it would
@@ -2055,8 +2058,7 @@ def _build_listen_plan(
 
     # ── ONE budget and one ranking pool (F-2): NEW tracked cards and
     # creations compete on corpus frequency together ─────────────────────
-    new_cap, _ = resolve_daily_new_cap(db)
-    intro_budget = new_card_budget_left(db, today)
+    new_cap, intro_budget = indexes.new_budget(today)
     live_new, _tail_new, ranked, live_creates = _allocate_intro_pool(
         new_state_rows, lemma_candidates, intro_budget, zipf=zipf, occurrences=words.occurrences
     )
