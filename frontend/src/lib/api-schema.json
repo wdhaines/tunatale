@@ -6525,6 +6525,18 @@
             "title": "At",
             "type": "integer"
           },
+          "coarse": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tapped with a finger, not a mouse",
+            "title": "Coarse"
+          },
           "end": {
             "enum": [
               "done",
@@ -6533,6 +6545,20 @@
             ],
             "title": "End",
             "type": "string"
+          },
+          "freeze": {
+            "anyOf": [
+              {
+                "maximum": 600000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The longest time the page was frozen, in ms; 0 for none over 50, null when the browser cannot say",
+            "title": "Freeze"
           },
           "id": {
             "pattern": "^[a-z0-9]{1,16}$",

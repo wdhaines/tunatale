@@ -14,7 +14,7 @@ const HELD_MS = 800;
 
 /** Every tap the page sends from here on. It sends them when it is put away. */
 function sentTaps(page: Page) {
-	const taps: { id: string; action: string; screen: string; to: string; ms: number; end: string }[] = [];
+	const taps: { id: string; action: string; screen: string; to: string; ms: number; end: string; freeze: number; coarse: boolean }[] = [];
 	const refused: number[] = [];
 	page.on('request', (r) => {
 		if (r.url().endsWith('/api/tap-log')) taps.push(...r.postDataJSON().taps);
@@ -94,7 +94,11 @@ test('opening a lesson and grading a card each log the wait the learner had', as
 		screen: '/c/[curriculumId]',
 		to: '/c/[curriculumId]/l/[lessonId]',
 		end: 'done',
+		coarse: true,
 	});
+	// A real browser's own count: null would mean it was never asked.
+	expect(taps[0].freeze).toBeGreaterThanOrEqual(0);
+	expect(taps[0].freeze).toBeLessThan(taps[0].ms);
 	expect(story).toContain(taps[0].id);
 	expect(taps[0].ms).toBeGreaterThanOrEqual(HELD_MS);
 	// The page draws once the lesson is in, then asks for more, so the wait runs a little past it.

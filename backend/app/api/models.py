@@ -2007,6 +2007,14 @@ class TapTiming(BaseModel):
     ms: int = Field(ge=0, le=600_000, description="Until the screen had its data, or `end`")
     requests: int = Field(ge=0, le=10_000)
     end: Literal["done", "left", "gave-up"]
+    # Both absent from an app opened before they were sent (tunatale-xnv9.22).
+    freeze: int | None = Field(
+        default=None,
+        ge=0,
+        le=600_000,
+        description="The longest time the page was frozen, in ms; 0 for none over 50, null when the browser cannot say",
+    )
+    coarse: bool | None = Field(default=None, description="Tapped with a finger, not a mouse")
 
 
 class TapLogRequest(BaseModel):

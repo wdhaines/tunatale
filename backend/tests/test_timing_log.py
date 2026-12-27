@@ -125,9 +125,30 @@ class TestATap:
         await _call("POST", "/api/tap-log", json={"taps": [{**TAP, "action": "grade", "screen": "/review", "to": ""}]})
         assert " TAP k3x9a1b2 grade /review - 3120ms " in _lines()[0]
 
+    async def test_it_says_the_longest_freeze_and_whether_a_finger_tapped(self, deck):
+        """tunatale-xnv9.22: the speed test assumes a phone 4x slower than the laptop; these say what the phone is."""
+        sent = [
+            {**TAP, "freeze": 206, "coarse": True},
+            {**TAP, "freeze": 0, "coarse": False},
+            {**TAP, "coarse": True},
+            TAP,
+        ]
+        resp = await _call("POST", "/api/tap-log", json={"taps": sent}, headers={"X-TT-Language": "no"})
+        assert resp.status_code == 200
+        ends = [line.split(" end=done ")[1] for line in _lines()]
+        assert ends == [
+            "freeze=206 pointer=coarse lang=no user=-",
+            "freeze=0 pointer=fine lang=no user=-",
+            "freeze=- pointer=coarse lang=no user=-",  # a browser that cannot say how long
+            "lang=no user=-",  # an app opened before these were sent
+        ]
+
     @pytest.mark.parametrize(
         "bad",
         [
+            {"freeze": -1},
+            {"freeze": "hemmelig"},
+            {"coarse": "hemmelig"},
             {"screen": "/c/funeral visit"},
             {"to": "/cards?q=hemmelig"},
             {"id": "a b"},
@@ -199,6 +220,19 @@ class TestTheReader:
         assert "4000 ms" in out[0] and "/ -> /review" in out[0] and "left" in out[0]
         assert "200 ms" in out[1] and "grade /review" in out[1]
         assert out[2] == "lines not understood: 2"
+
+    def test_it_prints_the_freeze_of_a_tap_that_has_one(self, tmp_path, capsys):
+        """A line from before the freeze was sent, or from a browser that cannot say, reads as it did."""
+        path = self._log(
+            tmp_path,
+            f"{_at(0)} TAP aa open / /review 900ms requests=1 end=done freeze=206 pointer=coarse lang=ceb user=1",
+            f"{_at(0)} TAP bb open / /review 800ms requests=1 end=done lang=ceb user=1",
+        )
+        assert [(t.freeze, t.pointer) for t in timing_log.read_taps(path)] == [(206, "coarse"), (None, "-")]
+        assert timing_log.main([str(path)]) == 0
+        out = capsys.readouterr().out.splitlines()
+        assert out[0].endswith("  freeze=206 pointer=coarse")
+        assert "freeze" not in out[1] and len(out) == 2
 
     def test_it_reads_the_rotated_file_too(self, tmp_path):
         path = self._log(tmp_path, f"{_at(0)} TAP aa open / /review 900ms requests=1 end=done lang=- user=-")
