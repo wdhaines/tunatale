@@ -130,6 +130,13 @@ _HOST = "aiplatform.googleapis.com"
 # A line's last punctuation, which a single step does not carry (round 3).
 _STEP_END = "?.!"
 
+# How many letters more than its text a whole line may be heard with (tunatale-tegj.34). One letter
+# over is most often a contraction said in full (kaadtos -> kaadto sa), which the owner accepts: it
+# was 201 of Wolff 5's 425 redraws. On the 532 labelled takes of tegj.15 every added word was in a
+# single step or a piece, so those and lone words are spared none; an added word of one letter in a
+# whole line has no label, and would pass.
+LINE_SPARE_LETTERS = 1
+
 # What a slow line's word sheds before it is said alone: its punctuation, at either edge.
 _WORD_EDGE = "¿¡?!.,;:—–-\"' "
 
@@ -592,7 +599,8 @@ class Gemini38TTSService(GeminiTTSService):
         (owner, review F5, 2026-12-14), and on a line only too, an opening Aa said as one a
         (tunatale-tegj.25: measured on natural-speed lines; a slow line is lone-word takes, where
         the decode misses it). A ladder's pieces are heard in :meth:`_flagged`."""
-        every = await _off_loop(checker.added, take, text) + await _off_loop(checker.other_word, take, text)
+        spare = LINE_SPARE_LETTERS if line and len(text.split()) > 1 else 0
+        every = await _off_loop(checker.added, take, text, spare) + await _off_loop(checker.other_word, take, text)
         if not line:
             return every
         return (

@@ -3,7 +3,8 @@ than the text, both folded (accents off, o→u, e→i, c/qu→k, hyphens and spa
 
 Held-out measurement (tunatale-tegj.15, 2026-12, labels read before any score): recall 22/24; false alarms 4%
 (whole lines 8%); recall on whole lines untested. The rule was fixed in the bead before the run and was not
-changed after seeing the results.
+changed after seeing the results. Since tunatale-tegj.34 the 3.8 adapter spares a whole line one letter
+(``gemini38_tts.LINE_SPARE_LETTERS``); single steps, pieces and lone words keep the rule as measured.
 
 No model is loaded in this module. ``greedy_transcript`` takes the per-frame log-probabilities a CTC model
 would have produced and performs the decode ``validate.py::transcribe`` performs, so the rule is testable
