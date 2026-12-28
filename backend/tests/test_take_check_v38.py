@@ -70,6 +70,12 @@ def test_a_take_with_no_extra_letters_passes_it():
     assert check.passed
 
 
+@pytest.mark.parametrize(("extra", "spare", "passed"), [(1, 0, False), (1, 1, True), (2, 1, False), (0, 1, True)])
+def test_a_take_may_run_over_by_the_letters_it_is_spared(extra, spare, passed):
+    [check] = _checker(_Model(), added=lambda *a: extra).added(b"take", "sila", spare)
+    assert (check.passed, check.margin) == (passed, float(-extra))
+
+
 def test_a_contraction_said_in_full_fails_and_one_said_as_written_passes():
     full = _checker(_Model(), contraction=lambda lp, vocab, blank, text: -4.5).contracted(b"take", "Naa ba?")
     short = _checker(_Model(), contraction=lambda lp, vocab, blank, text: 2.0).contracted(b"take", "Naa ba?")
@@ -171,7 +177,7 @@ class _Listening:
     def hushed(self, audio, text):
         return []
 
-    def added(self, audio, text):
+    def added(self, audio, text, spare=0):
         from app.audio.take_check import Check
 
         return [Check("added", audio not in self.added_takes, -1.0, "added")]
@@ -210,6 +216,33 @@ async def test_3_8_draws_again_on_an_added_word_and_on_a_contraction_said_in_ful
 
     assert route.call_count == 3
     assert (tmp_path / "o.mp3").read_bytes() == b"MP3:ok"
+
+
+def _over_by(letters: int) -> TakeChecker:
+    """A real checker whose model hears *letters* more than any text."""
+    return _checker(_Model(), added=lambda lp, vocab, blank, text: letters)
+
+
+# Wolff 5 (2026-12-27): 201 of 425 redraws were one letter over in a whole line, most of them a
+# contraction said in full, which is acceptable (tunatale-tegj.34).
+@respx.mock
+@pytest.mark.parametrize(
+    ("text", "line", "letters", "draws"),
+    [
+        ("Di na ta kaadtos tindahan.", True, 1, 1),  # a dialogue line
+        ("Di na ta kaadtos tindahan.", False, 1, 1),  # a drill sentence, sent without the line flag
+        ("Di na ta kaadtos tindahan.", True, 2, 4),
+        ("Dali!", True, 1, 4),  # a line of one word
+        ("kaadtos tindahan", False, 1, 4),  # a build-up piece said alone
+        ("mga", False, 1, 4),
+    ],
+)
+async def test_only_a_whole_line_may_run_one_letter_over(tmp_path, text, line, letters, draws):
+    route = respx.post(_URL).mock(return_value=_reply(b"take"))
+
+    await _svc38(_over_by(letters)).synthesize(text, "ceb-PH-KoreGemini", tmp_path / "o.mp3", line=line)
+
+    assert route.call_count == draws
 
 
 @respx.mock

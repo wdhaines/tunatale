@@ -594,13 +594,14 @@ class TakeChecker:
             return None
         return fn(self._log_probs(model, lambda: self._decode(audio), audio), model.vocab, model.blank, text)
 
-    def added(self, audio: bytes, text: str) -> list[Check]:
-        """Whether *audio* holds a word *text* lacks (tunatale-tegj.15): one ``Check``, or none."""
+    def added(self, audio: bytes, text: str, spare: int = 0) -> list[Check]:
+        """Whether *audio* holds a word *text* lacks (tunatale-tegj.15): one ``Check``, or none.
+        It passes with up to *spare* letters more than the text."""
         fn = self._config.added_letters_fn
         extra = self._asked(fn, audio, text) if fn is not None else None
         if extra is None:
             return []
-        return [Check("added", extra <= 0, float(-extra), f"heard {extra} letters more than {text!r}")]
+        return [Check("added", extra <= spare, float(-extra), f"heard {extra} letters more than {text!r}")]
 
     def contracted(self, audio: bytes, text: str) -> list[Check]:
         """Whether *audio* said a contraction of *text* in full (tegj.14 § 2b): one ``Check``, or none."""

@@ -323,7 +323,7 @@ class _Checker:
     def hushed(self, audio: bytes, text: str) -> list:
         return []
 
-    def added(self, audio: bytes, text: str) -> list:
+    def added(self, audio: bytes, text: str, spare: int = 0) -> list:
         return []
 
     def contracted(self, audio: bytes, text: str) -> list:
@@ -745,7 +745,7 @@ class _LadderChecker(_Checker):
         self.asked_added: list[str] = []
         self.asked_contracted: list[str] = []
 
-    def added(self, audio: bytes, text: str) -> list:
+    def added(self, audio: bytes, text: str, spare: int = 0) -> list:
         from app.audio.take_check import Check
 
         self.asked_added.append(text)
@@ -779,7 +779,7 @@ async def test_a_ladder_flagged_on_every_take_keeps_the_least_flagged(tmp_path, 
     route = respx.post(URL).mock(side_effect=[_reply(b"a"), _reply(b"b"), _reply(b"c"), _reply(b"d")])
 
     class _Flags(_Checker):
-        def added(self, audio: bytes, text: str) -> list:
+        def added(self, audio: bytes, text: str, spare: int = 0) -> list:
             # take b flags one piece, every other take two.
             take = audio[4:5]
             bad = {b"b": {b"0"}}.get(take, {b"0", b"1"})
@@ -801,7 +801,7 @@ class _WordChecker(_Checker):
         self.right = right
         self.asked: list[str] = []
 
-    def added(self, audio: bytes, text: str) -> list:
+    def added(self, audio: bytes, text: str, spare: int = 0) -> list:
         from app.audio.take_check import Check
 
         return [Check("added", False, -1.0, "added")] if audio[4:5] in self.right else []

@@ -106,9 +106,10 @@ class TakeCheckConfig:
     hush_words: frozenset[str] = frozenset()
     # Asked on the consonant model's pass, of gemini-3.8 takes only (tunatale-tegj.5,
     # design § 2.3): how many letters the take's greedy transcript has beyond the
-    # text's (> 0 is an added word), and the text's log-likelihood minus its best
-    # rival with a contraction said in full (< 0 is said in full; ``None`` when the
-    # text holds no known contraction). Each is (log_probs, vocab, blank, text).
+    # text's (> 0 is an added word; a whole line is spared one letter, tegj.34), and
+    # the text's log-likelihood minus its best rival with a contraction said in full
+    # (< 0 is said in full; ``None`` when the text holds no known contraction). Each
+    # is (log_probs, vocab, blank, text).
     added_letters_fn: Callable[[Any, Mapping[str, int], int, str], int] | None = None
     contraction_fn: Callable[[Any, Mapping[str, int], int, str], float | None] | None = None
     # Asked of a whole 3.8 line only (tunatale-tegj.25): whether a line that opens
