@@ -39,6 +39,12 @@ a style note           1             2         1              5          6
 
 So the request stays as it is, and a give-up, logged as blocking, is worth another round of draws: 'kiri siya' in
 the live day 32 gave up once (four of four said kini) and came right on the third take of the next round.
+
+When more rounds fail on a line of several sentences, draw its sentences apart in the same voice and join them.
+"Kini, aa, maayo. Kiring dia, maay pod. Aa, asgad ri." (Aoede, 2026-12-28, tunatale-h0q3.144) said kiring in 0 of
+12 whole-line takes, and "Kiring dia, maay pod." on its own in 8 of 12: one line and one voice, scored, not heard.
+The kini that opens the line may be what pulls it (not tested). Read what the model heard before keeping a take:
+one that passed this check said diha for dia. Scripts: ``.beads-tasks/briefs/h0q3.144-tools/``.
 """
 
 from __future__ import annotations
